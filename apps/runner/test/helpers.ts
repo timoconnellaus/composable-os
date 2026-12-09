@@ -9,12 +9,11 @@ import {
   newId,
   type OutsideInvocationContext,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { automationHost } from "../src/automations/host.ts";
 import { extensionHost } from "../src/index.ts";
 import { rawSql, statementsDuring } from "./database.ts";
 
-export const db = createCrmDb(env.DB);
+export const db = env.DB;
 export const host = extensionHost(env);
 
 let counter = 0;

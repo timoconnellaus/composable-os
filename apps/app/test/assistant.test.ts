@@ -15,7 +15,7 @@ import {
   resolveActingUser,
   type ThreadServerFrame,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   type AssistantHttpEnv,
@@ -30,7 +30,7 @@ import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(role: "member" | "admin" = "member") {

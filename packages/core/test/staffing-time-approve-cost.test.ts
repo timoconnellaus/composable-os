@@ -4,7 +4,6 @@
 // any statement (the local runtime enforces neither). The differences over 62 days for 30 people
 // counted by time, each with a year of entries and a year of shifts, read a fixed number of
 // statements, whatever the people or dates, and only the range's rows.
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
@@ -14,7 +13,7 @@ import { context, createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("apprcost");
 const DUTY = `${ext}.duty`;

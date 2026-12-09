@@ -25,7 +25,6 @@ import {
   newId,
   recordIntegrationEvents,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { clientObjectName } from "@composable-os/db/client-bindings";
 import { PARKING, PARKING_LEDGER_NAME, runnerCallerProps } from "@composable-os/db/client-entries";
 import { environmentFor } from "@composable-os/db/client-environment";
@@ -109,7 +108,7 @@ async function setUp(id: string): Promise<Client> {
       actor: "human",
       user: admin,
       origin: { surface: "ui" },
-      db: createCrmDb(cEnv.DB),
+      db: cEnv.DB,
       extensionHost: extensionHost(cEnv),
       automationHost: automationHost(cEnv),
       ...overrides,
@@ -136,8 +135,8 @@ async function toCompletion<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function runsOf(client: Client, automation: string) {
-  return createCrmDb(client.env.DB)
-    .query.selectFrom("core_automation_runs")
+  return client.env.DB.query
+    .selectFrom("core_automation_runs")
     .select(["id", "status"])
     .where("automation_id", "=", `${FIXTURE_ID}.${automation}`)
     .execute();
@@ -213,7 +212,7 @@ describe("a fan-out tick on a many-client host (review of #522, M5)", () => {
     at.setUTCHours(9, 30, 0, 0);
     // An integration event waiting: the tick dispatches it as a trigger, which loads the client's
     // schema outside any operation.
-    await recordIntegrationEvents(createCrmDb(client.env.DB), [
+    await recordIntegrationEvents(client.env.DB, [
       {
         source: "webhook",
         connectionId: "conn-tick",

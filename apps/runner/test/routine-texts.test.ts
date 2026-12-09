@@ -30,7 +30,7 @@ import {
   settleRoutineText,
   textReach,
 } from "@composable-os/core";
-import { createCrmDb, flag } from "@composable-os/db";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -791,7 +791,7 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
 describe("the cost of a text (criterion 21)", { timeout: 60_000 }, () => {
   function counting() {
     const meter = meterStatements();
-    return { db: createCrmDb(meter.db).query, count: () => meter.statements.length };
+    return { db: meter.db.query, count: () => meter.statements.length };
   }
 
   it("a textable number is six statements, and claiming a text a bounded few", async () => {

@@ -1,5 +1,4 @@
 import type { RateLimitBinding } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { parseFirstAdmin } from "@composable-os/db/registry";
 import {
@@ -174,7 +173,7 @@ export function getBetterAuth(env: IdentityEnv): BetterAuthInstance | null {
       );
     }
     auth = createBetterAuth({
-      db: createCrmDb(env.DB),
+      db: env.DB,
       secret: env.BETTER_AUTH_SECRET,
       baseURL: env.BETTER_AUTH_URL || undefined,
       google:
@@ -309,7 +308,7 @@ export function getCustomerIdentity(
     if (secret === env.BETTER_AUTH_SECRET) {
       throw new IdentityConfigError("CUSTOMER_AUTH_SECRET must differ from BETTER_AUTH_SECRET");
     }
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const auth = createCustomerAuth({
       db,
       secret,
@@ -370,7 +369,7 @@ export function getPractitionerIdentity(
     if (secret === env.BETTER_AUTH_SECRET) {
       throw new IdentityConfigError("CUSTOMER_AUTH_SECRET must differ from BETTER_AUTH_SECRET");
     }
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const auth = practitionerSessionSecret(secret).then((key) =>
       createPractitionerAuth({
         db,

@@ -3,7 +3,6 @@
 // each with the same 30 shifts ahead: a fetch reads the claims that end after the feed's window
 // opens (by account and end), never the history, so the two cost the same, and both a bounded few
 // hundred rows. A calendar app polls this all day for every person, without a sign-in.
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, getObject, invokeByName, objectTableOf } from "../src/index.ts";
 import { feedTokenHash, newFeedToken, readStaffFeed } from "../src/staffing/feed.ts";
@@ -14,7 +13,7 @@ import { createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("feedcost");
 const DUTY = `${ext}.duty`;

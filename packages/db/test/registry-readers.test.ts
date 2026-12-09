@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ClientDirectory, type HostBindings } from "../src/client-environment.ts";
 import { type FrontEnv, frontFetch, lookUpWebHostname } from "../src/front.ts";
 import type { CrmDb } from "../src/handle.ts";
-import { getMigrationLevel, POSTGRES_SCHEMA_VERSION } from "../src/migrate.ts";
+import { CORE_SCHEMA_VERSION, getMigrationLevel } from "../src/migrate.ts";
 import { dropSchema } from "../src/postgres.ts";
 import {
   clientDatabase,
@@ -19,6 +19,7 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
+import type { RegistryStatements } from "../src/registry-statements.ts";
 import { type TransferHost, transferClient } from "../src/workspace-transfer.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
@@ -116,7 +117,7 @@ describe("cos-front's lookup on Postgres", () => {
     await expect(lookUpWebHostname(noBinding, "www.gym-a.example", options)).rejects.toThrow(
       /HYPERDRIVE/,
     );
-    const both = { ...front, REGISTRY: {} as D1Database } as FrontEnv;
+    const both = { ...front, REGISTRY: {} as RegistryStatements } as FrontEnv;
     const response = await frontFetch(new Request("https://www.gym-a.example/"), both);
     expect(response.status).toBe(503);
   });
@@ -174,15 +175,13 @@ describe("a client's level through its handle", () => {
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
-      // Until the switch the code expects the baseline's version on Postgres, not the SQLite
-      // files' CORE_SCHEMA_VERSION, which passes it as soon as main adds a migration.
       expectedSchemaVersion: baseline().version,
       upToDate: true,
     });
   }, 180_000);
 
   it("is the version the directory expects of a client on Postgres", () => {
-    expect(POSTGRES_SCHEMA_VERSION).toBe(baseline().version);
+    expect(CORE_SCHEMA_VERSION).toBe(baseline().version);
     const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
     expect(directory.codeSchemaVersion).toBe(baseline().version);
   });

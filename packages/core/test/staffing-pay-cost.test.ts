@@ -2,7 +2,6 @@
 // past duty shifts (three a day for 1,000 days) and a fortnight of 42. A period's totals and its
 // lock read the period's shifts through the start index (never the history) and a few small
 // tables; the lines are written a hundred to a statement (D1 allows 1,000 queries an invocation).
-import { createCrmDb } from "@composable-os/db";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -19,7 +18,7 @@ import { createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("paycost");
 const DUTY = `${ext}.duty`;

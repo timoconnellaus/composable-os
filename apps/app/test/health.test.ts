@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";
 
-const schemaVersion = expectedSchemaVersion("postgres");
+const schemaVersion = expectedSchemaVersion();
 const latest = `${schemaVersion}_baseline.sql`;
 
 describe("GET /api/health", () => {

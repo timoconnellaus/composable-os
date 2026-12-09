@@ -1,22 +1,23 @@
 // The two-client suites' SQL behind the host (stage 67): a client's database and the registry, on
 // a fleet on Postgres, as the part of a statement database a test calls (`prepare`, `bind`,
-// `first`, `all`, `run`, `batch`): the schema's handle as `registryAsD1` shapes it for the
+// `first`, `all`, `run`, `batch`): the schema's handle as `registryStatements` shapes it for the
 // registry's writers (`?` placeholders numbered by the handle). Worker code: two-clients.ts keeps
 // the names the vitest configs read in Node.
 import type { CrmDb } from "../src/handle.ts";
 import { clientDatabase, createClientSchema, registryDb } from "../src/postgres-fleet.ts";
-import { registryAsD1 } from "../src/postgres-operator.ts";
+import { registryStatements } from "../src/postgres-operator.ts";
 import { fleetConnection } from "../src/registry-kind.ts";
+import type { RegistryStatements } from "../src/registry-statements.ts";
 import { baseline } from "./postgres-baseline.ts";
 
 /** A schema's handle in the shape of the statements the tests write. */
-export function asD1(db: CrmDb): D1Database {
-  return registryAsD1(db);
+export function asD1(db: CrmDb): RegistryStatements {
+  return registryStatements(db);
 }
 
 /** The suite's registry, as the operator's writers take it: the `registry` schema. */
-export function twoClientRegistryDb(env: object): D1Database {
-  return registryAsD1(registryDb(fleetConnection(env)));
+export function twoClientRegistryDb(env: object): RegistryStatements {
+  return registryStatements(registryDb(fleetConnection(env)));
 }
 
 /** A client's database as the operator reaches it, never what the host's entries are given. */

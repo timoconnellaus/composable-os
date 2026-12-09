@@ -9,7 +9,6 @@
 import { env } from "cloudflare:workers";
 import { createIdentityProvider, getCustomerIdentity } from "@composable-os/auth";
 import { inviteCustomer, issueDeviceSession, parseAllowedOrigins } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleAgreementPdf } from "../src/server/http/agreement-pdf.ts";
@@ -29,7 +28,7 @@ const pdfEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: WEB,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 const codes = new Map<string, string>();
 getCustomerIdentity(pdfEnv, async ({ to, code }) => {

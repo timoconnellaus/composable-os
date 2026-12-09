@@ -31,7 +31,7 @@ import {
   reportCodeLimitReached,
   watchSubscriberSignup,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -100,7 +100,7 @@ const CODE_REQUEST_PATH = "/email-otp/send-verification-otp";
 const timestamps = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
 export function createCustomerAuth(options: CustomerAuthOptions) {
-  const crm = createCrmDb(options.db);
+  const crm = options.db;
   const clock = options.clock ?? (() => new Date());
   return betterAuth({
     database: betterAuthDatabase(crm),
@@ -327,7 +327,7 @@ async function accountState(db: CrmDb, customerId: string): Promise<"ready" | "n
 }
 
 export function customerIdentity(auth: CustomerAuthInstance, db: AuthDatabase): CustomerIdentity {
-  const crm = createCrmDb(db);
+  const crm = db;
   const identity: CustomerIdentity = {
     async resolve(request) {
       return (await identity.resolveSession(request)).principal;

@@ -6,7 +6,7 @@ import { env } from "cloudflare:workers";
 import { replayCacheReport } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { fakeStandIn, invokeByName, resolveActingUser } from "@composable-os/core";
-import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runScheduledMaintenance } from "../src/server/purge.ts";
@@ -14,7 +14,7 @@ import { turn as assistantTurn, threadState } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
 
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Cheap cached reads, so holding a warm cache pays and losing it does not. */
 const PRICES = {

@@ -11,7 +11,6 @@ import { env } from "cloudflare:workers";
 import { createIdentityProvider, getCustomerIdentity } from "@composable-os/auth";
 import { keepCustomerSignedIn } from "@composable-os/client";
 import { inviteCustomer, issueDeviceSession } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
@@ -31,7 +30,7 @@ const boundEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: WEB,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Codes the host would have emailed, by address. */
 const codes = new Map<string, string>();

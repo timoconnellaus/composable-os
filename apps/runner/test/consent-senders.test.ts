@@ -23,7 +23,7 @@ import {
   stopToken,
   suppress,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { HostQueue } from "../src/integrations/queue.ts";
@@ -701,7 +701,7 @@ describe("the inbox asks consent for its whole page at once", () => {
       }
       const meter = meterStatements();
       meter.reset();
-      const card = (await op("approval.get", { changeSetId }, { db: createCrmDb(meter.db) })) as {
+      const card = (await op("approval.get", { changeSetId }, { db: meter.db })) as {
         actions: unknown[];
       };
       expect(card.actions).toHaveLength(count);

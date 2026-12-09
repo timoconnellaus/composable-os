@@ -16,7 +16,7 @@
 import type { Principal } from "@composable-os/auth";
 import { hostOnlyCookies } from "@composable-os/auth";
 import { type PreviewTicket, previewTicketKey, verifyPreviewTicket } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import { readCookie } from "../support.ts";
 
@@ -63,8 +63,8 @@ export async function previewPrincipal(
   if (!isDraftScope(env)) return null;
   const ticket = await previewTicketOf(request, env);
   if (!ticket || ticket.w === "customer") return null;
-  const user = await createCrmDb(env.DB)
-    .query.selectFrom("core_user")
+  const user = await env.DB.query
+    .selectFrom("core_user")
     .select(["id", "email", "name", "role"])
     .where("id", "=", ticket.u)
     .where("kind", "=", "human")

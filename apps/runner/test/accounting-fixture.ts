@@ -13,7 +13,7 @@ import {
   type RunnerDeps,
   runAccounting,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, unique } from "./helpers.ts";
@@ -66,7 +66,7 @@ export function op<T>(
   input: unknown,
   user: ActingUser,
   actor: Actor = "human",
-  db: CrmDb = createCrmDb(env.DB),
+  db: CrmDb = env.DB,
 ): Promise<T> {
   const origin =
     actor === "extension"
@@ -216,7 +216,7 @@ export function summaryEntry(
 }
 
 export async function queue(input: QueuePostInput, now = new Date().toISOString()) {
-  const queued = await queuePost(createCrmDb(env.DB).query, input, now);
+  const queued = await queuePost(env.DB.query, input, now);
   if (!queued) throw new Error("not queued");
   return queued;
 }
@@ -225,7 +225,7 @@ export async function queue(input: QueuePostInput, now = new Date().toISOString(
 export function runAt(at: string | Date, extra: Partial<RunnerDeps> = {}) {
   const when = typeof at === "string" ? new Date(at) : at;
   return runAccounting({
-    db: createCrmDb(env.DB).query,
+    db: env.DB.query,
     integrations,
     clock: () => when,
     ...extra,

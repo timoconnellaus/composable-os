@@ -290,8 +290,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     }
     this.#refreshMs = options.refreshMs ?? REGISTRY_REFRESH_MS;
     this.#now = options.now ?? Date.now;
-    this.#codeSchemaVersion =
-      options.codeSchemaVersion ?? expectedSchemaVersion("postgres");
+    this.#codeSchemaVersion = options.codeSchemaVersion ?? expectedSchemaVersion();
   }
 
   /** The schema version a client's database must be at to be served (`isSchemaBehind`). */

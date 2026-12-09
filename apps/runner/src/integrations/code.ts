@@ -13,7 +13,7 @@ import {
   ROLES,
   type Role,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { WouldHaveSentError } from "@composable-os/db/client-draft";
 import { integrationRuntime } from "./runtime.ts";
 
@@ -67,8 +67,8 @@ function findResource(resources: unknown, resource: unknown): ResourceEntry | un
 }
 
 async function usable(env: Env, call: GatekeeperCall): Promise<Row[]> {
-  return createCrmDb(env.DB)
-    .query.selectFrom("core_integration_connection")
+  return env.DB.query
+    .selectFrom("core_integration_connection")
     .select(["id", "vendor", "scope", "owner_user_id", "status", "title", "resources"])
     .where("vendor", "=", call.vendor)
     .where("status", "=", "active")
@@ -158,8 +158,8 @@ export async function routineMailConnection(
   env: Env,
   automationId: string,
 ): Promise<{ connectionId: string; resource: string }> {
-  const results = await createCrmDb(env.DB)
-    .query.selectFrom("core_automation_binding as b")
+  const results = await env.DB.query
+    .selectFrom("core_automation_binding as b")
     .innerJoin("core_integration_connection as c", "c.id", "b.connection_id")
     .innerJoin("core_user as u", "u.id", "c.owner_user_id")
     .select([
@@ -207,8 +207,8 @@ export async function boundGatekeeperCall(
     reply: { ok: false as const, error: { code, message } },
   });
   const { run } = call;
-  const bindings: (BoundRow & { slot: string; gatekeeper: string })[] = await createCrmDb(env.DB)
-    .query.selectFrom("core_automation_binding as b")
+  const bindings: (BoundRow & { slot: string; gatekeeper: string })[] = await env.DB.query
+    .selectFrom("core_automation_binding as b")
     .innerJoin("core_integration_connection as c", "c.id", "b.connection_id")
     .innerJoin("core_user as u", "u.id", "c.owner_user_id")
     .select([

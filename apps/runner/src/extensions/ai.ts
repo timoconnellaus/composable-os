@@ -22,7 +22,7 @@ import {
   modelRunnerFromEnv,
   platformAiAllowed,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 
 /** waitUntil when inside a request; outside one the promise just runs. */
 function schedule(work: Promise<unknown>) {
@@ -36,7 +36,7 @@ function schedule(work: Promise<unknown>) {
 /** The registry-backed runner for cos-runner's environment, or null without AI. */
 export function runnerModels(env: object): ModelRunner | null {
   const e = env as AiEnv & { DB?: CrmDb };
-  const db = e.DB ? createCrmDb(e.DB) : null;
+  const db = e.DB ? e.DB : null;
   return (
     modelRunnerFromEnv(e, {
       ...(db
@@ -59,7 +59,7 @@ export function runnerModels(env: object): ModelRunner | null {
  */
 export function runnerJudge(env: object): Judge {
   const e = env as JudgeEnv & { DB?: CrmDb };
-  const db = e.DB ? createCrmDb(e.DB) : null;
+  const db = e.DB ? e.DB : null;
   return judgeFor(e, db ? { loadSettings: () => loadJudgeSettings(db.query) } : {});
 }
 

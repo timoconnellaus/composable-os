@@ -23,7 +23,7 @@ import {
   type SourceIssue,
   toolRunStanding,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import {
   type AutomationRunRequest,
   type ExtensionManifest,
@@ -301,7 +301,7 @@ export class Executor {
 
   /** Runs a tool of an installed extension and records the run (ADR 0025). */
   async runTool(input: RunToolInput): Promise<RunToolResult> {
-    const db = createCrmDb(this.#env.DB).query;
+    const db = this.#env.DB.query;
     const row = await db
       .selectFrom("core_extensions as e")
       .innerJoin("core_user as u", "u.id", "e.user_id")
@@ -563,7 +563,7 @@ export class Executor {
    * failure counts towards quarantine like a tool failure.
    */
   async runAutomation(input: RunAutomationInput): Promise<AutomationExecution> {
-    const db = createCrmDb(this.#env.DB).query;
+    const db = this.#env.DB.query;
     const draft = input.draft && input.automation.simulate ? input.draft : null;
     const row = draft
       ? {

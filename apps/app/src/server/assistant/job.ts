@@ -55,7 +55,7 @@ import {
   scrubPattern,
   scrubText,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb, flag, jsonColumn } from "@composable-os/db";
+import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -234,7 +234,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   /** Reads the job's row, once, and writes what the agent is told. Never the thread. */
   async #seed(jobId: string): Promise<void> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const row = await db.query
       .selectFrom("core_agent_job")
       .selectAll()
@@ -292,7 +292,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   }
 
   async #user(userId: string): Promise<ActingUser> {
-    const user = await activeUser(createCrmDb(this.#env.DB), userId);
+    const user = await activeUser(this.#env.DB, userId);
     if (!user) throw new Error("This person's account is closed");
     return user;
   }
@@ -308,7 +308,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     slice?: { db: CrmDb; ai: ReturnType<typeof aiContextFor> },
   ) {
     const env = this.#env;
-    const db = slice?.db ?? createCrmDb(env.DB);
+    const db = slice?.db ?? env.DB;
     const extensionHost = extensionHostFor(env);
     const integrations = integrationRuntimeFor(env);
     const blobs = blobStoreFor(env);
@@ -424,7 +424,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
         actor: "human",
         user,
         origin: { surface: "system", jobId: spec.id },
-        db: createCrmDb(env.DB),
+        db: env.DB,
         ...(agentJobs ? { agentJobs } : {}),
       },
     )) as { state: string };
@@ -433,7 +433,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
 
   async #slice(): Promise<void> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     let spec = this.#meta<JobSpec>("spec") as JobSpec;
     const row = await db.query
       .selectFrom("core_agent_job")
@@ -569,7 +569,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   ): Promise<void> {
     const spec = this.#meta<JobSpec>("spec") as JobSpec;
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const user = await this.#user(spec.userId);
     const result = outcome.result ?? (jobResult(this.#messages()) || undefined);
     await this.#report(spec, user, {
@@ -612,7 +612,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   }
 
   async #pendingCount(spec: Pick<JobSpec, "id">): Promise<number> {
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     const now = new Date().toISOString();
     const row = await db.query
       .selectFrom("core_pending_action as p")
@@ -626,7 +626,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   }
 
   async #scheduleReminder(): Promise<void> {
-    const settings = await loadAgentSettings(createCrmDb(this.#env.DB).query);
+    const settings = await loadAgentSettings(this.#env.DB.query);
     await this.ctx.storage.setAlarm(Date.now() + settings.reminderHours * 3_600_000);
   }
 

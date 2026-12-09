@@ -40,7 +40,7 @@ import {
   migrateClientSchema,
   type PostgresMigration,
   postgresLevel,
-  registryAsD1,
+  registryStatements,
   removePostgresClient,
 } from "./postgres-operator.ts";
 import {
@@ -51,6 +51,7 @@ import {
 } from "./postgres-transfer.ts";
 import { type ClientId, clientIdProblem } from "./registry.ts";
 import { exportClientSecrets, type HostKeys } from "./registry-secrets.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 import { readClient } from "./registry-writes.ts";
 import {
   flagsProblem,
@@ -156,15 +157,19 @@ type Body = Record<string, unknown> & { action?: string; client?: string };
 /** The fleet's database: refused unless the switch and its binding are both there. */
 function postgresOf(env: OperatorEnv) {
   if (env.COS_REGISTRY !== "postgres") {
-    throw new OperatorError(`COS_REGISTRY is not "postgres" (${JSON.stringify(env.COS_REGISTRY ?? null)})`, 503);
+    throw new OperatorError(
+      `COS_REGISTRY is not "postgres" (${JSON.stringify(env.COS_REGISTRY ?? null)})`,
+      503,
+    );
   }
-  if (!env.HYPERDRIVE) throw new OperatorError('COS_REGISTRY is "postgres" with no HYPERDRIVE binding', 503);
+  if (!env.HYPERDRIVE)
+    throw new OperatorError('COS_REGISTRY is "postgres" with no HYPERDRIVE binding', 503);
   return hyperdriveConnection(env.HYPERDRIVE);
 }
 
 /** The registry as the writers read it: the registry's schema. */
-function registryOf(env: OperatorEnv): D1Database {
-  return registryAsD1(registryDb(postgresOf(env)));
+function registryOf(env: OperatorEnv): RegistryStatements {
+  return registryStatements(registryDb(postgresOf(env)));
 }
 
 function bundled(deps: OperatorDeps): NonNullable<OperatorDeps["postgres"]> {

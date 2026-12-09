@@ -21,7 +21,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ApiEnv } from "../src/server/http/api.ts";
@@ -31,7 +31,7 @@ import { handleStaffFeed } from "../src/server/http/staffing-feed.ts";
 import { rawSql } from "./database.ts";
 import { testEnv, unique } from "./mcp-helpers.ts";
 
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const ext = `cfeedroute${Date.now().toString(36)}`;
 const BOOKING = `${ext}.booking`;
 const HOST = "https://host.test";

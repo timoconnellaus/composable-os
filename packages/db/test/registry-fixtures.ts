@@ -1,10 +1,10 @@
 // The operator's writes to a registry, as the tests make them. In a deployment only `cos` writes
 // the registry (stage 66 step 7); these stand in for it. Each test file that imports this has a
 // registry schema of its own in the suite's Postgres database (`registrySchema`), behind the
-// writers' interface (`registry`, `registryAsD1`) and as the registry's handle (`registryHandle`).
+// writers' interface (`registry`, `registryStatements`) and as the registry's handle (`registryHandle`).
 import { env } from "cloudflare:workers";
 import { afterAll } from "vitest";
-import { POSTGRES_SCHEMA_VERSION } from "../src/migrate.ts";
+import { CORE_SCHEMA_VERSION } from "../src/migrate.ts";
 import { dropSchema } from "../src/postgres.ts";
 import {
   hyperdriveConnection,
@@ -12,8 +12,9 @@ import {
   readPostgresRegistry,
   registryDb,
 } from "../src/postgres-fleet.ts";
-import { registryAsD1 } from "../src/postgres-operator.ts";
+import { registryStatements } from "../src/postgres-operator.ts";
 import type { RegistrySnapshot } from "../src/registry.ts";
+import type { RegistryStatement, RegistryStatements } from "../src/registry-statements.ts";
 import { read } from "../testing/postgres-baseline.ts";
 
 export const connection = hyperdriveConnection(env.HYPERDRIVE);
@@ -25,7 +26,7 @@ export const schemaPrefix = `c${suffix}`;
 /** The prefix of this file's clients' preview copies. */
 export const draftSchemaPrefix = `p${suffix}`;
 export const registryHandle = registryDb(connection, registrySchema);
-export const registry: D1Database = registryAsD1(registryHandle);
+export const registry: RegistryStatements = registryStatements(registryHandle);
 
 /** What a directory over this file's registry is given (`ClientDirectoryOptions`). */
 export const directoryOptions = { registrySchema, schemaPrefix, draftSchemaPrefix };
@@ -77,7 +78,10 @@ export interface ClientFixture {
   imported?: boolean;
 }
 
-export function insertClient(registry: D1Database, client: ClientFixture): D1PreparedStatement {
+export function insertClient(
+  registry: RegistryStatements,
+  client: ClientFixture,
+): RegistryStatement {
   return registry
     .prepare(
       "INSERT INTO registry_clients (id, environment, status, tier, repository, location_hint, schema_version, imported) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -89,19 +93,19 @@ export function insertClient(registry: D1Database, client: ClientFixture): D1Pre
       client.tier ?? "standard",
       client.repository ?? null,
       client.locationHint ?? null,
-      client.schemaVersion === undefined ? POSTGRES_SCHEMA_VERSION : client.schemaVersion,
+      client.schemaVersion === undefined ? CORE_SCHEMA_VERSION : client.schemaVersion,
       client.imported === true,
     );
 }
 
 export function insertHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   hostname: string,
   client: string,
   surface: "staff" | "web" | "desk" = "staff",
   verified = true,
   primary = false,
-): D1PreparedStatement {
+): RegistryStatement {
   return registry
     .prepare(
       "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, ?, ?)",
@@ -110,11 +114,11 @@ export function insertHostname(
 }
 
 export function insertSetting(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: string,
   name: string,
   value: string,
-): D1PreparedStatement {
+): RegistryStatement {
   return registry
     .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, ?, ?)")
     .bind(client, name, value);

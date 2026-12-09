@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 import { runTurn } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { coreRegistry } from "@composable-os/core";
-import { catalogue, createCrmDb } from "@composable-os/db";
+import { catalogue } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
 import { runOperation } from "../src/server/operations.ts";
@@ -180,7 +180,7 @@ describe("a client's secrets in no operation's output", () => {
           embed: { provider: "openai", model: "text-embedding-3-small" },
         }),
       } as typeof env;
-      const models = aiContextFor(withSecrets, createCrmDb(env.DB)).models;
+      const models = aiContextFor(withSecrets, env.DB).models;
       if (!models?.chatModels || !models.embed) throw new Error("no model runner");
       const outputs: string[] = [];
       const caught = async (label: string, work: Promise<unknown>) => {

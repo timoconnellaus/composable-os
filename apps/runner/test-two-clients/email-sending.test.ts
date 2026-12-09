@@ -21,9 +21,9 @@ import {
   signInMailCall,
   staffInviteEmail,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { gatekeeperOffered } from "@composable-os/db/client-entries";
 import { environmentFor, REGISTRY_REFRESH_MS } from "@composable-os/db/client-environment";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import type { ClientId } from "@composable-os/db/registry";
 import {
   addSenderDomain,
@@ -55,7 +55,7 @@ import { runNotificationCron } from "../src/notifications/deliver.ts";
 
 const { a, b } = TWO_CLIENTS;
 const host = env as unknown as Env & {
-  REGISTRY: D1Database;
+  REGISTRY: RegistryStatements;
   TEST_EMAIL_OUTBOX: { list(): Promise<OutboxMessage[]> };
 };
 
@@ -97,7 +97,7 @@ function client(clientEnvironment: Env, admin: ActingUser) {
     actor: "human",
     user: admin,
     origin: { surface: "ui" },
-    db: createCrmDb(clientEnvironment.DB),
+    db: clientEnvironment.DB,
     integrations,
     extensionHost: extensionHost(clientEnvironment),
   });
@@ -218,7 +218,7 @@ describe("gym-a's mail", () => {
   });
 
   it("sends a customer's sign-in code from gym-a's domain, with nothing of gym-b's", async () => {
-    const target = await customerCodeTarget(createCrmDb(clientA.env.DB).query);
+    const target = await customerCodeTarget(clientA.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("customer.test");
     await sendCustomerCode(
@@ -242,7 +242,7 @@ describe("gym-a's mail", () => {
     // As the app's host mail makes it on a many-client host: the link from the client's
     // environment (APP_ORIGIN, its staff hostname), never the request's.
     expect(clientA.env.APP_ORIGIN).toBe(`https://${a.hostname}`);
-    const target = await customerCodeTarget(createCrmDb(clientA.env.DB).query);
+    const target = await customerCodeTarget(clientA.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("new-staff.test");
     const outcome = await sendEmail(
@@ -278,7 +278,7 @@ describe("gym-a's routine mail", () => {
     const title = `Notice ${crypto.randomUUID().slice(0, 8)}`;
     await inClientScope(clientA.env, async () => {
       const plan = await notifyStatements(
-        createCrmDb(clientA.env.DB).query,
+        clientA.env.DB.query,
         {
           to: [{ userId: member.id }],
           type: "system.message",
@@ -289,7 +289,7 @@ describe("gym-a's routine mail", () => {
         },
         new Date().toISOString(),
       );
-      await createCrmDb(clientA.env.DB).batch(plan.statements);
+      await clientA.env.DB.batch(plan.statements);
       const report = await runNotificationCron(clientA.env, new Date(Date.now() + 31_000));
       expect(report.notifications).toEqual([{ key: expect.any(String), status: "pending" }]);
     });
@@ -314,7 +314,7 @@ describe("gym-b's mail", () => {
     await clientB.op("connection.bindResource", { id, url: senderUrl("desk@mail.gym-b.test") });
     await clientB.op("customer.settings.update", { emailConnectionId: id });
     await clientB.op("outbound.setAutoApprove", { tag: "email.signin", enabled: true });
-    const target = await customerCodeTarget(createCrmDb(clientB.env.DB).query);
+    const target = await customerCodeTarget(clientB.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("customer.test");
     await sendCustomerCode(
@@ -358,7 +358,7 @@ describe("once the operator unverifies gym-a's only sender domain", () => {
   it("offers gym-a no email sending, and its gatekeeper binds, sends and applies nothing", async () => {
     // Made while gym-a had its domain: a connection with no sender yet, and an invite waiting.
     const unbound = await emailConnection(clientA);
-    const target = await customerCodeTarget(createCrmDb(clientA.env.DB).query);
+    const target = await customerCodeTarget(clientA.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("later.test");
     await sendEmail(
@@ -472,7 +472,7 @@ describe("a client paused, then removed, by the operator", () => {
   });
 
   const signInCode = async (from: Client, to: string) => {
-    const target = await customerCodeTarget(createCrmDb(from.env.DB).query);
+    const target = await customerCodeTarget(from.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     await sendCustomerCode(
       signInMailCall(from.integrations, "system.customer-mail"),
@@ -493,7 +493,7 @@ describe("a client paused, then removed, by the operator", () => {
 
   it("sends nothing while paused, a send queued before included, and sends again once resumed", async () => {
     const queuedTo = someone("paused.test");
-    const target = await customerCodeTarget(createCrmDb(clientC.env.DB).query);
+    const target = await customerCodeTarget(clientC.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     await sendEmail(
       hostMailCall(clientC.integrations, "Admin invited a staff member", STAFF_MAIL_ORIGIN),

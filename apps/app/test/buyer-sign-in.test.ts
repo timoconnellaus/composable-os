@@ -4,7 +4,6 @@
 // checkout, and one with no order, get the same answer and no code.
 import { env } from "cloudflare:workers";
 import { newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { boundTestEnv, sentCodes, WEB_ORIGIN } from "./bound-env.ts";
@@ -12,7 +11,7 @@ import { rawSql } from "./database.ts";
 import { callAs, ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 const asAdmin = (name: string, input: unknown) => callAs(hostEnv, admin, name, input);

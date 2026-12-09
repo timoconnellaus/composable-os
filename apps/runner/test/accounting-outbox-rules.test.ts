@@ -7,7 +7,7 @@
 // pass builds each settled day once, from 02:00 in the organisation's zone.
 import { env } from "cloudflare:workers";
 import { DAYS_PER_RUN, type DayBuilder, runAccountingDue } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { minuteTick } from "../src/index.ts";
 import {
@@ -429,7 +429,7 @@ describe("the daily pass", () => {
     await rawSql.run("UPDATE core_accounting_settings SET daily_date = NULL");
     const run = (iso: string) =>
       runAccountingDue({
-        db: createCrmDb(env.DB).query,
+        db: env.DB.query,
         integrations,
         clock: () => new Date(iso),
         builders: [builder],

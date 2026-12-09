@@ -6,7 +6,6 @@
 // part about sessions (three hats, three sign-ins).
 import { env } from "cloudflare:workers";
 import { type ActingUser, inviteCustomer, invoke } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CUSTOMER_COOKIE_PREFIX,
@@ -26,7 +25,7 @@ const ORIGIN = "http://localhost:5173";
 const STAFF_SECRET = "test-secret-test-secret-test-secret-123";
 const CUSTOMER_SECRET = "customer-secret-customer-secret-456";
 const CLIENT_IP = "203.0.113.78";
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Codes each sign-in sent, by address. */
 const sent: { to: string; code: string; hat: string }[] = [];

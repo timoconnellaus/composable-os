@@ -1,10 +1,9 @@
 // GET /api/health: version, commit, D1 migration level, a cos-runner ping, and the rate limits.
 import { identityProviderKind } from "@composable-os/auth";
 import { PUBLIC_LIMIT_BINDING_NAMES, PUBLIC_LIMIT_DOWN_NOTICE } from "@composable-os/core";
-import { type CrmDb, createCrmDb, getMigrationLevel, type MigrationLevel } from "@composable-os/db";
+import { type CrmDb, getMigrationLevel, type MigrationLevel } from "@composable-os/db";
 import { postgresRegistryOf, registryKind } from "@composable-os/db/client-environment";
 import { readPostgresRegistryStamp } from "@composable-os/db/postgres-fleet";
-import { readRegistryStamp } from "@composable-os/db/registry";
 import { runner } from "./runner.ts";
 
 export interface HealthEnv {
@@ -64,7 +63,7 @@ async function lastNotice(db: CrmDb, prefix: string): Promise<string | null> {
 async function publicLimitsHealth(env: HealthEnv): Promise<PublicLimitsHealth> {
   const bound = env as unknown as Record<string, unknown>;
   const missing = PUBLIC_LIMIT_BINDING_NAMES.filter((name) => !bound[name]);
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const [lastDown, lastNoVisitor] = await Promise.all([
     lastNotice(db, PUBLIC_LIMIT_DOWN_NOTICE),
     lastNotice(db, NO_VISITOR_NOTICE),
@@ -120,7 +119,6 @@ export const HOST_HEALTH_PATH = "/api/health";
  */
 export async function hostHealthResponse(
   env: {
-    REGISTRY?: D1Database;
     /** The fleet's Postgres database, with `COS_REGISTRY = "postgres"` (stage 67 step 10). */
     HYPERDRIVE?: Hyperdrive;
     COS_REGISTRY?: string;
@@ -130,12 +128,9 @@ export async function hostHealthResponse(
 ): Promise<Response> {
   let registry: { ok: true } | { ok: false; error: string };
   try {
-    // On D1 or on Postgres, failing closed as the directory does (`registryKind` throws on a
-    // deployment with both registries, or on Postgres with no HYPERDRIVE).
-    const kind = registryKind(env);
-    if (kind === "postgres") await readPostgresRegistryStamp(postgresRegistryOf(env, options));
-    else if (kind === "d1" && env.REGISTRY) await readRegistryStamp(env.REGISTRY);
-    else throw new Error("no registry bound");
+    // Failing closed as the directory does (`registryKind` throws on Postgres with no HYPERDRIVE).
+    if (registryKind(env) === null) throw new Error("no registry bound");
+    await readPostgresRegistryStamp(postgresRegistryOf(env, options));
     registry = { ok: true };
   } catch (error) {
     // Logged for the operator; the caller, whom nothing signs in, gets a fixed answer, never the

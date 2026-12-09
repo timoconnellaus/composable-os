@@ -4,7 +4,6 @@
 // so an unindexed read would show.
 import { env } from "cloudflare:workers";
 import { liveBinding, loadBindings, retryOutbox, revokeBindingsPlan } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
 import { type RawStatement, rawSql } from "./database.ts";
@@ -15,7 +14,7 @@ import { meterStatements } from "./statement-meter.ts";
 // what is checked is each read's result.
 const meter = meterStatements();
 const metered = meter.db;
-const meteredDb = createCrmDb(metered);
+const meteredDb = metered;
 
 async function measure<T>(fn: () => Promise<T>): Promise<T> {
   meter.reset();
@@ -101,7 +100,7 @@ describe("stage 6b rows read and query plans", () => {
       AT,
       AT,
     );
-    await createCrmDb(env.DB).batch(result.statements);
+    await env.DB.batch(result.statements);
     const results = await rawSql.all<{ id: string; paused_reason: string }>(
       "SELECT id, paused_reason FROM core_automations WHERE paused_reason IS NOT NULL ORDER BY id",
     );

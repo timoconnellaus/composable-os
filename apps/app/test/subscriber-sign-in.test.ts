@@ -13,7 +13,6 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
@@ -22,7 +21,7 @@ import { rawSql } from "./database.ts";
 import { callAs, ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const SCHOOL = `studio${Date.now().toString(36)}`;
 const PLAN = `${SCHOOL}.plan`;
 let admin: TestUser;

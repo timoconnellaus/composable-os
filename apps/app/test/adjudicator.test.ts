@@ -4,7 +4,6 @@
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import { invoke, PendingApprovalError, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { runAdjudicatorCron } from "../src/server/adjudicator.ts";
 import { aiContextFor } from "../src/server/ai.ts";
@@ -38,7 +37,7 @@ describe("policy adjudicator wiring", () => {
     await op("adjudicator.setPolicy", { text: "Escalate anything you are unsure about." });
     await op("adjudicator.update", { mode: "shadow" });
 
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const ai = aiContextFor(fakeEnv, db);
     expect(ai.onQueued).toBeTypeOf("function");
     const error = await invoke(

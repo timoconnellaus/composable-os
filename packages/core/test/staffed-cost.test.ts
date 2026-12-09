@@ -2,7 +2,6 @@
 // classes. A new class reads a handful of rows (the claims index is by account and end, so past
 // shifts are never read); giving the profile another account is a few queries, not one per class
 // (D1 allows 1,000 per invocation); a reconcile's clash check is one pass per account.
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -18,7 +17,7 @@ import { createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("stfcost");
 const COACH = `${ext}.coach`;

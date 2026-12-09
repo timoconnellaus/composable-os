@@ -45,6 +45,7 @@ import {
   type SecretPlace,
   sealClientSecret,
 } from "./registry-sealing.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
@@ -241,7 +242,7 @@ export interface OpenedSecrets {
  * auth secret cannot be pinned on an existing client by writing a row.
  */
 export async function readClientSecrets(
-  registry: D1Database,
+  registry: RegistryStatements,
   keyring: OpeningKeyring | null,
   environment: ClientEnvironmentName,
   client: ClientId,
@@ -318,7 +319,7 @@ export async function openClientSecrets(
  * calls it. A row that does not open is named in `problems`.
  */
 export async function exportClientSecrets(
-  env: HostKeys & { REGISTRY: D1Database },
+  env: HostKeys & { REGISTRY: RegistryStatements },
   client: Pick<ClientRecord, "id" | "environment" | "secretGeneration" | "imported">,
 ): Promise<{ derived: Record<string, string>; given: Record<string, string>; problems: string[] }> {
   const opened = await readClientSecrets(
@@ -355,7 +356,7 @@ export async function exportClientSecrets(
  * are; a row that does not open is left and named.
  */
 export async function resealClientSecrets(
-  registry: D1Database,
+  registry: RegistryStatements,
   keyring: OpeningKeyring,
   environment: ClientEnvironmentName,
   client: ClientId,

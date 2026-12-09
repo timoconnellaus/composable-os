@@ -26,7 +26,7 @@ import {
   recordTriggerSource,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -46,7 +46,7 @@ import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const EXERCISE = "programs.exercise";
 const PROGRAM = "programs.program";
 const SESSION = "programs.session";

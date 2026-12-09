@@ -5,7 +5,7 @@
 // in order, and none lost. One run is bounded whatever the backlog.
 import { env } from "cloudflare:workers";
 import { LOOKUPS_PER_RUN, runAccounting, SENDS_PER_RUN, STALE_MS } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -240,7 +240,7 @@ async function integrationsRetry(id: string) {
       actor: "human",
       user: b.admin,
       origin: { surface: "ui" },
-      db: createCrmDb(env.DB),
+      db: env.DB,
       integrations,
     },
   );
@@ -295,7 +295,7 @@ describe("one run", () => {
     }
     const meter = meterStatements();
     const result = await runAccounting({
-      db: createCrmDb(meter.db).query,
+      db: meter.db.query,
       integrations,
       clock: () => new Date(NOW),
     });

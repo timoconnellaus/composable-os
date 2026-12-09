@@ -2,7 +2,7 @@
 // calls `authorize()` for every route and server function; this module stays framework-free so it
 // can be tested directly in workerd.
 import { createIdentityProvider, type IdentityEnv, type Principal } from "@composable-os/auth";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import { type PreviewEnv, previewPrincipal } from "./build/preview.ts";
 import { staffCookieAllowed } from "./staff-origin.ts";
@@ -95,8 +95,7 @@ export async function authorize(
     // Server functions are judged by `refusesFixedRole` in their own middleware (start.ts): only
     // there is the function's file known.
     if (kind.handlerType === "router" && !packRoleMayReach(url.pathname)) {
-      if (await holdsPackRole(createCrmDb(env.DB), principal))
-        return { ok: false, response: forbidden() };
+      if (await holdsPackRole(env.DB, principal)) return { ok: false, response: forbidden() };
     }
     return { ok: true, principal };
   }
@@ -150,7 +149,7 @@ export async function refusesFixedRole(
   filename: string | undefined,
 ): Promise<boolean> {
   if (!principal || packRoleMayCallServerFn(filename)) return false;
-  return holdsPackRole(createCrmDb(env.DB), principal);
+  return holdsPackRole(env.DB, principal);
 }
 
 /**

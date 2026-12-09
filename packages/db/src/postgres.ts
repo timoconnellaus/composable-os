@@ -883,8 +883,8 @@ export async function runReadOnlyUnit(
 }
 
 /**
- * The CrmDb for one client's schema on Postgres. Named apart from the D1 `createCrmDb(d1)` while
- * both exist on the `postgres` branch (the spec's `createCrmDb({ connection, schema })`).
+ * The CrmDb for one client's schema on Postgres. Named apart from the D1 `d1` while
+ * both exist on the `postgres` branch (the spec's `({ connection, schema })`).
  */
 export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
   const units = new SchemaUnits(options);

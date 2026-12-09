@@ -20,7 +20,7 @@ import {
   baselineMigrationName,
   migrateClientSchema,
   postgresLevel,
-  registryAsD1,
+  registryStatements,
   removePostgresClient,
 } from "../src/postgres-operator.ts";
 import {
@@ -33,6 +33,7 @@ import {
 import { dropQueryReaderStatements } from "../src/query-sql.ts";
 import type { ClientId } from "../src/registry.ts";
 import { addSenderDomain, listSenderDomains, verifySenderDomain } from "../src/registry-senders.ts";
+import type { RegistryStatements } from "../src/registry-statements.ts";
 import {
   addClientRows,
   beginOperation,
@@ -59,7 +60,7 @@ const registrySchema = `r${suffix}o`;
 const prefix = `t${suffix}`;
 const version = baseline().version;
 let registry: CrmDb;
-let reg: D1Database;
+let reg: RegistryStatements;
 const made: string[] = [];
 
 const raw = (text: string, parameters: unknown[] = []) => CompiledQuery.raw(text, parameters);
@@ -94,7 +95,7 @@ const newClient = (client: string) => ({
 beforeAll(async () => {
   await prepareFleetDatabase(connection, read("registry.sql"), { registrySchema });
   registry = registryDb(connection, registrySchema);
-  reg = registryAsD1(registry);
+  reg = registryStatements(registry);
 });
 
 afterAll(async () => {

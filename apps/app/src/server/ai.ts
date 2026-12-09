@@ -37,7 +37,7 @@ import {
   type VectorStore,
   vectorizeStore,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb, databaseOf } from "@composable-os/db";
+import { type CrmDb, databaseOf } from "@composable-os/db";
 import { voiceContextFor } from "./assistant/voice.ts";
 import { clientKeyOf } from "./client-key.ts";
 import { bothCommitHooks, type LiveEnv, liveCommitHook } from "./live/index.ts";
@@ -208,7 +208,7 @@ export async function runEmbeddingCatchUp(env: AiAppEnv, db: CrmDb, now = new Da
 /** The 10-minute cron's entry: the catch-up over this Worker's D1. Never throws. */
 export async function runEmbeddingCron(env: AiAppEnv & { DB: CrmDb }) {
   try {
-    const result = await runEmbeddingCatchUp(env, createCrmDb(env.DB));
+    const result = await runEmbeddingCatchUp(env, env.DB);
     if (result?.drained.taken || result?.backfill.queued) {
       console.log(
         `embeddings: backfill queued ${result.backfill.queued}, embedded ${result.drained.embedded}, ` +

@@ -65,7 +65,6 @@ import {
   type PublicPrincipal,
   tellAdmins,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import {
   propsClientEnvironment,
   refusalResponse,
@@ -131,7 +130,7 @@ async function noVisitorNotice(env: ApiEnv): Promise<void> {
   const now = new Date(at).toISOString();
   console.error("client app calls name no visitor address: they share one rate limit (ADR 0940)");
   await tellAdmins(
-    createCrmDb(env.DB),
+    env.DB,
     "Your web app does not pass on its visitors' addresses",
     "Calls from your web app over its binding name no visitor's address, so all its visitors " +
       "share one rate limit. Update its src/host.ts: send `headers: () => forVisitor(request)` " +
@@ -205,7 +204,7 @@ export async function boundContext(
       { reason: "one_hat" },
     );
   }
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const address = await boundAddress(request, env);
   if (asPractitioner) {
     const resolved = (await practitioners(env)?.resolveSession(asPractitioner)) ?? null;

@@ -30,7 +30,6 @@ import {
   practitionerSignedInStatement,
   type RateLimitBinding,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -100,7 +99,7 @@ export interface PractitionerAuthOptions {
 const timestamps = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
 export function createPractitionerAuth(options: PractitionerAuthOptions) {
-  const crm = createCrmDb(options.db);
+  const crm = options.db;
   const clock = options.clock ?? (() => new Date());
   return betterAuth({
     database: betterAuthDatabase(crm),
@@ -236,7 +235,7 @@ export function practitionerIdentity(
   auth: PractitionerAuthInstance | Promise<PractitionerAuthInstance>,
   db: AuthDatabase,
 ): PractitionerIdentity {
-  const crm = createCrmDb(db);
+  const crm = db;
   const identity: PractitionerIdentity = {
     async resolve(request) {
       return (await identity.resolveSession(request)).principal;

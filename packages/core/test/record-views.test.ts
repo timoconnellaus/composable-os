@@ -4,7 +4,7 @@
 // `pg_get_viewdef`'s, in the order the views were made, and an emptied schema is built again from
 // the baseline.
 import { env } from "cloudflare:workers";
-import { catalogue, POSTGRES_SCHEMA_VERSION } from "@composable-os/db";
+import { CORE_SCHEMA_VERSION, catalogue } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ImportedStateRefused, rebuildRecordViews } from "../src/extensions/record-views.ts";
 import { db, type RawStatement, rawSql } from "./database.ts";
@@ -30,7 +30,7 @@ async function remake(): Promise<void> {
   const url = (env as unknown as { HYPERDRIVE: { connectionString: string } }).HYPERDRIVE
     .connectionString;
   await dropBuiltSchema(url, schema);
-  await buildSchema(url, schema, { schemaVersion: POSTGRES_SCHEMA_VERSION });
+  await buildSchema(url, schema, { schemaVersion: CORE_SCHEMA_VERSION });
 }
 
 const now = "2026-11-28T00:00:00Z";

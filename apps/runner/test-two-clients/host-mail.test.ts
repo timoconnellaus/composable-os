@@ -25,7 +25,6 @@ import {
   signInMailState,
   staffInviteEmail,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { environmentFor, REGISTRY_REFRESH_MS } from "@composable-os/db/client-environment";
 import type { ClientId } from "@composable-os/db/registry";
 import { addSenderDomain, verifySenderDomain } from "@composable-os/db/registry-senders";
@@ -87,14 +86,14 @@ function client(clientEnvironment: Env, admin: ActingUser) {
     actor: "human",
     user: admin,
     origin: { surface: "ui" },
-    db: createCrmDb(clientEnvironment.DB),
+    db: clientEnvironment.DB,
     integrations,
     extensionHost: extensionHost(clientEnvironment),
   });
   return {
     env: clientEnvironment,
     integrations,
-    db: createCrmDb(clientEnvironment.DB).query,
+    db: clientEnvironment.DB.query,
     op: <T>(name: string, input: unknown) => invokeByName(name, input, ctx()) as Promise<T>,
   };
 }

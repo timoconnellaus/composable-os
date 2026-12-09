@@ -2,7 +2,6 @@
 // for a business with a year of time entries and leave. A period's totals and its lock read the
 // period's entries through their date index and its leave days through theirs, never the year;
 // a period of 10,000 entry lines is totalled in a few dozen statements.
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
@@ -12,7 +11,7 @@ import { createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("recost");
 const fixture = manifest(ext, { objects: {} } as never);

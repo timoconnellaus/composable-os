@@ -6,7 +6,7 @@
 // packs are still installed on first use.
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { HOST_ONLY_META } from "@composable-os/db/sql-export";
+import { HOST_ONLY_META } from "@composable-os/db/postgres-transfer";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
 import Runner, { ClientRunner } from "../src/index.ts";

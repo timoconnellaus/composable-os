@@ -8,7 +8,6 @@
 // create or move off a free time is refused by every door; staff are warned and the write is
 // made, never over a clash. The database's own clock decides what has ended, so every time here
 // is years ahead of it (2031); the host's clock is injected.
-import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -895,7 +894,7 @@ describe("the customer's check", () => {
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const meteredDb = createCrmDb(metered);
+const meteredDb = metered;
 
 describe("what a call costs", () => {
   it("31 days of 20 busy coaches is a fixed number of reads, as for one quiet coach", async () => {

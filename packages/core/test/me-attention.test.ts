@@ -12,7 +12,8 @@
 // It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): a fixed number, the same after another
 // pack with holders and an agreement point is installed.
-import type { createCrmDb } from "@composable-os/db";
+
+import type { CrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser, AttentionItem, CustomerPrincipal } from "../src/index.ts";
@@ -191,7 +192,7 @@ const ids: Record<string, string> = {};
 const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
 const as = (buyer: Buyer | CustomerPrincipal) =>
   outside("principal" in buyer ? buyer.principal : buyer);
-const attention = (buyer: Buyer, db?: ReturnType<typeof createCrmDb>) =>
+const attention = (buyer: Buyer, db?: CrmDb) =>
   run<{ days: number; items: AttentionItem[] }>(
     "me.attention",
     {},

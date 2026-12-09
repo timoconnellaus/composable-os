@@ -25,7 +25,6 @@ import {
   refreshSchemaRegistry,
   setVideoHost,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -50,7 +49,7 @@ import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const STREAM = `${ORIGIN}/api/v1/media/fake-stream`;
 const stream = createFakeStream({ baseUrl: STREAM, autoReady: false });
 /** Stream finishing what it was sent: every video the fake was given is ready. */

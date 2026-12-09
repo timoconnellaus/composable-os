@@ -20,7 +20,7 @@ import {
   previewTicketKey,
   signPreviewTicket,
 } from "@composable-os/core";
-import { type CrmDb, catalogue, createCrmDb, tableColumns } from "@composable-os/db";
+import { type CrmDb, catalogue, tableColumns } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { extensionHost } from "../src/index.ts";
@@ -40,13 +40,13 @@ const port: BuildPreview = {
   },
   discard: () => copy.discard(),
   restore: async () => false,
-  database: () => createCrmDb(copyDb),
+  database: () => copyDb,
   invoke: (operation, input, as) =>
     invokeByName(operation, input, {
       ...context(as.user),
       actor: as.actor,
       origin: as.origin,
-      db: createCrmDb(copyDb),
+      db: copyDb,
       extensionHost: extensionHost(draftEnv),
     }),
   async ticket(viewer, subject) {
@@ -278,7 +278,7 @@ describe("an extension in the draft (criteria 1, 4)", { timeout: 90_000 }, () =>
     });
     expect(built.change.live).toContain("Project: a new kind of record, empty");
     // On the copy, not on live.
-    expect(await tableOn(`x_${id}_project`, createCrmDb(copyDb))).toBe(true);
+    expect(await tableOn(`x_${id}_project`, copyDb)).toBe(true);
     expect(await tableOn(`x_${id}_project`)).toBe(false);
     const seen = await draft();
     expect(seen.changes.map((c) => [c.kind, c.state])).toEqual([["extension", "draft"]]);

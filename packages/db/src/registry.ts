@@ -11,6 +11,7 @@ import type { Product } from "@composable-os/products";
 // CLI never relies on it: it passes the products of the release it works against.
 import { PRODUCT_IDS, productById } from "@composable-os/products/built";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
 export const REGISTRY_MIGRATIONS_TABLE = "registry_migrations";
@@ -832,12 +833,12 @@ export function stampOf(row: { value: number; nonce: string } | null | undefined
 }
 
 /** The registry's change counter: one row read. */
-export async function readRegistryVersion(registry: D1Database): Promise<number> {
+export async function readRegistryVersion(registry: RegistryStatements): Promise<number> {
   return stampOf(await registry.prepare(STAMP_SQL).first()).version;
 }
 
 /** The registry's stamp (`RegistrySnapshot.stamp`): one row read. */
-export async function readRegistryStamp(registry: D1Database): Promise<string> {
+export async function readRegistryStamp(registry: RegistryStatements): Promise<string> {
   return stampOf(await registry.prepare(STAMP_SQL).first()).stamp;
 }
 
@@ -873,7 +874,7 @@ export interface RegistryRows {
  * transaction, so the stamp is the stamp of the rows read with it. A row the code would not
  * accept is left out and named in `problems`.
  */
-export async function readRegistry(registry: D1Database): Promise<RegistrySnapshot> {
+export async function readRegistry(registry: RegistryStatements): Promise<RegistrySnapshot> {
   const [meta, clients, settings, hostnames, senders] = await registry.batch([
     registry.prepare(STAMP_SQL),
     registry.prepare(

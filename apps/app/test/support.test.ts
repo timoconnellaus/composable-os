@@ -5,7 +5,6 @@
 
 import { env } from "cloudflare:workers";
 import { AiAllowanceError, clearEntitlementsCache, newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { modelsFor } from "../src/server/ai.ts";
@@ -377,12 +376,12 @@ describe("plan limits through the UI adapter", () => {
 
   it("blocks platform AI when the allowance is used up", async () => {
     await setPlan({ plan: "free", platformAi: false });
-    const models = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, createCrmDb(env.DB));
+    const models = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, env.DB);
     await expect(
       models?.run("summarise", [{ role: "user", content: "hello" }]),
     ).rejects.toBeInstanceOf(AiAllowanceError);
     await setPlan({ plan: "free", platformAi: true });
-    const allowed = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, createCrmDb(env.DB));
+    const allowed = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, env.DB);
     expect((await allowed?.run("summarise", [{ role: "user", content: "hello" }]))?.model).toBe(
       "fake",
     );

@@ -14,7 +14,6 @@ import {
   resolveActingUser,
   type ThreadMemoryState,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runOperation } from "../src/server/operations.ts";
@@ -22,7 +21,7 @@ import { threadState as state, turn } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
 
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(role: "member" | "admin" = "member") {

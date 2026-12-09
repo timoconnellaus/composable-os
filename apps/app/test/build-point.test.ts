@@ -6,7 +6,6 @@
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import { type AssistantEvent, invoke, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fromFrame, PREVIEW_MESSAGE } from "../src/components/build/build-preview.tsx";
 import {
@@ -163,7 +162,7 @@ describe("what Build takes from the frame (criterion 2)", () => {
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as BuilderHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function admin() {

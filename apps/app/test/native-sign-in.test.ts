@@ -20,7 +20,6 @@ import {
   tokenSession,
 } from "@composable-os/client";
 import { inviteCustomer } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { handleNativeStaffSignIn } from "../src/server/http/native.ts";
@@ -31,7 +30,7 @@ import { memoryStore } from "./helpers.ts";
 import { callAs, ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 /** Staff codes the host would have emailed, by address. */

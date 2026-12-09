@@ -6,13 +6,12 @@ import { env } from "cloudflare:workers";
 import type { A2uiPart } from "@composable-os/agent-a2ui";
 import type { Principal } from "@composable-os/auth";
 import { resolveActingUser, type TranscriptItem } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";
 import { turn as assistantTurn, threadState as state } from "./assistant-helpers.ts";
 import { rawSql } from "./database.ts";
 
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(): Promise<Principal> {

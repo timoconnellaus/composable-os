@@ -18,7 +18,6 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -38,7 +37,7 @@ import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const fetcher = (async (input: string, init?: RequestInit) =>
   (await handleApi(new Request(input, init), hostEnv)) ??
   new Response("Not found", { status: 404 })) as unknown as typeof fetch;

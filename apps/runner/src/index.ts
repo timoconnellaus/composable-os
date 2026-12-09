@@ -56,7 +56,6 @@ import {
   type WorkspaceWrite,
   watchSubscriberSignup,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { RUNNER_METHODS } from "@composable-os/db/client-bindings";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import {
@@ -287,7 +286,7 @@ export class ClientRunner implements RunnerRpc {
    * its own, so a run cut off part way leaves the ones it finished, and the next run does the rest.
    */
   async installShipped(): Promise<ShippedInstallResult[]> {
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     const stamped = await stampedInstall(db, this.#env, (commits) =>
       extensionWorkspace(this.#env).holdsShipped(commits),
     );
@@ -696,9 +695,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
  * nothing is lost. Unreadable settings count as engaged.
  */
 export async function minuteTick(env: Env, at: Date) {
-  const settings = await minuteStep("kill switch", () =>
-    loadAutomationSettings(createCrmDb(env.DB).query),
-  );
+  const settings = await minuteStep("kill switch", () => loadAutomationSettings(env.DB.query));
   if (!settings || settings.killSwitch) {
     return {
       paused: true,
@@ -729,7 +726,7 @@ export async function minuteTick(env: Env, at: Date) {
   const deferredRuns = await minuteStep("deferred runs", () => runDeferredDue(env, at));
   const outbox = await minuteStep("outbox", () =>
     retryOutbox(
-      createCrmDb(env.DB),
+      env.DB,
       async (messages) => {
         await dispatchAutomationMessages(env, messages, { now: at });
         // As the queue consumer does: retried record events also re-embed (ADR 0154).
@@ -744,9 +741,7 @@ export async function minuteTick(env: Env, at: Date) {
   // Notification delivery (ADR 0172): email / Slack per preferences, escalation, the digest.
   const notifications = await minuteStep("notifications", () => runNotificationCron(env, at));
   // Duplicates (ADR 0247): the name-key backfill, a full scan in progress, the nightly scan.
-  const duplicates = await minuteStep("duplicates", () =>
-    runDuplicateCron(createCrmDb(env.DB), at),
-  );
+  const duplicates = await minuteStep("duplicates", () => runDuplicateCron(env.DB, at));
   // Orders (stage 25, ADR 0429): expire unpaid orders, apply verified payments left over.
   const orders = await minuteStep("orders", () => runOrdersTick(env, at));
   // Payouts (stage 52 step 4, ADR 0793): once a business day, the payouts the provider sent to
@@ -754,7 +749,7 @@ export async function minuteTick(env: Env, at: Date) {
   // backlog is read. A quiet minute is one read by key (or, before the first read, whether a
   // payment account is bound); a failing provider is retried later and holds nothing else up.
   const payouts = await minuteStep("payouts", () =>
-    runPayoutsDue(createCrmDb(env.DB), {
+    runPayoutsDue(env.DB, {
       integrations: integrationRuntime(env),
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
@@ -762,7 +757,7 @@ export async function minuteTick(env: Env, at: Date) {
   );
   // Content (stage 28, ADR 0441): scheduled publishes whose time has come go live.
   const publishing = await minuteStep("publishing", () =>
-    runPublishDue(createCrmDb(env.DB), {
+    runPublishDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
       ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
@@ -770,7 +765,7 @@ export async function minuteTick(env: Env, at: Date) {
   );
   // The published-text index (stage 38, ADR 0700): caught up with what the objects declare.
   const reindex = await minuteStep("published text", () =>
-    runReindexDue(createCrmDb(env.DB), {
+    runReindexDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
     }),
@@ -778,7 +773,7 @@ export async function minuteTick(env: Env, at: Date) {
   // Recurring schedules (stage 31, ADR 0500): series written since the last tick, and each once a
   // day after its local midnight, make their records up to the horizon.
   const recurring = await minuteStep("recurring", () =>
-    runRecurringDue(createCrmDb(env.DB), {
+    runRecurringDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
       ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
@@ -788,7 +783,7 @@ export async function minuteTick(env: Env, at: Date) {
   // host, one batch each; holds nobody can take, and from the cut-off on, go back to everyone.
   // The real clock, not the tick's: a tick that runs late must not promote after the cut-off.
   const waitlist = await minuteStep("waitlist", () =>
-    runWaitlistDue(createCrmDb(env.DB), {
+    runWaitlistDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
     }),
@@ -796,7 +791,7 @@ export async function minuteTick(env: Env, at: Date) {
   // Timed moves (stage 31a step 7, ADR 0550): records a declared moment has passed move as the
   // host (a booking still booked after its class, on a class whose list was taken, a no-show).
   const timedMoves = await minuteStep("timed moves", () =>
-    runTimedMovesDue(createCrmDb(env.DB), {
+    runTimedMovesDue(env.DB, {
       floor: parseFloor(env.APPROVAL_FLOOR),
       ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
     }),
@@ -804,13 +799,13 @@ export async function minuteTick(env: Env, at: Date) {
   // The roster (stage 45, ADRs 0623 and 0624): offers past their cut-off lapse; once a day the
   // rosterers hear of shifts with nobody on them. A quiet minute is a few reads and no write.
   const staffing = await minuteStep("staffing", () =>
-    runStaffingDue(createCrmDb(env.DB), { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+    runStaffingDue(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
   );
   // Checklists (stage 45 step 4b, ADR 0650): runs made a day ahead, kept with their shift, and
   // closed as missed (the rosterers told) or cancelled after their grace. A quiet minute is a few
   // reads and no write.
   const checklists = await minuteStep("checklists", () =>
-    runChecklistDue(createCrmDb(env.DB), {
+    runChecklistDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
     }),
@@ -819,16 +814,16 @@ export async function minuteTick(env: Env, at: Date) {
   // bookingSystem:manage told once when it is 3 days from the largest age and once when it passes
   // it; the lists' log rows past 30 days removed. A quiet minute is two reads and no write.
   const bookingSystemLists = await minuteStep("booking system lists", () =>
-    runOutsideListsDue(createCrmDb(env.DB), at),
+    runOutsideListsDue(env.DB, at),
   );
   // Read and understood (stage 38, ADR 0706): once a local day, the reminders of what is still to
   // read, the owners' weekly notice and the welcome of new accounts. A quiet minute is two reads.
   const acknowledgements = await minuteStep("acknowledgements", () =>
-    runAckDue(createCrmDb(env.DB), { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
+    runAckDue(env.DB, { clock: () => at, floor: parseFloor(env.APPROVAL_FLOOR) }),
   );
   // Agreements (stage 44, ADR 0640): scheduled versions whose time has come take effect.
   const agreements = await minuteStep("agreements", () =>
-    runAgreementsDue(createCrmDb(env.DB), {
+    runAgreementsDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
     }),
@@ -837,7 +832,7 @@ export async function minuteTick(env: Env, at: Date) {
   // guest's, once its purchase settled; one whose send failed and may be tried again).
   const agreementCopies = await minuteStep("agreement copies", () =>
     sendAgreementCopies({
-      db: createCrmDb(env.DB).query,
+      db: env.DB.query,
       integrations: integrationRuntime(env),
       clock: () => at,
     }),
@@ -845,7 +840,7 @@ export async function minuteTick(env: Env, at: Date) {
   // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
   // is one indexed read.
   const quotes = await minuteStep("quotes", () =>
-    runQuotesDue(createCrmDb(env.DB), {
+    runQuotesDue(env.DB, {
       clock: () => at,
       floor: parseFloor(env.APPROVAL_FLOOR),
     }),
@@ -853,7 +848,7 @@ export async function minuteTick(env: Env, at: Date) {
   // Customer sign-in (ADR 0459): admins hear within a minute when a plan going on sale opened
   // sign-up to anyone ("anyone starting a subscription" on). Nothing while the switch is off.
   const customerSignup = await minuteStep("customer sign-up", async () => {
-    const { opened } = await watchSubscriberSignup(createCrmDb(env.DB), at);
+    const { opened } = await watchSubscriberSignup(env.DB, at);
     return { opened };
   });
   // Quiet hours (stage 30, ADR 0676): texts and pushes that waited for them to end are ready to
@@ -862,7 +857,7 @@ export async function minuteTick(env: Env, at: Date) {
   // connection (ADR 0672); pushes are their gatekeeper's (a later step). A quiet minute is two
   // indexed reads.
   const routineMessages = await minuteStep("routine messages", async () => {
-    const db = createCrmDb(env.DB).query;
+    const db = env.DB.query;
     const released = await releaseWaitingRoutineMessages(db, at.toISOString());
     const texts = await sendReadyTexts(
       { db, integrations: integrationRuntime(env) },
@@ -875,7 +870,7 @@ export async function minuteTick(env: Env, at: Date) {
   // the settled days. A quiet minute is one indexed read.
   const accounting = await minuteStep("accounting", () =>
     runAccountingDue({
-      db: createCrmDb(env.DB).query,
+      db: env.DB.query,
       integrations: integrationRuntime(env),
       clock: () => at,
     }),

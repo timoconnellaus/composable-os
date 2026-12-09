@@ -1,5 +1,5 @@
 // A client's sender domains in the registry (registry migration 0796; ADR 0616, "Email sending
-// per client"): the operator's writes, over any `D1Database` (the registry's binding in a test,
+// per client"): the operator's writes, over any `RegistryStatements` (the registry's binding in a test,
 // or D1's REST API from `cos`).
 //
 // Exported as `@composable-os/db/registry-senders`, never from `@composable-os/db`: packages/core
@@ -18,6 +18,7 @@ import {
   sameDomainTree,
   validateClientId,
 } from "./registry.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 /** One of a client's sender domains, as the registry holds it. */
 export interface SenderDomainRecord {
@@ -140,7 +141,7 @@ function checkedDomain(domain: string): string {
 
 /** Every sender domain of the registry, or of one client. */
 export async function listSenderDomains(
-  registry: D1Database,
+  registry: RegistryStatements,
   client?: string,
 ): Promise<SenderDomainRecord[]> {
   const statement = client
@@ -173,7 +174,7 @@ export async function listSenderDomains(
  * shared suffix, a shared mail domain, and the fleet's own domain (`senderDomainRefusal`).
  */
 export async function addSenderDomain(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: string,
   domain: string,
   options: { fleetDomain?: string | null } = {},
@@ -204,7 +205,7 @@ export async function addSenderDomain(
  * registry. Refused when the domain is not the client's.
  */
 export async function verifySenderDomain(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: string,
   domain: string,
   at: string = new Date().toISOString(),
@@ -220,7 +221,7 @@ export async function verifySenderDomain(
 
 /** Marks `client`'s `domain` unverified: the client stops sending from it. */
 export async function unverifySenderDomain(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: string,
   domain: string,
 ): Promise<void> {
@@ -235,7 +236,7 @@ export async function unverifySenderDomain(
 
 /** Removes `client`'s `domain`. Removing a client removes its domains with it (ON DELETE CASCADE). */
 export async function removeSenderDomain(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: string,
   domain: string,
 ): Promise<void> {

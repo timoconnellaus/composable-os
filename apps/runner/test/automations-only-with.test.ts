@@ -12,7 +12,6 @@ import {
   loadEnabledAutomations,
   memoryRateLimit,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
@@ -299,7 +298,7 @@ describe("onlyWith (ADR 0812)", () => {
 
   it("costs one more read, by primary key, only when a matched automation names onlyWith", async () => {
     const meter = meterStatements();
-    const metered = createCrmDb(meter.db);
+    const metered = meter.db;
     await loadEnabledAutomations(metered.query, ["record"], [`${USER}.note`]);
     expect(meter.statements).toHaveLength(1);
     meter.reset();

@@ -44,7 +44,7 @@ import {
   toOperationError,
   type WritesLimit,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb, jsonColumnOf } from "@composable-os/db";
+import { type CrmDb, jsonColumnOf } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
 import { runModelRole } from "../extensions/ai.ts";
@@ -364,7 +364,7 @@ export class RunHost extends RpcTarget {
     const core = coreOperations.find((op) => op.name === operation);
     if (core) return core.risk === "read";
     if (!operation.startsWith("x.")) return false;
-    const tool = await resolveExtensionOperation(createCrmDb(this.#env.DB).query, operation);
+    const tool = await resolveExtensionOperation(this.#env.DB.query, operation);
     return tool?.risk === "read";
   }
 
@@ -456,7 +456,7 @@ export class RunHost extends RpcTarget {
             ...(run.outside.clientAddress ? { clientAddress: run.outside.clientAddress } : {}),
             ...this.#collect(),
             origin: this.#toolOrigin(),
-            db: createCrmDb(this.#env.DB),
+            db: this.#env.DB,
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
             ...this.#events(),
             ...(await this.#tools(operation)),
@@ -467,7 +467,7 @@ export class RunHost extends RpcTarget {
             actor: "extension",
             user: run.user,
             origin: this.#toolOrigin(),
-            db: createCrmDb(this.#env.DB),
+            db: this.#env.DB,
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
             extension: {
               id: run.extensionId,
@@ -534,7 +534,7 @@ export class RunHost extends RpcTarget {
           rootEventId: automation.rootEventId,
           ...(automation.simulate ? { test: true } : {}),
         },
-        db: createCrmDb(this.#env.DB),
+        db: this.#env.DB,
         floor: parseFloor(this.#env.APPROVAL_FLOOR),
         extension: { id: run.extensionId, permissions: run.permissions },
         reason: `Automation ${automation.automationId}`,
@@ -626,7 +626,7 @@ export class RunHost extends RpcTarget {
           actor: caller.actor,
           user: caller.user,
           origin: caller.origin,
-          db: createCrmDb(this.#env.DB),
+          db: this.#env.DB,
           floor: parseFloor(this.#env.APPROVAL_FLOOR),
           grantedPermissions: caller.grantedPermissions as Permission[] | undefined,
           reason: caller.reason ?? "Code Mode script",
@@ -657,7 +657,7 @@ export class RunHost extends RpcTarget {
   }
 
   async #storage(op: "get" | "set" | "del" | "list", args: unknown[]): Promise<unknown> {
-    const db = createCrmDb(this.#env.DB).query;
+    const db = this.#env.DB.query;
     const key = String(args[0] ?? "");
     if (op !== "list" && (key.length < 1 || key.length > 512)) {
       throw new Error("Storage keys are 1 to 512 characters");
@@ -745,7 +745,7 @@ export class RunHost extends RpcTarget {
       return reply({ ok: true, value: { sent: 0, held: 0, off: false, none: true } });
     }
     const env = this.#env as unknown as Env;
-    const db = createCrmDb(env.DB).query;
+    const db = env.DB.query;
     try {
       await refreshSchemaRegistry(db);
       const connection = await routineMailConnection(env, automation.automationId);

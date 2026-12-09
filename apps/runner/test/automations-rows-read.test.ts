@@ -8,7 +8,6 @@ import {
   purgeAutomationRuns,
   recordsOnDate,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "./automation-fixture.ts";
 import { type RawStatement, rawSql } from "./database.ts";
@@ -20,7 +19,7 @@ import { meterStatements } from "./statement-meter.ts";
 // what is checked is each read's result.
 const meter = meterStatements();
 const metered = meter.db;
-const meteredDb = createCrmDb(metered);
+const meteredDb = metered;
 
 async function measure<T>(fn: () => Promise<T>): Promise<T> {
   meter.reset();

@@ -1,7 +1,7 @@
 // A client's schema out and back in on Postgres (stage 67 step 11; ADR 0614 and stage 66's export
 // and import, moved to Postgres as the spec says: "Export and import read and write a schema"):
 // what `cos client export`, `import` and `remove` call through the operator's Worker, between two
-// schemas of one database or two databases. Beside `sql-export.ts` (D1's) until the switch.
+// schemas of one database or two databases.
 //
 // **What an export is.** Parts (`SchemaExportPart`), each a list of a table's rows as one `jsonb`
 // array kept as text from the database to the file and back (never parsed in JavaScript, so a
@@ -40,7 +40,9 @@ import {
 } from "./postgres-migrations.ts";
 import { queryReaderStatements } from "./query-sql.ts";
 import type { ClientId } from "./registry.ts";
-import { HOST_ONLY_META } from "./sql-export.ts";
+
+/** `core_meta` keys that hold for this host only: never exported, deleted by an import. */
+export const HOST_ONLY_META = ["shipped_install"] as const;
 
 export const SCHEMA_EXPORT_FORMAT = "cos-pg-export/1";
 

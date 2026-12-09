@@ -12,7 +12,6 @@
 import { env } from "cloudflare:workers";
 import { createCustomerAuth, customerIdentity, getPractitionerIdentity } from "@composable-os/auth";
 import { inviteCustomer, invoke } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi, handlePractitionerAuth } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
@@ -26,7 +25,7 @@ const apiEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: ORIGIN,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Codes the host would have emailed, by address and hat. */
 const codes = new Map<string, string>();

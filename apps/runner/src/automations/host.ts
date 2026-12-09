@@ -23,7 +23,7 @@ import {
   waitingFor,
   zonedTime,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb, flag, jsonColumn } from "@composable-os/db";
+import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
 import type {
   AutomationEvent,
   AutomationJournalEntry,
@@ -52,15 +52,15 @@ async function loadDefinition(
   /** The extensions it runs only with that are not installed and on (ADR 0812). */
   waitingFor: string[];
 } | null> {
-  const row = await createCrmDb(env.DB)
-    .query.selectFrom("core_automations")
+  const row = await env.DB.query
+    .selectFrom("core_automations")
     .selectAll()
     .where("id", "=", automationId)
     .executeTakeFirst();
   const spec = row ? parseSpec(row.spec) : null;
   if (!row || !spec) return null;
   // One that runs only with an extension that is not installed and on starts nothing (ADR 0812).
-  const waiting = waitingFor(spec, await activeOnlyWith(createCrmDb(env.DB).query, [spec]));
+  const waiting = waitingFor(spec, await activeOnlyWith(env.DB.query, [spec]));
   return {
     definition: {
       id: row.id,
@@ -137,7 +137,7 @@ async function loadDraftDefinition(
  * the row. It is the one write a draft test makes besides test mode's own; install reuses it.
  */
 async function ensurePrincipal(
-  db: ReturnType<typeof createCrmDb>["query"],
+  db: CrmDb["query"],
   extensionId: string,
   manifest: ExtensionManifest,
 ): Promise<void> {
@@ -169,7 +169,7 @@ export async function testAutomation(
   input: AutomationTestInput,
   options: ExecutorOptions = {},
 ): Promise<AutomationTestReport> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const db = crm.query;
   const executor = new Executor(env, options);
   const policy = await loadApprovalPolicy(db);
@@ -486,8 +486,8 @@ interface RunRow {
 }
 
 async function loadRun(env: { DB: CrmDb }, runId: string): Promise<RunRow> {
-  const row = await createCrmDb(env.DB)
-    .query.selectFrom("core_automation_runs")
+  const row = await env.DB.query
+    .selectFrom("core_automation_runs")
     .select([
       "id",
       "automation_id",
@@ -517,8 +517,8 @@ async function rerun(
     throw new Error(`Only failed runs can be retried (this one is ${run.status})`);
   }
   // Already asked for and waiting its turn (ADR 0573): the same run, not another one.
-  const waiting = await createCrmDb(env.DB)
-    .query.selectFrom("core_automation_runs")
+  const waiting = await env.DB.query
+    .selectFrom("core_automation_runs")
     .select("id")
     .where(mode === "retry" ? "retry_of" : "replay_of", "=", runId)
     .where("status", "=", "queued")

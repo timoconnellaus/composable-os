@@ -11,7 +11,6 @@ import {
   memoryRateLimit,
   sendCustomerCode,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   CUSTOMER_COOKIE_PREFIX,
@@ -28,7 +27,7 @@ const STAFF_SECRET = "test-secret-test-secret-test-secret-123";
 const CUSTOMER_SECRET = "customer-secret-customer-secret-456";
 const CLIENT_IP = "203.0.113.77";
 const CLIENT_AGENT = "TestBrowser/9.9 (client agent)";
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 // The email-send gatekeeper, faked as other tests fake it: every send applies at once.
 type Call = Parameters<CallIntegration>[0];

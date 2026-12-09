@@ -22,7 +22,7 @@ import {
   ticketCaller,
   verifyLiveTicket,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -277,7 +277,7 @@ export class LiveRoom extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   /** Whether `caller` still stands, read from the client's database; not standing when unread. */
   async #stands(caller: LiveCaller): Promise<boolean> {
     try {
-      return await liveCallerStands(createCrmDb(this.#env.DB).query, caller);
+      return await liveCallerStands(this.#env.DB.query, caller);
     } catch (error) {
       console.error("live room could not read a caller's standing", error);
       return false;

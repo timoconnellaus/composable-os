@@ -4,7 +4,6 @@
 // entries that end after it starts (by account and end), never the history, so the two cost the
 // same. Sixty people left open with no shift: one tick marks at most fifty and stays well under
 // D1's 1,000 statements per invocation (the local runtime does not enforce it).
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, runStaffingDue } from "../src/index.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
@@ -14,7 +13,7 @@ import { context, createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("timecost");
 const NOW = "2026-06-20T10:00:00.000Z";

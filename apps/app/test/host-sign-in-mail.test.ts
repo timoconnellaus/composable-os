@@ -7,7 +7,6 @@
 import { env } from "cloudflare:workers";
 import { createIdentityProvider, provideStaffCodes } from "@composable-os/auth";
 import { inviteCustomer, newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { staffCodesFor } from "../src/server/host-mail.ts";
 import { type ApiEnv, handleApi } from "../src/server/http/api.ts";
@@ -23,7 +22,7 @@ const hostEnv = {
 } as unknown as ApiEnv;
 // As src/server.ts gives it on every request.
 provideStaffCodes(hostEnv, staffCodesFor(hostEnv));
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 async function post(path: string, body: unknown) {

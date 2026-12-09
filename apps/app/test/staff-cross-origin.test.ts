@@ -11,7 +11,6 @@
 import { env } from "cloudflare:workers";
 import { createCustomerAuth, customerIdentity } from "@composable-os/auth";
 import { coreInvoker, handleMedia, inviteCustomer, issueDeviceSession } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SOCKET_PATH } from "../src/server/assistant/http.ts";
 import { handleAgreementPdf } from "../src/server/http/agreement-pdf.ts";
@@ -40,7 +39,7 @@ const apiEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: ORIGIN,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let admin: TestUser;
 let customerCookie = "";

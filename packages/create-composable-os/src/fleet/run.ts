@@ -22,6 +22,7 @@ import {
   operatorCallerProps,
   runnerCallerProps,
 } from "@composable-os/db/client-proofs";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import { firstAdminEmail, REGISTRY_MIGRATIONS_TABLE } from "@composable-os/db/registry";
 import { migrationOf } from "@composable-os/db/sql-split";
 import {
@@ -874,19 +875,19 @@ async function withContext(
 
 /**
  * The registry's schema of a fleet on Postgres, from `cos`: a small pool over the fleet's connection
- * string, behind the registry writers' D1 interface (`registryAsD1`). Loaded only when asked for,
+ * string, behind the registry writers' D1 interface (`registryStatements`). Loaded only when asked for,
  * so a D1 fleet's commands never load pg.
  */
 async function postgresRegistry(
   url: string,
-): Promise<{ registry: D1Database; end(): Promise<void> }> {
-  const [{ createPostgresPool }, { registryDb }, { registryAsD1 }] = await Promise.all([
+): Promise<{ registry: RegistryStatements; end(): Promise<void> }> {
+  const [{ createPostgresPool }, { registryDb }, { registryStatements }] = await Promise.all([
     import("@composable-os/db/postgres"),
     import("@composable-os/db/postgres-fleet"),
     import("@composable-os/db/postgres-operator"),
   ]);
   const pool = createPostgresPool(url, { max: 2 });
-  return { registry: registryAsD1(registryDb(pool)), end: () => pool.end() };
+  return { registry: registryStatements(registryDb(pool)), end: () => pool.end() };
 }
 
 function settingsOf(flags: Flags): Record<string, string> {

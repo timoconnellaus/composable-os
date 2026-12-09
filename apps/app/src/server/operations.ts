@@ -29,7 +29,6 @@ import {
   toOperationError,
   withCodeModeRateLimit,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { type AiAppEnv, aiContextFor } from "./ai.ts";
 import { approvalExpiryDays } from "./approval-expiry.ts";
 import type { AssistantAgent } from "./assistant/agent.ts";
@@ -418,7 +417,7 @@ export async function staffContext(
   appOrigin?: string,
 ): Promise<InvocationContext> {
   await ensureShippedExtensions(env);
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const extensionHost = extensionHostFor(env);
   const integrations = integrationRuntimeFor(env, appOrigin);
   const blobs = blobStoreFor(env);

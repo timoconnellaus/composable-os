@@ -29,7 +29,6 @@ import {
   newId,
   pkceChallenge,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { unknownHostResponse } from "@composable-os/db/client-entries";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
 import {
@@ -106,7 +105,7 @@ interface Client {
 }
 
 async function seedClient(c: { id: string; hostname: string }, label: string): Promise<Client> {
-  const db = createCrmDb((await clientEnv(c.id)).DB);
+  const db = (await clientEnv(c.id)).DB;
   const userId = newId("user");
   const now = new Date();
   const at = now.toISOString();
@@ -448,7 +447,7 @@ describe("a credential issued for one client, at the other's address (criterion 
     getCustomerIdentity(aEnv as never, async ({ to, code }) => {
       codes.set(to.toLowerCase(), code);
     });
-    await inviteCustomer(createCrmDb(aEnv.DB), email, A.userId);
+    await inviteCustomer(aEnv.DB, email, A.userId);
     const web = `https://${NOT_STAFF_HOSTNAMES.web}`;
     const step = (route: string, body: unknown) =>
       fetchAt(a.hostname, `/api/customer-auth${route}`, {
@@ -487,7 +486,7 @@ describe("a credential issued for one client, at the other's address (criterion 
         actor: "human",
         user: { id: A.userId, email: `admin@${a.hostname}`, name: "Ada admin", role: "admin" },
         origin: { surface: "ui" },
-        db: createCrmDb(aEnv.DB),
+        db: aEnv.DB,
       },
     );
     const web = `https://${NOT_STAFF_HOSTNAMES.web}`;
@@ -521,7 +520,7 @@ describe("a credential issued for one client, at the other's address (criterion 
     const redirectUri = "gym://staff-sign-in";
     const issue = async () =>
       issueNativeHandoff(
-        createCrmDb((await clientEnv(a.id)).DB),
+        (await clientEnv(a.id)).DB,
         { userId: A.userId, challenge, redirectUri },
         new Date(),
       );
@@ -848,11 +847,10 @@ describe("the host's own health, what an update smoke-checks (review of #526, M1
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const broken = await hostHealthResponse({
-        REGISTRY: {
-          prepare() {
-            throw new Error("D1_ERROR: near row text of a client");
-          },
-        } as unknown as D1Database,
+        COS_REGISTRY: "postgres",
+        HYPERDRIVE: {
+          connectionString: "postgres://nobody:row%20text@127.0.0.1:1/none",
+        } as unknown as Hyperdrive,
       });
       expect(broken.status).toBe(503);
       const text = await broken.text();

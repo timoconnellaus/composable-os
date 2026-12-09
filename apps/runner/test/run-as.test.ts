@@ -336,9 +336,8 @@ describe("AC4: run-as bindings", () => {
     expect(result.pausedAutomations).toEqual([WELCOME]);
     expect((await automationRow(WELCOME)).paused_reason).toMatch(/was deactivated/);
     const { resolveActingUser } = await import("@composable-os/core");
-    const { createCrmDb } = await import("@composable-os/db");
     await expect(
-      resolveActingUser(createCrmDb(env.DB), {
+      resolveActingUser(env.DB, {
         userId: leaver.id,
         email: leaver.email,
         name: leaver.name,
@@ -464,8 +463,7 @@ describe("AC5: webhook and sync-event triggers", () => {
       payload: { activityId, direction: "inbound", personIds, organisationIds: [] },
       occurredAt: now,
     });
-    const { createCrmDb } = await import("@composable-os/db");
-    await recordIntegrationEvents(createCrmDb(env.DB), [
+    await recordIntegrationEvents(env.DB, [
       event(shared.id, [person.id]),
       event(hidden.id, [person.id]),
       // Not from a known person: `from: "person"` does not match.

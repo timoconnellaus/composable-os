@@ -1,5 +1,5 @@
 // The operator's writes to the registry (stage 66 step 7, ADR 0618): what `cos client add`, the
-// update, `export`, `import`, `remove`, `pause` and `resume` change, over any `D1Database` (the
+// update, `export`, `import`, `remove`, `pause` and `resume` change, over any `RegistryStatements` (the
 // registry's binding in a test, or D1's REST API from `cos`, packages/release `d1OverRest`).
 //
 // Exported as `@composable-os/db/registry-writes`, never from `@composable-os/db`: packages/core
@@ -24,6 +24,7 @@ import {
   parseFirstAdmin,
   validateClientId,
 } from "./registry.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 /** Where a client's database is created the first time it is reached (a Durable Object hint). */
 export const CLIENT_LOCATION_HINTS = [
@@ -133,7 +134,7 @@ export function newClientProblems(
 
 /** A client's row as the operator reads it: the reader's record and its status. */
 export async function readClient(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
 ): Promise<(ClientRecord & { status: ClientStatus }) | null> {
   const row = await registry
@@ -168,7 +169,7 @@ export async function readClient(
 
 /** Every client of the registry, with its status, in id order. */
 export async function listClients(
-  registry: D1Database,
+  registry: RegistryStatements,
 ): Promise<(ClientRecord & { status: ClientStatus })[]> {
   const { results } = await registry
     .prepare("SELECT id FROM registry_clients ORDER BY id")
@@ -183,7 +184,7 @@ export async function listClients(
 }
 
 /** Whether `id` was a client once and was removed: never used again (migration 0794). */
-export async function wasRemoved(registry: D1Database, id: string): Promise<boolean> {
+export async function wasRemoved(registry: RegistryStatements, id: string): Promise<boolean> {
   const row = await registry
     .prepare("SELECT 1 AS one FROM registry_removed_clients WHERE id = ?")
     .bind(id)
@@ -193,7 +194,7 @@ export async function wasRemoved(registry: D1Database, id: string): Promise<bool
 
 /** Hostnames of `hostnames` the registry already holds, with the client that holds each. */
 export async function hostnamesTaken(
-  registry: D1Database,
+  registry: RegistryStatements,
   hostnames: string[],
 ): Promise<{ hostname: string; client: string }[]> {
   const out: { hostname: string; client: string }[] = [];
@@ -214,7 +215,7 @@ export async function hostnamesTaken(
  * writes its secret generation itself and refuses a removed id (migrations 0792 to 0794).
  */
 export async function addClientRows(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: NewClient,
   /** The fleet's registrable domain: a setting that needs it is refused without it (S-R1). */
   deployment: { fleetDomain?: string | null; products?: readonly string[] } = {},
@@ -256,7 +257,7 @@ export async function addClientRows(
  * the host compares with its code (`isSchemaBehind`).
  */
 export async function recordSchemaVersion(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   version: number | null,
 ): Promise<void> {
@@ -276,7 +277,7 @@ export async function recordSchemaVersion(
  * it changed: false when the client is not in one of `from`, or not there at all.
  */
 export async function setClientStatus(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   status: ClientStatus,
   from?: readonly ClientStatus[],
@@ -308,7 +309,7 @@ export async function setClientStatus(
  * preview: never an allowed origin, stage 67 step 13).
  */
 async function hostnamesOf(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: ClientId,
 ): Promise<{ ownHostnames: string[]; appHostnames: string[] }> {
   const { results } = await registry
@@ -330,7 +331,7 @@ async function hostnamesOf(
  * `setFirstAdmin`. `fleetDomain` is the fleet's registrable domain, for the checks of origins.
  */
 export async function setClientSetting(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   name: string,
   value: string | null,
@@ -355,7 +356,7 @@ export async function setClientSetting(
  * `cos client product set` calls it once it has shown that nothing the client sees changes.
  */
 export async function setClientProduct(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   product: string,
   additions: readonly string[],
@@ -398,7 +399,7 @@ export async function setClientProduct(
  * `cos client add --admin` and `cos client first-admin`. A value that does not read is refused.
  */
 export async function setFirstAdmin(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   value: string,
 ): Promise<void> {
@@ -407,7 +408,7 @@ export async function setFirstAdmin(
 }
 
 async function writeSetting(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: ClientId,
   name: string,
   value: string | null,
@@ -433,7 +434,7 @@ async function writeSetting(
  * DELETE trigger keeps its id in `registry_removed_clients` for good (migration 0794). The host
  * stops serving it within `REGISTRY_REFRESH_MS`.
  */
-export async function removeClientRows(registry: D1Database, id: ClientId): Promise<void> {
+export async function removeClientRows(registry: RegistryStatements, id: ClientId): Promise<void> {
   const client = validateClientId(id);
   await registry.batch(
     [
@@ -457,7 +458,10 @@ export interface HostnameRow {
 }
 
 /** A client's hostnames, verified or not, in hostname order. */
-export async function listHostnames(registry: D1Database, id: ClientId): Promise<HostnameRow[]> {
+export async function listHostnames(
+  registry: RegistryStatements,
+  id: ClientId,
+): Promise<HostnameRow[]> {
   const { results } = await registry
     .prepare(
       "SELECT hostname, surface, verified, is_primary, custom_hostname_id FROM registry_hostnames WHERE client = ? ORDER BY hostname",
@@ -484,7 +488,7 @@ export async function listHostnames(registry: D1Database, id: ClientId): Promise
  * what makes it this deployment's, so no other deployment's on the same zone is ever acted on.
  */
 export async function recordCustomHostnameId(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
   customHostnameId: string,
@@ -503,7 +507,7 @@ export async function recordCustomHostnameId(
  * client's), or when it is the deployment's callback hostname.
  */
 export async function addHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
   surface: HostnameSurface,
@@ -541,7 +545,7 @@ export async function addHostname(
  * hostname and certificate active.
  */
 export async function verifyHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
 ): Promise<void> {
@@ -571,7 +575,7 @@ export async function verifyHostname(
  * it is made on and the sign-in mail and links must name the one that stays.
  */
 export async function promoteHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
 ): Promise<void> {
@@ -602,7 +606,7 @@ export async function promoteHostname(
  * fleet's one it took over from, stage 67 step 13).
  */
 export async function removeHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
 ): Promise<boolean> {
@@ -649,7 +653,7 @@ function operationId(): string {
 
 /** The unfinished run of `kind` for `client` (null: an update), or null when there is none. */
 export async function unfinishedOperation<S>(
-  registry: D1Database,
+  registry: RegistryStatements,
   kind: OperationKind,
   client: string | null,
 ): Promise<Operation<S> | null> {
@@ -678,7 +682,7 @@ export async function unfinishedOperation<S>(
 
 /** Every unfinished run, of any kind: what `cos client list` shows. */
 export async function unfinishedOperations(
-  registry: D1Database,
+  registry: RegistryStatements,
 ): Promise<{ id: string; kind: OperationKind; client: string | null; startedAt: string }[]> {
   const { results } = await registry
     .prepare(
@@ -695,7 +699,7 @@ export async function unfinishedOperations(
 
 /** Starts a run; refused (the unique index) while another run of the kind for it is unfinished. */
 export async function beginOperation<S>(
-  registry: D1Database,
+  registry: RegistryStatements,
   kind: OperationKind,
   client: string | null,
   state: S,
@@ -709,7 +713,11 @@ export async function beginOperation<S>(
 }
 
 /** Records where a run has got to. */
-export async function saveOperation<S>(registry: D1Database, id: string, state: S): Promise<void> {
+export async function saveOperation<S>(
+  registry: RegistryStatements,
+  id: string,
+  state: S,
+): Promise<void> {
   await registry
     .prepare(
       "UPDATE registry_operations SET state = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND finished_at IS NULL",
@@ -720,7 +728,7 @@ export async function saveOperation<S>(registry: D1Database, id: string, state: 
 
 /** Ends a run, with its outcome and its last state. */
 export async function finishOperation<S>(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: string,
   outcome: OperationOutcome,
   state: S,
@@ -747,7 +755,7 @@ export interface OperatorSessionHeld {
  * choice, when a command was killed). The run that holds it renews it with the same call.
  */
 export async function takeOperatorSession(
-  registry: D1Database,
+  registry: RegistryStatements,
   holder: string,
   command: string,
   ttlMs: number,
@@ -773,7 +781,10 @@ export async function takeOperatorSession(
 }
 
 /** Whether `holder` holds the operator's Worker now. */
-export async function holdsOperatorSession(registry: D1Database, holder: string): Promise<boolean> {
+export async function holdsOperatorSession(
+  registry: RegistryStatements,
+  holder: string,
+): Promise<boolean> {
   const row = await registry
     .prepare("SELECT holder FROM registry_operator_session WHERE id = 'operator'")
     .first<{ holder: string }>();
@@ -781,7 +792,10 @@ export async function holdsOperatorSession(registry: D1Database, holder: string)
 }
 
 /** Gives the operator's Worker back, if `holder` still holds it. */
-export async function releaseOperatorSession(registry: D1Database, holder: string): Promise<void> {
+export async function releaseOperatorSession(
+  registry: RegistryStatements,
+  holder: string,
+): Promise<void> {
   await registry
     .prepare("DELETE FROM registry_operator_session WHERE id = 'operator' AND holder = ?")
     .bind(holder)
@@ -792,7 +806,7 @@ export async function releaseOperatorSession(registry: D1Database, holder: strin
 
 /** A client's own settings rows, by name (none: every setting inherited or empty). */
 export async function readClientSettings(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
 ): Promise<Record<string, string>> {
   const { results } = await registry
@@ -803,7 +817,10 @@ export async function readClientSettings(
 }
 
 /** A client's staff hostname: its marked verified one, else any verified one, else null. */
-export async function staffHostnameOf(registry: D1Database, id: ClientId): Promise<string | null> {
+export async function staffHostnameOf(
+  registry: RegistryStatements,
+  id: ClientId,
+): Promise<string | null> {
   const row = await registry
     .prepare(
       "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND verified = TRUE ORDER BY is_primary DESC, hostname LIMIT 1",

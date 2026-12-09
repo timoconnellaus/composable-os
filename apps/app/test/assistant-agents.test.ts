@@ -17,7 +17,6 @@ import {
   resolveActingUser,
   routineAgentStarter,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { agentJobsFor, type OperationsEnv } from "../src/server/operations.ts";
@@ -26,7 +25,7 @@ import { rawSql } from "./database.ts";
 
 const appEnv = env as unknown as AssistantHttpEnv;
 const opsEnv = env as unknown as OperationsEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(role: "member" | "admin" = "member") {

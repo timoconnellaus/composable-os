@@ -12,7 +12,6 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { type ActingUser, invokeByName, newId, vendorBinding } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import {
   clientObjectName,
   keepLoaderApart,
@@ -387,7 +386,7 @@ export default defineExtension({
           actor: "human",
           user: admin,
           origin: { surface: "ui" },
-          db: createCrmDb(clientEnvironment.DB),
+          db: clientEnvironment.DB,
           extensionHost: host,
         },
       )) as { commit: string };

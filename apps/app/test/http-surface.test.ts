@@ -17,7 +17,7 @@ import {
   loadCustomer,
   type OpenOperationsFile,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import openOperations from "../../../packages/core/open-operations.json";
 import { type ApiEnv, handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
@@ -31,7 +31,7 @@ const apiEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: ORIGIN,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let admin: TestUser;
 let customerCookie = "";

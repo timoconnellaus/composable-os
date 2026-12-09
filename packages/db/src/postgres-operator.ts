@@ -1,17 +1,7 @@
-// The operator's side of a fleet on Postgres (stage 67 step 11, ADR 1101; stage 66's commands): the
-// registry's writers over the registry's schema, a client's schema version and migrations, and a
-// client's removal, all or nothing with its registry rows. Beside the D1 path (the REST API's
-// registry, ClientDb) and chosen by the same configuration (`COS_REGISTRY = "postgres"`) until the
-// switch (step 14). Export and import are `postgres-transfer.ts`; the builder's preview copy is
-// `postgres-draft.ts`.
-//
-// - **The registry's writers are the D1 path's** (`registry-writes.ts`, `registry-senders.ts`,
-//   `registry-sealing.ts`), whose SQL is written to read the same on both databases (a flag is
-//   compared and set as `TRUE` or `FALSE`; the operator's state read whether it comes back as text
-//   or parsed). `registryAsD1` gives them the registry's schema behind the small part of the
-//   `D1Database` interface they call: a statement's `?` are numbered by the handle, a batch is one
-//   transaction holding the registry's lock, as D1's batch is one transaction. It goes at the switch,
-//   with D1, when the writers take a `CrmDb`.
+// The operator's side of a fleet (stage 67 step 11, ADR 1101; stage 66's commands): a client's
+// schema version and migrations, and a client's removal, all or nothing with its registry rows.
+// The registry's writers take the registry as `registryStatements` (registry-statements.ts).
+// Export and import are `postgres-transfer.ts`; the builder's preview copy is `postgres-draft.ts`.
 // - **Migrations after the baseline** (`migrateClientSchema`): a client's pending files in **one
 //   batch** holding its lock, the DDL inside the transaction, so a failure anywhere leaves the schema
 //   exactly as it was (stage 67 "One runner"; `cos fleet upgrade`: "a failed client is left as it
@@ -19,7 +9,7 @@
 //   number blocks of docs/parallel-work.md land out of order, and a block below the baseline's
 //   number is still after it. A schema made from the baseline records the baseline's own name
 //   (`baselineMigrationName`), and its version is the highest number recorded (ADR 0002's
-//   amendment), as on D1.
+//   amendment).
 //
 // Exported as `@composable-os/db/postgres-operator`, never from `@composable-os/db`: no Worker of
 // the host imports it (the operator's Worker and `cos` only).
@@ -47,114 +37,13 @@ import { type ClientId, validateClientId } from "./registry.ts";
 const raw = (text: string, parameters: readonly unknown[] = []) =>
   CompiledQuery.raw(text, [...parameters]);
 
-// --- The registry behind the writers' D1 interface ---------------------------------------------
-
-interface D1Like {
-  results: unknown[];
-  success: true;
-  meta: {
-    changes: number;
-    last_row_id: number;
-    duration: number;
-    rows_read: number;
-    rows_written: number;
-  };
-}
-
-/** A statement of `registryAsD1`: D1's prepared statement over the registry's handle. */
-class RegistryStatement {
-  readonly #db: CrmDb;
-  readonly sql: string;
-  readonly values: readonly unknown[];
-
-  constructor(db: CrmDb, sql: string, values: readonly unknown[] = []) {
-    this.#db = db;
-    this.sql = sql;
-    this.values = values;
-  }
-
-  bind(...values: unknown[]): RegistryStatement {
-    return new RegistryStatement(this.#db, this.sql, values);
-  }
-
-  compiled(): CompiledQuery {
-    return raw(this.sql, this.values.map(parameterOf));
-  }
-
-  async all<T = Record<string, unknown>>(): Promise<D1Like & { results: T[] }> {
-    const result = await this.#db.query.executeQuery<T>(this.compiled());
-    return {
-      results: result.rows,
-      success: true,
-      meta: {
-        changes: Number(result.numAffectedRows ?? 0),
-        last_row_id: 0,
-        duration: 0,
-        rows_read: 0,
-        rows_written: 0,
-      },
-    };
-  }
-
-  run<T = Record<string, unknown>>(): Promise<D1Like & { results: T[] }> {
-    return this.all<T>();
-  }
-
-  async first<T = Record<string, unknown>>(column?: string): Promise<T | null> {
-    const { results } = await this.all<Record<string, unknown>>();
-    const row = results[0];
-    if (!row) return null;
-    return (column === undefined ? row : (row[column] ?? null)) as T | null;
-  }
-
-  async raw<T = unknown[]>(): Promise<T[]> {
-    const { results } = await this.all<Record<string, unknown>>();
-    return results.map((row) => Object.values(row as object) as T);
-  }
-}
-
-/** Bytes go to pg as a Buffer-like view; everything else as it is (the handle's conversions). */
-function parameterOf(value: unknown): unknown {
-  if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  return value;
-}
-
-/**
- * The registry's schema as the part of a `D1Database` the registry's writers and readers call
- * (`prepare`, `bind`, `first`, `all`, `run`, `raw`, `batch`): what `cos` and the operator's Worker
- * hand them on a fleet on Postgres. A batch is one transaction holding the registry's lock.
- */
-export function registryAsD1(registry: CrmDb): D1Database {
-  const database = {
-    prepare: (sql: string) => new RegistryStatement(registry, sql),
-    async batch(statements: RegistryStatement[]) {
-      await registry.batch(statements.map((statement) => statement.compiled()));
-      return statements.map(() => ({
-        results: [],
-        success: true,
-        meta: { changes: 0, last_row_id: 0, duration: 0, rows_read: 0, rows_written: 0 },
-      }));
-    },
-    exec() {
-      throw new Error("exec is not offered by the registry on Postgres");
-    },
-    dump() {
-      throw new Error("dump is not offered by the registry on Postgres");
-    },
-    withSession() {
-      throw new Error("sessions are not offered by the registry on Postgres");
-    },
-  };
-  // The writers are typed against Cloudflare's D1Database; this object has the part they call,
-  // with D1's shapes, and refuses the rest (exec, dump, sessions), which none of them calls.
-  return database as unknown as D1Database;
-}
+export { type RegistryStatements, registryStatements } from "./registry-statements.ts";
 
 // --- A client's schema version and migrations ---------------------------------------------------
 
 const MIGRATION_NAME = /^\d{4}_[\w.-]+$/;
 
-/** What `migrateClientSchema` did: as D1's `MigrationReport`, every pending file or none. */
+/** What `migrateClientSchema` did: every pending file or none. */
 export interface PostgresMigrationReport {
   applied: string[];
   /** The file whose statement failed: none of the pending files is applied, the schema as it was. */
@@ -178,7 +67,7 @@ async function appliedNames(db: CrmDb): Promise<string[] | null> {
 }
 
 /**
- * A client's schema's level, as D1's `getMigrationLevel` reads it: the last file recorded, how many,
+ * A client's schema's level, as `getMigrationLevel` reads it: the last file recorded, how many,
  * `core_meta.schema_version`, and whether that is the version `expected` (the code's: on a fleet on
  * Postgres the baseline's version and its files after it).
  */

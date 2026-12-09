@@ -17,7 +17,7 @@ import {
   runAccounting,
   STALE_MS,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -444,7 +444,7 @@ describe("a change of books", () => {
       expect(await post(old.id)).toMatchObject({ state: "skipped" });
       // The old books' entries are not work (the new books' daily pass aside).
       await rawSql.run("UPDATE core_accounting_settings SET daily_date = '2099-12-31'");
-      expect(await accountingDue(createCrmDb(env.DB).query, NOW)).toBe(false);
+      expect(await accountingDue(env.DB.query, NOW)).toBe(false);
       // Even one left queued for other books (as before this rule) is no work for these.
       await rawSql.run(
         "INSERT INTO core_accounting_post (id, connection_id, kind, source_kind, source_id, reference, carries_date, belongs_date, state, created_at, updated_at) VALUES (?, 'con_elsewhere', 'summary', 'day', 'x', 'cos:summary:elsewhere:1', '2026-11-20', '2026-11-20', 'queued', ?, ?)",
@@ -452,9 +452,9 @@ describe("a change of books", () => {
         NOW,
         NOW,
       );
-      expect(await accountingDue(createCrmDb(env.DB).query, NOW)).toBe(false);
+      expect(await accountingDue(env.DB.query, NOW)).toBe(false);
       const again = await queuePost(
-        createCrmDb(env.DB).query,
+        env.DB.query,
         {
           ...summaryEntry(b, "2026-11-20", { sourceId: "changeday" }),
           connectionId: second.connection.id,
@@ -499,7 +499,7 @@ describe("one run, with dependencies", () => {
     }
     const meter = meterStatements();
     const result = await runAccounting({
-      db: createCrmDb(meter.db).query,
+      db: meter.db.query,
       integrations,
       clock: () => new Date(NOW),
     });

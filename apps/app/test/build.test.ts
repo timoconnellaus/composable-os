@@ -18,7 +18,7 @@ import {
   recordAiUsage,
   resolveActingUser,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";
@@ -29,7 +29,7 @@ import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as BuilderHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function person(role: "member" | "admin") {

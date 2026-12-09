@@ -2,7 +2,6 @@
 // visit, each a different person, moved by one record.update. The host reads each crew place before
 // the move (its person's other shifts, warnings, notices), so the call must stay far inside D1's
 // 1,000 queries per invocation; the copy itself is one statement (the visit's triggers).
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
@@ -13,7 +12,7 @@ import { createUser } from "./helpers.ts";
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("stfcost");
 const VISIT = `${ext}.visit`;

@@ -7,7 +7,7 @@
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll } from "vitest";
 import { buildDraftEnvironment, PREVIEW_COPY_NAME } from "../src/client-draft.ts";
-import { POSTGRES_SCHEMA_VERSION } from "../src/index.ts";
+import { CORE_SCHEMA_VERSION } from "../src/index.ts";
 import { dropSchemaCopy, singleClientDraftSchema } from "../src/postgres-draft.ts";
 import { previewCopyOverSchema } from "../src/postgres-preview.ts";
 import { buildSchema, dropBuiltSchema } from "./postgres-baseline.ts";
@@ -26,7 +26,7 @@ bindings[PREVIEW_COPY_NAME] = previewCopyOverSchema(
 beforeAll(async () => {
   // As createClientSchema makes a client's: the baseline's version (buildSchema records its
   // core_migrations row).
-  await buildSchema(connectionString, schema, { schemaVersion: POSTGRES_SCHEMA_VERSION });
+  await buildSchema(connectionString, schema, { schemaVersion: CORE_SCHEMA_VERSION });
 });
 
 afterAll(async () => {

@@ -6,7 +6,6 @@
 import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { previewCopyOf, wouldHaveSent } from "@composable-os/db/client-draft";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
@@ -77,7 +76,7 @@ describe("nothing sends from a draft", () => {
     if (!copy) throw new Error("the runner's tests bind DRAFT_DB");
     await copy.fill();
     const draft = copy.environment<Env>();
-    const draftDb = createCrmDb(draft.DB);
+    const draftDb = draft.DB;
     const inDraft = context(admin, {
       db: draftDb,
       integrations: integrationRuntime(draft),

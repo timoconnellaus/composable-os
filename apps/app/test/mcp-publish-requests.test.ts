@@ -4,7 +4,6 @@
 // the client can never approve its own request.
 import { env } from "cloudflare:workers";
 import { applyPlan, planReconcile, refreshSchemaRegistry } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";
@@ -23,7 +22,7 @@ import {
 
 const mcpEnv = testEnv();
 const fetchApp = appFor(mcpEnv);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const EXT = `ask${Date.now().toString(36)}`;
 const POST = `${EXT}.post`;
 let admin: TestUser;

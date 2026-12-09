@@ -30,7 +30,7 @@ import {
   releaseWaitingRoutineMessages,
   sendHostRoutineMessage,
 } from "@composable-os/core";
-import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -701,7 +701,7 @@ describe("the cost of one message on every channel", { timeout: 60_000 }, () => 
   /** A database handle that counts every statement it runs, batches included. */
   function counting() {
     const meter = meterStatements();
-    return { db: createCrmDb(meter.db).query, count: () => meter.statements.length };
+    return { db: meter.db.query, count: () => meter.statements.length };
   }
 
   it("preparing a confirmation for one recipient on email, push and text reads a bounded number of statements", async () => {

@@ -5,7 +5,6 @@
 // and offer, the notices, the balance entry and the unavailability row; it reads the leave's
 // shifts through the claims index (never the history), and stays well inside D1's 1,000 queries
 // an invocation. A request's days are one statement with one bound value, however many.
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -25,7 +24,7 @@ let mostBound = 0;
 /** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
 const meter = meterDatabase();
 const metered = meter.db;
-const db = createCrmDb(metered);
+const db = metered;
 
 const ext = extId("lvcost");
 const DUTY = `${ext}.duty`;

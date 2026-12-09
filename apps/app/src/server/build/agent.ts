@@ -16,6 +16,7 @@
 // the business's builder has used this month's allowance (`build.usage`); at 80% the reply says so,
 // once a month. The draft, Undo, Publish and History are operations that use no model, so they
 // keep working.
+
 import {
   assembleContext,
   type MessagePart,
@@ -54,7 +55,7 @@ import {
   type TranscriptItem,
   transcriptFromThread,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -241,7 +242,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
   }
 
   /** Where the builder stands this month against the business's allowance (`build.usage`). */
-  async #usage(db: ReturnType<typeof createCrmDb>): Promise<BuildUsage> {
+  async #usage(db: CrmDb): Promise<BuildUsage> {
     const ai = aiContextFor(this.#env, db);
     const role = await buildRoleOf({ db: db.query, aiEnv: ai.aiEnv, models: ai.models });
     return readBuildUsage(db.query, role, buildMonthlyLimit(ai.aiEnv));
@@ -261,7 +262,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
 
   /** The person, when they may build here: an admin (`extensions:manage`) who can sign in. */
   async #builder(userId: string): Promise<ActingUser> {
-    const user = await activeUser(createCrmDb(this.#env.DB), userId);
+    const user = await activeUser(this.#env.DB, userId);
     if (!user) throw new BuildError(403, "This account cannot sign in");
     if (!roleHasPermission(user.role, "extensions:manage")) {
       throw new BuildError(403, "Only the business's owner and admins can build");
@@ -383,7 +384,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
       const user = await this.#builder(request.userId);
       const by = { id: user.id, name: user.name };
       // At the limit a message is refused, so nothing waits that cannot be answered.
-      const usage = await this.#usage(createCrmDb(this.#env.DB));
+      const usage = await this.#usage(this.#env.DB);
       if (usage.state === "reached") {
         throw new BuildError(429, buildLimitReachedWords(usage));
       }
@@ -521,7 +522,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
   }
 
   /** The turn's context: the person's permissions, the builder's surface, its draft session. */
-  #context(user: ActingUser, db: ReturnType<typeof createCrmDb>): InvocationContext {
+  #context(user: ActingUser, db: CrmDb): InvocationContext {
     const env = this.#env;
     const extensionHost = extensionHostFor(env);
     const integrations = integrationRuntimeFor(env);
@@ -545,7 +546,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
 
   async #turn(request: BuildTurnRequest, running: RunningTurn): Promise<void> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const store = this.#messages;
     let status: "done" | "error" | "stopped" = "error";
     let error: string | null = null;
