@@ -2291,6 +2291,23 @@ describe("a screen from its frame", () => {
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
   });
 
+  it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
+    // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "16631",
+      name: "CheckInView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
+    });
+    expect(r.code).toMatch(/rows=\{workRows\.map\(\(workRow\) =>/);
+    expect(r.code).toContain("defaultChecked={workRow.checked}");
+    expect(r.code).toMatch(/\{\.\.\.workRow\.\w+\}/);
+    expect(r.code).not.toMatch(/checkbox\w*2\b/i);
+    expect(r.code).toMatch(/checked: boolean;/);
+  });
+
   it("takes a website frame's page from below the site's header, a dialog drawn at one width open at both", () => {
     // The gym's member website: SiteHeader (the website's) over the product file's page part; the
     // leave dialog was drawn on the desk only, the late one on both.
