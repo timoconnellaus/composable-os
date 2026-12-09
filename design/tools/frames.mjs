@@ -35,6 +35,18 @@ import { generate, pageLayer, platformOf } from "./gen/generate.mjs";
 import { find, node, ROOT, readDocument } from "./gen/read.mjs";
 import { collect, compare, expected } from "./structure.mjs";
 
+/** Whether a frame's view (path#Export) was generated with --unwrap: its product parts are its own layers. */
+function unwraps(view) {
+  const [path, name] = String(view ?? "").split("#");
+  if (!path || !existsSync(join(ROOT, path))) return false;
+  return readFileSync(join(ROOT, path), "utf8")
+    .split("\n")
+    .some(
+      (l) =>
+        l.startsWith("// @generated") && l.includes(` --name ${name} `) && / --unwrap\b/.test(l),
+    );
+}
+
 const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const TOLERANCE = 5; // percent of the picture, after the wearing down
@@ -476,7 +488,7 @@ async function check() {
     const doc = readDocument(f.file);
     // The page's, then each part drawn over its shell (a sheet: the screen's last, in a portal).
     const wants = [f.box, ...(f.over ?? [])].map((id, i) =>
-      expected(doc, node(doc, Number(id)), { placed: i > 0 }),
+      expected(doc, node(doc, Number(id)), { placed: i > 0, unwrap: unwraps(f.view) }),
     );
     const want = { parts: wants.flatMap((w) => w.parts), texts: wants.flatMap((w) => w.texts) };
     const found = structures.get(f.id);
