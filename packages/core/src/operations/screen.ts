@@ -16,6 +16,7 @@
 // What a screen reads beyond these is the device check's (devices/caller.ts): the read tool of the
 // view it shows, with exactly the arguments it shows. Showing changes announce the screen's live
 // topic, so its page reads again at once.
+import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import {
   adminNotice,
@@ -109,7 +110,7 @@ async function showingOf(
   return {
     view: view.key,
     label: view.label,
-    args: JSON.parse(row.showing_args) as Record<string, unknown>,
+    args: jsonColumn<Record<string, unknown>>(row.showing_args),
     setAt: row.showing_at,
     setBy: byScreen
       ? { kind: "screen", name: "This screen" }

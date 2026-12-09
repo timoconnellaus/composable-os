@@ -17,6 +17,7 @@
 // read tool of the view it shows (`core_device.showing_view`) only when called with exactly the
 // arguments it shows (`showing_args`): the one place the input is looked at, compared as canonical
 // JSON before it is parsed. Whether staff or the screen itself chose the view does not matter here.
+import { jsonColumn } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import type { AnyOperation } from "../operation.ts";
@@ -86,7 +87,7 @@ export async function resolveDeviceCall(
       reaches =
         view !== null &&
         view.read === op.name &&
-        canonicalJson(rawInput ?? {}) === canonicalJson(JSON.parse(device.showing_args));
+        canonicalJson(rawInput ?? {}) === canonicalJson(jsonColumn(device.showing_args));
     }
     if (!reaches) return { refused: outsideShowing(op.name), deviceId: device.id };
     return {

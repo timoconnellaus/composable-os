@@ -1214,7 +1214,7 @@ CREATE TABLE core_demo_records (
 CREATE TABLE core_device (
   id text COLLATE "C" PRIMARY KEY,
   name text COLLATE "C" NOT NULL CHECK (length(name) BETWEEN 1 AND 80),
-  use text COLLATE "C" NOT NULL CHECK (use IN ('signing', 'role', 'till')),
+  use text COLLATE "C" NOT NULL CHECK (use IN ('signing', 'role', 'till', 'screen')),
   role text COLLATE "C" CHECK (role IS NULL OR length(role) BETWEEN 3 AND 80),
   enrolled_by text COLLATE "C" NOT NULL,
   enrolled_at timestamptz NOT NULL,
@@ -1237,10 +1237,16 @@ CREATE TABLE core_device (
   revoked_at timestamptz,
   revoked_by text COLLATE "C",
   revoke_reason text COLLATE "C" CHECK (revoke_reason IN ('admin', 'clone', 'lapsed')),
+  showing_view text COLLATE "C" CHECK (showing_view IS NULL OR length(showing_view) BETWEEN 3 AND 81),
+  showing_args jsonb CHECK (showing_args IS NULL OR (length(CAST(showing_args AS text)) <= 4000 AND TRUE AND jsonb_typeof(showing_args) = 'object')),
+  showing_by text COLLATE "C",
+  showing_at timestamptz,
   CHECK ((use = 'role') = (role IS NOT NULL)),
   CHECK ((revoked_at IS NULL) = (revoke_reason IS NULL)),
   CHECK (claimed_at IS NOT NULL OR credential_hash IS NULL),
-  CHECK (claimed_at IS NULL OR enrol_code_hash IS NULL)
+  CHECK (claimed_at IS NULL OR enrol_code_hash IS NULL),
+  CHECK (use = 'screen' OR showing_view IS NULL),
+  CHECK ((showing_view IS NULL) = (showing_args IS NULL) AND (showing_view IS NULL) = (showing_at IS NULL))
 );
 
 CREATE TABLE core_device_guard (
@@ -3275,6 +3281,26 @@ CREATE TABLE core_screen_day (
   bytes bigint NOT NULL DEFAULT 0 CHECK (bytes >= 0)
 );
 
+CREATE TABLE core_screen_pair_lock (
+  user_id text COLLATE "C" PRIMARY KEY,
+  bad_codes bigint NOT NULL DEFAULT 0 CHECK (bad_codes >= 0),
+  bad_codes_since timestamptz,
+  locked_until timestamptz
+);
+
+CREATE TABLE core_screen_pairing (
+  id text COLLATE "C" PRIMARY KEY,
+  code_hash text COLLATE "C" NOT NULL CHECK (length(code_hash) = 64),
+  secret_hash text COLLATE "C" NOT NULL CHECK (length(secret_hash) = 64),
+  address_key text COLLATE "C" CHECK (address_key IS NULL OR length(address_key) = 64),
+  created_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL,
+  device_id text COLLATE "C",
+  paired_by text COLLATE "C",
+  paired_at timestamptz,
+  CHECK ((device_id IS NULL) = (paired_at IS NULL) AND (device_id IS NULL) = (paired_by IS NULL))
+);
+
 CREATE TABLE core_screen_version (
   id text COLLATE "C" PRIMARY KEY,
   kind text COLLATE "C" NOT NULL CHECK (kind IN ('web')),
@@ -4355,6 +4381,10 @@ CREATE INDEX core_routine_owner_idx ON core_routine (owner_user_id, created_at);
 CREATE INDEX core_saved_reply_owner_idx ON core_saved_reply (owner_id) WHERE owner_id IS NOT NULL;
 CREATE INDEX core_saved_reply_title_idx ON core_saved_reply (lower(title), id);
 CREATE INDEX core_screen_blob_stored ON core_screen_blob (stored_at);
+CREATE INDEX core_screen_pairing_address_idx ON core_screen_pairing (address_key, created_at);
+CREATE UNIQUE INDEX core_screen_pairing_code_uq ON core_screen_pairing (code_hash);
+CREATE INDEX core_screen_pairing_expires_idx ON core_screen_pairing (expires_at);
+CREATE UNIQUE INDEX core_screen_pairing_secret_uq ON core_screen_pairing (secret_hash);
 CREATE UNIQUE INDEX core_screen_version_file_folded ON core_screen_version_file (version_id, (lower(path)));
 CREATE INDEX core_screen_version_file_sha ON core_screen_version_file (sha256);
 CREATE INDEX core_screen_version_kind ON core_screen_version (kind, state, sealed_at);

@@ -12,6 +12,7 @@ export const list: PostgresList = {
     "test-two-clients/preview.test.ts",
     "test-two-clients/same-origin.test.ts",
     "test-two-clients/screen-versions.test.ts",
+    "test-two-clients/screens.test.ts",
   ],
   knownFailures: {},
 };

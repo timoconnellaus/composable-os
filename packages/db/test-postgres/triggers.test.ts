@@ -98,8 +98,8 @@ const raises = async (code: string, ...statements: string[]) => {
 };
 
 describe("the port is whole", () => {
-  it("reads the SQLite schema at 1870: 369 triggers and 36 views", () => {
-    expect(sqlite.triggers.size).toBe(369);
+  it("reads the SQLite schema at 1870: 370 triggers and 36 views", () => {
+    expect(sqlite.triggers.size).toBe(370);
     expect(sqlite.views.size).toBe(36);
   });
 
@@ -161,7 +161,7 @@ describe("the port is whole", () => {
         sqliteCodes.add((m[1] ?? "").replace(/''/g, "'").trim());
       }
     }
-    expect(sqliteCodes.size).toBe(174);
+    expect(sqliteCodes.size).toBe(175);
     const sources = await rows<{ src: string }>(
       "SELECT prosrc AS src FROM pg_proc WHERE pronamespace = current_schema()::regnamespace",
     );
@@ -405,6 +405,25 @@ describe("a sample of each area's rules", () => {
     // The row is a seed (seeds.sql), so the guard has a revision to move.
     expect(before?.rev).not.toBeNull();
     expect(Number(after?.rev)).toBe(Number(before?.rev) + 1);
+  });
+
+  it("devices: a screen stays a screen, and a pairing makes its device once", async () => {
+    const device = (id: string, use: string) =>
+      `INSERT INTO core_device (id, name, use, enrolled_by, enrolled_at, enrol_code_hash,
+          enrol_expires_at)
+        VALUES ('${id}', 'TV', '${use}', 'u1', now(), '2222222222222222222222222222222222222222222222222222222222222222', now() + interval '1 day')`;
+    await run(device("tv1", "screen"), device("dv2", "signing"));
+    await raises("core_device_fixed", "UPDATE core_device SET use = 'signing' WHERE id = 'tv1'");
+    await raises("core_device_fixed", "UPDATE core_device SET use = 'screen' WHERE id = 'dv2'");
+    await run(`INSERT INTO core_screen_pairing (id, code_hash, secret_hash, created_at, expires_at)
+      VALUES ('sp1', '3333333333333333333333333333333333333333333333333333333333333333', '4444444444444444444444444444444444444444444444444444444444444444', now(), now() + interval '10 minutes')`);
+    await run(
+      "UPDATE core_screen_pairing SET device_id = 'tv1', paired_by = 'u1', paired_at = now() WHERE id = 'sp1'",
+    );
+    await raises(
+      "core_screen_pairing_used",
+      "UPDATE core_screen_pairing SET device_id = 'dv2' WHERE id = 'sp1'",
+    );
   });
 
   it("audit: entries are append-only but for a redaction's erasing", async () => {

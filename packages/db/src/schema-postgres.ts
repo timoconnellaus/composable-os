@@ -1430,7 +1430,7 @@ export interface CoreDemoRecordsTable {
 export interface CoreDeviceTable {
   id: string;
   name: string;
-  use: "signing" | "role" | "till";
+  use: "signing" | "role" | "till" | "screen";
   role: ColumnType<string | null, string | null | undefined, string | null>;
   enrolled_by: string;
   enrolled_at: ColumnType<Instant, Instant | Date, Instant | Date>;
@@ -1469,6 +1469,10 @@ export interface CoreDeviceTable {
     "admin" | "clone" | "lapsed" | null | undefined,
     "admin" | "clone" | "lapsed" | null
   >;
+  showing_view: ColumnType<string | null, string | null | undefined, string | null>;
+  showing_args: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  showing_by: ColumnType<string | null, string | null | undefined, string | null>;
+  showing_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreDeviceGuardTable {
@@ -3631,6 +3635,33 @@ export interface CoreScreenDayTable {
   bytes: ColumnType<number, number | undefined, number>;
 }
 
+export interface CoreScreenPairLockTable {
+  user_id: string;
+  bad_codes: ColumnType<number, number | undefined, number>;
+  bad_codes_since: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+  locked_until: ColumnType<
+    Instant | null,
+    Instant | Date | null | undefined,
+    Instant | Date | null
+  >;
+}
+
+export interface CoreScreenPairingTable {
+  id: string;
+  code_hash: string;
+  secret_hash: string;
+  address_key: ColumnType<string | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  expires_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+  device_id: ColumnType<string | null, string | null | undefined, string | null>;
+  paired_by: ColumnType<string | null, string | null | undefined, string | null>;
+  paired_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+}
+
 export interface CoreScreenVersionTable {
   id: string;
   kind: "web";
@@ -4630,6 +4661,8 @@ export interface PostgresCoreDatabase {
   core_saved_reply: CoreSavedReplyTable;
   core_screen_blob: CoreScreenBlobTable;
   core_screen_day: CoreScreenDayTable;
+  core_screen_pair_lock: CoreScreenPairLockTable;
+  core_screen_pairing: CoreScreenPairingTable;
   core_screen_version: CoreScreenVersionTable;
   core_screen_version_file: CoreScreenVersionFileTable;
   core_screen_version_hold: CoreScreenVersionHoldTable;

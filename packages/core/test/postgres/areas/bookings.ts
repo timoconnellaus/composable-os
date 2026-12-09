@@ -35,6 +35,7 @@ export const area: PostgresArea = {
     "test/recurring-interval.test.ts",
     "test/recurring.test.ts",
     "test/rooms-calendar.test.ts",
+    "test/screen.test.ts",
     "test/waitlist.test.ts",
   ],
   knownFailures: {},

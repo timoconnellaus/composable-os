@@ -905,6 +905,10 @@ core_device	locked_until	TEXT	timestamptz	judgment	a lock's end, compared with n
 core_device	revoked_at	TEXT	timestamptz	name-instant	
 core_device	revoked_by	TEXT	text	kysely-text	
 core_device	revoke_reason	TEXT	text	kysely-text	
+core_device	showing_view	TEXT	text	judgment	a view key (<pack>.<view>), not JSON: the migration comment names the arguments beside it
+core_device	showing_args	TEXT	jsonb	check-json	
+core_device	showing_by	TEXT	text	kysely-text	
+core_device	showing_at	TEXT	timestamptz	name-instant	
 core_device_guard	device_id	TEXT	text	kysely-text	
 core_device_guard	credential_hash	TEXT	text	kysely-text	
 core_device_session	id	TEXT	text	kysely-text	
@@ -2367,6 +2371,19 @@ core_screen_blob	last_put_at	TEXT	timestamptz	name-instant
 core_screen_day	day	TEXT	date	name-date	
 core_screen_day	versions	INTEGER	bigint	kysely-number	
 core_screen_day	bytes	INTEGER	bigint	kysely-number	
+core_screen_pair_lock	user_id	TEXT	text	kysely-text	
+core_screen_pair_lock	bad_codes	INTEGER	bigint	kysely-number	
+core_screen_pair_lock	bad_codes_since	TEXT	timestamptz	name-instant	
+core_screen_pair_lock	locked_until	TEXT	timestamptz	judgment	a lock's end, compared with now (operations/screen.ts)
+core_screen_pairing	id	TEXT	text	kysely-text	
+core_screen_pairing	code_hash	TEXT	text	kysely-text	
+core_screen_pairing	secret_hash	TEXT	text	kysely-text	
+core_screen_pairing	address_key	TEXT	text	kysely-text	
+core_screen_pairing	created_at	TEXT	timestamptz	name-instant	
+core_screen_pairing	expires_at	TEXT	timestamptz	name-instant	
+core_screen_pairing	device_id	TEXT	text	kysely-text	
+core_screen_pairing	paired_by	TEXT	text	kysely-text	
+core_screen_pairing	paired_at	TEXT	timestamptz	name-instant	
 core_screen_version	id	TEXT	text	kysely-text	
 core_screen_version	kind	TEXT	text	kysely-text	
 core_screen_version	state	TEXT	text	kysely-text	

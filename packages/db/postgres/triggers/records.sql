@@ -927,7 +927,7 @@ CREATE TRIGGER core_device_new BEFORE INSERT ON core_device
   FOR EACH ROW
   EXECUTE FUNCTION core_device_new();
 
--- core_device_no_update (1130)
+-- core_device_no_update (1130, 1630: a screen stays a screen, and nothing else becomes one)
 CREATE FUNCTION core_device_no_update() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.id IS DISTINCT FROM OLD.id OR NEW.enrolled_by IS DISTINCT FROM OLD.enrolled_by
@@ -943,6 +943,8 @@ BEGIN
       OR NEW.revoked_by IS DISTINCT FROM OLD.revoked_by OR NEW.credential_hash IS NOT NULL
       OR NEW.previous_credential_hash IS NOT NULL OR NEW.pending_credential_hash IS NOT NULL
       OR NEW.enrol_code_hash IS NOT NULL) THEN
+    RAISE EXCEPTION 'core_device_fixed';
+  ELSIF (OLD.use = 'screen') IS DISTINCT FROM (NEW.use = 'screen') THEN
     RAISE EXCEPTION 'core_device_fixed';
   END IF;
   RETURN NEW;
@@ -1003,6 +1005,18 @@ $$;
 CREATE TRIGGER core_device_guard_check BEFORE INSERT ON core_device_guard
   FOR EACH ROW
   EXECUTE FUNCTION core_device_guard_check();
+
+-- core_screen_pairing -----------------------------------------------------------------------------
+
+-- core_screen_pairing_once (1630): paired once, the device it made never changes.
+CREATE FUNCTION core_screen_pairing_once() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'core_screen_pairing_used';
+END
+$$;
+CREATE TRIGGER core_screen_pairing_once BEFORE UPDATE ON core_screen_pairing
+  FOR EACH ROW WHEN (OLD.device_id IS NOT NULL)
+  EXECUTE FUNCTION core_screen_pairing_once();
 
 -- core_birthday_guard -----------------------------------------------------------------------------
 
