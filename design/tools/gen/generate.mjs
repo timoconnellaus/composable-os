@@ -71,7 +71,7 @@ export function generateFrom(
   doc,
   root,
   spec,
-  { connect, format = true, webRoles, nativeRoles, above } = {},
+  { connect, format = true, webRoles, nativeRoles, nativeShadows, above } = {},
 ) {
   const platform = platformOf(doc, root, spec);
   const ctx = createContext(doc, {
@@ -80,12 +80,19 @@ export function generateFrom(
     words: spec.words,
     out: spec.out ? relative(ROOT, resolve(ROOT, spec.out)) : null,
     connect: connect ?? links(),
-    partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles }),
+    press: spec.press,
+    partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
     webRoles,
     nativeRoles,
+    nativeShadows,
   });
   ctx.styles = new Map();
   ctx.above = above ?? new Map();
+  // A region that shares its file names its styles for the part (keyStyles).
+  if (spec.shared) {
+    const own = spec.name ?? pascal(stripVariant(root.name));
+    ctx.stylesName = `${own[0].toLowerCase()}${own.slice(1)}Styles`;
+  }
   const isComponent = root.type === "componentSet" || root.type === "component";
   ctx.mode = isComponent ? "component" : "screen";
   const name = spec.name ?? pascal(stripVariant(root.name));
@@ -163,7 +170,7 @@ const stripVariant = (s) =>
 
 import { conditionsForSet as conditions } from "./conditions.mjs";
 
-function assemble(ctx, set, name, body, _spec) {
+function assemble(ctx, set, name, body, spec) {
   const lines = [];
   if (ctx.platform === "native" && ctx.styles.size) {
     addImport(ctx, "react-native", "StyleSheet");
@@ -173,7 +180,8 @@ function assemble(ctx, set, name, body, _spec) {
   const imports = [...ctx.imports.keys(), ...ctx.typeImports.keys()]
     .filter((v, i, a) => a.indexOf(v) === i)
     .sort();
-  for (const from of imports) {
+  // A region that shares its file leaves the imports to the file (--shared).
+  for (const from of spec.shared ? [] : imports) {
     // A name a region above this one imports is in the module already.
     const has = ctx.above?.get(from) ?? new Set();
     const values = [...(ctx.imports.get(from) ?? [])].filter((v) => !has.has(v)).sort();
@@ -186,8 +194,10 @@ function assemble(ctx, set, name, body, _spec) {
       lines.push(`import type { ${types.join(", ")} } from ${JSON.stringify(from)};`);
     else lines.push(`import { ${parts.join(", ")} } from ${JSON.stringify(from)};`);
   }
-  lines.push("");
+  if (!spec.shared) lines.push("");
   const props = [];
+  // A part its file's hand-written export draws is not exported itself (--local).
+  const exported = spec.local ? "" : "export ";
   for (const a of set.props) {
     const def = set.variants[0].values[a.axis];
     props.push({
@@ -209,20 +219,20 @@ function assemble(ctx, set, name, body, _spec) {
   if (ctx.mode === "component" && ctx.platform === "web")
     props.push({ name: "className", type: "string", optional: true });
   if (props.length) {
-    lines.push(`export interface ${name}Props {`);
+    lines.push(`${exported}interface ${name}Props {`);
     for (const p of props) lines.push(`  ${p.name}${p.optional ? "?" : ""}: ${p.type};`);
     lines.push("}");
     lines.push("");
   }
   const args = props.map((p) => (p.default !== undefined ? `${p.name} = ${p.default}` : p.name));
   lines.push(
-    `export function ${name}(${props.length ? `{ ${args.join(", ")} }: ${name}Props` : ""}) {`,
+    `${exported}function ${name}(${props.length ? `{ ${args.join(", ")} }: ${name}Props` : ""}) {`,
   );
   lines.push(`  return (${body.startsWith("{") ? `<>${body}</>` : body});`);
   lines.push("}");
   if (ctx.platform === "native" && ctx.styles.size) {
     lines.push("");
-    lines.push("const styles = StyleSheet.create({");
+    lines.push(`const ${ctx.stylesName ?? "styles"} = StyleSheet.create({`);
     for (const [k, toks] of ctx.styles) {
       lines.push(
         `  ${k}: { ${toks

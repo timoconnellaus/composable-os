@@ -15,6 +15,7 @@
 // Usage:
 //   node design/tools/gen.mjs <file.figcraft>#<layer id or name> --out <file.tsx> [--name Export]
 //        [--native | --web] [--literal] [--words <module exporting t>]
+//        [--shared] [--local] [--press <layer,layer>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
 //   node design/tools/gen.mjs --faults <file.figcraft …> [--json]
@@ -22,6 +23,15 @@
 //
 // --literal writes a text layer that is not named by its word key as its words, marked
 // TODO-words, until the words files land (stage 94).
+//
+// A file that holds several parts, or a part with hand code around it:
+//   --shared   the region is one of several in its file: it writes no imports (the file's own, by
+//              hand, above the regions) and names its styles for the part (keyStyles).
+//   --local    the part is not exported: the file's hand-written export draws it and adds what a
+//              design cannot say (handlers, state, accessibility).
+//   --press    the named layers ("root" for the part itself) are pressed: each is a Pressable
+//              (phone) that takes its handler and accessibility from a prop, rootPress or
+//              <layer>Press, which the hand-written export fills.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { FAULTS } from "./gen/core.mjs";
