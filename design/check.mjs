@@ -432,6 +432,61 @@ function againstStory(file) {
   return [...found].map(([line, count]) => (count > 1 ? `${line} ×${count}` : line));
 }
 
+/**
+ * On a phone, nothing runs off the side: a table's columns fit its width, and the last tab of a
+ * strip ends inside the screen (U46, U48).
+ */
+function offTheEdge(file) {
+  const { nodes } = documentOf(file);
+  const up = (id, read) => {
+    for (let node = nodes[id], n = 0; node && n < 80; node = nodes[node.source], n++) {
+      const value = read(node);
+      if (value != null) return value;
+    }
+  };
+  const shown = (id) => up(id, (node) => node.visible) !== false;
+  const nameOf = (id) => up(id, (node) => node.name);
+  const partName = (id) => {
+    const part = nodes[up(id, (node) => node.kind?.component ?? node.component)];
+    if (!part) return null;
+    const set = nodes[part.parent];
+    return set?.type === "componentSet" ? set.name : (part.name ?? nameOf(part.id));
+  };
+  const child = (id, name) => (nodes[id].children ?? []).find((kid) => nameOf(kid) === name);
+  const found = [];
+  const screens = Object.values(nodes).filter(
+    (node) => node.type === "frame" && nodes[node.parent]?.type === "section" && node.width <= 430,
+  );
+  for (const screen of screens) {
+    const walk = (id, left) => {
+      if (!shown(id)) return;
+      const kids = (nodes[id].children ?? []).filter(shown);
+      if (partName(id) === "DataTable") {
+        const header = child(id, "header");
+        const heads = header && child(header, "heads");
+        const select = header && child(header, "select");
+        const room = nodes[id].width - (select && shown(select) ? nodes[select].width : 0);
+        const columns = (nodes[heads]?.children ?? []).filter(shown);
+        const wide = columns.reduce((sum, column) => sum + nodes[column].width, 0);
+        if (wide > room + 1)
+          found.push(
+            `"${screen.name}": a table's columns are ${Math.round(wide)} wide in ${Math.round(room)}`,
+          );
+        return;
+      }
+      const tabs = kids.filter(
+        (kid) => /Tab/.test(partName(kid) ?? "") && !/Native|TabBar/.test(partName(kid)),
+      );
+      const last = tabs.length > 1 ? nodes[tabs[tabs.length - 1]] : null;
+      if (last && left + (last.transform?.[4] ?? 0) + last.width > screen.width + 0.5)
+        found.push(`"${screen.name}": the last tab of a strip is past the edge`);
+      for (const kid of kids) walk(kid, left + (nodes[kid].transform?.[4] ?? 0));
+    };
+    walk(screen.id, 0);
+  }
+  return found;
+}
+
 const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root);
 const problems = [];
 const plain = [];
@@ -441,11 +496,13 @@ const uneven = [];
 const copies = [];
 const foreign = [];
 const drifted = [];
+const cut = [];
 for (const file of files) {
   copies.push(...copiedVariants(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   foreign.push(
     ...otherProductWords(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
   );
+  cut.push(...offTheEdge(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   drifted.push(...againstStory(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   const [linked] = run(file, [{ command: "library.list", params: {} }]);
   for (const library of linked.libraries ?? []) {
@@ -551,7 +608,14 @@ if (drifted.length > 0) {
     `\n${drifted.length} place${drifted.length === 1 ? "" : "s"} where a screen differs from its product's story (apps/<product>/story.md).\n`,
   );
 }
+if (cut.length > 0) {
+  console.error(cut.join("\n"));
+  console.error(
+    `\n${cut.length} place${cut.length === 1 ? "" : "s"} where a phone screen runs off its side (U46, U48).\n`,
+  );
+}
 if (
+  cut.length > 0 ||
   drifted.length > 0 ||
   unbound.length > 0 ||
   behind.length > 0 ||

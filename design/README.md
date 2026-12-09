@@ -11,7 +11,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | `library-native.figcraft` | The phone apps' old library, merged into `library.figcraft`. Kept until the owner has looked; nothing new goes in it |
 | `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), both exported from `library.figcraft`: the web parts in the first, the `Native / …` parts in the second |
 | `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
-| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, when a set's variants are copies of one another, when a product file carries another product's words, when a screen differs from its product's story (a person the story lacks, a phone clock before a time the screen calls today, a group whose count is not its rows), and when a file has a broken library link or an update it has not accepted. It skips the old file for each flow |
+| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, when a set's variants are copies of one another, when a product file carries another product's words, when a screen differs from its product's story (a person the story lacks, a phone clock before a time the screen calls today, a group whose count is not its rows), when a phone screen's table or tab strip runs off its side, and when a file has a broken library link or an update it has not accepted. It skips the old file for each flow |
 | `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
 | `tools/one-shell.mjs` | Turns a shell drawn as a set of whole-shell variants into one component, with a set for each slot whose content changes, and swaps every screen over. It refuses if a screen's picture changes |
 | `tokens/` | The library's variables exported for the code (DTCG, CSS, Tailwind v4, the text styles), and `tokens/README.md`: how they match `globals.css` and the native theme |
@@ -248,6 +248,10 @@ one for each flow, stay beside them until the owner removes them.
   check fails a screen that uses a retired one.
 - A page title has no sentence under it. The count beside the title and the counts on the groups
   say it (U34.2, U51). A record page keeps its line of identity ("6/30 Stanmore Road · WO-48177").
+- On a phone nothing runs off the side and no name breaks. A dated title uses the short date ("Week
+  of 7 Dec"). A record's tabs fit the width; the rest go under "More". A table fits the width, and
+  drops the column the row's marks already say (U46, U48). A reference or a phone number is drawn
+  with a non-breaking hyphen or spaces, so it never splits ("WO‑48177", "02 9555 0188").
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
