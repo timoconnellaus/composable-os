@@ -463,7 +463,7 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   | `h1` to `h6` | A heading of that level, whatever its text style |
   | `heading` | A heading whose level the page chooses: the part takes `<layer>Level` (1 to 6; left out, the text style's level, else 2) |
   | `role:<role>` | The ARIA role (`role:alert`, `role:toolbar`, `role:status`) |
-  | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id, a handler, `aria-*`. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props |
+  | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id (`data-*`), a handler, `aria-*`, and classes, which join the design's own. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props |
   | `node` | The layer's words may be any node (links, a mark), not only a string |
 
   A name the design has no layer for, or a word that is none of these, is refused
@@ -475,6 +475,8 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   template (`link1Href={…}` for the words `link1`, `backHref={…}` for the frame `back`). The layer is
   drawn with the link component the caller gives in the part's `link` prop (the app's router link),
   and with an anchor when the caller gives none, so `packages/ui` holds no router.
+- **Words struck through or underlined in the design** are so in the code (`line-through`,
+  `underline`; on a phone, `textDecorationLine`).
 - These are the web's. A phone part takes its press and its accessibility from `--press`.
 
 After a change to the generator's rules, `node design/tools/gen.mjs --write` writes every marked

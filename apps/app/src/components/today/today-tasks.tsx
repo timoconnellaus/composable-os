@@ -91,15 +91,14 @@ export function TodayTasks() {
         />
       ) : (
         <div className="grid gap-3">
-          <div className="rounded-md border px-3 py-1">
-            <TaskList
-              label="Your tasks for today"
-              tasks={[...left, ...done]}
-              onToggle={toggle}
-              showLinks
-              touch
-            />
-          </div>
+          <TaskList
+            label="Your tasks for today"
+            tasks={[...left, ...done]}
+            onToggle={toggle}
+            showLinks
+            touch
+            boxed
+          />
           <div>{newTask}</div>
         </div>
       )}

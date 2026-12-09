@@ -169,15 +169,16 @@ function printSingle(ctx, set, el) {
   return printMerged(ctx, { ...set, single: true }, m, new Set([0]), false);
 }
 
-function classAttr(ctx, base, conditional) {
+function classAttr(ctx, base, conditional, extra = null) {
   if (ctx.platform === "native") return "";
   const lit = base.join(" ");
-  if (!conditional.length && !ctx.className) return lit ? ` className="${lit}"` : "";
+  if (!conditional.length && !ctx.className && !extra) return lit ? ` className="${lit}"` : "";
   addImport(ctx, ctx.opts.cn ?? "@composable-os/ui/lib/utils", "cn");
   const args = [
     lit ? JSON.stringify(lit) : null,
     ...conditional.map(([pred, toks]) => `${paren(pred)} && ${JSON.stringify(toks.join(" "))}`),
   ];
+  if (extra) args.push(extra);
   if (ctx.className) args.push("className");
   return ` className={cn(${args.filter(Boolean).join(", ")})}`;
 }
@@ -375,15 +376,17 @@ export function printMerged(ctx, set, m, present, isRoot) {
     if (native) addImport(ctx, "react-native", tag);
     const saveClass = ctx.className;
     ctx.className = isRoot && ctx.mode === "component" && !native;
+    // A layer the caller gives props takes them before its classes, and the caller's classes
+    // after the design's own.
+    const spread = !native && !pressed ? els.find((e) => e.spread)?.spread : null;
     let attrs = native
       ? styleAttr(ctx, first, base, conditional)
-      : classAttr(ctx, base, conditional);
+      : classAttr(ctx, base, conditional, spread ? `${spread}?.className` : null);
     ctx.className = saveClass;
     if (!native) {
       const role = els.find((e) => e.role)?.role;
       if (role) attrs = ` role="${role}"${attrs}`;
-      const spread = els.find((e) => e.spread)?.spread;
-      if (spread && !pressed) attrs += ` {...${spread}}`;
+      if (spread) attrs = ` {...${spread}}${attrs}`;
       // The part's own element takes every other prop of its element (an id, a test id, a
       // label, a ref), as a packages/ui part does: after its own, so the caller's hold.
       if (isRoot && ctx.mode === "component" && !pressed) {

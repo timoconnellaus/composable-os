@@ -1,9 +1,10 @@
 // Empty and error states: an icon, a title, a line of text and an optional action. Every list and
 // panel uses these, so "nothing here" and "could not load" look the same everywhere. Both are the
-// shared part (`EmptyState`, @composable-os/ui/components/empty-state), the one the blocks use too.
+// shared parts (`EmptyState` and `ErrorState` of @composable-os/ui), the ones the blocks use too:
+// this file gives them the app's words for an error and its "Try again".
 import { Button } from "@composable-os/ui/components/button";
 import { EmptyState as EmptyStatePart } from "@composable-os/ui/components/empty-state";
-import { cn } from "@composable-os/ui/lib/utils";
+import { ErrorState as ErrorStatePart } from "@composable-os/ui/components/error-state";
 import { CircleAlertIcon, type LucideIcon, RotateCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { errorMessage } from "#/lib/query";
@@ -31,13 +32,12 @@ export interface ErrorStateProps {
 /** A load failure: what failed, the error, and "Try again". Announced to screen readers. */
 export function ErrorState({ title, error, onRetry, className }: ErrorStateProps) {
   return (
-    <EmptyStatePart
-      role="alert"
+    <ErrorStatePart
       data-testid="error-state"
-      icon={CircleAlertIcon}
       title={title}
-      description={errorMessage(error)}
-      action={
+      emptyStateIcon={CircleAlertIcon}
+      emptyStateDescription={errorMessage(error)}
+      emptyStateAction={
         onRetry ? (
           <Button variant="outline" size="sm" onClick={onRetry}>
             <RotateCwIcon />
@@ -45,7 +45,7 @@ export function ErrorState({ title, error, onRetry, className }: ErrorStateProps
           </Button>
         ) : undefined
       }
-      className={cn("border-solid border-destructive/30 bg-destructive/5", className)}
+      className={className}
     />
   );
 }

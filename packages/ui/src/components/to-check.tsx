@@ -67,7 +67,7 @@ function ToCheckItemLook({
       </span>
       {hasAction && (
         <Pressable
-          className="md:shrink-0 text-[13px] leading-4.5 font-medium text-primary-ink"
+          className="md:shrink-0 text-[13px] leading-4.5 font-medium underline text-primary-ink"
           press={actionPress}
           inline
         >

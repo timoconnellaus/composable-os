@@ -1643,11 +1643,18 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
       },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('titleProps?: ComponentProps<"h2">;');
-    expect(r.code).toContain('rowsProps?: ComponentProps<"ul">;');
-    expect(r.code).toContain("checkboxProps?: Partial<ComponentProps<typeof Checkbox>>;");
-    expect(r.code).toMatch(/<h2 className="[^"]*" \{\.\.\.titleProps\}>/);
-    expect(r.code).toMatch(/<ul className="[^"]*" \{\.\.\.rowsProps\}>/);
+    // An object of props may hold a test id, as an element's attributes may.
+    const data = "{ [key: `data-${string}`]: string | undefined }";
+    expect(r.code).toContain(`titleProps?: ComponentProps<"h2"> & ${data};`);
+    expect(r.code).toContain(`rowsProps?: ComponentProps<"ul"> & ${data};`);
+    expect(r.code).toContain(`checkboxProps?: Partial<ComponentProps<typeof Checkbox>> & ${data};`);
+    // The caller's props come first, and its classes after the design's own.
+    expect(r.code).toMatch(
+      /<h2 \{\.\.\.titleProps\} className=\{cn\("[^"]*", titleProps\?\.className\)\}>/,
+    );
+    expect(r.code).toMatch(
+      /<ul \{\.\.\.rowsProps\} className=\{cn\("[^"]*", rowsProps\?\.className\)\}>/,
+    );
     expect(r.code).toContain("<Checkbox {...checkboxProps} />");
   });
 
@@ -1704,5 +1711,21 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toMatch(/<h3 className="[^"]*">\{t\("trade\.today\.title"\)\}<\/h3>/);
+  });
+
+  it("words struck through or underlined in the design are so in the code", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        text(3, 2, "trade.task.done", "Order the unit", {
+          style: { ...STYLE, decoration: "strikethrough" },
+        }),
+        text(4, 2, "trade.task.more", "More", { style: { ...STYLE, decoration: "underline" } }),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/className="[^"]*line-through[^"]*">\{t\("trade\.task\.done"\)\}/);
+    expect(r.code).toMatch(/className="[^"]*underline[^"]*">\{t\("trade\.task\.more"\)\}/);
   });
 });

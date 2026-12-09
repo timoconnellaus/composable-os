@@ -22,11 +22,13 @@ import { Badge } from "@composable-os/ui/components/badge";
 
 export interface TodaySectionProps
   extends Omit<ComponentProps<"section">, "children" | "title" | "content"> {
-  titleProps?: ComponentProps<"h2">;
+  titleProps?: ComponentProps<"h2"> & { [key: `data-${string}`]: string | undefined };
   title: string;
   hasCount?: boolean;
   countLabel?: string;
-  countProps?: Partial<ComponentProps<typeof Badge>>;
+  countProps?: Partial<ComponentProps<typeof Badge>> & {
+    [key: `data-${string}`]: string | undefined;
+  };
   hasAction?: boolean;
   action?: ReactNode;
   content?: ReactNode;
@@ -48,7 +50,10 @@ export function TodaySection({
   return (
     <section className={cn("flex flex-col gap-3 items-start", className)} {...props}>
       <div className="flex gap-2 items-center self-stretch min-h-11">
-        <h2 className="shrink-0 text-lg font-semibold text-foreground" {...titleProps}>
+        <h2
+          {...titleProps}
+          className={cn("shrink-0 text-lg font-semibold text-foreground", titleProps?.className)}
+        >
           {title}
         </h2>
         {hasCount && (

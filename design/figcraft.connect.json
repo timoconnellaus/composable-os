@@ -2084,7 +2084,7 @@
       "name": "TaskBucket",
       "source": "packages/ui/src/components/tasks.tsx",
       "template": "<TaskBucket overdue={overdue} label={label} tasks={…} />",
-      "notes": "Semantics: root=section; label=heading"
+      "notes": "Semantics: root=section; label=heading props; TaskList=props"
     },
     {
       "component": "TaskList",

@@ -810,13 +810,16 @@ function mean(ctx, el, sem, { isRoot = false, level = null } = {}) {
   if (sem.props && !isRoot) {
     const tag = el.heading ? "h2" : (el.as ?? (el.tag === "text" ? "span" : "div"));
     el.spread = addProp(ctx, `${name}Props`, {
-      type: `ComponentProps<"${tag}">`,
+      type: `ComponentProps<"${tag}"> & ${DATA_PROPS}`,
       optional: true,
       design: "what the caller gives the layer's element: an id, a test id, a handler",
     });
     addImport(ctx, "react", "ComponentProps", true);
   }
 }
+
+/** A test id and the like, which an object of props may hold as an element's attributes may. */
+const DATA_PROPS = "{ [key: `data-${string}`]: string | undefined }";
 
 /** The prop that gives the part its link component (the app's router link); an anchor without. */
 function linkProp(ctx) {
@@ -1704,7 +1707,7 @@ function buildPart(ctx, n, el, parentLayout) {
   // A part the link's Semantics give props (Checkbox=props) takes them after its own.
   if (el.sem?.props) {
     el.spread = addProp(ctx, `${camel(n.name)}Props`, {
-      type: `Partial<ComponentProps<typeof ${link.name}>>`,
+      type: `Partial<ComponentProps<typeof ${link.name}>> & ${DATA_PROPS}`,
       optional: true,
       design: "what the caller gives the part inside: its state, its handler, its name",
     });
