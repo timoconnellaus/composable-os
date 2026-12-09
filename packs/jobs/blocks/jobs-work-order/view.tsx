@@ -121,6 +121,7 @@ export interface WorkOrderViewProps {
   what5: string;
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function WorkOrderView({
@@ -183,6 +184,7 @@ export function WorkOrderView({
   what5,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
+  dialogOnOpenChange,
 }: WorkOrderViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -249,10 +251,11 @@ export function WorkOrderView({
       <RecordTabsBar
         className="self-stretch px-4 md:hidden"
         tabs={
-          <Tabs className="contents">
+          <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
             <TabsList variant="line" className="contents">
               {recordTabs.map((recordTab) => (
                 <RecordTab
+                  tabsTriggerValue={recordTab.id}
                   key={recordTab.id}
                   className="h-11"
                   active={recordTab.active}
@@ -612,6 +615,7 @@ export function WorkOrderView({
           <ItemSheet
             open
             onOpenChange={itemSheetOnOpenChange}
+            onOpenChange={itemSheetOnOpenChange}
             title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
             description={description}
             footer={
@@ -958,10 +962,11 @@ export function WorkOrderView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -1233,10 +1238,11 @@ export function WorkOrderView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -1513,10 +1519,11 @@ export function WorkOrderView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -1692,10 +1699,11 @@ export function WorkOrderView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -1715,7 +1723,7 @@ export function WorkOrderView({
       </>
       {askOver && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>

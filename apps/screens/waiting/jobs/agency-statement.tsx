@@ -124,6 +124,7 @@ export interface AgencyStatementViewProps {
   timelineEntries2: AgencyStatementViewTimelineEntry2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function AgencyStatementView({
@@ -173,6 +174,7 @@ export function AgencyStatementView({
   timelineEntries2,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
+  dialogOnOpenChange,
 }: AgencyStatementViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -207,10 +209,11 @@ export function AgencyStatementView({
         className="self-stretch px-4 md:hidden"
         tabs={
           <>
-            <Tabs className="contents">
+            <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
               <TabsList variant="line" className="contents">
                 {recordTabs.map((recordTab) => (
                   <RecordTab
+                    tabsTriggerValue={recordTab.id}
                     key={recordTab.id}
                     className="h-11"
                     active={recordTab.active}
@@ -384,6 +387,7 @@ export function AgencyStatementView({
       <AtWidth phone>
         <ItemSheet
           open
+          onOpenChange={itemSheetOnOpenChange}
           onOpenChange={itemSheetOnOpenChange}
           title={"Statement for Cooks River Realty" /* TODO-words */}
           footer={
@@ -657,10 +661,11 @@ export function AgencyStatementView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -897,10 +902,11 @@ export function AgencyStatementView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -925,7 +931,7 @@ export function AgencyStatementView({
       )}
       {!emailed && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Statement for Cooks River Realty" /* TODO-words */}</DialogTitle>

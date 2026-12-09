@@ -476,6 +476,19 @@ function abstractRows(ctx, units, name) {
         // A property a template switches on by itself ({p ? "a" : "b"}) cannot come from data.
         const switched = new RegExp(`\\{\\s*${key}\\s*\\?`).test(first.template ?? "");
         if (switched && new Set(vs.map((x) => x.key)).size > 1) {
+          // A true or false that only adds an attribute ({checked ? " defaultChecked" : ""}) is
+          // each row's: the attribute takes the row's field (a checklist's ticked rows).
+          const flag = new RegExp(`\\{\\s*${key}\\s*\\?\\s*" ([A-Za-z][\\w-]*)"\\s*:\\s*""\\s*\\}`);
+          const attrOf = first.template?.match(flag)?.[1];
+          if (attrOf && vs.every((x) => x.kind === "bool" || x.kind === "none")) {
+            const f = field(key, "boolean", false);
+            vs.forEach((x, r) => {
+              rows[r][f] = x.kind === "bool" ? x.value : false;
+            });
+            out.template = out.template.replace(flag, ` ${attrOf}={${key}}`);
+            out.values[key] = { expr: `${item}.${f}` };
+            continue;
+          }
           why(`"${key}" switches the template`);
           continue;
         }

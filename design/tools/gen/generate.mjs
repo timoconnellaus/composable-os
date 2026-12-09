@@ -14,6 +14,7 @@ import {
   openPart,
   overlaysOfFrame,
   pascal,
+  sitePageOf,
 } from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { entryJs, printMerged } from "./print.mjs";
@@ -304,6 +305,9 @@ export function pageLayer(doc, frame) {
     }
     queue.push(...children(doc, n));
   }
+  // A website's page: the product file's part below the site's header (the website's own).
+  const site = sitePageOf(doc, frame);
+  if (site) return { ...site, type: "frame", pageOf: frame.id };
   throw new Error(`${doc.file}#${frame.id}: no shell's page or app's screen in "${frame.name}"`);
 }
 

@@ -366,10 +366,11 @@ export function ApprovalEmailAgainView({
           <RecordTabsBar
             className="self-stretch"
             tabs={
-              <Tabs className="contents">
+              <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                 <TabsList variant="line" className="contents">
                   {recordTabs.map((recordTab) => (
                     <RecordTab
+                      tabsTriggerValue={recordTab.id}
                       key={recordTab.id}
                       className="h-9"
                       active={recordTab.active}

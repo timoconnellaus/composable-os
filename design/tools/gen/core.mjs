@@ -1441,13 +1441,14 @@ const SCRIM = /overlay$|scrim|backdrop/i;
  * The parts drawn over a screen: the first layer covers the frame from its corner, and every other
  * layer is an instance of an overlay part (a scrim is the open part's own). Null when it is not so.
  */
-function overlaysOver(doc, n, kids) {
+function overlaysOver(doc, n, kids, { below = false } = {}) {
   if (kids.length < 2) return null;
   const [base, ...rest] = kids;
   if (base.type === "text") return null;
   const t = base.transform ?? [1, 0, 0, 1, 0, 0];
-  // The screen beneath starts at the corner and is as wide as the frame (it may run longer).
-  if (t[4] || t[5] || Math.abs(base.width - n.width) > 1) return null;
+  // The screen beneath starts at the corner (on a website, below the site's header) and is as
+  // wide as the frame (it may run longer).
+  if (t[4] || (t[5] && !below) || Math.abs(base.width - n.width) > 1) return null;
   const parts = [];
   for (const k of rest) {
     const kind = k.type === "instance" ? overlayKind(doc, k) : null;
@@ -1471,7 +1472,23 @@ function overlayKind(doc, k) {
  */
 export function overlaysOfFrame(doc, frame) {
   const kids = children(doc, frame).filter((k) => k.visible !== false);
+  if (sitePageOf(doc, frame)) return overlaysOver(doc, frame, kids.slice(1), { below: true }) ?? [];
   return overlaysOver(doc, frame, kids) ?? [];
+}
+
+/**
+ * A website's frame (the gym's member website) has no shell with a page slot: the site's header
+ * (the library's SiteHeader, which the website draws) sits on top, the page below it is one of the
+ * product file's parts, and a dialog, a sheet or a toast may be drawn over both. The page part, or
+ * null when the frame is not so.
+ */
+export function sitePageOf(doc, frame) {
+  const [header, page] = children(doc, frame).filter((k) => k.visible !== false);
+  if (header?.type !== "instance" || !page || !isProductPart(doc, page)) return null;
+  const info = componentOf(doc, header);
+  if (!info || (!doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id)))
+    return null;
+  return /^SiteHeader\b/.test(info.set?.name ?? info.comp.name ?? "") ? page : null;
 }
 
 /** Whether an instance shows one of the product file's own parts (not the library's). */
@@ -1499,17 +1516,17 @@ export function openPart(ctx, n, key) {
     /(Sheet|Dialog|Popover|Drawer|DropdownMenu)$/.test(part.link?.name ?? "") &&
     !/\sopen\b/.test(part.template)
   )
-    part.template = part.template.replace(/^<([\w.]+)/, "<$1 open");
+    part.template = part.template.replace(/^<([\w.]+)/, "<$1 open onOpenChange={…}");
   // Open is what the frame draws: a link that leaves it to the code (open={…}) is given it; the
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
-    part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open");
+    part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open onOpenChange={…}");
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
   const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
     part.link?.name ?? "",
   )?.[1];
   if (part.template && root && !part.template.startsWith(`<${root} `))
-    part.template = `<${root} open>${part.template}</${root}>`;
+    part.template = `<${root} open onOpenChange={…}>${part.template}</${root}>`;
   return part;
 }
 
@@ -2426,7 +2443,10 @@ function overrideTokens(ctx, n) {
   // A part that is one frame under its own (a line tab's trigger over its underline) is padded
   // on that frame: the instance changes the padding there.
   else {
-    const padded = children(ctx.doc, n).filter((m) => m.layout && m.overrides?.includes("padding"));
+    // (a frame of its own: a part it holds, a Field's Textarea, pads itself)
+    const padded = children(ctx.doc, n).filter(
+      (m) => m.type !== "instance" && m.layout && m.overrides?.includes("padding"),
+    );
     if (padded.length === 1) {
       const p = paddingTokens(ctx, padded[0]);
       // No padding at all is said too: the part's own would stay otherwise.
