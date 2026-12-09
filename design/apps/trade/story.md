@@ -33,6 +33,8 @@ A work order can carry its own limit, lower or higher than the agency's.
 - **Agency:** the business that sends the work order and pays for it.
 - **Customer:** a person or business that books directly, on a customer job. Leo Marchetti of Corner
   Bakehouse is one.
+- **Stocktakes:** the place is "Stocktakes" in the office menu and on the storeperson's tab alike. One of them is a
+  "stocktake", one word.
 - "Client" is not used. A list that holds tenants and customers drops the noun: "Not contacted",
   "Agreed Thu 10 Dec, 12 to 2 pm".
 - A work order that waits is "Waiting on tenant" or "Waiting on agency", in every card, group and
@@ -156,11 +158,6 @@ visit booked (BH-11885), and a dripping mixer tap that came in later (BH-11907).
     "Client rang",
     "The client"
   ],
-  "cutLists": [
-    "C · Counts, then every work order in one table",
-    "C · Counts, then every work order in one table · phone",
-    "B · One place at a time, its parts below minimum first",
-    "B · One place at a time, its parts below minimum first · phone"
-  ]
+  "cutLists": []
 }
 ```

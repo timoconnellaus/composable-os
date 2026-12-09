@@ -278,6 +278,10 @@ one for each flow, stay beside them until the owner removes them.
   and stacked full width with the filled button first where two do not fit side by side (a sheet,
   a phone, a side column). A quiet action on the item itself ("Call", "Cancel transfer") sits top
   right in the pane's heading. No button sits part-way down a pane.
+- Money is written with its cents wherever it is quoted, approved, invoiced, owed or paid
+  ("$1,840.00 quoted", "$185.00 including GST"). A limit is the round figure a person set, written
+  without ("Limit $500", "over the $500 limit"). The spending-limit card sets three figures side by
+  side, so all three are written the same way there: whole dollars when each is a whole amount.
 - A bar that compares two amounts is drawn to scale: the limit's share of the bar is the limit's
   share of the cost.
 - An empty period keeps its way out: an empty week still has "Previous week" and "Next week".
