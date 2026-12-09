@@ -6,6 +6,7 @@ import { Field, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { TextMessage } from "../ui-messages/messages.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
+import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "../ui-select/select.tsx";
 import { ToldCard } from "../ui-told-card/told-card.tsx";
 import { cn } from "../ui-utils/utils.ts";
@@ -46,9 +47,12 @@ export interface MoveVisitViewProps {
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   reasonSelect?: Partial<ComponentProps<typeof Select>>;
   optionCards: MoveVisitViewOptionCard[];
+  radioGroupRadioGroup?: Partial<ComponentProps<typeof RadioGroup>>;
   toldCards: MoveVisitViewToldCard[];
   toldCards2: MoveVisitViewToldCard2[];
   reasonOptions?: ReactNode;
+  radioGroupOnValueChange?: ComponentProps<typeof RadioGroup>["onValueChange"];
+  radioGroupValue?: ComponentProps<typeof RadioGroup>["value"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
 }
 
@@ -65,9 +69,12 @@ export function MoveVisitView({
   cancelPress,
   reasonSelect,
   optionCards,
+  radioGroupRadioGroup,
   toldCards,
   toldCards2,
   reasonOptions,
+  radioGroupOnValueChange,
+  radioGroupValue,
   itemSheetOnOpenChange,
 }: MoveVisitViewProps) {
   return (
@@ -152,17 +159,24 @@ export function MoveVisitView({
                     <span className="self-stretch text-sm font-semibold text-foreground">
                       {"New time" /* TODO-words */}
                     </span>
-                    {optionCards.map((optionCard) => (
-                      <OptionCard
-                        key={optionCard.id}
-                        className="self-stretch"
-                        control="radio"
-                        kind={optionCard.kind}
-                        line={optionCard.line}
-                        title={optionCard.title}
-                        {...optionCard.optionCardPress}
-                      />
-                    ))}
+                    <RadioGroup
+                      className="self-stretch w-auto"
+                      value={radioGroupValue}
+                      onValueChange={radioGroupOnValueChange}
+                      {...radioGroupRadioGroup}
+                    >
+                      {optionCards.map((optionCard) => (
+                        <OptionCard
+                          key={optionCard.id}
+                          className="self-stretch"
+                          control="radio"
+                          kind={optionCard.kind}
+                          line={optionCard.line}
+                          title={optionCard.title}
+                          {...optionCard.optionCardPress}
+                        />
+                      ))}
+                    </RadioGroup>
                   </div>
                   <div className="flex flex-col gap-2 items-start self-stretch">
                     <span className="self-stretch text-sm font-semibold text-foreground">
@@ -245,17 +259,24 @@ export function MoveVisitView({
                     <span className="self-stretch text-sm font-semibold text-foreground">
                       {"New time" /* TODO-words */}
                     </span>
-                    {optionCards.map((optionCard) => (
-                      <OptionCard
-                        key={optionCard.id}
-                        className="self-stretch"
-                        control="radio"
-                        kind={optionCard.kind}
-                        line={optionCard.line}
-                        title={optionCard.title}
-                        {...optionCard.optionCardPress}
-                      />
-                    ))}
+                    <RadioGroup
+                      className="self-stretch w-auto"
+                      value={radioGroupValue}
+                      onValueChange={radioGroupOnValueChange}
+                      {...radioGroupRadioGroup}
+                    >
+                      {optionCards.map((optionCard) => (
+                        <OptionCard
+                          key={optionCard.id}
+                          className="self-stretch"
+                          control="radio"
+                          kind={optionCard.kind}
+                          line={optionCard.line}
+                          title={optionCard.title}
+                          {...optionCard.optionCardPress}
+                        />
+                      ))}
+                    </RadioGroup>
                   </div>
                   <div className="flex flex-col gap-2 items-start self-stretch">
                     <span className="self-stretch text-sm font-semibold text-foreground">
@@ -329,17 +350,24 @@ export function MoveVisitView({
                     <span className="self-stretch text-sm font-semibold text-foreground">
                       {"New time" /* TODO-words */}
                     </span>
-                    {optionCards.map((optionCard) => (
-                      <OptionCard
-                        key={optionCard.id}
-                        className="self-stretch"
-                        control="radio"
-                        kind={optionCard.kind}
-                        line={optionCard.line}
-                        title={optionCard.title}
-                        {...optionCard.optionCardPress}
-                      />
-                    ))}
+                    <RadioGroup
+                      className="self-stretch w-auto"
+                      value={radioGroupValue}
+                      onValueChange={radioGroupOnValueChange}
+                      {...radioGroupRadioGroup}
+                    >
+                      {optionCards.map((optionCard) => (
+                        <OptionCard
+                          key={optionCard.id}
+                          className="self-stretch"
+                          control="radio"
+                          kind={optionCard.kind}
+                          line={optionCard.line}
+                          title={optionCard.title}
+                          {...optionCard.optionCardPress}
+                        />
+                      ))}
+                    </RadioGroup>
                   </div>
                   <div className="flex flex-col gap-2 items-start self-stretch">
                     <span className="self-stretch text-sm font-semibold text-foreground">
@@ -413,17 +441,24 @@ export function MoveVisitView({
                     <span className="self-stretch text-sm font-semibold text-foreground">
                       {"New time" /* TODO-words */}
                     </span>
-                    {optionCards.map((optionCard) => (
-                      <OptionCard
-                        key={optionCard.id}
-                        className="self-stretch"
-                        control="radio"
-                        kind={optionCard.kind}
-                        line={optionCard.line}
-                        title={optionCard.title}
-                        {...optionCard.optionCardPress}
-                      />
-                    ))}
+                    <RadioGroup
+                      className="self-stretch w-auto"
+                      value={radioGroupValue}
+                      onValueChange={radioGroupOnValueChange}
+                      {...radioGroupRadioGroup}
+                    >
+                      {optionCards.map((optionCard) => (
+                        <OptionCard
+                          key={optionCard.id}
+                          className="self-stretch"
+                          control="radio"
+                          kind={optionCard.kind}
+                          line={optionCard.line}
+                          title={optionCard.title}
+                          {...optionCard.optionCardPress}
+                        />
+                      ))}
+                    </RadioGroup>
                   </div>
                   <div className="flex flex-col gap-2 items-start self-stretch">
                     <span className="self-stretch text-sm font-semibold text-foreground">
@@ -497,17 +532,24 @@ export function MoveVisitView({
                     <span className="self-stretch text-sm font-semibold text-foreground">
                       {"New time" /* TODO-words */}
                     </span>
-                    {optionCards.map((optionCard) => (
-                      <OptionCard
-                        key={optionCard.id}
-                        className="self-stretch"
-                        control="radio"
-                        kind={optionCard.kind}
-                        line={optionCard.line}
-                        title={optionCard.title}
-                        {...optionCard.optionCardPress}
-                      />
-                    ))}
+                    <RadioGroup
+                      className="self-stretch w-auto"
+                      value={radioGroupValue}
+                      onValueChange={radioGroupOnValueChange}
+                      {...radioGroupRadioGroup}
+                    >
+                      {optionCards.map((optionCard) => (
+                        <OptionCard
+                          key={optionCard.id}
+                          className="self-stretch"
+                          control="radio"
+                          kind={optionCard.kind}
+                          line={optionCard.line}
+                          title={optionCard.title}
+                          {...optionCard.optionCardPress}
+                        />
+                      ))}
+                    </RadioGroup>
                   </div>
                   <div className="flex flex-col gap-2 items-start self-stretch">
                     <span className="self-stretch text-sm font-semibold text-foreground">

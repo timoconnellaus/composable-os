@@ -58,25 +58,25 @@ export function JobReportEmailView({
               fromLines={fromLines}
               number={number}
             />
-            <div className="flex gap-6 items-start self-stretch">
+            <div className="flex flex-wrap gap-x-6 gap-y-4 items-start self-stretch">
               <DetailItem
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 min-w-35"
                 label={"Property" /* TODO-words */}
                 value={property}
               />
               <DetailItem
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 min-w-35"
                 label={"Your work order" /* TODO-words */}
                 value={yourWorkOrder}
               />
               <DetailItem
-                className="min-w-0 flex-1"
+                className="min-w-0 flex-1 min-w-35"
                 label={"Visit" /* TODO-words */}
                 value={visit}
               />
             </div>
             <ReportSection
-              className="md:h-auto self-stretch *:self-stretch w-auto"
+              className="self-stretch *:self-stretch w-auto"
               content={
                 <>
                   <PaperText
@@ -88,11 +88,11 @@ export function JobReportEmailView({
                 </>
               }
             />
-            <div className="flex gap-3 items-start self-stretch">
+            <div className="flex flex-wrap gap-x-3 gap-y-4 items-start self-stretch">
               {photos.map((photo) => (
                 <Photo
                   key={photo.id}
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-40"
                   size="lg"
                   pick="none"
                   caption={photo.caption}
@@ -101,7 +101,7 @@ export function JobReportEmailView({
               ))}
             </div>
             <ReportSection
-              className="md:h-auto self-stretch *:self-stretch w-auto"
+              className="self-stretch *:self-stretch w-auto"
               content={
                 <>
                   <PaperText
@@ -114,7 +114,7 @@ export function JobReportEmailView({
               }
             />
             <ReportSection
-              className="md:h-auto self-stretch *:self-stretch w-auto"
+              className="self-stretch *:self-stretch w-auto"
               content={
                 <>
                   <PaperText

@@ -346,6 +346,7 @@ export function ApprovalEmailAgainView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
+            hasAvatar={false}
             title={title4}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}

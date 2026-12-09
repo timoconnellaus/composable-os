@@ -9,7 +9,6 @@
 import { addDays, dateIn, formatClockRange, formatDay } from "@composable-os/client";
 import { bookingWindows, type JobsHooks, type Slot } from "@composable-os/pack-jobs/client";
 import { useState } from "react";
-import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { MoveVisitView } from "./move-view.tsx";
 
@@ -127,51 +126,51 @@ export function MoveVisit({
   return (
     // The page the sheet opens over is the caller's: only the sheet (a portal) is this block's.
     <div hidden>
-      {/* The new times are one choice (the design's radios): their group. */}
-      <RadioGroup value={chosen?.key ?? ""} aria-label="New time">
-        <MoveVisitView
-          pageHeader={null}
-          body={null}
-          title={[visit.place, visit.title].filter(Boolean).join(" · ")}
-          description={refusal ?? when(visit)}
-          // Who is told waits for texts and mail on a job.
-          names=""
-          toldCards={[]}
-          toldCards2={[]}
-          itemSheetOnOpenChange={onOpenChange}
-          movePress={{
-            onClick: submit,
-            disabled: !chosen || move.isPending,
-            "aria-busy": move.isPending,
-          }}
-          cancelPress={{ onClick: () => onOpenChange(false) }}
-          reasonSelect={{
-            value: reason,
-            onValueChange: (value) => setReason(value as (typeof REASONS)[number]),
-          }}
-          reasonOptions={REASONS.map((r) => (
-            <SelectItem key={r} value={r}>
-              {REASON_WORDS[r]}
-            </SelectItem>
-          ))}
-          optionCards={times.map((t) => {
-            const isChosen = t.key === chosen?.key;
-            return {
-              id: t.key,
-              title: when(t),
-              // Who is free then, and after which visit, is the host's answer on moving.
-              line: "",
-              kind: isChosen ? "chosen" : "open",
-              optionCardPress: {
-                role: "radio",
-                "aria-checked": isChosen,
-                tabIndex: 0,
-                onClick: () => setPick(t.key),
-              },
-            };
-          })}
-        />
-      </RadioGroup>
+      <MoveVisitView
+        pageHeader={null}
+        body={null}
+        title={[visit.place, visit.title].filter(Boolean).join(" · ")}
+        description={refusal ?? when(visit)}
+        // Who is told waits for texts and mail on a job.
+        names=""
+        toldCards={[]}
+        toldCards2={[]}
+        itemSheetOnOpenChange={onOpenChange}
+        movePress={{
+          onClick: submit,
+          disabled: !chosen || move.isPending,
+          "aria-busy": move.isPending,
+        }}
+        cancelPress={{ onClick: () => onOpenChange(false) }}
+        reasonSelect={{
+          value: reason,
+          onValueChange: (value) => setReason(value as (typeof REASONS)[number]),
+        }}
+        reasonOptions={REASONS.map((r) => (
+          <SelectItem key={r} value={r}>
+            {REASON_WORDS[r]}
+          </SelectItem>
+        ))}
+        radioGroupRadioGroup={{ "aria-label": "New time" }}
+        radioGroupValue={chosen?.key ?? ""}
+        radioGroupOnValueChange={setPick}
+        optionCards={times.map((t) => {
+          const isChosen = t.key === chosen?.key;
+          return {
+            id: t.key,
+            title: when(t),
+            // Who is free then, and after which visit, is the host's answer on moving.
+            line: "",
+            kind: isChosen ? "chosen" : "open",
+            optionCardPress: {
+              role: "radio",
+              "aria-checked": isChosen,
+              tabIndex: 0,
+              onClick: () => setPick(t.key),
+            },
+          };
+        })}
+      />
     </div>
   );
 }

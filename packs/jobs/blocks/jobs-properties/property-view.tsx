@@ -113,6 +113,7 @@ export function PropertyView({
       <RecordHeader
         className="self-stretch md:hidden"
         avatar="square"
+        hasAvatar={false}
         title={title}
         subtitle={subtitle}
         backLabel={"Properties" /* TODO-words */}
@@ -400,6 +401,7 @@ export function PropertyView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title7}
                 subtitle={subtitle}
                 backLabel={"Properties" /* TODO-words */}
@@ -542,6 +544,7 @@ export function PropertyView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title}
                 subtitle={subtitle}
                 backLabel={"Properties" /* TODO-words */}

@@ -17,7 +17,6 @@ import {
 } from "@composable-os/pack-jobs/client";
 import type { RosteringHooks } from "@composable-os/pack-rostering/client";
 import { useState } from "react";
-import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
 import { BookVisitView } from "./book-view.tsx";
 
@@ -118,68 +117,68 @@ export function BookVisit({
   return (
     // The page the sheet opens over is the caller's: only the sheet (a portal) is this block's.
     <div hidden>
-      {/* The crew cards are one choice (the design's radios): their group. */}
-      <RadioGroup value={lead ?? ""} aria-label="Crew">
-        <BookVisitView
-          // The refused state's alert draws the design's sample words, not the host's (a design fault
-          // sent): until its layers are fields, the host's refusal is said in the sheet's description.
-          refused={false}
-          pageHeader={null}
-          body={null}
-          title={summary?.customer ?? summary?.title ?? ""}
-          description={refusal ?? place}
-          // Who is told waits for texts and mail on a job.
-          names=""
-          toldCards={[]}
-          itemSheetOnOpenChange={onOpenChange}
-          bookPress={{
-            onClick: submit,
-            disabled: !type || !slot || book.isPending,
-            "aria-busy": book.isPending,
-          }}
-          cancelPress={{ onClick: () => onOpenChange(false) }}
-          workSelect={{
-            value: type?.id ?? "",
-            onValueChange: (id) => {
-              setTypeId(id);
-              setMinutes(null);
+      <BookVisitView
+        // The refused state's alert draws the design's sample words, not the host's (a design fault
+        // sent): until its layers are fields, the host's refusal is said in the sheet's description.
+        refused={false}
+        pageHeader={null}
+        body={null}
+        title={summary?.customer ?? summary?.title ?? ""}
+        description={refusal ?? place}
+        // Who is told waits for texts and mail on a job.
+        names=""
+        toldCards={[]}
+        itemSheetOnOpenChange={onOpenChange}
+        bookPress={{
+          onClick: submit,
+          disabled: !type || !slot || book.isPending,
+          "aria-busy": book.isPending,
+        }}
+        cancelPress={{ onClick: () => onOpenChange(false) }}
+        workSelect={{
+          value: type?.id ?? "",
+          onValueChange: (id) => {
+            setTypeId(id);
+            setMinutes(null);
+          },
+        }}
+        workOptions={kinds.map((k) => (
+          <SelectItem key={k.id} value={k.id}>
+            {k.name}
+          </SelectItem>
+        ))}
+        windowSelect={{ value: slot?.key ?? "", onValueChange: setWindowKey }}
+        windowOptions={windows.map((w) => (
+          <SelectItem key={w.key} value={w.key}>
+            {`${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(w.startsAt, w.endsAt, zone)}`}
+          </SelectItem>
+        ))}
+        lengthSelect={{ value: String(length), onValueChange: (m) => setMinutes(Number(m)) }}
+        lengthOptions={visitLengths(type?.minutes ?? null).map((m) => (
+          <SelectItem key={m} value={String(m)}>
+            {formatMinutes(m)}
+          </SelectItem>
+        ))}
+        radioGroupRadioGroup={{ "aria-label": "Crew" }}
+        radioGroupValue={lead ?? ""}
+        radioGroupOnValueChange={setLead}
+        optionCards={staff.map((person) => {
+          const chosen = person.account === lead;
+          return {
+            id: person.account,
+            title: person.name,
+            // Who is free then, and after which visit, is the host's answer on booking.
+            line: "",
+            kind: chosen ? "chosen" : "open",
+            optionCardPress: {
+              role: "radio",
+              "aria-checked": chosen,
+              tabIndex: 0,
+              onClick: () => setLead(person.account),
             },
-          }}
-          workOptions={kinds.map((k) => (
-            <SelectItem key={k.id} value={k.id}>
-              {k.name}
-            </SelectItem>
-          ))}
-          windowSelect={{ value: slot?.key ?? "", onValueChange: setWindowKey }}
-          windowOptions={windows.map((w) => (
-            <SelectItem key={w.key} value={w.key}>
-              {`${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(w.startsAt, w.endsAt, zone)}`}
-            </SelectItem>
-          ))}
-          lengthSelect={{ value: String(length), onValueChange: (m) => setMinutes(Number(m)) }}
-          lengthOptions={visitLengths(type?.minutes ?? null).map((m) => (
-            <SelectItem key={m} value={String(m)}>
-              {formatMinutes(m)}
-            </SelectItem>
-          ))}
-          optionCards={staff.map((person) => {
-            const chosen = person.account === lead;
-            return {
-              id: person.account,
-              title: person.name,
-              // Who is free then, and after which visit, is the host's answer on booking.
-              line: "",
-              kind: chosen ? "chosen" : "open",
-              optionCardPress: {
-                role: "radio",
-                "aria-checked": chosen,
-                tabIndex: 0,
-                onClick: () => setLead(person.account),
-              },
-            };
-          })}
-        />
-      </RadioGroup>
+          };
+        })}
+      />
     </div>
   );
 }
