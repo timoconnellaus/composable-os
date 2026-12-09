@@ -1602,11 +1602,33 @@ here (CONTRIBUTING.md, Working in parallel).
   - **Decision 11 amended** (the first gym straight onto the fleet on Postgres).
   - **A client's own staff hostname**: what exists and what must be added, in the section of that
     name above.
+  **The staging check on Postgres, 2026-12-09** (branch `postgres-13-check`; nothing run on
+  Cloudflare or Neon):
+  - `scripts/fleet-staging-check.mjs` and its workflow: the fleet installed with the check's own
+    database (`FLEET_DATABASE_URL` in `fleet-check`, taken out of the environment first, masked,
+    given to cos alone; the jobs install with `--ignore-scripts` and empty `NODE_OPTIONS` beside
+    it). Step 0 claims the database (schema `cos_staging_check`) and refuses one another run left;
+    the teardown deletes the run's Hyperdrive configuration and drops the run's schemas and query
+    readers, the claim last, and fails unless the database is clean. An interrupted teardown
+    leaves the claim, so the next run refuses, naming it, and `mode=remove` finishes it.
+  - The 0.1.1 release carries `postgres/migrations/9000_staging_check_marker.sql`. Step 5 is one
+    upgrade with bravo's migration and the smoke check made to fail at once (cos's switch now takes
+    `migration:<client>,smoke`), checked in the database, then a real upgrade that brings bravo
+    across and `cos client resume bravo`. New step 3c: a won deal's automation at alpha, nothing
+    of it at bravo. A Postgres export (`cos-pg-export/1`) is read and compared as a D1 one.
+  - `prepare` wrote the throwaway product as `export const product`, which the build no longer
+    imports since hosts were renamed (ADR 1002: `host`), so the check failed before step 0 on
+    `main` too; it writes `host` now.
+  - Checked locally: `scripts/fleet-staging-check.test.mjs` (45 pass; its real-Postgres test,
+    on the local container, passes), `fleet-staging-masking.test.mjs` (the connection string's
+    parts masked first), `fleet-operate.test.mjs`, cos's `test/fleet.test.ts` and its tsc, and
+    `prepare` run: both releases build, only 0.1.1 carries the migration, the checkout left clean.
   - **Left for step 13**:
-    - The staging check ported to Postgres, with a database of its own: `FLEET_DATABASE_URL` in
-      `fleet-check`. The fleet-check environment and the check's teardown (Hyperdrive, schemas)
-      have none today, and the check cannot share staging's database, whose `registry` schema is
-      the real fleet's.
+    - The check's database: `FLEET_DATABASE_URL` in `fleet-check` (the owner), an empty Neon
+      database of its own, never staging's.
+    - A left-behind client cannot be brought forward at the version already installed (an upgrade
+      to it says nothing is newer): it waits for the next release, then `cos client resume`.
+    - A run without a zone fails at step 6 on Postgres (alpha's schema ahead of the release).
     - Then the check run on a pushed commit, and a single install. `fleet-operate` installs only
       a release tagged on `main`, so a real fleet on Postgres through it comes after the switch.
     - A D1 staging fleet, if one exists, stands in a Postgres one's way (the same name; no

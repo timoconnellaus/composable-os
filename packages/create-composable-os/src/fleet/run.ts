@@ -677,11 +677,11 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
   const fleet = fleetInput(keys, environment);
   return withContext(`fleet upgrade ${environment}`, flags, deps, s, state, async (context) => {
     let ctx = context;
-    if (forced?.kind === "migration") {
+    if (forced?.migration) {
       deps.io.err(
-        `  ${FORCE_FAILURE_VAR}: ${forced.client}'s migration is made to fail (the staging check)`,
+        `  ${FORCE_FAILURE_VAR}: ${forced.migration}'s migration is made to fail (the staging check)`,
       );
-      ctx = { ...context, operator: withForcedMigration(context.operator, forced.client) };
+      ctx = { ...context, operator: withForcedMigration(context.operator, forced.migration) };
     }
     const outcome = await fleetUpdate(ctx, {
       from: state.version,
@@ -733,7 +733,7 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
           ...(deps.smokeDelayMs !== undefined ? { delayMs: deps.smokeDelayMs } : {}),
         });
         // After the real check, so the run shows the new Workers answered before the rollback.
-        if (forced?.kind === "smoke") {
+        if (forced?.smoke) {
           throw new Error(`${FORCE_FAILURE_VAR}=smoke: made to fail (the staging check)`);
         }
       },

@@ -1001,6 +1001,21 @@ test("the workflows: actions pinned by commit, no install script or preloaded co
   assert.match(runStep, /^\s+NODE_OPTIONS: ""$/m);
   const teardown = read("fleet-staging-check.yml").split("- name: Teardown\n")[1].split("\n")[1];
   assert.match(teardown, /if: always\(\) && steps\.marker\.outcome == 'success'/);
+  // The staging check's jobs hold the check database's connection string (stage 67 step 13): no
+  // install script runs in them, and every step given a secret empties NODE_OPTIONS.
+  const staging = read("fleet-staging-check.yml");
+  for (const job of ["check", "remove"]) {
+    const text = staging.split(new RegExp(`^ {2}${job}:$`, "m"))[1]?.split(/^ {2}\w+:$/m)[0];
+    assert.ok(text, `the ${job} job`);
+    assert.match(text, /pnpm install --frozen-lockfile --ignore-scripts/);
+    assert.doesNotMatch(text, /pnpm install --frozen-lockfile\s*$/m);
+    assert.match(text, /node packages\/db\/scripts\/schema-version\.mjs/);
+    for (const step of text.split(/^ {6}- /m)) {
+      if (!/secrets\.FLEET_(CLOUDFLARE_API_TOKEN|DATABASE_URL)/.test(step)) continue;
+      assert.match(step, /^\s+NODE_OPTIONS: ""$/m, `${job}: ${step.split("\n")[0]}`);
+    }
+    assert.match(text, /FLEET_DATABASE_URL: \$\{\{ secrets\.FLEET_DATABASE_URL \}\}/);
+  }
 });
 
 // --- a client's first day (the follow-up to #547: reviews of #552, #553 and #560) ---------------
