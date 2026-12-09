@@ -495,7 +495,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "6a825c8adcdd9dfb"
+    "fingerprint": "96d8e2f76522ede7"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -513,7 +513,7 @@
     "skin": "web",
     "width": 1440,
     "height": 1045,
-    "fingerprint": "1087d934440ab7f7"
+    "fingerprint": "9f7fa3ba573111e2"
   },
   "rostering-my-availability": {
     "skin": "web",
@@ -592,6 +592,12 @@
     "width": 900,
     "height": 462,
     "fingerprint": "d42a9096e7f028a8"
+  },
+  "rostering-time": {
+    "skin": "web",
+    "width": 1440,
+    "height": 611,
+    "fingerprint": "289dae5a4bd0f895"
   },
   "rostering-week": {
     "skin": "web",

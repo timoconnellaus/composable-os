@@ -87,7 +87,25 @@ function partJsx(ctx, set, el) {
         const from = importFrom(ctx, { ...el.link, importPath: TABS_MODULE });
         addImport(ctx, from, "Tabs");
         addImport(ctx, from, "TabsList");
-        inner = `<Tabs className="contents"><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
+        // The chosen tab is the root's value: each trigger is valued by its tab (a list's by its
+        // id, a tab the design places by its place), so the one drawn active shows chosen.
+        let value = "";
+        const list = inner.match(/\{(\w+)\.map\(\((\w+)\)\s*=>\s*\(?\s*<(\w+)\b/);
+        if (list && new RegExp(`active=\\{${list[2]}\\.active\\}`).test(inner)) {
+          const [, items, item, tag] = list;
+          inner = inner.replace(`<${tag}`, `<${tag} tabsTriggerValue={${item}.id}`);
+          value = ` value={${items}.find((tab) => tab.active)?.id}`;
+        } else {
+          let i = 0;
+          let chosen = null;
+          inner = inner.replace(/<RecordTab\b([^>]*?)(\/?)>/g, (all, attrs, close) => {
+            i += 1;
+            if (/\sactive(?:=\{true\})?(?=[\s/>]|$)/.test(attrs) && chosen === null) chosen = i;
+            return `<RecordTab tabsTriggerValue="${i}"${attrs}${close}>`;
+          });
+          if (chosen !== null) value = ` value="${chosen}"`;
+        }
+        inner = `<Tabs className="contents"${value}><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
       }
       // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
@@ -373,6 +391,17 @@ function tokensOf(ctx, set, m, present) {
   return { base, conditional: [...cond] };
 }
 
+/** Whether merged elements are drawn by one component (a tag, a part, a slot). */
+function sameKind(els) {
+  const first = els[0];
+  return els.every(
+    (e) =>
+      e.tag === first.tag &&
+      (e.tag !== "part" || e.component === first.component) &&
+      e.slot === first.slot,
+  );
+}
+
 /** One merged element as JSX. present: the variants its parent is drawn in. */
 export function printMerged(ctx, set, m, present, isRoot) {
   const has = new Set(m.per.keys());
@@ -380,6 +409,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
   const first = els[0];
   const conds = set.conditionsFor(has, present);
   let wrapPred = null;
+  let split = false;
   const hide = [];
   if (!(conds.length === 1 && conds[0].pred === null && conds[0].prefix === "")) {
     const preds = [...new Set(conds.map((c) => c.pred))];
@@ -393,6 +423,15 @@ export function printMerged(ctx, set, m, present, isRoot) {
         hide.push("md:hidden");
     } else if (conds.every((c) => c.prefix === ""))
       wrapPred = conds.map((c) => c.pred).join(" || ");
+    else if (
+      ctx.mode === "screen" &&
+      ctx.platform !== "native" &&
+      (first.tag === "part" || first.tag === "list" || !sameKind(els))
+    )
+      // A part drawn in some states at one width and others at the other (a sheet a desk opens
+      // to publish and a phone opens for an item): each way is drawn under its own condition,
+      // hidden at the other width, below.
+      split = true;
     else {
       fault(
         ctx,
@@ -402,12 +441,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
       );
     }
   }
-  const same = els.every(
-    (e) =>
-      e.tag === first.tag &&
-      (e.tag !== "part" || e.component === first.component) &&
-      e.slot === first.slot,
-  );
+  const same = sameKind(els);
   let out;
   if (!same || first.tag === "part" || first.tag === "list") {
     // Alternatives: each group of variants that print the same.
@@ -442,10 +476,11 @@ export function printMerged(ctx, set, m, present, isRoot) {
       groups.clear();
       for (const [jsx, H] of hidden) groups.set(jsx, H);
     }
-    if (groups.size === 1) out = [...groups.keys()][0];
+    if (groups.size === 1 && !split) out = [...groups.keys()][0];
     else {
       const list = [...groups];
-      const conds2 = list.map(([, H]) => set.conditionsFor(H, has));
+      // Split: the conditions are the parent's, as no wrap says when the layer is drawn.
+      const conds2 = list.map(([, H]) => set.conditionsFor(H, split ? present : has));
       // A screen's layer drawn one way on a phone and another on a desk (a header's actions, a
       // list's rows): both, each hidden at the other width.
       const byWidth =

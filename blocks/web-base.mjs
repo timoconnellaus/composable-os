@@ -74,6 +74,17 @@ export const COMPONENTS = [
   "told-card",
   "at-width",
   "set-line",
+  "assistant-message",
+  "command",
+  "contents",
+  "dropdown-menu",
+  "inline-edit",
+  "outline",
+  "page-header",
+  "plan-grid",
+  "side-panel",
+  "step-track",
+  "to-check",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */

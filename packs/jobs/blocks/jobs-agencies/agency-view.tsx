@@ -198,10 +198,11 @@ export function AgencyView({
         className="self-stretch px-4 md:hidden"
         tabs={
           <>
-            <Tabs className="contents">
+            <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
               <TabsList variant="line" className="contents">
                 {recordTabs.map((recordTab) => (
                   <RecordTab
+                    tabsTriggerValue={recordTab.id}
                     key={recordTab.id}
                     className="h-11"
                     active={recordTab.active}
@@ -383,7 +384,7 @@ export function AgencyView({
                   tiles={
                     <>
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Unpaid invoices" /* TODO-words */}
                         value={formatMinor(value, currency)}
                         detail={detail}
@@ -394,7 +395,7 @@ export function AgencyView({
                         attentionLabel={attentionLabel}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Overdue invoices" /* TODO-words */}
                         value={formatMinor(value2, currency)}
                         detail={detail2}
@@ -405,7 +406,7 @@ export function AgencyView({
                         attentionLabel={attentionLabel2}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Usual time to pay" /* TODO-words */}
                         value={value3}
                         detail={detail3}
@@ -593,10 +594,11 @@ export function AgencyView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}
@@ -623,7 +625,7 @@ export function AgencyView({
                   tiles={
                     <>
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Unpaid invoices" /* TODO-words */}
                         value={formatMinor(value, currency)}
                         detail={detail}
@@ -634,7 +636,7 @@ export function AgencyView({
                         attentionLabel={attentionLabel}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Overdue invoices" /* TODO-words */}
                         value={formatMinor(value2, currency)}
                         detail={detail2}
@@ -645,7 +647,7 @@ export function AgencyView({
                         attentionLabel={attentionLabel2}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Usual time to pay" /* TODO-words */}
                         value={value3}
                         detail={detail3}
@@ -809,10 +811,11 @@ export function AgencyView({
               <RecordTabsBar
                 className="self-stretch"
                 tabs={
-                  <Tabs className="contents">
+                  <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
                     <TabsList variant="line" className="contents">
                       {recordTabs.map((recordTab) => (
                         <RecordTab
+                          tabsTriggerValue={recordTab.id}
                           key={recordTab.id}
                           className="h-9"
                           active={recordTab.active}

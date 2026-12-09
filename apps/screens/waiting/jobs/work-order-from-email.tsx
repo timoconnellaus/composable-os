@@ -176,6 +176,7 @@ export function WorkOrderFromEmailView({
       <ItemSheet
         open
         onOpenChange={itemSheetOnOpenChange}
+        onOpenChange={itemSheetOnOpenChange}
         title={"Check this work order" /* TODO-words */}
         description={description}
         footer={

@@ -1,0 +1,14 @@
+{
+  "name": "ui-assistant-message",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "assistant-message.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

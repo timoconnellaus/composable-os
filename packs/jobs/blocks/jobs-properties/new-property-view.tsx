@@ -56,6 +56,7 @@ export function NewPropertyView({
       <ItemSheet
         open
         onOpenChange={itemSheetOnOpenChange}
+        onOpenChange={itemSheetOnOpenChange}
         title={"New property" /* TODO-words */}
         footer={
           <>

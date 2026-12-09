@@ -176,6 +176,7 @@ export function TextNotSentView({
       <ItemSheet
         open
         onOpenChange={itemSheetOnOpenChange}
+        onOpenChange={itemSheetOnOpenChange}
         title={title8}
         description={description}
         footer={
