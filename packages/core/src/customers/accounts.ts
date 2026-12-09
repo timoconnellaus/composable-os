@@ -5,7 +5,7 @@
 // Linking reads people only through the existing same-email rule (`checkPerson`, ADR 0247), and
 // creates a Person only through `person.create`, so uniqueness, search, assignment and audit hold
 // as for any Person.
-import type { CoreDatabase, CrmDb, CustomerLinkState } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, type CustomerLinkState, flag } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { checkPerson } from "../duplicates/check.ts";
@@ -40,11 +40,13 @@ export function foldAddress(email: string): string | null {
 /**
  * The folded form of a stored address column (`core_person_emails.email`, already lower-cased
  * and trimmed), as migration 0955 indexes it: it must stay the same expression as the index's,
- * or the index does not serve it. Literals only, nothing bound.
+ * or the index does not serve it. Literals only, nothing bound; `strpos`, as the baseline's index
+ * is written.
  */
 export function foldedSql(column: string): RawBuilder<string> {
   const e = sql.ref(column);
-  return sql<string>`(CASE WHEN instr(${e}, '+') > 1 AND instr(${e}, '+') < instr(${e}, '@') THEN substr(${e}, 1, instr(${e}, '+') - 1) || substr(${e}, instr(${e}, '@')) ELSE ${e} END)`;
+  const instr = sql.raw("strpos");
+  return sql<string>`(CASE WHEN ${instr}(${e}, '+') > 1 AND ${instr}(${e}, '+') < ${instr}(${e}, '@') THEN substr(${e}, 1, ${instr}(${e}, '+') - 1) || substr(${e}, ${instr}(${e}, '@')) ELSE ${e} END)`;
 }
 
 /**
@@ -125,7 +127,7 @@ export async function loadCustomerSignIn(
     .where("person_id", "=", personId)
     .where("status", "=", "active")
     .executeTakeFirst();
-  return row ? { email: row.email, verified: row.email_verified === 1 } : null;
+  return row ? { email: row.email, verified: flag(row.email_verified) } : null;
 }
 
 export async function loadCustomerByEmail(

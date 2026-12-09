@@ -57,7 +57,7 @@ export async function stopToken(db: Db, scope: StopScope, now = new Date().toISO
   return token;
 }
 
-/** Rows per statement in `stopTokens`: five values each, and D1 binds at most 100. */
+/** Rows per statement in `stopTokens`: five values each, and at most 100 bound. */
 const TOKENS_PER_STATEMENT = 18;
 
 /**

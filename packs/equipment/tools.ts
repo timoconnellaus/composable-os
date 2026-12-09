@@ -72,6 +72,18 @@ const registerRow = z.object({
 /** The most items one call lists. */
 export const REGISTER_LIMIT = 200;
 
+/**
+ * A case-blind "contains" one statement both databases read alike: `lower(column) LIKE` the part
+ * with its own `%`, `_` and `\` taken literally (likePart) and wrapped in `%`. Each `?` it
+ * leaves takes likePart(text).
+ */
+const CONTAINS = "LIKE '%' || lower(?) || '%' ESCAPE '\\'";
+
+/** A search's text for CONTAINS: its LIKE wildcards and the escape itself escaped. */
+function likePart(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 export const register = defineTool({
   description:
     "The equipment register: items with their tag, category, place, state (in service, out of " +
@@ -102,16 +114,16 @@ export const register = defineTool({
       params.push(input.category);
     }
     if (input.place) {
-      where.push("instr(lower(i.place), lower(?)) > 0");
-      params.push(input.place);
+      where.push(`lower(i.place) ${CONTAINS}`);
+      params.push(likePart(input.place));
     }
     if (input.q) {
       where.push(
-        "(instr(lower(i.name), lower(?)) > 0 OR lower(i.tag) = lower(?) OR " +
-          "instr(lower(coalesce(i.make, '') || ' ' || coalesce(i.model, '') || ' ' || " +
-          "coalesce(i.serial, '')), lower(?)) > 0)",
+        `(lower(i.name) ${CONTAINS} OR lower(i.tag) = lower(?) OR ` +
+          "lower(coalesce(i.make, '') || ' ' || coalesce(i.model, '') || ' ' || " +
+          `coalesce(i.serial, '')) ${CONTAINS})`,
       );
-      params.push(input.q, input.q, input.q);
+      params.push(likePart(input.q), input.q, likePart(input.q));
     }
     // One statement whatever the size of the register: the items, their supplier's name and the
     // open faults counted per item in one grouped join (AC 17).

@@ -8,7 +8,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isObjectName, OBJECT_NAME_SEPARATOR, objectNameParts } from "./client-bindings.ts";
 import { admissionOf, NoClientError, servesManyClients, waitsForClient } from "./client-entries.ts";
-import { type HostBindings, REGISTRY_REFRESH_MS, type Refusal } from "./client-environment.ts";
+import {
+  type HostBindings,
+  REGISTRY_REFRESH_MS,
+  type Refusal,
+  singleClientEnv,
+} from "./client-environment.ts";
 import { registerEnvironmentView } from "./client-environment-build.ts";
 import {
   generationPart,
@@ -30,7 +35,8 @@ import { admitTransfer, type TransferDirection } from "./workspace-transfer.ts";
  * many-client host it holds every event (`blockConcurrencyWhile`) until the client is read from
  * the registry and the name's proof checked against the client's generation, and an object whose
  * name carries no proof of a client the registry serves refuses every event. Single-client: the
- * real `env` and the object's own name, nothing read.
+ * deployment's one environment (`singleClientEnv`: the real `env`, or on Postgres the real `env`
+ * with `DB` its schema's handle, stage 67 step 12) and the object's own name, nothing read.
  *
  * The real `env` is a `#private` field here and nothing hands it out: what the object's code
  * reads is the client's environment (`env`) and a proof bound to its own client (`proof`).
@@ -62,7 +68,7 @@ export class ClientObject<E extends HostBindings> {
       this.client = null;
       this.name = stored;
       this.#parts = null;
-      this.#env = env;
+      this.#env = singleClientEnv(env);
       return;
     }
     const parts = objectNameParts(stored);
@@ -225,7 +231,7 @@ type ObjectBase = abstract new (...args: any[]) => object;
  * environment instead of the real one. On a many-client host, `this.env` (and everything `Base`
  * keeps of it) is `clientEnvView`: the client's environment once decided, never the host's; the
  * real `env` stays in the `ClientObject`'s private field. Single-client: `Base` as it is, with
- * the real `env`. The class's `ClientObject` is at `this[CLIENT_OBJECT]` (for `refreshOnEachCall`
+ * the deployment's one environment (`singleClientEnv`). The class's `ClientObject` is at `this[CLIENT_OBJECT]` (for `refreshOnEachCall`
  * and for `proof`), and every object class of the app and the runner extends one of these (the
  * lint, scripts/check-module-env.mjs).
  */
@@ -252,7 +258,7 @@ export function ClientDurableObject<B extends ObjectBase>(
       const owner = new ClientObject(ctx, env, { transfers: hasTransfers });
       super(
         ctx,
-        owner.client === null && !servesManyClients(env) ? env : clientEnvView(owner),
+        owner.client === null && !servesManyClients(env) ? owner.env : clientEnvView(owner),
         ...rest,
       );
       this[CLIENT_OBJECT] = owner;

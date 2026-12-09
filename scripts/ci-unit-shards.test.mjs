@@ -62,6 +62,15 @@ test("a package in two shards fails", () => {
   assert.match(coverageProblems(["a", "b"], runs).join(), /a is in more than one shard/);
 });
 
+test("core runs in shards of its own, 1/n to n/n", () => {
+  const cores = SHARDS.filter((s) => s.group === "core");
+  assert.ok(cores.length > 1);
+  assert.deepEqual(
+    cores.map((s) => s.name),
+    cores.map((_, i) => `core ${i + 1}/${cores.length}`),
+  );
+});
+
 test("a split package must have every part, 1/n to n/n", () => {
   const missing = [
     { shard: core(1, 3), packages: ["core"] },

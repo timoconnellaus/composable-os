@@ -2,7 +2,6 @@
 // closes, closing and reopening them in order, versions, book entries (balance, headings, keys,
 // fingerprints), the finance permissions and what an AI may do. The close's batch and its
 // triggers are in finance-close-batch.test.ts. Every clock is injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { csvText } from "../src/csv.ts";
 import {
@@ -15,6 +14,7 @@ import {
 } from "../src/finance/day.ts";
 import { type BookEntry, checkEntry, lineFingerprint } from "../src/finance/entries.ts";
 import { type ActingUser, type Actor, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const at = (iso: string) => () => new Date(iso);
@@ -44,11 +44,11 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 describe("the business's day", () => {
@@ -211,7 +211,7 @@ describe("closing and reopening months", () => {
     viewer = await createUser("viewer");
     await setSetting("org_timezone", ZONE);
     await setSetting("finance_installed_at", INSTALLED);
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'finance_settings'").run();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'finance_settings'");
   });
 
   type Periods = {
@@ -310,17 +310,16 @@ describe("closing and reopening months", () => {
       now,
     );
     await call("finance.reopen", { month: "2026-03", reason: "Recheck" }, admin, now);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ reopen_reason: string }>(
       "SELECT reopen_reason FROM core_finance_period WHERE month = '2026-04' AND version = 1",
-    ).first<{ reopen_reason: string }>();
+    );
     expect(row?.reopen_reason).toBe("Payout read late for member 7");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'finance.reopen' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .all<{ input: string; result: string }>();
-    expect(audit.results.length).toBeGreaterThanOrEqual(2);
-    for (const r of audit.results) expect(`${r.input}${r.result}`).not.toContain("member 7");
+      admin.id,
+    );
+    expect(audit.length).toBeGreaterThanOrEqual(2);
+    for (const r of audit) expect(`${r.input}${r.result}`).not.toContain("member 7");
     // Closing again: April waits for March; March becomes version 2, then April.
     expect(
       (await refusal(call("finance.close", { month: "2026-04" }, admin, now))).details?.rule,
@@ -348,14 +347,14 @@ describe("closing and reopening months", () => {
       const may = out.periods.find((p) => p.month === "2026-05");
       expect(april?.zone).toBe(ZONE);
       expect(may?.zone).toBe("Europe/London");
-      const rows = await env.DB.prepare(
+      const rows = await rawSql.first<{ ends: number }>(
         "SELECT ends FROM core_finance_period WHERE month = '2026-04' AND state = 'closed'",
-      ).first<{ ends: number }>();
+      );
       // May starts at the very instant April (closed in Auckland) ends, not at London's midnight.
       await call("finance.close", { month: "2026-05" }, admin, "2026-06-10T00:00:00.000Z");
-      const stored = await env.DB.prepare(
+      const stored = await rawSql.first<{ zone: string; starts: number; ends: number }>(
         "SELECT zone, starts, ends FROM core_finance_period WHERE month = '2026-05' AND state = 'closed'",
-      ).first<{ zone: string; starts: number; ends: number }>();
+      );
       expect(stored?.zone).toBe("Europe/London");
       expect(stored?.starts).toBe(rows?.ends);
       expect(stored?.ends).toBe(Date.parse("2026-05-31T23:00:00Z") / 1000);
@@ -419,9 +418,9 @@ describe("closing and reopening months", () => {
       }
     }
     // Still open: nothing an AI asked for happened.
-    const july = await env.DB.prepare(
+    const july = await rawSql.first(
       "SELECT count(*) AS n FROM core_finance_period WHERE month = '2026-07'",
-    ).first();
+    );
     expect(july).toEqual({ n: 0 });
   });
 

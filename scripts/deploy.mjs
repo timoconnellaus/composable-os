@@ -15,9 +15,13 @@ import { chosenHost, loadHost } from "../packages/product/src/node.ts";
 //      (producers, consumers and dead-letter queues), the OAUTH_KV namespace, and the Vectorize
 //      index for semantic search (when AI is on),
 //   2. cos-runner, built by apps/runner/scripts/build.mjs as a release builds it and uploaded with
-//      its source map (wrangler provisions the `cos` D1 database and `cos-blobs` by name),
-//   3. core migrations on that database,
-//   4. cos-app (bound to the same database and to cos-runner).
+//      its source map (wrangler provisions `cos-blobs` by name),
+//   3. cos-app (bound to cos-runner).
+//
+// Since the switch to Postgres (stage 67 step 14) only the dry run goes ahead: a deployment's
+// database is a Hyperdrive configuration and a schema made from the release's Postgres files,
+// which `cos install` makes (with the connection string in COS_DATABASE_URL). A real deploy from a
+// checkout is refused before it changes anything.
 //
 // Every step looks before it creates, so a first deploy that stops part way can simply be re-run.
 //
@@ -59,6 +63,12 @@ import { turnstileTestKeysIn } from "./turnstile-keys.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dryRun = process.argv.includes("--dry-run");
+if (!dryRun) {
+  console.error(
+    "pnpm run deploy builds and checks both Workers only (--dry-run): a deployment's database is on Postgres since stage 67 step 14, made by `cos install` with COS_DATABASE_URL set. Nothing was changed.",
+  );
+  process.exit(1);
+}
 const aiOn = (process.env.COS_AI ?? "on").toLowerCase() !== "off";
 const hostname = process.env.COS_HOSTNAME?.trim()
   .replace(/^https?:\/\//, "")
@@ -383,7 +393,6 @@ if (aiOn) {
 const runnerFile = writeDeployConfig("apps/runner", runnerConfigObject);
 const appFile = writeDeployConfig("apps/app", appConfigObject);
 const runnerConfig = ["--config", runnerFile];
-const appConfig = ["--config", appFile];
 const appConfigEnv = { COS_WRANGLER_CONFIG: appFile };
 
 /** `--secrets-file <tmp>` for these values, with a cleanup. Nothing when there are none. */
@@ -403,7 +412,7 @@ const fromEnv = (names) =>
   Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n]]));
 const sharedSecrets = fromEnv(SHARED_SECRETS);
 
-// 2. cos-runner first: cos-app's service binding needs it, and it provisions the D1 database.
+// 2. cos-runner first: cos-app's service binding needs it.
 run("apps/runner", "node", ["scripts/build.mjs", "--outdir", "dist"]);
 const runnerSecrets = secretsArgs(runnerConfigObject.name, {
   ...fromEnv(RUNNER_SECRETS),
@@ -420,11 +429,7 @@ try {
   runnerSecrets.cleanup();
 }
 
-// 3. Core migrations, before cos-app serves traffic.
-if (dryRun) console.log("\n(dry run: skipping `wrangler d1 migrations apply DB --remote`)");
-else wrangler("apps/app", ["d1", "migrations", "apply", "DB", "--remote", ...appConfig]);
-
-// 4. cos-app. The Vite build writes the deploy config (with the AI bindings) into dist/.
+// 3. cos-app. The Vite build writes the deploy config (with the AI bindings) into dist/.
 run("apps/app", "pnpm", ["exec", "vite", "build"], appConfigEnv);
 const appSecrets = secretsArgs(appConfigObject.name, {
   ...fromEnv(APP_SECRETS),

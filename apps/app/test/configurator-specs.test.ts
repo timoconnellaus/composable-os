@@ -44,7 +44,7 @@ const DRIVE_TARGETS: Record<string, string> = {
   "https://drive.google.com/drive/my-drive": "drive",
   "https://drive.google.com/drive/folders/:folderId": "folder:F1",
   "https://drive.google.com/file/d/:fileId/view": "file:X1",
-  "https://docs.google.com/document/d/:docId/*": "doc:D1",
+  "https://docs.google.com/document/d/:docId/*": "doc:A1",
   "https://docs.google.com/spreadsheets/d/:spreadsheetId/*": "sheets:S1",
   "https://docs.google.com/presentation/d/:presentationId/*": "slides:P1",
 };

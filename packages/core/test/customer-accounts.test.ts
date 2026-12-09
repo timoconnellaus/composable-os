@@ -1,7 +1,6 @@
 // Stage 22 step 4 (ADR 0402): the sign-up setting and invites. Changing the setting is a human
 // admin's alone (criterion 11); who may be sent a sign-in code follows it, invites, existing
 // accounts and the erased-address list. Sign-in itself is tested in packages/auth.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ACTORS,
@@ -15,6 +14,7 @@ import {
   newId,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -25,11 +25,11 @@ const address = (label: string) => `${unique(label)}@customers.example`;
 async function erase(email: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email));
   const hash = `sha256:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_erased_address (hash, object_type, erased_at, erased_by) VALUES (?, 'person', ?, NULL)",
-  )
-    .bind(hash, new Date().toISOString())
-    .run();
+    hash,
+    new Date().toISOString(),
+  );
 }
 
 beforeAll(async () => {
@@ -38,7 +38,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = 'customer_signup'").run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = 'customer_signup'");
 });
 
 describe("the connection customer mail goes out from (stage 23)", () => {
@@ -82,11 +82,10 @@ describe("the sign-up setting", () => {
       hostMail: null,
       planOnSale: false,
     });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('customer_signup', '\"wide-open\"', ?)",
-    )
-      .bind(new Date().toISOString())
-      .run();
+      new Date().toISOString(),
+    );
     expect(await loadCustomerSignup(db.query)).toBe("invite_only");
   });
 
@@ -155,15 +154,15 @@ describe("who may be sent a sign-in code", () => {
   it("an address with an account, while the account is active", async () => {
     const email = address("account");
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
-    )
-      .bind(newId("customer"), email, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, true, ?, ?)",
+      newId("customer"),
+      email,
+      now,
+      now,
+    );
     expect(await customerMayGetCode(db.query, email)).toBe(true);
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE email = ?")
-      .bind(email)
-      .run();
+    await rawSql.run("UPDATE core_customer SET status = 'disabled' WHERE email = ?", email);
     expect(await customerMayGetCode(db.query, email)).toBe(false);
   });
 

@@ -4,11 +4,11 @@
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import { invoke, PendingApprovalError, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { runAdjudicatorCron } from "../src/server/adjudicator.ts";
 import { aiContextFor } from "../src/server/ai.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 import { ensureAdmin } from "./helpers.ts";
 
 const admin: Principal = {
@@ -37,7 +37,7 @@ describe("policy adjudicator wiring", () => {
     await op("adjudicator.setPolicy", { text: "Escalate anything you are unsure about." });
     await op("adjudicator.update", { mode: "shadow" });
 
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const ai = aiContextFor(fakeEnv, db);
     expect(ai.onQueued).toBeTypeOf("function");
     const error = await invoke(
@@ -57,9 +57,7 @@ describe("policy adjudicator wiring", () => {
     // The hook runs in the background; poll briefly for the verdict.
     let row: Record<string, unknown> | null = null;
     for (let i = 0; i < 50 && !row; i++) {
-      row = await env.DB.prepare("SELECT * FROM core_adjudication WHERE action_id = ?")
-        .bind(actionId)
-        .first();
+      row = await rawSql.first("SELECT * FROM core_adjudication WHERE action_id = ?", actionId);
       if (!row) await new Promise((r) => setTimeout(r, 50));
     }
     expect(row).toMatchObject({ mode: "shadow", verdict: "escalate", outcome: "recorded" });

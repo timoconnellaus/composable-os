@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import type { HandlerContext } from "../operation.ts";
 import { chunk } from "./common.ts";
+import { textRows } from "./json-text.ts";
 import {
   compareTagNames,
   loadTags,
@@ -10,6 +11,8 @@ import {
   tagNameSchema,
   uniqueTagNames,
 } from "./tags.ts";
+
+const lowerNames = (names: readonly string[]) => names.map((name) => name.toLowerCase());
 
 export const bulkTagListSchema = z.array(tagNameSchema).max(10);
 
@@ -39,30 +42,32 @@ export async function queueBulkTags(
           .where("object_type", "=", object)
           .where("record_id", "in", part)
           .where("tag_id", "in", (eb) =>
-            eb.selectFrom("core_tags").select("id").where("name", "in", removeNames),
+            eb
+              .selectFrom("core_tags")
+              .select("id")
+              // Without case: the lower(name) key.
+              .where(sql<string>`lower(name)`, "in", lowerNames(removeNames)),
           ),
       );
     }
     if (addNames.length) {
-      // Ids travel as one JSON parameter (json_each), keeping well under D1's parameter limit.
+      // Ids travel as one JSON parameter (json_each), keeping well under the parameter limit.
       ctx.write(
         ctx.db
           .insertInto("core_record_tags")
-          .orIgnore()
+          .onConflict((oc) => oc.doNothing())
           .columns(["tag_id", "object_type", "record_id", "created_at"])
           .expression(
             ctx.db
               .selectFrom("core_tags as t")
-              .innerJoin(sql<{ value: string }>`json_each(${JSON.stringify(part)})`.as("r"), (j) =>
-                j.onTrue(),
-              )
+              .innerJoin(textRows(part).as("r"), (j) => j.onTrue())
               .select([
                 "t.id",
                 sql<string>`${object}`.as("object_type"),
                 "r.value as record_id",
                 sql<string>`${ctx.now}`.as("created_at"),
               ])
-              .where("t.name", "in", addNames),
+              .where(sql<string>`lower(t.name)`, "in", lowerNames(addNames)),
           ),
       );
     }

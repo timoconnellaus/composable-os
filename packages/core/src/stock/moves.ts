@@ -20,7 +20,9 @@
 // "stock"`, migration 0440's trigger). Once a record has moved stock, the fields that fed the
 // movement cannot change, and a moved record's lines cannot be added or changed
 // (`assertStockMovesKept`): the ledger keeps what moved.
-import { CompiledQuery, sql } from "kysely";
+import { type CoreDatabase, flag } from "@composable-os/db";
+import { CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -32,7 +34,7 @@ import { guardStatement } from "../recurring/bookkeeping.ts";
 import { STOCK_PLACE, stockCounterInsertMany } from "./index.ts";
 import { watchLow } from "./low.ts";
 
-/** The most lines one record's move moves (a count's lines): its JSON stays well under D1's limits. */
+/** The most lines one record's move moves (a count's lines): its JSON stays well under the limits. */
 export const STOCK_MOVES_MAX_LINES = 500;
 
 /** Statements one move writes, whatever the number of lines. */
@@ -120,6 +122,7 @@ function lineOf(
  * it. `object` is the stock object; `source` the object whose records moved it.
  */
 export function stockMoveStatements(input: {
+  db: Kysely<CoreDatabase>;
   object: string;
   source: string;
   move: StockMovesDefinition["move"];
@@ -128,7 +131,7 @@ export function stockMoveStatements(input: {
   by: string | null;
   now: string;
 }): CompiledQuery[] {
-  const { object, now } = input;
+  const { db, object, now } = input;
   const json = JSON.stringify(
     input.lines.map((line) => ({
       m: newId("stockMovement"),
@@ -139,19 +142,25 @@ export function stockMoveStatements(input: {
       n: line.note,
     })),
   );
-  const at = (key: string) => `json_extract(j.value, '$.${key}')`;
-  const records = "SELECT json_extract(value, '$.r') FROM json_each(?)";
-  const counters = stockCounterInsertMany(object, json, now);
+  // A line's key as text, its numbers as integers (`->>` reads both databases' JSON).
+  const at = (key: string) =>
+    key === "q" || key === "c" ? `CAST(j.value ->> '${key}' AS bigint)` : `j.value ->> '${key}'`;
+  // The lines as rows (`j.value`, one line's JSON).
+  const lines = (alias: string) => `jsonb_array_elements(CAST(? AS jsonb)) AS ${alias}(value)`;
+  const records = `SELECT r.value ->> 'r' FROM ${lines("r")}`;
+  // A bound time an INSERT … SELECT writes: text on Postgres unless named.
+  const time = "CAST(? AS timestamptz)";
+  const counters = stockCounterInsertMany(db, object, json, now);
   if (input.move === "set") {
     return [
       counters,
       // Each line's difference from on hand at this point of the batch, where there is one.
       CompiledQuery.raw(
-        `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, ?, c.record_id, ?, ${at("q")} - (coalesce(c.places, 0) - c.taken), ?, ?, ${at("s")}, ?, ?, ${at("n")}, NULL FROM json_each(?) j JOIN core_capacity c ON c.object_type = ? AND c.record_id = ${at("r")} WHERE ${at("q")} - (coalesce(c.places, 0) - c.taken) <> 0`,
+        `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), c.record_id, CAST(? AS text), ${at("q")} - (coalesce(c.places, 0) - c.taken), CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, NULL FROM ${lines("j")} JOIN core_capacity c ON c.object_type = ? AND c.record_id = ${at("r")} WHERE ${at("q")} - (coalesce(c.places, 0) - c.taken) <> 0`,
         [object, STOCK_PLACE, input.kind, input.source, input.by, now, json, object],
       ),
       CompiledQuery.raw(
-        `UPDATE core_capacity SET places = taken + (SELECT ${at("q")} FROM json_each(?) j WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+        `UPDATE core_capacity SET places = taken + (SELECT ${at("q")} FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
         [json, now, object, json],
       ),
     ];
@@ -160,11 +169,11 @@ export function stockMoveStatements(input: {
   return [
     counters,
     CompiledQuery.raw(
-      `UPDATE core_capacity SET places = coalesce(places, 0) + ? * (SELECT sum(${at("q")}) FROM json_each(?) j WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
+      `UPDATE core_capacity SET places = coalesce(places, 0) + ? * (SELECT sum(${at("q")}) FROM ${lines("j")} WHERE ${at("r")} = core_capacity.record_id), updated_at = ? WHERE object_type = ? AND record_id IN (${records})`,
       [sign, json, now, object, json],
     ),
     CompiledQuery.raw(
-      `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, ?, ${at("r")}, ?, ? * ${at("q")}, ?, ?, ${at("s")}, ?, ?, ${at("n")}, ${at("c")} FROM json_each(?) j`,
+      `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT ${at("m")}, CAST(? AS text), ${at("r")}, CAST(? AS text), CAST(? AS bigint) * ${at("q")}, CAST(? AS text), CAST(? AS text), ${at("s")}, CAST(? AS text), ${time}, ${at("n")}, ${at("c")} FROM ${lines("j")}`,
       [object, STOCK_PLACE, sign, input.kind, input.source, input.by, now, json],
     ),
   ];
@@ -194,6 +203,7 @@ function queueMove(
   }
   ctx.write(
     ...stockMoveStatements({
+      db: ctx.db,
       object: moves.object,
       source: object.name,
       move: moves.move,
@@ -282,7 +292,7 @@ export async function stockMovesOnMove(
     // -1), inserted only when the lines' count or latest change differs from what was read.
     const latest = rows.reduce((m, row) => (String(row.u) > m ? String(row.u) : m), "");
     ctx.write(
-      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', ${object.name}, ${id}, -1 WHERE (SELECT count(*) || ':' || coalesce(max(updated_at), '') FROM ${sql.table(lineObject.source)} WHERE ${through} = ${id}) IS NOT ${`${rows.length}:${latest}`}`.compile(
+      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE (SELECT count(*) <> ${rows.length} OR max(updated_at) IS DISTINCT FROM ${latest || null} FROM ${sql.table(lineObject.source)} WHERE ${through} = ${id})`.compile(
         ctx.db,
       ),
     );
@@ -312,7 +322,7 @@ export async function assertStockMovesKept(
   const changed = movedFields(moves).filter(
     (field) =>
       Object.hasOwn(written, field) &&
-      JSON.stringify(idOrValue(written[field])) !== JSON.stringify(idOrValue(before?.[field])),
+      sortedJson(idOrValue(written[field])) !== sortedJson(idOrValue(before?.[field])),
   );
   if (!moves.through) {
     const field = object.states?.field;
@@ -378,12 +388,12 @@ async function assertParentsOpen(
   if (!unread.length) return;
   const read = await sql<{
     id: string;
-    moved: number;
+    moved: number | boolean;
     n: number;
   }>`SELECT p.id, p.${sql.ref(column)} = ${moves.when} AS moved, (SELECT count(*) FROM core_transition_history h WHERE h.object_type = ${parentObject.name} AND h.record_id = p.id) AS n FROM ${sql.table(parentObject.source)} p WHERE p.id IN (${sql.join(unread)})`.execute(
     ctx.db,
   );
-  const moved = read.rows.find((r) => Number(r.moved) === 1);
+  const moved = read.rows.find((r) => flag(r.moved));
   if (moved) {
     refuse(
       object,

@@ -2,7 +2,6 @@
 // Inviting, changing, revoking and listing invites are a human admin's: refused to every AI or
 // MCP actor and to a member, not on MCP, and audited. Accepting under Access gives the account
 // what the invite says on its first request, once.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +11,7 @@ import {
   resolveActingUser,
   staffCodeEmail,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, db, refusal, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -51,12 +51,15 @@ beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO core_extensions (id, source, status, version, commit_oid, manifest,
-       user_id, installed_at, updated_at) VALUES ('invitefix', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)`,
-  )
-    .bind(JSON.stringify(DOOR_PACK), admin.id, now, now)
-    .run();
+  await rawSql.run(
+    `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest,
+       user_id, installed_at, updated_at) VALUES ('invitefix', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)
+       ON CONFLICT DO NOTHING`,
+    JSON.stringify(DOOR_PACK),
+    admin.id,
+    now,
+    now,
+  );
 });
 
 const invite = (input: Record<string, unknown>, by = admin, extra: Record<string, unknown> = {}) =>
@@ -211,9 +214,10 @@ describe("under Cloudflare Access, the first request accepts the invite", () => 
       .executeTakeFirstOrThrow();
     expect(accepted.accepted_user_id).toBe(acting.id);
     // Later requests find the account; the invite is not applied again.
-    await env.DB.prepare("UPDATE core_user SET pack_role = NULL, role = 'member' WHERE id = ?")
-      .bind(acting.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = NULL, role = 'member' WHERE id = ?",
+      acting.id,
+    );
     expect((await resolveActingUser(db, principal)).role).toBe("member");
   });
 
@@ -222,9 +226,11 @@ describe("under Cloudflare Access, the first request accepts the invite", () => 
     expect((await resolveActingUser(db, { userId: "s2", email, name: "P" })).role).toBe("member");
     const late = `${unique("late")}@example.com`;
     const made = await invite({ email: late, role: "admin" });
-    await env.DB.prepare("UPDATE core_user_invite SET expires_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() - 1000).toISOString(), made.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user_invite SET expires_at = ? WHERE id = ?",
+      new Date(Date.now() - 1000).toISOString(),
+      made.id,
+    );
     expect((await resolveActingUser(db, { userId: "s3", email: late, name: "L" })).role).toBe(
       "member",
     );

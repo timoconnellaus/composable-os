@@ -10,7 +10,8 @@
 // bounds, and the membership is paused (nothing spent) from the provider's read, resumed with it,
 // the first period after it not flagged; a scheduled pause is withdrawn; nothing is asked of the
 // provider for a refused call, an AI, or a dry run.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -21,6 +22,7 @@ import {
   type ProviderInvoice,
   type ProviderSubscription,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
@@ -246,11 +248,10 @@ function deliver(
 }
 
 async function membershipOf(subscriptionId: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ record_id: string }>(
     "SELECT record_id FROM core_subscription_grant WHERE subscription_id = ?",
-  )
-    .bind(subscriptionId)
-    .first<{ record_id: string }>();
+    subscriptionId,
+  );
   if (!row) return null;
   return (
     await run<{ id: string; values: Record<string, unknown> }>(
@@ -285,35 +286,34 @@ async function member(label: string): Promise<{ buyer: Buyer; id: string }> {
 
 /** Puts a subscription's open change past its life, as a day passing would. */
 async function expire(subscriptionId: string) {
-  await env.DB.prepare(
+  await rawSql.run(
     "UPDATE core_subscription_change SET expires_at = ? WHERE subscription_id = ? AND state IN ('requested', 'waiting')",
-  )
-    .bind(new Date(Date.now() - 60_000).toISOString(), subscriptionId)
-    .run();
+    new Date(Date.now() - 60_000).toISOString(),
+    subscriptionId,
+  );
 }
 
 async function changeRow(subscriptionId: string) {
-  return env.DB.prepare(
+  return rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_subscription_change WHERE subscription_id = ? ORDER BY requested_at DESC LIMIT 1",
-  )
-    .bind(subscriptionId)
-    .first<Record<string, unknown>>();
+    subscriptionId,
+  );
 }
 
 async function orderOf(invoiceRef: string) {
-  return env.DB.prepare(
+  return rawSql.first<Record<string, unknown>>(
     "SELECT o.period_flag, o.total, l.title, l.record_id FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE o.invoice_ref = ?",
-  )
-    .bind(invoiceRef)
-    .first<Record<string, unknown>>();
+    invoiceRef,
+  );
 }
 
 async function told(key: string): Promise<number> {
   return (
     (
-      await env.DB.prepare("SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?")
-        .bind(key)
-        .first<{ n: number }>()
+      await rawSql.first<{ n: number }>(
+        "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
+        key,
+      )
     )?.n ?? 0
   );
 }
@@ -389,19 +389,17 @@ describe("an upgrade (decision 12: at once, prorated)", () => {
     });
     const paid = await deliver("invoice_paid", read(id, { amount: 6000 }), prorated);
     expect(paid.result.outcome).toBe("period_paid");
-    const order = await env.DB.prepare(
+    const order = await rawSql.first(
       "SELECT o.period_flag, l.title, l.record_id FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE o.invoice_ref = ?",
-    )
-      .bind(prorated.ref)
-      .first();
+      prorated.ref,
+    );
     expect(order).toMatchObject({ period_flag: null, record_id: unlimited });
     expect(String(order?.title)).toContain("upgrade from Three a week");
     // No "changed at the provider" warning for a change the host asked for.
-    const warned = await env.DB.prepare(
+    const warned = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`subscription.terms_changed:fake:${id}`)
-      .first<{ n: number }>();
+      `subscription.terms_changed:fake:${id}`,
+    );
     expect(warned?.n).toBe(0);
   });
 
@@ -525,11 +523,10 @@ describe("who may change a plan", () => {
     ).catch(() => null);
     expect(calls("changeSubscription", id)).toHaveLength(0);
     expect(calls("pauseSubscription", id)).toHaveLength(0);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_subscription_change WHERE subscription_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(rows?.n).toBe(0);
   });
 });
@@ -725,11 +722,10 @@ describe("the review of 32b: a change is trusted only while it is open", () => {
     const refused = await refusal(run("subscription.change", { id, planId: unlimited }, as(buyer)));
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
     expect(await changeRow(id)).toMatchObject({ state: "lapsed", call_outcome: "refused" });
-    const audited = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'subscription.change.outcome' AND input LIKE ?",
-    )
-      .bind(`%${(await changeRow(id))?.id}%`)
-      .first<{ n: number }>();
+    const audited = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'subscription.change.outcome' AND CAST(input AS text) LIKE ?",
+      `%${(await changeRow(id))?.id}%`,
+    );
     expect(audited?.n).toBe(1);
     await run("subscription.change", { id, planId: unlimited }, as(buyer));
   });
@@ -790,11 +786,11 @@ describe("the review of 32b: a change is trusted only while it is open", () => {
 
   it("a change in a period the provider has renewed past is refused until the renewal arrives", async () => {
     const { buyer, id } = await member("renewing");
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription SET current_period_end = ?, version = version + 1 WHERE id = ?",
-    )
-      .bind(new Date(Date.now() - 60_000).toISOString(), id)
-      .run();
+      new Date(Date.now() - 60_000).toISOString(),
+      id,
+    );
     expect(
       (await refusal(run("subscription.change", { id, planId: one }, as(buyer)))).details,
     ).toMatchObject({ rule: "period_ended" });
@@ -986,12 +982,11 @@ describe("the second review of 32b", () => {
     await run("subscription.change", { id, planId: unlimited }, as(buyer));
     const changeId = (await changeRow(id))?.id;
     expect((await changeRow(id))?.state).toBe("applied");
-    const audit = await env.DB.prepare(
-      "SELECT result FROM core_audit WHERE operation = 'subscription.change.outcome' AND input LIKE ?",
-    )
-      .bind(`%${changeId}%`)
-      .first<{ result: string }>();
-    expect(JSON.parse(audit?.result ?? "{}")).toMatchObject({ written: false });
+    const audit = await rawSql.first<{ result: string }>(
+      "SELECT result FROM core_audit WHERE operation = 'subscription.change.outcome' AND CAST(input AS text) LIKE ?",
+      `%${changeId}%`,
+    );
+    expect(jsonColumn(audit?.result ?? "{}")).toMatchObject({ written: false });
   });
 
   it("a late upgrade event, paid before its life ran out, is followed as the upgrade", async () => {
@@ -1037,11 +1032,11 @@ describe("the second review of 32b", () => {
     // Too late (past the grace): lapsed, not followed.
     const old = await member("toolate");
     await run("subscription.change", { id: old.id, planId: one }, as(old.buyer));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_change SET expires_at = ? WHERE subscription_id = ?",
-    )
-      .bind(new Date(Date.now() - 4 * DAY).toISOString(), old.id)
-      .run();
+      new Date(Date.now() - 4 * DAY).toISOString(),
+      old.id,
+    );
     await deliver("updated", read(old.id, { amount: 1500 }));
     expect((await changeRow(old.id))?.state).toBe("lapsed");
   });
@@ -1101,17 +1096,15 @@ describe("the second review of 32b", () => {
     await deliver("updated", read(id, { amount: 6000 }));
     expect((await changeRow(id))?.state).toBe("applied");
     await deliver("paused", read(id, { amount: 6000, status: "paused" }));
-    const pause = await env.DB.prepare(
+    const pause = await rawSql.first<{ state: string }>(
       "SELECT state FROM core_subscription_change WHERE subscription_id = ? AND kind = 'pause'",
-    )
-      .bind(id)
-      .first<{ state: string }>();
+      id,
+    );
     expect(pause?.state).toBe("lapsed");
-    const notices = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, length(?1)) = ?1",
-    )
-      .bind(`subscription.paused_at_provider:fake:${id}:`)
-      .first<{ n: number }>();
+    const notices = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, length(CAST(?1 AS text))) = ?1",
+      `subscription.paused_at_provider:fake:${id}:`,
+    );
     expect(notices?.n).toBe(1);
   });
 
@@ -1131,11 +1124,11 @@ describe("the second review of 32b", () => {
   it("a lost renewal event: the provider is read once and the change goes on from its period", async () => {
     const { buyer, id } = await member("lostrenewal");
     const ended = new Date(Date.now() - 60_000).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription SET current_period_end = ?, version = version + 1 WHERE id = ?",
-    )
-      .bind(ended, id)
-      .run();
+      ended,
+      id,
+    );
     const fresh = new Date(Date.now() + 29 * DAY).toISOString();
     gw.providerReads.set(
       `fsub_${id}`,
@@ -1180,11 +1173,10 @@ describe("the second review of 32b", () => {
       as(buyer),
     );
     await run("person.erase", { id: buyer.principal.personId }, staff());
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ reason: string }>(
       "SELECT reason FROM core_subscription_change WHERE subscription_id = ?",
-    )
-      .bind(id)
-      .first<{ reason: string }>();
+      id,
+    );
     expect(row?.reason).toBe("");
   });
 });

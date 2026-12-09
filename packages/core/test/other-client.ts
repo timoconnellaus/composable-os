@@ -1,12 +1,11 @@
 // A second client in the suite's isolate (stage 66 step 5, ADR 0617): its own database
-// (`DB_OTHER_CLIENT`, a second D1 database), migrated, with an extension object of its own, a
+// (`secondDatabase("other-client")`: on Postgres a
+// second schema beside the file's own; stage 67 step 5), made ready, with an extension object of its own, a
 // plan of its own and one person, so a module-level cache that is not kept per client shows the
 // suite's own client something of this one's (or the other way round).
 //
 // Used by test/client-scope.test.ts (a test per cache) and, run around every test of the whole
 // suite, by test/two-clients-turns.ts (`COS_TEST_DB=two-clients`).
-import { env } from "cloudflare:workers";
-import { applyMigrations, createCrmDb, type Migration } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { schemaNames } from "../src/dashboards/run.ts";
 import {
@@ -24,15 +23,19 @@ import {
   refreshSchemaRegistry,
   runInClientScope,
 } from "../src/index.ts";
+import { secondDatabase } from "./database.ts";
 
-const bindings = env as unknown as { DB_OTHER_CLIENT: D1Database; TEST_MIGRATIONS: Migration[] };
+const other = secondDatabase("other-client");
 
-/** The other client's database: a second D1 database in the same Worker. */
-export const otherDatabase: D1Database = bindings.DB_OTHER_CLIENT;
-export const otherDb = createCrmDb(otherDatabase);
+/** The other client's handle, and raw SQL against its database. */
+export const otherDb = other.db;
+export const otherRawSql = other.rawSql;
+
+/** The other client's database as a client scope names it (read through `otherRawSql`). */
+export const otherDatabase = other.database;
 
 /** The other client's scope: what an entry of a many-client host runs its code in. */
-export const OTHER_CLIENT: ClientScope = { database: otherDatabase, client: "other-client" };
+export const OTHER_CLIENT: ClientScope = { database: other.database, client: "other-client" };
 
 /** The extension only the other client has installed, and its one object. */
 export const OTHER_EXTENSION = "otherclientonly";
@@ -52,34 +55,32 @@ export function asOtherClient<T>(run: () => T): T {
 /** Migrates and fills the other client's database once per file; its admin. */
 export function otherClient(): Promise<ActingUser> {
   ready ??= (async () => {
-    await applyMigrations(otherDatabase, bindings.TEST_MIGRATIONS);
-    const existing = await otherDatabase
-      .prepare("SELECT id, email, name FROM core_user WHERE role = 'admin' LIMIT 1")
-      .first<{ id: string; email: string; name: string }>();
+    await other.ready();
+    const existing = await otherRawSql.first<{ id: string; email: string; name: string }>(
+      "SELECT id, email, name FROM core_user WHERE role = 'admin' LIMIT 1",
+    );
     if (existing) return { ...existing, role: "admin" };
     const id = newId("user");
     const now = new Date().toISOString();
-    await otherDatabase.batch([
-      otherDatabase
-        .prepare(
-          "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Other admin', 'admin@other-client.test', 1, ?, ?)",
-        )
-        .bind(id, now, now),
-      otherDatabase.prepare("UPDATE core_user SET role = 'admin' WHERE id = ?").bind(id),
-      otherDatabase
-        .prepare(
-          "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        )
-        .bind(
-          JSON.stringify({
-            plan: "business",
-            maxUsers: OTHER_MAX_USERS,
-            maxRecords: null,
-            platformAi: false,
-            updatedAt: now,
-          }),
-          now,
-        ),
+    await otherRawSql.batch([
+      otherRawSql.statement(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Other admin', 'admin@other-client.test', true, ?, ?)",
+        id,
+        now,
+        now,
+      ),
+      otherRawSql.statement("UPDATE core_user SET role = 'admin' WHERE id = ?", id),
+      otherRawSql.statement(
+        "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        JSON.stringify({
+          plan: "business",
+          maxUsers: OTHER_MAX_USERS,
+          maxRecords: null,
+          platformAi: false,
+          updatedAt: now,
+        }),
+        now,
+      ),
     ]);
     const plan = await asOtherClient(() =>
       planReconcile(

@@ -1,11 +1,11 @@
 // Email and calendar sync (stage 6 AC3, ADR 0052, ADR 0112): matching, dedupe across mailboxes,
 // threading, deletes, each sharing level, mark-private, suggestion thresholds, job-change
 // signals, sync events, and the rows-read budget of one batch.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, newId, type SyncItem } from "../src/index.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 type IngestOut = {
@@ -30,11 +30,14 @@ let org: { id: string };
 async function connection(owner: ActingUser, sharing: "full" | "metadata" | "none") {
   const id = newId("connection");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, sharing_level, status, created_at, updated_at) VALUES (?, 'fake', 'personal', ?, 'Mail', ?, 'active', ?, ?)",
-  )
-    .bind(id, owner.id, sharing, now, now)
-    .run();
+    id,
+    owner.id,
+    sharing,
+    now,
+    now,
+  );
   return id;
 }
 
@@ -73,9 +76,10 @@ function mail(overrides: Partial<Extract<SyncItem, { kind: "email"; op: "upsert"
 }
 
 async function activityByKey(messageId: string) {
-  return env.DB.prepare("SELECT * FROM core_activity WHERE external_key = ?")
-    .bind(`email:${messageId}`)
-    .first<Record<string, string | null>>();
+  return rawSql.first<Record<string, string | null>>(
+    "SELECT * FROM core_activity WHERE external_key = ?",
+    `email:${messageId}`,
+  );
 }
 
 async function suggestions(domain: string) {
@@ -121,16 +125,15 @@ describe("matching and writing", () => {
     expect(out).toMatchObject({ created: 1, skipped: 1 });
     const row = await activityByKey(known.messageId);
     expect(row).toMatchObject({ type: "email", author_user_id: alice.id, disclosure: "full" });
-    const links = await env.DB.prepare(
+    const links = await rawSql.all(
       "SELECT object_type, record_id FROM core_activity_links WHERE activity_id = ? ORDER BY object_type",
-    )
-      .bind(row?.id)
-      .all();
-    expect(links.results).toEqual([
+      row?.id,
+    );
+    expect(links).toEqual([
       { object_type: "organisation", record_id: org.id },
       { object_type: "person", record_id: ada.id },
     ]);
-    expect(JSON.parse(row?.payload ?? "{}")).toMatchObject({
+    expect(jsonColumn(row?.payload ?? "{}")).toMatchObject({
       direction: "inbound",
       messageId: known.messageId,
     });
@@ -145,12 +148,11 @@ describe("matching and writing", () => {
     expect(events.items.map((e) => e.type)).toEqual(["email.received"]);
     expect(events.items[0]?.payload).toMatchObject({ activityId: row?.id, personIds: [ada.id] });
     // The audit row is per batch, with counts and without content.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'sync.ingest' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(alice.id)
-      .first<{ input: string; result: string }>();
-    expect(JSON.parse(audit?.result ?? "{}")).toMatchObject({ created: 1, skipped: 1 });
+      alice.id,
+    );
+    expect(jsonColumn(audit?.result ?? "{}")).toMatchObject({ created: 1, skipped: 1 });
     expect(audit?.input).not.toContain("Body text");
   });
 
@@ -162,11 +164,10 @@ describe("matching and writing", () => {
     const second = await ingest(bob, b, [{ ...shared, providerId: "bob-copy" }]);
     expect(first.created).toBe(1);
     expect(second).toMatchObject({ created: 0, updated: 1 });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM core_activity WHERE external_key = ?",
-    )
-      .bind(`email:${shared.messageId}`)
-      .all<{ n: number }>();
+      `email:${shared.messageId}`,
+    );
     expect(results[0]?.n).toBe(1);
 
     const gone = await ingest(alice, a, [
@@ -205,18 +206,16 @@ describe("matching and writing", () => {
     };
     expect((await ingest(alice, conn, [meeting])).created).toBe(1);
     const key = `ical:${uid}`;
-    const row = await env.DB.prepare("SELECT * FROM core_activity WHERE external_key = ?")
-      .bind(key)
-      .first<Record<string, string>>();
+    const row = await rawSql.first<Record<string, string>>(
+      "SELECT * FROM core_activity WHERE external_key = ?",
+      key,
+    );
     expect(row).toMatchObject({ type: "meeting", subject: "Kick-off", body: "Agenda" });
-    expect(JSON.parse(row?.payload ?? "{}").attendees[0]).toMatchObject({ personId: ada.id });
+    expect(jsonColumn(row?.payload ?? "{}").attendees[0]).toMatchObject({ personId: ada.id });
     await ingest(alice, conn, [{ ...meeting, title: "Kick-off (moved)" }]);
     expect(
-      (
-        await env.DB.prepare("SELECT subject FROM core_activity WHERE external_key = ?")
-          .bind(key)
-          .first()
-      )?.subject,
+      (await rawSql.first("SELECT subject FROM core_activity WHERE external_key = ?", key))
+        ?.subject,
     ).toBe("Kick-off (moved)");
     expect((await ingest(alice, conn, [{ ...meeting, cancelled: true }])).deleted).toBe(1);
     // The activity is still a valid meeting for activity.update (strict payload).
@@ -227,7 +226,7 @@ describe("matching and writing", () => {
 });
 
 describe("sharing levels", () => {
-  it("full shares a snippet in D1 and the body in blob storage", async () => {
+  it("full shares a snippet in the database and the body in blob storage", async () => {
     const conn = await connection(alice, "full");
     const m = mail();
     const out = await ingest(alice, conn, [m]);
@@ -250,11 +249,10 @@ describe("sharing levels", () => {
       subject: m.subject,
     });
     expect(out.bodies).toEqual([]);
-    const search = await env.DB.prepare(
+    const search = await rawSql.first<{ body: string }>(
       "SELECT body FROM core_search_docs WHERE object_type = 'activity' AND record_id = ?",
-    )
-      .bind(row?.id)
-      .first<{ body: string }>();
+      row?.id,
+    );
     expect(search?.body).toBe("");
     // A mailbox sharing full content later upgrades it.
     const full = await connection(bob, "full");
@@ -269,16 +267,13 @@ describe("sharing levels", () => {
     const m = mail({ from: { email: stranger } });
     const out = await ingest(alice, conn, [mail(), m]);
     expect(out).toMatchObject({ created: 0, skipped: 2 });
-    const items = await env.DB.prepare(
+    const items = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_sync_item WHERE connection_id = ?",
-    )
-      .bind(conn)
-      .first<{ n: number }>();
+      conn,
+    );
     expect(items?.n).toBe(0);
     expect(
-      await env.DB.prepare("SELECT * FROM core_suggested_contact WHERE email = ?")
-        .bind(stranger)
-        .first(),
+      await rawSql.first("SELECT * FROM core_suggested_contact WHERE email = ?", stranger),
     ).toBeNull();
   });
 });
@@ -304,15 +299,15 @@ describe("mark private", () => {
     expect((await timeline(bob)).items.map((a) => a.id)).not.toContain(id);
     expect((await timeline(alice)).items.find((a) => a.id === id)?.private).toBe(true);
     await expect(invokeByName("activity.get", { id }, context(bob))).rejects.toThrow(/No activity/);
-    const docs = await env.DB.prepare(
+    const docs = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_search_docs WHERE object_type = 'activity' AND record_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(docs?.n).toBe(0);
-    const view = await env.DB.prepare("SELECT count(*) AS n FROM rec_activity WHERE id = ?")
-      .bind(id)
-      .first<{ n: number }>();
+    const view = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM rec_activity WHERE id = ?",
+      id,
+    );
     expect(view?.n).toBe(0);
     await invokeByName("activity.setPrivate", { id, private: false }, context(alice));
     expect((await timeline(bob)).items.map((a) => a.id)).toContain(id);
@@ -430,45 +425,30 @@ describe("job-change signals", () => {
 });
 
 describe("rows read", () => {
-  let rowsRead = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all") {
-                  return async () => {
-                    const result = await s.all();
-                    rowsRead += result.meta.rows_read;
-                    return result;
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+  const meter = meterDatabase();
+  /** seedDatabase's surface over the file's Postgres schema. */
+  const seedTarget = {
+    prepare: (sql: string) => rawSql.statement(sql),
+    batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),
+  };
 
   it("a 50-message batch stays on indexes, whatever the table sizes", async () => {
-    await seedDatabase(env.DB, { people: 2000, organisations: 400, activities: 400, tasks: 0 });
+    await seedDatabase(seedTarget, {
+      people: 2000,
+      organisations: 400,
+      activities: 400,
+      tasks: 0,
+    });
     const conn = await connection(alice, "full");
     const warm = Array.from({ length: 50 }, () => mail());
     await ingest(alice, conn, warm);
-    rowsRead = 0;
+    meter.reset();
     const batch = Array.from({ length: 50 }, (_, i) =>
       i % 2 ? mail() : mail({ from: { email: `p${i}@${unique("d")}.org`, name: `P ${i}` } }),
     );
-    await ingest(alice, conn, batch, createCrmDb(metered));
+    await ingest(alice, conn, batch, meter.db);
     // Lookups by email, domain, external key and provider id, plus settings and the connection.
-    expect(rowsRead).toBeLessThan(1500);
+    // A few statements a message, whatever the table sizes (the same on both runs).
+    expect(meter.statements).toBeLessThanOrEqual(165);
   }, 120_000);
 });

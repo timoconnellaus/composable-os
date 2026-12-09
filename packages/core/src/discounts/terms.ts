@@ -8,6 +8,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { formatMajor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ConflictError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
 import type { DiscountDefinition, ObjectDefinition } from "../fields/types.ts";
@@ -103,7 +104,7 @@ function normal(value: unknown): unknown {
   return value;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
+const same = (a: unknown, b: unknown) => sortedJson(normal(a)) === sortedJson(normal(b));
 
 /** The record writes whose approval is bound to a discount's terms. */
 const RECORD_WRITES = new Set([

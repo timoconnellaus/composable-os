@@ -5,7 +5,6 @@
 // a support grant, through the app's own calls) still reaches them, as the builder does.
 import { env } from "cloudflare:workers";
 import { coreRegistry, EXTENSION_AUTHORING_OPERATIONS } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { activeUser } from "../src/server/acting-user.ts";
 import { connectAssistantMcp } from "../src/server/assistant/mcp-client.ts";
@@ -79,7 +78,7 @@ describe("extension authoring is not exposed over MCP or to the Assistant", () =
   });
 
   it("the Assistant is offered none of them", async () => {
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const user = await activeUser(db, admin.id);
     if (!user) throw new Error("admin missing");
     const mcp = await connectAssistantMcp({
@@ -114,7 +113,7 @@ describe("extension authoring is not exposed over MCP or to the Assistant", () =
   });
 
   it("the builder is offered read, write, check and build.extension, and never eject, propose or approve", async () => {
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const user = await activeUser(db, admin.id);
     if (!user) throw new Error("admin missing");
     const mcp = await connectAssistantMcp({

@@ -7,7 +7,6 @@ import { env } from "cloudflare:workers";
 import { createIdentityProvider } from "@composable-os/auth";
 import type { FetchLike } from "@composable-os/client";
 import { inviteCustomer } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   hostSession,
@@ -21,7 +20,7 @@ import { memoryStore } from "./helpers.ts";
 import { ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 const random: SecureRandom = {

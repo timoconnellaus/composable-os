@@ -32,8 +32,6 @@ const FORBIDDEN: ReadonlyArray<{ what: string; pattern: RegExp }> = [
     what: "the client's environment",
     pattern: /@composable-os\/db\/client-environment|db\/src\/client-environment/,
   },
-  { what: "every client's databases", pattern: /(?<![A-Za-z0-9_])CLIENT_DB(?![A-Za-z0-9_])/ },
-  { what: "the client's database class", pattern: /@composable-os\/db\/client-db/ },
 ];
 
 describe("no operation reaches the registry", () => {

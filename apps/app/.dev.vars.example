@@ -25,7 +25,7 @@ COS_UPDATE_TOKEN=
 # AI_FAKE_MODEL=
 
 # Settings → AI (optional, docs/deploying.md "In-app AI"): a Cloudflare API token for provider
-# keys and usage, an authenticated AI Gateway token, and provider keys (never stored in D1).
+# keys and usage, an authenticated AI Gateway token, and provider keys (never stored in the database).
 # CLOUDFLARE_API_TOKEN=
 # AI_GATEWAY_TOKEN=
 # AI_KEY_OPENAI=

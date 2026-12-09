@@ -1,5 +1,5 @@
 // Stage 29 step 3 (ADR 0726): the Forms pack (packs/forms) in the real host, its tools run in the
-// sandbox, installed the way a product that lists the pack installs it, with real D1. Ticketing is
+// sandbox, installed the way a product that lists the pack installs it, with real Postgres. Ticketing is
 // installed beside it for a pack-role account (its door role).
 //
 // What it shows: a signed-in member finds a form by its address and sends answers, kept as one
@@ -8,7 +8,6 @@
 // (certainty staff) and cannot tick "keep me updated" for someone (criterion 16); the inbox moves;
 // spam is markSpam's and notSpam's, which the assistant may only ask for (ADR 0552); opening a form
 // is a person's; a pack-role account reads no form or submission (criterion 17, record reads).
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -21,6 +20,7 @@ import {
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -166,18 +166,23 @@ beforeAll(async () => {
   );
   const customerId = `cus_${unique("m")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, memberEmail, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    customerId,
+    person.id,
+    memberEmail,
+    now,
+    now,
+  );
   member = { kind: "customer", customerId, personId: person.id };
   const doorId = `usr_${unique("door")}`;
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'member')",
-  )
-    .bind(doorId, `${unique("door")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, TRUE, ?, ?, 'member')",
+    doorId,
+    `${unique("door")}@example.com`,
+    now,
+    now,
+  );
   door = { id: doorId, email: "", name: "Coach Kim", role: "member" };
   await run("user.setPackRole", { id: door.id, role: "ticketing.door" }, staff(admin));
 }, 120_000);
@@ -186,9 +191,10 @@ afterAll(() => setPreset("balanced"));
 
 describe("the pack in a product", () => {
   it("is installed as shipped with its form and submission objects", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("forms")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "forms",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
     expect(getObject(FORM)?.intake?.role).toBe("form");
     expect(getObject(SUBMISSION)?.intake?.role).toBe("submission");
@@ -260,11 +266,10 @@ describe("answering a form", () => {
     );
     expect(refused.details).toMatchObject({ rule: "intake_unavailable" });
     expect(await submissionsOf(form.id)).toEqual([]);
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'intake.turnstile_unset:%'",
-    )
-      .bind(admin.id)
-      .first<{ n: number }>();
+      admin.id,
+    );
     expect(Number(told?.n)).toBe(1);
   });
 

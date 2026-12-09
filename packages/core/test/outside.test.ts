@@ -1,9 +1,9 @@
+import { jsonColumn, tableColumns } from "@composable-os/db";
 // Stage 65 step 3 (ADR 0922): the booking system's copy in core. Lists read through the contract
 // (the fake booking system, and the file source) and planned into one batch that replaces the copy
 // of their kind; matching by address, never merged; links by hand kept across loads; erased
 // addresses and refs keeping nothing; who may read and change any of it; and every read empty with
-// no list at all. Against real D1.
-import { env } from "cloudflare:workers";
+// no list at all. Against real Postgres.
 import {
   directSession,
   FakeBookingSystem,
@@ -22,6 +22,7 @@ import {
 } from "../src/outside/ingest.ts";
 import { outsideRefHash } from "../src/outside/match.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, timeline, unique } from "./helpers.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
@@ -93,17 +94,24 @@ async function loadMembers(session: ReturnType<typeof directSession>, by: string
 }
 
 async function outsidePerson(ref: string) {
-  return env.DB.prepare("SELECT * FROM core_outside_person WHERE ref = ?")
-    .bind(ref)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_outside_person WHERE ref = ?",
+    ref,
+  );
 }
 
 async function personRow(id: string) {
-  return env.DB.prepare(
-    "SELECT p.*, (SELECT group_concat(email) FROM core_person_emails WHERE person_id = p.id) AS emails FROM core_person p WHERE id = ?",
-  )
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql
+    .first<Record<string, unknown>>("SELECT p.* FROM core_person p WHERE id = ?", id)
+    .then(async (row) => {
+      if (!row) return row;
+      // The addresses, in their own statement (group_concat is SQLite's), in a fixed order.
+      const emails = await rawSql.all<{ email: string }>(
+        "SELECT email FROM core_person_emails WHERE person_id = ? ORDER BY id",
+        id,
+      );
+      return { ...row, emails: emails.length ? emails.map((e) => e.email).join(",") : null };
+    });
 }
 
 async function createPerson(admin: ActingUser, emails: string[]) {
@@ -246,12 +254,10 @@ describe("the booking system's copy", () => {
 
     // Members (001-004, 011) and live passes (007, 008); the suspended, expired, ended, declined,
     // a member of nothing and the one with no address are dropped.
-    const kept = (
-      await env.DB.prepare("SELECT ref, why_kept FROM core_outside_person ORDER BY ref").all<{
-        ref: string;
-        why_kept: string;
-      }>()
-    ).results;
+    const kept = await rawSql.all<{
+      ref: string;
+      why_kept: string;
+    }>("SELECT ref, why_kept FROM core_outside_person ORDER BY ref");
     expect(kept.map((r) => r.ref)).toEqual(
       [1, 2, 3, 4, 7, 8, 11].map((n) => `fake-person-${String(n).padStart(3, "0")}`),
     );
@@ -274,17 +280,13 @@ describe("the booking system's copy", () => {
 
     // Only the contract's fields of a kept person's memberships are kept, and none of others'.
     const memberships = (
-      await env.DB.prepare("SELECT person_ref FROM core_outside_membership").all<{
+      await rawSql.all<{
         person_ref: string;
-      }>()
-    ).results.map((r) => r.person_ref);
+      }>("SELECT person_ref FROM core_outside_membership")
+    ).map((r) => r.person_ref);
     expect(memberships).not.toContain("fake-person-005");
     expect(memberships).toContain("fake-person-007");
-    const columns = (
-      await env.DB.prepare("SELECT name FROM pragma_table_info('core_outside_person')").all<{
-        name: string;
-      }>()
-    ).results.map((r) => r.name);
+    const columns = await tableColumns(db, "core_outside_person");
     expect(columns.some((c) => /phone|birth|card|note|postal/.test(c))).toBe(false);
     expect(state.people.length).toBe(12);
   });
@@ -355,23 +357,23 @@ describe("the booking system's copy", () => {
 
   it("keeps nothing of an erased address or a suppressed ref", async () => {
     const { session, address } = freshFake();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(address(0)), NOW)
-      .run();
-    await env.DB.prepare(
+      await erasedAddressHash(address(0)),
+      NOW,
+    );
+    await rawSql.run(
       "INSERT INTO core_outside_suppressed (hash, kind, created_at) VALUES (?, 'ref', ?)",
-    )
-      .bind(await outsideRefHash(db.query, "person", "fake-person-002"), NOW)
-      .run();
+      await outsideRefHash(db.query, "person", "fake-person-002"),
+      NOW,
+    );
     const plan = await loadMembers(session, admin.id);
     expect(plan.counts.dropped).toBe(2);
     expect(await outsidePerson("fake-person-001")).toBeNull();
     expect(await outsidePerson("fake-person-002")).toBeNull();
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_outside_membership WHERE person_ref IN ('fake-person-001', 'fake-person-002')",
-    ).first<{ n: number }>();
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -413,11 +415,12 @@ describe("the booking system's copy", () => {
     const { matches } = await call<{ matches: { ref: string }[] }>("outside.matches", {}, admin);
     expect(matches.map((m) => m.ref)).not.toContain("fake-person-003");
     // The audit row names neither the ref nor an address.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'outside.link' ORDER BY at DESC LIMIT 1",
-    ).first<{ input: string; result: string }>();
-    expect(audit?.input ?? "").not.toContain("fake-person-003");
-    expect(audit?.input ?? "").toContain("the parent on the mailbox");
+    );
+    const input = JSON.stringify(jsonColumn(audit?.input ?? null));
+    expect(input).not.toContain("fake-person-003");
+    expect(input).toContain("the parent on the mailbox");
 
     // A ref not in the current list is refused.
     expect(
@@ -442,11 +445,9 @@ describe("the booking system's copy", () => {
     fake.state.memberships = fake.state.memberships.filter((m) => m.person !== "fake-person-001");
     await loadMembers(session, admin.id);
     expect(await outsidePerson("fake-person-001")).toBeNull();
-    const lists = (
-      await env.DB.prepare(
-        "SELECT state FROM core_outside_list WHERE kind = 'members' ORDER BY loaded_at, id",
-      ).all<{ state: string }>()
-    ).results;
+    const lists = await rawSql.all<{ state: string }>(
+      "SELECT state FROM core_outside_list WHERE kind = 'members' ORDER BY loaded_at, id",
+    );
     expect(lists.filter((l) => l.state === "current")).toHaveLength(1);
     expect(lists.filter((l) => l.state === "replaced").length).toBeGreaterThan(0);
     const status = await call<{ lists: { kind: string; exportedOn: string; ageDays: number }[] }>(
@@ -496,12 +497,14 @@ describe("the booking system's copy", () => {
   it("loads a timetable: classes, bookings and coaches matched to staff accounts, spending no allowance", async () => {
     const { state, session } = freshFake();
     const riley = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET email = ? WHERE id = ?")
-      .bind(String(state.staff[0]?.email).toUpperCase(), riley.id)
-      .run();
-    const uses = await env.DB.prepare("SELECT count(*) AS n FROM core_allowance_use").first<{
+    await rawSql.run(
+      "UPDATE core_user SET email = ? WHERE id = ?",
+      String(state.staff[0]?.email).toUpperCase(),
+      riley.id,
+    );
+    const uses = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_allowance_use");
     const data = await readTimetable(session, {
       from: "2026-11-17T00:00:00.000Z",
       until: "2026-12-22T00:00:00.000Z",
@@ -509,9 +512,9 @@ describe("the booking system's copy", () => {
     const plan = await planTimetable(db.query, data, meta(admin.id));
     await db.batch(plan.statements);
     expect(plan.counts.items.classes).toBe(70);
-    const coach = await env.DB.prepare(
+    const coach = await rawSql.first<Record<string, unknown>>(
       "SELECT * FROM core_outside_staff WHERE ref = 'fake-staff-1'",
-    ).first<Record<string, unknown>>();
+    );
     expect(coach).toMatchObject({ user_id: riley.id, link_how: "address" });
     // The coach with no address waits for a rosterer.
     const { matches } = await call<{ matches: { ref: string; why: string }[] }>(
@@ -520,20 +523,19 @@ describe("the booking system's copy", () => {
       admin,
     );
     expect(matches).toEqual([expect.objectContaining({ ref: "fake-staff-3", why: "no_address" })]);
-    const cls = await env.DB.prepare(
+    const cls = await rawSql.first<{ location_name: string }>(
       "SELECT location_name FROM core_outside_class WHERE staff_ref = 'fake-staff-1' LIMIT 1",
-    ).first<{ location_name: string }>();
+    );
     expect(cls?.location_name).toBe("Main room");
-    const bookings = await env.DB.prepare("SELECT count(*) AS n FROM core_outside_booking").first<{
+    const bookings = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_outside_booking");
     // Every booking of the 70 classes, but none of the suppressed ref's (an erased Person, above).
     const suppressed = data.bookings.filter((b) => b.person === "fake-person-002").length;
     expect(suppressed).toBeGreaterThan(0);
     expect(bookings?.n).toBe(280 - suppressed);
     expect(
-      (await env.DB.prepare("SELECT count(*) AS n FROM core_allowance_use").first<{ n: number }>())
-        ?.n,
+      (await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM core_allowance_use"))?.n,
     ).toBe(uses?.n);
 
     // A members list loaded next keeps someone booked in the timetable with no live membership.
@@ -628,7 +630,7 @@ describe("the booking system's copy", () => {
     const { fake, session, address } = freshFake();
     const harper = await createPerson(admin, [address(6)]);
     // No timetable from the tests before: being booked would keep them for another reason.
-    await env.DB.prepare("DELETE FROM core_outside_booking").run();
+    await rawSql.run("DELETE FROM core_outside_booking");
     await loadMembers(session, admin.id);
     await call(
       "outside.unlink",
@@ -659,11 +661,10 @@ describe("the booking system's copy", () => {
       person_id: harper,
       link_how: "staff",
     });
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_outside_unlinked WHERE hash = ?",
-    )
-      .bind(await outsideRefHash(db.query, "person", "fake-person-007"))
-      .first<{ n: number }>();
+      await outsideRefHash(db.query, "person", "fake-person-007"),
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -685,16 +686,19 @@ describe("the booking system's copy", () => {
   });
 
   it("pages To match by kind and ref, so a person and a coach with one ref both show", async () => {
-    await env.DB.batch(["DELETE FROM core_outside_match"].map((q) => env.DB.prepare(q)));
-    await env.DB.batch(
+    await rawSql.batch(["DELETE FROM core_outside_match"].map((q) => rawSql.statement(q)));
+    await rawSql.batch(
       [
         ["person", "r1"],
         ["staff", "r1"],
         ["person", "r2"],
       ].map(([kind, ref]) =>
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_outside_match (kind, ref, why, candidates, created_at) VALUES (?, ?, 'no_address', '[]', ?)",
-        ).bind(kind, ref, NOW),
+          kind,
+          ref,
+          NOW,
+        ),
       ),
     );
     const seen: string[] = [];
@@ -710,16 +714,16 @@ describe("the booking system's copy", () => {
       after = page.next;
     }
     expect(seen.sort()).toEqual(["person:r1", "person:r2", "staff:r1"]);
-    await env.DB.prepare("DELETE FROM core_outside_match").run();
+    await rawSql.run("DELETE FROM core_outside_match");
   });
 
   it("keeps no booking of an erased address named by a list with no ids", async () => {
     const erased = `${unique("gone")}@example.com`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(erased), NOW)
-      .run();
+      await erasedAddressHash(erased),
+      NOW,
+    );
     const cls = {
       ref: unique("cls"),
       classType: "t",
@@ -762,10 +766,10 @@ describe("the booking system's copy", () => {
     );
     await db.batch(plan.statements);
     const rows = (
-      await env.DB.prepare("SELECT person_ref FROM core_outside_booking").all<{
+      await rawSql.all<{
         person_ref: string;
-      }>()
-    ).results.map((r) => r.person_ref);
+      }>("SELECT person_ref FROM core_outside_booking")
+    ).map((r) => r.person_ref);
     expect(rows).toEqual(["email:kept@example.com"]);
   });
 
@@ -775,11 +779,10 @@ describe("the booking system's copy", () => {
     fake.change("person", "fake-person-003", { memberStatus: "not_member" });
     const m = fake.state.memberships.find((x) => x.person === "fake-person-003");
     if (m) m.until = "2026-11-23";
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify("Australia/Sydney"))
-      .run();
+      JSON.stringify("Australia/Sydney"),
+    );
     try {
       // 21:00 UTC on the 23rd is 08:00 on the 24th in Sydney: the membership has ended there.
       const plan = await planMembers(db.query, await readMembers(session), {
@@ -790,7 +793,7 @@ describe("the booking system's copy", () => {
       await db.batch(plan.statements);
       expect(await outsidePerson("fake-person-003")).toBeNull();
     } finally {
-      await env.DB.prepare("DELETE FROM core_settings WHERE key = 'org_timezone'").run();
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
     }
   });
 

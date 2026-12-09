@@ -58,7 +58,8 @@ export const personFind = defineOperation({
       .where((eb) =>
         eb.or([
           eb(sql`lower(display_name)`, "like", sql`${like} ESCAPE '\\'`),
-          eb(sql`lower(emails)`, "like", sql`${like} ESCAPE '\\'`),
+          // The addresses as their JSON text on both databases (jsonb on Postgres).
+          eb(sql`lower(CAST(emails AS text))`, "like", sql`${like} ESCAPE '\\'`),
         ]),
       )
       .orderBy("display_name")
@@ -233,6 +234,7 @@ async function notesOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof 
     .where("n.level", "!=", "sensitive")
     .where((eb) => eb.or([eb("n.private_to", "is", null), eb("n.private_to", "=", ctx.user.id)]))
     .orderBy("n.occurred_at", "desc")
+    .orderBy("n.id", "desc")
     .limit(NOTES_SHOWN)
     .execute();
   const kept = rows.filter((r) => r.level === "coaches").map((r) => r.id);

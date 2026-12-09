@@ -4,7 +4,8 @@
 // request), and a setup action is refused under it, for an admin too: approved (approval.approve)
 // or called directly (the pipeline). Any other action approves from the phone as before, and the
 // same setup action applies from a browser.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -15,6 +16,7 @@ import {
   defineOperation,
   type PendingApprovalError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 /** A setup change an AI may ask for: it writes a setting, so applying it is visible. */
@@ -60,16 +62,18 @@ async function queued(name: string, input: unknown): Promise<string> {
 }
 
 async function status(id: string): Promise<string | undefined> {
-  const row = await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-    .bind(id)
-    .first<{ status: string }>();
+  const row = await rawSql.first<{ status: string }>(
+    "SELECT status FROM core_pending_action WHERE id = ?",
+    id,
+  );
   return row?.status;
 }
 
 async function wasSetUp(key: string): Promise<boolean> {
-  const row = await env.DB.prepare("SELECT key FROM core_settings WHERE key = ?")
-    .bind(`owner_test_${key}`)
-    .first();
+  const row = await rawSql.first(
+    "SELECT key FROM core_settings WHERE key = ?",
+    `owner_test_${key}`,
+  );
   return row !== null;
 }
 
@@ -112,13 +116,12 @@ describe("approving from the company's app (ADR 0872)", () => {
       details: { reason: "review_on_computer" },
     });
     expect(await wasSetUp(key)).toBe(false);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ outcome: string; origin: string }>(
       "SELECT outcome, origin FROM core_audit WHERE operation = 'ownerTest.setUp' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ outcome: string; origin: string }>();
+      admin.id,
+    );
     expect(audit?.outcome).toBe("forbidden");
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({ staffDevice: true });
+    expect(jsonColumn(audit?.origin ?? "{}")).toMatchObject({ staffDevice: true });
     // From a browser the same call is the admin's to make, at once.
     await invokeByName("ownerTest.setUp", { key }, fromBrowser());
     expect(await wasSetUp(key)).toBe(true);

@@ -29,7 +29,6 @@ import {
   newId,
   pkceChallenge,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { unknownHostResponse } from "@composable-os/db/client-entries";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
 import {
@@ -38,6 +37,7 @@ import {
   TWO_CLIENT_SCREENS_ORIGIN,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { threadStub } from "../src/server/assistant/http.ts";
 import { builderStub } from "../src/server/build/http.ts";
@@ -105,7 +105,7 @@ interface Client {
 }
 
 async function seedClient(c: { id: string; hostname: string }, label: string): Promise<Client> {
-  const db = createCrmDb((await clientEnv(c.id)).DB);
+  const db = (await clientEnv(c.id)).DB;
   const userId = newId("user");
   const now = new Date();
   const at = now.toISOString();
@@ -447,7 +447,7 @@ describe("a credential issued for one client, at the other's address (criterion 
     getCustomerIdentity(aEnv as never, async ({ to, code }) => {
       codes.set(to.toLowerCase(), code);
     });
-    await inviteCustomer(createCrmDb(aEnv.DB), email, A.userId);
+    await inviteCustomer(aEnv.DB, email, A.userId);
     const web = `https://${NOT_STAFF_HOSTNAMES.web}`;
     const step = (route: string, body: unknown) =>
       fetchAt(a.hostname, `/api/customer-auth${route}`, {
@@ -486,7 +486,7 @@ describe("a credential issued for one client, at the other's address (criterion 
         actor: "human",
         user: { id: A.userId, email: `admin@${a.hostname}`, name: "Ada admin", role: "admin" },
         origin: { surface: "ui" },
-        db: createCrmDb(aEnv.DB),
+        db: aEnv.DB,
       },
     );
     const web = `https://${NOT_STAFF_HOSTNAMES.web}`;
@@ -520,7 +520,7 @@ describe("a credential issued for one client, at the other's address (criterion 
     const redirectUri = "gym://staff-sign-in";
     const issue = async () =>
       issueNativeHandoff(
-        createCrmDb((await clientEnv(a.id)).DB),
+        (await clientEnv(a.id)).DB,
         { userId: A.userId, challenge, redirectUri },
         new Date(),
       );
@@ -847,11 +847,10 @@ describe("the host's own health, what an update smoke-checks (review of #526, M1
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const broken = await hostHealthResponse({
-        REGISTRY: {
-          prepare() {
-            throw new Error("D1_ERROR: near row text of a client");
-          },
-        } as unknown as D1Database,
+        COS_REGISTRY: "postgres",
+        HYPERDRIVE: {
+          connectionString: "postgres://nobody:row%20text@127.0.0.1:1/none",
+        } as unknown as Hyperdrive,
       });
       expect(broken.status).toBe(503);
       const text = await broken.text();
@@ -878,13 +877,18 @@ describe("erase on a host of many clients (criterion 14, ADR 0320)", () => {
       const personId = ((await made.json()) as { data: { id: string } }).data.id;
       const activityId = newId("activity");
       const at = new Date().toISOString();
-      await cEnv.DB.batch([
-        cEnv.DB.prepare(
-          "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, created_at, updated_at, body_ref) VALUES (?, 'email', 'Hello Erin', 'Dear Erin', '{}', ?, ?, ?, 'email-bodies/shared-key')",
-        ).bind(activityId, at, at, at),
-        cEnv.DB.prepare(
-          "INSERT INTO core_activity_links (activity_id, object_type, record_id) VALUES (?, 'person', ?)",
-        ).bind(activityId, personId),
+      const db = asD1(cEnv.DB);
+      await db.batch([
+        db
+          .prepare(
+            "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, created_at, updated_at, body_ref) VALUES (?, 'email', 'Hello Erin', 'Dear Erin', '{}', ?, ?, ?, 'email-bodies/shared-key')",
+          )
+          .bind(activityId, at, at, at),
+        db
+          .prepare(
+            "INSERT INTO core_activity_links (activity_id, object_type, record_id) VALUES (?, 'person', ?)",
+          )
+          .bind(activityId, personId),
       ]);
       await cEnv.BLOBS.put("email-bodies/shared-key", `Dear Erin, from ${c.id}`);
       return { personId, activityId, cEnv };
@@ -895,7 +899,8 @@ describe("erase on a host of many clients (criterion 14, ADR 0320)", () => {
     expect(erased.status, await erased.clone().text()).toBe(200);
     const count = async (cEnv: Env, sql: string, ...params: string[]) =>
       (
-        await cEnv.DB.prepare(sql)
+        await asD1(cEnv.DB)
+          .prepare(sql)
           .bind(...params)
           .first<{ n: number }>()
       )?.n;

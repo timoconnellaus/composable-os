@@ -1,6 +1,7 @@
-// import.csv.* and export.csv on real D1: parsing, mapping, dedupe, a 5k-row import with an
+// import.csv.* and export.csv on real Postgres: parsing, mapping, dedupe, a 5k-row import with an
 // organisation column, the bulk-write gate, audit, and the export round trip (criterion 10).
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   ForbiddenError,
@@ -12,15 +13,14 @@ import {
   tryNormaliseDomain,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { insertOrganisation } from "./fixtures.ts";
 import { auditChanges, auditRows, context, createUser, setPreset, unique } from "./helpers.ts";
 
 const csvOf = (rows: string[][]) => toCsv(rows);
 
 async function count(sqlText: string, ...params: unknown[]): Promise<number> {
-  const row = await env.DB.prepare(sqlText)
-    .bind(...params)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(sqlText, ...params);
   return row?.n ?? 0;
 }
 
@@ -196,7 +196,7 @@ describe("import.csv: people", () => {
 
     expect(
       await count(
-        "SELECT COUNT(*) AS n FROM core_person_emails WHERE email LIKE ? AND live = 1",
+        "SELECT COUNT(*) AS n FROM core_person_emails WHERE email LIKE ? AND live",
         `${run}.%`,
       ),
     ).toBe(5000);
@@ -219,11 +219,10 @@ describe("import.csv: people", () => {
       await count("SELECT COUNT(*) AS n FROM rec_affiliation WHERE organisation_id = ?", byName.id),
     ).toBe(500);
     // Existing people were updated in place: names filled in, primary affiliation added.
-    const updated = await env.DB.prepare(
+    const updated = await rawSql.first(
       "SELECT display_name, given_name, job_title, organisation_name FROM rec_person WHERE primary_email = ?",
-    )
-      .bind(`${run}.3@people.example`)
-      .first();
+      `${run}.3@people.example`,
+    );
     expect(updated).toEqual({
       display_name: "Old 3",
       given_name: "Given3",
@@ -242,8 +241,8 @@ describe("import.csv: people", () => {
     // One audit row with counts (CSV redacted), and a diff per record touched.
     const audit = (await auditRows("import.csv.commit", user.id)).at(-1);
     expect(audit?.risk).toBe("bulk-write");
-    expect(JSON.parse(audit?.input as string).csv).toBe("[redacted]");
-    expect(JSON.parse(audit?.result as string)).toEqual({ counts: result.counts });
+    expect(jsonColumn(audit?.input as string).csv).toBe("[redacted]");
+    expect(jsonColumn(audit?.result as string)).toEqual({ counts: result.counts });
     expect(
       await count("SELECT COUNT(*) AS n FROM core_audit_changes WHERE audit_id = ?", audit?.id),
     ).toBe(4900 + 100 + 40 + 5000);
@@ -280,17 +279,14 @@ describe("import.csv: people", () => {
       { givenName: "Grace", familyName: "Hopper", emails: [{ email }], tags: ["Navy"] },
       context(user),
     );
-    await env.DB.prepare(
-      "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_current, is_primary, created_at, updated_at) VALUES (?, ?, ?, 'Engineer', 1, 1, ?, ?)",
-    )
-      .bind(
-        `aff_${unique("A")}`,
-        person.id,
-        org.id,
-        new Date().toISOString(),
-        new Date().toISOString(),
-      )
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_current, is_primary, created_at, updated_at) VALUES (?, ?, ?, 'Engineer', true, true, ?, ?)",
+      `aff_${unique("A")}`,
+      person.id,
+      org.id,
+      new Date().toISOString(),
+      new Date().toISOString(),
+    );
     const csv = csvOf([
       ["Email", "Phone", "Tags", "Title", "Company", "Location", "Ignored"],
       [
@@ -486,16 +482,16 @@ describe("import.csv: organisations", () => {
       context(user),
     );
     expect(result.counts).toMatchObject({ create: 2, update: 2, skip: 2 });
-    const org = await env.DB.prepare("SELECT name, industry FROM core_organisation WHERE id = ?")
-      .bind(existing.id)
-      .first();
+    const org = await rawSql.first(
+      "SELECT name, industry FROM core_organisation WHERE id = ?",
+      existing.id,
+    );
     // Matched organisations keep their name; other given fields are filled in.
     expect(org).toEqual({ name: `${d} Existing`, industry: "Retail" });
-    const created = await env.DB.prepare(
+    const created = await rawSql.first(
       "SELECT o.name, d.domain, o.website FROM core_organisation o JOIN core_organisation_domains d ON d.organisation_id = o.id WHERE o.id = ?",
-    )
-      .bind(result.rows[1]?.id)
-      .first();
+      result.rows[1]?.id,
+    );
     expect(created).toEqual({
       name: `${d} New`,
       domain: `${d}-new.example`,
@@ -645,8 +641,9 @@ describe("export.csv", () => {
     expect(second.csv).toContain("'=Boss");
     expect(
       await count(
+        // Addresses are kept lower case; SQLite's LIKE ignores case, Postgres's does not.
         "SELECT COUNT(*) AS n FROM rec_person WHERE job_title = '=Boss' AND primary_email LIKE ?",
-        `${tag}.%`,
+        `${tag.toLowerCase()}.%`,
       ),
     ).toBe(12);
   });

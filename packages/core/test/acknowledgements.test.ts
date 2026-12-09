@@ -6,7 +6,8 @@
 // pack permissions, checked on the day. Who manages (admins, and a grant of the object's restricted
 // permission) reads who has confirmed; no AI actor does, and none confirms, lists or changes who
 // must read. An AI's publish request carries a suggestion and the approver chooses.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import {
   defineExtension,
   defineTool,
@@ -25,6 +26,7 @@ import {
   PendingApprovalError,
 } from "../src/index.ts";
 import { managedObjects, personCalling } from "../src/records/acknowledge.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -166,21 +168,24 @@ beforeAll(async () => {
   manager = await createUser("member");
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(EXT, JSON.stringify(m), admin.id, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(TEAM, cleaner.id)
-    .run();
+    EXT,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", TEAM, cleaner.id);
   for (const [user, grant] of [
     [desk, DESK],
     [manager, MANAGE],
   ] as const) {
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify([grant]), user.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify([grant]),
+      user.id,
+    );
   }
 });
 
@@ -320,20 +325,25 @@ describe("confirming (criterion 4)", () => {
     await confirm(admin, id, version);
     const where = "WHERE object_type = ? AND record_id = ? AND account_id = ?";
     await expect(
-      env.DB.prepare(`UPDATE core_publish_ack SET confirmed_at = 'x' ${where}`)
-        .bind(PROC, id, admin.id)
-        .run(),
+      rawSql.run(
+        `UPDATE core_publish_ack SET confirmed_at = '2031-01-01T00:00:00.000Z' ${where}`,
+        PROC,
+        id,
+        admin.id,
+      ),
     ).rejects.toThrow(/core_publish_ack_immutable/);
     await expect(
-      env.DB.prepare(`DELETE FROM core_publish_ack ${where}`).bind(PROC, id, admin.id).run(),
+      rawSql.run(`DELETE FROM core_publish_ack ${where}`, PROC, id, admin.id),
     ).rejects.toThrow(/core_publish_ack_immutable/);
     // Not for a version that is not current, nor for someone else's dead account.
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, 'x')",
-      )
-        .bind(PROC, id, version + 5, member.id)
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '2031-01-01T00:00:00.000Z')",
+        PROC,
+        id,
+        version + 5,
+        member.id,
+      ),
     ).rejects.toThrow(/core_publish_ack_not_current/);
   });
 });
@@ -363,27 +373,27 @@ describe("who must read (criterion 6)", () => {
       [viewer.id, cleaner.id, desk.id].sort(),
     );
     // A person's grant changes, and who must read follows, from that moment.
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify([DESK]), member.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify([DESK]),
+      member.id,
+    );
     expect(await toRead(member, id)).toBe(true);
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
-      .bind(member.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", member.id);
     // A deactivated account has nothing to read and keeps its confirmation.
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), desk.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      desk.id,
+    );
     expect((await status(id)).people.map((p) => p.account)).not.toContain(desk.id);
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_ack WHERE record_id = ? AND account_id = ?",
-    )
-      .bind(id, desk.id)
-      .first<{ n: number }>();
+      id,
+      desk.id,
+    );
     expect(kept?.n).toBe(1);
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = NULL WHERE id = ?")
-      .bind(desk.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET deactivated_at = NULL WHERE id = ?", desk.id);
     expect((await status(id)).people.find((p) => p.account === desk.id)?.confirmed?.version).toBe(
       version,
     );
@@ -485,10 +495,11 @@ describe("an AI's publish request (criterion 5, ADR 0480)", () => {
     );
     expect(asked).toBeInstanceOf(PendingApprovalError);
     const pending = (asked as PendingApprovalError).pending;
-    const row = await env.DB.prepare("SELECT preview FROM core_pending_action WHERE id = ?")
-      .bind(pending.actionId)
-      .first<{ preview: string }>();
-    const diff = (JSON.parse(row?.preview ?? "[]") as { diff: Record<string, unknown> }[])[0]?.diff;
+    const row = await rawSql.first<{ preview: string }>(
+      "SELECT preview FROM core_pending_action WHERE id = ?",
+      pending.actionId,
+    );
+    const diff = (jsonColumn(row?.preview ?? "[]") as { diff: Record<string, unknown> }[])[0]?.diff;
     expect(diff?.readAgain).toEqual({ before: null, after: false });
     await invoke(
       "approval.approve",
@@ -546,17 +557,19 @@ describe("the review of PR #340", () => {
     const { version } = await publish(id);
     await confirm(admin, id, version);
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01')",
-      )
-        .bind(PROC, id, version, admin.id)
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01') ON CONFLICT (object_type, record_id, version, account_id) DO UPDATE SET confirmed_at = excluded.confirmed_at",
+        PROC,
+        id,
+        version,
+        admin.id,
+      ),
     ).rejects.toThrow(/core_publish_ack_immutable/);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ confirmed_at: string }>(
       "SELECT confirmed_at FROM core_publish_ack WHERE record_id = ? AND account_id = ?",
-    )
-      .bind(id, admin.id)
-      .first<{ confirmed_at: string }>();
+      id,
+      admin.id,
+    );
     expect(row?.confirmed_at).not.toBe("1999-01-01");
   });
 
@@ -567,13 +580,9 @@ describe("the review of PR #340", () => {
     expect(await personCalling(tool(EXT, false), EXT)).toBeNull();
     expect(await personCalling(tool(EXT))).toBeNull();
     // The same pack installed as a runtime extension: nobody.
-    await env.DB.prepare("UPDATE core_extensions SET source = 'runtime' WHERE id = ?")
-      .bind(EXT)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET source = 'runtime' WHERE id = ?", EXT);
     expect(await personCalling(tool(EXT), EXT)).toBeNull();
-    await env.DB.prepare("UPDATE core_extensions SET source = 'shipped' WHERE id = ?")
-      .bind(EXT)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET source = 'shipped' WHERE id = ?", EXT);
     // Who has confirmed (ADR 0706): read through the owning pack's person-only tool only, as the
     // person who called it would; never for one who does not manage, another pack's tool, or a
     // tool anyone may call.
@@ -622,11 +631,14 @@ describe("the review of PR #340", () => {
     expect(validateManifest(other).issues).toEqual([]);
     await reconcile(other);
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c2', ?, ?, ?, ?)",
-    )
-      .bind(EXT2, JSON.stringify(other), admin.id, now, now)
-      .run();
+      EXT2,
+      JSON.stringify(other),
+      admin.id,
+      now,
+      now,
+    );
     const names = async (call: never) => (await managedObjects(call)).map((o) => o.name);
     // An admin manages both; called through a pack's tool, they read that pack's only.
     expect((await names({ actor: "human", user: admin, db: dbQuery } as never)).sort()).toEqual(
@@ -645,12 +657,12 @@ describe("the review of PR #340", () => {
   it("an account holding a pack role manages nothing, whatever it is granted (finding 7)", async () => {
     const as = (user: ActingUser) => ({ actor: "human", user, db: dbQuery }) as never;
     expect((await managedObjects(as(manager))).map((o) => o.name)).toContain(PROC);
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify([MANAGE]), cleaner.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify([MANAGE]),
+      cleaner.id,
+    );
     expect(await managedObjects(as(cleaner))).toEqual([]);
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
-      .bind(cleaner.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", cleaner.id);
   });
 });

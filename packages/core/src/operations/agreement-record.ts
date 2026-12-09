@@ -15,6 +15,8 @@
 //
 // Nothing here is for an AI: the pack's tools are `humanOnly`, the host refuses a call an
 // approval made, and the page's calls are the customer's on the business's phone.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import { signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { businessName, recordAcceptanceWords, sendCopiesNow } from "../agreements/copy.ts";
@@ -329,7 +331,7 @@ export const agreementRecordAcceptances = defineOperation({
         personId: r.person_id,
         versionId: r.version_id,
         fingerprint: r.fingerprint,
-        snapshot: JSON.parse(r.snapshot),
+        snapshot: jsonColumn(r.snapshot),
         acceptedAt: r.accepted_at,
         copy: copies.find((c) => c.acceptance_id === r.id)?.state ?? null,
       });
@@ -451,7 +453,7 @@ async function onPhone(
     throw new ConflictError("This changed since it was shown. Look again.", { rule: "changed" });
   }
   const customer = rp.spec.onSite === "customer";
-  if (customer && (row.customer_present !== 1 || input.confirmed !== true)) {
+  if (customer && (!flag(row.customer_present) || input.confirmed !== true)) {
     throw new ForbiddenError(`Only ${who.customerName} can approve this.`, {
       rule: "customer_only",
     });

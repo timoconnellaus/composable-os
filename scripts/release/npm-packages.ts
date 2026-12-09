@@ -188,6 +188,9 @@ function packageJson(name: string, spec: Spec, version: string): Record<string, 
       dependencies: {
         esbuild: source.devDependencies.esbuild,
         typescript: source.devDependencies.typescript,
+        // `cos ext check` and `cos ext test` run an extension on a local Postgres (stage 67 step 14).
+        "@electric-sql/pglite": source.devDependencies["@electric-sql/pglite"],
+        "@electric-sql/pglite-socket": source.devDependencies["@electric-sql/pglite-socket"],
         "@composable-os/sdk": version,
         // The SDK's own dependency, which the type check of an extension resolves from the CLI.
         zod: JSON.parse(readFileSync(join(ROOT, "packages", "sdk", "package.json"), "utf8"))

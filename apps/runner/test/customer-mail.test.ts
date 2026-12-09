@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
@@ -71,16 +72,13 @@ describe("a sign-in code, sent by the host", () => {
     expect(mine[0]?.subject).not.toContain("482913");
 
     // The system user has no core_user row: it is no one on the staff.
-    const systemRow = await env.DB.prepare("SELECT id FROM core_user WHERE id = ?")
-      .bind(SYSTEM_USER.id)
-      .first();
+    const systemRow = await rawSql.first("SELECT id FROM core_user WHERE id = ?", SYSTEM_USER.id);
     expect(systemRow).toBeNull();
     // The send is recorded as the system's, from customer mail, and as no staff user's.
-    const { results } = await env.DB.prepare(
-      "SELECT actor, user_id, origin FROM core_audit WHERE origin LIKE ? ORDER BY at",
-    )
-      .bind(`%${CUSTOMER_MAIL_ORIGIN.automationId}%`)
-      .all<{ actor: string; user_id: string; origin: string }>();
+    const results = await rawSql.all<{ actor: string; user_id: string; origin: string }>(
+      "SELECT actor, user_id, origin FROM core_audit WHERE CAST(origin AS text) LIKE ? ORDER BY at",
+      `%${CUSTOMER_MAIL_ORIGIN.automationId}%`,
+    );
     expect(results.length).toBeGreaterThan(0);
     for (const row of results) {
       expect(row).toMatchObject({ actor: "automation", user_id: SYSTEM_USER.id });

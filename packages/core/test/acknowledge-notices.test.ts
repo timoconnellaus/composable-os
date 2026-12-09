@@ -1,11 +1,3 @@
-// Stage 38 step 5 (ADR 0706): what the host adds to read and understood for the Knowledge pack.
-// The notices are the pack's words and the host's recipients: a version that asks everyone tells
-// exactly who must read it (when it goes live, a scheduled one too); the day's run reminds who
-// still has it to read once, tells the owner each week who has not (names only to one who
-// manages), and welcomes a new account once. More fields are guarded as who must read is
-// (`managed`). A formula of a publishable object reads when its version went live, and a
-// date-relative trigger may name a date formula.
-import { env } from "cloudflare:workers";
 import {
   defineAutomation,
   defineExtension,
@@ -19,6 +11,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, runAckDue, runPublishDue } from "../src/index.ts";
 import { ACK_NOTICES_PER_RUN, noticeWrites } from "../src/records/acknowledge-notices.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
@@ -101,12 +94,13 @@ let manager: ActingUser;
 let viewer: ActingUser;
 
 async function noticesOf(user: ActingUser, key: string) {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ title: string; body: string | null; dedupe_key: string }>(
     "SELECT title, body, dedupe_key FROM core_notifications WHERE user_id = ? AND substr(dedupe_key, 1, ?) = ?",
-  )
-    .bind(user.id, key.length, key)
-    .all<{ title: string; body: string | null; dedupe_key: string }>();
-  return rows.results;
+    user.id,
+    key.length,
+    key,
+  );
+  return rows;
 }
 
 async function procedure(values: Record<string, unknown>) {
@@ -126,14 +120,19 @@ beforeAll(async () => {
   viewer = await createUser("viewer");
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(EXT, JSON.stringify(m), admin.id, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-    .bind(JSON.stringify([MANAGE]), manager.id)
-    .run();
+    EXT,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
+  await rawSql.run(
+    "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+    JSON.stringify([MANAGE]),
+    manager.id,
+  );
 });
 
 describe("the declaration (ADR 0706)", () => {
@@ -350,9 +349,9 @@ describe("the day's notices", () => {
     const counts = async (ctx: ReturnType<typeof context>) =>
       ((await invoke("notification.unreadCount", {}, ctx)) as { unread: number }).unread;
     expect(await counts(assistant(manager))).toBeLessThan(await counts(context(manager)));
-    const rows = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, 4) = 'ack.' AND human_only = 0",
-    ).first<{ n: number }>();
+    const rows = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, 4) = 'ack.' AND human_only = false",
+    );
     expect(rows?.n).toBe(0);
   });
 
@@ -398,16 +397,17 @@ describe("the day's notices", () => {
     // Done for the day: a further tick runs nothing.
     expect((await runAckDue(db, { clock: () => at })).more).toBe(false);
     // Every person who must read each new procedure is reminded of it exactly once.
-    const reminded = await env.DB.prepare(
+    // A JSON list of text as one parameter, as each database reads one.
+    const list = "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)";
+    const reminded = await rawSql.all<{ n: number }>(
       `SELECT dedupe_key, count(*) AS n FROM core_notifications
-       WHERE dedupe_key IN (SELECT 'ack.reminder:' || ? || ':' || value || ':1' FROM json_each(?))
-         AND user_id IN (SELECT value FROM json_each(?))
+       WHERE dedupe_key IN ${list} AND user_id IN ${list}
        GROUP BY dedupe_key, user_id`,
-    )
-      .bind(PROC, JSON.stringify(ids), JSON.stringify(extra.map((u) => u.id)))
-      .all<{ n: number }>();
-    expect(reminded.results).toHaveLength(ids.length * extra.length);
-    expect(reminded.results.every((r) => r.n === 1)).toBe(true);
+      JSON.stringify(ids.map((id) => `ack.reminder:${PROC}:${id}:1`)),
+      JSON.stringify(extra.map((u) => u.id)),
+    );
+    expect(reminded).toHaveLength(ids.length * extra.length);
+    expect(reminded.every((r) => r.n === 1)).toBe(true);
   });
 
   it("writes its notices a hundred to a statement, with no read", () => {

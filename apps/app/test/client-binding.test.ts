@@ -11,12 +11,12 @@ import { env } from "cloudflare:workers";
 import { createIdentityProvider, getCustomerIdentity } from "@composable-os/auth";
 import { keepCustomerSignedIn } from "@composable-os/client";
 import { inviteCustomer, issueDeviceSession } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
 import type { McpEnv } from "../src/server/mcp/handler.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";
 
 const CUSTOMER_SECRET = "customer-secret-for-the-binding-789";
@@ -30,7 +30,7 @@ const boundEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: WEB,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Codes the host would have emailed, by address. */
 const codes = new Map<string, string>();
@@ -385,9 +385,11 @@ describe("signing out and deleting the account end what the cookie can do", () =
     const fay = await newCustomer("Fay");
     // Fay signed in an hour ago (the session row's own start, which Better Auth wrote once).
     const anHourAgo = new Date(Date.now() - 3_600_000).toISOString();
-    await env.DB.prepare("UPDATE core_customer_session SET created_at = ? WHERE token = ?")
-      .bind(anHourAgo, tokenOf(fay))
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer_session SET created_at = ? WHERE token = ?",
+      anHourAgo,
+      tokenOf(fay),
+    );
     const refused = await call("me.deleteAccount", {}, { cookie: fay.cookie });
     expect(refused.status, JSON.stringify(refused.body)).toBe(403);
     expect(refused.body.error).toMatchObject({
@@ -499,16 +501,19 @@ describe("a customer stays signed in on the web app's hostname (the session help
   /** Moves a customer's session expiry by `ms`, as if that much time had passed (negative). */
   async function shiftExpiry(customer: Customer, to: (expires: number) => number) {
     const token = tokenOf(customer);
-    const row = await env.DB.prepare("SELECT expires_at FROM core_customer_session WHERE token = ?")
-      .bind(token)
-      .first<{ expires_at: string | number }>();
+    const row = await rawSql.first<{ expires_at: string | number }>(
+      "SELECT expires_at FROM core_customer_session WHERE token = ?",
+      token,
+    );
     if (!row) throw new Error("no session row");
     const current =
       typeof row.expires_at === "number" ? row.expires_at : Date.parse(String(row.expires_at));
     const next = to(current);
-    await env.DB.prepare("UPDATE core_customer_session SET expires_at = ? WHERE token = ?")
-      .bind(typeof row.expires_at === "number" ? next : new Date(next).toISOString(), token)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer_session SET expires_at = ? WHERE token = ?",
+      typeof row.expires_at === "number" ? next : new Date(next).toISOString(),
+      token,
+    );
   }
 
   it("a session used on day 6 is still valid on day 8", async () => {

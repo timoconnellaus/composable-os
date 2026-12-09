@@ -4,22 +4,24 @@
 //   check    every client's own extensions against the new release's contracts, and its product
 //            and additions against the release's products and packs (stage 81 step 4); one that
 //            would stop working stops the update here, with nothing changed (decision 7)
+//   backup   the operator confirms the provider's backup of the database was taken (no bookmark is
+//            kept per client, stage 67 step 11)
 //   pause    every active client (the host answers "being updated", messages are parked)
-//   migrate  for each client: a bookmark, then its migrations inside its database, its schema
-//            version recorded. One that fails is restored to its bookmark, and so is every client
-//            migrated before it; nothing is uploaded
+//   migrate  for each client, its migrations in one transaction, its schema version recorded. One
+//            that fails is left as it was, paused and reported, and the others go on
 //   upload   the Workers, once
 //   smoke    the new version answers at the host's own health address (the callback hostname,
-//            answered before any client is decided, so it works while every client is paused); on failure the previous
-//            Workers are uploaded again and every client is restored to its bookmark
+//            answered before any client is decided, so it works while every client is paused); on
+//            failure the previous Workers are uploaded again, and the clients' schemas stay
+//            migrated (the way back is the backup)
 //   resume   the clients the update paused (a client the operator had paused stays paused)
 //
 // Crash and re-run: every step is recorded in `registry_operations`. A re-run of `cos fleet
 // upgrade` finds the unfinished update and finishes or undoes it before anything else: before the
-// upload (pausing, migrating) it restores each client migrated to its bookmark and resumes those it
-// paused; during the upload (it may have half happened) it uploads the previous Workers and then
-// does the same; after the upload it runs the smoke check and goes on from there; while resuming it
-// resumes the rest. Then it says so, and the operator runs the update again.
+// upload (pausing, migrating) it resumes the clients it paused; during the upload (it may have half
+// happened) it uploads the previous Workers and then does the same; after the upload it runs the
+// smoke check and goes on from there; while resuming it resumes the rest. Then it says so, and the
+// operator runs the update again.
 import type { Migration, MigrationLevel } from "@composable-os/db";
 import type { ClientId } from "@composable-os/db/registry";
 import {
@@ -53,6 +55,11 @@ export interface FleetUpdateInput {
    * product and additions must be in it.
    */
   carries?: ReleaseCarries | null;
+  /**
+   * The operator says the provider's backup of the database was taken (a Neon branch or snapshot),
+   * since no bookmark is kept per client (stage 67 step 11). Refused without.
+   */
+  backupTaken?: boolean;
   /** Uploads the new release's Workers (the deploy engine, with the fleet's keys). */
   upload(): Promise<void>;
   /** Uploads the installed release's Workers again. */
@@ -71,29 +78,19 @@ interface UpdateState {
   phase: Phase;
   /** The clients this update paused, which it resumes. */
   paused: string[];
-  /** Each client's bookmark and schema version before, and after once migrated. */
-  clients: Record<string, { bookmark: string; before: number | null; after?: number }>;
+  /** Each client's schema version before, and after once migrated. */
+  clients: Record<string, { before: number | null; after?: number }>;
 }
 
 /** What a run of the update ended as. */
 export type FleetUpdateOutcome = "succeeded" | "rolled-back" | "undone" | "blocked" | "nothing";
 
 /**
- * Every client with a bookmark recorded, back to it, its schema version as it was. Not only those
- * whose migration answered: one whose call was lost after the object applied its migrations has
- * the new schema with no `after` recorded (review of #526, M2), and restoring a database that did
- * not change to its bookmark changes nothing.
+ * What undoing an update means for the clients' schemas: nothing is restored per client (no
+ * bookmark is kept); the way back is the provider's backup taken before the update.
  */
-async function restoreMigrated(ctx: FleetContext, state: UpdateState): Promise<string[]> {
-  const restored: string[] = [];
-  for (const [id, client] of Object.entries(state.clients)) {
-    await ctx.operator.op("restore", { client: id, bookmark: client.bookmark });
-    await recordSchemaVersion(ctx.registry, id as ClientId, client.before);
-    delete client.after;
-    restored.push(id);
-  }
-  return restored;
-}
+const SCHEMAS_STAY =
+  "the clients' schemas stay migrated: restore the database from the backup taken before this update if the old release cannot run on them";
 
 async function resumePaused(ctx: FleetContext, state: UpdateState): Promise<void> {
   for (const id of state.paused) {
@@ -114,12 +111,9 @@ async function smokeAndFinish(
   } catch (error) {
     ctx.io.err(`  smoke check failed: ${(error as Error).message}`);
     await input.uploadPrevious();
-    const restored = await restoreMigrated(ctx, state);
     await resumePaused(ctx, state);
     await finishOperation(ctx.registry, op.id, "undone", state);
-    ctx.io.err(
-      `Rolled back: ${state.from}'s Workers again, ${restored.length} clients restored to their bookmarks (${restored.join(", ") || "none"}).`,
-    );
+    ctx.io.err(`Rolled back: ${state.from}'s Workers again; ${SCHEMAS_STAY}.`);
     return "rolled-back";
   }
   await input.recordVersion(state.to);
@@ -151,11 +145,10 @@ async function recover(
     return "succeeded";
   }
   if (state.phase === "uploading") await input.uploadPrevious();
-  const restored = await restoreMigrated(ctx, state);
   await resumePaused(ctx, state);
   await finishOperation(ctx.registry, op.id, "undone", state);
   ctx.io.out(
-    `Undid it: ${restored.length} clients restored to their bookmarks, the paused ones served again${state.phase === "uploading" ? `, ${state.from}'s Workers uploaded again` : ""}. Run the update again.`,
+    `Undid it: the paused clients served again${state.phase === "uploading" ? `, ${state.from}'s Workers uploaded again` : ""}; ${SCHEMAS_STAY}. Run the update again.`,
   );
   return "undone";
 }
@@ -194,7 +187,7 @@ export async function fleetUpdate(
       results: { id: string; source: string; status: string; contract: number | null }[];
     }>("query", {
       client: client.id,
-      sql: "SELECT id, source, status, json_extract(manifest, '$.contractVersion') AS contract FROM core_extensions",
+      sql: "SELECT id, source, status, (manifest::jsonb ->> 'contractVersion')::bigint AS contract FROM core_extensions",
     });
     for (const ext of results) {
       if (ext.source !== "runtime" || ext.status !== "active") continue;
@@ -227,6 +220,11 @@ export async function fleetUpdate(
     );
     if (answer.toLowerCase() !== "yes") return "nothing";
   }
+  if (!input.backupTaken) {
+    throw new FleetError(
+      "A fleet keeps no bookmark per client: take the provider's backup of the database (a Neon branch or snapshot) first, then run the update again with --backup-taken",
+    );
+  }
   const op = await beginOperation<UpdateState>(ctx.registry, "update", null, {
     from: input.from,
     to: input.to,
@@ -245,34 +243,32 @@ export async function fleetUpdate(
   ctx.io.out(`  paused ${state.paused.length} clients`);
   state.phase = "migrating";
   await saveOperation(ctx.registry, op.id, state);
+  const leftBehind: string[] = [];
   for (const client of clients) {
-    const { bookmark } = await ctx.operator.op<{ bookmark: string }>("bookmark", {
-      client: client.id,
-    });
-    state.clients[client.id] = { bookmark, before: client.schemaVersion };
-    await saveOperation(ctx.registry, op.id, state);
+    // Each client in one transaction (stage 67 step 11): a failed client is left as it was,
+    // paused and reported, and the others go on.
     const report = await ctx.operator.op<{
       applied: string[];
-      failed: { name: string; error: string } | null;
+      failed: { name: string | null; error: string } | null;
       level: MigrationLevel;
     }>("migrate", { client: client.id, migrations: input.migrations });
     if (report.failed) {
-      ctx.io.err(`  ${client.id}: migration ${report.failed.name} failed (${report.failed.error})`);
-      // Its own part-way migrations, and every client migrated before it, back to their bookmarks.
-      (state.clients[client.id] as { after?: number }).after = report.level.schemaVersion ?? 0;
-      const restored = await restoreMigrated(ctx, state);
-      await resumePaused(ctx, state);
-      await finishOperation(ctx.registry, op.id, "undone", state);
       ctx.io.err(
-        `The update stopped before any upload: ${restored.join(", ")} restored to their bookmarks; every client is as it was.`,
+        `  ${client.id}: migration ${report.failed.name ?? "?"} failed (${report.failed.error}); its schema is as it was and it stays paused`,
       );
-      return "undone";
+      leftBehind.push(client.id);
+      state.paused = state.paused.filter((id) => id !== client.id);
+      await saveOperation(ctx.registry, op.id, state);
+      continue;
     }
     const after = report.level.schemaVersion ?? target;
-    (state.clients[client.id] as { after?: number }).after = after;
+    state.clients[client.id] = { before: client.schemaVersion, after };
     await recordSchemaVersion(ctx.registry, client.id, after);
     await saveOperation(ctx.registry, op.id, state);
     ctx.io.out(`  ${client.id}: ${report.applied.length} migrations, schema ${after}`);
+  }
+  if (leftBehind.length) {
+    ctx.io.err(`  left as they were, paused: ${leftBehind.join(", ")}`);
   }
   state.phase = "uploading";
   await saveOperation(ctx.registry, op.id, state);
@@ -281,10 +277,9 @@ export async function fleetUpdate(
   } catch (error) {
     ctx.io.err(`  upload failed: ${(error as Error).message}`);
     await input.uploadPrevious();
-    const restored = await restoreMigrated(ctx, state);
     await resumePaused(ctx, state);
     await finishOperation(ctx.registry, op.id, "undone", state);
-    ctx.io.err(`Rolled back: ${input.from}'s Workers again, ${restored.length} clients restored.`);
+    ctx.io.err(`Rolled back: ${input.from}'s Workers again; ${SCHEMAS_STAY}.`);
     return "rolled-back";
   }
   state.phase = "uploaded";

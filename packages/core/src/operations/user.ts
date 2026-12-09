@@ -1,6 +1,7 @@
 // user.* operations: the deployment's users and their roles. Changing a role is admin-only and
 // human-only (identity is not AI-configurable), and the last admin cannot be demoted.
 
+import { jsonColumn } from "@composable-os/db";
 import { toolPermissions } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -380,7 +381,7 @@ export async function grantable(
     .orderBy("id")
     .execute();
   const packs = rows.flatMap((row) => {
-    const manifest = JSON.parse(row.manifest ?? "{}") as {
+    const manifest = jsonColumn(row.manifest ?? "{}") as {
       label?: string;
       grantable?: string[];
       grantableLabels?: Record<string, string>;

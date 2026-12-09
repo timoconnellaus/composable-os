@@ -3,7 +3,6 @@
 // for every actor, in the CSV import and in the approval queue's dry run; a size limit; refs that
 // must name live records; declared paths as columns of the rec_* view that lists filter, sort
 // and query.sql read; and private parts left out of what a customer reads.
-import { env } from "cloudflare:workers";
 import {
   checkDocumentSchema,
   type DocumentSchema,
@@ -22,6 +21,7 @@ import {
   setExtensionObjects,
 } from "../src/index.ts";
 import { call, outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -354,18 +354,18 @@ describe("in the host (ADR 0445)", () => {
         actor: "mcp",
         origin: { surface: "mcp", clientId: "c", clientName: "Test", sessionId: `doc_${unique()}` },
       });
-      const before = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+      const before = await rawSql.first<{
         n: number;
-      }>();
+      }>("SELECT count(*) AS n FROM core_pending_action");
       const dry = await refusal(
         invoke("record.create", { object: PLAN, values: { name: "Queued", layout: broken } }, mcp),
       );
       expect(dry.message).toBe(
         `Invalid value for ${PLAN}.layout: layout.level: Expected one of easy, hard`,
       );
-      const after = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+      const after = await rawSql.first<{
         n: number;
-      }>();
+      }>("SELECT count(*) AS n FROM core_pending_action");
       expect(after?.n).toBe(before?.n);
       // A valid one is queued as any write is.
       const queued = await refusal(
@@ -465,5 +465,80 @@ describe("in the host (ADR 0445)", () => {
     expect(JSON.stringify(read)).not.toContain("Coach only");
     const staff = await invoke("record.get", { object: PLAN, id: mine.id }, context(admin));
     expect(JSON.stringify(staff.values.layout)).toContain("Coach only");
+  });
+});
+
+describe("a document compared by what it holds (stage 67)", () => {
+  // Postgres hands a document back with its keys in jsonb's order (shortest first, then by
+  // bytes: `level` before `title`), not the order they were written in. A comparison of the
+  // two texts said "changed" when nothing had, and a locked document sent back unchanged was
+  // refused.
+  it("an unchanged document sent back while its state locks it is no change", async () => {
+    const ext = extId("doclock");
+    const card = `${ext}.card`;
+    await reconcile(
+      manifest(ext, {
+        objects: {
+          card: {
+            label: "Card",
+            plural: "Cards",
+            titleField: "name",
+            fields: {
+              name: { type: "text", label: "Name", required: true },
+              state: {
+                type: "select",
+                label: "State",
+                options: [
+                  { value: "open", label: "Open" },
+                  { value: "shut", label: "Shut" },
+                ],
+              },
+              body: {
+                type: "document",
+                label: "Body",
+                lockedIn: ["shut"],
+                schema: {
+                  root: {
+                    type: "object",
+                    fields: { title: { type: "text", max: 80 }, level: { type: "text", max: 10 } },
+                  },
+                },
+              },
+            },
+            states: {
+              field: "state",
+              initial: "open",
+              moves: [{ from: "open", to: "shut", by: ["staff"] }],
+            },
+          },
+        },
+      }),
+    );
+    const body = { title: "Hands", level: "easy" };
+    const made = await invoke(
+      "record.create",
+      { object: card, values: { name: "One", body } },
+      context(admin),
+    );
+    await invoke(
+      "record.update",
+      { object: card, id: made.id, values: { state: "shut" } },
+      context(admin),
+    );
+    const again = await invoke(
+      "record.update",
+      { object: card, id: made.id, values: { name: "One again", body } },
+      context(admin),
+    );
+    expect(again.values.name).toBe("One again");
+    expect(again.values.body).toEqual(body);
+    const changed = await refusal(
+      invoke(
+        "record.update",
+        { object: card, id: made.id, values: { body: { title: "Feet", level: "easy" } } },
+        context(admin),
+      ),
+    );
+    expect(changed.message).toContain("does not change while it is shut");
   });
 });

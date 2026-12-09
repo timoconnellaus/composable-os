@@ -23,8 +23,8 @@
 //
 // Every read here is set-based: one read per declaring object for its records, one for the runs,
 // one for the ticks, one for the names; nothing is read per step or per record.
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import { type CoreDatabase, flag, jsonColumn, jsonRows, typed } from "@composable-os/db";
+import { CompiledQuery, type Kysely, type RawBuilder, sql } from "kysely";
 import { ConflictError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -227,24 +227,24 @@ export async function templateCopies(
       id: t.id,
       name: t.name,
       version: t.version,
-      active: t.active === 1,
+      active: flag(t.active),
       steps: [],
     });
   }
   for (const s of steps) {
     out.get(s.checklist_id)?.steps.push({
       text: s.text,
-      required: s.required === 1,
-      note: s.asks_note === 1,
+      required: flag(s.required),
+      note: flag(s.asks_note),
     });
   }
   return out;
 }
 
-/** A run's steps as stored. */
-export function stepsOf(json: string): RunStep[] {
+/** A run's steps as stored (SQLite's JSON text, or Postgres's `jsonb` as read). */
+export function stepsOf(json: unknown): RunStep[] {
   try {
-    const parsed = JSON.parse(json) as unknown;
+    const parsed = jsonColumn(json) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed.map((s) => {
       const step = (s ?? {}) as Record<string, unknown>;
@@ -259,34 +259,42 @@ export function stepsOf(json: string): RunStep[] {
   }
 }
 
+/** A flag as written: a JavaScript boolean (Kysely's column types, schema.ts, say a number). */
+export const flagValue = (value: boolean) => value as unknown as number;
+
+/** An ISO instant read out of JSON as text, for a `timestamptz` column (SQLite keeps the text). */
+export const instantOf = (text: RawBuilder<unknown>) => sql`CAST(${text} AS timestamptz)`;
+
+/**
+ * The steps of the run `core_checklist_run` (the statement's) as rows `s`, each step's JSON in
+ * `s.value` and its place from 0 in `position`; `required` holds for a required step.
+ */
+export function runStepRows() {
+  return {
+    ...{
+      from: sql`jsonb_array_elements(core_checklist_run.steps) WITH ORDINALITY AS s(value, n)`,
+      position: sql<number>`(s.n - 1)`,
+    },
+    required: sql<boolean>`(s.value -> 'required') = 'true'`,
+  };
+}
+
 /** The statement that makes a run, unless the record has one (it never fails on that). */
 export function makeRunStatement(
+  db: Kysely<CoreDatabase>,
   id: string,
   facts: RecordFacts,
   template: TemplateCopy,
   now: string,
 ): CompiledQuery {
-  return CompiledQuery.raw(
-    `INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps,
-      account_id, opens, closes, state, made_at)
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?
-    WHERE NOT EXISTS (SELECT 1 FROM core_checklist_run WHERE object_type = ? AND record_id = ?)`,
-    [
-      id,
-      facts.object,
-      facts.id,
-      template.id,
-      template.version,
-      template.name,
-      JSON.stringify(template.steps),
-      facts.account,
-      facts.opens ?? 0,
-      facts.closes ?? 0,
-      now,
-      facts.object,
-      facts.id,
-    ],
-  );
+  return sql`INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name,
+      steps, account_id, opens, closes, state, made_at)
+    SELECT ${id}, ${facts.object}, ${facts.id}, ${template.id}, CAST(${template.version} AS bigint),
+      ${template.name}, ${typed(db, JSON.stringify(template.steps), "jsonb")}, ${facts.account},
+      CAST(${facts.opens ?? 0} AS bigint), CAST(${facts.closes ?? 0} AS bigint), 'open',
+      ${typed(db, now, "timestamptz")}
+    WHERE NOT EXISTS (SELECT 1 FROM core_checklist_run WHERE object_type = ${facts.object}
+      AND record_id = ${facts.id})`.compile(db);
 }
 
 /** Whether a template may give a new run: active, with steps. */
@@ -337,7 +345,7 @@ export function newRunValues(id: string, facts: RecordFacts, template: TemplateC
   };
 }
 
-/** The most bytes of runs one statement binds (well under D1's limit on a bound value). */
+/** The most bytes of runs one statement binds (well under the limits on a bound value). */
 export const RUN_CHUNK_BYTES = 256 * 1024;
 
 /**
@@ -345,6 +353,7 @@ export const RUN_CHUNK_BYTES = 256 * 1024;
  * run only where its record has none (so none fails on one made meanwhile).
  */
 export function makeRunsStatements(
+  db: Kysely<CoreDatabase>,
   runs: readonly ReturnType<typeof newRunValues>[],
 ): CompiledQuery[] {
   const out: CompiledQuery[] = [];
@@ -352,21 +361,18 @@ export function makeRunsStatements(
   let size = 2;
   const flush = () => {
     if (!chunk.length) return;
+    // The chunk is the statement's first (and only) bound value.
     out.push(
-      CompiledQuery.raw(
-        `INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name,
+      sql`INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name,
           steps, account_id, opens, closes, state, made_at)
-        SELECT json_extract(j.value, '$.id'), json_extract(j.value, '$.object'),
-          json_extract(j.value, '$.record'), json_extract(j.value, '$.checklist'),
-          json_extract(j.value, '$.version'), json_extract(j.value, '$.name'),
-          json_extract(j.value, '$.steps'), json_extract(j.value, '$.account'),
-          json_extract(j.value, '$.opens'), json_extract(j.value, '$.closes'), 'open',
-          json_extract(j.value, '$.madeAt')
-        FROM json_each(?) j
+        SELECT (j.value ->> 'id'), (j.value ->> 'object'), (j.value ->> 'record'),
+          (j.value ->> 'checklist'), CAST(j.value ->> 'version' AS bigint), (j.value ->> 'name'),
+          (j.value -> 'steps'), (j.value ->> 'account'), CAST(j.value ->> 'opens' AS bigint),
+          CAST(j.value ->> 'closes' AS bigint), 'open', ${instantOf(sql`(j.value ->> 'madeAt')`)}
+        FROM ${jsonRows(db, `[${chunk.join(",")}]`)}
         WHERE NOT EXISTS (SELECT 1 FROM core_checklist_run r
-          WHERE r.object_type = json_extract(j.value, '$.object')
-            AND r.record_id = json_extract(j.value, '$.record'))`,
-        [`[${chunk.join(",")}]`],
+          WHERE r.object_type = (j.value ->> 'object') AND r.record_id = (j.value ->> 'record'))`.compile(
+        db,
       ),
     );
     chunk = [];

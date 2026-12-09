@@ -11,7 +11,6 @@
 //     and inbox builds reuse);
 //   - criterion 19 (the register's part): erase deletes the choices, a STOP's hash stays;
 //   - criterion 20: no AI actor records a choice, a yes or lifts a stop.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -31,6 +30,7 @@ import {
   stopToken,
   suppress,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
 const SITE = "https://gym.example";
@@ -61,11 +61,14 @@ async function member(label: string): Promise<CustomerPrincipal & { email: strin
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id, email };
 }
 
@@ -324,21 +327,19 @@ describe("the one-tap stop", () => {
     expect(await ask(other.personId, "email", "account", OPTIONAL)).toMatchObject({ send: true });
     // Used again, it writes nothing more.
     await run("contact.stop", { token }, outside(PUBLIC));
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all(
       "SELECT how, value FROM core_contact_choice WHERE person_id = ?",
-    )
-      .bind(m.personId)
-      .all();
-    expect(rows.results).toEqual([{ how: "stop_link", value: "off" }]);
+      m.personId,
+    );
+    expect(rows).toEqual([{ how: "stop_link", value: "off" }]);
     // Only its hash is kept: the token itself is in no table.
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.all<{ token_hash: string }>(
       "SELECT token_hash FROM core_contact_stop_token WHERE person_id = ?",
-    )
-      .bind(m.personId)
-      .all<{ token_hash: string }>();
-    expect(kept.results).toHaveLength(1);
-    expect(kept.results[0]?.token_hash).not.toContain(token);
-    expect(kept.results[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/);
+      m.personId,
+    );
+    expect(kept).toHaveLength(1);
+    expect(kept[0]?.token_hash).not.toContain(token);
+    expect(kept[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("cannot turn anything on, and answers a bad token as a good one", async () => {
@@ -363,12 +364,11 @@ describe("the one-tap stop", () => {
     expect(answers).toEqual(Array(5).fill({ done: true }));
     // The made-up ones wrote nothing; the real one made the member's "off" a stop (a stop is
     // theirs to lift only), and nothing was turned on.
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all(
       "SELECT scope, how, value FROM core_contact_choice WHERE person_id = ? ORDER BY seq",
-    )
-      .bind(m.personId)
-      .all();
-    expect(rows.results).toEqual([
+      m.personId,
+    );
+    expect(rows).toEqual([
       { scope: OPTIONAL, how: "member", value: "off" },
       { scope: OPTIONAL, how: "stop_link", value: "off" },
     ]);
@@ -424,15 +424,21 @@ describe("a held routine message approved after its kind is gone", () => {
     const now = new Date().toISOString();
     const id = `rml_${unique("gone")}`;
     const action = `pa_${unique("gone")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_routine_mail (id, kind, message, extension_id, record_object, record_id,
          channel, recipient, recipient_rule, recipient_key, recipient_person_id, trigger_type,
          idempotency_key, routine, status, subject, body, pending_action_id, created_at, updated_at)
        VALUES (?, 'uninstalled.reminder', 'm', 'uninstalled', 'x', 'rec_1', 'email', ?, 'person', ?,
-         ?, 'record', ?, 0, 'waiting', 'Hi', 'Hello', ?, ?, ?)`,
-    )
-      .bind(id, address, address, m.personId, id, action, now, now)
-      .run();
+         ?, 'record', ?, false, 'waiting', 'Hi', 'Hello', ?, ?, ?)`,
+      id,
+      address,
+      address,
+      m.personId,
+      id,
+      action,
+      now,
+      now,
+    );
     // The kind is gone and the address is not suppressed: nothing to stop it.
     expect(await stopHeldRoutineMessage(db.query, action, now)).toBeNull();
     await suppress(
@@ -445,9 +451,7 @@ describe("a held routine message approved after its kind is gone", () => {
     expect(await stopHeldRoutineMessage(db.query, action, now)).toBe(
       "the address asked not to be sent to",
     );
-    const row = await env.DB.prepare("SELECT status, body FROM core_routine_mail WHERE id = ?")
-      .bind(id)
-      .first();
+    const row = await rawSql.first("SELECT status, body FROM core_routine_mail WHERE id = ?", id);
     expect(row).toEqual({ status: "stopped", body: null });
   });
 });
@@ -584,7 +588,7 @@ describe("merge and erase", () => {
     survivor: { personId: string },
     merged: typeof survivor & { customerId: string },
   ) => {
-    await env.DB.prepare("DELETE FROM core_customer WHERE id = ?").bind(merged.customerId).run();
+    await rawSql.run("DELETE FROM core_customer WHERE id = ?", merged.customerId);
     await run(
       "person.merge",
       { survivorId: survivor.personId, mergedId: merged.personId },
@@ -672,11 +676,10 @@ describe("merge and erase", () => {
       send: false,
       reason: "stopped",
     });
-    const onMerged = await env.DB.prepare(
+    const onMerged = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_contact_choice WHERE person_id = ?",
-    )
-      .bind(merged.personId)
-      .first<{ n: number }>();
+      merged.personId,
+    );
     expect(onMerged?.n).toBe(0);
     // A token whose row still names the merged Person (made before the move, say) follows the
     // merge too.
@@ -701,11 +704,10 @@ describe("merge and erase", () => {
     expect(await run("contact.stop", { token: trashedToken }, outside(PUBLIC))).toEqual({
       done: true,
     });
-    const onTrashed = await env.DB.prepare(
+    const onTrashed = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_contact_choice WHERE person_id = ?",
-    )
-      .bind(trashed.personId)
-      .first<{ n: number }>();
+      trashed.personId,
+    );
     expect(onTrashed?.n).toBe(0);
   });
 
@@ -724,17 +726,19 @@ describe("merge and erase", () => {
       outside(PUBLIC),
     );
     const attempts = [
-      env.DB.prepare("UPDATE core_contact_choice SET value = 'on' WHERE person_id = ?").bind(
+      rawSql.statement(
+        "UPDATE core_contact_choice SET value = 'on' WHERE person_id = ?",
         a.personId,
       ),
-      env.DB.prepare("UPDATE core_contact_choice SET person_id = ? WHERE person_id = ?").bind(
+      rawSql.statement(
+        "UPDATE core_contact_choice SET person_id = ? WHERE person_id = ?",
         b.personId,
         a.personId,
       ),
-      env.DB.prepare("DELETE FROM core_contact_choice WHERE person_id = ?").bind(a.personId),
+      rawSql.statement("DELETE FROM core_contact_choice WHERE person_id = ?", a.personId),
     ];
     for (const attempt of attempts) {
-      await expect(attempt.run()).rejects.toThrow(/core_contact_choice_append_only/);
+      await expect(rawSql.run(attempt)).rejects.toThrow(/core_contact_choice_append_only/);
     }
     expect(await ask(a.personId, "email", "account", OPTIONAL)).toMatchObject({
       send: false,
@@ -763,7 +767,7 @@ describe("merge and erase", () => {
       outside(survivor),
     );
     // Accounts on both would refuse the merge: the duplicate's goes first.
-    await env.DB.prepare("DELETE FROM core_customer WHERE id = ?").bind(merged.customerId).run();
+    await rawSql.run("DELETE FROM core_customer WHERE id = ?", merged.customerId);
     await run(
       "person.merge",
       { survivorId: survivor.personId, mergedId: merged.personId },
@@ -787,11 +791,11 @@ describe("merge and erase", () => {
       outside(m),
     );
     const hash = await saltedHash(db.query, `+6140${Date.now() % 10_000_000}`);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_contact_suppression (channel, value_hash, how, at) VALUES ('text', ?, 'stop_reply', ?)",
-    )
-      .bind(hash, new Date().toISOString())
-      .run();
+      hash,
+      new Date().toISOString(),
+    );
     const token = await stopToken(db.query, {
       person: m.personId,
       channel: "email",
@@ -799,16 +803,16 @@ describe("merge and erase", () => {
     });
     await run("person.erase", { id: m.personId }, context(admin));
     for (const table of ["core_contact_choice", "core_contact_stop_token"]) {
-      const left = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE person_id = ?`)
-        .bind(m.personId)
-        .first<{ n: number }>();
+      const left = await rawSql.first<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM ${table} WHERE person_id = ?`,
+        m.personId,
+      );
       expect(left?.n, table).toBe(0);
     }
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_contact_suppression WHERE value_hash = ?",
-    )
-      .bind(hash)
-      .first<{ n: number }>();
+      hash,
+    );
     expect(kept?.n).toBe(1);
     // A stop link of someone erased does nothing, and fails nothing.
     expect(await run("contact.stop", { token }, outside(PUBLIC))).toEqual({ done: true });

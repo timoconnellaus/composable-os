@@ -6,7 +6,6 @@
 //
 // The bucket here answers for any key that names the hash, so the test fixes the object's shape
 // (the product as JSON, its bytes hashing to the var) and not where in BLOBS it is kept.
-import { env } from "cloudflare:workers";
 import type { Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { screenGateFingerprint, toManifest } from "@composable-os/sdk";
@@ -19,6 +18,7 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -80,7 +80,7 @@ const labels = (answer: MyPlaces) => answer.places.map((p) => p.label);
 beforeAll(async () => {
   setBuiltScreens(BUILT);
   owner = await createUser("admin");
-  await env.DB.prepare("DELETE FROM core_extensions").run();
+  await rawSql.run("DELETE FROM core_extensions");
   for (const id of fixture.packs) {
     const manifest = manifests.find((m) => m.id === id);
     if (!manifest) throw new Error(`no pack ${id}`);
