@@ -18,17 +18,17 @@ export interface ExerciseProgressViewFact {
 export interface ExerciseProgressViewProps {
   exerciseName: string;
   facts: ExerciseProgressViewFact[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  trendLineLabel?: ComponentProps<typeof TrendLine>["label"];
-  trendLineValues?: ComponentProps<typeof TrendLine>["values"];
+  progressLine: ComponentProps<typeof BackHeader>["line"];
+  progressBack: ComponentProps<typeof BackHeader>["onBack"];
+  trendLineLabel: ComponentProps<typeof TrendLine>["label"];
+  trendLineValues: ComponentProps<typeof TrendLine>["values"];
 }
 
 export function ExerciseProgressView({
   exerciseName,
   facts,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
+  progressLine,
+  progressBack,
   trendLineLabel,
   trendLineValues,
 }: ExerciseProgressViewProps) {
@@ -41,9 +41,9 @@ export function ExerciseProgressView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Progress" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={progressBack}
                   title={exerciseName}
-                  line={nativeBackHeaderLine}
+                  line={progressLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

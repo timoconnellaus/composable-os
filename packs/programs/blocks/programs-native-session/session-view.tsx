@@ -40,10 +40,11 @@ export interface SessionViewProps {
   detail7: string;
   status7: string;
   exerciseName6: string;
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeItemRowOnPress?: ComponentProps<typeof ItemRow>["onPress"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  trainingBack: ComponentProps<typeof BackHeader>["onBack"];
+  nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
+  nativeItemRowPress2: ComponentProps<typeof ItemRow>["onPress"];
+  startPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function SessionView({
@@ -61,10 +62,11 @@ export function SessionView({
   detail7,
   status7,
   exerciseName6,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeItemRowOnPress,
-  nativeButtonOnPress,
+  trainingLine,
+  trainingBack,
+  nativeItemRowPress,
+  nativeItemRowPress2,
+  startPress,
 }: SessionViewProps) {
   return (
     <View style={styles.root}>
@@ -75,9 +77,9 @@ export function SessionView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Training" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={trainingBack}
                   title={sessionName}
-                  line={nativeBackHeaderLine}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -169,7 +171,7 @@ export function SessionView({
                           strongStatus={false}
                           status={status6}
                           divider={false}
-                          onPress={nativeItemRowOnPress}
+                          onPress={nativeItemRowPress}
                         />
                       </View>
                       <View style={{ alignSelf: "stretch" }}>
@@ -182,7 +184,7 @@ export function SessionView({
                           strongStatus={false}
                           status={status7}
                           divider
-                          onPress={nativeItemRowOnPress}
+                          onPress={nativeItemRowPress2}
                         />
                       </View>
                     </>
@@ -198,7 +200,7 @@ export function SessionView({
           hasLine={false}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Start" /* TODO-words */} size="large" onPress={nativeButtonOnPress} />
+              <Button label={"Start" /* TODO-words */} size="large" onPress={startPress} />
             </View>
           }
         />

@@ -32,15 +32,15 @@ export interface PastSessionViewGroupHeading {
 export interface PastSessionViewProps {
   sessionName: string;
   groupHeadings: PastSessionViewGroupHeading[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
+  historyLine: ComponentProps<typeof BackHeader>["line"];
+  historyBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
 export function PastSessionView({
   sessionName,
   groupHeadings,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
+  historyLine,
+  historyBack,
 }: PastSessionViewProps) {
   return (
     <View style={styles.root}>
@@ -51,9 +51,9 @@ export function PastSessionView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"History" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={historyBack}
                   title={sessionName}
-                  line={nativeBackHeaderLine}
+                  line={historyLine}
                 />
               </View>
               {groupHeadings.map((groupHeading) => (

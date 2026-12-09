@@ -43,10 +43,14 @@ export interface ClassSessionViewProps {
   label7: string;
   exerciseName4: string;
   line: string;
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeSessionItemOnToggle?: ComponentProps<typeof SessionItem>["onToggle"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  trainingBack: ComponentProps<typeof BackHeader>["onBack"];
+  nativeSessionItemToggle: ComponentProps<typeof SessionItem>["onToggle"];
+  moveUpToPress: ComponentProps<typeof Button>["onPress"];
+  progressionToggle: ComponentProps<typeof SessionItem>["onToggle"];
+  nativeSessionItemToggle2: ComponentProps<typeof SessionItem>["onToggle"];
+  assessmentToggle: ComponentProps<typeof SessionItem>["onToggle"];
+  finishPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function ClassSessionView({
@@ -69,10 +73,14 @@ export function ClassSessionView({
   label7,
   exerciseName4,
   line,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeSessionItemOnToggle,
-  nativeButtonOnPress,
+  trainingLine,
+  trainingBack,
+  nativeSessionItemToggle,
+  moveUpToPress,
+  progressionToggle,
+  nativeSessionItemToggle2,
+  assessmentToggle,
+  finishPress,
 }: ClassSessionViewProps) {
   return (
     <View style={styles.root}>
@@ -83,9 +91,9 @@ export function ClassSessionView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Training" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={trainingBack}
                   title={className}
-                  line={nativeBackHeaderLine}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -102,7 +110,7 @@ export function ClassSessionView({
                   facts={facts}
                   done
                   divider={false}
-                  onToggle={nativeSessionItemOnToggle}
+                  onToggle={nativeSessionItemToggle}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -148,12 +156,12 @@ export function ClassSessionView({
                         <Button
                           label={"Move up to Kick-up" /* TODO-words */}
                           quiet
-                          onPress={nativeButtonOnPress}
+                          onPress={moveUpToPress}
                         />
                       </View>
                     </>
                   }
-                  onToggle={nativeSessionItemOnToggle}
+                  onToggle={progressionToggle}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -167,7 +175,7 @@ export function ClassSessionView({
                   facts={facts3}
                   done={false}
                   divider
-                  onToggle={nativeSessionItemOnToggle}
+                  onToggle={nativeSessionItemToggle2}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -185,7 +193,7 @@ export function ClassSessionView({
                   facts={facts4}
                   done={false}
                   divider={false}
-                  onToggle={nativeSessionItemOnToggle}
+                  onToggle={assessmentToggle}
                 />
               </View>
             </>
@@ -198,7 +206,7 @@ export function ClassSessionView({
           line={line}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Finish" /* TODO-words */} onPress={nativeButtonOnPress} />
+              <Button label={"Finish" /* TODO-words */} onPress={finishPress} />
             </View>
           }
         />

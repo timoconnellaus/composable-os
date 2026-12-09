@@ -39,9 +39,11 @@ export interface ExerciseViewProps {
   line: string;
   text: string;
   checkRows2: ExerciseViewCheckRow2[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  sessionLine: ComponentProps<typeof BackHeader>["line"];
+  sessionBack: ComponentProps<typeof BackHeader>["onBack"];
+  nextPress: ComponentProps<typeof Button>["onPress"];
+  skipTheRestPress: ComponentProps<typeof Button>["onPress"];
+  saveSetAgainPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function ExerciseView({
@@ -53,9 +55,11 @@ export function ExerciseView({
   line,
   text,
   checkRows2,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeButtonOnPress,
+  sessionLine,
+  sessionBack,
+  nextPress,
+  skipTheRestPress,
+  saveSetAgainPress,
 }: ExerciseViewProps) {
   return (
     <View style={styles.root}>
@@ -67,9 +71,9 @@ export function ExerciseView({
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Session" /* TODO-words */}
-                    onBack={nativeBackHeaderOnBack}
+                    onBack={sessionBack}
                     title={exerciseName}
-                    line={nativeBackHeaderLine}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -101,9 +105,9 @@ export function ExerciseView({
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Session" /* TODO-words */}
-                    onBack={nativeBackHeaderOnBack}
+                    onBack={sessionBack}
                     title={exerciseName}
-                    line={nativeBackHeaderLine}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -138,9 +142,9 @@ export function ExerciseView({
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Session" /* TODO-words */}
-                    onBack={nativeBackHeaderOnBack}
+                    onBack={sessionBack}
                     title={exerciseName}
-                    line={nativeBackHeaderLine}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -180,9 +184,9 @@ export function ExerciseView({
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Session" /* TODO-words */}
-                    onBack={nativeBackHeaderOnBack}
+                    onBack={sessionBack}
                     title={exerciseName}
-                    line={nativeBackHeaderLine}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -219,7 +223,7 @@ export function ExerciseView({
                   label={"Next: Romanian deadlift" /* TODO-words */}
                   quiet
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={nextPress}
                 />
               </View>
             }
@@ -236,7 +240,7 @@ export function ExerciseView({
                   label={"Skip the rest" /* TODO-words */}
                   quiet
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={skipTheRestPress}
                 />
               </View>
             }
@@ -251,7 +255,7 @@ export function ExerciseView({
                 <Button
                   label={"Save set 3 again" /* TODO-words */}
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={saveSetAgainPress}
                 />
               </View>
             }

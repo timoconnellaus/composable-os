@@ -18,15 +18,17 @@ export interface FinishViewRow extends Pick<ComponentProps<typeof Row>, "detail"
 export interface FinishViewProps {
   rows: FinishViewRow[];
   line: string;
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  sessionBack: ComponentProps<typeof BackHeader>["onBack"];
+  keepGoingPress: ComponentProps<typeof Button>["onPress"];
+  finishAnywayPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function FinishView({
   rows,
   line,
-  nativeBackHeaderOnBack,
-  nativeButtonOnPress,
+  sessionBack,
+  keepGoingPress,
+  finishAnywayPress,
 }: FinishViewProps) {
   return (
     <View style={styles.root}>
@@ -37,7 +39,7 @@ export function FinishView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Session" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={sessionBack}
                   title={"Finish?" /* TODO-words */}
                 />
               </View>
@@ -72,7 +74,7 @@ export function FinishView({
                 <Button
                   label={"Keep going" /* TODO-words */}
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={keepGoingPress}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -80,7 +82,7 @@ export function FinishView({
                   label={"Finish anyway" /* TODO-words */}
                   quiet
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={finishAnywayPress}
                 />
               </View>
             </>

@@ -27,8 +27,9 @@ export interface TrainingViewProps {
   itemRows: TrainingViewItemRow[];
   itemRows2: TrainingViewItemRow2[];
   detail4: string;
-  nativeItemRowOnPress?: ComponentProps<typeof ItemRow>["onPress"];
-  nativeEmptyStateLine?: ComponentProps<typeof EmptyState>["line"];
+  historyPress: ComponentProps<typeof ItemRow>["onPress"];
+  progressPress: ComponentProps<typeof ItemRow>["onPress"];
+  noSessionsThisWeekLine: ComponentProps<typeof EmptyState>["line"];
 }
 
 export function TrainingView({
@@ -36,8 +37,9 @@ export function TrainingView({
   itemRows,
   itemRows2,
   detail4,
-  nativeItemRowOnPress,
-  nativeEmptyStateLine,
+  historyPress,
+  progressPress,
+  noSessionsThisWeekLine,
 }: TrainingViewProps) {
   return (
     <View style={styles.root}>
@@ -121,7 +123,7 @@ export function TrainingView({
                             hasStatus={false}
                             strongStatus={false}
                             divider={false}
-                            onPress={nativeItemRowOnPress}
+                            onPress={historyPress}
                           />
                         </View>
                         <View style={{ alignSelf: "stretch" }}>
@@ -132,7 +134,7 @@ export function TrainingView({
                             hasStatus={false}
                             strongStatus={false}
                             divider
-                            onPress={nativeItemRowOnPress}
+                            onPress={progressPress}
                           />
                         </View>
                       </>
@@ -150,7 +152,7 @@ export function TrainingView({
               <View style={{ alignSelf: "stretch" }}>
                 <EmptyState
                   title={"No sessions this week" /* TODO-words */}
-                  line={nativeEmptyStateLine}
+                  line={noSessionsThisWeekLine}
                 />
               </View>
             }

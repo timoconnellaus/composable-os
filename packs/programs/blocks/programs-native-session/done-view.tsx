@@ -24,8 +24,8 @@ export interface DoneViewProps {
   value2: string;
   value3: string;
   itemRows: DoneViewItemRow[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  trainingBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
 export function DoneView({
@@ -35,8 +35,8 @@ export function DoneView({
   value2,
   value3,
   itemRows,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
+  trainingLine,
+  trainingBack,
 }: DoneViewProps) {
   return (
     <View style={styles.root}>
@@ -47,9 +47,9 @@ export function DoneView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Training" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={trainingBack}
                   title={sessionName}
-                  line={nativeBackHeaderLine}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

@@ -22,10 +22,10 @@ export interface HistoryViewGroupHeading {
 
 export interface HistoryViewProps {
   groupHeadings: HistoryViewGroupHeading[];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
+  trainingBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
-export function HistoryView({ groupHeadings, nativeBackHeaderOnBack }: HistoryViewProps) {
+export function HistoryView({ groupHeadings, trainingBack }: HistoryViewProps) {
   return (
     <View style={styles.root}>
       <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
@@ -35,7 +35,7 @@ export function HistoryView({ groupHeadings, nativeBackHeaderOnBack }: HistoryVi
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Training" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={trainingBack}
                   title={"History" /* TODO-words */}
                 />
               </View>

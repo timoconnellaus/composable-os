@@ -20,16 +20,16 @@ export interface ProgressViewProps {
   value: string;
   value2: string;
   itemRows: ProgressViewItemRow[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  trainingBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
 export function ProgressView({
   value,
   value2,
   itemRows,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
+  trainingLine,
+  trainingBack,
 }: ProgressViewProps) {
   return (
     <View style={styles.root}>
@@ -40,9 +40,9 @@ export function ProgressView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Training" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={trainingBack}
                   title={"Progress" /* TODO-words */}
-                  line={nativeBackHeaderLine}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

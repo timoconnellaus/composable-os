@@ -10,17 +10,17 @@ import { Screen } from "../native-base/screen.tsx";
 export interface TimedRunningViewProps {
   exerciseName: string;
   text: string;
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  sessionLine: ComponentProps<typeof BackHeader>["line"];
+  sessionBack: ComponentProps<typeof BackHeader>["onBack"];
+  stopPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function TimedRunningView({
   exerciseName,
   text,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeButtonOnPress,
+  sessionLine,
+  sessionBack,
+  stopPress,
 }: TimedRunningViewProps) {
   return (
     <View style={styles.root}>
@@ -31,9 +31,9 @@ export function TimedRunningView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Session" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={sessionBack}
                   title={exerciseName}
-                  line={nativeBackHeaderLine}
+                  line={sessionLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -49,7 +49,7 @@ export function TimedRunningView({
           line={"Set 2 of 3. Hold for 30 s." /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Stop" /* TODO-words */} size="large" onPress={nativeButtonOnPress} />
+              <Button label={"Stop" /* TODO-words */} size="large" onPress={stopPress} />
             </View>
           }
         />

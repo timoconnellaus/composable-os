@@ -16,17 +16,19 @@ export interface CorrectSetViewStepper
 export interface CorrectSetViewProps {
   setTitle: string;
   steppers: CorrectSetViewStepper[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  nativeBackHeaderLine: ComponentProps<typeof BackHeader>["line"];
+  nativeBackHeaderBack: ComponentProps<typeof BackHeader>["onBack"];
+  saveSetPress: ComponentProps<typeof Button>["onPress"];
+  removeThisSetPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function CorrectSetView({
   setTitle,
   steppers,
   nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeButtonOnPress,
+  nativeBackHeaderBack,
+  saveSetPress,
+  removeThisSetPress,
 }: CorrectSetViewProps) {
   return (
     <View style={styles.root}>
@@ -37,7 +39,7 @@ export function CorrectSetView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Mon 30 Nov" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={nativeBackHeaderBack}
                   title={setTitle}
                   line={nativeBackHeaderLine}
                 />
@@ -62,18 +64,14 @@ export function CorrectSetView({
           actions={
             <>
               <View style={{ alignSelf: "stretch" }}>
-                <Button
-                  label={"Save set 4" /* TODO-words */}
-                  size="large"
-                  onPress={nativeButtonOnPress}
-                />
+                <Button label={"Save set 4" /* TODO-words */} size="large" onPress={saveSetPress} />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Button
                   label={"Remove this set" /* TODO-words */}
                   quiet
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={removeThisSetPress}
                 />
               </View>
             </>

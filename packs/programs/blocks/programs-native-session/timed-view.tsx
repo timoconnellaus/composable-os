@@ -23,9 +23,10 @@ export interface TimedViewProps {
   exerciseName: string;
   text: string;
   countRows: TimedViewCountRow[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  sessionLine: ComponentProps<typeof BackHeader>["line"];
+  sessionBack: ComponentProps<typeof BackHeader>["onBack"];
+  startPress: ComponentProps<typeof Button>["onPress"];
+  cancelPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function TimedView({
@@ -33,9 +34,10 @@ export function TimedView({
   exerciseName,
   text,
   countRows,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeButtonOnPress,
+  sessionLine,
+  sessionBack,
+  startPress,
+  cancelPress,
 }: TimedViewProps) {
   return (
     <View style={styles.root}>
@@ -47,9 +49,9 @@ export function TimedView({
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Session" /* TODO-words */}
-                    onBack={nativeBackHeaderOnBack}
+                    onBack={sessionBack}
                     title={exerciseName}
-                    line={nativeBackHeaderLine}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -84,9 +86,9 @@ export function TimedView({
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Session" /* TODO-words */}
-                    onBack={nativeBackHeaderOnBack}
+                    onBack={sessionBack}
                     title={exerciseName}
-                    line={nativeBackHeaderLine}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -104,11 +106,7 @@ export function TimedView({
             line={"Set 2 of 3" /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
-                <Button
-                  label={"Start" /* TODO-words */}
-                  size="large"
-                  onPress={nativeButtonOnPress}
-                />
+                <Button label={"Start" /* TODO-words */} size="large" onPress={startPress} />
               </View>
             }
           />
@@ -124,7 +122,7 @@ export function TimedView({
                   label={"Cancel" /* TODO-words */}
                   quiet
                   size="large"
-                  onPress={nativeButtonOnPress}
+                  onPress={cancelPress}
                 />
               </View>
             }

@@ -11,12 +11,18 @@ export interface SetViewProps {
   exerciseName: string;
   setTitle: string;
   weight: ComponentProps<typeof Stepper>["value"];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeStepperOnChange?: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption?: ComponentProps<typeof Stepper>["caption"];
-  nativeStepperLabel?: ComponentProps<typeof Stepper>["label"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  nativeBackHeaderLine: ComponentProps<typeof BackHeader>["line"];
+  nativeBackHeaderBack: ComponentProps<typeof BackHeader>["onBack"];
+  nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
+  nativeStepperCaption: ComponentProps<typeof Stepper>["caption"];
+  nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
+  nativeStepperChange2: ComponentProps<typeof Stepper>["onChange"];
+  nativeStepperCaption2: ComponentProps<typeof Stepper>["caption"];
+  nativeStepperLabel2: ComponentProps<typeof Stepper>["label"];
+  nativeStepperChange3: ComponentProps<typeof Stepper>["onChange"];
+  nativeStepperCaption3: ComponentProps<typeof Stepper>["caption"];
+  nativeStepperLabel3: ComponentProps<typeof Stepper>["label"];
+  saveSetPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function SetView({
@@ -24,11 +30,17 @@ export function SetView({
   setTitle,
   weight,
   nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeStepperOnChange,
+  nativeBackHeaderBack,
+  nativeStepperChange,
   nativeStepperCaption,
   nativeStepperLabel,
-  nativeButtonOnPress,
+  nativeStepperChange2,
+  nativeStepperCaption2,
+  nativeStepperLabel2,
+  nativeStepperChange3,
+  nativeStepperCaption3,
+  nativeStepperLabel3,
+  saveSetPress,
 }: SetViewProps) {
   return (
     <View style={styles.root}>
@@ -39,7 +51,7 @@ export function SetView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={exerciseName}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={nativeBackHeaderBack}
                   title={setTitle}
                   line={nativeBackHeaderLine}
                 />
@@ -49,23 +61,23 @@ export function SetView({
                   label={nativeStepperLabel}
                   value="4"
                   caption={nativeStepperCaption}
-                  onChange={nativeStepperOnChange}
+                  onChange={nativeStepperChange}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
-                  label={nativeStepperLabel}
+                  label={nativeStepperLabel2}
                   value={weight}
-                  caption={nativeStepperCaption}
-                  onChange={nativeStepperOnChange}
+                  caption={nativeStepperCaption2}
+                  onChange={nativeStepperChange2}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
-                  label={nativeStepperLabel}
+                  label={nativeStepperLabel3}
                   value="8"
-                  caption={nativeStepperCaption}
-                  onChange={nativeStepperOnChange}
+                  caption={nativeStepperCaption3}
+                  onChange={nativeStepperChange3}
                 />
               </View>
             </>
@@ -77,11 +89,7 @@ export function SetView({
           hasLine={false}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button
-                label={"Save set 3" /* TODO-words */}
-                size="large"
-                onPress={nativeButtonOnPress}
-              />
+              <Button label={"Save set 3" /* TODO-words */} size="large" onPress={saveSetPress} />
             </View>
           }
         />

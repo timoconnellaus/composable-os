@@ -36,13 +36,13 @@ export interface ClassLevelsViewProps {
   itemRows: ClassLevelsViewItemRow[];
   label2: string;
   itemRows2: ClassLevelsViewItemRow2[];
-  nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
-  nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeSegmentsOnChange?: ComponentProps<typeof Segments>["onChange"];
-  nativeSegmentsCurrent?: ComponentProps<typeof Segments>["current"];
-  nativeSegmentsSegments?: ComponentProps<typeof Segments>["segments"];
-  nativeRowDetail?: ComponentProps<typeof Row>["detail"];
-  nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  trainingBack: ComponentProps<typeof BackHeader>["onBack"];
+  nativeSegmentsChange: ComponentProps<typeof Segments>["onChange"];
+  nativeSegmentsCurrent: ComponentProps<typeof Segments>["current"];
+  nativeSegmentsSegments: ComponentProps<typeof Segments>["segments"];
+  nativeRowDetail: ComponentProps<typeof Row>["detail"];
+  startPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function ClassLevelsView({
@@ -52,13 +52,13 @@ export function ClassLevelsView({
   itemRows,
   label2,
   itemRows2,
-  nativeBackHeaderLine,
-  nativeBackHeaderOnBack,
-  nativeSegmentsOnChange,
+  trainingLine,
+  trainingBack,
+  nativeSegmentsChange,
   nativeSegmentsCurrent,
   nativeSegmentsSegments,
   nativeRowDetail,
-  nativeButtonOnPress,
+  startPress,
 }: ClassLevelsViewProps) {
   return (
     <View style={styles.root}>
@@ -69,16 +69,16 @@ export function ClassLevelsView({
               <View style={{ alignSelf: "stretch" }}>
                 <BackHeader
                   back={"Training" /* TODO-words */}
-                  onBack={nativeBackHeaderOnBack}
+                  onBack={trainingBack}
                   title={className}
-                  line={nativeBackHeaderLine}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Segments
                   segments={nativeSegmentsSegments}
                   current={nativeSegmentsCurrent}
-                  onChange={nativeSegmentsOnChange}
+                  onChange={nativeSegmentsChange}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -147,12 +147,7 @@ export function ClassLevelsView({
           line={"You are booked. Log from 5:30 pm." /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button
-                label={"Start" /* TODO-words */}
-                quiet
-                size="large"
-                onPress={nativeButtonOnPress}
-              />
+              <Button label={"Start" /* TODO-words */} quiet size="large" onPress={startPress} />
             </View>
           }
         />
