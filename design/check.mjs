@@ -62,6 +62,22 @@ const cutRun = spawnSync(
   { stdio: "inherit" },
 );
 if (cutRun.status !== 0) process.exitCode = 1;
+// Then the checks that need laid-out sizes or rendered colours, so FigCraft, and so run here: text
+// cut with room to spare, contrast in light and dark, phone tap targets, and pictures that no
+// longer show their screen (pictures.mjs without --stale runs in pnpm lint).
+for (const [tool, ...flags] of [
+  ["textfit.mjs"],
+  ["contrast.mjs"],
+  ["targets.mjs"],
+  ["pictures.mjs", "--stale"],
+]) {
+  const toolRun = spawnSync(
+    process.execPath,
+    [new URL(`./tools/${tool}`, import.meta.url).pathname, ...flags, ...process.argv.slice(2)],
+    { stdio: "inherit" },
+  );
+  if (toolRun.status !== 0) process.exitCode = 1;
+}
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL(".", import.meta.url).pathname;
