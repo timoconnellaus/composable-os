@@ -3,9 +3,9 @@
 // own permissions and refuse a role it does not declare; erase, merge and the Trash carry parties;
 // a pack's data step (`parties.carry`) makes a retired object's records parties as its upgrade
 // hides it, counted by the dry run first.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, coreRegistry, createInvoker, type ObjectInfo } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { check, extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 
@@ -162,9 +162,10 @@ describe("erase, merge and the Trash carry parties", () => {
       kept.id,
     ]);
     // The double on a is dropped, not left behind on the merged person (hidden, but still a row).
-    const left = await env.DB.prepare("SELECT count(*) AS n FROM core_party WHERE person_id = ?")
-      .bind(merged.id)
-      .first<{ n: number }>();
+    const left = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_party WHERE person_id = ?",
+      merged.id,
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -189,9 +190,10 @@ describe("erase, merge and the Trash carry parties", () => {
       context(member),
     )) as { id: string };
     await invoke("person.erase", { id: p.id }, context(admin));
-    const left = await env.DB.prepare("SELECT count(*) AS n FROM core_party WHERE person_id = ?")
-      .bind(p.id)
-      .first<{ n: number }>();
+    const left = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_party WHERE person_id = ?",
+      p.id,
+    );
     expect(left?.n).toBe(0);
     // The other party stays, its note naming the erased person cleared.
     expect(await list({ object: `${ext}.job`, recordId: id })).toMatchObject([
@@ -220,11 +222,12 @@ describe("erase, merge and the Trash carry parties", () => {
     await invoke("record.restore", { object: `${ext}.job`, id }, context(member));
     expect(await list({ object: `${ext}.job`, recordId: id })).toHaveLength(1);
     // Purged for good: its parties go with it.
-    await env.DB.prepare("DELETE FROM core_person WHERE id = ?").bind(p.id).run();
+    await rawSql.run("DELETE FROM core_person WHERE id = ?", p.id);
     expect(await list({ object: `${ext}.job`, recordId: id })).toEqual([]);
-    const left = await env.DB.prepare("SELECT count(*) AS n FROM core_party WHERE person_id = ?")
-      .bind(p.id)
-      .first<{ n: number }>();
+    const left = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_party WHERE person_id = ?",
+      p.id,
+    );
     expect(left?.n).toBe(0);
   });
 });

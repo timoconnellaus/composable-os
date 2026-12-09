@@ -2,10 +2,10 @@
 // invited, one with an account, or the buyer's address of an order a verified payment was applied
 // to. A checkout only started (pending, expired, cancelled unpaid) never counts. `invite_only` and
 // `open` are unchanged. Changing the mode is a human admin's, audited.
-import { env } from "cloudflare:workers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, customerMayGetCode, invoke, linkCustomer, newId } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -16,12 +16,17 @@ const setSignup = (signup: "open" | "buyers" | "invite_only", by = admin, extra 
 /** An order for `email` in `state` with `paid` applied, as stage 25 leaves one. */
 async function order(email: string, state: string, paid: number, personId: string | null = null) {
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, person_id, email, currency, total, paid, state, placed_as, created_at, updated_at)
      VALUES (?, ?, ?, 'EUR', 5000, ?, ?, 'public', ?, ?)`,
-  )
-    .bind(newId("order"), personId, email, paid, state, now, now)
-    .run();
+    newId("order"),
+    personId,
+    email,
+    paid,
+    state,
+    now,
+    now,
+  );
 }
 
 const address = (label: string) => `${unique(label)}@buyers.test`.toLowerCase();
@@ -63,11 +68,11 @@ describe("sign-up `buyers`", () => {
     expect(await customerMayGetCode(db.query, invited)).toBe(true);
     const erased = address("erased");
     await order(erased, "paid", 5000);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(erased), new Date().toISOString())
-      .run();
+      await erasedAddressHash(erased),
+      new Date().toISOString(),
+    );
     expect(await customerMayGetCode(db.query, erased)).toBe(false);
   });
 
@@ -94,11 +99,13 @@ describe("sign-up `buyers`", () => {
     );
     await order(email, "paid", 5000, person.id);
     const id = newId("customer");
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
-    )
-      .bind(id, email, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, true, ?, ?)",
+      id,
+      email,
+      now,
+      now,
+    );
     expect(await linkCustomer(db, id)).toMatchObject({ linkState: "linked", personId: person.id });
     // An order whose address matched several People belongs to no one (ADR 0428); its buyer's
     // account then waits for staff to merge them, by the same linkCustomer path an invited

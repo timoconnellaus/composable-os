@@ -2,7 +2,6 @@
 // rows of role `build` in the calendar month (UTC), priced at the role's model's peak rates, against
 // the operator's allowance (the client's COS_BUILD_MONTHLY_USD, else the host's default). At 80%
 // the builder says so; at the limit it takes no turn.
-import { env } from "cloudflare:workers";
 import { host } from "@composable-os/hosts/active";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -23,6 +22,7 @@ import {
   recordAiUsage,
   resolveRoles,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 // The build role on one priced model with no fallback: $0.30 in and $1.20 out per million tokens.
@@ -55,7 +55,7 @@ async function use(
 }
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_ai_usage").run();
+  await rawSql.run("DELETE FROM core_ai_usage");
 });
 
 describe("the month's use", () => {

@@ -1,11 +1,12 @@
 // Stage 39 step 3 (ADR 0755): a pack role's "mine" reach holds inside a tool run the account
-// started, and in the runs of the tools that run calls. Real D1, the real workspace and the real
+// started, and in the runs of the tools that run calls. Real Postgres, the real workspace and the real
 // sandbox: a member's call carrying a crew account's limit (as the pipeline gives a tool the role
 // allows) reaches through the tool only the jobs the account has a place on, finds no other,
 // changes no field deciding the reach and runs no operation the limit cannot check.
-import { env } from "cloudflare:workers";
 import { type ActingUser, invokeByName, type MineLimit } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, context, createAdmin, install, source, unique } from "./helpers.ts";
 
 const id = unique("mine");
@@ -98,14 +99,17 @@ beforeAll(async () => {
     ),
   );
   const ship = async (ext: string, change: (manifest: Record<string, never>) => void) => {
-    const row = await env.DB.prepare("SELECT manifest FROM core_extensions WHERE id = ?")
-      .bind(ext)
-      .first<{ manifest: string }>();
-    const stored = JSON.parse(row?.manifest ?? "{}");
+    const row = await rawSql.first<{ manifest: string }>(
+      "SELECT manifest FROM core_extensions WHERE id = ?",
+      ext,
+    );
+    const stored = jsonColumn(row?.manifest ?? "{}");
     change(stored);
-    await env.DB.prepare("UPDATE core_extensions SET source = 'shipped', manifest = ? WHERE id = ?")
-      .bind(JSON.stringify(stored), ext)
-      .run();
+    await rawSql.run(
+      "UPDATE core_extensions SET source = 'shipped', manifest = ? WHERE id = ?",
+      JSON.stringify(stored),
+      ext,
+    );
   };
   await ship(relay, (m: { permissions?: { operations?: string[]; read?: string[] } }) => {
     m.permissions ??= {};
@@ -131,9 +135,11 @@ beforeAll(async () => {
       },
     };
   });
-  await env.DB.prepare("UPDATE core_user SET role = 'member', pack_role = ? WHERE id = ?")
-    .bind(`${id}.crew`, crew.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET role = 'member', pack_role = ? WHERE id = ?",
+    `${id}.crew`,
+    crew.id,
+  );
   const create = async (object: string, values: Record<string, unknown>) =>
     (await call<{ id: string }>(admin, "record.create", { object, values })).id;
   reached = await create(JOB, { name: unique("reached") });

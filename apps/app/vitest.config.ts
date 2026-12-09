@@ -1,13 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
-import { clientDbSetupFiles, withClientDb } from "@composable-os/db/testing/vitest";
+import { postgresSuite } from "@composable-os/db/testing/postgres-suite";
+import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
 import { build } from "esbuild";
 import { mergeConfig } from "vitest/config";
 import { configuratorSpecs } from "./src/components/integrations/configurator/vite-plugin.ts";
-
-const migrationsDir = fileURLToPath(new URL("../../packages/db/migrations", import.meta.url));
+import { knownFailures } from "./test/known-failures.ts";
 
 /**
  * ASSEMBLYAI_LIVE=1 only (test/voice-live.test.ts): the key from .dev.vars, which the pool's
@@ -56,7 +55,7 @@ async function companyWebScript(): Promise<string> {
   return result.outputFiles[0]?.text ?? "";
 }
 
-export default mergeConfig(
+const config = mergeConfig(
   defineWorkersTestConfig({
     include: ["src/**/*.test.ts", "test/**/*.test.{ts,tsx}"],
     workers: async () => ({
@@ -64,10 +63,9 @@ export default mergeConfig(
       // tests do not load (they exercise src/server/* directly).
       wrangler: { configPath: "./wrangler.jsonc" },
       main: "./test/worker.ts",
-      // COS_TEST_DB=client-db: env.DB is a client's database (stage 66, ADR 0612).
-      miniflare: await withClientDb({
+      // env.DB is the test file's own schema on Postgres (stage 67).
+      miniflare: withPostgres({
         bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(migrationsDir),
           BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123",
           // The scripted stand-ins answer every model role (the assistant's conversation object
           // reads its env from here; tests that need "no AI" pass their own env).
@@ -81,8 +79,6 @@ export default mergeConfig(
           COMPANY_WEB: "company-web",
           COMPANY_WEB_HOST: { name: "cos-app", entrypoint: "ClientApp" },
         },
-        // The fake Cloudflare account's D1 database in the self-updater tests.
-        d1Databases: { UPDATER_FAKE_D1: "updater-fake-d1" },
         workers: [
           {
             name: "cos-runner",
@@ -104,7 +100,7 @@ export default mergeConfig(
         ],
       }),
     }),
-    setupFiles: clientDbSetupFiles(["./test/apply-migrations.ts"]),
+    setupFiles: postgresSetupFiles([]),
   }),
   {
     // Gatekeeper resource pickers: the vendored configurator specs, rendered with our runtime.
@@ -134,3 +130,8 @@ export default mergeConfig(
     },
   },
 );
+
+export default postgresSuite(config, {
+  root: fileURLToPath(new URL(".", import.meta.url)),
+  knownFailures,
+});

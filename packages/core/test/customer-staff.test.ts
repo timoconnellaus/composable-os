@@ -1,9 +1,11 @@
 // Stage 22 step 5 (ADR 0402): the staff operations on customer accounts. Admins only (users:manage)
 // and humans only; disabling ends every session in the same batch as the status change.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, loadCustomer, newId } from "../src/index.ts";
-import { call } from "./customer-fixtures.ts";
+import { call, failingTrigger } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -20,30 +22,39 @@ async function account(sessions = 2): Promise<{ id: string; personId: string; em
   const person = await invoke("person.create", { emails: [{ email }] }, context(admin));
   const id = newId("customer");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at, last_sign_in_at)
-     VALUES (?, ?, ?, 1, ?, ?, ?)`,
-  )
-    .bind(id, person.id, email, now, now, now)
-    .run();
+     VALUES (?, ?, ?, true, ?, ?, ?)`,
+    id,
+    person.id,
+    email,
+    now,
+    now,
+    now,
+  );
   const expires = new Date(Date.now() + 86_400_000).toISOString();
   for (let n = 0; n < sessions; n += 1) {
     const sid = `ses_${unique("s")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(sid, id, `token-${sid}`, expires, now, now)
-      .run();
+      sid,
+      id,
+      `token-${sid}`,
+      expires,
+      now,
+      now,
+    );
   }
   return { id, personId: person.id, email };
 }
 
 const sessionCount = async (customerId: string) =>
   (
-    await env.DB.prepare("SELECT count(*) AS n FROM core_customer_session WHERE customer_id = ?")
-      .bind(customerId)
-      .first<{ n: number }>()
+    await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_customer_session WHERE customer_id = ?",
+      customerId,
+    )
   )?.n ?? 0;
 
 const STAFF_OPS: [string, (id: string) => unknown][] = [
@@ -110,15 +121,15 @@ describe("customer.invite", () => {
     const email = `${unique("invite")}@Example.com`;
     const done = await invoke("customer.invite", { email: ` ${email} ` }, context(admin));
     expect(done).toEqual({ email: email.toLowerCase() });
-    const row = await env.DB.prepare("SELECT * FROM core_customer_invite WHERE email = ?")
-      .bind(email.toLowerCase())
-      .first<{ invited_by: string }>();
+    const row = await rawSql.first<{ invited_by: string }>(
+      "SELECT * FROM core_customer_invite WHERE email = ?",
+      email.toLowerCase(),
+    );
     expect(row?.invited_by).toBe(admin.id);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ outcome: string }>(
       "SELECT outcome FROM core_audit WHERE operation = 'customer.invite' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ outcome: string }>();
+      admin.id,
+    );
     expect(audit?.outcome).toBe("ok");
   });
 
@@ -136,13 +147,12 @@ describe("customer.disable, enable and revokeSessions", () => {
     expect(await sessionCount(id)).toBe(0);
     expect((await loadCustomer(db.query, id))?.status).toBe("disabled");
 
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ diff: string }>(
       `SELECT c.diff FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id
        WHERE a.operation = 'customer.disable' AND c.record_id = ?`,
-    )
-      .bind(id)
-      .all<{ diff: string }>();
-    expect(results.map((r) => JSON.parse(r.diff))).toEqual([
+      id,
+    );
+    expect(results.map((r) => jsonColumn(r.diff))).toEqual([
       { status: { before: "active", after: "disabled" } },
     ]);
 
@@ -155,17 +165,19 @@ describe("customer.disable, enable and revokeSessions", () => {
 
   it("disable changes nothing when the batch fails: the status and the sessions go together", async () => {
     const { id } = await account(2);
-    // A batch that fails part-way leaves both as they were (D1 batches are one transaction).
+    // A batch that fails part-way leaves both as they were (a batch is one transaction).
     // Make the status update fail by a trigger, then check the sessions survived.
-    await env.DB.prepare(
-      `CREATE TRIGGER test_block_disable BEFORE UPDATE OF status ON core_customer
-       WHEN NEW.id = '${id}' BEGIN SELECT RAISE(ABORT, 'blocked'); END`,
-    ).run();
+    const drop = await failingTrigger(
+      "test_block_disable",
+      "core_customer",
+      "UPDATE OF status",
+      `NEW.id = '${id}'`,
+    );
     try {
       const outcome = await call("customer.disable", { id }, context(admin));
       expect(outcome.ok).toBe(false);
     } finally {
-      await env.DB.prepare("DROP TRIGGER test_block_disable").run();
+      await drop();
     }
     expect(await sessionCount(id)).toBe(2);
     expect((await loadCustomer(db.query, id))?.status).toBe("active");

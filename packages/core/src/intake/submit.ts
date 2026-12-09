@@ -1,23 +1,3 @@
-// The public-write door (stage 29 step 2, ADRs 0720 to 0722 and 0725): `intake.submit`'s work.
-// The one reviewed way the public may create a record. In order (the spec's abuse checks):
-//
-//   1. The edge rule (per client address, at the zone) has already counted the call.
-//   2. The form is published, open, within its dates and open to this caller; else not found.
-//   3. A public caller's Turnstile token is verified with the env-only secret; a host with no
-//      secret takes no public answers, and admins are told (once a day).
-//   4. The honeypot is empty and, for the public, the form was shown at least 3 seconds ago (the
-//      host's own shown-time token from `intake.open`). Failing either answers as a real
-//      submission does and stores nothing.
-//   5. At most 200 submissions an hour per deployment, and the form's own cap per 24 hours;
-//      over either, admins are told once and the caller gets "try later".
-//   6. The answers check against the version answered (types, required, lengths, at most 3 links
-//      in a text): refused naming the question's key, never the value.
-//   7. A sixth submission to one form in 24 hours from one mailbox (`mailboxKey`) is kept as spam,
-//      and answered as a real submission is.
-//
-// Then, in the call's one batch, as the host's change: the submitter's Person (made, or its empty
-// fields filled), the submission, any destination record, and the notice to staff. No client
-// address, user agent or device fingerprint is read or stored: the door is never given one.
 import {
   type Answers,
   checkAnswers,
@@ -257,6 +237,12 @@ async function assertUnderCaps(ctx: HandlerContext, form: OpenForm) {
   }
 }
 
+/** The answers of a submission's answers column, one row `j` each, its object in `j.value`. */
+const answerRows = (answersColumn: string) => {
+  const column = sql.ref(`t.${answersColumn}`);
+  return sql`jsonb_array_elements(CAST(${column} AS jsonb) -> 'answers') AS j(value)`;
+};
+
 /** Whether `email`'s mailbox sent this form `MAILBOX_DAILY_LIMIT` submissions in 24 hours. */
 async function mailboxOverLimit(ctx: HandlerContext, form: OpenForm, email: string) {
   const { submission } = form;
@@ -266,10 +252,10 @@ async function mailboxOverLimit(ctx: HandlerContext, form: OpenForm, email: stri
   if (!table || !formColumn || !answersColumn) return false;
   const since = new Date(Date.parse(ctx.now) - DAY_MS).toISOString();
   const rows = await sql<{ email: string | null }>`
-    SELECT json_extract(j.value, '$.value') AS email
-    FROM ${sql.table(table)} AS t, json_each(t.${sql.ref(answersColumn)}, '$.answers') AS j
+    SELECT j.value ->> 'value' AS email
+    FROM ${sql.table(table)} AS t, ${answerRows(answersColumn)}
     WHERE t.deleted_at IS NULL AND t.${sql.ref(formColumn)} = ${form.id} AND t.created_at > ${since}
-      AND json_extract(j.value, '$.kind') = 'email'
+      AND j.value ->> 'kind' = 'email'
     LIMIT 5000
   `.execute(ctx.db);
   const mine = mailboxKey(email.toLowerCase());

@@ -38,6 +38,7 @@ export const deviceSessionList = defineOperation({
       .select(["id", "device_name", "created_at", "last_used_at"])
       .where("user_id", "=", ctx.user.id)
       .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
       .execute();
     return {
       items: rows.map((row) => ({

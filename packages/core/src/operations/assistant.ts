@@ -1,6 +1,6 @@
 // thread.* operations (ADR 0340): each person's one assistant thread. The thread itself
 // (messages, turns, search, unread) lives in their AssistantAgent Durable Object, reached through
-// `ctx.assistantThreads`; D1 keeps one bookkeeping row per user (`core_assistant_thread`) and the
+// `ctx.assistantThreads`; the database keeps one bookkeeping row per user (`core_assistant_thread`) and the
 // records each thread referenced, for erase. Every operation is scoped to ctx.user. Only
 // `thread.search` is open to the assistant itself (to find older messages); the rest are the
 // person's, through the UI or their thread object acting for them.
@@ -8,7 +8,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { cacheEstimateSchema, cacheReviewSchema, writeCacheReview } from "../ai/cache-review.ts";
 import { type AssistantContext, assistantContextSchema } from "../assistant/context.ts";
-import { queueDeleteMemoryFromMessages } from "../assistant/memory.ts";
+import { queueDeleteMemoryFromMessages, textRows } from "../assistant/memory.ts";
 import { conversationRefPattern, MAX_REFS_PER_TURN } from "../assistant/scrub.ts";
 import { ConfigError, NotFoundError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -176,11 +176,11 @@ export const threadFinishTurn = defineOperation({
       ctx.write(
         ctx.db
           .insertInto("core_assistant_thread_refs")
-          .orIgnore()
+          .onConflict((oc) => oc.doNothing())
           .columns(["thread_id", "ref"])
           .expression(
             ctx.db
-              .selectFrom(sql<{ value: string }>`json_each(${JSON.stringify(input.refs)})`.as("j"))
+              .selectFrom(textRows(input.refs).as("j"))
               .select([sql<string>`${input.id}`.as("thread_id"), "j.value as ref"]),
           ),
       );

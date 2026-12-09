@@ -45,6 +45,7 @@ import {
   type SecretPlace,
   sealClientSecret,
 } from "./registry-sealing.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
@@ -204,7 +205,7 @@ export async function openClientSecret(
 
 // --- The registry's rows -----------------------------------------------------------------------
 
-/** Bytes as D1 or ClientDb return a BLOB (an ArrayBuffer, a view or an array of 0-255). */
+/** Bytes as a driver returns a BLOB (an ArrayBuffer, a view or an array of 0-255). */
 function bytesOf(value: unknown): Uint8Array<ArrayBuffer> | null {
   if (value instanceof ArrayBuffer) return new Uint8Array(value.slice(0));
   if (ArrayBuffer.isView(value)) {
@@ -216,7 +217,7 @@ function bytesOf(value: unknown): Uint8Array<ArrayBuffer> | null {
   return null;
 }
 
-interface SecretRow {
+export interface SecretRow {
   name: string;
   kind: string;
   enc: unknown;
@@ -241,16 +242,34 @@ export interface OpenedSecrets {
  * auth secret cannot be pinned on an existing client by writing a row.
  */
 export async function readClientSecrets(
-  registry: D1Database,
+  registry: RegistryStatements,
   keyring: OpeningKeyring | null,
   environment: ClientEnvironmentName,
   client: ClientId,
   importedClient = false,
 ): Promise<OpenedSecrets> {
   const { results } = await registry
-    .prepare("SELECT name, kind, enc, ciphertext, key_id FROM registry_secrets WHERE client = ?")
+    .prepare(SECRET_ROWS_SQL)
     .bind(validateClientId(client))
     .all<SecretRow>();
+  return openClientSecrets(results, keyring, environment, client, importedClient);
+}
+
+/** A client's sealed rows: the statement (`$1` on the Postgres registry's own reader). */
+export const SECRET_ROWS_SQL =
+  "SELECT name, kind, enc, ciphertext, key_id FROM registry_secrets WHERE client = ?";
+
+/**
+ * Opens a client's sealed rows, read through the registry's statements (`readClientSecrets`) or from the Postgres registry
+ * (postgres-fleet.ts), as `readClientSecrets` says.
+ */
+export async function openClientSecrets(
+  results: readonly SecretRow[],
+  keyring: OpeningKeyring | null,
+  environment: ClientEnvironmentName,
+  client: ClientId,
+  importedClient = false,
+): Promise<OpenedSecrets> {
   const out: OpenedSecrets = { given: {}, imported: {}, problems: [] };
   for (const row of results) {
     const left = (why: string) =>
@@ -300,7 +319,7 @@ export async function readClientSecrets(
  * calls it. A row that does not open is named in `problems`.
  */
 export async function exportClientSecrets(
-  env: HostKeys & { REGISTRY: D1Database },
+  env: HostKeys & { REGISTRY: RegistryStatements },
   client: Pick<ClientRecord, "id" | "environment" | "secretGeneration" | "imported">,
 ): Promise<{ derived: Record<string, string>; given: Record<string, string>; problems: string[] }> {
   const opened = await readClientSecrets(
@@ -337,7 +356,7 @@ export async function exportClientSecrets(
  * are; a row that does not open is left and named.
  */
 export async function resealClientSecrets(
-  registry: D1Database,
+  registry: RegistryStatements,
   keyring: OpeningKeyring,
   environment: ClientEnvironmentName,
   client: ClientId,

@@ -2,13 +2,12 @@
 // actions the post-queue hook missed (it ran out of time, or cos-runner queued them). Framework-
 // free so it is tested in workerd. With the adjudicator off it is one settings read.
 import { coreRegistry, parseFloor, runAdjudicatorSweep } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { judgeOf, modelsFor } from "./ai.ts";
 import { automationWiring, extensionHostFor, type OperationsEnv } from "./operations.ts";
 
 export async function runAdjudicatorCron(env: OperationsEnv, clock?: () => Date) {
   try {
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const models = modelsFor(env, db);
     const extensionHost = extensionHostFor(env);
     const { events } = automationWiring(env);

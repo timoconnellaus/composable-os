@@ -4,7 +4,6 @@
 // each refused with the specified details; allowed moves write history in the same batch; the
 // approval queue's dry run reports a refusal without writing. (The sandboxed extension's attempt
 // is in apps/runner/test/states.test.ts.)
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -19,6 +18,7 @@ import {
   PendingApprovalError,
   updateRecordAsHost,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, setPreset, timeline, unique } from "./helpers.ts";
 
@@ -152,11 +152,11 @@ function update(id: string, values: Record<string, unknown>, ctx = human()) {
 }
 
 async function history(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT form, position_id AS stage_id, group_id, position_type AS stage_type, entered_at, left_at, entered_by, entered_as FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, left_at IS NULL",
-  )
-    .bind(ORDER, id)
-    .all<Record<string, unknown>>();
+    ORDER,
+    id,
+  );
   return results;
 }
 
@@ -355,20 +355,18 @@ describe("states on the transition engine", () => {
         entered_as: "staff",
       },
     ]);
-    const { results } = await env.DB.prepare(
-      "SELECT state, is_final, is_current, entered_as FROM rec_state_history WHERE record_id = ?",
-    )
-      .bind(order.id)
-      .all();
+    const results = await rawSql.all(
+      "SELECT state, CAST(is_final AS integer) AS is_final, CAST(is_current AS integer) AS is_current, entered_as FROM rec_state_history WHERE record_id = ?",
+      order.id,
+    );
     expect(results).toEqual([
       { state: "pending", is_final: 0, is_current: 1, entered_as: "staff" },
     ]);
     // Not in the stage view.
-    const stage = await env.DB.prepare(
+    const stage = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_stage_history WHERE record_id = ?",
-    )
-      .bind(order.id)
-      .first<{ n: number }>();
+      order.id,
+    );
     expect(stage?.n).toBe(0);
   });
 
@@ -398,11 +396,10 @@ describe("states on the transition engine", () => {
       ],
     });
     // The move, its history and its post are one audited batch.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ outcome: string; at: string }>(
       "SELECT a.outcome, a.at FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id WHERE c.record_id = ? ORDER BY a.at DESC LIMIT 1",
-    )
-      .bind(order.id)
-      .first<{ outcome: string; at: string }>();
+      order.id,
+    );
     expect(audit).toEqual({ outcome: "ok", at });
   });
 
@@ -566,11 +563,14 @@ describe("a host move", () => {
     const order = await create();
     const principal = { ...member, id: `extension:${ext}` };
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, 0, ?, ?, 'extension', 'member')",
-    )
-      .bind(principal.id, ext, `${ext}@extensions.crm.invalid`, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, false, ?, ?, 'extension', 'member') ON CONFLICT DO NOTHING",
+      principal.id,
+      ext,
+      `${ext}@extensions.crm.invalid`,
+      now,
+      now,
+    );
     const asExtension = context(principal, {
       actor: "extension",
       origin: { surface: "extension", extensionId: ext },
@@ -591,11 +591,10 @@ describe("a host move", () => {
   it("is refused to an import", async () => {
     const name = unique("Imported");
     const csv = `Name,State\n${name} A,pending\n${name} B,Paid\n`;
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_transition_history WHERE object_type = ?",
-    )
-      .bind(ORDER)
-      .first<{ n: number }>();
+      ORDER,
+    );
     expect(
       await refusal(invokeByName("import.records.commit", { object: ORDER, csv }, context(admin))),
     ).toEqual({
@@ -604,11 +603,10 @@ describe("a host move", () => {
       details: { row: 2, ...HOST_ONLY, object: ORDER },
     });
     // One transaction: the good row was not written either.
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_transition_history WHERE object_type = ?",
-    )
-      .bind(ORDER)
-      .first<{ n: number }>();
+      ORDER,
+    );
     expect(after?.n).toBe(before?.n);
 
     const out = (await invokeByName(
@@ -667,11 +665,10 @@ describe("a host move", () => {
 
 describe("the approval queue's dry run", () => {
   async function counts(id: string) {
-    const pending = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND input LIKE ?",
-    )
-      .bind(`%${id}%`)
-      .first<{ n: number }>();
+    const pending = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
     return { pending: pending?.n, history: (await history(id)).length, state: await stored(id) };
   }
 
@@ -762,11 +759,11 @@ describe("stages and states on the one engine", () => {
       human(),
     );
     await update(order.id, { state: "review" });
-    const { results } = await env.DB.prepare(
-      "SELECT object_type, form, position_id AS stage_id, position_type AS stage_type, left_at IS NULL AS current, entered_as FROM core_transition_history WHERE record_id IN (?, ?) ORDER BY object_type, entered_at, left_at IS NULL",
-    )
-      .bind(job.id, order.id)
-      .all();
+    const results = await rawSql.all(
+      "SELECT object_type, form, position_id AS stage_id, position_type AS stage_type, CAST(left_at IS NULL AS integer) AS current, entered_as FROM core_transition_history WHERE record_id IN (?, ?) ORDER BY object_type, entered_at, left_at IS NULL",
+      job.id,
+      order.id,
+    );
     expect(results).toEqual([
       {
         object_type: `${ext}.job`,
@@ -803,10 +800,12 @@ describe("stages and states on the one engine", () => {
     ]);
     const inView = async (view: string) =>
       (
-        await env.DB.prepare(`SELECT DISTINCT object_type FROM ${view} WHERE record_id IN (?, ?)`)
-          .bind(job.id, order.id)
-          .all<{ object_type: string }>()
-      ).results.map((row) => row.object_type);
+        await rawSql.all<{ object_type: string }>(
+          `SELECT DISTINCT object_type FROM ${view} WHERE record_id IN (?, ?)`,
+          job.id,
+          order.id,
+        )
+      ).map((row) => row.object_type);
     expect(await inView("rec_stage_history")).toEqual([`${ext}.job`]);
     expect(await inView("rec_state_history")).toEqual([ORDER]);
     expect((await timeline(`${ext}.job`, job.id)).map((p) => p.subject)).toEqual(["Moved to Done"]);
@@ -934,11 +933,10 @@ describe("a state field's column", () => {
       human(),
     );
     expect(await get()).toBe("done");
-    const { results } = await env.DB.prepare(
-      "SELECT state, is_final, is_current FROM rec_state_history WHERE record_id = ?",
-    )
-      .bind(old.id)
-      .all();
+    const results = await rawSql.all(
+      "SELECT state, CAST(is_final AS integer) AS is_final, CAST(is_current AS integer) AS is_current FROM rec_state_history WHERE record_id = ?",
+      old.id,
+    );
     expect(results).toEqual([{ state: "done", is_final: 1, is_current: 1 }]);
   });
 });

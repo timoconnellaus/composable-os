@@ -8,12 +8,13 @@
 // kind, and a class of a coach profile. Every operation is called as a shipped pack's tool run
 // would call it (the extension's account as `ctx.user`, the person as the verified caller). Every
 // clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, invokeByName } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal } from "./helpers.ts";
+import { upsertItself, upsertSql } from "./replace-shapes.ts";
 
 /**
  * A database whose first batch waits until released: a call made through it reads, plans its
@@ -29,20 +30,15 @@ function heldDb() {
   const waiting = new Promise<void>((r) => {
     reached = r;
   });
-  const held = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          reached();
-          await gate;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
+  const held: CrmDb = {
+    ...db,
+    async batch(statements) {
+      reached();
+      await gate;
+      return db.batch(statements);
     },
-  });
-  return { db: createCrmDb(held), release, waiting };
+  };
+  return { db: held, release, waiting };
 }
 
 const ext = extId("stlv");
@@ -226,34 +222,33 @@ async function duty(name: string, staff: string | null, from: string, to: string
 }
 async function claim(object: string, id: string) {
   return (
-    (await env.DB.prepare(
+    (await rawSql.first<{ account_id: string }>(
       "SELECT account_id FROM core_staff_time WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(object, id)
-      .first<{ account_id: string }>()) ?? null
+      object,
+      id,
+    )) ?? null
   );
 }
 async function openOffer(object: string, id: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ id: string; from_account: string | null; made_by: string }>(
     "SELECT id, from_account, made_by FROM core_staff_offer WHERE object_type = ? AND record_id = ? AND state = 'open'",
-  )
-    .bind(object, id)
-    .first<{ id: string; from_account: string | null; made_by: string }>();
+    object,
+    id,
+  );
 }
 async function noticesOf(user: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string | null; human_only: number }>(
     "SELECT title, body, human_only FROM core_notifications WHERE user_id = ? ORDER BY created_at, id",
-  )
-    .bind(user)
-    .all<{ title: string; body: string | null; human_only: number }>();
+    user,
+  );
   return results;
 }
 async function balance(account: string, type: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT coalesce(sum(amount), 0) AS n FROM core_leave_balance_entry WHERE account_id = ? AND type_id = ?",
-  )
-    .bind(account, type)
-    .first<{ n: number }>();
+    account,
+    type,
+  );
   return row?.n ?? 0;
 }
 
@@ -281,25 +276,29 @@ type Approved = {
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), NOW)
-    .run();
+    JSON.stringify(ZONE),
+    NOW,
+  );
   await reconcile(fixture, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, NOW, NOW)
-    .run();
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    NOW,
+    NOW,
+  );
   const named = async (name: string, grants: string[] = []) => {
     const user = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?")
-      .bind(name, grants.length ? JSON.stringify(grants) : null, user.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?",
+      name,
+      grants.length ? JSON.stringify(grants) : null,
+      user.id,
+    );
     return { ...user, name };
   };
   manager = await named("Manager Mo", [`${ext}:manage`]);
@@ -437,18 +436,22 @@ describe("balances (criterion 11)", () => {
   });
 
   it("nothing in the ledger is changed, removed or replaced, by any statement", async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_leave_balance_entry WHERE account_id = ? LIMIT 1",
-    )
-      .bind(di.id)
-      .first<{ id: string }>();
+      di.id,
+    );
     for (const statement of [
       "UPDATE core_leave_balance_entry SET amount = 1 WHERE id = ?",
       "DELETE FROM core_leave_balance_entry WHERE id = ?",
-      "INSERT OR REPLACE INTO core_leave_balance_entry (id, account_id, type_id, amount, why, made_by, made_at) SELECT id, account_id, type_id, 1, 'adjust', made_by, made_at FROM core_leave_balance_entry WHERE id = ?",
-      "UPDATE OR REPLACE core_leave_balance_entry SET note = 'x' WHERE id = ?",
+      upsertSql(
+        "core_leave_balance_entry",
+        ["id", "account_id", "type_id", "amount", "why", "made_by", "made_at"],
+        ["id"],
+        "SELECT id, account_id, type_id, 1, 'adjust', made_by, made_at FROM core_leave_balance_entry WHERE id = ?",
+      ),
+      "UPDATE core_leave_balance_entry SET note = 'x' WHERE id = ?",
     ]) {
-      await expect(env.DB.prepare(statement).bind(row?.id).run(), statement).rejects.toThrow(
+      await expect(rawSql.run(statement, row?.id), statement).rejects.toThrow(
         /core_leave_balance_fixed/,
       );
     }
@@ -503,12 +506,13 @@ describe("asking (criterion 10)", () => {
     expect(e.details?.rule).toBe("leave_below_zero");
     expect(e.message).not.toMatch(/\d{3}/);
     // A locked pay period over May.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES ('ppe_may', '2026-05-18', '2026-05-31', ?, 0, 1, 1, 'locking', ?, ?)",
-    )
-      .bind(ZONE, admin.id, NOW)
-      .run();
-    await env.DB.prepare("UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_may'").run();
+      ZONE,
+      admin.id,
+      NOW,
+    );
+    await rawSql.run("UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_may'");
     const locked = await refusal(
       call(
         "staffing.leave.request",
@@ -565,19 +569,20 @@ describe("approving (criterion 10)", () => {
     );
     expect(toManager.length).toBe(1);
     expect(JSON.stringify(toManager)).not.toContain("wedding");
-    expect(toManager[0]?.human_only).toBe(1);
+    expect(flag(toManager[0]?.human_only)).toBe(true);
     // Eve (anyone else on the team) cannot approve it, or read it.
     expect(
       (await refusal(call("staffing.leave.approve", { id: request }, eve))).details?.rule,
     ).toBe("rostering");
     for (const { rows } of [
       {
-        rows: await env.DB.prepare("SELECT record_id FROM core_staff_time WHERE account_id = ?")
-          .bind(di.id)
-          .all<{ record_id: string }>(),
+        rows: await rawSql.all<{ record_id: string }>(
+          "SELECT record_id FROM core_staff_time WHERE account_id = ?",
+          di.id,
+        ),
       },
     ]) {
-      for (const r of rows.results) shifts.push(r.record_id);
+      for (const r of rows) shifts.push(r.record_id);
     }
     expect(shifts.length).toBe(3);
     const done = await call<Approved>(
@@ -594,11 +599,10 @@ describe("approving (criterion 10)", () => {
       expect(await claim(DUTY, id)).toBeNull();
       expect(await openOffer(DUTY, id)).toMatchObject({ from_account: null });
     }
-    const away = await env.DB.prepare(
+    const away = await rawSql.first(
       "SELECT kind, note, starts_at, ends_at FROM core_staff_away WHERE leave_request = ?",
-    )
-      .bind(request)
-      .first();
+      request,
+    );
     expect(away).toEqual({
       kind: "leave",
       note: null,
@@ -649,17 +653,15 @@ describe("approving (criterion 10)", () => {
     expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
     const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
     expect((failed.reason as { details?: { rule?: string } }).details?.rule).toBe("leave_closed");
-    const entries = await env.DB.prepare(
+    const entries = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_leave_balance_entry WHERE request_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(entries?.n).toBe(0); // nothing rostered that day: an amount of 0 writes no entry
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_away WHERE leave_request = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(rows?.n).toBe(1);
   });
 
@@ -747,11 +749,10 @@ describe("approving (criterion 10)", () => {
     expect(e.details?.rule).toBe("rostering");
     await call("staffing.leave.cancelApproved", { id: request, why: "Changed plans" }, manager);
     expect(await balance(di.id, annual)).toBe(before + 560);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_away WHERE leave_request = ?",
-    )
-      .bind(request)
-      .first<{ n: number }>();
+      request,
+    );
     expect(rows?.n).toBe(0);
     for (const id of shifts) expect(await claim(DUTY, id)).toBeNull();
     expect((await noticesOf(admin.id)).some((n) => n.title.includes("leave was cancelled"))).toBe(
@@ -819,21 +820,19 @@ describe("approving (criterion 10)", () => {
 
   it("what was asked never changes, and an approved request is never deleted", async () => {
     await expect(
-      env.DB.prepare("UPDATE core_leave_request SET state = 'requested' WHERE id = ?")
-        .bind(request)
-        .run(),
+      rawSql.run("UPDATE core_leave_request SET state = 'requested' WHERE id = ?", request),
     ).rejects.toThrow(/core_leave_request_closed/);
-    const approved = await env.DB.prepare(
+    const approved = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_leave_request WHERE state = 'approved' LIMIT 1",
-    ).first<{ id: string }>();
+    );
     for (const statement of [
       "UPDATE core_leave_request SET end_date = '2026-12-31' WHERE id = ?",
       "DELETE FROM core_leave_request WHERE id = ?",
-      "INSERT OR REPLACE INTO core_leave_request SELECT * FROM core_leave_request WHERE id = ?",
+      await upsertItself("core_leave_request", ["id"], "id = ?"),
       "UPDATE core_leave_day SET approved = 1 WHERE request_id = ?",
       "DELETE FROM core_leave_day WHERE request_id = ?",
     ]) {
-      await expect(env.DB.prepare(statement).bind(approved?.id).run(), statement).rejects.toThrow(
+      await expect(rawSql.run(statement, approved?.id), statement).rejects.toThrow(
         /core_leave_request_(fixed|closed)/,
       );
     }
@@ -848,11 +847,10 @@ describe("who sees what (criterion 12)", () => {
     expect((await refusal(call("staffing.leave.pending", {}, fay))).details?.rule).toBe(
       "rostering",
     );
-    const theirs = await env.DB.prepare(
+    const theirs = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_leave_request WHERE account_id = ? AND state = 'requested' LIMIT 1",
-    )
-      .bind(di.id)
-      .first<{ id: string }>();
+      di.id,
+    );
     const asked =
       theirs?.id ??
       (await call<Asked>("staffing.leave.request", { type: unpaid, startDate: "2026-10-05" }, di))
@@ -913,9 +911,11 @@ describe("who sees what (criterion 12)", () => {
   });
 
   it("no note, reason, amount or balance is in the audit log", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT operation, input, result FROM core_audit WHERE operation LIKE 'staffing.leave.%'",
-    ).all<{ operation: string; input: string | null; result: string | null }>();
+    const results = await rawSql.all<{
+      operation: string;
+      input: string | null;
+      result: string | null;
+    }>("SELECT operation, input, result FROM core_audit WHERE operation LIKE 'staffing.leave.%'");
     expect(results.length).toBeGreaterThan(10);
     const text = JSON.stringify(results);
     for (const secret of [
@@ -935,9 +935,9 @@ describe("who sees what (criterion 12)", () => {
   });
 
   it("no leave table is in a rec_* view", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%'",
-    ).all<{ name: string; sql: string }>();
+    const results = await rawSql.all<{ name: string; sql: string }>(
+      "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema() AND viewname LIKE 'rec_%'",
+    );
     for (const v of results) expect(v.sql, v.name).not.toMatch(/core_leave|core_staff_away/);
   });
 });
@@ -958,19 +958,19 @@ describe("races the database decides (the review of PR #374)", () => {
     held.release();
     const e = await refusal(cancel);
     expect(e.details?.rule).toBe("leave_closed");
-    const row = await env.DB.prepare("SELECT state FROM core_leave_request WHERE id = ?")
-      .bind(id)
-      .first<{ state: string }>();
+    const row = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_leave_request WHERE id = ?",
+      id,
+    );
     expect(row?.state).toBe("approved");
     // Still undoable, whole: the away row goes and the balance comes back.
     const before = await balance(di.id, annual);
     await call("staffing.leave.cancelApproved", { id, why: "Not needed" }, manager);
     expect(await balance(di.id, annual)).toBe(before + 120);
-    const away = await env.DB.prepare(
+    const away = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_away WHERE leave_request = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(away?.n).toBe(0);
   });
 
@@ -983,20 +983,20 @@ describe("races the database decides (the review of PR #374)", () => {
     const id = asked.request?.id as string;
     await call("staffing.leave.approve", { id }, manager);
     await expect(
-      env.DB.prepare(
-        "UPDATE core_leave_request SET state = 'cancelled', updated_at = 'x' WHERE id = ?",
-      )
-        .bind(id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_leave_request SET state = 'cancelled', updated_at = ? WHERE id = ?",
+        NOW,
+        id,
+      ),
     ).rejects.toThrow(/core_leave_request_held/);
-    await env.DB.prepare("DELETE FROM core_staff_away WHERE leave_request = ?").bind(id).run();
+    await rawSql.run("DELETE FROM core_staff_away WHERE leave_request = ?", id);
     // The away row gone, the ledger still not reversed: refused too.
     await expect(
-      env.DB.prepare(
-        "UPDATE core_leave_request SET state = 'cancelled', updated_at = 'x' WHERE id = ?",
-      )
-        .bind(id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_leave_request SET state = 'cancelled', updated_at = ? WHERE id = ?",
+        NOW,
+        id,
+      ),
     ).rejects.toThrow(/core_leave_request_held/);
   });
 
@@ -1024,9 +1024,10 @@ describe("races the database decides (the review of PR #374)", () => {
     const e = await refusal(approving);
     expect(e.details?.rule).toBe("roster_changed");
     expect(await claim(DUTY, shift)).toEqual({ account_id: eve.id });
-    const row = await env.DB.prepare("SELECT state FROM core_leave_request WHERE id = ?")
-      .bind(id)
-      .first<{ state: string }>();
+    const row = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_leave_request WHERE id = ?",
+      id,
+    );
     expect(row?.state).toBe("requested");
     // Approved again, with what is there now: Eve keeps the shift.
     const done = await call<Approved>("staffing.leave.approve", { id }, manager);
@@ -1065,22 +1066,28 @@ describe("leaving", () => {
     );
     await call("staffing.leave.approve", { id: approved.request?.id }, manager);
     // An entry they left open (stage 58 step 1's table).
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_time_entry (id, account_id, starts, zone, local_date, how, state, made_by, created_at, updated_at) VALUES ('tme_leaver', ?, ?, ?, '2026-06-01', 'clocked', 'open', ?, ?, ?)",
-    )
-      .bind(leaver.id, Date.parse(NOW) / 1000 - 3600, ZONE, leaver.id, NOW, NOW)
-      .run();
+      leaver.id,
+      Date.parse(NOW) / 1000 - 3600,
+      ZONE,
+      leaver.id,
+      NOW,
+      NOW,
+    );
     await invoke("user.deactivate", { id: leaver.id }, as(admin));
-    const entry = await env.DB.prepare(
+    const entry = await rawSql.first(
       "SELECT ends, finish_missing FROM core_time_entry WHERE id = 'tme_leaver'",
-    ).first();
-    expect(entry).toEqual({ ends: null, finish_missing: 1 });
-    const states = await env.DB.prepare(
+    );
+    expect({ ...entry, finish_missing: flag(entry?.finish_missing) }).toEqual({
+      ends: null,
+      finish_missing: true,
+    });
+    const states = await rawSql.all<{ id: string; state: string; why: string | null }>(
       "SELECT id, state, why FROM core_leave_request WHERE account_id = ? ORDER BY start_date",
-    )
-      .bind(leaver.id)
-      .all<{ id: string; state: string; why: string | null }>();
-    expect(states.results).toEqual([
+      leaver.id,
+    );
+    expect(states).toEqual([
       { id: waiting.request?.id, state: "cancelled", why: "deactivated" },
       { id: approved.request?.id, state: "approved", why: null },
     ]);

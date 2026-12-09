@@ -5,6 +5,7 @@
 // Stage 6b registers a source for `integration` messages (trigger types `webhook`, `syncEvent`)
 // with `registerTriggerSource`; nothing else in the consumer changes.
 import type { ValueMatch } from "@composable-os/sdk";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { getObject } from "../fields/index.ts";
 import type {
   ApprovalDecidedMessage,
@@ -15,7 +16,7 @@ import type {
   TriggerSource,
 } from "./types.ts";
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 /** Does `value` satisfy a fieldChanged `from` / `to`? Stage types compare the stage's type. */
 export function valueMatches(

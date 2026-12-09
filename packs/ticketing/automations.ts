@@ -198,19 +198,26 @@ export const eventEnded = defineAutomation({
 
 /**
  * Part-paid orders with a ticket on them whose balance falls due in exactly 7 or 1 days, counted
- * in UTC days from the run's period. Read over the host's order views.
+ * in UTC days from the run's period. Read over the host's order views. Each day is the instants
+ * `[?1, ?2)` and `[?3, ?4)` (ISO 8601 UTC), a form both databases compare as instants (an
+ * instant is text on SQLite and `timestamptz` on Postgres).
  */
 export const BALANCE_SQL = `
 SELECT o.id AS id, o.email AS email, o.balance AS balance, o.currency AS currency,
   o.balance_due_at AS due
 FROM rec_order o
 WHERE o.state = 'part_paid' AND o.balance > 0 AND o.email IS NOT NULL
-  AND substr(o.balance_due_at, 1, 10) IN (?1, ?2)
+  AND ((o.balance_due_at >= ?1 AND o.balance_due_at < ?2)
+    OR (o.balance_due_at >= ?3 AND o.balance_due_at < ?4))
   AND EXISTS (SELECT 1 FROM rec_order_line l WHERE l.order_id = o.id AND l.object_type = '${TICKET_TYPE}')
 ORDER BY o.balance_due_at, o.id
 LIMIT ${BALANCE_BATCH}`;
 
-const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+/** The UTC day `ms` falls in, as its first instant and the next day's (ISO 8601). */
+const dayInstants = (ms: number): [string, string] => {
+  const start = Date.parse(`${new Date(ms).toISOString().slice(0, 10)}T00:00:00.000Z`);
+  return [new Date(start).toISOString(), new Date(start + DAY_MS).toISOString()];
+};
 
 /** The day a schedule run is for (`2026-11-05` or `2026-11-05T09:00`) as epoch ms. */
 function periodMs(period: string | undefined): number {
@@ -238,7 +245,7 @@ export const balanceReminders = defineAutomation({
       const today = periodMs(event.period);
       const { rows } = await ctx.ops.call<{ rows: { id: string }[] }>("query.sql", {
         sql: BALANCE_SQL,
-        params: [isoDay(today + 7 * DAY_MS), isoDay(today + DAY_MS)],
+        params: [...dayInstants(today + 7 * DAY_MS), ...dayInstants(today + DAY_MS)],
         maxRows: BALANCE_BATCH,
       });
       return rows.map((row) => row.id);

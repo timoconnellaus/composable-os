@@ -2,9 +2,14 @@
 // gatekeeper catalogue an admin enables, connections (personal and org-wide), their resources and
 // sync, calling a connected gatekeeper's session as the caller, and which outbound action kinds
 // may auto-apply. The integration host (cos-runner, one Durable Object per connection) is the
-// authority for accounts and facets; these operations keep the D1 mirror the UI reads.
+// authority for accounts and facets; these operations keep the database mirror the UI reads.
 
-import type { CoreDatabase, CoreIntegrationConnectionTable } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CoreIntegrationConnectionTable,
+  flag,
+  jsonColumn,
+} from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { revokeBindingsPlan } from "../automations/bindings.ts";
@@ -88,10 +93,11 @@ const connectStartSchema = z.object({ url: z.string(), nonce: z.string() }).null
 
 type ConnectionRow = Selectable<CoreIntegrationConnectionTable>;
 
-function parseJson<T>(text: string | null | undefined, fallback: T): T {
-  if (!text) return fallback;
+/** A JSON column's value (jsonb as the driver parsed it), or `fallback`. */
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined || value === "") return fallback;
   try {
-    return JSON.parse(text) as T;
+    return (jsonColumn(value) as T | null) ?? fallback;
   } catch {
     return fallback;
   }
@@ -287,7 +293,7 @@ export const integrationCatalogue = defineOperation({
         syncs: (["mail", "calendar"] as const).filter((k) => entry.sync?.[k]?.length),
         companion: entry.companion ?? null,
         devOnly: entry.devOnly === true,
-        enabled: row?.enabled === 1,
+        enabled: flag(row?.enabled),
         mode: row?.mode ?? (entry.singleton ? "off" : null),
         available: available ? available.has(entry.vendor) : true,
       };
@@ -345,7 +351,7 @@ export const integrationSetVendor = defineOperation({
       object: "settings",
       id: `integration:${input.vendor}`,
       action: before ? "update" : "create",
-      before: before ? { enabled: before.enabled === 1, mode: before.mode } : null,
+      before: before ? { enabled: flag(before.enabled), mode: before.mode } : null,
       after: { enabled, mode },
     });
     return { vendor: input.vendor, enabled, mode };
@@ -382,7 +388,7 @@ export const connectionList = defineOperation({
         eb.or([eb("scope", "=", "org"), eb("owner_user_id", "=", ctx.user.id)]),
       );
     }
-    const rows = await query.orderBy("created_at").limit(500).execute();
+    const rows = await query.orderBy("created_at").orderBy("id").limit(500).execute();
     return { items: await toViews(ctx, rows) };
   },
 });
@@ -428,7 +434,7 @@ export const connectionCreate = defineOperation({
     const entry = catalogueEntry(input.vendor);
     if (!entry) throw new NotFoundError("gatekeeper", input.vendor);
     const setting = await enabledVendor(ctx.db, input.vendor);
-    if (setting?.enabled !== 1) {
+    if (!setting || !flag(setting.enabled)) {
       throw new ValidationError(`${entry.title} is not enabled here. Ask an admin.`, {
         vendor: input.vendor,
       });
@@ -1063,8 +1069,8 @@ export const outboundKinds = defineOperation({
           tag: r.tag,
           vendor: r.vendor,
           label: r.label,
-          autoApprovable: r.auto_approvable === 1,
-          autoApprove: r.auto_approve === 1 || byHost,
+          autoApprovable: flag(r.auto_approvable),
+          autoApprove: flag(r.auto_approve) || byHost,
           byHost,
           firstSeenAt: r.first_seen_at,
           updatedAt: r.updated_at,
@@ -1093,7 +1099,7 @@ export const outboundSetAutoApprove = defineOperation({
       .where("tag", "=", input.tag)
       .executeTakeFirst();
     if (!row) throw new NotFoundError("outbound kind", input.tag);
-    if (input.enabled && row.auto_approvable !== 1) {
+    if (input.enabled && !flag(row.auto_approvable)) {
       throw new ValidationError(
         `${row.label} (${row.tag}) is not marked auto-approvable by its gatekeeper, so it ` +
           "always needs review",
@@ -1110,14 +1116,14 @@ export const outboundSetAutoApprove = defineOperation({
       object: "settings",
       id: `outbound:${row.tag}`,
       action: "update",
-      before: { autoApprove: row.auto_approve === 1 },
+      before: { autoApprove: flag(row.auto_approve) },
       after: { autoApprove: input.enabled },
     });
     return {
       tag: row.tag,
       vendor: row.vendor,
       label: row.label,
-      autoApprovable: row.auto_approvable === 1,
+      autoApprovable: flag(row.auto_approvable),
       autoApprove: input.enabled,
       byHost: false,
       firstSeenAt: row.first_seen_at,

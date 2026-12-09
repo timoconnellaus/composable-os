@@ -1,4 +1,4 @@
-// Native sign-in that answers with tokens (ADR 0455), against the real host routes with real D1,
+// Native sign-in that answers with tokens (ADR 0455), against the real host routes with real Postgres,
 // Better Auth and the operations pipeline. The phone here is the stand-in a React Native app is:
 // no cookie jar, a `fetch` that cannot read `set-cookie`, and the runtime client given what the
 // app passes in. Any request that sends a cookie, and any answer that sets one, fails the test.
@@ -20,17 +20,17 @@ import {
   tokenSession,
 } from "@composable-os/client";
 import { inviteCustomer } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { handleNativeStaffSignIn } from "../src/server/http/native.ts";
 import { boundTestEnv, sentCodes } from "./bound-env.ts";
 import { browserOrigin, confirmForm, confirmRequest, signInInBrowser } from "./browser-sign-in.ts";
+import { rawSql } from "./database.ts";
 import { memoryStore } from "./helpers.ts";
 import { callAs, ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 /** Staff codes the host would have emailed, by address. */
@@ -140,12 +140,14 @@ const DOOR_PACK = {
 beforeAll(async () => {
   admin = await signUp(hostEnv as never, "admin");
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    `INSERT OR IGNORE INTO core_extensions (id, source, status, version, commit_oid, manifest,
-       user_id, installed_at, updated_at) VALUES ('doorfix', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)`,
-  )
-    .bind(JSON.stringify(DOOR_PACK), admin.id, now, now)
-    .run();
+  await rawSql.run(
+    `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest,
+       user_id, installed_at, updated_at) VALUES ('doorfix', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+    JSON.stringify(DOOR_PACK),
+    admin.id,
+    now,
+    now,
+  );
 }, 60_000);
 
 describe("a customer signs in natively and never holds a cookie", () => {
@@ -173,11 +175,10 @@ describe("a customer signs in natively and never holds a cookie", () => {
     const me = await call(headers.authorization?.slice(7) as string, "me.get");
     expect(me.body.data).toMatchObject({ displayName: "Ada Lovelace" });
     // No browser session was left behind for the phone's sign-in.
-    const browser = await env.DB.prepare(
+    const browser = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_customer_session WHERE customer_id = (SELECT id FROM core_customer WHERE email = ?)",
-    )
-      .bind(email.toLowerCase())
-      .first<{ n: number }>();
+      email.toLowerCase(),
+    );
     expect(browser?.n).toBe(0);
 
     // A second use of the code is refused like any wrong code.
@@ -251,11 +252,10 @@ describe("a customer signs in natively and never holds a cookie", () => {
     expect(ended.status).toBe(401);
     const me = await call(second.accessToken, "me.get");
     expect(me.status).toBe(200);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_device_session WHERE customer_id = (SELECT id FROM core_customer WHERE email = ?)",
-    )
-      .bind(email.toLowerCase())
-      .first<{ n: number }>();
+      email.toLowerCase(),
+    );
     expect(rows?.n).toBe(1);
   });
 
@@ -374,12 +374,10 @@ describe("a door account signs in natively", () => {
     // The refresh token is spent.
     const refreshed = await post("/api/v1/auth/refresh", { refreshToken: before.refreshToken });
     expect(refreshed.status).toBe(401);
-    const audit = await db.query
-      .selectFrom("core_audit")
-      .select(["operation", "actor", "user_id"])
-      .where("operation", "=", "deviceSession.signOut")
-      .where("input", "like", `%${before.sessionId}%`)
-      .executeTakeFirst();
+    const audit = await rawSql.first(
+      "SELECT operation, actor, user_id FROM core_audit WHERE operation = 'deviceSession.signOut' AND CAST(input AS text) LIKE ?",
+      `%${before.sessionId}%`,
+    );
     expect(audit).toMatchObject({ actor: "human" });
   });
 
@@ -423,8 +421,7 @@ describe("browser-based staff sign-in hands the app a code (system browser)", ()
   /** Opens the link signed in, presses Continue, and returns where the host sent the browser. */
   const signIn = (url: string, cookie = admin.cookie) => signInInBrowser(serve, url, cookie);
   const issued = async () =>
-    (await env.DB.prepare("SELECT COUNT(*) AS n FROM core_native_handoff").first<{ n: number }>())
-      ?.n ?? 0;
+    (await rawSql.first<{ n: number }>("SELECT COUNT(*) AS n FROM core_native_handoff"))?.n ?? 0;
 
   it("signs in, exchanges the code once, and refuses a wrong verifier or address", async () => {
     const start = await startBrowserSignIn({

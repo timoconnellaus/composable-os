@@ -25,7 +25,7 @@
 // says the same in SQL. What came of each provider call is kept on the row (`call_outcome`,
 // `end_outcome`), written with an audit row: only a refusal closes a change; an unknown outcome
 // leaves it open for verified reads to decide, until it expires.
-import type { CoreDatabase, CoreSubscriptionChangeTable } from "@composable-os/db";
+import { type CoreDatabase, type CoreSubscriptionChangeTable, flag } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -209,7 +209,7 @@ async function requireActive(
       rule: "state",
     });
   }
-  if (row.cancel_at_period_end === 1 || row.cancel_at !== null) {
+  if (flag(row.cancel_at_period_end) || row.cancel_at !== null) {
     throw new ConflictError(
       `This subscription is set to end: keep it going first, then it can be ${what}`,
       { subscription: row.id, rule: "ending" },

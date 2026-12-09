@@ -10,9 +10,16 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { DEV_SCHEMA_VARIABLE, devPostgresUrl, devSchemaName } from "../dev-database.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const CRASH_LOG = join(here, ".dev-server", "crashes.jsonl");
+/**
+ * Everything the dev server printed, each line with its time: Playwright drops a web server's
+ * stdout, where workerd's console goes, so a request that never answers left nothing in CI's log.
+ * CI keeps it with a failed shard's report.
+ */
+export const SERVER_LOG = join(here, ".dev-server", "server.log");
 const CRASH =
   /The Workers runtime crashed unexpectedly|\[vite\] Internal server error: fetch failed/;
 
@@ -36,13 +43,33 @@ function evidence() {
   };
 }
 
-function main() {
+/** The e2e run's schema on Postgres for the dev server on `port` (what local-database.ts writes to). */
+export function e2eSchemaName(port) {
+  return devSchemaName(join(here, "../.."), "e2e", port);
+}
+
+/**
+ * A schema of this run's own (apps/app/dev-database.ts), named after the checkout and the port,
+ * dropped and built fresh from the baseline before the server starts (Playwright starts the web
+ * server before global setup).
+ */
+async function postgresSchema() {
+  const { ensureContainer, prepareDevPostgres } = await import("../../../scripts/dev-postgres.mjs");
+  ensureContainer();
+  const schema = e2eSchemaName(Number(process.env.PORT ?? 5179));
+  await prepareDevPostgres({ url: devPostgresUrl(process.env), schema, fresh: true });
+  return { [DEV_SCHEMA_VARIABLE]: schema };
+}
+
+async function main() {
   mkdirSync(dirname(CRASH_LOG), { recursive: true });
   writeFileSync(CRASH_LOG, "");
+  writeFileSync(SERVER_LOG, "");
+  const database = await postgresSchema();
   const vite = spawn("pnpm", ["exec", "vite", "dev"], {
     stdio: ["ignore", "pipe", "pipe"],
     // No inspector for the e2e server (vite.config.ts says why).
-    env: { ...process.env, COS_E2E_DEV_SERVER: "1" },
+    env: { ...process.env, COS_E2E_DEV_SERVER: "1", ...database },
   });
   let last = 0;
   for (const [stream, out] of [
@@ -51,6 +78,7 @@ function main() {
   ]) {
     createInterface({ input: stream }).on("line", (line) => {
       out.write(`${line}\n`);
+      appendFileSync(SERVER_LOG, `${new Date().toISOString()} ${line}\n`);
       if (!CRASH.test(line)) return;
       const at = Date.now();
       // One crash prints both lines; record it once.
@@ -73,4 +101,4 @@ function main() {
   vite.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -1,7 +1,6 @@
 // Stage 16 (ADR 0247): duplicate rules, the creation check, the scan, review and bulk merge, end
-// to end on real D1. Storage is shared within this file, so every name is unique() and the scan
+// to end on real Postgres. Storage is shared within this file, so every name is unique() and the scan
 // assertions look only at the records each test made.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadScanState } from "../src/duplicates/scan.ts";
 import {
@@ -12,6 +11,7 @@ import {
   runDuplicateCron,
   runTrashPurge,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -47,11 +47,15 @@ async function scan(mode: "full" | "incremental" = "full") {
 
 async function pair(object: string, x: string, y: string) {
   const [a, b] = x < y ? [x, y] : [y, x];
-  return env.DB.prepare(
+  const row = await rawSql.first<{ status: string; rules: unknown; details: unknown }>(
     "SELECT status, rules, details FROM core_duplicate_pair WHERE object = ? AND a_id = ? AND b_id = ?",
-  )
-    .bind(object, a, b)
-    .first<{ status: string; rules: string; details: string }>();
+    object,
+    a,
+    b,
+  );
+  // rules and details are JSON: parsed by the driver. Compared as text.
+  const text = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+  return row ? { status: row.status, rules: text(row.rules), details: text(row.details) } : null;
 }
 
 async function groupsFor(object: "person" | "organisation", ids: string[]) {
@@ -247,9 +251,10 @@ describe("rules at creation (duplicate.check)", () => {
 
 describe("name keys are written by every path that sets a name", () => {
   async function keyOf(table: "core_person" | "core_organisation", id: string) {
-    const row = await env.DB.prepare(`SELECT name_key FROM ${table} WHERE id = ?`)
-      .bind(id)
-      .first<{ name_key: string | null }>();
+    const row = await rawSql.first<{ name_key: string | null }>(
+      `SELECT name_key FROM ${table} WHERE id = ?`,
+      id,
+    );
     return row?.name_key;
   }
 
@@ -295,9 +300,10 @@ describe("name keys are written by every path that sets a name", () => {
     );
     const pid = people.rows[0]?.id as string;
     expect(await keyOf("core_person", pid)).toBe(personNameKey(`Ann ${tag} Doe`));
-    const org = await env.DB.prepare("SELECT id, name_key FROM core_organisation WHERE name = ?")
-      .bind(`The ${tag} Ltd`)
-      .first<{ id: string; name_key: string }>();
+    const org = await rawSql.first<{ id: string; name_key: string }>(
+      "SELECT id, name_key FROM core_organisation WHERE name = ?",
+      `The ${tag} Ltd`,
+    );
     expect(org?.name_key).toBe(tag.toLowerCase());
 
     const orgs = await invoke(
@@ -445,11 +451,10 @@ describe("the scan", () => {
     expect(await pair("person", b.id, c.id)).toMatchObject({ status: "open" });
 
     await invoke("person.delete", { id: c.id }, context(member));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET deleted_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(c.id)
-      .run();
+      c.id,
+    );
     await runTrashPurge(db);
     expect(await pair("person", b.id, c.id)).toBeNull();
   });
@@ -532,9 +537,10 @@ describe("bulk merge", () => {
     const audits = await auditRows("person.merge", member.id);
     expect(audits.length - before).toBe(50);
     expect(audits.slice(before).filter((a) => a.outcome === "ok")).toHaveLength(49);
-    const merged = await env.DB.prepare("SELECT merged_into_id FROM core_person WHERE id = ?")
-      .bind(groups[0]?.mergedIds[0])
-      .first<{ merged_into_id: string }>();
+    const merged = await rawSql.first<{ merged_into_id: string }>(
+      "SELECT merged_into_id FROM core_person WHERE id = ?",
+      groups[0]?.mergedIds[0],
+    );
     expect(merged?.merged_into_id).toBe(groups[0]?.survivorId);
   });
 
@@ -557,16 +563,16 @@ describe("bulk merge", () => {
       }),
     );
     expect(result).toMatchObject({ merged: 0, queued: 6, failed: 0 });
-    const set = await env.DB.prepare("SELECT title, state FROM core_change_set WHERE id = ?")
-      .bind(result.changeSetId)
-      .first<{ title: string; state: string }>();
+    const set = await rawSql.first<{ title: string; state: string }>(
+      "SELECT title, state FROM core_change_set WHERE id = ?",
+      result.changeSetId,
+    );
     expect(set).toEqual({ title: "Merge 6 duplicate people", state: "committed" });
-    const actions = await env.DB.prepare(
+    const actions = await rawSql.all<{ operation: string }>(
       "SELECT operation FROM core_pending_action WHERE change_set_id = ?",
-    )
-      .bind(result.changeSetId)
-      .all<{ operation: string }>();
-    expect(actions.results.map((a) => a.operation)).toEqual(Array(6).fill("person.merge"));
+      result.changeSetId,
+    );
+    expect(actions.map((a) => a.operation)).toEqual(Array(6).fill("person.merge"));
   });
 
   it("refuses ids of the wrong object and repeated ids", async () => {

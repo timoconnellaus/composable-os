@@ -232,6 +232,10 @@ and subrequest limit").
   (`hostnameProblem`); staff and desk hostnames, our code only, must be on the fleet's domain;
   cos-front refuses anything under it whatever the registry says. The spec's alternative "a
   registrable domain apart from the staff hostnames" is withdrawn.
+  _Amended 2026-12-09 (stage 67 step 13, below): a staff or desk hostname, still our code only, may
+  also be on the client's own domain, by the custom-hostname path, routed to cos-app; "must be on
+  the fleet's domain" now reads "on the fleet's domain or on the client's own". The rest of (a)
+  stands: no client's code on any hostname under the fleet's registrable domain._
 - **(b) A state-changing request only from the exact same origin**
   (`apps/app/src/server/same-origin-writes.ts`). On a many-client host, after the client is
   decided and before any route runs, every method but GET, HEAD and OPTIONS (operations, the staff,
@@ -438,3 +442,81 @@ F1: a verified hostname is never checked again (status and TXT), so a lapsed dom
 served. F3: the 100-a-zone Custom Domain limit and the route limit are not checked before an add.
 F4: `--attach wildcard` checks the domain is the zone's apex, not that the zone is the fleet's
 alone. Recorded in the spec's Status.
+
+## Amended 2026-12-09: a staff hostname on the client's own domain (stage 67 step 13)
+
+**The owner's decision (2026-12-09).** The first client's staff use its own domain from day one
+(`admin.` on its zone, whose DNS is on Cloudflare in the client's own account), and its TV pairs at
+the matching desk hostname. A Workers Custom Domain cannot serve that name (it needs the zone in the
+fleet's account), so it takes the web hostname's path.
+
+**What was built.**
+
+- **The custom-hostname path, routed to cos-app.** `cos client add --staff-hostname
+  admin.<its domain>` (and `cos client hostname add <id> <hostname> --surface staff|desk` for a
+  client added before) records the hostname **unverified** and makes a Cloudflare for SaaS custom
+  hostname on the fleet's zone, as for a web hostname: HTTP-validated in real time once the client's
+  CNAME to `clients.<fleet domain>` exists. The command prints the two records the client adds in
+  its own DNS (the CNAME, **DNS only**, and the TXT `_cos-client.<hostname>` =
+  `cos-client=<environment>:<id>`); we never write the client's zone. `verify` needs the same two
+  proofs (Cloudflare reports the hostname and its certificate active; the TXT names this client of
+  this environment and no other) and then puts a route `<hostname>/*` on the fleet's zone to
+  **cos-app** (`routeToApp`), not cos-front, whatever `--attach` is (the wildcard covers the
+  fleet's own domain only). DNS only matters more here: a proxied CNAME is Orange-to-Orange, which
+  carries no WebSockets, and the staff app's assistant uses one.
+- **Its primary staff hostname from install.** At add, `<id>-admin.<fleet domain>` is written
+  beside it, verified, as the client's staff address until the own one is verified (so the operator
+  can reach the client meanwhile). `verify` makes the own one the staff address at once
+  (`promoteHostname`: the mark moved in one batch), then detaches and removes the fallback. From
+  then on the auth base URL (`BETTER_AUTH_URL`, `APP_ORIGIN`, `MCP_RESOURCE`), the sign-in mail and
+  invites (`staffHostnameOf`) name it, and `NATIVE_REDIRECT_URIS` may take an https address on it. **No first
+  admin is named while it is unverified** (`cos client first-admin` refuses, and `cos client add
+  --admin` says so and names none): a passkey, and the session's host-only `__Host-` cookies, are
+  bound to the hostname they are made on, so the first account is made on the hostname that stays,
+  and it is never moved after. A staff address is never removed (`removeHostname` refuses the
+  marked one); an unverified own one can be.
+- **The desk hostname follows.** `--desk` with a staff hostname on the client's own domain gives
+  `desk.<the same parent>` (`admin.gym.example` gives `desk.gym.example`), on the same path,
+  routed to cos-app once verified, where the client's TV pairs. A desk hostname on a client's own
+  domain is refused unless the client's staff hostname is on that same registrable domain.
+- **Where it may be** (`hostnameProblem`): a staff or desk hostname is on the fleet's domain, or on
+  a domain of the client's own; refused anywhere else under the fleet's registrable domain (a staging
+  fleet's `admin.<live domain>`), as a bare domain (the CNAME), as the CNAME target, on a domain
+  another client has a hostname under, and as a second one of its surface. The preview hostname
+  stays on the fleet's domain.
+- **cos-front** serves only verified web hostnames, so a staff or desk hostname on a client's
+  domain is its one 404 there and never the holding page (a request that reached it by a proxied
+  CNAME through the target's route).
+- **The workflow**: `fleet-operate`'s `client-add` takes `staff_hostname` (checked as `hostname`
+  is), and `hostname-add` takes `hostname_surface` (web, staff or desk); `hostname-verify` and
+  `hostname-remove` read the surface from the registry. The workflow is at GitHub's 25 inputs.
+
+**Rule (a), and how this path still meets it.** Rule (a) was made so that no code a client writes
+runs where it could act on another client's staff, or on ours: a page under the fleet's registrable
+domain is same-site with every client's staff hostname and could set a cookie for all of them. Its
+purpose was never "staff only under our domain" for its own sake. On a client's own domain:
+
+- **Cookies and passkeys stay scoped to the one hostname.** The client's own web app (stage 75,
+  code the client writes) may sit on `www.` of the same registrable domain as its staff hostname,
+  and can set a `Domain=<its domain>` cookie. Rule (c) still holds: a many-client host reads only
+  `__Host-` cookies, which a sibling cannot set, so nothing it plants is read. A WebAuthn
+  credential is bound to its relying party id; a page on `www.` can claim only its own hostname or
+  a suffix of it, never `admin.`, so it cannot use or make the staff passkeys.
+- **Same-site is answered by the origin, as on the fleet's domain.** `www.` and `admin.` are one
+  site, so `SameSite` cookies ride a request from one to the other; rule (b) refuses every
+  state-changing request whose `Origin` is not the staff hostname's own. The client's staff, desk
+  and preview hostnames are never an allowed origin: the registry refuses one in
+  `API_ALLOWED_ORIGINS` (`appHostnames`), and the host drops them from the client's environment
+  (`withoutFleetOrigins`), as it drops everything under the fleet's registrable domain.
+- **The hostname is bound to exactly one client, and refused for any other.** The registry's key
+  gives it to one client; a domain with a hostname of one client is refused to every other (so no
+  two clients ever share a site); `verify` passes only on the domain's own TXT naming this client of
+  this environment, and refuses one naming another; nothing is routed or served before `verify`.
+  cos-app decides the client from the registry alone (ADR 0615), so a request on the hostname is
+  that client's, and a credential of another client's is unknown there. The only code that can
+  share the staff hostname's site is the same client's own: it can reach nothing of another's.
+
+**Not verified on Cloudflare.** As for a web hostname: the custom hostname, its real-time
+validation from a DNS-only CNAME in a Cloudflare zone of another account, and the route on a
+custom hostname reaching cos-app, against the fake Cloudflare API only. A test on a real zone (the
+staging check's step 3b extended to a staff hostname that signs in) is for later, with the owner.

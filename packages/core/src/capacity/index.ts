@@ -11,7 +11,7 @@
 // Statement 1 or 2 going past its places fails (migration 0440's trigger and CHECK), so the batch
 // fails and nothing in it is applied, including the order it was for. A claim on a record that
 // has no counter fails statement 3's foreign key. Nothing is read first, so concurrent claims
-// cannot both pass: D1 runs one statement at a time per database.
+// cannot both pass: the row's lock serialises them (stage 67, criterion 4).
 //
 // The refusal (`invalid_input`, details { rule: "capacity", object, record, asked, available })
 // is read from the database's message by toOperationError (errors.ts, `capacityRefusal`).

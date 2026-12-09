@@ -11,7 +11,7 @@
 // - One exception (ADR 0991): through the host's built-in mail on a host of many clients, the
 //   operator's verified sender domain stands for that switch until a human admin sets it either
 //   way. The approval policy and the deploy-time floor still decide, as for any kind.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { evaluateGate, type GateFloor } from "../gate.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -63,8 +63,8 @@ export function signInKindApplies(
   row: { auto_approve: number; auto_approvable: number; updated_by: string | null } | undefined,
   builtIn: boolean,
 ): { enabled: boolean; byHost: boolean } {
-  if (row && row.auto_approvable !== 1) return { enabled: false, byHost: false };
-  if (row?.auto_approve === 1) return { enabled: true, byHost: false };
+  if (row && !flag(row.auto_approvable)) return { enabled: false, byHost: false };
+  if (flag(row?.auto_approve)) return { enabled: true, byHost: false };
   if (builtIn && (row?.updated_by ?? null) === null) return { enabled: true, byHost: true };
   return { enabled: false, byHost: false };
 }

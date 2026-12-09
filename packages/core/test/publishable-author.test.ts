@@ -3,7 +3,8 @@
 // copy through the seam; the public reads only the published version, listed and never by an
 // address; the author's fields are refused to staff and every AI on every path; and a review is
 // published only in the states its object lists, and unpublished in the batch that moves it out.
-import { env } from "cloudflare:workers";
+
+import { flag } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -16,6 +17,7 @@ import {
   setContentCacheStore,
 } from "../src/index.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
@@ -280,11 +282,10 @@ describe("the author's fields are the author's alone", () => {
         await refusal(staffUpdate(id, { words: "Better words" }, context(admin, { actor }))),
       ).toMatchObject({ code: "forbidden", details: { field: "words", reason: "author_only" } });
     }
-    const { results } = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND input LIKE ?",
-    )
-      .bind(`%${id}%`)
-      .all<{ n: number }>();
+    const results = await rawSql.all<{ n: number }>(
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
     expect(results[0]?.n).toBe(0);
   });
 });
@@ -392,17 +393,19 @@ describe("published only in the listed states, listed only", () => {
     expect((await listed()).some((r) => r.id === id)).toBe(true);
 
     const versions = async () =>
-      env.DB.prepare(
-        "SELECT version, current FROM core_publish_version WHERE object_type = ? AND record_id = ? ORDER BY version",
-      )
-        .bind(REVIEW, id)
-        .all<{ version: number; current: number }>();
+      (
+        await rawSql.all<{ version: number; current: unknown }>(
+          "SELECT version, current FROM core_publish_version WHERE object_type = ? AND record_id = ? ORDER BY version",
+          REVIEW,
+          id,
+        )
+      ).map((row) => ({ version: row.version, current: flag(row.current) }));
     await authorUpdate(id, { state: "withdrawn" });
     expect((await listed()).some((r) => r.id === id)).toBe(false);
     // The versions are kept, none current.
-    expect((await versions()).results).toEqual([
-      { version: 1, current: 0 },
-      { version: 2, current: 0 },
+    expect(await versions()).toEqual([
+      { version: 1, current: false },
+      { version: 2, current: false },
     ]);
   });
 
@@ -421,11 +424,14 @@ describe("published only in the listed states, listed only", () => {
     );
     await authorUpdate(later, { state: "private" });
     // Moving out dropped the schedule; a schedule made behind its back is dropped when due.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_publish_schedule (object_type, record_id, publish_at, content, bytes, note, scheduled_by, scheduled_at) VALUES (?, ?, ?, '{}', 2, NULL, ?, ?)",
-    )
-      .bind(REVIEW, later, at.toISOString(), admin.id, new Date().toISOString())
-      .run();
+      REVIEW,
+      later,
+      at.toISOString(),
+      admin.id,
+      new Date().toISOString(),
+    );
     const due = await runPublishDue(db, { clock: () => new Date(at.getTime() + 1000) });
     expect(due).toMatchObject({ published: 0 });
     expect((await listed()).some((r) => r.id === later)).toBe(false);
@@ -435,11 +441,11 @@ describe("published only in the listed states, listed only", () => {
 describe("a publish racing a move out", () => {
   const current = async (object: string, id: string) =>
     (
-      await env.DB.prepare(
-        "SELECT count(*) AS n FROM core_publish_version WHERE object_type = ? AND record_id = ? AND current = 1",
+      await rawSql.first<{ n: number }>(
+        "SELECT count(*) AS n FROM core_publish_version WHERE object_type = ? AND record_id = ? AND current",
+        object,
+        id,
       )
-        .bind(object, id)
-        .first<{ n: number }>()
     )?.n ?? 0;
 
   it("never leaves a version current outside the listed states, with or without when", async () => {

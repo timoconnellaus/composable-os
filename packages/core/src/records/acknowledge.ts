@@ -20,6 +20,7 @@
 // grantable.
 import { MUST_READ_ENTRY_RE, MUST_READ_MAX } from "@composable-os/sdk";
 import { sql } from "kysely";
+import { valuesEqual } from "../diff.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -27,7 +28,7 @@ import type { HandlerContext } from "../operation.ts";
 import { parseGrants, samePackRole } from "../pack-roles.ts";
 import { ROLES } from "../principals.ts";
 import { visibleSource } from "../visibility/index.ts";
-import { everPublished } from "./common.ts";
+import { everPublished, jsonList } from "./common.ts";
 
 export type AcknowledgedObject = ObjectDefinition & {
   titleField: string;
@@ -185,7 +186,7 @@ export async function dueRecords(
   // until a person publishes it, so it is never in a list, a notice or a pack role's answer.
   const titleColumn = column(object.titleField);
   const title = object.publishable.content.includes(object.titleField)
-    ? sql`json_extract(v.content, ${`$.${object.titleField}`})`
+    ? sql`v.content ->> ${object.titleField}`
     : titleColumn
       ? sql.ref(`r.${titleColumn}`)
       : sql`NULL`;
@@ -203,12 +204,12 @@ export async function dueRecords(
       v.version, v.published_at, a.version AS asked_version, a.published_at AS asked_at
     FROM ${visibleSource(ctx, object, "r")}
     JOIN core_publish_version v
-      ON v.object_type = ${object.name} AND v.record_id = r.id AND v.current = 1
+      ON v.object_type = ${object.name} AND v.record_id = r.id AND v.current
     LEFT JOIN core_publish_version a
       ON a.object_type = ${object.name} AND a.record_id = r.id AND a.version = (
         SELECT max(x.version) FROM core_publish_version x
         WHERE x.object_type = ${object.name} AND x.record_id = r.id AND x.version <= v.version
-          AND coalesce(x.read_again, 1) = 1)
+          AND coalesce(x.read_again, true))
     WHERE ${id === undefined ? sql`1 = 1` : sql`r.id = ${id}`}
     ORDER BY r.id
   `.execute(ctx.db);
@@ -248,7 +249,7 @@ export async function latestConfirmations(
     WHERE a.object_type = ${object}
       ${by.account === undefined ? sql`` : sql`AND a.account_id = ${by.account}`}
       ${by.record === undefined ? sql`` : sql`AND a.record_id = ${by.record}`}
-      ${by.records === undefined ? sql`` : sql`AND a.record_id IN (SELECT value FROM json_each(${JSON.stringify(by.records)}))`}
+      ${by.records === undefined ? sql`` : sql`AND a.record_id IN ${jsonList(by.records)}`}
       AND a.version = (SELECT max(b.version) FROM core_publish_ack b
         WHERE b.object_type = a.object_type AND b.record_id = a.record_id
           AND b.account_id = a.account_id)
@@ -268,7 +269,7 @@ export const counts = (record: DueRecord, version: number | undefined) =>
 /** The permissions whose grant lets an account manage acknowledgements, still grantable. */
 async function managedGrantable(ctx: Pick<HandlerContext, "db">): Promise<Set<string>> {
   const rows = await sql<{ grantable: string | null }>`
-    SELECT json_extract(manifest, '$.grantable') AS grantable FROM core_extensions
+    SELECT manifest ->> 'grantable' AS grantable FROM core_extensions
     WHERE status = 'active' AND source = 'shipped'
   `.execute(ctx.db);
   return new Set(rows.rows.flatMap((r) => parseGrants(r.grantable)));
@@ -379,9 +380,7 @@ export async function assertMayChangeMustRead(
   if (!acknowledged) return;
   const { who, managed = [] } = acknowledged.publishable.acknowledge;
   const changed = [who, ...managed].filter(
-    (field) =>
-      field in values &&
-      !(before && JSON.stringify(before[field] ?? null) === JSON.stringify(values[field] ?? null)),
+    (field) => field in values && !(before && valuesEqual(before[field], values[field])),
   );
   const [field] = changed;
   if (field === undefined) return;

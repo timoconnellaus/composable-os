@@ -1,12 +1,6 @@
-import { Kysely } from "kysely";
-import { D1Dialect } from "./dialect.ts";
-import { reaches } from "./handle.ts";
-import type { CoreDatabase } from "./schema.ts";
-
-export { D1Dialect } from "./dialect.ts";
+export { type CatalogueEntry, type CatalogueKind, catalogue, tableColumns } from "./catalogue.ts";
 export {
   type CrmDb,
-  createCrmDb,
   databaseOf,
   isReadOnlySql,
   ReadOnlyDatabaseError,
@@ -14,6 +8,7 @@ export {
 export {
   applyMigrations,
   CORE_SCHEMA_VERSION,
+  expectedSchemaVersion,
   getMigrationLevel,
   highestMigration,
   MIGRATIONS_TABLE,
@@ -21,18 +16,25 @@ export {
   type MigrationLevel,
   migrationNumber,
 } from "./migrate.ts";
+export {
+  type CastType,
+  flag,
+  jsonColumn,
+  jsonColumnOf,
+  jsonList,
+  jsonRows,
+  numberPlaceholders,
+  placeholdersOf,
+  rawQuery,
+  typed,
+} from "./postgres-forms.ts";
 export type * from "./schema.ts";
 
 /** Prefix every core table name carries. Extension tables use `x_<extension>_` instead. */
 export const CORE_TABLE_PREFIX = "core_";
 
 /**
- * Prefix of the read views (`rec_person`, ...). They stand in for the `crm.*` schema of ADR 0010:
- * D1/SQLite has no schemas (see the ADR 0015 amendment).
+ * Prefix of the read views (`rec_person`, ...). They stand in for the `crm.*` schema of ADR 0010
+ * (see the ADR 0015 amendment).
  */
 export const RECORD_VIEW_PREFIX = "rec_";
-
-/** Typed Kysely access to the core tables of a deployment's D1 database. */
-export function createDb(d1: D1Database): Kysely<CoreDatabase> {
-  return reaches(new Kysely<CoreDatabase>({ dialect: new D1Dialect(d1) }), d1);
-}

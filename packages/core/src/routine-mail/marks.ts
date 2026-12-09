@@ -9,8 +9,8 @@
 // a merged person's addresses), the fields it came from, and the copy's mark is the weakest of
 // theirs. A field the host filled with no source named is the host's (not routine), except a
 // declared default (`default`).
-import type { CoreDatabase } from "@composable-os/db";
-import { type Compilable, CompiledQuery, type Kysely } from "kysely";
+import { type CoreDatabase, rawQuery } from "@composable-os/db";
+import type { Compilable, Kysely } from "kysely";
 import { sha256Hex } from "../digest.ts";
 
 export type Standing = "person" | "customer" | "public" | "default" | "host" | "ai";
@@ -88,7 +88,7 @@ export async function valueHash(value: unknown): Promise<string> {
 
 type Db = Kysely<CoreDatabase>;
 
-/** Bytes of JSON per marks statement (D1 caps one bound value at 2 MB). */
+/** Bytes of JSON per marks statement (one bound value kept under 2 MB). */
 const MARKS_CHUNK_BYTES = 500_000;
 
 type Pending = Map<string, { h: string; s: Standing }>;
@@ -360,12 +360,16 @@ export async function markStatements(
     row.s = weakest([...of, ...(standing === "ai" ? (["ai"] as const) : [])]);
     pending.set(keyOf(row.o, row.r, row.f), { h: row.h, s: row.s });
   }
+  // One mark per value: a value written twice in the batch keeps its last mark, as SQLite's upsert
+  // of both did (Postgres refuses an upsert that reaches one row twice).
+  const last = new Map<string, Row>();
+  for (const row of all) last.set(keyOf(row.o, row.r, row.f), row);
   // One statement for the batch's marks (chunked by bytes, as the audit's changes are written:
-  // D1 caps one bound value at 2 MB), so a bulk write adds one statement, not one per record.
+  // one bound value is kept under 2 MB), so a bulk write adds one statement, not one per record.
   const chunks: string[] = [];
   let chunk: typeof all = [];
   let bytes = 0;
-  for (const row of all) {
+  for (const row of last.values()) {
     const size = JSON.stringify(row).length + 1;
     if (chunk.length && bytes + size > MARKS_CHUNK_BYTES) {
       chunks.push(JSON.stringify(chunk));
@@ -377,12 +381,17 @@ export async function markStatements(
   }
   if (chunk.length) chunks.push(JSON.stringify(chunk));
   for (const json of chunks) {
+    // The JSON's keys in SQL both databases run (`->>`); the rows from it each its own way.
+    const [rows, at] = [
+      "jsonb_array_elements(CAST(? AS jsonb)) AS j(value)",
+      "CAST(? AS timestamptz)",
+    ];
     out.push(
-      CompiledQuery.raw(
+      rawQuery(
+        db,
         `INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, by_id, at)
-         SELECT json_extract(j.value, '$.o'), json_extract(j.value, '$.r'),
-           json_extract(j.value, '$.f'), json_extract(j.value, '$.h'),
-           json_extract(j.value, '$.s'), ?, ? FROM json_each(?) j WHERE true
+         SELECT j.value ->> 'o', j.value ->> 'r', j.value ->> 'f', j.value ->> 'h', j.value ->> 's',
+           CAST(? AS text), ${at} FROM ${rows} WHERE true
          ON CONFLICT (object_type, record_id, field) DO UPDATE SET value_hash = excluded.value_hash,
            standing = excluded.standing, by_id = excluded.by_id, at = excluded.at`,
         [byId, now, json],

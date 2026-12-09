@@ -173,11 +173,19 @@ test("a rosterer writes a checklist and picks it on a duty", async ({ page }) =>
   await page.getByRole("option", { name, exact: true }).click();
   await card.getByRole("button", { name: "Save" }).first().click();
   await expect(card).toContainText(name);
-  const stored = await op<{ values: { checklist: string } }>(page.request, "record.get", {
-    object: DUTY,
-    id: duty,
-  });
-  expect(stored.values.checklist).toBe(id);
+  // The card shows the name while the form is still open (the picker's own value): the save is
+  // read once it has landed, not raced.
+  await expect
+    .poll(
+      async () =>
+        (
+          await op<{ values: { checklist: string | null } }>(page.request, "record.get", {
+            object: DUTY,
+            id: duty,
+          })
+        ).values.checklist,
+    )
+    .toBe(id);
 });
 
 /** A duty with a checklist of two steps (the second asks for a note), written by the admin. */

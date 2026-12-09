@@ -41,6 +41,14 @@ pnpm lint && pnpm typecheck && pnpm test
   `Date.now() + n * DAY`) fails late in the evening in the organisation's zone; `pnpm lint` refuses
   it. Use `atLocal(days, hour, zone)` from `apps/runner/test/at-local.ts` (issue #779).
 - Never commit secrets, account IDs or `.dev.vars`.
+- **Local dev on Postgres** (stage 67, until the switch makes it the only way):
+  `COS_DEV_DATABASE=postgres pnpm dev` starts the shared local container if it is not running
+  (`scripts/postgres.mjs`, Docker; never stopped for you), and builds this checkout's own schema
+  from the baseline when absent (`cos_dev_<folder>_<hash>`, so worktrees never meet;
+  `node scripts/dev-postgres.mjs --name` prints it, `--fresh` rebuilds it, its data gone). The
+  app and the runner then reach it through a local Hyperdrive binding, added by `vite dev` only.
+  The same switch runs the e2e suite on Postgres, on a schema built fresh for each run. Unset, local
+  dev is on D1 as before.
 - **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
   (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
   admin), making either account when it is missing. They exist only in a dev build on a local
@@ -102,7 +110,10 @@ Namespace, see below); the e2e shards wait for Lint, so a change that fails it d
 fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
-- **Unit tests**, in ten shards: core in three (vitest `--shard`), the runner in three
+- **Unit tests**, in fourteen shards: core in three on D1 (vitest `--shard`) and, until stage 67's
+  switch, its Postgres run in four of its own (`core postgres i/n`, the files step 5's areas list,
+  three at once against a throwaway Postgres, `node scripts/postgres.mjs --throwaway`; one more
+  when a shard passes about 15 minutes: `CORE_POSTGRES_SHARDS`), the runner in three
   (`apps/runner/scripts/test.mjs`: its main suite split, then the products and two-client suites),
   the app in two, the gatekeepers, and every other package together. Each runs only the test
   tasks (`turbo run test --only`): no package's typecheck, which the Typecheck job does once, so a
@@ -180,9 +191,9 @@ edits. Do not edit:
 - A rows-read budget, to make room for a migration's tables. A cold call scans `sqlite_master`
   once (the schema cache; query.sql's guard and erase read it too). It has no index, so the scan
   reads a row for every table, index and trigger in the database, and every migration makes it
-  longer. Budgets leave that scan out: measure with `packages/core/test/rows-read-meter.ts`
-  (`rows` is the path's own rows, `schemaScans` counts the scans apart, and a test bounds it),
-  warm the cache unmetered first (`refreshSchemaRegistry`), or derive the bound from
+  longer. Budgets leave that scan out: measure with `meterDatabase()`
+  (`packages/core/test/database.ts`; `rowsRead` is the path's own rows on D1, `schemaScans` counts
+  the scans apart, and a test bounds it), warm the cache unmetered first (`refreshSchemaRegistry`), or derive the bound from
   `SELECT count(*) FROM sqlite_master` (`deals.test.ts`, the runner's `stage6b-rows-read.test.ts`).
   A budget that fails after you add a migration is measuring the schema: fix the test, don't
   raise the number.

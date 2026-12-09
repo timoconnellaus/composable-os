@@ -12,11 +12,12 @@
 // (daylight time, +11:00 throughout); the period before it (19 October to 1 November) is locked
 // first. Every operation is called as a shipped pack's tool run would call it. Every clock is
 // injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("stprec");
 const KIND = `${ext}.kind`;
@@ -212,13 +213,10 @@ async function refusal(promise: Promise<unknown>) {
 }
 /** A raw statement must be refused by the pay lock (not by anything else). */
 async function refusedByLock(sql: string, ...binds: unknown[]) {
-  const error = await env.DB.prepare(sql)
-    .bind(...binds)
-    .run()
-    .then(
-      () => null,
-      (e: unknown) => e,
-    );
+  const error = await rawSql.run(sql, ...binds).then(
+    () => null,
+    (e: unknown) => e,
+  );
   expect(error, `not refused: ${sql}`).toBeTruthy();
   expect(String((error as Error).message), sql).toMatch(/lock/i);
 }
@@ -273,36 +271,34 @@ async function enter(
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  await env.DB.prepare("UPDATE core_user SET name = 'Owner Ana' WHERE id = ?").bind(admin.id).run();
+  await rawSql.run("UPDATE core_user SET name = 'Owner Ana' WHERE id = ?", admin.id);
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), BEFORE)
-    .run();
+    JSON.stringify(ZONE),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
-  await env.DB.prepare(
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(
-      ext,
-      JSON.stringify({ payPeriodStart: PREVIOUS, recordsTime: true, enterDays: 62 }),
-      BEFORE,
-      admin.id,
-    )
-    .run();
+    ext,
+    JSON.stringify({ payPeriodStart: PREVIOUS, recordsTime: true, enterDays: 62 }),
+    BEFORE,
+    admin.id,
+  );
 
   for (const name of ["Cleaner Di", "Class Bo", "Salaried Cy", "Hourly Ed"]) {
     const user = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET name = ? WHERE id = ?").bind(name, user.id).run();
+    await rawSql.run("UPDATE core_user SET name = ? WHERE id = ?", name, user.id);
     people[name.split(" ")[1] as string] = { ...user, name };
   }
   const bases: [string, string][] = [
@@ -624,11 +620,10 @@ describe("the lock (criterion 8)", () => {
     periodId = locked.id;
     lockedLines = (await totals()).lines;
     expect(lockedLines.find((l) => l.title === "S5")).toMatchObject({ notRecorded: true });
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_pay_leave_line WHERE period_id = ?",
-    )
-      .bind(periodId)
-      .first<{ n: number }>();
+      periodId,
+    );
     expect(stored?.n).toBe(2);
   });
 
@@ -637,12 +632,17 @@ describe("the lock (criterion 8)", () => {
     const cols =
       "id, account_id, starts, ends, break_minutes, zone, local_date, how, state, made_by, created_at, updated_at";
     const copy = (id: string, from: string, to: string, date: string) =>
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO core_time_entry (${cols}) SELECT ?, account_id, ?, ?, 0, zone, ?, 'entered', 'waiting', made_by, created_at, updated_at FROM core_time_entry WHERE id = ?`,
-      ).bind(id, unix(from), unix(to), date, o1);
+        id,
+        unix(from),
+        unix(to),
+        date,
+        o1,
+      );
     // The same statement outside the locked period is taken (the statement itself is sound).
-    await copy("tex_s583_open", "2026-11-20T07:00", "2026-11-20T08:00", "2026-11-20").run();
-    await env.DB.prepare("DELETE FROM core_time_entry WHERE id = 'tex_s583_open'").run();
+    await rawSql.run(copy("tex_s583_open", "2026-11-20T07:00", "2026-11-20T08:00", "2026-11-20"));
+    await rawSql.run("DELETE FROM core_time_entry WHERE id = 'tex_s583_open'");
     const inside = `INSERT INTO core_time_entry (${cols}) SELECT ?, account_id, ?, ?, 0, zone, ?, 'entered', 'waiting', made_by, created_at, updated_at FROM core_time_entry WHERE id = ?`;
     await refusedByLock(
       inside,
@@ -653,7 +653,12 @@ describe("the lock (criterion 8)", () => {
       o1,
     );
     await refusedByLock(
-      `INSERT OR REPLACE INTO core_time_entry (${cols}) SELECT ${cols} FROM core_time_entry WHERE id = ?`,
+      upsertSql(
+        "core_time_entry",
+        cols.split(", "),
+        ["id"],
+        `SELECT ${cols} FROM core_time_entry WHERE id = ?`,
+      ),
       o1,
     );
     await refusedByLock(
@@ -661,13 +666,12 @@ describe("the lock (criterion 8)", () => {
       o1,
     );
     await refusedByLock("UPDATE core_time_entry SET note = 'changed' WHERE id = ?", o1);
-    await refusedByLock("UPDATE OR REPLACE core_time_entry SET break_minutes = 5 WHERE id = ?", o1);
+    await refusedByLock("UPDATE core_time_entry SET break_minutes = 5 WHERE id = ?", o1);
     await refusedByLock("DELETE FROM core_time_entry WHERE id = ?", o1);
-    const still = await env.DB.prepare(
+    const still = await rawSql.first(
       "SELECT state, note, break_minutes FROM core_time_entry WHERE id = ?",
-    )
-      .bind(o1)
-      .first();
+      o1,
+    );
     expect(still).toMatchObject({ state: "approved", note: null, break_minutes: 0 });
   });
 
@@ -682,11 +686,10 @@ describe("the lock (criterion 8)", () => {
       ed,
     );
     // An approved request in it is not cancelled, and its balance entry never changes.
-    const cy = await env.DB.prepare(
+    const cy = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_leave_request WHERE account_id = ? AND state = 'approved'",
-    )
-      .bind(people.Cy?.id)
-      .first<{ id: string }>();
+      people.Cy?.id,
+    );
     const e = await refusal(
       call("staffing.leave.cancelApproved", { id: cy?.id, why: "Came in after all" }, admin),
     );
@@ -695,20 +698,16 @@ describe("the lock (criterion 8)", () => {
       "UPDATE core_leave_balance_entry SET amount = 0 WHERE request_id = ?",
       "DELETE FROM core_leave_balance_entry WHERE request_id = ?",
     ]) {
-      const failed = await env.DB.prepare(sql)
-        .bind(cy?.id)
-        .run()
-        .then(
-          () => false,
-          () => true,
-        );
+      const failed = await rawSql.run(sql, cy?.id).then(
+        () => false,
+        () => true,
+      );
       expect(failed, sql).toBe(true);
     }
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_leave_day WHERE request_id = ?",
-    )
-      .bind(ed)
-      .first<{ n: number }>();
+      ed,
+    );
     expect(left?.n).toBe(1);
   });
 });
@@ -859,11 +858,10 @@ describe("reopening (criterion 8)", () => {
     const shape = (l: Line) =>
       [l.name, l.title, l.countedMinutes, l.source, l.notRecorded, l.entries].join("|");
     expect((await totals()).lines.map(shape).sort()).toEqual(lockedLines.map(shape).sort());
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_pay_leave_line WHERE period_id = ?",
-    )
-      .bind(again.id)
-      .first<{ n: number }>();
+      again.id,
+    );
     expect(stored?.n).toBe(2);
   });
 });

@@ -93,7 +93,7 @@ ORDER BY supplier, v._stk_on_hand LIMIT 100`,
       title: "Sold by item",
       description: "Units of each item sold on orders paid in the period.",
       sql: `SELECT i.id AS item_id, coalesce(i.name, v.name) AS item, sum(l.quantity) AS units ${SOLD}
-GROUP BY i.id, item ORDER BY units DESC LIMIT 20`,
+GROUP BY i.id, coalesce(i.name, v.name) ORDER BY units DESC LIMIT 20`,
       mapping: { x: "item", y: ["units"] },
       clickThrough: {
         object: "shop.variant",

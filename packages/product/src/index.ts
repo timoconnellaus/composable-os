@@ -16,7 +16,7 @@ export interface HostDefinition {
     runner: string;
     /** Gatekeeper Workers are this plus the gatekeeper's short name. */
     gatekeeperPrefix: string;
-    /** The D1 database. */
+    /** The database (its Hyperdrive configuration's name). */
     database: string;
     /** Buckets, queues, KV namespaces, Vectorize indexes and Workflows are this plus their name. */
     resourcePrefix: string;
@@ -59,7 +59,7 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PREFIX = /^[a-z0-9]+(-[a-z0-9]+)*-$/;
 
 /**
- * The location hints both D1 (`primary_location_hint`) and R2 (`locationHint`) accept when a
+ * The location hints R2 (`locationHint`) accept when a
  * database or a bucket is created, as Cloudflare's API reference listed them on 2026-11-23 (ADR
  * 0580). A hint is a preference Cloudflare follows best effort, only at creation: never a
  * guarantee of where data is kept. A jurisdiction (eu, us, fedramp) is a different setting and is
@@ -273,7 +273,7 @@ export interface ClientProductDefinition {
   /** Gatekeepers every environment installs, and their settings (ADR 0452). */
   gatekeepers?: GatekeeperSettings;
   /**
-   * A location hint for the host's D1 database and R2 buckets (ADR 0580), e.g. `oc` (Oceania):
+   * A location hint for the host's R2 buckets (ADR 0580), e.g. `oc` (Oceania):
    * `cos deploy` sends it when the host is first installed and they are created. A preference
    * Cloudflare follows where it can, not a guarantee; KV, queues and Vectorize take none. A host
    * that exists is never moved by changing it. Absent: no hint.

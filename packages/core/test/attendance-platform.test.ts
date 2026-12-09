@@ -9,7 +9,6 @@
 //     moved (the `unmoved` guard, migration 0670); a cancel planned before a booking commits
 //     fails on the class's counter (the cascade's `claimed` guard).
 // The same rules through the shipped Bookings pack: apps/runner/test/bookings-attendance.test.ts.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -26,6 +25,7 @@ import {
   timedMovesDue,
   updateRecord,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal as refused, unique } from "./helpers.ts";
 
@@ -203,11 +203,11 @@ async function stateOf(id: string) {
 const move = (id: string, state: string, now: string) =>
   invoke("record.update", { object: BOOKING, id, values: { state } }, at(now));
 async function counter(id: string) {
-  return env.DB.prepare(
+  return rawSql.first(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(KLASS, id)
-    .first();
+    KLASS,
+    id,
+  );
 }
 
 beforeAll(async () => {

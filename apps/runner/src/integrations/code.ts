@@ -13,6 +13,7 @@ import {
   ROLES,
   type Role,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { WouldHaveSentError } from "@composable-os/db/client-draft";
 import { integrationRuntime } from "./runtime.ts";
 
@@ -39,7 +40,8 @@ interface Row {
   owner_user_id: string;
   status: string;
   title: string;
-  resources: string;
+  /** JSON: `jsonb` (read with `jsonColumn`). */
+  resources: unknown;
 }
 
 interface ResourceEntry {
@@ -49,8 +51,8 @@ interface ResourceEntry {
 }
 
 /** A connection's bound resources as `connections()` lists them. */
-function listedResources(resources: string): ResourceEntry[] {
-  return (JSON.parse(resources) as ResourceEntry[]).map((x) => ({
+function listedResources(resources: unknown): ResourceEntry[] {
+  return jsonColumn<ResourceEntry[]>(resources).map((x) => ({
     key: x.key,
     bindingName: x.bindingName,
     tsType: x.tsType,
@@ -58,21 +60,20 @@ function listedResources(resources: string): ResourceEntry[] {
 }
 
 /** The bound resource a call names, by its key or (case-insensitively) its binding name. */
-function findResource(resources: string, resource: unknown): ResourceEntry | undefined {
-  return (JSON.parse(resources) as ResourceEntry[]).find(
+function findResource(resources: unknown, resource: unknown): ResourceEntry | undefined {
+  return jsonColumn<ResourceEntry[]>(resources).find(
     (r) => r.key === resource || r.bindingName.toLowerCase() === String(resource).toLowerCase(),
   );
 }
 
 async function usable(env: Env, call: GatekeeperCall): Promise<Row[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT id, vendor, scope, owner_user_id, status, title, resources
-     FROM core_integration_connection
-     WHERE vendor = ? AND status = 'active' AND (scope = 'org' OR owner_user_id = ?)`,
-  )
-    .bind(call.vendor, call.user.id)
-    .all<Row>();
-  return results;
+  return env.DB.query
+    .selectFrom("core_integration_connection")
+    .select(["id", "vendor", "scope", "owner_user_id", "status", "title", "resources"])
+    .where("vendor", "=", call.vendor)
+    .where("status", "=", "active")
+    .where((eb) => eb.or([eb("scope", "=", "org"), eb("owner_user_id", "=", call.user.id)]))
+    .execute();
 }
 
 export async function gatekeeperCall(env: Env, call: GatekeeperCall): Promise<unknown> {
@@ -157,25 +158,25 @@ export async function routineMailConnection(
   env: Env,
   automationId: string,
 ): Promise<{ connectionId: string; resource: string }> {
-  const { results } = await env.DB.prepare(
-    `SELECT c.id, c.resources, c.scope, c.status, u.deactivated_at AS owner_deactivated_at
-     FROM core_automation_binding b
-     JOIN core_integration_connection c ON c.id = b.connection_id
-     JOIN core_user u ON u.id = c.owner_user_id
-     WHERE b.automation_id = ? AND b.gatekeeper = 'email-send' AND b.revoked_at IS NULL
-     ORDER BY b.slot`,
-  )
-    .bind(automationId)
-    .all<{
-      id: string;
-      resources: string;
-      scope: string;
-      status: string;
-      owner_deactivated_at: string | null;
-    }>();
+  const results = await env.DB.query
+    .selectFrom("core_automation_binding as b")
+    .innerJoin("core_integration_connection as c", "c.id", "b.connection_id")
+    .innerJoin("core_user as u", "u.id", "c.owner_user_id")
+    .select([
+      "c.id",
+      "c.resources",
+      "c.scope",
+      "c.status",
+      "u.deactivated_at as owner_deactivated_at",
+    ])
+    .where("b.automation_id", "=", automationId)
+    .where("b.gatekeeper", "=", "email-send")
+    .where("b.revoked_at", "is", null)
+    .orderBy("b.slot")
+    .execute();
   for (const row of results) {
     if (row.scope !== "org" || row.status !== "active" || row.owner_deactivated_at) continue;
-    const key = (JSON.parse(row.resources) as { key?: unknown }[])[0]?.key;
+    const key = jsonColumn<{ key?: unknown }[]>(row.resources)[0]?.key;
     if (typeof key === "string") return { connectionId: row.id, resource: key };
   }
   throw new OperationError(
@@ -206,18 +207,29 @@ export async function boundGatekeeperCall(
     reply: { ok: false as const, error: { code, message } },
   });
   const { run } = call;
-  const bindings = await env.DB.prepare(
-    `SELECT b.slot, b.gatekeeper, c.id, c.vendor, c.scope, c.owner_user_id, c.status, c.title,
-            c.resources, u.email AS owner_email, u.name AS owner_name, u.role AS owner_role,
-            u.deactivated_at AS owner_deactivated_at
-     FROM core_automation_binding b
-     JOIN core_integration_connection c ON c.id = b.connection_id
-     JOIN core_user u ON u.id = c.owner_user_id
-     WHERE b.automation_id = ? AND b.revoked_at IS NULL`,
-  )
-    .bind(run.automationId)
-    .all<BoundRow & { slot: string; gatekeeper: string }>();
-  const usableRows = bindings.results.filter((b) => b.gatekeeper === call.vendor);
+  const bindings: (BoundRow & { slot: string; gatekeeper: string })[] = await env.DB.query
+    .selectFrom("core_automation_binding as b")
+    .innerJoin("core_integration_connection as c", "c.id", "b.connection_id")
+    .innerJoin("core_user as u", "u.id", "c.owner_user_id")
+    .select([
+      "b.slot",
+      "b.gatekeeper",
+      "c.id",
+      "c.vendor",
+      "c.scope",
+      "c.owner_user_id",
+      "c.status",
+      "c.title",
+      "c.resources",
+      "u.email as owner_email",
+      "u.name as owner_name",
+      "u.role as owner_role",
+      "u.deactivated_at as owner_deactivated_at",
+    ])
+    .where("b.automation_id", "=", run.automationId)
+    .where("b.revoked_at", "is", null)
+    .execute();
+  const usableRows = bindings.filter((b) => b.gatekeeper === call.vendor);
   if (call.method === "connections") {
     return {
       reply: usableRows.map((r) => ({

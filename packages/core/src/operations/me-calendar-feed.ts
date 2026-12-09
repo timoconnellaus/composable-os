@@ -1,18 +1,3 @@
-// A customer's private calendar feed (stage 62 step 1, ADR 0890): whether they have one, a new
-// address (made, or rotated), and revoking it; and staff revoking one. The feed itself is read at
-// `GET /api/v1/me/feed/<token>.ics` (customers/calendar-feed.ts).
-//
-// The address is a bearer secret (a calendar app polls it with no sign-in), so:
-// - only the customer makes or rotates their own, at the screen (`actors: ["human"]`, never a
-//   pack's tool run for them), for their own account only (the principal's, never an input);
-// - it is answered once, by the call that makes it, and stored only as its hash; nothing of it
-//   reaches the audit log (the summary says only that it was rotated, and `redactResult` keeps
-//   the path out of the row and out of any stored reply);
-// - staff may revoke a customer's feed (`customer.revokeCalendarFeed`), never make or rotate one,
-//   which would hand them a secret of someone else's.
-//
-// The me.* ones are account bookkeeping, not records, so they are `hostInternal` (as the session
-// operations are) and touch only the caller's own account.
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
 import {
@@ -110,7 +95,7 @@ export const meCalendarFeedRotate = defineOperation({
     // (which delete the row in their batch) leaves no feed behind.
     ctx.write(
       CompiledQuery.raw(
-        "INSERT INTO core_customer_feed (customer_id, token_hash, created_at) SELECT id, ?, ? FROM core_customer WHERE id = ? AND person_id = ? AND status = 'active' AND link_state = 'linked' ON CONFLICT (customer_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at",
+        `INSERT INTO core_customer_feed (customer_id, token_hash, created_at) SELECT id, CAST(? AS text), ${"CAST(? AS timestamptz)"} FROM core_customer WHERE id = ? AND person_id = ? AND status = 'active' AND link_state = 'linked' ON CONFLICT (customer_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at`,
         [hash, ctx.now, customerId, personId],
       ),
     );

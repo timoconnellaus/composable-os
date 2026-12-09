@@ -28,7 +28,6 @@ import {
   routinesQuery,
   routineWhy,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { announceLive, type LiveEnv } from "../live/index.ts";
 import type { OperationsEnv } from "../operations.ts";
 import { assistantThreadsFor, extensionHostFor } from "../operations.ts";
@@ -74,7 +73,7 @@ async function message(
         actor: "assistant",
         user: host.user,
         origin: { surface: "assistant", sessionId: host.threadId },
-        db: createCrmDb(host.env.DB),
+        db: host.env.DB,
         ...(extensionHost ? { extensionHost } : {}),
       };
       const made = (await invokeByName(
@@ -115,7 +114,7 @@ export async function deliverRoutineMessage(
 ): Promise<RoutineDelivered> {
   const { runId } = delivery;
   if (runId && host.delivered(runId)) return { outcome: "delivered", seq: 0 };
-  const db = createCrmDb(host.env.DB);
+  const db = host.env.DB;
   const row = (await routinesQuery(db.query)
     .where("r.id", "=", delivery.routineId)
     .where("r.owner_user_id", "=", host.user.id)

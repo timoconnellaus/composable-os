@@ -65,12 +65,12 @@ import {
   type PublicPrincipal,
   tellAdmins,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import {
   propsClientEnvironment,
   refusalResponse,
   servesManyClients,
 } from "@composable-os/db/client-entries";
+import { singleClientEnv } from "@composable-os/db/client-environment";
 import { PROOF } from "@composable-os/db/client-proofs";
 import { clientKeyOf } from "../client-key.ts";
 import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "../media.ts";
@@ -130,7 +130,7 @@ async function noVisitorNotice(env: ApiEnv): Promise<void> {
   const now = new Date(at).toISOString();
   console.error("client app calls name no visitor address: they share one rate limit (ADR 0940)");
   await tellAdmins(
-    createCrmDb(env.DB),
+    env.DB,
     "Your web app does not pass on its visitors' addresses",
     "Calls from your web app over its binding name no visitor's address, so all its visitors " +
       "share one rate limit. Update its src/host.ts: send `headers: () => forVisitor(request)` " +
@@ -204,7 +204,7 @@ export async function boundContext(
       { reason: "one_hat" },
     );
   }
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const address = await boundAddress(request, env);
   if (asPractitioner) {
     const resolved = (await practitioners(env)?.resolveSession(asPractitioner)) ?? null;
@@ -292,7 +292,9 @@ export async function handleBound(request: Request, env: ApiEnv): Promise<Respon
  */
 export class ClientApp extends WorkerEntrypoint<Env, ClientAppProps> {
   override async fetch(request: Request): Promise<Response> {
-    if (!servesManyClients(this.env)) return handleBound(request, this.env as unknown as ApiEnv);
+    if (!servesManyClients(this.env)) {
+      return handleBound(request, singleClientEnv(this.env) as unknown as ApiEnv);
+    }
     let env: Env;
     try {
       env = await propsClientEnvironment(this.env, this.ctx.props, PROOF.clientApp);

@@ -1,13 +1,8 @@
 // The builder's preview copy and its draft scope (stage 87 step 2, ADR 1091).
 //
-// A business's builder runs its app on a copy of its own data. The copy is a second database: on a
-// host of many clients a second `ClientDb` object for the client, named apart from its live one
-// (`draft:<client>`), opened only through cos-client-db's `ClientDbQueries` with a proof of the
-// copy; on a single-client deployment a second D1 database bound as `DRAFT_DB`. Either way it is
-// filled from live by ADR 0614's export and import, and thrown away at Publish and Discard. On a
-// host of many clients the export is a snapshot taken in one pass inside live's object
-// (`ClientDb.snapshot`, `fillCopyFromSnapshot`: live's calls wait only for the read), or for a
-// database too large for one, the export under live's hold (`fillCopy`).
+// A business's builder runs its app on a copy of its own data. The copy is a schema beside the
+// client's, filled by copying the client's schema (postgres-draft.ts, postgres-preview.ts) and
+// thrown away at Publish and Discard.
 //
 // A **draft scope** is the client's environment with the copy as its `DB` and every other store
 // the scope reaches given the draft's own part:
@@ -27,27 +22,18 @@
 // sent: …" where it happened.
 //
 // Exported as `@composable-os/db/client-draft`.
+import { sql } from "kysely";
 import { keepVectorsApart, RUNNER_METHODS } from "./client-bindings.ts";
-import type { ClientDbSnapshot } from "./client-db.ts";
-import type { ClientDbTarget } from "./client-db-service.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
+import type { CrmDb } from "./handle.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
-import {
-  type ExportHold,
-  type ExportPart,
-  emptyDatabase,
-  exportDatabase,
-  importDatabase,
-  SqlExportError,
-  schemaRows,
-} from "./sql-export.ts";
 
 // --- The copy ----------------------------------------------------------------------------------
 
 /** What a client's copy's object is named: never a client id, which holds no `:`. */
 export const COPY_NAME_PREFIX = "draft:";
 
-/** The name of `client`'s preview copy's `ClientDb` object. */
+/** The name of `client`'s preview copy. */
 export function copyObjectName(client: string): string {
   return `${COPY_NAME_PREFIX}${validateClientId(client)}`;
 }
@@ -65,11 +51,10 @@ export interface CopyFilled {
   /** How many times it was taken (a fill whose import failed its checks is taken again). */
   attempts: number;
   /**
-   * How live was read: `snapshot`, in one pass inside its object while its other calls wait
-   * (`ClientDb.snapshot`); `export`, ADR 0614's export under its hold (a database too large for a
-   * snapshot); `unheld`, a single-client deployment's D1.
+   * How live was read: `schema`, a copy of the client's schema made inside the database under
+   * the client's lock (`copySchema`, stage 67).
    */
-  method: "snapshot" | "export" | "unheld";
+  method: "schema";
   /** The copy's bookmark once filled (Undo restores it), or null where there is none. */
   bookmark: string | null;
 }
@@ -84,141 +69,12 @@ export interface PreviewCopy {
   /** Throws the copy away: its tables, and its object's own records. */
   discard(): Promise<void>;
   /**
-   * Puts the copy back to `bookmark` (point-in-time recovery). False where that is not available
-   * (local workerd, D1 through its binding): the caller fills a new copy instead.
+   * Puts the copy back to `bookmark` (point-in-time recovery). False where that is not available:
+   * the caller fills a new copy instead.
    */
   restore(bookmark: string): Promise<boolean>;
   /** The draft scope: the client's environment with the copy as its database. */
   environment<E extends object>(): E;
-}
-
-/** How a fill holds live still: a client database's hold, or nothing (single-client D1). */
-export type CopyHold = ExportHold | "unheld";
-
-/** How many times an unheld fill is taken before it gives up. */
-export const UNHELD_FILL_ATTEMPTS = 3;
-
-/**
- * Fills `copy` from `live`: empties it, then exports live and imports each part as it comes, so
- * no more than one part is held in memory. The schema the import must arrive at is live's own,
- * read once the export is in (a migration between the two refuses the import, which is taken
- * again). With a hold, live refuses writes from the first part to the last; unheld (a
- * single-client deployment's D1, which the host cannot hold), an import that fails its checks is
- * taken again, up to `attempts` times.
- */
-export async function fillCopy(
-  live: D1Database,
-  copy: D1Database,
-  options: { hold: CopyHold; attempts?: number; maxBytes?: number; now?: () => number },
-): Promise<Omit<CopyFilled, "bookmark">> {
-  const now = options.now ?? Date.now;
-  const attempts = options.hold === "unheld" ? (options.attempts ?? UNHELD_FILL_ATTEMPTS) : 1;
-  const started = now();
-  let last: unknown;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    await emptyDatabase(copy);
-    const held = { from: 0, until: 0 };
-    const hold: ExportHold | "unheld" =
-      options.hold === "unheld" ? "unheld" : timedHold(options.hold, now, held);
-    try {
-      const { parts } = await importDatabase(
-        copy,
-        exportDatabase(live, {
-          hold,
-          ...(options.maxBytes !== undefined ? { maxBytes: options.maxBytes } : {}),
-        }),
-        { expectedSchema: () => schemaRows(live) },
-      );
-      return {
-        filledAt: new Date(now()).toISOString(),
-        heldMs: held.from ? (held.until || now()) - held.from : 0,
-        tookMs: now() - started,
-        parts,
-        attempts: attempt,
-        method: options.hold === "unheld" ? "unheld" : "export",
-      };
-    } catch (error) {
-      last = error;
-      if (!(error instanceof SqlExportError)) break;
-    }
-  }
-  await emptyDatabase(copy).catch(() => {});
-  throw last instanceof Error ? last : new Error(String(last));
-}
-
-/** What a live client database offers a copy's fill: a snapshot, a part at a time. */
-export interface SnapshotSource {
-  snapshot(): Promise<ClientDbSnapshot>;
-  snapshotPart(
-    id: string,
-    index: number,
-  ): Promise<{ ok: true; part: ExportPart } | { ok: false; error: string }>;
-}
-
-/**
- * Fills `copy` from a snapshot of live taken in one pass inside its object (`ClientDb.snapshot`,
- * the spec's in-object copy): live's other calls wait only while it is read, and the copy is
- * written afterwards, a part at a time. Null when live refuses a snapshot (its export is larger
- * than a snapshot holds): the caller then fills it with ADR 0614's export under a hold. The
- * schema the import must arrive at is live's, read in the same pass.
- */
-export async function fillCopyFromSnapshot(
-  copy: D1Database,
-  source: SnapshotSource,
-  now: () => number = Date.now,
-): Promise<Omit<CopyFilled, "bookmark"> | null> {
-  const started = now();
-  await emptyDatabase(copy);
-  const snapshot = await source.snapshot();
-  if (!snapshot.ok) return null;
-  async function* parts(id: string, count: number) {
-    for (let index = 0; index < count; index += 1) {
-      const got = await source.snapshotPart(id, index);
-      if (!got.ok) throw new SqlExportError(got.error);
-      yield got.part;
-    }
-  }
-  try {
-    await importDatabase(copy, parts(snapshot.id, snapshot.parts), {
-      expectedSchema: async () => snapshot.schema,
-    });
-  } catch (error) {
-    await emptyDatabase(copy).catch(() => {});
-    throw error;
-  }
-  return {
-    filledAt: new Date(now()).toISOString(),
-    heldMs: snapshot.heldMs,
-    tookMs: now() - started,
-    parts: snapshot.parts,
-    attempts: 1,
-    method: "snapshot",
-  };
-}
-
-/** `hold`, with when it was taken and when it was let go written to `held`. */
-function timedHold(
-  hold: ExportHold,
-  now: () => number,
-  held: { from: number; until: number },
-): ExportHold {
-  return {
-    async begin() {
-      const token = await hold.begin();
-      held.from = now();
-      return token;
-    },
-    renew: (token) => hold.renew(token),
-    async end(token) {
-      await hold.end(token);
-      held.until = now();
-    },
-  };
-}
-
-/** A bookmark that is no bookmark: what local workerd answers `getCurrentBookmark()` with. */
-export function isEmptyBookmark(bookmark: string | null | undefined): boolean {
-  return !bookmark || /^0+(?:-0+)*$/.test(bookmark.replaceAll(/[^0-9a-f-]/gi, ""));
 }
 
 // --- Which environments are draft scopes ---------------------------------------------------------
@@ -245,51 +101,23 @@ export function liveEnvironmentOf(env: object): object | null {
 /** What a client's environment holds its preview copy under, on a host of many clients. */
 export const PREVIEW_COPY_NAME = "COS_PREVIEW_COPY";
 
-/** The single-client deployment's copy: a second D1 database. */
-export const DRAFT_DB_NAME = "DRAFT_DB";
-
-const singleClientCopies = new WeakMap<object, PreviewCopy>();
-
 /**
- * The preview copy of `env`'s client: the one its environment holds on a host of many clients,
- * the `DRAFT_DB` of a single-client deployment, or null (no copy can be made here, or `env` is
- * itself a draft scope: a draft never fills or throws away its own copy).
+ * The preview copy of `env`'s client: the one its environment holds (a schema beside its own,
+ * on a host of many clients and on a single-client deployment, `singleClientEnv`), or null (no
+ * copy can be made here, or `env` is itself a draft scope: a draft never fills or throws away its
+ * own copy).
  */
 export function previewCopyOf(env: object): PreviewCopy | null {
   if (isDraftScope(env)) return null;
   const own = (env as Record<string, unknown>)[PREVIEW_COPY_NAME];
-  if (own && typeof own === "object") return own as PreviewCopy;
-  // A client's environment on a host of many clients holds its copy, or has none.
-  if ((env as { COS_CLIENT_ID?: unknown }).COS_CLIENT_ID !== undefined) return null;
-  const bindings = env as { DB?: D1Database; DRAFT_DB?: D1Database };
-  if (!bindings.DB || !bindings.DRAFT_DB) return null;
-  let copy = singleClientCopies.get(env);
-  if (!copy) {
-    copy = singleClientCopy(env, bindings.DB, bindings.DRAFT_DB);
-    singleClientCopies.set(env, copy);
-  }
-  return copy;
+  return own && typeof own === "object" ? (own as PreviewCopy) : null;
 }
 
-/** A single-client deployment's copy: `DRAFT_DB`, filled unheld, with no bookmarks. */
-function singleClientCopy(env: object, live: D1Database, draft: D1Database): PreviewCopy {
-  let scope: object | null = null;
-  return Object.freeze({
-    async fill() {
-      const filled = await fillCopy(live, draft, { hold: "unheld" });
-      return { ...filled, bookmark: null };
-    },
-    async discard() {
-      await emptyDatabase(draft);
-    },
-    // D1's point-in-time recovery is its REST API's, not the binding's: a new copy instead.
-    restore: async () => false,
-    environment<E extends object>(): E {
-      scope ??= buildDraftEnvironment(env, { database: draft, client: null });
-      return scope as E;
-    },
-  });
-}
+/**
+ * How a client's environment on Postgres makes its preview copy (`previewCopyOverSchema`,
+ * postgres-preview.ts): given how to make the draft scope over the copy's handle.
+ */
+export type SchemaPreviewCopy = (scope: (database: CrmDb) => object) => PreviewCopy;
 
 // --- Refusing what sends -------------------------------------------------------------------------
 
@@ -325,21 +153,15 @@ export function wouldHaveSentWords(method: string, args: readonly unknown[]): st
     .slice(0, 500);
 }
 
-/** Records a refused call in the copy; a failure to record never hides the refusal. */
-export async function recordWouldHaveSent(db: D1Database, refused: WouldHaveSent): Promise<void> {
+/**
+ * Records a refused call in the copy (the copy's handle); a failure to
+ * record never hides the refusal.
+ */
+export async function recordWouldHaveSent(db: CrmDb, refused: WouldHaveSent): Promise<void> {
   try {
-    await db
-      .prepare(
-        "INSERT INTO core_build_would_send (id, at, target, method, words) VALUES (?, ?, ?, ?, ?)",
-      )
-      .bind(
-        crypto.randomUUID(),
-        new Date().toISOString(),
-        refused.target,
-        refused.method,
-        refused.words,
-      )
-      .run();
+    await sql`INSERT INTO core_build_would_send (id, at, target, method, words)
+      VALUES (${crypto.randomUUID()}, ${new Date().toISOString()}, ${refused.target},
+        ${refused.method}, ${refused.words})`.execute(db.query);
   } catch (error) {
     console.warn("cos.draft.would_send_unrecorded", String(error).slice(0, 200));
   }
@@ -347,16 +169,13 @@ export async function recordWouldHaveSent(db: D1Database, refused: WouldHaveSent
 
 /** The calls a draft scope made that it was refused, newest first (the preview shows them). */
 export async function wouldHaveSent(
-  db: D1Database,
+  db: CrmDb,
   limit = 50,
 ): Promise<(WouldHaveSent & { id: string; at: string })[]> {
-  const { results } = await db
-    .prepare(
-      "SELECT id, at, target, method, words FROM core_build_would_send ORDER BY at DESC LIMIT ?",
-    )
-    .bind(Math.max(1, Math.min(500, Math.floor(limit))))
-    .all<WouldHaveSent & { id: string; at: string }>();
-  return results;
+  const { rows } = await sql<WouldHaveSent & { id: string; at: string }>`
+    SELECT id, at, target, method, words FROM core_build_would_send
+    ORDER BY at DESC, id LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`.execute(db.query);
+  return [...rows];
 }
 
 type Recorder = (refused: WouldHaveSent) => Promise<void>;
@@ -813,8 +632,8 @@ function draftRunner(raw: DraftRunnerEntry, client: ClientId | null): unknown {
 
 /** What a draft scope is built from beside the client's live environment. */
 export interface DraftParts {
-  /** The copy. */
-  database: D1Database;
+  /** The copy: its schema's handle. */
+  database: CrmDb;
   /** The client, on a host of many clients; null on a single-client deployment. */
   client: ClientId | null;
   /** The raw search index (the draft's own namespace is made over it); live's when absent. */
@@ -835,7 +654,6 @@ const LEFT_OUT = new Set([
   "STREAM_SIGNING_JWK",
   "STREAM_SIGNING_KEY_ID",
   PREVIEW_COPY_NAME,
-  DRAFT_DB_NAME,
 ]);
 
 /**
@@ -917,36 +735,4 @@ function isKeptApart(name: string): boolean {
   return ENV_NAME_PATTERNS.some(
     ({ pattern, use }) => pattern.test(name) && use.use === "kept-apart",
   );
-}
-
-// --- A host of many clients: the copy through cos-client-db ----------------------------------------
-
-/** What cos-client-db's `ClientDbQueries` offers for a client's copy (client-db-service.ts). */
-export interface CopyService {
-  fillCopy(target: ClientDbTarget): Promise<CopyFilled>;
-  discardCopy(target: ClientDbTarget): Promise<void>;
-  restoreCopy(target: ClientDbTarget, bookmark: string): Promise<boolean>;
-}
-
-/**
- * A client's preview copy on a host of many clients: its fill, discard and restore are
- * cos-client-db's (which alone holds the namespace, and so the live database's hold), each call
- * carrying the host's proof of the client's copy; `scope` makes the draft scope's environment.
- */
-export function previewCopyOverService(
-  service: CopyService,
-  target: ClientDbTarget,
-  scope: () => object,
-): PreviewCopy {
-  const fixed = Object.freeze({ ...target });
-  let made: object | null = null;
-  return Object.freeze({
-    fill: () => service.fillCopy(fixed),
-    discard: () => service.discardCopy(fixed),
-    restore: (bookmark: string) => service.restoreCopy(fixed, bookmark),
-    environment<E extends object>(): E {
-      made ??= scope();
-      return made as E;
-    },
-  });
 }

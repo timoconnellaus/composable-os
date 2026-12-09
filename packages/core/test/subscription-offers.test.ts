@@ -5,7 +5,8 @@
 // trial used; it is taken once, under two takes at once too; it expires on its date (under 48
 // hours: charged at once); staff withdraw it; the report says who took theirs and when they are
 // charged from.
-import { env } from "cloudflare:workers";
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,6 +21,7 @@ import {
   sweepSubscriptions,
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -152,16 +154,17 @@ const confirm = (started: Started) =>
     }),
   );
 
-async function offer(id: string) {
-  return env.DB.prepare("SELECT * FROM core_subscription_offer WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+/** An offer's row, its flag read as a boolean on either database. */
+async function offer(id: string): Promise<Record<string, unknown> | null> {
+  const row = await rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_subscription_offer WHERE id = ?",
+    id,
+  );
+  return row && { ...row, charged_from_start: flag(row.charged_from_start) };
 }
 
 async function count(sql: string, ...binds: unknown[]) {
-  const row = await env.DB.prepare(sql)
-    .bind(...binds)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(sql, ...binds);
   return Number(row?.n);
 }
 
@@ -344,9 +347,10 @@ describe("the import", () => {
       staff(),
     );
     const email = (
-      await env.DB.prepare("SELECT email FROM core_person_emails WHERE person_id = ?")
-        .bind(person.id)
-        .first<{ email: string }>()
+      await rawSql.first<{ email: string }>(
+        "SELECT email FROM core_person_emails WHERE person_id = ?",
+        person.id,
+      )
     )?.email as string;
     const rows = [{ email, freeUntil: dateIn(20) }];
     expect((await importOffers(rows)).results[0]?.signIn).toBeNull();
@@ -355,9 +359,11 @@ describe("the import", () => {
     ).toBe(0);
     const manager = await createUser("member");
     // A member granted subscriptions:manage alone (ADR 0449), not users:manage.
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify(["subscriptions:manage"]), manager.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify(["subscriptions:manage"]),
+      manager.id,
+    );
     // With the grant they import; inviting is users:manage's.
     expect(
       (await importOffers(rows, {}, context(manager, { integrations: runtime }))).results[0]
@@ -419,7 +425,7 @@ describe("taking an offer", () => {
     await confirm(started);
     expect(await offer(offerId)).toMatchObject({
       subscription_id: started.subscriptionId,
-      charged_from_start: 0,
+      charged_from_start: false,
     });
     expect(
       await count(
@@ -472,9 +478,11 @@ describe("taking an offer", () => {
     const { buyer, offerId } = await moving(20, "twoaddr");
     // Their account moves to another address of theirs.
     const second = `${unique("second")}@buyers.example`;
-    await env.DB.prepare("UPDATE core_customer SET email = ? WHERE id = ?")
-      .bind(second, buyer.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET email = ? WHERE id = ?",
+      second,
+      buyer.principal.customerId,
+    );
     expect((await refusal(take(buyer, offerId))).code).toBe("not_found");
     expect(
       (await run<{ offers: unknown[] }>("subscription.offer.mine", {}, as(buyer))).offers,
@@ -539,7 +547,7 @@ describe("taking an offer", () => {
     await confirm(started);
     expect(await offer(String(results[0]?.offerId))).toMatchObject({
       subscription_id: started.subscriptionId,
-      charged_from_start: 1,
+      charged_from_start: true,
     });
 
     // Taken charged at once: no trial while that subscription runs.
@@ -598,11 +606,11 @@ describe("taking an offer", () => {
     expect(out.pageOpen).toBe(true);
     await confirm(started);
     expect((await offer(offerId))?.subscription_id).toBe(started.subscriptionId);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT title FROM core_notifications WHERE user_id = ? AND title = ?",
-    )
-      .bind(admin.id, "A withdrawn continuation offer was taken")
-      .all();
+      admin.id,
+      "A withdrawn continuation offer was taken",
+    );
     expect(results).toHaveLength(1);
   });
 });
@@ -743,12 +751,11 @@ describe("review of step 4", () => {
     expect(fresh).not.toBe(offerId);
     expect(await offer(offerId)).toMatchObject({ reissued_as: fresh });
     expect((await offer(offerId))?.withdrawn_at).not.toBeNull();
-    const changes = await env.DB.prepare(
+    const changes = await rawSql.all<{ diff: string }>(
       "SELECT c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'subscription.offer.import'",
-    )
-      .bind(fresh)
-      .all<{ diff: string }>();
-    expect(changes.results.map((c) => JSON.parse(c.diff).reissuedFrom?.after)).toEqual([offerId]);
+      fresh,
+    );
+    expect(changes.map((c) => jsonColumn(c.diff).reissuedFrom?.after)).toEqual([offerId]);
     // The fresh one is takeable; the withdrawn one is not.
     expect((await refusal(take(buyer, offerId))).details).toMatchObject({
       rule: "offer_withdrawn",
@@ -780,11 +787,10 @@ describe("review of step 4", () => {
       // Whatever won, a page held from the offer is for the date the offer has now.
       const now = await offer(offerId);
       if (now?.checkout_id) {
-        const checkout = await env.DB.prepare(
+        const checkout = await rawSql.first<{ trial_end: string }>(
           "SELECT trial_end FROM core_subscription_checkout WHERE id = ?",
-        )
-          .bind(now.checkout_id)
-          .first<{ trial_end: string }>();
+          now.checkout_id,
+        );
         expect(checkout?.trial_end).toBe(now.free_until);
       }
     }
@@ -805,16 +811,18 @@ describe("review of step 4", () => {
     const { offerId } = await moving(20, "stale");
     const version = Number((await offer(offerId))?.version);
     // Another change lands first (as a take or a withdrawal would).
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_offer SET reference = 'meanwhile', version = version + 1 WHERE id = ?",
-    )
-      .bind(offerId)
-      .run();
+      offerId,
+    );
     // A write made from the older read is refused by the database.
     await expect(
-      env.DB.prepare("UPDATE core_subscription_offer SET free_until = ?, version = ? WHERE id = ?")
-        .bind(new Date(Date.now() + 90 * DAY).toISOString(), version + 1, offerId)
-        .run(),
+      rawSql.run(
+        "UPDATE core_subscription_offer SET free_until = ?, version = ? WHERE id = ?",
+        new Date(Date.now() + 90 * DAY).toISOString(),
+        version + 1,
+        offerId,
+      ),
     ).rejects.toThrow(/core_subscription_offer_stale/);
     expect((await offer(offerId))?.reference).toBe("meanwhile");
     // A take prepared before that change: its hold is written at the version it read, and the
@@ -845,18 +853,19 @@ describe("review of step 4", () => {
     );
     const emailOf = async (id: string) =>
       (
-        await env.DB.prepare("SELECT email FROM core_person_emails WHERE person_id = ?")
-          .bind(id)
-          .first<{ email: string }>()
+        await rawSql.first<{ email: string }>(
+          "SELECT email FROM core_person_emails WHERE person_id = ?",
+          id,
+        )
       )?.email as string;
     const good = await emailOf(ok.id);
     const bad = await emailOf(blocked.id);
     // The address is on the erased list (an earlier person with it was erased).
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(bad), new Date().toISOString())
-      .run();
+      await erasedAddressHash(bad),
+      new Date().toISOString(),
+    );
     const rows = [
       { email: bad, freeUntil: dateIn(20) },
       { email: good, freeUntil: dateIn(20) },
@@ -868,12 +877,11 @@ describe("review of step 4", () => {
       ["created", "invite_refused"],
       ["created", "invited"],
     ]);
-    const recorded = await env.DB.prepare(
+    const recorded = await rawSql.all<{ object_type: string }>(
       "SELECT object_type FROM core_audit_changes WHERE record_id = ?",
-    )
-      .bind(good)
-      .all<{ object_type: string }>();
-    expect(recorded.results.map((r) => r.object_type)).toContain("customer_invite");
+      good,
+    );
+    expect(recorded.map((r) => r.object_type)).toContain("customer_invite");
   });
 
   it("keeps the report a person's, counts by status and refuses a cursor it did not give", async () => {
@@ -892,9 +900,11 @@ describe("review of step 4", () => {
       {},
       staff(),
     );
-    const { results } = await env.DB.prepare(
-      "SELECT subscription_id, withdrawn_at, free_until FROM core_subscription_offer",
-    ).all<{ subscription_id: string | null; withdrawn_at: string | null; free_until: string }>();
+    const results = await rawSql.all<{
+      subscription_id: string | null;
+      withdrawn_at: string | null;
+      free_until: string;
+    }>("SELECT subscription_id, withdrawn_at, free_until FROM core_subscription_offer");
     const now = new Date().toISOString();
     const by = (f: (r: (typeof results)[number]) => boolean) => results.filter(f).length;
     expect(counts).toEqual({
@@ -946,11 +956,11 @@ describe("review of step 4", () => {
         rule: "offer_plan",
       });
       expect((await sweepSubscriptions(db, new Date().toISOString())).offerPlansGone).toBe(1);
-      const { results: told } = await env.DB.prepare(
+      const told = await rawSql.all(
         "SELECT title FROM core_notifications WHERE user_id = ? AND title = ?",
-      )
-        .bind(admin.id, "Continuation offers have no plan to be taken on")
-        .all();
+        admin.id,
+        "Continuation offers have no plan to be taken on",
+      );
       expect(told).toHaveLength(1);
     } finally {
       await run("record.delete", { object: PLAN, id: other }, staff());
@@ -962,22 +972,25 @@ describe("review of step 4", () => {
 });
 
 describe("the report's bound variables", () => {
-  it("lists a full page of untaken offers within D1's 100 bound variables a statement", async () => {
+  it("lists a full page of untaken offers within the 100 bound variables a statement", async () => {
     // More untaken offers, each its own Person's, than one statement may bind: the report reads
     // their running subscriptions in one statement.
     const now = new Date().toISOString();
     const freeUntil = new Date(Date.now() + 20 * DAY).toISOString();
     const people = Array.from({ length: 120 }, () => unique("bulk"));
-    await env.DB.batch(
+    await rawSql.batch(
       people.flatMap((id) => [
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?)",
-        ).bind(id, "Bulk member", now, now),
-        env.DB.prepare(
+          id,
+          "Bulk member",
+          now,
+          now,
+        ),
+        rawSql.statement(
           `INSERT INTO core_subscription_offer
              (id, plan_object, plan_id, email, person_id, free_until, imported_by, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(
           `sof_${id}`,
           PLAN,
           plan,

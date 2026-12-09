@@ -18,7 +18,6 @@ import {
   redeemSignInConfirmation,
   resolveActingUser,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { escapeHtml } from "../html.ts";
@@ -106,7 +105,7 @@ async function signedInAccount(
   const result = await authorize(request, env, { handlerType: "router" });
   if (!result.ok) return result.response;
   if (!result.principal) return refuse(401, "Sign in first");
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   let userId: string;
   try {
     // Under Access a first visit makes the account (and accepts its invite), as any page does.
@@ -176,7 +175,7 @@ export async function handleNativeStaffSignIn(request: Request, env: NativeEnv):
     if (account instanceof Response) return account;
     // Nothing is issued here: the page asks first.
     const token = await issueSignInConfirmation(
-      createCrmDb(env.DB),
+      env.DB,
       { userId: account.userId, ...asked },
       new Date(),
     );
@@ -194,7 +193,7 @@ export async function handleNativeStaffSignIn(request: Request, env: NativeEnv):
   if (!asked) return invalid();
   const account = await signedInAccount(request, env);
   if (account instanceof Response) return account;
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const now = new Date();
   const confirmed = await redeemSignInConfirmation(
     db,

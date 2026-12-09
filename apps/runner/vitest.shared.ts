@@ -1,13 +1,11 @@
 import { fileURLToPath } from "node:url";
-import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
-import { clientDbSetupFiles, withClientDb } from "@composable-os/db/testing/vitest";
+import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
 import { bundleGatekeeper, FAKE_EMAIL_SERVICE } from "./vitest.gatekeepers.ts";
 
-const migrationsDir = fileURLToPath(new URL("../../packages/db/migrations", import.meta.url));
-
 /**
- * cos-runner's suite: `include` its test files, with `setupFiles` after the migrations. Its own
+ * cos-runner's suite: `include` its test files, with `setupFiles` after the one giving each test
+ * file its own schema on Postgres. Its own
  * files (vitest.config.ts) and the products' scenarios and product tests (vitest.products.config.ts)
  * run on the same host, in separate runs.
  */
@@ -21,10 +19,9 @@ export const runnerTestConfig = (
     catalogue,
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
-      // COS_TEST_DB=client-db: env.DB is a client's database (stage 66, ADR 0612).
-      miniflare: await withClientDb({
+      // env.DB is the test file's own schema on Postgres (stage 67).
+      miniflare: withPostgres({
         bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(migrationsDir),
           // Stage 6a: the fake OAuth provider and gatekeeper (fake transports only, no accounts).
           INTEGRATIONS_FAKE_PROVIDER: "true",
           APP_ORIGIN: "http://crm.test",
@@ -171,5 +168,5 @@ export const runnerTestConfig = (
         ],
       }),
     }),
-    setupFiles: clientDbSetupFiles(["./test/apply-migrations.ts", ...setupFiles]),
+    setupFiles: postgresSetupFiles(setupFiles),
   });

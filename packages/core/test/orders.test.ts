@@ -3,7 +3,7 @@
 // Acceptance criteria 3 (prices are the host's), 4 and 5 as far as they live in the host (the
 // gatekeeper and the webhook route are the other half), 7 (guest checkout), 9 (currency), 10
 // (isolation, with test/audiences-isolation.test.ts) and 12a (deposit).
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../src/index.ts";
 import { orderStartInput } from "../src/operations/order.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
   type Buyer,
@@ -90,11 +91,11 @@ const pay = (orderId: string, amount: number, extra: Record<string, unknown> = {
   );
 
 async function adminNotices(key: string): Promise<number> {
-  const row = (await env.DB.prepare(
+  const row = (await rawSql.first(
     "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE ?",
-  )
-    .bind(admin.id, `${key}%`)
-    .first()) as { n: number };
+    admin.id,
+    `${key}%`,
+  )) as { n: number };
   return Number(row.n);
 }
 
@@ -395,9 +396,7 @@ describe("only a verified payment marks an order paid (criterion 4, host side)",
     const order = await start(outside(alice.principal), [{ id: general }]);
     // A raw write that says nothing of the version it read, as a bug would make it.
     await expect(
-      env.DB.prepare("UPDATE core_order SET paid = 12000, state = 'paid' WHERE id = ?")
-        .bind(order.id)
-        .run(),
+      rawSql.run("UPDATE core_order SET paid = 12000, state = 'paid' WHERE id = ?", order.id),
     ).rejects.toThrow(/core_order_stale/);
     expect(await orderRow(order.id)).toMatchObject({ state: "pending", paid: 0 });
   });
@@ -672,20 +671,19 @@ describe("buying without an account (criterion 7)", () => {
     const stored = await orderRow(order.id);
     expect(stored).toMatchObject({ email: email.toLowerCase(), placed_as: "public" });
     expect(stored.person_id).toBeTruthy();
-    const person = (await env.DB.prepare(
+    const person = (await rawSql.first(
       "SELECT p.id, p.created_by FROM core_person p JOIN core_person_emails e ON e.person_id = p.id WHERE e.email = ?",
-    )
-      .bind(email.toLowerCase())
-      .first()) as { id: string; created_by: string };
+      email.toLowerCase(),
+    )) as { id: string; created_by: string };
     expect(person.id).toBe(stored.person_id);
     // Created for an admin, as at a customer's first sign-in: never for the guest.
     expect(person.created_by).toBeTruthy();
     // The token is not kept, and not in the audit log.
     expect(stored.access_hash).not.toBe(order.token);
-    const audit = (await env.DB.prepare(
+    const audit = await rawSql.all<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'order.start' ORDER BY at DESC LIMIT 5",
-    ).all()) as { results: { input: string; result: string }[] };
-    expect(JSON.stringify(audit.results)).not.toContain(order.token as string);
+    );
+    expect(JSON.stringify(audit)).not.toContain(order.token as string);
 
     // A second order with the same address is the same Person's.
     const again = await start(outside(PUBLIC), [{ id: general }], { email: email.toUpperCase() });
@@ -718,10 +716,12 @@ describe("buying without an account (criterion 7)", () => {
       { givenName: "Second", emails: [{ email: `${unique("other")}@guests.example` }] },
       context(admin),
     );
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(email, second.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      email,
+      second.id,
+    );
     const before = await adminNotices("order.several_people");
     const order = await start(outside(PUBLIC), [{ id: general }], { email });
     expect((await orderRow(order.id)).person_id).toBeNull();
@@ -778,9 +778,11 @@ describe("buying without an account (criterion 7)", () => {
     // its address.
     const personId = (await orderRow(order.id)).person_id as string;
     const stopped = new Date(Date.now() - 86_400_000).toISOString();
-    await env.DB.prepare("UPDATE core_order SET access_until = ?, person_id = NULL WHERE id = ?")
-      .bind(stopped, order.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_order SET access_until = ?, person_id = NULL WHERE id = ?",
+      stopped,
+      order.id,
+    );
     await run("order.setPerson", { id: order.id, personId }, staff());
     expect(await orderRow(order.id)).toMatchObject({ person_id: personId, access_until: stopped });
     expect(
@@ -805,17 +807,19 @@ describe("buying without an account (criterion 7)", () => {
 
   it("an erased person's address cannot start an order, with the words a bad address gets", async () => {
     const email = `${unique("erased")}@guests.example`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at, erased_by) VALUES (?, 'person', ?, ?)",
-    )
-      .bind(await erasedAddressHash(email), new Date().toISOString(), admin.id)
-      .run();
+      await erasedAddressHash(email),
+      new Date().toISOString(),
+      admin.id,
+    );
     const erased = await refusal(start(outside(PUBLIC), [{ id: general }], { email }));
     const bad = await refusal(start(outside(PUBLIC), [{ id: general }], { email: "nope" }));
     expect(erased).toEqual(bad);
-    const row = (await env.DB.prepare("SELECT count(*) AS n FROM core_order WHERE email = ?")
-      .bind(email)
-      .first()) as { n: number };
+    const row = (await rawSql.first(
+      "SELECT count(*) AS n FROM core_order WHERE email = ?",
+      email,
+    )) as { n: number };
     expect(row.n).toBe(0);
   });
 });
@@ -841,10 +845,11 @@ describe("the engine's hook when a record moves (ADR 0426)", () => {
       const order = await start(outside(alice.principal), [{ id: general }]);
       await pay(order.id, 12_000);
       expect(seen).toEqual(["new→pending by host", "pending→paid by host"]);
-      const row = (await env.DB.prepare("SELECT value FROM core_settings WHERE key = ?")
-        .bind(`hook_saw_${order.id}`)
-        .first()) as { value: string } | null;
-      expect(row?.value).toBe("12000");
+      const row = (await rawSql.first(
+        "SELECT value FROM core_settings WHERE key = ?",
+        `hook_saw_${order.id}`,
+      )) as { value: string } | null;
+      expect(jsonColumn(row?.value)).toBe(12000);
 
       const second = await start(outside(alice.principal), [{ id: general }]);
       await expect(run("order.cancel", { id: second.id }, staff())).rejects.toThrow();

@@ -2,7 +2,6 @@
 // soon as the record, its timeline, tasks or the model change, regenerated only on request, and
 // always labelled AI-generated. Covers record summaries, meeting prep, activity one-liners and
 // change-set summaries.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +11,7 @@ import {
   PendingApprovalError,
 } from "../src/index.ts";
 import { testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 let member: ActingUser;
@@ -27,7 +27,7 @@ const { models } = testRunner({
 
 beforeAll(async () => {
   member = await createUser("member");
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 const ctx = (overrides = {}) => context(member, { models, ...overrides });

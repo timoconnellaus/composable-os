@@ -12,8 +12,8 @@
 // off each covered shift that has not started and offers it to everyone eligible (decision 7),
 // through the same statements as `staffing.assign` (the record write) and `staffing.offer`
 // (`takeOffShifts`, operations/staffing-leave.ts).
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import { type CoreDatabase, jsonRows, typed } from "@composable-os/db";
+import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -371,8 +371,9 @@ export function noticesStatement(
       link: n.link ? JSON.stringify(n.link) : null,
     }));
   if (!rows.length) return null;
-  return CompiledQuery.raw(
-    "INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.to'), 'system.message', json_extract(value, '$.title'), json_extract(value, '$.body'), json_extract(value, '$.link'), ?, NULL, 0, NULL, ? FROM json_each(?)",
-    [JSON.stringify({ actor: ctx.actor, userId: me }), ctx.now, JSON.stringify(rows)],
-  );
+  const source = JSON.stringify({ actor: ctx.actor, userId: me });
+  return sql`INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at)
+    SELECT j.value ->> 'id', j.value ->> 'to', 'system.message', j.value ->> 'title', j.value ->> 'body', j.value ->> 'link',
+      ${typed(ctx.db, source, "jsonb")}, NULL, false, NULL, ${typed(ctx.db, ctx.now, "timestamptz")}
+    FROM ${jsonRows(ctx.db, rows)} WHERE true ON CONFLICT DO NOTHING`.compile(ctx.db);
 }

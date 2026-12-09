@@ -2,7 +2,7 @@
 // manifests, so they appear in the registry (and so as MCP tools) next to core operations. The
 // handler runs the tool in the sandbox through the extension host.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, type ToolManifest, toolPermissions } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -264,7 +264,7 @@ async function manifests(db: Kysely<CoreDatabase>, id?: string): Promise<Install
   if (id) query = query.where("id", "=", id);
   const rows = await query.execute();
   return rows.map((row) => ({
-    manifest: JSON.parse(row.manifest) as ExtensionManifest,
+    manifest: jsonColumn(row.manifest) as ExtensionManifest,
     source: row.source,
   }));
 }

@@ -35,7 +35,7 @@ import {
   waitingFor,
   workflowInstanceId,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumn } from "@composable-os/db";
 import type { AutomationJournalEntry, AutomationTriggerType } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { deliverNotificationRoutes } from "../notifications/deliver.ts";
@@ -81,7 +81,7 @@ export interface CandidateOrigin {
 }
 
 export interface DispatchEnv {
-  DB: D1Database;
+  DB: CrmDb;
   AUTOMATION_WORKFLOW: Workflow<AutomationRunParams>;
   AUTOMATION_RATE_LIMIT?: RateLimitBinding;
 }
@@ -157,7 +157,7 @@ export async function startRuns(
 ): Promise<StartResult> {
   const result = emptyResult();
   if (!candidates.length) return result;
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const db = crm.query;
   const now = (options.now ?? new Date()).toISOString();
   const settings = preloaded ?? (await loadAutomationSettings(db));
@@ -643,7 +643,7 @@ export async function runDeferredDue(
   at: Date = new Date(),
   { perTick = DRAIN_PER_TICK }: { perTick?: number } = {},
 ): Promise<{ started: number; waiting: number }> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const db = crm.query;
   const now = at.toISOString();
   const settings = await loadAutomationSettings(db);
@@ -689,7 +689,7 @@ export async function runDeferredDue(
   const startedIds: string[] = [];
   let waiting = held;
   for (const automation of due) {
-    const spec = JSON.parse(automation.spec) as AutomationDefinition["spec"];
+    const spec = jsonColumn<AutomationDefinition["spec"]>(automation.spec);
     const rows = await db
       .selectFrom("core_automation_runs")
       .select([
@@ -741,7 +741,7 @@ export async function runDeferredDue(
         waiting += rows.length - n;
         break;
       }
-      const t = JSON.parse(row.trigger) as StoredTrigger;
+      const t = jsonColumn<StoredTrigger>(row.trigger);
       const chain = t.chain ?? [];
       instances.push({
         id: row.workflow_id,
@@ -791,7 +791,7 @@ export async function dispatchAutomationMessages(
 ): Promise<StartResult> {
   const total = emptyResult();
   if (!messages.length) return total;
-  const db = createCrmDb(env.DB).query;
+  const db = env.DB.query;
   // Trigger sources read extension objects from the field registry (a stage relation's status
   // field for `{ stageType }`); a fresh isolate has only core objects until it is refreshed.
   await refreshSchemaRegistry(db);
@@ -844,8 +844,8 @@ async function wakeReviewedRun(
   actionId: string,
   decision: string,
 ): Promise<void> {
-  const row = await createCrmDb(env.DB)
-    .query.selectFrom("core_automation_runs")
+  const row = await env.DB.query
+    .selectFrom("core_automation_runs")
     .select(["workflow_id"])
     .where("id", "=", runId)
     .executeTakeFirst();

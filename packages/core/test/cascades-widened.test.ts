@@ -6,7 +6,6 @@
 // (a person, the host, an import, a timed move), the Trash, a follower made under the move (the
 // batch fails whole), a parent move refused whole when a child's claim is refused, the limit across
 // every following object, and what one follower costs the batch. Every clock is injected.
-import { env } from "cloudflare:workers";
 import type { CrmDb } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -27,6 +26,7 @@ import {
 } from "../src/index.ts";
 import { FOLLOWER_QUERIES_MAX, FOLLOWERS_MAX } from "../src/records/follows.ts";
 import { meterQueries } from "../src/records/query-meter.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal as refused, unique } from "./helpers.ts";
 
@@ -335,20 +335,20 @@ async function stateOf(object: string, id: string): Promise<string> {
 }
 
 async function timeClaims(object: string, ids: string[]): Promise<number> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all(
     `SELECT record_id FROM core_staff_time WHERE object_type = ? AND record_id IN (${ids.map(() => "?").join(", ")})`,
-  )
-    .bind(object, ...ids)
-    .all();
+    object,
+    ...ids,
+  );
   return results.length;
 }
 
 async function takenOn(id: string): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT held + taken AS n FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(EVENT, id)
-    .first<{ n: number }>();
+    EVENT,
+    id,
+  );
   return row?.n ?? 0;
 }
 
@@ -698,11 +698,11 @@ describe("the limit and what a follower costs (ADR 0841)", () => {
     return { queries: meter.queries, statements: meter.batchStatements };
   }
 
-  it("each follower costs at most FOLLOWER_QUERIES_MAX queries, so a move at the limit fits D1's 1,000", async () => {
+  it("each follower costs at most FOLLOWER_QUERIES_MAX queries, so a move at the limit fits the 1,000", async () => {
     const none = await cancelCost(0, 0);
     const crewOnly = await cancelCost(4, 0);
     const usesOnly = await cancelCost(0, 4);
-    // D1 counts each read and each batch as one query: the reads are what grows.
+    // Each read and each batch counts as one query: the reads are what grows.
     const perCrew = (crewOnly.queries - none.queries) / 4;
     const perUse = (usesOnly.queries - none.queries) / 4;
     const per = Math.max(perCrew, perUse);

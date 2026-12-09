@@ -1,5 +1,5 @@
 // Stage 32b, build steps 6 and 7 (ADRs 0530 to 0532): plan changes and pauses of a membership in
-// the real host, with real D1, the real payments gatekeeper and its fake provider, and the
+// the real host, with real Postgres, the real payments gatekeeper and its fake provider, and the
 // Memberships dashboard against this file's own fixture, worked out by hand (criterion 16). Its
 // own file, so the database holds only this fixture and every number is exact.
 //
@@ -24,6 +24,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
@@ -88,17 +89,14 @@ const create = async (object: string, values: Record<string, unknown>) =>
 const createMember = async (label: string) => (await newCustomer(staff(admin), label)).principal;
 
 async function subscription(id: string) {
-  return env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
 }
 
 async function membershipOf(subscriptionId: string): Promise<Record<string, unknown> | null> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ record_id: string }>(
     "SELECT record_id FROM core_subscription_grant WHERE subscription_id = ?",
-  )
-    .bind(subscriptionId)
-    .first<{ record_id: string }>();
+    subscriptionId,
+  );
   if (!row) return null;
   return {
     id: row.record_id,
@@ -217,19 +215,22 @@ describe("plan changes through the fake provider (decision 12)", () => {
       { timeout: 20_000 },
     );
     expect(await subscription(ann.id)).toMatchObject({ plan_id: unlimited, amount: 7000 });
-    const orders = await env.DB.prepare(
-      "SELECT o.total, o.period_flag, l.title FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE o.subscription_id = ? ORDER BY o.created_at",
-    )
-      .bind(ann.id)
-      .all<{ total: number; period_flag: string | null; title: string }>();
-    // The first period, then the rest of it at the difference: nearly a whole month was left.
-    expect(orders.results).toHaveLength(2);
-    expect(orders.results[0]).toMatchObject({ total: 3000, period_flag: null });
-    proration = orders.results[1]?.total ?? 0;
+    const ordered = () =>
+      rawSql.all<{ total: number; period_flag: string | null; title: string }>(
+        "SELECT o.total, o.period_flag, l.title FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE o.subscription_id = ? ORDER BY o.created_at",
+        ann.id,
+      );
+    // The first period, then the rest of it at the difference: nearly a whole month was left. The
+    // proration's order comes from the provider's own event, which may land after the plan's.
+    await vi.waitFor(async () => expect(await ordered()).toHaveLength(2), { timeout: 20_000 });
+    const orders = await ordered();
+    expect(orders).toHaveLength(2);
+    expect(orders[0]).toMatchObject({ total: 3000, period_flag: null });
+    proration = orders[1]?.total ?? 0;
     expect(proration).toBeGreaterThan(3990);
     expect(proration).toBeLessThanOrEqual(4000);
-    expect(orders.results[1]).toMatchObject({ period_flag: null });
-    expect(orders.results[1]?.title).toContain("upgrade from Three a week");
+    expect(orders[1]).toMatchObject({ period_flag: null });
+    expect(orders[1]?.title).toContain("upgrade from Three a week");
   });
 
   it("a downgrade keeps the plan paid for until the next period, then holds the new one", async () => {
@@ -320,11 +321,10 @@ describe("plan changes through the fake provider (decision 12)", () => {
       async () => expect(await membershipOf(ben.id)).toMatchObject({ plan: one, uses: 1 }),
       { timeout: 20_000 },
     );
-    const renewal = await env.DB.prepare(
+    const renewal = await rawSql.first(
       "SELECT total, period_flag FROM core_order WHERE invoice_ref = ?",
-    )
-      .bind(benRenewal)
-      .first();
+      benRenewal,
+    );
     expect(renewal).toEqual({ total: 1500, period_flag: null });
   });
 });
@@ -433,11 +433,10 @@ describe("ending a pause", () => {
     });
     expect((await subscription(cat.id))?.state).toBe("active");
     // A first period after the pause, if anything was owed on it, is not flagged.
-    const flagged = await env.DB.prepare(
+    const flagged = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_order WHERE subscription_id = ? AND period_flag IS NOT NULL",
-    )
-      .bind(cat.id)
-      .first<{ n: number }>();
+      cat.id,
+    );
     expect(flagged?.n).toBe(0);
   });
 });
@@ -457,11 +456,11 @@ describe("the gatekeeper's typed refusal (second review)", () => {
       staff(admin),
     );
     // The host's row lapses (as a day passing would) while the provider still holds the pause.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_change SET expires_at = ? WHERE subscription_id = ? AND state = 'requested'",
-    )
-      .bind(new Date(Date.now() - 60_000).toISOString(), dee.id)
-      .run();
+      new Date(Date.now() - 60_000).toISOString(),
+      dee.id,
+    );
     const refused = await refusal(
       run(
         "subscription.pause",
@@ -470,11 +469,10 @@ describe("the gatekeeper's typed refusal (second review)", () => {
       ),
     );
     expect(refused.details).toMatchObject({ rule: "provider_refused" });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<Record<string, unknown>>(
       "SELECT state, call_outcome, call_error FROM core_subscription_change WHERE subscription_id = ? ORDER BY requested_at DESC LIMIT 1",
-    )
-      .bind(dee.id)
-      .first<Record<string, unknown>>();
+      dee.id,
+    );
     expect(row).toMatchObject({ state: "lapsed", call_outcome: "refused" });
     // The tag is read and removed: the words kept are the provider's.
     expect(String(row?.call_error)).not.toContain("[apply-outcome:");

@@ -1,4 +1,4 @@
-// task.* operations end to end on real D1.
+// task.* operations end to end on real Postgres.
 import { describe, expect, it } from "vitest";
 import {
   type ActingUser,

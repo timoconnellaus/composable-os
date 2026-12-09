@@ -1,15 +1,16 @@
+import { catalogue, jsonColumn } from "@composable-os/db";
 // Stage 65 step 4 (ADR 0923): the file source. A list exported from a booking system, uploaded by
 // a person with bookingSystem:manage: decoded by its content, mapped (suggested, given or saved),
 // dry run without writing anything, and loaded exactly as the dry run said or refused. Every row
 // enters the copy through the one ingest, so an erased person stays erased across loads. The file
 // is hostile input; nothing of it but the contract's mapped rows is kept, and nothing of a row is
 // logged. Only a person may preview or load; never an AI, MCP, Code Mode, an extension or an
-// automation, whatever the preset. Against real D1. Every person here is invented.
-import { env } from "cloudflare:workers";
+// automation, whatever the preset. Against real Postgres. Every person here is invented.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invokeByName } from "../src/index.ts";
 import { decodeFile } from "../src/outside/file.ts";
 import { runOutsideListsDue } from "../src/outside/notices.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
@@ -113,13 +114,7 @@ async function load(
 }
 
 async function count(sqlText: string, ...params: unknown[]) {
-  return (
-    (
-      await env.DB.prepare(sqlText)
-        .bind(...params)
-        .first<{ n: number }>()
-    )?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(sqlText, ...params))?.n ?? 0;
 }
 
 /** What the copy and its settings hold, to show a dry run wrote nothing. */
@@ -138,19 +133,21 @@ async function copyState() {
   ];
   const out: Record<string, unknown> = {};
   for (const t of tables) out[t] = await count(`SELECT count(*) AS n FROM ${t}`);
-  out.settings = await env.DB.prepare("SELECT * FROM core_outside_settings").first();
+  out.settings = await rawSql.first("SELECT * FROM core_outside_settings");
   return out;
 }
 
 /** Every row of every table, as text, that contains one of `needles` (case-insensitive). */
 async function findAnywhere(needles: readonly string[]) {
-  const { results: tables } = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
-  ).all<{ name: string }>();
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) =>
+      !["sqlite_", "_cf_", "core_search"].some((p) => t.name.startsWith(p)) &&
+      t.name !== "d1_migrations",
+  );
   const hits: string[] = [];
   const lower = needles.map((n) => n.toLowerCase());
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
+    const results = await rawSql.all(`SELECT * FROM "${name}"`);
     for (const row of results) {
       if (name === "core_audit" && String(row.operation).endsWith(".erase")) continue;
       const text = JSON.stringify(row).toLowerCase();
@@ -261,12 +258,11 @@ describe("the dry run and the load", () => {
     const avery = await createPerson(admin, f.at("avery"));
     const { dry, out } = await load(admin, "members", f.file, given(f.text));
     expect(out.outcome).toEqual(dry.outcome);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all(
       "SELECT ref, given_name, family_name, person_id, link_how, why_kept FROM core_outside_person WHERE ref LIKE ? ORDER BY ref",
-    )
-      .bind(`${tag}-%`)
-      .all();
-    expect(rows.results.map((r) => [r.ref, r.why_kept, r.person_id])).toEqual([
+      `${tag}-%`,
+    );
+    expect(rows.map((r) => [r.ref, r.why_kept, r.person_id])).toEqual([
       [`${tag}-1`, "member", avery],
       [`${tag}-2`, "member", null],
       [`${tag}-3`, "pass", null],
@@ -275,7 +271,7 @@ describe("the dry run and the load", () => {
       [`${tag}-7`, "member", null],
     ]);
     // The formula is the text it was; the newline inside a quoted cell is one space.
-    const formula = rows.results.find((r) => r.ref === `${tag}-6`);
+    const formula = rows.find((r) => r.ref === `${tag}-6`);
     expect(formula?.given_name).toBe('=HYPERLINK("http://x.example.com")');
     expect(formula?.family_name).toBe(`Line one${tag} line two`);
     // The value map said what "10 Pack" is.
@@ -289,12 +285,12 @@ describe("the dry run and the load", () => {
     expect(
       await findAnywhere([`SECRETNOTE${tag}`, "+61 400 111 222", f.file.slice(0, 40)]),
     ).toEqual([]);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'outside.file.load' ORDER BY at DESC, id DESC LIMIT 1",
-    ).first<{ input: string; result: string }>();
-    expect(audit?.input).not.toContain(tag);
-    expect(audit?.result ?? "").not.toContain(tag);
-    expect(audit?.result ?? "").not.toContain("avery");
+    );
+    expect(JSON.stringify(jsonColumn(audit?.input ?? null))).not.toContain(tag);
+    expect(JSON.stringify(jsonColumn(audit?.result ?? null))).not.toContain(tag);
+    expect(JSON.stringify(jsonColumn(audit?.result ?? null))).not.toContain("avery");
     // The next export of the same shape loads with the saved mapping.
     const settings = await call<{ mappings: Record<string, unknown> }>(
       "outside.settings.get",
@@ -398,9 +394,7 @@ describe("an erased person stays erased across loads", () => {
       given(header),
     );
     expect(
-      await env.DB.prepare("SELECT person_id FROM core_outside_person WHERE ref = ?")
-        .bind(`${tag}-g`)
-        .first(),
+      await rawSql.first("SELECT person_id FROM core_outside_person WHERE ref = ?", `${tag}-g`),
     ).toEqual({ person_id: person });
     await call("person.erase", { id: person }, admin);
 
@@ -474,14 +468,13 @@ describe("an erased person stays erased across loads", () => {
     });
     expect(first.dry.outcome.items).toMatchObject({ classes: 2, bookings: 2 });
     expect(
-      await env.DB.prepare("SELECT booked FROM core_outside_class WHERE ref = ?")
-        .bind(`${tag}-c1`)
-        .first(),
+      await rawSql.first("SELECT booked FROM core_outside_class WHERE ref = ?", `${tag}-c1`),
     ).toEqual({ booked: 2 });
     expect(
-      await env.DB.prepare("SELECT state FROM core_outside_booking WHERE person_ref = ?")
-        .bind(`${tag}-other`)
-        .first(),
+      await rawSql.first(
+        "SELECT state FROM core_outside_booking WHERE person_ref = ?",
+        `${tag}-other`,
+      ),
     ).toEqual({ state: "attended" });
 
     // The member and the coach (a Person, never a staff account) are erased; the next timetable
@@ -501,9 +494,10 @@ describe("an erased person stays erased across loads", () => {
     ).toBe(1);
     expect(await findAnywhere([coachName, coachAddress])).toEqual([]);
     expect(
-      await env.DB.prepare("SELECT title, staff_ref FROM core_outside_class WHERE ref = ?")
-        .bind(`${tag}-c1`)
-        .first(),
+      await rawSql.first(
+        "SELECT title, staff_ref FROM core_outside_class WHERE ref = ?",
+        `${tag}-c1`,
+      ),
     ).toEqual({ title: "Strength with [erased]", staff_ref: null });
   });
 });
@@ -724,9 +718,9 @@ describe("a load interrupted half way", () => {
       "members",
       utf8(`Client ID,E-mail,Plan\n${tag}-old,old@${tag}.example.com,Gold\n`),
     );
-    const current = await env.DB.prepare(
+    const current = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_outside_list WHERE kind = 'members' AND state = 'current'",
-    ).first<{ id: string }>();
+    );
     const { planFile } = await import("../src/outside/file.ts");
     const many = Array.from(
       { length: 450 },
@@ -748,9 +742,9 @@ describe("a load interrupted half way", () => {
     );
     await expect(db.batch(statements)).rejects.toThrow();
     expect(
-      await env.DB.prepare(
+      await rawSql.first(
         "SELECT id FROM core_outside_list WHERE kind = 'members' AND state = 'current'",
-      ).first(),
+      ),
     ).toEqual(current);
     expect(
       await count("SELECT count(*) AS n FROM core_outside_person WHERE ref = ?", `${tag}-old`),
@@ -802,16 +796,15 @@ describe("the members list's age, told", () => {
       old: false,
     });
     expect(await notices(granted.id)).toBe(2);
-    const told = await env.DB.prepare(
+    const told = await rawSql.all<{ title: string; body: string }>(
       "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'outside.list.%' ORDER BY created_at",
-    )
-      .bind(granted.id)
-      .all<{ title: string; body: string }>();
-    expect(told.results.map((r) => r.title)).toEqual([
+      granted.id,
+    );
+    expect(told.map((r) => r.title)).toEqual([
       "The booking system's members list stops counting soon",
       "The booking system's members list is too old to count",
     ]);
-    expect(JSON.stringify(told.results)).not.toContain(tag);
+    expect(JSON.stringify(told)).not.toContain(tag);
     // A replaced list's log row goes 30 days after it ended.
     await load(admin, "members", utf8(`E-mail,Plan\nn2@${tag}.example.com,Gold\n`));
     const logs = await count(

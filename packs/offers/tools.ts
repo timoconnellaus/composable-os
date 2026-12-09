@@ -202,7 +202,7 @@ export const discounts = defineTool({
       params.push(input.state);
     }
     if (input.automatic !== undefined) {
-      where.push(input.automatic ? "d.automatic = 1" : "coalesce(d.automatic, 0) = 0");
+      where.push(input.automatic ? "d.automatic = TRUE" : "coalesce(d.automatic, FALSE) = FALSE");
     }
     const result = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
       sql:
@@ -273,7 +273,7 @@ export const codeBatches = defineTool({
     const result = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
       sql:
         "SELECT c.batch AS batch, count(*) AS made, " +
-        "sum(CASE WHEN c.active = 1 THEN 1 ELSE 0 END) AS working, " +
+        "sum(CASE WHEN c.active = TRUE THEN 1 ELSE 0 END) AS working, " +
         "sum(CASE WHEN EXISTS (SELECT 1 FROM rec_discount_use u WHERE u.code_id = c.id " +
         "AND u.state = 'used') THEN 1 ELSE 0 END) AS used, " +
         "max(c.uses) AS uses, max(c.made_by) AS made_by, min(c.created_at) AS made_at " +

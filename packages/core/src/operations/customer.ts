@@ -9,7 +9,8 @@
 // Staff may start a change of a member's sign-in address (stage 48, ADR 0712), for a member who
 // phones: the code goes to the new address and only the member, signed in, finishes it with
 // me.email.confirm. Staff never see the code and cannot finish it.
-import { sql } from "kysely";
+import { jsonColumn } from "@composable-os/db";
+import { type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { inviteCustomerStatement } from "../customers/accounts.ts";
 import { revokeCustomerFeed } from "../customers/calendar-feed.ts";
@@ -55,6 +56,15 @@ export type CustomerAccountItem = z.infer<typeof customerAccountSchema>;
 
 const SORT = { field: "createdAt", direction: "desc" } as const;
 
+/** A JSON object of `pairs` (key, value, …). */
+const jsonObject = (pairs: RawBuilder<unknown>) => sql`jsonb_build_object(${pairs})`;
+
+/** An instant read out of JSON, as the code carries it (Postgres's `jsonb` writes `+00:00`). */
+const instant = (value: string): string => {
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? value : new Date(ms).toISOString();
+};
+
 function accounts(ctx: HandlerContext) {
   return ctx.db.selectFrom("core_customer as c").select([
     "c.id",
@@ -68,14 +78,10 @@ function accounts(ctx: HandlerContext) {
       "sessions",
     ),
     // At most one open change per account (migration 0990's partial unique index).
-    sql<
-      string | null
-    >`(SELECT json_object('newEmail', x.new_email, 'startedBy', x.started_by, 'createdAt', x.created_at, 'expiresAt', x.expires_at) FROM core_customer_email_change x WHERE x.customer_id = c.id AND x.confirmed_at IS NULL AND x.ended_at IS NULL)`.as(
+    sql<unknown>`(SELECT ${jsonObject(sql`'newEmail', x.new_email, 'startedBy', x.started_by, 'createdAt', x.created_at, 'expiresAt', x.expires_at`)} FROM core_customer_email_change x WHERE x.customer_id = c.id AND x.confirmed_at IS NULL AND x.ended_at IS NULL)`.as(
       "email_change",
     ),
-    sql<
-      string | null
-    >`(SELECT json_object('requestedAt', r.requested_at, 'dueAt', r.due_at) FROM core_erase_request r WHERE r.customer_id = c.id AND r.status = 'open' ORDER BY r.requested_at DESC LIMIT 1)`.as(
+    sql<unknown>`(SELECT ${jsonObject(sql`'requestedAt', r.requested_at, 'dueAt', r.due_at`)} FROM core_erase_request r WHERE r.customer_id = c.id AND r.status = 'open' ORDER BY r.requested_at DESC LIMIT 1)`.as(
       "erase_request",
     ),
   ]);
@@ -83,21 +89,28 @@ function accounts(ctx: HandlerContext) {
 
 type AccountRow = Awaited<ReturnType<ReturnType<typeof accounts>["executeTakeFirstOrThrow"]>>;
 
-function emailChangeOf(value: string | null, now: string): CustomerAccountItem["emailChange"] {
+function emailChangeOf(value: unknown, now: string): CustomerAccountItem["emailChange"] {
   if (!value) return null;
-  const change = JSON.parse(value) as {
+  const change = jsonColumn<{
     newEmail: string;
     startedBy: string;
     createdAt: string;
     expiresAt: string;
-  };
+  }>(value);
+  const expiresAt = instant(change.expiresAt);
   return {
     newEmail: maskEmail(change.newEmail),
     startedBy: change.startedBy === "customer" ? "customer" : "staff",
-    createdAt: change.createdAt,
-    expiresAt: change.expiresAt,
-    expired: change.expiresAt <= now,
+    createdAt: instant(change.createdAt),
+    expiresAt,
+    expired: expiresAt <= now,
   };
+}
+
+function eraseRequestOf(value: unknown): CustomerAccountItem["eraseRequest"] {
+  if (!value) return null;
+  const request = jsonColumn<{ requestedAt: string; dueAt: string }>(value);
+  return { requestedAt: instant(request.requestedAt), dueAt: instant(request.dueAt) };
 }
 
 const toItem = (row: AccountRow, now: string): CustomerAccountItem => ({
@@ -110,9 +123,7 @@ const toItem = (row: AccountRow, now: string): CustomerAccountItem => ({
   lastSignInAt: row.last_sign_in_at,
   sessions: Number(row.sessions),
   emailChange: emailChangeOf(row.email_change, now),
-  eraseRequest: row.erase_request
-    ? (JSON.parse(row.erase_request) as { requestedAt: string; dueAt: string })
-    : null,
+  eraseRequest: eraseRequestOf(row.erase_request),
 });
 
 async function requireAccount(ctx: HandlerContext, id: string): Promise<AccountRow> {

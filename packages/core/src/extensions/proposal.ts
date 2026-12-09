@@ -43,7 +43,7 @@ const CONTEXT = 3;
 const MAX_CELLS = 4_000_000;
 /** LCS cells for a whole diff (all files): the work per proposal is bounded (ADR 0043). */
 export const MAX_DIFF_CELLS = 8_000_000;
-/** The stored diff's JSON size cap (D1 rows are at most 2 MB, alongside impact and check). */
+/** The stored diff's JSON size cap (rows are kept under 2 MB, alongside impact and check). */
 export const MAX_DIFF_BYTES = 500_000;
 
 function splitLines(text: string): string[] {
