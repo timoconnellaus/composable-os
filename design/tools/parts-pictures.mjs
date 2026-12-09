@@ -95,7 +95,16 @@ for (const t of todo) {
   }
   const kebab = t.c.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
   const target =
-    (await harness.page.$('[data-slot="' + kebab + '"]')) ?? (await harness.page.$("#frame > *"));
+    (await harness.page.$('[data-slot="' + kebab + '"]')) ??
+    // A wrapper that draws no box of its own (display: contents) is not the part: what it holds is.
+    (
+      await harness.page.evaluateHandle(() => {
+        let el = document.querySelector("#frame > *");
+        while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
+          el = el.firstElementChild;
+        return el;
+      })
+    ).asElement();
   if (!target) {
     problems.push(t.label + ": not drawn: nothing on the page");
     continue;
