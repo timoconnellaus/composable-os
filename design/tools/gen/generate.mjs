@@ -114,6 +114,7 @@ export function generateFrom(
     local: spec.local,
     edit: spec.edit,
     needs: spec.needs,
+    unwrap: spec.unwrap,
     // Where a frame's words differ from row to row, the layers to name {field} (fields.mjs).
     suggest: spec.suggest,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
@@ -471,7 +472,14 @@ function assemble(ctx, set, name, body, spec) {
     const to = blockImport(ctx, from, spec);
     // A name a region above this one imports is in the module already.
     const has = ctx.above?.get(to) ?? new Set();
-    const values = [...(ctx.imports.get(from) ?? [])].filter((v) => !has.has(v)).sort();
+    // A display helper one state's rows drew, which the merged rows no longer call, is not imported.
+    const unused = (v) =>
+      ctx.mode === "screen" &&
+      from === "@composable-os/client" &&
+      !new RegExp(`\\b${v}\\b`).test(body);
+    const values = [...(ctx.imports.get(from) ?? [])]
+      .filter((v) => !has.has(v) && !unused(v))
+      .sort();
     const types = [...(ctx.typeImports.get(from) ?? [])]
       .filter((t) => !values.includes(t) && !has.has(t))
       .sort();

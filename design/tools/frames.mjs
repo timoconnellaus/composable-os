@@ -11,7 +11,8 @@
 // difference, the pixels over CHANNEL, worn down by one pixel (ImageMagick's Erode Square:1). A
 // frame fails over TOLERANCE percent, or when the sizes differ by more than SIZE_SLACK. A frame a
 // screen cannot draw the same way for a stated reason (a map's tiles, a live camera) is listed in
-// design/frames-checks.json with why, and counted apart.
+// design/frames-checks.json with why, and counted apart. A frame whose screen draws only part of its
+// page (Today's classes under the app's own header) names that part's layer as its "box".
 //
 // Beside the picture, the structure check (structure.mjs): every part and icon the page holds has
 // its rendered component, chosen where the design draws it chosen, and every {field} and word key
@@ -59,11 +60,16 @@ export function framesToCheck(filter = []) {
     const doc = readDocument(screen.file);
     const frame = find(doc, String(f.id));
     let page;
-    try {
-      page = pageLayer(doc, frame);
-    } catch {
-      // A frame drawn without a shell (a kiosk, a sheet on its own) is its own page.
-      page = frame;
+    if (f.box) {
+      // A screen the app draws part of (Today's header is the app's): compared on its own layer.
+      page = find(doc, String(f.box));
+    } else {
+      try {
+        page = pageLayer(doc, frame);
+      } catch {
+        // A frame drawn without a shell (a kiosk, a sheet on its own) is its own page.
+        page = frame;
+      }
     }
     // A sheet or dialog the frame draws over its shell reaches past the page: the frame is
     // pictured whole, in a window its size, with the page at its offset and only the page and

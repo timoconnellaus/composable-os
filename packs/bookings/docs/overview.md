@@ -127,6 +127,10 @@ bookings and appointments are sections of their `bookings` tab (beside Ticketing
 class's Class list screen leads that class's `bookings` tab, above its list of bookings. A series'
 classes and a service's appointments are tabs of their own (`classes`, `appointments`).
 
+**On Today** the pack's Today's classes screen (`bookings-today`, stage 96) leads the page for
+whoever may read the day: today's classes still to run and done, each with its coach and how many
+are booked, from the day view. It is placed in no menu.
+
 ## Main flows
 
 1. **Set the timetable.** Staff make a series for each regular class; the host makes its classes
@@ -173,7 +177,7 @@ Stage 31a's steps 3 to 9, as the code has them:
 - attendance, the coach role, no-shows, moving a booking and cancelling a class;
 - drop-ins paid on the web, and their refunds through approval;
 - the messages, the reminder with its calendar file, the dashboard, and the web and native
-  blocks; the front desk and class list as staff screens in the admin;
+  blocks; the front desk and class list as staff screens in the admin, and today's classes on Today;
 - the class as its coach's shift (stage 45) and the room it occupies (stage 49);
 - a section of the member's My account (stage 48): the timetable with their bookings and a linked
   child's, shown once they or the child have a booking, where a parent books and cancels for the

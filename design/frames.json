@@ -96,6 +96,11 @@
       "view": "packs/programs/blocks/programs-native-today/training-view.tsx#TrainingView",
       "fixture": "apps/screens/previews/frames/programs-training.ts"
     },
+    "bookings-today": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-today/today-classes.tsx#TodayClassesView",
+      "fixture": "apps/screens/previews/frames/bookings-today.ts"
+    },
     "rostering-week": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
@@ -274,6 +279,12 @@
       "id": "106467",
       "screen": "programs-training",
       "state": "empty"
+    },
+    {
+      "id": "17758",
+      "screen": "bookings-today",
+      "state": "main",
+      "box": "117220"
     },
     {
       "id": "229369",

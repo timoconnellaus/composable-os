@@ -59,6 +59,10 @@ function listJs(ctx, el) {
     : `${el.list.name}[${JSON.stringify(el.list.pick)}]`;
 }
 
+/** Parts whose `tabs` slot holds tab triggers, drawn in a Tabs root (packages/ui's tabs). */
+const TAB_HOLDERS = new Set(["RecordTabsBar"]);
+const TABS_MODULE = "@composable-os/ui/components/tabs";
+
 const isData = (e) => Boolean(e?.link?.entry || e?.list);
 
 /** One part's JSX for one variant. */
@@ -76,7 +80,15 @@ function partJsx(ctx, set, el) {
             : `[${v.elements.map((e, i) => (e.list ? `...${items[i]}` : items[i])).join(", ")}]`,
       };
     } else if (v.elements) {
-      const inner = v.elements.map((e) => printSingle(ctx, set, e)).join("\n");
+      let inner = v.elements.map((e) => printSingle(ctx, set, e)).join("\n");
+      // A record's tabs are tab triggers, which draw inside a Tabs root and its list (the part's
+      // code link leaves them to the caller, as the app's record page gives them).
+      if (k === "tabs" && TAB_HOLDERS.has(el.link?.name ?? "")) {
+        const from = importFrom(ctx, { ...el.link, importPath: TABS_MODULE });
+        addImport(ctx, from, "Tabs");
+        addImport(ctx, from, "TabsList");
+        inner = `<Tabs className="contents"><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
+      }
       // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
         expr:
