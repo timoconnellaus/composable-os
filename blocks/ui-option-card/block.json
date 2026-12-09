@@ -1,0 +1,16 @@
+{
+  "name": "ui-option-card",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "option-card.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-checkbox",
+    "ui-radio-group",
+    "ui-utils"
+  ],
+  "packages": {}
+}
