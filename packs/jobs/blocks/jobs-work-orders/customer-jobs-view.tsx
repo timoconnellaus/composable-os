@@ -23,23 +23,18 @@ export interface CustomerJobsViewWorkRow2 {
   divider: boolean;
 }
 
-export interface CustomerJobsViewProps {
-  workRows: CustomerJobsViewWorkRow[];
+export interface CustomerJobsViewQueueGroup {
+  id: string;
+  label: string;
   count: number;
-  workRows2: CustomerJobsViewWorkRow[];
-  count2: number;
-  workRows3: CustomerJobsViewWorkRow2[];
-  count3: number;
+  workRows: CustomerJobsViewWorkRow2[];
 }
 
-export function CustomerJobsView({
-  workRows,
-  count,
-  workRows2,
-  count2,
-  workRows3,
-  count3,
-}: CustomerJobsViewProps) {
+export interface CustomerJobsViewProps {
+  queueGroups: CustomerJobsViewQueueGroup[];
+}
+
+export function CustomerJobsView({ queueGroups }: CustomerJobsViewProps) {
   return (
     <div className="flex flex-col items-start">
       <>
@@ -69,94 +64,37 @@ export function CustomerJobsView({
       </>
       <Queue
         className="self-stretch"
-        groups={
-          <>
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Not contacted" /* TODO-words */}
-              rows={workRows.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={false}
-                  fact1={workRow.fact1}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2={false}
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Visit booked" /* TODO-words */}
-              rows={workRows2.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={false}
-                  fact1={workRow.fact1}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2={false}
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count2}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Work done, to invoice" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2={false}
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count3}
-            />
-          </>
-        }
+        groups={queueGroups.map((queueGroup) => (
+          <QueueGroup
+            key={queueGroup.id}
+            className="self-stretch"
+            tone="plain"
+            hasNote={false}
+            label={queueGroup.label}
+            rows={queueGroup.workRows.map((workRow) => (
+              <WorkRow
+                key={workRow.id}
+                className="self-stretch"
+                state="default"
+                divider={workRow.divider}
+                fact1={workRow.fact1}
+                fact3={workRow.fact3}
+                hasAction={false}
+                hasAttention={false}
+                hasFact1
+                hasFact2={false}
+                hasFact3
+                hasLine
+                hasName
+                line={workRow.line}
+                name={workRow.name}
+                strongFact2={false}
+                title={workRow.title}
+              />
+            ))}
+            count={queueGroup.count}
+          />
+        ))}
       />
     </div>
   );

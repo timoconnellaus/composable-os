@@ -1951,7 +1951,9 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
-    expect(r.code).toMatch(/<Tabs className="contents">\s*<TabsList variant="line" className="contents">/);
+    expect(r.code).toMatch(
+      /<Tabs className="contents">\s*<TabsList variant="line" className="contents">/,
+    );
   });
 });
 

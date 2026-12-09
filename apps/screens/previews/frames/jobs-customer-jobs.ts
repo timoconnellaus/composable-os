@@ -6,94 +6,126 @@ import type { CustomerJobsViewProps } from "../../../../packs/jobs/blocks/jobs-w
 export const fixture = {
   /** Frame 217821. */
   main: {
-    workRows: [
+    queueGroups: [
       {
         id: "1",
-        fact1: "Rang Mon 4:55 pm",
-        fact3: "To ring back and book",
-        line: "22 Frederick Street, Ashfield",
-        name: "Karen Whitfield",
-        title: "Replace the kitchen tap",
-      },
-    ],
-    count: 1,
-    workRows2: [
-      {
-        id: "1",
-        fact1: "Visit Wed 9 Dec, before 7 am",
-        fact3: "Sam Okafor, Van 1",
-        line: "301 King Street, Newtown",
-        name: "Leo Marchetti, Corner Bakehouse",
-        title: "No hot water at the kitchen sink",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact1: "Work done Mon by Priya",
-        fact3: "$412.50, invoice ready",
-        line: "14 Gordon Street, Petersham",
-        name: "Tom Nair",
-        title: "Kitchen sink mixer replaced",
-        divider: false,
+        label: "Not contacted",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            fact1: "Rang Mon 4:55 pm",
+            fact3: "To ring back and book",
+            line: "22 Frederick Street, Ashfield",
+            name: "Karen Whitfield",
+            title: "Replace the kitchen tap",
+            divider: false,
+          },
+        ],
       },
       {
         id: "2",
-        fact1: "Work done Mon by Sam",
-        fact3: "$198.00, invoice ready",
-        line: "7 Renwick Street, Marrickville",
-        name: "Wendy Liu",
-        title: "Gas heater serviced",
-        divider: true,
+        label: "Visit booked",
+        count: 1,
+        workRows: [
+          {
+            id: "2",
+            fact1: "Visit Wed 9 Dec, before 7 am",
+            fact3: "Sam Okafor, Van 1",
+            line: "301 King Street, Newtown",
+            name: "Leo Marchetti, Corner Bakehouse",
+            title: "No hot water at the kitchen sink",
+            divider: false,
+          },
+        ],
+      },
+      {
+        id: "3",
+        label: "Work done, to invoice",
+        count: 2,
+        workRows: [
+          {
+            id: "3",
+            fact1: "Work done Mon by Priya",
+            fact3: "$412.50, invoice ready",
+            line: "14 Gordon Street, Petersham",
+            name: "Tom Nair",
+            title: "Kitchen sink mixer replaced",
+            divider: false,
+          },
+          {
+            id: "4",
+            fact1: "Work done Mon by Sam",
+            fact3: "$198.00, invoice ready",
+            line: "7 Renwick Street, Marrickville",
+            name: "Wendy Liu",
+            title: "Gas heater serviced",
+            divider: true,
+          },
+        ],
       },
     ],
-    count3: 2,
   },
   /** Frame 218361. */
   mainPhone: {
-    workRows: [
+    queueGroups: [
       {
         id: "1",
-        fact1: "Rang Mon 4:55 pm",
-        fact3: "To ring back and book",
-        line: "22 Frederick Street, Ashfield",
-        name: "Karen Whitfield",
-        title: "Replace the kitchen tap",
-      },
-    ],
-    count: 1,
-    workRows2: [
-      {
-        id: "1",
-        fact1: "Visit Wed 9 Dec, before 7 am",
-        fact3: "Sam Okafor, Van 1",
-        line: "301 King Street, Newtown",
-        name: "Leo Marchetti, Corner Bakehouse",
-        title: "No hot water at the kitchen sink",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact1: "Work done Mon by Priya",
-        fact3: "$412.50, invoice ready",
-        line: "14 Gordon Street, Petersham",
-        name: "Tom Nair",
-        title: "Kitchen sink mixer replaced",
-        divider: false,
+        label: "Not contacted",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            fact1: "Rang Mon 4:55 pm",
+            fact3: "To ring back and book",
+            line: "22 Frederick Street, Ashfield",
+            name: "Karen Whitfield",
+            title: "Replace the kitchen tap",
+            divider: false,
+          },
+        ],
       },
       {
         id: "2",
-        fact1: "Work done Mon by Sam",
-        fact3: "$198.00, invoice ready",
-        line: "7 Renwick Street, Marrickville",
-        name: "Wendy Liu",
-        title: "Gas heater serviced",
-        divider: true,
+        label: "Visit booked",
+        count: 1,
+        workRows: [
+          {
+            id: "2",
+            fact1: "Visit Wed 9 Dec, before 7 am",
+            fact3: "Sam Okafor, Van 1",
+            line: "301 King Street, Newtown",
+            name: "Leo Marchetti, Corner Bakehouse",
+            title: "No hot water at the kitchen sink",
+            divider: false,
+          },
+        ],
+      },
+      {
+        id: "3",
+        label: "Work done, to invoice",
+        count: 2,
+        workRows: [
+          {
+            id: "3",
+            fact1: "Work done Mon by Priya",
+            fact3: "$412.50, invoice ready",
+            line: "14 Gordon Street, Petersham",
+            name: "Tom Nair",
+            title: "Kitchen sink mixer replaced",
+            divider: false,
+          },
+          {
+            id: "4",
+            fact1: "Work done Mon by Sam",
+            fact3: "$198.00, invoice ready",
+            line: "7 Renwick Street, Marrickville",
+            name: "Wendy Liu",
+            title: "Gas heater serviced",
+            divider: true,
+          },
+        ],
       },
     ],
-    count3: 2,
   },
 } satisfies Record<string, Partial<CustomerJobsViewProps>>;

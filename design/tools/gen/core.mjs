@@ -1891,7 +1891,11 @@ function buildPart(ctx, n, el, parentLayout) {
       (k) => k.type === "instance" && k.visible !== false && camel(k.name ?? "") === attr,
     );
     if (!held) continue;
-    const built = build(ctx, held, { parentLayout: n.layout, key: `${el.key}/${attr}`, inSlot: true });
+    const built = build(ctx, held, {
+      parentLayout: n.layout,
+      key: `${el.key}/${attr}`,
+      inSlot: true,
+    });
     if (!built) continue;
     values[attr] = { elements: [built], slotFrame: held };
     el.template = el.template.replace(`${attr}={…}`, `${attr}={${attr}}`);

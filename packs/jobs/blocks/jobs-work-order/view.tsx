@@ -7,6 +7,17 @@ import { WorkOrderSteps } from "../jobs-parts/work-order-steps.tsx";
 import { WorkOrderStepsPhone } from "../jobs-parts/work-order-steps-phone.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui-dialog/dialog.tsx";
+import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageDraft } from "../ui-messages/messages.tsx";
 import { PartyCard } from "../ui-party-card/party-card.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
@@ -48,6 +59,11 @@ export interface WorkOrderViewRecordTab {
   count?: NonNullable<ComponentProps<typeof RecordTab>["count"]>;
 }
 
+export interface WorkOrderViewField {
+  id: string;
+  hasDescription: boolean;
+}
+
 export interface WorkOrderViewProps {
   askOver?: boolean;
   approved?: boolean;
@@ -78,6 +94,8 @@ export interface WorkOrderViewProps {
   label7: string;
   recordTabs: WorkOrderViewRecordTab[];
   subtitle: string;
+  fields: WorkOrderViewField[];
+  description: string;
   detail8: string;
   body: string;
   meta: string;
@@ -95,6 +113,7 @@ export interface WorkOrderViewProps {
   meta5: string;
   what5: string;
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
+  itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
 }
 
 export function WorkOrderView({
@@ -127,6 +146,8 @@ export function WorkOrderView({
   label7,
   recordTabs,
   subtitle,
+  fields,
+  description,
   detail8,
   body,
   meta,
@@ -144,6 +165,7 @@ export function WorkOrderView({
   meta5,
   what5,
   recordHeaderBackHref,
+  itemSheetOnOpenChange,
 }: WorkOrderViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -547,6 +569,34 @@ export function WorkOrderView({
           />
         )}
       </div>
+      {askOver && (
+        <ItemSheet
+          className="md:hidden"
+          open
+          onOpenChange={itemSheetOnOpenChange}
+          title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
+          description={description}
+          footer={
+            <>
+              <Button className="h-11 self-stretch w-auto" variant="default" size="touch">
+                {"Ask Marcus to approve" /* TODO-words */}
+              </Button>
+              <Button className="h-11 self-stretch w-auto" variant="outline" size="touch">
+                {"Cancel" /* TODO-words */}
+              </Button>
+            </>
+          }
+        >
+          {fields.map((field) => (
+            <Field key={field.id} className="self-stretch" orientation="vertical">
+              <FieldLabel htmlFor="…">Name</FieldLabel>
+              <Input id="…" />
+              <FieldDescription>What members see on the class.</FieldDescription>
+              <FieldError>Enter a number of seconds.</FieldError>
+            </Field>
+          ))}
+        </ItemSheet>
+      )}
       <>
         {!askOver && !approved && !history && (
           <RecordLayout
@@ -1574,6 +1624,28 @@ export function WorkOrderView({
           />
         )}
       </>
+      {askOver && (
+        <DialogContent className="max-md:hidden" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          {fields.map((field) => (
+            <Field key={field.id} className="self-stretch" orientation="vertical">
+              <FieldLabel htmlFor="…">Name</FieldLabel>
+              <Input id="…" />
+              <FieldDescription>What members see on the class.</FieldDescription>
+              <FieldError>Enter a number of seconds.</FieldError>
+            </Field>
+          ))}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
     </div>
   );
 }

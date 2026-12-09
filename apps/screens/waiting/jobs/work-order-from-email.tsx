@@ -60,6 +60,27 @@ export interface WorkOrderFromEmailViewWorkRow4 {
   divider: boolean;
 }
 
+export interface WorkOrderFromEmailViewWorkRow5 {
+  id: string;
+  fact1: string;
+  fact2: string;
+  fact3: string;
+  line: string;
+  name: string;
+  title: string;
+  attention?: string;
+  state: NonNullable<ComponentProps<typeof WorkRow>["state"]>;
+  divider: boolean;
+  hasAttention: boolean;
+}
+
+export interface WorkOrderFromEmailViewQueueGroup {
+  id: string;
+  label: string;
+  count: string;
+  workRows: WorkOrderFromEmailViewWorkRow5[];
+}
+
 export interface WorkOrderFromEmailViewField {
   id: string;
 }
@@ -71,18 +92,7 @@ export interface WorkOrderFromEmailViewField2 {
 }
 
 export interface WorkOrderFromEmailViewProps {
-  workRows: WorkOrderFromEmailViewWorkRow[];
-  count: string;
-  workRows2: WorkOrderFromEmailViewWorkRow2[];
-  count2: number;
-  workRows3: WorkOrderFromEmailViewWorkRow3[];
-  count3: number;
-  workRows4: WorkOrderFromEmailViewWorkRow2[];
-  count4: number;
-  workRows5: WorkOrderFromEmailViewWorkRow4[];
-  count5: number;
-  workRows6: WorkOrderFromEmailViewWorkRow4[];
-  count6: number;
+  queueGroups: WorkOrderFromEmailViewQueueGroup[];
   description: string;
   fields3: WorkOrderFromEmailViewField2[];
   itemChildren?: ReactNode;
@@ -90,18 +100,7 @@ export interface WorkOrderFromEmailViewProps {
 }
 
 export function WorkOrderFromEmailView({
-  workRows,
-  count,
-  workRows2,
-  count2,
-  workRows3,
-  count3,
-  workRows4,
-  count4,
-  workRows5,
-  count5,
-  workRows6,
-  count6,
+  queueGroups,
   description,
   fields3,
   itemChildren,
@@ -123,186 +122,39 @@ export function WorkOrderFromEmailView({
       />
       <Queue
         className="self-stretch"
-        groups={
-          <>
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Order received" /* TODO-words */}
-              rows={workRows.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state={workRow.state}
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Waiting on tenant" /* TODO-words */}
-              rows={workRows2.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  attention={workRow.attention}
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={workRow.hasAttention}
-                  hasFact1
-                  hasFact2
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count2}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Ready to book" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={false}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count3}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Waiting on agency" /* TODO-words */}
-              rows={workRows4.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  attention={workRow.attention}
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={workRow.hasAttention}
-                  hasFact1
-                  hasFact2
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count4}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Visit booked" /* TODO-words */}
-              rows={workRows5.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count5}
-            />
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Work done, to report or invoice" /* TODO-words */}
-              rows={workRows6.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2
-                  hasFact3
-                  hasLine
-                  hasName
-                  line={workRow.line}
-                  name={workRow.name}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count6}
-            />
-          </>
-        }
+        groups={queueGroups.map((queueGroup) => (
+          <QueueGroup
+            key={queueGroup.id}
+            className="self-stretch"
+            tone="plain"
+            hasNote={false}
+            label={queueGroup.label}
+            rows={queueGroup.workRows.map((workRow) => (
+              <WorkRow
+                key={workRow.id}
+                className="self-stretch"
+                state={workRow.state}
+                attention={workRow.attention}
+                divider={workRow.divider}
+                fact1={workRow.fact1}
+                fact2={workRow.fact2}
+                fact3={workRow.fact3}
+                hasAction={false}
+                hasAttention={workRow.hasAttention}
+                hasFact1
+                hasFact2
+                hasFact3
+                hasLine
+                hasName
+                line={workRow.line}
+                name={workRow.name}
+                strongFact2={false}
+                title={workRow.title}
+              />
+            ))}
+            count={queueGroup.count}
+          />
+        ))}
       />
       <ItemSheet
         open
