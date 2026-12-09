@@ -174,6 +174,15 @@ export interface BuilderViewSidePanel5 {
   summary: string;
 }
 
+export interface BuilderViewOutlineRow {
+  id: string;
+  facts: string;
+  label: string;
+  name: string;
+  hasTag: boolean;
+  tag?: NonNullable<ComponentProps<typeof OutlineRow>["tag"]>;
+}
+
 export interface BuilderViewSidePanel6 {
   id: string;
   selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
@@ -347,6 +356,7 @@ export interface BuilderViewProps {
   moveDownPress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
   copyToOtherWeeksPress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
   removePress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
+  outlineRows: BuilderViewOutlineRow[];
   where3: string;
   where4: string;
   value10: number;
@@ -517,6 +527,7 @@ export function BuilderView({
   moveDownPress,
   copyToOtherWeeksPress,
   removePress,
+  outlineRows,
   where3,
   where4,
   value10,
@@ -5144,53 +5155,24 @@ export function BuilderView({
                   hasNote
                   label={label9}
                   note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
+                  rows={outlineRows.map((outlineRow) => (
+                    <OutlineRow
+                      key={outlineRow.id}
+                      className="self-stretch"
+                      state="rest"
+                      tone="plain"
+                      facts={outlineRow.facts}
+                      hasFacts
+                      hasMore={false}
+                      hasNote={false}
+                      hasNoteFor={false}
+                      hasTag={outlineRow.hasTag}
+                      hasUnder={false}
+                      label={outlineRow.label}
+                      tag={outlineRow.tag}
+                      title={outlineRow.name}
+                    />
+                  ))}
                 />
                 <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
                 <SessionTitle
