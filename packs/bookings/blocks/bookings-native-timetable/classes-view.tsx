@@ -26,9 +26,10 @@ export interface ClassesViewGroupHeading {
 
 export interface ClassesViewProps {
   groupHeadings: ClassesViewGroupHeading[];
+  nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
 }
 
-export function ClassesView({ groupHeadings }: ClassesViewProps) {
+export function ClassesView({ groupHeadings, nativeHeroPress }: ClassesViewProps) {
   return (
     <View style={styles.root}>
       <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
@@ -39,8 +40,9 @@ export function ClassesView({ groupHeadings }: ClassesViewProps) {
                 <Hero
                   image="none"
                   kicker={"Next" /* TODO-words */}
-                  line={"Today 5:30 pm · Kai Mercer · Booked" /* TODO-words */}
                   title={"Handstands" /* TODO-words */}
+                  line={"Today 5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                  onPress={nativeHeroPress}
                 />
               </View>
               {groupHeadings.map((groupHeading) => (

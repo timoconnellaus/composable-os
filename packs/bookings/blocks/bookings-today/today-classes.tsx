@@ -17,43 +17,32 @@ export interface TodayClassesViewQueueGroup {
   workRows: TodayClassesViewWorkRow[];
 }
 
-export interface TodayClassesViewWorkRow2 {
-  id: string;
-  fact1: string;
-  day: string;
-  title: string;
-  divider: boolean;
-}
-
 export interface TodayClassesViewProps {
   coach?: boolean;
   owner?: boolean;
-  workRows: TodayClassesViewWorkRow[];
-  count: number;
-  count2: number;
   queueGroups: TodayClassesViewQueueGroup[];
-  workRows3: TodayClassesViewWorkRow2[];
 }
 
 export function TodayClassesView({
   coach = false,
   owner = false,
-  workRows,
-  count,
-  count2,
   queueGroups,
-  workRows3,
 }: TodayClassesViewProps) {
   return (
-    <div data-owner={owner} className="flex flex-col items-start overflow-hidden">
+    <div
+      data-owner={owner}
+      data-coach={coach}
+      className="flex flex-col items-start overflow-hidden"
+    >
       <div className="flex flex-col gap-4 px-6 pt-4 pb-8 items-start self-stretch">
-        {coach && (
+        {queueGroups.map((queueGroup) => (
           <QueueGroup
+            key={queueGroup.id}
             className="self-stretch"
             tone="plain"
             hasNote={false}
-            label={"Your classes still to run" /* TODO-words */}
-            rows={workRows.map((workRow) => (
+            label={queueGroup.label}
+            rows={queueGroup.workRows.map((workRow) => (
               <WorkRow
                 key={workRow.id}
                 className="self-stretch"
@@ -72,67 +61,9 @@ export function TodayClassesView({
                 title={workRow.title}
               />
             ))}
-            count={count}
+            count={queueGroup.count}
           />
-        )}
-        {coach && (
-          <QueueGroup
-            className="self-stretch"
-            tone="plain"
-            hasNote={false}
-            label={"Your classes tomorrow" /* TODO-words */}
-            rows={workRows3.map((workRow) => (
-              <WorkRow
-                key={workRow.id}
-                className="self-stretch"
-                state="default"
-                divider={workRow.divider}
-                fact1={workRow.fact1}
-                hasAction={false}
-                hasAttention={false}
-                hasFact1
-                hasFact2={false}
-                hasFact3={false}
-                hasLine
-                hasName={false}
-                line={workRow.day}
-                strongFact2={false}
-                title={workRow.title}
-              />
-            ))}
-            count={count2}
-          />
-        )}
-        {!coach &&
-          queueGroups.map((queueGroup) => (
-            <QueueGroup
-              key={queueGroup.id}
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={queueGroup.label}
-              rows={queueGroup.workRows.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2={false}
-                  hasFact3={false}
-                  hasLine
-                  hasName={false}
-                  line={workRow.line}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={queueGroup.count}
-            />
-          ))}
+        ))}
       </div>
     </div>
   );
@@ -171,15 +102,5 @@ export function TodayClasses({
     : deskGroups(day.data.classes, Date.now());
   // Nothing on today: Today shows no classes rather than an empty list.
   if (!groups.length) return null;
-  // The coach state's own groups wait with it.
-  return (
-    <TodayClassesView
-      owner={owner}
-      queueGroups={groups}
-      workRows={[]}
-      count={0}
-      count2={0}
-      workRows3={[]}
-    />
-  );
+  return <TodayClassesView owner={owner} queueGroups={groups} />;
 }

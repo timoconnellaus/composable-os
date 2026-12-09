@@ -1140,4 +1140,16 @@ export default defineExtension({
     unbilled,
     exportUnbilled,
   },
+  // The Jobs office's screens (stage 96 step 2), generated from the trades designs: the work orders
+  // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
+  // jobs); the host refuses anything else the screen asks.
+  screens: {
+    workOrders: {
+      label: "Work orders",
+      block: "jobs-work-orders",
+      export: "WorkOrders",
+      place: { key: "jobs", order: 5 },
+      opens: ["jobSummary"],
+    },
+  },
 });

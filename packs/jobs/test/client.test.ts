@@ -149,7 +149,12 @@ describe("hooks", () => {
   it("a client that reads but cannot schedule gets no booking or moving hooks", () => {
     const reader = ["record.list", "x.jobs.jobSummary"];
     const hooks = createJobsHooks(react, clientWith(reader)) as Record<string, unknown>;
-    expect(Object.keys(hooks).sort()).toEqual(["useJobSummary", "useVisits"]);
+    expect(Object.keys(hooks).sort()).toEqual([
+      "useJobStages",
+      "useJobSummary",
+      "useOpenJobs",
+      "useVisits",
+    ]);
     const all = createJobsHooks(react, clientWith(Object.values(JOBS_HOOKS_CALL).flat()));
     expect(Object.keys(all).sort()).toEqual(Object.keys(JOBS_HOOKS_CALL).sort());
   });

@@ -1,6 +1,7 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 
+import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
 import { compare, isField } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
@@ -45,7 +46,13 @@ const STYLE = {
 /** A document from layers given as {id, parent, …}; the page is 1. */
 function documentOf(
   layers,
-  { pageName = "Screens", connect = [], designOnly = [], styles = [] } = {},
+  {
+    pageName = "Screens",
+    connect = [],
+    designOnly = [],
+    styles = [],
+    file = "design/test.figcraft",
+  } = {},
 ) {
   const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
   for (const l of layers) {
@@ -71,7 +78,7 @@ function documentOf(
       })),
     },
   };
-  const doc = openDocument(json, "design/test.figcraft");
+  const doc = openDocument(json, file);
   const links = new Map(connect.map((l) => [l.component, l]));
   links.regions = new Map();
   links.designOnly = new Set(designOnly);
@@ -753,6 +760,23 @@ describe("parts and overlays", () => {
     expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
   });
 
+  it("leave a slot of a part in a library part to its caller, the sample a picture of a use", () => {
+    const layers = [
+      ...cardParts,
+      frame(2, 1, { type: "component", name: "Panel", layout: row() }),
+      { id: 30, parent: 2, kind: { type: "instance", component: 21, props: { hasNote: true } }, source: 21, name: "Card" },
+      { id: 31, parent: 30, mirror: true, source: 22, visible: true },
+      { id: 32, parent: 31, mirror: true, source: 23, overrides: ["slot"] },
+      text(33, 32, "label", "Try again"),
+    ];
+    const r = gen(layers, 2, {}, { connect: [card], file: "design/library.figcraft" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('cardBody?: ComponentProps<typeof Card>["body"];');
+    expect(r.code).not.toContain("Try again");
+    // In a product's file, the slot holds what the design draws (its words keyed).
+    expect(gen(layers, 2, {}, { connect: [card] }).faults).toMatchObject([{ kind: "text-not-key" }]);
+  });
+
   const sheet = {
     component: "Sheet",
     importPath: "@composable-os/ui/components/sheet",
@@ -1124,6 +1148,13 @@ describe("a part its file's hand code wraps", () => {
     expect(r.code).toContain('rootPress?: Omit<PressableProps, "style" | "children">;');
     expect(r.code).toContain("<Pressable style={styles.root} {...rootPress}>");
   });
+  it("takes only its handler, under the name given (--press root=onPress)", () => {
+    const r = gen(key(), 2, { name: "Key", press: "root=onPress" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('onPress?: PressableProps["onPress"];');
+    expect(r.code).toContain('<Pressable style={styles.root} role="button" onPress={onPress}>');
+    expect(r.code).not.toContain("rootPress");
+  });
   it("keeps a fixed height, and gives a text Inter's line height when it has none", () => {
     const r = gen(key(), 2, { name: "KeyLook" });
     expect(r.code).toContain("height: 56");
@@ -1448,6 +1479,14 @@ describe("a word key whose words hold values (key: words with {names})", () => {
   });
 });
 
+describe("the proof's words", () => {
+  it("fill each {name} from the values given, and keep one with no value", () => {
+    expect(proofWords("Set {n} of {total}", { n: 2, total: 3 })).toBe("Set 2 of 3");
+    expect(proofWords("For {clientName}", {})).toBe("For {clientName}");
+    expect(proofWords("Set {n} of {total}")).toBe("Set {n} of {total}");
+  });
+});
+
 describe("a base layer's file, from a pack's block", () => {
   it("is beside the block, where a client app and the pack's tsconfig put it", () => {
     expect(
@@ -1582,6 +1621,13 @@ describe("a layer filled with a picture", () => {
       "style={picture ? { backgroundImage: `url(${picture})` } : undefined}",
     );
     expect([...r.pictures]).toEqual([[2, "abc123"]]);
+  });
+
+  it("pressed in a native part, is the picture in a Pressable", () => {
+    const r = gen(layers(), 2, { native: true, press: "root" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/<Pressable \{\.\.\.rootPress\}>\s*<ImageBackground/);
+    expect(r.code).toContain("source={picture}");
   });
 
   it("is an ImageBackground in a native part", () => {
@@ -2098,6 +2144,20 @@ describe("a screen from its frame", () => {
       "apps/screens/previews/frames/programs-exercise-progress.ts",
     );
     expect(fixture).not.toContain("currency");
+  });
+
+  it("gives each set cell on a screen its value and its change, a person types in it", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "111236",
+      name: "LogSetView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-coach-client/log-set-view.tsx",
+    });
+    const cells = r.code.match(/<SetCell[^>]*\{\.\.\.\w+\}/g) ?? [];
+    expect(cells.length).toBe(3);
+    expect(r.code).toMatch(/\w+SetCell\?: Partial<ComponentProps<typeof SetCell>>;/);
   });
 
   it("names a phone control's press for its words, one per instance, as the part takes it", () => {

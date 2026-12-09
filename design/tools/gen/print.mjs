@@ -502,7 +502,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
     const tag = native
       ? isText
         ? "Text"
-        : pressed
+        : pressed && !picture
           ? "Pressable"
           : picture
             ? "ImageBackground"
@@ -544,13 +544,21 @@ export function printMerged(ctx, set, m, present, isRoot) {
         attrs += " {...props}";
       }
     }
+    // A press given only its handler (--press root=onPress) is the handler, and a button.
+    const pressAttrs = first.pressHandler
+      ? native
+        ? ` role="button" onPress={${first.press}}`
+        : ` press={{ onClick: ${first.press} }}${isText ? " inline" : ""}`
+      : native
+        ? ` {...${first.press}}`
+        : ` press={${first.press}}${isText ? " inline" : ""}`;
     const lines =
       native && isText && first.lines
         ? ` numberOfLines={${first.lines}}`
         : pressed
-          ? native
-            ? ` {...${first.press}}`
-            : ` press={${first.press}}${isText ? " inline" : ""}`
+          ? native && picture
+            ? ""
+            : pressAttrs
           : "";
     let inner = "";
     if (first.slot) inner = `{${first.slot}}`;
@@ -594,6 +602,12 @@ export function printMerged(ctx, set, m, present, isRoot) {
       out = inner
         ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
         : `<${tag}${link}${attrs}${shows}${lines} />`;
+    // On the phone a pressed layer filled with a picture is the picture in a Pressable: a
+    // Pressable draws no picture of its own.
+    if (native && pressed && picture) {
+      addImport(ctx, "react-native", "Pressable");
+      out = `<Pressable${pressAttrs}>${out}</Pressable>`;
+    }
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();
