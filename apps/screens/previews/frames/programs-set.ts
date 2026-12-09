@@ -11,5 +11,6 @@ export const fixture = {
     reps: "4",
     weight: 67.5,
     effort: "8",
+    n: 3,
   },
 } satisfies Record<string, Partial<SetViewProps>>;

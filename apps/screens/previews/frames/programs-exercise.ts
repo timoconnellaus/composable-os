@@ -45,6 +45,8 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    n: 4,
+    count: 3,
     checkRows: [
       {
         id: "1",
@@ -79,8 +81,10 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    exerciseName2: "Romanian deadlift",
     line: "2 of 22 sets done",
     text: "1:48",
+    total: 4,
   },
   /** Frame 105368. */
   rest: {
@@ -123,6 +127,8 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    n: 4,
+    count: 3,
     checkRows: [
       {
         id: "1",
@@ -157,8 +163,10 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    exerciseName2: "Romanian deadlift",
     line: "2 of 22 sets done",
     text: "1:48",
+    total: 4,
     rest: true,
   },
   /** Frame 106468. */
@@ -202,6 +210,7 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    n: 4,
     text: "1:48",
     checkRows: [
       {
@@ -237,12 +246,16 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    total: 4,
+    exerciseName2: "Romanian deadlift",
     line: "3 of 22 sets done",
+    count: 3,
     noSignal: true,
   },
   /** Frame 106469. */
   notSaved: {
     exerciseName: "Back squat",
+    count: 3,
     checkRows: [
       {
         id: "1",
@@ -277,8 +290,11 @@ export const fixture = {
         quantity: "4",
       },
     ],
+    exerciseName2: "Romanian deadlift",
     line: "2 of 22 sets done",
     text: "1:48",
+    n: 3,
+    total: 4,
     checkRows2: [
       {
         id: "1",

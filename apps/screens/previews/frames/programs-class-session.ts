@@ -6,6 +6,7 @@ import type { ClassSessionViewProps } from "../../../../packs/programs/blocks/pr
 export const fixture = {
   /** Frame 176224. */
   main: {
+    line: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
     className: "Handstands",
     label: "A",
     facts: "5 min",
@@ -30,36 +31,39 @@ export const fixture = {
         state: "planned",
       },
     ],
+    levelName: "Kick-up",
     setRows: [
       {
         id: "1",
+        n: "{n}",
+        n2: "{n}",
         unit: "s",
         state: "done",
         set: "1",
       },
       {
         id: "2",
+        n: "{n}",
+        n2: "{n}",
         unit: "s",
         state: "done",
         set: "2",
-        targetLabel: "Change set 2",
-        tickLabel: "Set 2 done",
       },
       {
         id: "3",
+        n: "{n}",
+        n2: "{n}",
         unit: "s",
         state: "next",
         set: "3",
-        targetLabel: "Change set 3",
-        tickLabel: "Set 3 done",
       },
       {
         id: "4",
+        n: "{n}",
+        n2: "{n}",
         unit: "s",
         state: "todo",
         set: "4",
-        targetLabel: "Change set 4",
-        tickLabel: "Set 4 done",
       },
     ],
     facts2: "Your step: Heel pulls, 2 of 4",
@@ -72,6 +76,6 @@ export const fixture = {
     facts4: "Best of 3",
     label7: "C1",
     exerciseName4: "Freestanding hold",
-    line: "2 of 12 sets done",
+    line2: "2 of 12 sets done",
   },
 } satisfies Record<string, Partial<ClassSessionViewProps>>;

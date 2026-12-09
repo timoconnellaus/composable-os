@@ -6,20 +6,22 @@ import type { CorrectSetViewProps } from "../../../../packs/programs/blocks/prog
 export const fixture = {
   /** Frame 106464. */
   main: {
+    day: "2026-11-30",
     setTitle: "Back squat, set 4",
     steppers: [
       {
         id: "1",
-        value: 4,
+        value: "4",
       },
       {
         id: "2",
-        value: 65,
+        value: "65",
       },
       {
         id: "3",
-        value: 9,
+        value: "9",
       },
     ],
+    n: 4,
   },
 } satisfies Record<string, Partial<CorrectSetViewProps>>;

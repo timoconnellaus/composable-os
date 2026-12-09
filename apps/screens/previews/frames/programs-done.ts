@@ -10,6 +10,7 @@ export const fixture = {
     value: "19 of 22",
     label: "Heaviest 5, back squat",
     value2: "67.5 kg",
+    label2: "Longest hold, chest to wall",
     value3: "32 s",
     itemRows: [
       {

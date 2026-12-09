@@ -101,7 +101,7 @@ export function pastSessionProps(
   }
   return {
     sessionName: session.name ?? "Session",
-    historyLine: pastSessionLine(session),
+    line: pastSessionLine(session),
     historyBack: onBack,
     groupHeadings: groups,
   };
@@ -222,7 +222,8 @@ export function correctSetProps(
     set.exerciseName ?? detail.exercises.find((e) => e.id === set.exercise)?.name ?? "Exercise";
   return {
     setTitle: `${name}, set ${set.setNumber ?? 1}`,
-    nativeBackHeaderLine: error ?? pastSessionLine(detail.session),
+    day: detail.session.date ?? "",
+    n: set.setNumber ?? 1,
     nativeBackHeaderBack: onBack,
     steppers: [
       {

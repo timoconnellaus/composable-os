@@ -50,7 +50,6 @@ export function progressProps(
   return {
     value: `${sum((a) => a.done)} of ${sum((a) => a.sessions)}`,
     value2: `${thisWeek.filter((s) => s.state === "done").length} of ${thisWeek.length}`,
-    trainingLine: plural(progress.exercises.length, "exercise") + " logged",
     trainingBack: onBack,
     itemRows: progress.exercises.map((e, i) => ({
       id: e.id,
@@ -98,7 +97,7 @@ export function exerciseProgressProps(
     at.set.actual.load !== null ? `${v} kg` : at.set.actual.seconds !== null ? `${v} s` : `${v}`;
   return {
     exerciseName: history.exercise.name ?? "Exercise",
-    progressLine: plural(history.sets.length, "set") + " logged",
+    line: plural(history.sets.length, "set") + " logged",
     progressBack: onBack,
     trendLineValues: days.map((d) => d.value),
     trendLineLabel:

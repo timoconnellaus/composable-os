@@ -6,13 +6,14 @@ import type { ClassLevelsViewProps } from "../../../../packs/programs/blocks/pro
 export const fixture = {
   /** Frame 106461. */
   main: {
-    className: "Handstands",
     nativeSegmentsSegments: [
       { key: "1", label: "Level 1" },
       { key: "2", label: "Level 2" },
       { key: "3", label: "Level 3" },
     ],
     nativeSegmentsCurrent: "2",
+    line: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
+    className: "Handstands",
     exerciseName: "Wrists and shoulders",
     label: "A",
     itemRows: [
@@ -50,5 +51,6 @@ export const fixture = {
         hasStatus: true,
       },
     ],
+    time: "2026-12-07T17:30:00+11:00",
   },
 } satisfies Record<string, Partial<ClassLevelsViewProps>>;

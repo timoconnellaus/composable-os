@@ -8,5 +8,8 @@ export const fixture = {
   main: {
     exerciseName: "Chest-to-wall handstand",
     text: "0:18",
+    n: 2,
+    total: 3,
+    seconds: 30,
   },
 } satisfies Record<string, Partial<TimedRunningViewProps>>;

@@ -7,6 +7,8 @@ export const fixture = {
   /** Frame 105370. */
   main: {
     exerciseName: "Chest-to-wall handstand",
+    n: 2,
+    total: 3,
     text: "0:30",
     countRows: [
       {
@@ -61,6 +63,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    n: 2,
+    total: 3,
     getReady: true,
   },
 } satisfies Record<string, Partial<TimedViewProps>>;

@@ -83,7 +83,6 @@ export function trainingProps(
     detail4: plural(done, "session") + " done",
     historyPress: onHistory,
     progressPress: onProgress,
-    noSessionsThisWeekLine: "Your coach has not planned any sessions for this week yet.",
   };
 }
 

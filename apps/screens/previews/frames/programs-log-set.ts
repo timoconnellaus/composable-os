@@ -7,11 +7,16 @@ export const fixture = {
   /** Frame 111236. */
   main: {
     sessionName: "Lower strength and handstand line",
+    clientName: "Nina Kowalski",
     setTitle: "Back squat, set 4",
+    reps: "5",
     unit: "kg",
-    value: 67.5,
-    value2: "5 reps @ 67.5 kg",
-    value3: "5 @ 65 kg, Mon 30 Nov",
-    value4: "Logged by Tess Walker",
+    load: 67.5,
+    rpe: "8",
+    value: "5 reps @ 67.5 kg",
+    value2: "5 @ 65 kg, Mon 30 Nov",
+    firstName: "Nina",
+    value3: "Logged by Tess Walker",
+    n: 4,
   },
 } satisfies Record<string, Partial<LogSetViewProps>>;
