@@ -12,7 +12,7 @@
 //      commit) the adapter applies it again. The minute cron applies anything left.
 //
 // The return page a buyer comes back to never reaches any of this.
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
@@ -240,7 +240,7 @@ export async function applyPaymentEvent(
   if (stored.applied_at) {
     return { outcome: "duplicate", orderId: null, state: null, confirmation: null };
   }
-  const event = paymentsEventSchema.parse(JSON.parse(stored.payload));
+  const event = paymentsEventSchema.parse(jsonColumn(stored.payload));
   const done = (outcome: string) =>
     ctx.write(
       ctx.db
@@ -360,7 +360,7 @@ async function applyPayment(
     currency: event.currency,
     paymentRef: event.paymentRef ?? undefined,
     // What the host asked the provider to tax, and what the provider said it was (ADR 0479).
-    sentTax: checkout.tax_lines ? (JSON.parse(checkout.tax_lines) as SentTaxLine[]) : null,
+    sentTax: checkout.tax_lines ? (jsonColumn(checkout.tax_lines) as SentTaxLine[]) : null,
     tax: event.tax,
   });
   done(result.outcome);

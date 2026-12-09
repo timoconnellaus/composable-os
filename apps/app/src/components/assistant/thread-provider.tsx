@@ -151,6 +151,7 @@ export function ThreadProvider({ children }: { children: ReactNode }) {
         if (typeof message.data !== "string") return;
         let data: ThreadServerFrame;
         try {
+          // postgres-forms: a WebSocket frame, not a database value.
           data = JSON.parse(message.data) as ThreadServerFrame;
         } catch {
           return;

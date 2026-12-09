@@ -1,4 +1,4 @@
-// Sync errors are kept in the host's storage and mirrored to D1; they must not hold mail
+// Sync errors are kept in the host's storage and mirrored to the database; they must not hold mail
 // addresses an erase could not find (ADR 0019 amendment, erase completeness).
 import { describe, expect, it } from "vitest";
 import { syncErrorText } from "../src/integrations/host.ts";

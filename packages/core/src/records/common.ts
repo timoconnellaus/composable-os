@@ -1,7 +1,7 @@
 // Helpers shared by the record operations (person, organisation, affiliation, trash, activity,
 // task, import).
 import type { CoreDatabase } from "@composable-os/db";
-import { type Kysely, type RawBuilder, sql } from "kysely";
+import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
 
 /** How long a soft-deleted record stays restorable before the scheduled purge. */
@@ -20,24 +20,22 @@ export function purgeCutoff(now: string): string {
 
 /**
  * Most records one batch operation (`*.updateMany`, `*.deleteMany`) touches. Every touched record
- * adds statements (its audit diff, maybe a timeline post) to the operation's single D1 batch, and
- * D1 limits queries per invocation, so larger selections are split by the caller into several
+ * adds statements (its audit diff, maybe a timeline post) to the operation's single batch, and
+ * An invocation is limited in queries, so larger selections are split by the caller into several
  * calls (ADR 0018 amendment).
  */
 export const BATCH_MAX = 100;
 
 /**
- * D1 allows at most 100 bound parameters per statement, so `IN (...)` lists are chunked. 50 ids
+ * At most 100 bound parameters a statement, so `IN (...)` lists are chunked. 50 ids
  * leave room for the statement's other parameters.
  */
 export const IN_LIST_CHUNK = 50;
 
-/** `(SELECT value FROM json_each(?))`: an IN-list of any length in one bound parameter. D1 caps
- * bound parameters per statement at 100, so long lists must not be spread as `?, ?, ...`. Prefer
- * it for reads; `chunk` is for writes that must stay one statement per bounded group. */
-export function jsonList<T extends string | number>(values: readonly T[]): RawBuilder<T> {
-  return sql<T>`(SELECT value FROM json_each(${JSON.stringify(values)}))`;
-}
+/** An IN-list of any length in one bound parameter (`@composable-os/db`'s). It
+ * caps bound parameters per statement at 100, so long lists must not be spread as `?, ?, ...`.
+ * Prefer it for reads; `chunk` is for writes that must stay one statement per bounded group. */
+export { jsonList } from "@composable-os/db";
 
 export function chunk<T>(items: readonly T[], size: number = IN_LIST_CHUNK): T[][] {
   const chunks: T[][] = [];

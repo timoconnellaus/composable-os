@@ -1,5 +1,5 @@
 // Erasing a person or organisation from assistant threads (ADR 0019 and ADR 0200 amendments,
-// ADR 0340). A thread lives in its user's Durable Object, so D1 keeps an index of the records each
+// ADR 0340). A thread lives in its user's Durable Object, so the database keeps an index of the records each
 // thread referenced (`core_assistant_thread_refs`), written with the once-per-turn
 // `thread.finishTurn`. An erase looks the subject up there and has each thread redact its stored
 // messages the way the audit log is redacted: a tool call or tool result that mentions the subject

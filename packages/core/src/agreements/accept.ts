@@ -8,7 +8,7 @@
 //
 // Nothing here puts a typed name, a signature or an answer in an error, a log or the audit: the
 // operations redact them (`redact`), and every message names the rule only.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -16,7 +16,7 @@ import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { isLiveDependant, linkGuardStatement } from "../visibility/guardians.ts";
 import { type Answer, AnswersError, checkAnswers, type Signature } from "./capture.ts";
-import { type Question, readRev, versionIntact } from "./documents.ts";
+import { canonicalJson, type Question, readRev, versionIntact } from "./documents.ts";
 import { agreementsGuard, isMinor, personFacts } from "./due.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -82,12 +82,16 @@ export interface PlannedAcceptance {
   statements: (Compilable | CompiledQuery)[];
 }
 
+/** Whether a core_user row's granted permissions (a JSON list) name `permission`. */
+export function grantedSql(permission: string) {
+  return sql<boolean>`coalesce(granted_permissions @> CAST(${JSON.stringify([permission])} AS jsonb), false)`;
+}
+
 /** The staff users who may read health answers: admins, and anyone granted agreements:health. */
 async function healthReaders(db: Db): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
-      AND (role = 'admin' OR EXISTS (SELECT 1 FROM json_each(coalesce(granted_permissions, '[]'))
-        WHERE value = 'agreements:health'))
+      AND (role = 'admin' OR ${grantedSql("agreements:health")})
     ORDER BY id`.execute(db);
   return rows.map((r) => r.id);
 }
@@ -241,7 +245,7 @@ export async function planAcceptance(
   // A health form's answers, checked against its questions; every other kind takes none.
   let answers: { answers: Answer[]; anyYes: boolean } | null = null;
   if (version.kind === "health") {
-    const questions = (version.questions ? JSON.parse(version.questions) : []) as Question[];
+    const questions = (version.questions ? jsonColumn(version.questions) : []) as Question[];
     if (!request.answers) {
       if (request.by !== "paper") {
         throw new ValidationError("Answer every question.", {
@@ -282,8 +286,11 @@ export async function planAcceptance(
       )
       .orderBy("a.accepted_at", "desc")
       .execute();
-    const wanted = answers ? JSON.stringify(answers.answers) : null;
-    const match = same.find((row) => (row.answers ?? null) === wanted);
+    // Compared as canonical JSON: Postgres's jsonb comes back parsed, its keys in its own order.
+    const wanted = answers ? canonicalJson(answers.answers) : null;
+    const match = same.find(
+      (row) => (row.answers === null ? null : canonicalJson(jsonColumn(row.answers))) === wanted,
+    );
     if (match) {
       return {
         id: match.id,
@@ -341,7 +348,8 @@ export async function planAcceptance(
       db.insertInto("core_agreement_answer").values({
         acceptance_id: id,
         answers: JSON.stringify(answers.answers),
-        any_yes: answers.anyYes ? 1 : 0,
+        // A boolean; Kysely's types still read it as a number.
+        any_yes: answers.anyYes as unknown as 0 | 1,
         entered_by: request.enteredBy ?? null,
       }),
     );

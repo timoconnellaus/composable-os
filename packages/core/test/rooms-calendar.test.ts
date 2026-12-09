@@ -8,8 +8,6 @@
 //
 // The triggers read the database's clock (a claim that has ended is history), so the records here
 // are years ahead of any real clock.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,6 +18,7 @@ import {
   objectTableOf,
   runRecurringDue,
 } from "../src/index.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -230,19 +229,17 @@ beforeAll(async () => {
   staff = await createUser("member");
   door = await createUser("member");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   // A fixed role's account (a pack role: the door, a coach).
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(`${ext}.door`, door.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", `${ext}.door`, door.id);
   await reconcile(fixture(ext), NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 async function create(object: string, values: Record<string, unknown>) {
@@ -603,7 +600,7 @@ describe("what the calendar costs", () => {
     const object = getObject(USE);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(USE) as string;
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     ids.forEach((roomId, r) => {
       for (let n = 0; n < 20; n += 1) {
         const starts = new Date(
@@ -611,52 +608,33 @@ describe("what the calendar costs", () => {
         ).toISOString();
         const ends = new Date(Date.parse(starts) + 3_600_000).toISOString();
         statements.push(
-          env.DB.prepare(
+          rawSql.statement(
             `INSERT INTO ${table} (id, created_at, updated_at, ${col("hirer")}, ${col("startsAt")}, ${col("endsAt")}, ${col("room")}, ${col("state")}) VALUES (?, ?, ?, 'Someone', ?, ?, ?, 'confirmed')`,
-          ).bind(`cost${r}x${n}`, NOW, NOW, starts, ends, roomId),
+            `cost${r}x${n}`,
+            NOW,
+            NOW,
+            starts,
+            ends,
+            roomId,
+          ),
         );
       }
     });
     for (let i = 0; i < statements.length; i += 200)
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
 
-    let queries = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") queries += 1;
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (list: D1PreparedStatement[]) => {
-            queries += list.length;
-            return target.batch(list);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    // Every statement the call runs, counted the same on both databases.
+    const meter = meterDatabase();
     const out = (await invokeByName(
       "rooms.week",
       { from: "2031-08-01", to: "2031-08-02", roomIds: ids },
-      tool(staff, { db: createCrmDb(metered) }),
+      tool(staff, { db: meter.db }),
     )) as { claims: { title: string }[]; truncated: boolean };
     expect(out.claims).toHaveLength(600);
     expect(out.truncated).toBe(false);
     expect(new Set(out.claims.map((c) => c.title))).toEqual(new Set(["Room use"]));
     // The pipeline's own reads, the shipped check, the caller's rights, the settings, the claims,
     // one per occupying object with claims and one for the rooms' names.
-    expect(queries).toBeLessThan(20);
+    expect(meter.statements).toBeLessThan(20);
   });
 });

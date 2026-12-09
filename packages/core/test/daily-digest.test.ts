@@ -1,10 +1,9 @@
-// The daily digest (stage 7 AC 6, ADR 0206) against real D1, with a fake email transport and a
+// The daily digest (stage 7 AC 6, ADR 0206) against real Postgres, with a fake email transport and a
 // stub model runner (never a real model): its sections (changes others made to my records, tasks
 // due and overdue, approvals for approvers only, unread notices; never activities), in-app and
 // email delivery, the in-app preference, exactly once per person per day across repeated ticks
 // and a lost cron state, the labelled AI overview and its fallback, and the reads it costs.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,6 +19,7 @@ import {
   plainDigest,
   runNotificationDelivery,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 // A synthetic clock: each scenario runs on its own day (the cron's digest day is one row).
@@ -73,19 +73,18 @@ function tick(extra: Partial<Parameters<typeof runNotificationDelivery>[0]> = {}
 const withEmail = () => ({ ...DEFAULT_DELIVERY_SETTINGS, email: emailConnection });
 
 async function digestNotice(userId: string, date = today()) {
-  return env.DB.prepare(
+  return rawSql.first<{ id: string; title: string; body: string; source: string; type: string }>(
     "SELECT id, title, body, source, type, link FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
-  )
-    .bind(userId, `digest:${date}`)
-    .first<{ id: string; title: string; body: string; source: string; type: string }>();
+    userId,
+    `digest:${date}`,
+  );
 }
 
 async function digestCount(userId: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND type = 'digest'",
-  )
-    .bind(userId)
-    .first<{ n: number }>();
+    userId,
+  );
   return Number(row?.n ?? 0);
 }
 
@@ -103,26 +102,23 @@ beforeAll(async () => {
   viewer = await createUser("viewer");
   emailConnection = newId("connection");
   const at = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Email', 'active', ?, ?, ?)",
-  )
-    .bind(
-      emailConnection,
-      admin.id,
-      JSON.stringify([
-        {
-          key: "k1",
-          url: "email-send://sender/crm%40example.com",
-          pattern: "email-send://sender/:address",
-          title: "Email",
-          tsType: "X",
-          bindingName: "X",
-        },
-      ]),
-      at,
-      at,
-    )
-    .run();
+    emailConnection,
+    admin.id,
+    JSON.stringify([
+      {
+        key: "k1",
+        url: "email-send://sender/crm%40example.com",
+        pattern: "email-send://sender/:address",
+        title: "Email",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    at,
+    at,
+  );
 });
 
 /** Records for one day's digest; returns their ids. */
@@ -221,11 +217,13 @@ describe("the daily digest's content", () => {
     await setPreset("balanced");
     // A notice for the person only (ADR 0643, 0706: who has not confirmed a procedure): never in
     // the digest, which an AI acting for them may list and whose overview a model writes.
-    await env.DB.prepare(
-      "INSERT INTO core_notifications (id, user_id, type, title, body, source, dedupe_key, human_only, created_at) VALUES (?, ?, 'system.message', 'Not yet confirmed: Injuries', 'Not yet confirmed: Sam.', '{}', ?, 1, ?)",
-    )
-      .bind(newId("notification"), owner.id, unique("ack.outstanding:"), now().toISOString())
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_notifications (id, user_id, type, title, body, source, dedupe_key, human_only, created_at) VALUES (?, ?, 'system.message', 'Not yet confirmed: Injuries', 'Not yet confirmed: Sam.', '{}', ?, true, ?)",
+      newId("notification"),
+      owner.id,
+      unique("ack.outstanding:"),
+      now().toISOString(),
+    );
     moveTo(0, 8, 1);
     await tick();
     body = (await digestNotice(owner.id))?.body ?? "";
@@ -279,9 +277,10 @@ describe("the daily digest's content", () => {
     await tick();
     clock += 3 * 60 * MINUTE;
     await tick();
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = ?")
-      .bind(NOTIFICATION_DELIVERY_STATE_SETTING)
-      .run();
+    await rawSql.run(
+      "DELETE FROM core_settings WHERE key = ?",
+      NOTIFICATION_DELIVERY_STATE_SETTING,
+    );
     const again = await tick();
     expect(again.digests.map((d) => d.status)).toEqual(again.digests.map(() => "duplicate"));
     expect(await digestCount(owner.id)).toBe(1);
@@ -359,13 +358,12 @@ describe("the AI overview", () => {
     expect(notice?.body.startsWith("_AI-generated overview:_ Two of your records changed")).toBe(
       true,
     );
-    expect(JSON.parse(notice?.source ?? "{}")).toMatchObject({ aiGenerated: true });
+    expect(jsonColumn(notice?.source ?? "{}")).toMatchObject({ aiGenerated: true });
     // One call per digest sent: the second tick asked nothing.
-    const sent = await env.DB.prepare(
+    const sent = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery WHERE key LIKE ?",
-    )
-      .bind(`digest:${today()}:%`)
-      .first<{ n: number }>();
+      `digest:${today()}:%`,
+    );
     expect(runs).toHaveLength(Number(sent?.n));
     // The facts never carry activity text.
     expect(runs.flatMap((r) => r.messages.map((m) => m.content)).join("\n")).not.toContain(
@@ -391,66 +389,42 @@ describe("the AI overview", () => {
     const notice = await digestNotice(owner.id);
     expect(notice?.body).not.toContain("AI-generated");
     expect(notice?.body).toContain("### Changes on your records");
-    expect(JSON.parse(notice?.source ?? "{}")).not.toHaveProperty("aiGenerated");
+    expect(jsonColumn(notice?.source ?? "{}")).not.toHaveProperty("aiGenerated");
   });
 });
 
 // --- Cost --------------------------------------------------------------------------------------
 
-let rowsRead = 0;
-let recorded: { sql: string; params: unknown[] }[] = [];
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all") {
-                return async () => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query), []);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+/** The tick's cost: its statements. */
+const meter = meterDatabase();
 
-async function scans(): Promise<string[]> {
-  const tables = [
-    "core_audit",
-    "core_audit_changes",
-    "core_task",
-    "core_notifications",
-    "core_user",
-  ];
-  const found: string[] = [];
-  for (const { sql, params } of recorded) {
-    if (!/^\s*(SELECT|WITH)/i.test(sql)) continue;
-    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>();
-    for (const { detail } of plan.results) {
-      for (const table of tables) {
-        if (new RegExp(`^SCAN ${table}\\b`).test(detail) && !/USING .*INDEX/.test(detail)) {
-          found.push(`${detail} :: ${sql}`);
-        }
-      }
-    }
+/**
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, the cap), in one
+ * batch: the same SQL on both databases, every value computed here.
+ */
+async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {
+  const per = Math.max(1, Math.floor(99 / Math.max(1, rows[0]?.length ?? 1)));
+  const statements = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    statements.push(
+      rawSql.statement(`${head} VALUES ${chunk.map(() => tuple).join(", ")}`, ...chunk.flat()),
+    );
   }
-  return found;
+  await rawSql.batch(statements);
+}
+
+/** `count` audit rows of a person.update by `other` at `at`, ids `<prefix>000001`… */
+function auditRows(prefix: string, count: number, at: string): Promise<void> {
+  return insertRows(
+    "INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, gate_decision, outcome)",
+    "(?, ?, 'person.update', 'write', 'human', ?, '{}', '{}', 'auto', 'ok')",
+    Array.from({ length: count }, (_, k) => [
+      `${prefix}${String(k + 1).padStart(6, "0")}`,
+      at,
+      other.id,
+    ]),
+  );
 }
 
 describe("cost", () => {
@@ -458,45 +432,31 @@ describe("cost", () => {
     moveTo(1, 6);
     // 20,000 older audit rows with a change each, and 3,000 tasks of someone else.
     const old = new Date(clock - 3 * 86_400_000).toISOString();
-    await env.DB.prepare(
-      `INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, gate_decision, outcome)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20000)
-       SELECT printf('aud_old%06d', i), ?, 'person.update', 'write', 'human', ?, '{}', '{}', 'auto', 'ok' FROM k`,
-    )
-      .bind(old, other.id)
-      .run();
-    await env.DB.prepare(
-      `INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
+    await auditRows("aud_old", 20_000, old);
+    await rawSql.run(`INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
        SELECT id, 'person', 'per_missing', 'update', '{"location":{}}', at FROM core_audit
-       WHERE id LIKE 'aud_old%'`,
-    ).run();
-    await env.DB.prepare(
-      `INSERT INTO core_task (id, title, due_at, status, assignee_id, created_at, updated_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('tsk_old%06d', i), 'Theirs', '2030-01-01', 'open', ?, ?, ? FROM k`,
-    )
-      .bind(other.id, old, old)
-      .run();
+       WHERE id LIKE 'aud_old%'`);
+    await insertRows(
+      "INSERT INTO core_task (id, title, due_at, status, assignee_id, created_at, updated_at)",
+      "(?, 'Theirs', '2030-01-01', 'open', ?, ?, ?)",
+      Array.from({ length: 3000 }, (_, k) => [
+        `tsk_old${String(k + 1).padStart(6, "0")}`,
+        other.id,
+        old,
+        old,
+      ]),
+    );
     // A busy day: 1,500 changes in the last 24 hours (more than one tick reads).
     const recent = new Date(clock - 3_600_000).toISOString();
-    await env.DB.prepare(
-      `INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, gate_decision, outcome)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 1500)
-       SELECT printf('aud_new%06d', i), ?, 'person.update', 'write', 'human', ?, '{}', '{}', 'auto', 'ok' FROM k`,
-    )
-      .bind(recent, other.id)
-      .run();
-    await env.DB.prepare(
-      `INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
+    await auditRows("aud_new", 1_500, recent);
+    await rawSql.run(`INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
        SELECT id, 'person', 'per_missing', 'update', '{"location":{}}', at FROM core_audit
-       WHERE id LIKE 'aud_new%'`,
-    ).run();
+       WHERE id LIKE 'aud_new%'`);
     await setUpDay();
     moveTo(0, 8);
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const report = await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meter.db.query,
       now: now(),
       appOrigin: null,
       callIntegration: fakeCall,
@@ -504,18 +464,17 @@ describe("cost", () => {
     expect(report.digests.length).toBeGreaterThan(0);
     // The day's scan (500 audit + 1,000 change rows) once, plus a few dozen per person (about
     // 1,700 here), however many old audit rows and other people's overdue tasks there are.
-    expect(rowsRead).toBeLessThan(2_000);
-    expect(recorded.filter((r) => r.sql.includes("core_audit_at_idx"))).toHaveLength(1);
-    expect(await scans()).toEqual([]);
+    // One statement for the day's changes, then a few per person, whatever the table sizes.
+    expect(meter.statements).toBeLessThan(40);
+    expect(meter.log.filter((r) => /\bFROM core_audit\s/.test(r.sql))).toHaveLength(1);
     // Outside the digest window a tick reads three settings rows.
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meter.db.query,
       now: new Date(clock + MINUTE),
       appOrigin: null,
       callIntegration: fakeCall,
     });
-    expect(rowsRead).toBeLessThan(10);
+    expect(meter.statements).toBe(3);
   });
 });

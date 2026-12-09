@@ -50,7 +50,6 @@ import {
   CloudflareClient,
   contentTypeOf,
   type DeploymentState,
-  locateDeployment,
   type ModulePart,
   type ReleaseManifest,
   releaseAssetNames,
@@ -74,6 +73,7 @@ import {
   verified,
 } from "./main.ts";
 import { installAll, movePlatformVersions, staleInstalls } from "./platform-versions.ts";
+import { locateState } from "./postgres-deployment.ts";
 
 /** The web app's routes that reach the host: the template's, unless product.ts says others. */
 export function hostRoutes(product?: Pick<ClientProductDefinition, "web">): string[] {
@@ -618,8 +618,16 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
   if (mobile && product.mobile && kit.has("blocks/native-account/block.json")) {
     const { copyBlocks, saveLock } = await import("./blocks.ts");
     const lock = {};
-    copyBlocks(root, product, kit, version, ["native-account"], lock);
+    const { needs } = copyBlocks(root, product, kit, version, ["native-account"], lock);
     saveLock(root, lock);
+    // The packages the copied files import (native-base's icons: lucide-react-native and
+    // react-native-svg) go into the app's package.json, so the first pnpm install brings them;
+    // cos add, in a repo that is the client's, prints the install command instead.
+    const manifest = join(root, product.mobile.dir, "package.json");
+    writeFileSync(
+      manifest,
+      withDependencies(readFileSync(manifest, "utf8"), "dependencies", Object.fromEntries(needs)),
+    );
   }
   await generateClients(root, product, kit, io);
   // What cos wrote of the host modules, so cos upgrade can tell an edited one (ADR 0451).
@@ -1503,12 +1511,14 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   // release's) is found under those and never renamed. Only the live environment (or a product
   // without environments) can be such a host.
   const names = clientNames(product, environment);
-  const ownHost = await locateDeployment(api, accountId, names.database);
+  // On Postgres (stage 67 step 12): a host is found by its Hyperdrive configuration's name, the
+  // same, and its state read from its database.
+  const ownHost = await locateState(api, accountId, names.database, deps, flags);
   const mayBeLegacy = environment === undefined || environment === LIVE_ENVIRONMENT;
   const legacyHost =
     ownHost?.state || !mayBeLegacy
       ? null
-      : await locateDeployment(api, accountId, release.names.database);
+      : await locateState(api, accountId, release.names.database, deps, flags);
   const database = legacyHost?.state ? release.names.database : names.database;
   hostFlags.database = database;
   hostFlags.label = product.label;
@@ -1557,7 +1567,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
 
   // The org's own extensions, pinned by hash: the runner installs them as shipped.
   if (own.length) {
-    const located = await locateDeployment(api, accountId, database);
+    const located = await locateState(api, accountId, database, deps, flags);
     if (!located?.state) throw new CliError("The host's deployment state is missing.");
     const bucket = blobsBucket(manifest, located.state);
     await api.putR2Object(accountId, bucket, `org-extensions/${ownHash}.json`, ownBytes);
@@ -1566,7 +1576,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   // The bespoke product, pinned by hash: the host builds menus from it.
   const definitionHash = str(hostFlags, "product-definition") ?? "";
   if (definitionBytes && definitionHash) {
-    const located = await locateDeployment(api, accountId, database);
+    const located = await locateState(api, accountId, database, deps, flags);
     if (!located?.state) throw new CliError("The host's deployment state is missing.");
     const bucket = blobsBucket(manifest, located.state);
     await api.putR2Object(

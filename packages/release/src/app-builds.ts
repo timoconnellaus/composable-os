@@ -1,9 +1,8 @@
 // The mobile app's builds a host knows (stage 63, ADR 0901): `core_app_build`, one row per build
-// sent to a store's testing track, written by `cos app record` with the deploy credential, as the
-// deploy path writes core_install (deploy.ts). No operation writes it, and it holds no personal
-// data. The table is core migration 1370 (stage 63 step 4): a host on an older release has none,
-// and then nothing is recorded yet.
-import { CloudflareApiError, type CloudflareClient } from "./cloudflare.ts";
+// sent to a store's testing track, written by `cos app record` through the deployment's database,
+// as the deploy path writes core_install (database.ts). No operation writes it, and it holds no
+// personal data. The table is core migration 1370 (stage 63 step 4): a host without it has nothing
+// recorded yet, and records nothing.
 
 export const APP_PLATFORMS = ["ios", "android"] as const;
 export type AppPlatform = (typeof APP_PLATFORMS)[number];
@@ -26,7 +25,7 @@ export interface AppBuildRecord {
   supported: number;
 }
 
-const COLUMNS = [
+export const APP_BUILD_COLUMNS = [
   "environment",
   "platform",
   "app_version",
@@ -41,32 +40,26 @@ const COLUMNS = [
 /** A record refused: the reason is for the person running the command. */
 export class AppBuildRefused extends Error {}
 
-const missingTable = (error: unknown) =>
-  error instanceof CloudflareApiError && /no such table/i.test(error.message);
+/** Where an environment's builds are read and a new one written: the deployment's database. */
+export interface AppBuildStore {
+  /**
+   * The environment's recorded builds, the highest build first (at most `limit`), or null when the
+   * host has no core_app_build yet.
+   */
+  read(environment: string, limit: number): Promise<AppBuildRecord[] | null>;
+  insert(record: AppBuildRecord): Promise<void>;
+}
 
 /**
  * An environment's recorded builds, the highest build first (at most `limit`), or null when the
- * host has no core_app_build yet (a release before stage 63 step 4).
+ * host has no core_app_build yet (stage 63 step 4).
  */
-export async function appBuildsViaApi(
-  api: CloudflareClient,
-  accountId: string,
-  databaseId: string,
+export function appBuilds(
+  store: AppBuildStore,
   environment: string,
   limit = 200,
 ): Promise<AppBuildRecord[] | null> {
-  try {
-    const [first] = await api.queryD1<AppBuildRecord>(
-      accountId,
-      databaseId,
-      `SELECT ${COLUMNS.join(", ")} FROM core_app_build WHERE environment = ? ORDER BY build_number DESC, platform LIMIT ${Math.max(1, Math.min(1000, limit))}`,
-      [environment],
-    );
-    return first?.results ?? [];
-  } catch (error) {
-    if (missingTable(error)) return null;
-    throw error;
-  }
+  return store.read(environment, Math.max(1, Math.min(1000, limit)));
 }
 
 /** The next build number: the highest recorded, across both platforms, plus one. */
@@ -93,13 +86,11 @@ export function recordedIdProblem(
  * ("already"); a build number already used or lower than the platform's highest, or an id that
  * differs from the recorded one, is refused.
  */
-export async function recordAppBuildViaApi(
-  api: CloudflareClient,
-  accountId: string,
-  databaseId: string,
+export async function recordAppBuild(
+  store: AppBuildStore,
   record: AppBuildRecord,
 ): Promise<"recorded" | "already"> {
-  const builds = await appBuildsViaApi(api, accountId, databaseId, record.environment, 1000);
+  const builds = await appBuilds(store, record.environment, 1000);
   if (builds === null) {
     throw new AppBuildRefused(
       "the host has no core_app_build yet: it is on a release from before the app's builds were recorded (stage 63). Upgrade the host first (cos deploy), then record the build",
@@ -122,11 +113,6 @@ export async function recordAppBuildViaApi(
       `${record.platform} build ${record.build_number} is lower than build ${highest.build_number}, already recorded: the stores take only a higher one`,
     );
   }
-  await api.queryD1(
-    accountId,
-    databaseId,
-    `INSERT INTO core_app_build (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map(() => "?").join(", ")})`,
-    COLUMNS.map((c) => record[c]),
-  );
+  await store.insert(record);
   return "recorded";
 }

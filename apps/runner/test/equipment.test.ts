@@ -1,5 +1,5 @@
 // Stage 59 step 3 (ADR 0862): the Equipment pack (packs/equipment) in the real host, its tools run
-// in the sandbox, installed the way a product that lists the pack installs it, with real D1.
+// in the sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 // Bookings is installed beside it for a pack-role account: a
 // coach granted equipment:report.
 //
@@ -12,7 +12,6 @@
 // manager through triage, each close with why; the assistant reads the register, its reports,
 // take-outs, retirements and triage wait for a person, and it can never put an item back; and the
 // register is one statement whatever its size.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -22,7 +21,8 @@ import {
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
-import { createAdmin, createMember, db, host, queriesOf, unique } from "./helpers.ts";
+import { rawSql } from "./database.ts";
+import { createAdmin, createMember, db, host, steadyQueriesOf, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -120,11 +120,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("e")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("e")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("e")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -174,9 +177,10 @@ afterAll(() => setPreset("balanced"));
 
 describe("the pack in a product", () => {
   it("is installed as shipped, with the tag unique and the moves the tools' alone", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("equipment")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "equipment",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
   });
 });
@@ -280,11 +284,11 @@ describe("the register's tag (AC 1, 15)", () => {
     );
     expect(again.created).toEqual([]);
     expect(again.skipped.map((s) => s.row)).toEqual([1, 2]);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_item WHERE tag IN (?, ?)",
-    )
-      .bind(a, b)
-      .all<{ n: number }>();
+      a,
+      b,
+    );
     expect(results[0]?.n).toBe(2);
     // The same register re-exported with other case and stray spaces matches too.
     const messy = `Name,Category,Place,Tag\nSquat rack 1,strength,Weights room, ${a.toLowerCase()} \nSquat rack 2,strength,Weights room,${b.toLowerCase()}  \n`;
@@ -942,11 +946,10 @@ describe("a report made once (reportFault, reportFaultOnly)", () => {
     );
     // ...and the same words again are the same report.
     expect(again).toMatchObject({ faultId: same.faultId, alreadyReported: true });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_fault WHERE item = ?",
-    )
-      .bind(id)
-      .all<{ n: number }>();
+      id,
+    );
     expect(results[0]?.n).toBe(2);
   });
 
@@ -959,11 +962,10 @@ describe("a report made once (reportFault, reportFaultOnly)", () => {
       );
       expect(refused.inner ?? refused.code, name).toBe("invalid_input");
     }
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_fault WHERE item = ?",
-    )
-      .bind(id)
-      .all<{ n: number }>();
+      id,
+    );
     expect(results[0]?.n).toBe(0);
   });
 
@@ -1157,11 +1159,10 @@ describe("what the assistant may do, under the balanced preset", () => {
     await setPreset("balanced");
     expect((await get(ITEM, id)).values.state).toBe("in_service");
     expect((await get(FAULT, faultId)).values.state).toBe("reported");
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_fault WHERE item = ?",
-    )
-      .bind(id)
-      .all<{ n: number }>();
+      id,
+    );
     expect(results[0]?.n).toBe(1);
   });
 
@@ -1241,11 +1242,15 @@ describe("the register's cost (AC 17)", () => {
     for (let i = 0; i < 20; i += 20) {
       await run("record.createMany", { object: ITEM, records: batch(20, i) }, staff(admin));
     }
-    const small = await queriesOf(() => run("x.equipment.register", { category }, staff(member)));
+    // A steady reading: the reports above queue their automation's runs, which may still be
+    // running beside the read (steadyQueriesOf).
+    const small = await steadyQueriesOf(() =>
+      run("x.equipment.register", { category }, staff(member)),
+    );
     for (let i = 20; i < 500; i += 50) {
       await run("record.createMany", { object: ITEM, records: batch(50, i) }, staff(admin));
     }
-    const large = await queriesOf(() =>
+    const large = await steadyQueriesOf(() =>
       run<{ items: unknown[]; truncated: boolean }>(
         "x.equipment.register",
         { category },
@@ -1273,9 +1278,9 @@ describe("a person's tools under every approval policy", () => {
     it(`a member and a manager use each of their tools at once (${preset})`, async () => {
       const pending = async () =>
         (
-          await env.DB.prepare(
+          await rawSql.first<{ n: number }>(
             "SELECT count(*) AS n FROM core_pending_action WHERE status = 'pending'",
-          ).first<{ n: number }>()
+          )
         )?.n;
       await setPreset(preset);
       try {

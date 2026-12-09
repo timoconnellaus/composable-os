@@ -113,6 +113,7 @@ export const userInvites = defineOperation({
       .where("accepted_at", "is", null)
       .where("revoked_at", "is", null)
       .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
       .limit(200)
       .execute();
     return { items: rows.map((row) => toInvite(row, ctx.now)) };

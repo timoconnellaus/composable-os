@@ -3,7 +3,6 @@
 // mailbox that shares full content; phone, email and web lines never reach it; an erased sender
 // never reaches it; when it cannot answer, the string compare decides as before; off changes
 // nothing; its calls are counted in the ingest's own batch.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -25,6 +24,7 @@ import {
   unavailableJudge,
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -36,11 +36,14 @@ let orgName: string;
 async function connection(sharing: "full" | "metadata") {
   const id = newId("connection");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, sharing_level, status, created_at, updated_at) VALUES (?, 'fake', 'personal', ?, 'Mail', ?, 'active', ?, ?)",
-  )
-    .bind(id, alice.id, sharing, now, now)
-    .run();
+    id,
+    alice.id,
+    sharing,
+    now,
+    now,
+  );
   return id;
 }
 
@@ -249,11 +252,11 @@ describe("sync.jobChange in sync.ingest", () => {
 
   it("never reaches the judge for an erased sender", async () => {
     const conn = await seen();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(adaEmail), new Date().toISOString())
-      .run();
+      await erasedAddressHash(adaEmail),
+      new Date().toISOString(),
+    );
     const judge = answering("different_employer");
     await ingest(conn, [signed(MOVED)], judge);
     expect(judge.calls).toHaveLength(0);
@@ -263,11 +266,11 @@ describe("sync.jobChange in sync.ingest", () => {
   it("counts its calls in the ingest's batch, at most five a batch", async () => {
     const day = new Date().toISOString().slice(0, 10);
     const usage = () =>
-      env.DB.prepare(
-        "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'sync.jobChange'",
-      )
-        .bind(day)
-        .first<{ calls: number; input_tokens: number }>()
+      rawSql
+        .first<{ calls: number; input_tokens: number }>(
+          "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'sync.jobChange'",
+          day,
+        )
         .then((r) => ({ calls: r?.calls ?? 0, tokens: r?.input_tokens ?? 0 }));
     const conn = await seen();
     const before = await usage();

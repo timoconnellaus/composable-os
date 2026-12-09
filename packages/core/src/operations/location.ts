@@ -14,6 +14,8 @@
 // declares, only while it is shown to the public and open. Nothing deletes a location: it is
 // closed. What a closed location refuses (a new class, a duty shift) is the located declaration's,
 // stage 64 step 2.
+
+import { flag } from "@composable-os/db";
 import { CompiledQuery, type RawBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -100,11 +102,11 @@ const out = (row: LocationRow): Location => ({
   shortName: row.short_name,
   address: row.address,
   timezone: row.timezone,
-  public: Number(row.public) === 1,
+  public: flag(row.public),
   dropInPrice: row.drop_in_price === null ? null : Number(row.drop_in_price),
   state: row.state,
   notes: row.notes,
-  main: Number(row.main) === 1,
+  main: flag(row.main),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
@@ -127,7 +129,8 @@ export async function listLocations(ctx: Reader): Promise<Location[]> {
     .selectFrom(visibleSource(ctx, locationObject))
     .selectAll()
     .orderBy(sql`main`, "desc")
-    .orderBy(sql`name COLLATE NOCASE`)
+    .orderBy(sql`lower(name)`)
+    .orderBy("name")
     .limit(LOCATION_MAX)
     .execute()) as unknown as LocationRow[];
   return rows.map(out);
@@ -156,7 +159,7 @@ async function assertNameFree(ctx: Reader, wanted: string, except?: string): Pro
   const same = await ctx.db
     .selectFrom(visibleSource(ctx, locationObject))
     .select(["id", "name"])
-    .where(sql<boolean>`name = ${wanted} COLLATE NOCASE`)
+    .where(sql<boolean>`lower(name) = lower(${wanted})`)
     .execute();
   const other = same.find((row) => row.id !== except);
   if (other) throw nameTaken(String(other.name));
@@ -424,7 +427,7 @@ export async function followOrganisation(
     ctx.db
       .updateTable("core_location")
       .set({ ...set, updated_at: ctx.now, updated_by: ctx.user.id })
-      .where("main", "=", 1),
+      .where(sql<SqlBool>`main`),
   );
   ctx.recordChange({
     object: "location",
@@ -568,7 +571,7 @@ export const locationRelocate = defineOperation({
       );
     }
     // One history entry, on the record, naming what moved with it (at most
-    // RELOCATE_HISTORY_IDS ids of each object, and how many): within D1's limits whatever the
+    // RELOCATE_HISTORY_IDS ids of each object, and how many): within the limits whatever the
     // count, where an entry per moved record would not be.
     ctx.recordChange({
       object: object.name,

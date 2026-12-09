@@ -71,7 +71,7 @@ export function resultColumns(source: string): (string | null)[] {
 
 /**
  * Every issue with the SQL of `manifest`'s Today items. `schemaObjects` is every name in the
- * database (sqlite_master); the views of the manifest's own objects count as present, since an
+ * database (its catalogue); the views of the manifest's own objects count as present, since an
  * install creates them in the same batch.
  */
 export function todayItemSqlIssues(

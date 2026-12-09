@@ -2,14 +2,21 @@
 // Durable Objects. Starting a job only writes a queued row; a slot is taken here, in one statement,
 // so the limits hold however many jobs start at once, and a job that frees a slot starts the next.
 import type { JobBudget } from "@composable-os/agent-core";
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { ConfigError } from "../errors.ts";
 import { errorForLog } from "../log.ts";
 import type { HandlerContext } from "../operation.ts";
 import { chunk, jsonList } from "../records/common.ts";
-import { type ConversationScrub, emailRef, mentions, scrubPattern, scrubText } from "./scrub.ts";
+import {
+  type ConversationScrub,
+  emailRef,
+  mentions,
+  scrubPattern,
+  scrubText,
+  scrubValue,
+} from "./scrub.ts";
 
 /** The row in core_settings (admin settings, ADR 0344). */
 export const AGENT_SETTINGS = "agents";
@@ -46,7 +53,7 @@ export async function loadAgentSettings(db: Kysely<CoreDatabase>): Promise<Agent
     .executeTakeFirst();
   if (!row) return DEFAULT_AGENT_SETTINGS;
   try {
-    return agentSettingsSchema.parse(JSON.parse(row.value));
+    return agentSettingsSchema.parse(jsonColumnOf(db, row.value));
   } catch {
     return DEFAULT_AGENT_SETTINGS;
   }
@@ -230,8 +237,12 @@ export async function queueScrubAgentJobs(
         .set({
           title: scrubText(row.title, pattern),
           brief: scrubText(row.brief, pattern),
-          records: scrubText(row.records, pattern),
-          progress: row.progress === null ? null : scrubText(row.progress, pattern),
+          // JSON columns (`jsonb` on Postgres, which reads them back parsed): each string inside.
+          records: JSON.stringify(scrubValue(jsonColumn(row.records), pattern)),
+          progress:
+            row.progress === null
+              ? null
+              : JSON.stringify(scrubValue(jsonColumn(row.progress), pattern)),
           result: row.result === null ? null : scrubText(row.result, pattern),
           error: row.error === null ? null : scrubText(row.error, pattern),
           updated_at: ctx.now,

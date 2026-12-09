@@ -8,7 +8,7 @@
 // request (a button, or a batch for the visible part of a timeline), never per keystroke.
 // Private activities are never summarised or used as input; synced email bodies are read from R2
 // only when their mailbox shares full content.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -136,9 +136,9 @@ async function recordFacts(
       value = (await titles(db, target, [value])).get(value) ?? value;
     } else if (f.options?.choices && typeof value === "string") {
       value = f.options.choices.find((c) => c.value === value)?.label ?? value;
-    } else if (typeof value === "string" && value.startsWith("[")) {
+    } else if (Array.isArray(value) || (typeof value === "string" && value.startsWith("["))) {
       try {
-        const list = JSON.parse(value) as unknown[];
+        const list = jsonColumn<unknown[]>(value);
         value = list.filter((v) => typeof v === "string").join(", ");
       } catch {
         // not JSON; keep the text
@@ -199,9 +199,11 @@ async function openTaskFacts(
 ): Promise<{ facts: string[]; ids: string[] }> {
   if (!refs.length) return { facts: [], ids: [] };
   const rows = await sql<{ id: string; title: string; due_at: string | null }>`
-    SELECT DISTINCT t.id, t.title, t.due_at FROM rec_task_link l JOIN rec_task t ON t.id = l.task_id
-    WHERE t.status = 'open' AND ${linkedTo(refs)}
-    ORDER BY t.due_at IS NULL, t.due_at LIMIT 5`.execute(db);
+    SELECT o.id, o.title, o.due_at FROM (
+      SELECT DISTINCT t.id, t.title, t.due_at FROM rec_task_link l JOIN rec_task t ON t.id = l.task_id
+      WHERE t.status = 'open' AND ${linkedTo(refs)}
+    ) o
+    ORDER BY o.due_at IS NULL, o.due_at, o.id LIMIT 5`.execute(db);
   return {
     facts: rows.rows.map((t) =>
       fact(`Open task: ${t.title}${t.due_at ? ` (due ${day(t.due_at)})` : ""}`),
@@ -407,7 +409,7 @@ export async function changeSetSummaryInput(
       diff?: Record<string, { before?: unknown; after?: unknown }>;
     }[] = [];
     try {
-      preview = JSON.parse(a.preview ?? "[]");
+      preview = jsonColumn(a.preview ?? "[]");
     } catch {
       preview = [];
     }
@@ -487,7 +489,8 @@ export async function readCachedSummary(
     model: row.model,
     createdAt: row.created_at,
     fresh: row.input_hash === hash,
-    checks: row.checks ?? null,
+    // JSON text on both databases (Postgres reads jsonb parsed).
+    checks: row.checks === null ? null : JSON.stringify(jsonColumn(row.checks)),
   };
 }
 
@@ -537,6 +540,11 @@ export async function storeSummaryStatement(
  * one statement however many it has (stage 36, ADR 0740): marking it private takes its words out
  * of summaries already made, which `summary.get` would otherwise serve stale.
  */
+/** A summary's sources (a JSON array of ids) as rows, each id `s.value`. */
+function sourceRows() {
+  return sql`jsonb_array_elements_text(core_ai_summary.sources) s`;
+}
+
 export function deleteConversationSummariesStatement(
   db: Kysely<CoreDatabase>,
   conversationId: string,
@@ -544,15 +552,14 @@ export function deleteConversationSummariesStatement(
   const ids = sql`(SELECT a.id FROM core_activity a WHERE a.conversation_id = ${conversationId})`;
   return db.deleteFrom("core_ai_summary").where(
     sql<boolean>`subject_id IN ${ids}
-        OR EXISTS (SELECT 1 FROM json_each(core_ai_summary.sources) s WHERE s.value IN ${ids})`,
+        OR EXISTS (SELECT 1 FROM ${sourceRows()} WHERE s.value IN ${ids})`,
   );
 }
 
 export function deleteSummariesStatement(db: Kysely<CoreDatabase>, ids: readonly string[]) {
-  const json = JSON.stringify([...new Set(ids)]);
+  const list = [...new Set(ids)];
   return db.deleteFrom("core_ai_summary").where(
-    sql<boolean>`subject_id IN (SELECT value FROM json_each(${json}))
-        OR EXISTS (SELECT 1 FROM json_each(core_ai_summary.sources) s
-                   WHERE s.value IN (SELECT value FROM json_each(${json})))`,
+    sql<boolean>`subject_id IN ${jsonList(list)}
+        OR EXISTS (SELECT 1 FROM ${sourceRows()} WHERE s.value IN ${jsonList(list)})`,
   );
 }

@@ -2,7 +2,8 @@
 // `me.update` are the caller's own Person, declared fields only; `my.list` and `my.get` read any
 // object that declares a customer through the seam; the session operations touch only the
 // caller's own `core_customer_session` rows and never return a token.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import committed from "../open-operations.json";
 import {
@@ -25,6 +26,7 @@ import {
   PUBLIC,
   TICKET,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -192,9 +194,10 @@ describe("me.get", () => {
     expect(me.value.primaryEmail).toBe(other);
     expect(me.value).toMatchObject({ signInEmail: mine.email, signInEmailVerified: true });
     // An unverified account says so: the field reports the column, it does not assume.
-    await env.DB.prepare("UPDATE core_customer SET email_verified = 0 WHERE id = ?")
-      .bind(b2.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET email_verified = false WHERE id = ?",
+      b2.principal.customerId,
+    );
     const unverified = (await call("me.get", {}, outside(b2.principal))) as {
       value: Record<string, unknown>;
     };
@@ -230,13 +233,12 @@ describe("me.update", () => {
     expect(person.givenName).toBe("Ada");
     expect(person.phones).toEqual([{ number: "+61 400 000 001", label: null, primary: true }]);
 
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<Record<string, string>>(
       `SELECT a.actor, a.user_id, a.outcome, c.object_type, c.record_id, c.diff
        FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id
        WHERE a.operation = 'me.update' AND c.record_id = ?`,
-    )
-      .bind(a.principal.personId)
-      .all<Record<string, string>>();
+      a.principal.personId,
+    );
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({
       actor: "customer",
@@ -244,7 +246,7 @@ describe("me.update", () => {
       outcome: "ok",
       object_type: "person",
     });
-    const diff = JSON.parse(results[0]?.diff ?? "{}") as Record<string, unknown>;
+    const diff = jsonColumn(results[0]?.diff ?? "{}") as Record<string, unknown>;
     // The person.update snapshot: the phone shows in `phones`, as on the History tab.
     expect(Object.keys(diff).sort()).toEqual(["givenName", "phones"]);
   });
@@ -380,32 +382,38 @@ async function account(customer: Customer): Promise<Account> {
   const now = new Date().toISOString();
   const expires = new Date(Date.now() + 86_400_000).toISOString();
   const email = `${customer.principal.customerId.toLowerCase()}@customers.example`;
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?)`,
-  )
-    .bind(customer.principal.customerId, customer.principal.personId, email, now, now)
-    .run();
+     VALUES (?, ?, ?, true, ?, ?)`,
+    customer.principal.customerId,
+    customer.principal.personId,
+    email,
+    now,
+    now,
+  );
   const sessions: string[] = [];
   for (let n = 0; n < 2; n += 1) {
     const id = newId("audit").replace(/^aud_/, "ses_");
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(id, customer.principal.customerId, `secret-token-${id}`, expires, now, now)
-      .run();
+      id,
+      customer.principal.customerId,
+      `secret-token-${id}`,
+      expires,
+      now,
+      now,
+    );
     sessions.push(id);
   }
   return { customer, email, sessions };
 }
 
 async function sessionIds(customerId: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string }>(
     "SELECT id FROM core_customer_session WHERE customer_id = ? ORDER BY id",
-  )
-    .bind(customerId)
-    .all<{ id: string }>();
+    customerId,
+  );
   return results.map((r) => r.id);
 }
 

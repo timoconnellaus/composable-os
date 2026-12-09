@@ -21,11 +21,14 @@
 // at the screen (`actors: ["human"]`, never MCP, Code Mode, an extension or an automation): who is
 // a member decides prices and what a customer may open. An AI may read the lists' state and To
 // match for an account that holds bookingSystem:manage, to explain them.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import {
   ConflictError,
   ForbiddenError,
+  ruleRaised,
   UnknownOperationError,
   ValidationError,
 } from "../errors.ts";
@@ -126,6 +129,7 @@ export const outsideSettingsGet = defineOperation({
       .where(onCurrentList("list_id"))
       .orderBy("kind")
       .orderBy("name")
+      .orderBy("ref")
       .execute();
     const { updatedBy: _by, ...rest } = settings;
     return {
@@ -150,7 +154,7 @@ export const outsideSettingsGet = defineOperation({
         ref: t.ref,
         name: t.name,
         kind: t.kind,
-        active: t.active === 1,
+        active: flag(t.active),
         counts:
           settings.memberTypes === null
             ? t.kind === "membership"
@@ -200,7 +204,8 @@ export const outsideSettingsUpdate = defineOperation({
       largestAgeDays: input.largestAgeDays ?? before.largestAgeDays,
     };
     const row = {
-      enabled: next.enabled ? 1 : 0,
+      // A flag as a boolean (schema.ts types the column a number).
+      enabled: sql<number>`${sql.lit(next.enabled)}`,
       member_types: next.memberTypes === null ? null : JSON.stringify(next.memberTypes),
       manage_url: next.manageUrl,
       book_url: next.bookUrl,
@@ -214,7 +219,8 @@ export const outsideSettingsUpdate = defineOperation({
         .values({ id: 1, ...row })
         .onConflict((oc) => oc.column("id").doUpdateSet(row)),
     );
-    for (const kind of new Set(input.clearMappings ?? [])) ctx.write(clearMappingStatement(kind));
+    for (const kind of new Set(input.clearMappings ?? []))
+      ctx.write(clearMappingStatement(ctx.db, kind));
     return { source: "file" as const, ...next, updatedAt: ctx.now };
   },
 });
@@ -269,20 +275,22 @@ export const outsideStatus = defineOperation({
       businessToday(ctx.db, ctx.now),
       // Only current lists' rows: a removed list's rows waiting for the removal's next pass are
       // no copy (stage 65 step 10).
-      sql<Record<string, number>>`WITH current AS (
+      sql<Record<string, number>>`WITH current_lists AS (
           SELECT id FROM core_outside_list WHERE state = 'current'
         ) SELECT
-        (SELECT count(*) FROM core_outside_person WHERE list_id IN current) AS people,
-        (SELECT count(*) FROM core_outside_membership WHERE list_id IN current) AS memberships,
-        (SELECT count(*) FROM core_outside_class WHERE list_id IN current) AS classes,
-        (SELECT count(*) FROM core_outside_booking WHERE list_id IN current) AS bookings,
-        (SELECT count(*) FROM core_outside_staff WHERE list_id IN current) AS staff,
+        (SELECT count(*) FROM core_outside_person WHERE list_id IN (SELECT id FROM current_lists)) AS people,
+        (SELECT count(*) FROM core_outside_membership WHERE list_id IN (SELECT id FROM current_lists)) AS memberships,
+        (SELECT count(*) FROM core_outside_class WHERE list_id IN (SELECT id FROM current_lists)) AS classes,
+        (SELECT count(*) FROM core_outside_booking WHERE list_id IN (SELECT id FROM current_lists)) AS bookings,
+        (SELECT count(*) FROM core_outside_staff WHERE list_id IN (SELECT id FROM current_lists)) AS staff,
         (SELECT count(*) FROM core_outside_staff s JOIN core_user u ON u.id = s.user_id
-          AND u.deactivated_at IS NULL WHERE s.list_id IN current) AS staffLinked,
+          AND u.deactivated_at IS NULL WHERE s.list_id IN (SELECT id FROM current_lists)) AS "staffLinked",
         (SELECT count(*) FROM core_outside_match m JOIN core_outside_person o ON o.ref = m.ref
-          WHERE m.kind = 'person' AND o.list_id IN current) AS waitingPeople,
+          WHERE m.kind = 'person' AND o.list_id IN (SELECT id FROM current_lists)) AS "waitingPeople",
         (SELECT count(*) FROM core_outside_match m JOIN core_outside_staff s ON s.ref = m.ref
-          WHERE m.kind = 'staff' AND s.list_id IN current) AS waitingStaff`.execute(ctx.db),
+          WHERE m.kind = 'staff' AND s.list_id IN (SELECT id FROM current_lists)) AS "waitingStaff"`.execute(
+        ctx.db,
+      ),
       // Linked to a live Person: a link to one in the Trash, erased or merged away is no link.
       ctx.db
         .selectFrom("core_outside_person as o")
@@ -430,7 +438,7 @@ export const outsideMatches = defineOperation({
     const parsed = page.map((r) => {
       let ids: string[] = [];
       try {
-        const value = JSON.parse(r.candidates) as unknown;
+        const value = jsonColumn(r.candidates) as unknown;
         if (Array.isArray(value)) ids = value.filter((v): v is string => typeof v === "string");
       } catch {
         ids = [];
@@ -957,7 +965,7 @@ export const outsideFileLoad = defineOperation({
   // The load's guard failed its batch: the copy moved between its plan and its write (an erase,
   // a link, another load): nothing was written (the review, S3).
   explainFailure: async (error) =>
-    /core_outside_stale/.test(`${error.message} ${JSON.stringify(error.details ?? null)}`)
+    ruleRaised(error) === "core_outside_stale"
       ? new ConflictError(STALE, { rule: "outside_preview_stale" })
       : null,
   async handler(input, ctx) {

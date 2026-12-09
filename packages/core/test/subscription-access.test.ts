@@ -3,7 +3,6 @@
 // a page is open, one trial under two starts at once, never a guest's), the `subscription` access
 // source (access follows the holder and the state, and stops at a period's end), and staff ending
 // one at once. The seam itself is unchanged: stage 42's access tests run as they were.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -17,6 +16,7 @@ import {
   type ProviderSubscription,
   sweepSubscriptions,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -108,20 +108,18 @@ function deliver(
 }
 
 async function trials(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_subscription_trial WHERE holder_person_id = ? ORDER BY created_at",
-  )
-    .bind(personId)
-    .all<Record<string, unknown>>();
+    personId,
+  );
   return results;
 }
 
 async function notices(title: RegExp) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string }>(
     "SELECT title FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(admin.id)
-    .all<{ title: string }>();
+    admin.id,
+  );
   return results.filter((r) => title.test(r.title));
 }
 
@@ -135,9 +133,11 @@ const page = (subscriptionId: string, status: "open" | "complete" | "expired" | 
 
 /** Lets a hold lapse, as if its page had expired an hour ago (the provider still to be asked). */
 async function lapse(checkoutId: string) {
-  await env.DB.prepare("UPDATE core_subscription_trial SET held_until = ? WHERE checkout_id = ?")
-    .bind(new Date(Date.now() - 3_600_000).toISOString(), checkoutId)
-    .run();
+  await rawSql.run(
+    "UPDATE core_subscription_trial SET held_until = ? WHERE checkout_id = ?",
+    new Date(Date.now() - 3_600_000).toISOString(),
+    checkoutId,
+  );
 }
 
 /** Which of the school's courses `who` holds now (the seam's one question). */
@@ -327,11 +327,10 @@ describe("one free trial per person per plan object", () => {
         code: "conflict",
         details: { rule: "trial_held" },
       });
-      const { results } = await env.DB.prepare(
+      const results = await rawSql.all<{ n: number }>(
         "SELECT COUNT(*) AS n FROM core_subscription_checkout WHERE holder_person_id = ?",
-      )
-        .bind(buyer.principal.personId)
-        .all<{ n: number }>();
+        buyer.principal.personId,
+      );
       // Nothing of the refused start was recorded.
       expect(results[0]?.n).toBe(1);
     }
@@ -374,11 +373,10 @@ describe("one free trial per person per plan object", () => {
     expect(forTwo.subscriptionId).not.toBe(forOne.subscriptionId);
     expect(forTwo.url).not.toBe(forOne.url);
     expect(forTwo).toMatchObject({ trialDays: null, noTrial: "held" });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ holder_person_id: string; payer_person_id: string }>(
       "SELECT holder_person_id, payer_person_id FROM core_subscription_checkout WHERE id = ?",
-    )
-      .bind(forTwo.subscriptionId)
-      .all<{ holder_person_id: string; payer_person_id: string }>();
+      forTwo.subscriptionId,
+    );
     expect(results[0]).toEqual({
       holder_person_id: two.principal.personId,
       payer_person_id: two.principal.personId,
@@ -410,11 +408,11 @@ describe("one free trial per person per plan object", () => {
     const held = rows[0] as { holder_person_id: string; checkout_id: string };
     const other = held.holder_person_id === one.principal.personId ? two : one;
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_subscription_trial (checkout_id, holder_person_id, plan_object, plan_id, url, checkout_ref, opened_by, amount, trial_days, held_until, created_at) SELECT id, ?, plan_object, plan_id, 'u', 'r', 'o', 1, 7, 't', 't' FROM core_subscription_checkout WHERE id = ?",
-      )
-        .bind(other.principal.personId, held.checkout_id)
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_subscription_trial (checkout_id, holder_person_id, plan_object, plan_id, url, checkout_ref, opened_by, amount, trial_days, held_until, created_at) SELECT id, ?, plan_object, plan_id, 'u', 'r', 'o', 1, 7, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM core_subscription_checkout WHERE id = ?",
+        other.principal.personId,
+        held.checkout_id,
+      ),
     ).rejects.toThrow(/core_subscription_trial_taken/);
   });
 
@@ -476,25 +474,22 @@ describe("one free trial per person per plan object", () => {
     const buyer = await createBuyer(admin, "continuing");
     // What step 4's continuation will open: free until a date, no trial days.
     const id = `sbs_${unique("c")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_subscription_checkout (id, provider, ref, payer_person_id, holder_person_id,
         email, placed_as, plan_object, plan_id, plan_title, amount, currency, interval, trial_end,
         created_at) VALUES (?, 'fake', ?, ?, ?, ?, 'customer', ?, ?, 'Every course', 2900, ?,
         'month', ?, ?)`,
-    )
-      .bind(
-        id,
-        `fcs_${id}`,
-        buyer.principal.personId,
-        buyer.principal.personId,
-        buyer.email,
-        PLAN,
-        plan,
-        CURRENCY,
-        new Date(Date.now() + 20 * DAY).toISOString(),
-        new Date().toISOString(),
-      )
-      .run();
+      id,
+      `fcs_${id}`,
+      buyer.principal.personId,
+      buyer.principal.personId,
+      buyer.email,
+      PLAN,
+      plan,
+      CURRENCY,
+      new Date(Date.now() + 20 * DAY).toISOString(),
+      new Date().toISOString(),
+    );
     const told = (await notices(/second free trial/)).length;
     await deliver(
       "checkout_completed",
@@ -586,9 +581,11 @@ describe("the subscription access source", () => {
     const { buyer: payer, id } = await member("payer");
     const child = await createBuyer(admin, "child");
     // 32a has no way to name another holder (ADR 0487); 32b will. Set as it will be.
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(child.principal.personId, id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      child.principal.personId,
+      id,
+    );
     expect(await held(child)).toEqual([...courses].sort());
     expect(await held(payer)).toEqual([]);
   });
@@ -662,7 +659,7 @@ describe("access with no event, and only for live records (review of 32a)", () =
     expect(await held(buyer, undefined, asked)).toEqual([...courses].sort());
   });
 
-  it("answers a page of 200 ids, more than D1 binds in one statement one by one", async () => {
+  it("answers a page of 200 ids, more than 100 bound in one statement one by one", async () => {
     const { buyer } = await member("wholePage");
     const asked = [
       ...courses,
@@ -677,9 +674,7 @@ describe("access with no event, and only for live records (review of 32a)", () =
     expect(await held(buyer)).toEqual([...courses].sort());
     // Failing for 30 days and an hour, the provider still not ending it.
     const since = new Date(Date.now() - (PAST_DUE_GRACE_DAYS * DAY + 3_600_000)).toISOString();
-    await env.DB.prepare("UPDATE core_subscription SET failing_since = ? WHERE id = ?")
-      .bind(since, id)
-      .run();
+    await rawSql.run("UPDATE core_subscription SET failing_since = ? WHERE id = ?", since, id);
     expect(await held(buyer)).toEqual([]);
     const before = (await notices(/no longer gives access/)).length;
     const now = new Date().toISOString();
@@ -691,11 +686,11 @@ describe("access with no event, and only for live records (review of 32a)", () =
   it("keeps an active member's access when events stop arriving, and tells staff once", async () => {
     const { buyer, id } = await member("silent");
     const ended = new Date(Date.now() - 3.5 * DAY).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription SET state = 'active', current_period_end = ?, version = version + 1 WHERE id = ?",
-    )
-      .bind(ended, id)
-      .run();
+      ended,
+      id,
+    );
     // A webhook outage must not lock out a paying member.
     expect(await held(buyer)).toEqual([...courses].sort());
     const before = (await notices(/events are not arriving/)).length;
@@ -712,9 +707,10 @@ describe("a person merge moves their subscriptions (review of 32a)", () => {
     const guestEmail = `${unique("guest")}@buyers.example`.toLowerCase();
     const started = await staffStart(guestEmail);
     await deliver("checkout_completed", read(started.subscriptionId));
-    const sub = await env.DB.prepare("SELECT holder_person_id FROM core_subscription WHERE id = ?")
-      .bind(started.subscriptionId)
-      .first<{ holder_person_id: string }>();
+    const sub = await rawSql.first<{ holder_person_id: string }>(
+      "SELECT holder_person_id FROM core_subscription WHERE id = ?",
+      started.subscriptionId,
+    );
     const personA = String(sub?.holder_person_id);
     // Later they sign up under another address (Person B), with a page of their own still open.
     const b = await createBuyer(admin, "signedUp");
@@ -737,11 +733,10 @@ describe("a person merge moves their subscriptions (review of 32a)", () => {
     expect(rows.map((r) => r.checkout_id)).toEqual([started.subscriptionId]);
     expect(await trials(personA)).toEqual([]);
     expect(await subscribe(b)).toMatchObject({ trialDays: null, noTrial: "used" });
-    const checkout = await env.DB.prepare(
+    const checkout = await rawSql.first(
       "SELECT payer_person_id, holder_person_id FROM core_subscription_checkout WHERE id = ?",
-    )
-      .bind(started.subscriptionId)
-      .first();
+      started.subscriptionId,
+    );
     expect(checkout).toEqual({
       payer_person_id: b.principal.personId,
       holder_person_id: b.principal.personId,
@@ -791,16 +786,16 @@ describe("a person merge moves their orders (issue #221)", () => {
     });
     const personA = String(
       (
-        await env.DB.prepare("SELECT person_id FROM core_order WHERE id = ?")
-          .bind(order.id)
-          .first<{ person_id: string }>()
+        await rawSql.first<{ person_id: string }>(
+          "SELECT person_id FROM core_order WHERE id = ?",
+          order.id,
+        )
       )?.person_id,
     );
-    const { results: periods } = await env.DB.prepare(
+    const periods = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_order WHERE subscription_id = ?",
-    )
-      .bind(started.subscriptionId)
-      .all<{ id: string }>();
+      started.subscriptionId,
+    );
     expect(periods).toHaveLength(1);
     // They sign up under another address (Person B), who has bought nothing under it.
     const b = await createBuyer(admin, "laterSignUp");

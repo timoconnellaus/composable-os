@@ -14,7 +14,7 @@
 // (the commit clears who is on it, so nothing else would find it). One that could not be asked,
 // and one another live Person is on, is told to the admins, naming nobody. A subscription with
 // nobody left on one side is never resumed (subscriptions.ts).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely, SqlBool } from "kysely";
 import { sql } from "kysely";
 import { ConflictError } from "../errors.ts";
@@ -141,7 +141,7 @@ async function askEach(
   for (const row of rows) {
     const when = eraseEndFor({
       state: row.state,
-      cancelAtPeriodEnd: row.cancel_at_period_end === 1,
+      cancelAtPeriodEnd: flag(row.cancel_at_period_end),
       cancelAt: row.cancel_at,
       currentPeriodEnd: row.current_period_end,
     });

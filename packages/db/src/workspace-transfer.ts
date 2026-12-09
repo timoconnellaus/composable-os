@@ -21,8 +21,13 @@ import {
   OPERATOR_CALLER,
   PROOF,
 } from "./client-proofs.ts";
+import {
+  hasPostgresUnfinishedOperation,
+  readPostgresClient,
+  readPostgresFirstServed,
+} from "./postgres-fleet.ts";
 import { type ClientId, type ClientRecord, clientIdProblem } from "./registry.ts";
-import { readClient, unfinishedOperation } from "./registry-writes.ts";
+import { postgresRegistryOf, registryKind } from "./registry-kind.ts";
 
 /** Which way a transfer goes. */
 export type TransferDirection = "export" | "import";
@@ -127,23 +132,60 @@ export function isOperatorCaller(props: unknown, env: object): boolean {
   return caller === OPERATOR_CALLER.caller && isPropsProof(env, proof, PROOF.operatorCaller);
 }
 
+/** What a transfer reads of the host: its registry (Postgres through HYPERDRIVE). */
+export interface TransferHost {
+  HYPERDRIVE?: Hyperdrive;
+  COS_REGISTRY?: string;
+  COS_HOST_ENVIRONMENT?: string;
+}
+
+/** The three reads a transfer's admission makes of the registry. */
+interface TransferReads {
+  client(id: ClientId): Promise<ClientRecord | null>;
+  /** Whether it has been served; null when there is no such client. */
+  firstServed(id: ClientId): Promise<{ served: boolean } | null>;
+  importRunning(id: ClientId): Promise<boolean>;
+}
+
+/**
+ * The registry's reads, or null on a host with no registry. A deployment that says it has one and
+ * has no HYPERDRIVE throws (`registryKind`).
+ */
+function transferReads(
+  host: TransferHost,
+  options: { registrySchema?: string },
+): TransferReads | null {
+  const kind = registryKind(host);
+  if (kind === "postgres") {
+    const registry = postgresRegistryOf(host, options);
+    return {
+      client: (id) => readPostgresClient(registry, id),
+      firstServed: (id) => readPostgresFirstServed(registry, id),
+      importRunning: (id) => hasPostgresUnfinishedOperation(registry, "import", id),
+    };
+  }
+  return null;
+}
+
 /**
  * The client a transfer names, read from the registry itself (never a cached directory: the
  * operator has just set its status), when it may transfer that way; otherwise why not. On this
  * deployment's environment only.
  */
 export async function transferClient(
-  host: { REGISTRY?: D1Database; COS_HOST_ENVIRONMENT?: string },
+  host: TransferHost,
   client: unknown,
   direction: TransferDirection,
+  options: { registrySchema?: string } = {},
 ): Promise<{ ok: true; client: ClientRecord } | { ok: false; why: string }> {
   if (direction !== "export" && direction !== "import") {
     return { ok: false, why: "a transfer is an export or an import" };
   }
   const problem = clientIdProblem(client);
   if (problem) return { ok: false, why: `not a client id: ${problem}` };
-  if (!host.REGISTRY) return { ok: false, why: "a transfer is a many-client host's only" };
-  const record = await readClient(host.REGISTRY, client as ClientId);
+  const registry = transferReads(host, options);
+  if (!registry) return { ok: false, why: "a transfer is a many-client host's only" };
+  const record = await registry.client(client as ClientId);
   if (!record || record.environment !== host.COS_HOST_ENVIRONMENT) {
     return { ok: false, why: `no client ${client} on this deployment` };
   }
@@ -160,15 +202,11 @@ export async function transferClient(
     }
     // Never a client that has been served, even paused again since (`cos client pause`, the
     // update): only a new one, its import still running.
-    const served = await host.REGISTRY.prepare(
-      "SELECT first_served_at FROM registry_clients WHERE id = ?",
-    )
-      .bind(record.id)
-      .first<{ first_served_at: string | null }>();
-    if (!served || served.first_served_at !== null) {
+    const served = await registry.firstServed(record.id);
+    if (!served || served.served) {
       return { ok: false, why: `${client} has been served: nothing is imported into it` };
     }
-    if (!(await unfinishedOperation(host.REGISTRY, "import", record.id))) {
+    if (!(await registry.importRunning(record.id))) {
       return { ok: false, why: `${client} has no import running: nothing is imported into it` };
     }
   }
@@ -182,14 +220,15 @@ export async function transferClient(
  * direction. Refused with the reason otherwise.
  */
 export async function admitTransfer(
-  host: object & { REGISTRY?: D1Database; COS_HOST_ENVIRONMENT?: string },
+  host: object & TransferHost,
   stored: string | undefined,
   proof: unknown,
   direction: TransferDirection,
+  options: { registrySchema?: string } = {},
 ): Promise<{ ok: true; client: ClientRecord } | { ok: false; why: string }> {
   const parts = objectNameParts(stored);
   if (!parts) return { ok: false, why: "this object's name carries no client" };
-  const found = await transferClient(host, parts.client, direction);
+  const found = await transferClient(host, parts.client, direction, options);
   if (!found.ok) return found;
   const generation = found.client.secretGeneration;
   if (!isObjectName(parts, generation, hostBindingKey(host))) {

@@ -7,10 +7,10 @@
 import { env } from "cloudflare:workers";
 import { createIdentityProvider, provideStaffCodes } from "@composable-os/auth";
 import { inviteCustomer, newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { staffCodesFor } from "../src/server/host-mail.ts";
 import { type ApiEnv, handleApi } from "../src/server/http/api.ts";
+import { rawSql } from "./database.ts";
 import { callAs, ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";
 
 // Its own env object: cos-app builds customer sign-in once per env, with the real sender and
@@ -22,7 +22,7 @@ const hostEnv = {
 } as unknown as ApiEnv;
 // As src/server.ts gives it on every request.
 provideStaffCodes(hostEnv, staffCodesFor(hostEnv));
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 async function post(path: string, body: unknown) {
@@ -43,11 +43,11 @@ const asAdmin = (name: string, input: unknown) => callAs(hostEnv, admin, name, i
 
 const codesFor = async (identifier: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT (SELECT COUNT(*) FROM core_customer_verification WHERE identifier = ?) + (SELECT COUNT(*) FROM core_verification WHERE identifier = ?) AS n",
+      identifier,
+      identifier,
     )
-      .bind(identifier, identifier)
-      .first<{ n: number }>()
   )?.n;
 
 beforeAll(async () => {

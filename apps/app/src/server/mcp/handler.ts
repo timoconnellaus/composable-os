@@ -27,7 +27,6 @@ import {
   scopePermissions,
   touchConnection,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { clientOf, withOAuthHelpers } from "@composable-os/db/client-environment";
 import { host } from "@composable-os/hosts/active";
@@ -92,7 +91,7 @@ export async function serveMcp(
 ): Promise<Response> {
   const props = (ctx.props ?? {}) as Partial<McpProps>;
   if (!props.connectionId) return bearerError(401, "invalid_token", "Token has no connection");
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const connection = await loadConnection(db.query, props.connectionId);
   if (!connection || connection.revokedAt) {
     return bearerError(401, "invalid_token", "This app was disconnected. Connect it again.");
@@ -204,7 +203,7 @@ export function oauthOptions(
     tokenExchangeCallback: async (options) => {
       const props = (options.props ?? {}) as Partial<McpProps>;
       if (!props.connectionId) return;
-      const db = createCrmDb(options.env.DB);
+      const db = options.env.DB;
       const connection = await loadConnection(db.query, props.connectionId);
       if (!connection || connection.revokedAt) {
         throw new OAuthError("invalid_grant", { description: "This app was disconnected" });

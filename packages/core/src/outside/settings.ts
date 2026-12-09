@@ -1,7 +1,7 @@
 // The booking-system copy's settings and its lists' ages (stage 65, ADR 0922). One row of settings,
 // a human admin's (`outside.settings.update`); every list's age is worked out when it is read, from
 // the date its file was exported, so no cron is needed for it.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, type Selectable, type SqlBool, sql } from "kysely";
 import { localDateAt } from "../finance/day.ts";
 import { loadGeneralSettings } from "../settings.ts";
@@ -45,10 +45,10 @@ export const DEFAULT_OUTSIDE_SETTINGS: OutsideSettings = {
   updatedAt: null,
 };
 
-function stringList(value: string | null): string[] | null {
-  if (value === null) return null;
+function stringList(value: unknown): string[] | null {
+  if (value === null || value === undefined) return null;
   try {
-    const parsed = JSON.parse(value) as unknown;
+    const parsed = jsonColumn(value) as unknown;
     return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : null;
   } catch {
     return null;
@@ -65,7 +65,7 @@ export async function loadOutsideSettings(db: Db): Promise<OutsideSettings> {
   if (!row) return { ...DEFAULT_OUTSIDE_SETTINGS };
   return {
     source: "file",
-    enabled: row.enabled === 1,
+    enabled: flag(row.enabled),
     memberTypes: stringList(row.member_types),
     manageUrl: row.manage_url,
     bookUrl: row.book_url,

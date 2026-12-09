@@ -1,4 +1,5 @@
-// Size caps for what a pending action stores (ADR 0090, cost audit F17). D1 rejects a row over
+import { sortedJson } from "../ai/sorted-json.ts";
+// Size caps for what a pending action stores (ADR 0090, cost audit F17). A row is kept under
 // 2 MB, so a bulk preview or a large inline input must never get near that. Caps apply when the
 // action is queued:
 //
@@ -68,7 +69,7 @@ export function matchesPreviewValue(current: unknown, previewed: unknown): boole
     const json = JSON.stringify(current ?? null);
     return json.length === previewed.length && fnv1a(json) === previewed.hash;
   }
-  return JSON.stringify(current ?? null) === JSON.stringify(previewed ?? null);
+  return sortedJson(current ?? null) === sortedJson(previewed ?? null);
 }
 
 export interface PreviewEntry {

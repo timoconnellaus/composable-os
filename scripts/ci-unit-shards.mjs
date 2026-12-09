@@ -20,9 +20,7 @@
 //
 // A shard marked `critical` runs on CI's fast runner (the Namespace profile, ADR 0630); the others
 // run on GitHub's runners. The profile runs only a few jobs at once, so only the shards that would
-// otherwise finish after the e2e shards go there. On Namespace's 8 vCPU (Nov 2026) core 2/3 took
-// 168 s and the runner 199 s, against 233-388 s and 292-384 s on GitHub's 4; every other shard
-// finishes on GitHub (at most ~290 s) before the e2e shards do on Namespace (~300-320 s).
+// otherwise finish after the e2e shards do go there (the runner's, Dec 2026).
 //
 // Each shard is `turbo run test --only` over some packages: the test tasks alone, not their
 // `^typecheck` (the Typecheck job checks every package once; GENERATE writes first what those
@@ -34,8 +32,7 @@
 //
 // Balanced by measured time, not by count. On main (Nov 2026, the single job at --concurrency=2)
 // core took 426-519 s, runner 222-288 s, app 138-222 s, the gatekeepers ~170 s and every other
-// package ~190 s together. Core's slowest files are http-isolation (~130 s) and
-// audiences-isolation (~80 s); vitest's split by thirds puts them in different shards. The runner
+// package ~190 s together. The runner
 // grew to ~11 min on the fast lane by Dec 2026 and is split in three (apps/runner/scripts/test.mjs).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -47,14 +44,21 @@ import { fileURLToPath } from "node:url";
  * `group` names a package split across several shards; `after` runs once the tests pass.
  * `concurrency` caps how many packages run at once (as `pnpm test --concurrency=2` did).
  */
+// Every shard but the gatekeepers' runs a Postgres suite (stage 67: Postgres the only database),
+// and gets the local Postgres in .github/workflows/ci.yml.
+/**
+ * Core's shards, on the standard lane (GitHub's 4 vCPU, 16 GB), each running 3 files at once
+ * (COS_POSTGRES_WORKERS in .github/workflows/ci.yml), each file building its own schema (a few
+ * seconds a file) in the shard's throwaway Postgres (`node scripts/postgres.mjs --throwaway`).
+ * Keep each under about 15 minutes; add one when a shard passes that.
+ */
+export const CORE_SHARDS = 4;
 const NAMED = [
-  ...[1, 2, 3].map((i) => ({
-    name: `core ${i}/3`,
+  ...Array.from({ length: CORE_SHARDS }, (_, k) => ({
+    name: `core ${k + 1}/${CORE_SHARDS}`,
     group: "core",
     filter: ["@composable-os/core"],
-    args: [`--shard=${i}/3`],
-    // Core's second third holds its slowest file (http-isolation).
-    critical: i === 2,
+    args: [`--shard=${k + 1}/${CORE_SHARDS}`],
   })),
   // The runner in three (apps/runner/scripts/test.mjs): its main suite split by file, the products
   // suite in the second, the two-client suite and the bundle budget in the third. Whole, it took
@@ -205,7 +209,9 @@ export function coverageProblems(all, runs) {
   }
   for (const [key, { shards }] of groups) {
     if (shards.length === 1 && !shards[0].group) continue;
-    const parts = shards.map((s) => /^--shard=(\d+)\/(\d+)$/.exec(s.args?.join(" ") ?? ""));
+    const parts = shards.map((s) =>
+      (s.args ?? []).map((arg) => /^--shard=(\d+)\/(\d+)$/.exec(arg)).find(Boolean),
+    );
     const count = shards.length;
     const seen = parts.map((m) => (m && Number(m[2]) === count ? Number(m[1]) : 0));
     if (
@@ -223,7 +229,9 @@ export function coverageProblems(all, runs) {
   for (const pkg of all) {
     const keys = owners.get(pkg) ?? [];
     if (keys.length === 0) problems.push(`${pkg} has a test script but is in no shard`);
-    if (keys.length > 1) problems.push(`${pkg} is in more than one shard: ${keys.join(", ")}`);
+    if (keys.length > 1) {
+      problems.push(`${pkg} is in more than one shard: ${keys.join(", ")}`);
+    }
   }
   for (const pkg of owners.keys()) {
     if (!all.includes(pkg)) problems.push(`${pkg} is in a shard but \`pnpm test\` does not run it`);
@@ -267,7 +275,6 @@ function testedPackages(args) {
 export const GENERATE = [
   ["node", "packages/db/scripts/schema-version.mjs"],
   ["node", "scripts/gatekeeper-configurator-frames.mjs"],
-  ["pnpm", "--filter", "@composable-os/client-db-proof", "run", "migrations"],
   ["pnpm", "--filter", "@composable-os/runner", "run", "bundle"],
 ];
 

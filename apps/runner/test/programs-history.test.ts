@@ -4,7 +4,6 @@
 // sets done of planned; a logged set corrected within logUpdate's rule (the numbers done, effort and
 // the note; a member their own sets only); and what one page costs in statements and bound
 // variables. React stand-ins run each hook's query or mutation once, as programs-hooks.test.ts.
-import { env } from "cloudflare:workers";
 import type {
   ActingUser,
   CustomerPrincipal,
@@ -23,6 +22,7 @@ import {
   sessionSets,
 } from "../../../packs/programs/client/index.ts";
 import type { Layout } from "../../../packs/programs/layout.ts";
+import { statementsDuring } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 import {
   as,
@@ -257,35 +257,17 @@ describe("past sessions", () => {
   });
 });
 
-// --- What one page costs (D1: 1,000 queries a call, 100 bound variables a statement) ------------
+// --- What one page costs (1,000 queries a call, 100 bound variables a statement) ----------------
 
-/** The statements `call` prepares against D1, and the most variables any one of them binds. */
+/** The statements `call` prepares against the database, and the most variables any one of them binds. */
 async function costOf(call: () => Promise<unknown>): Promise<{ queries: number; bound: number }> {
-  type Statement = { bind: (...args: unknown[]) => Statement };
-  const d1 = env.DB as unknown as { prepare: (...a: unknown[]) => Statement };
-  const prepare = d1.prepare.bind(d1);
-  let queries = 0;
-  let bound = 0;
-  d1.prepare = (...a: unknown[]) => {
-    queries++;
-    const statement = prepare(...a);
-    const bind = statement.bind.bind(statement);
-    statement.bind = (...args: unknown[]) => {
-      bound = Math.max(bound, args.length);
-      return bind(...args);
-    };
-    return statement;
-  };
-  try {
-    await call();
-    return { queries, bound };
-  } finally {
-    d1.prepare = prepare;
-  }
+  const statements = await statementsDuring(call);
+  const bound = Math.max(0, ...statements.map((s) => s.params.length));
+  return { queries: statements.length, bound };
 }
 
 describe("what a page of history costs", () => {
-  it("a full page of 20 sessions with many sets each stays well under D1's limits", async () => {
+  it("a full page of 20 sessions with many sets each stays well under the limits", async () => {
     // Six weeks of four sessions, each with 12 sets of one exercise: 24 sessions, all logged.
     const layout: Layout = {
       weeks: Array.from({ length: 6 }, (_, w) => ({

@@ -1,8 +1,8 @@
 // Journey entries (stage 53 step 3, ADR 0800): who may be added to a journey by hand, the
 // statements that add them, stop them and erase them. A handful of statements whatever the
 // number of people: each list of ids is one bound JSON value read with json_each, so 500 people
-// never pass D1's 100 bound variables per statement or 1,000 statements per invocation.
-import type { CoreDatabase } from "@composable-os/db";
+// never pass 100 bound variables per statement or 1,000 statements per invocation.
+import { type CoreDatabase, flag, jsonRows, typed } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { jsonList } from "../records/common.ts";
 import { erasedAddressHash } from "../records/erase-subject.ts";
@@ -23,10 +23,10 @@ export type EntryExclusion = (typeof ENTRY_EXCLUSIONS)[number];
 
 interface EntryFacts {
   id: string;
-  found: number;
-  marked: number;
-  dependant: number;
-  live: number;
+  found: number | boolean;
+  marked: number | boolean;
+  dependant: number | boolean;
+  live: number | boolean;
   last_entered: string | null;
   primary_email: string | null;
 }
@@ -51,7 +51,14 @@ export async function entryCandidates(
   },
 ): Promise<{ add: string[]; excluded: { personId: string; why: EntryExclusion }[] }> {
   const ids = [...new Set(input.personIds)];
-  const { rows } = await sql<EntryFacts>`SELECT ids.value AS id,
+  // Each id as a one-element row: `->> 0` reads it the same on both databases.
+  const idRows = jsonRows(
+    db,
+    ids.map((id) => [id]),
+  );
+  const { rows } =
+    await sql<EntryFacts>`WITH ids (value, n) AS (SELECT j.value ->> 0, j.key FROM ${idRows})
+    SELECT ids.value AS id,
       (p.id IS NOT NULL AND p.deleted_at IS NULL AND p.merged_into_id IS NULL) AS found,
       EXISTS (SELECT 1 FROM core_agreement_minor m WHERE m.person_id = ids.value) AS marked,
       EXISTS (SELECT 1 FROM core_person_link l
@@ -62,10 +69,11 @@ export async function entryCandidates(
         AND e.person_id = ids.value AND e.state IN (${liveStates})) AS live,
       (SELECT MAX(e.entered_at) FROM core_journey_entry e WHERE e.journey_id = ${input.journeyId}
         AND e.person_id = ids.value) AS last_entered,
-      (SELECT m.email FROM core_person_emails m WHERE m.person_id = ids.value AND m.live = 1
-        ORDER BY m.is_primary DESC, m.position LIMIT 1) AS primary_email
-    FROM json_each(${JSON.stringify(ids)}) ids
-    LEFT JOIN core_person p ON p.id = ids.value`.execute(db);
+      (SELECT m.email FROM core_person_emails m WHERE m.person_id = ids.value AND m.live
+        ORDER BY m.is_primary DESC, m.position, m.id LIMIT 1) AS primary_email
+    FROM ids
+    LEFT JOIN core_person p ON p.id = ids.value
+    ORDER BY ids.n`.execute(db);
   // An address someone asked to be erased (ADR 0320) is on the erased list by its hash, which
   // SQLite cannot compute: hashed here, looked up in one statement.
   const hashes = new Map<string, string>();
@@ -89,13 +97,13 @@ export async function entryCandidates(
       ? new Date(Date.parse(input.now) - input.reentry.days * 86_400_000).toISOString()
       : null;
   for (const row of rows) {
-    const why: EntryExclusion | null = !row.found
+    const why: EntryExclusion | null = !flag(row.found)
       ? "not_found"
-      : input.kind === "promotional" && (row.marked || row.dependant)
+      : input.kind === "promotional" && (flag(row.marked) || flag(row.dependant))
         ? "minor"
         : erased.has(hashes.get(row.id) ?? "")
           ? "erased_address"
-          : row.live
+          : flag(row.live)
             ? "already_on"
             : row.last_entered && input.reentry.rule === "once"
               ? "once"
@@ -126,14 +134,16 @@ export function enterStatements(
   return [
     sql`INSERT INTO core_journey_entry (id, journey_id, version_id, person_id, state, step,
         next_at, entered_at, entered_by, entered_by_user, cause_standing)
-      SELECT json_extract(value, '$[0]'), ${input.journeyId}, ${input.versionId},
-        json_extract(value, '$[1]'), 'active', ${input.firstStep}, ${input.now}, ${input.now},
-        'person', ${input.userId}, ${input.standing}
-      FROM json_each(${json})`.compile(db),
+      SELECT j.value ->> 0, CAST(${input.journeyId} AS text), CAST(${input.versionId} AS text),
+        j.value ->> 1, 'active', CAST(${input.firstStep} AS text), ${typed(db, input.now, "timestamptz")},
+        ${typed(db, input.now, "timestamptz")}, 'person', CAST(${input.userId} AS text),
+        CAST(${input.standing} AS text)
+      FROM ${jsonRows(db, json)}`.compile(db),
     sql`INSERT INTO core_journey_step_log (id, entry_id, step, at, what, detail)
-      SELECT json_extract(value, '$[2]'), json_extract(value, '$[0]'), ${input.firstStep},
-        ${input.now}, 'entered', ${JSON.stringify({ by: "person", standing: input.standing })}
-      FROM json_each(${json})`.compile(db),
+      SELECT j.value ->> 2, j.value ->> 0, CAST(${input.firstStep} AS text),
+        ${typed(db, input.now, "timestamptz")}, 'entered',
+        ${typed(db, JSON.stringify({ by: "person", standing: input.standing }), "jsonb")}
+      FROM ${jsonRows(db, json)}`.compile(db),
   ];
 }
 

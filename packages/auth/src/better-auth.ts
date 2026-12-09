@@ -18,10 +18,10 @@ import {
   recordInviteAccount,
   staffMayGetCode,
 } from "@composable-os/core";
-import { createDb } from "@composable-os/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { type AuthDatabase, authHandle, betterAuthDatabase } from "./database.ts";
 import type { IdentityProvider, Principal } from "./principal.ts";
 
 /** How the host sends staff sign-in codes (ADR 0455), given by cos-app per env. */
@@ -33,7 +33,8 @@ export interface StaffCodes {
 }
 
 export interface BetterAuthOptions {
-  db: D1Database;
+  /** The client's handle (`env.DB`). */
+  db: AuthDatabase;
   /** BETTER_AUTH_SECRET: signs sessions. Required. */
   secret: string;
   /** BETTER_AUTH_URL: the app's public origin. Inferred from the request when unset. */
@@ -114,11 +115,13 @@ export async function firstAdminMaySignUp(
 }
 
 /** How many people (not extension principals) have accounts: none, and the first may be made. */
-export async function humanCount(db: D1Database): Promise<number> {
-  const row = await db
-    .prepare("SELECT COUNT(*) AS n FROM core_user WHERE kind = 'human'")
-    .first<{ n: number }>();
-  return row?.n ?? 0;
+export async function humanCount(db: AuthDatabase): Promise<number> {
+  const row = await authHandle(db)
+    .query.selectFrom("core_user")
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where("kind", "=", "human")
+    .executeTakeFirst();
+  return Number(row?.n ?? 0);
 }
 
 /**
@@ -383,16 +386,17 @@ export async function uniformCodeSignIn(response: Response): Promise<Response> {
 const timestamps = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
 export function createBetterAuth(options: BetterAuthOptions) {
-  const { db, allowSignUp = false } = options;
+  const { allowSignUp = false } = options;
+  const db = authHandle(options.db);
   const clock = options.clock ?? (() => new Date());
-  const kysely = createDb(db);
+  const kysely = db.query;
   const ready = async () => {
     const codes = options.codes?.();
     if (!codes) return "the host cannot send mail here";
     return codes.ready();
   };
   return betterAuth({
-    database: db,
+    database: betterAuthDatabase(db),
     secret: options.secret,
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
     basePath: BETTER_AUTH_BASE_PATH,
@@ -405,6 +409,9 @@ export function createBetterAuth(options: BetterAuthOptions) {
         // shape (random, not time-ordered), which we generate here because a function replaces it.
         generateId: ({ model }) =>
           model === "user" || model === "core_user" ? newId("user") : randomId(),
+        // On Postgres its check would read every client's tables on every request (an instance
+        // lives for one request): the baseline is the migrations' schema, checked by its tests.
+        ...{ validateSchema: false },
       },
     },
     hooks: {
@@ -584,10 +591,11 @@ export function createBetterAuth(options: BetterAuthOptions) {
         create: {
           // A deactivated person (user.deactivate) cannot sign in again.
           before: async (session) => {
-            const row = await db
-              .prepare("SELECT deactivated_at FROM core_user WHERE id = ?")
-              .bind(session.userId)
-              .first<{ deactivated_at: string | null }>();
+            const row = await kysely
+              .selectFrom("core_user")
+              .select("deactivated_at")
+              .where("id", "=", session.userId)
+              .executeTakeFirst();
             if (row?.deactivated_at) return false;
             return { data: session };
           },
@@ -672,7 +680,7 @@ export async function requestStaffCode(
  */
 export async function staffSignInWithCode(
   auth: BetterAuthInstance,
-  db: D1Database,
+  db: AuthDatabase,
   email: string,
   code: string,
   headers: Headers,
@@ -684,6 +692,6 @@ export async function staffSignInWithCode(
     if (error instanceof APIError) return null;
     throw error;
   }
-  await db.prepare("DELETE FROM core_session WHERE token = ?").bind(result.token).run();
+  await authHandle(db).query.deleteFrom("core_session").where("token", "=", result.token).execute();
   return { userId: result.user.id };
 }

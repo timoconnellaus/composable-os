@@ -31,8 +31,15 @@ test("from a read-back to a delivered message, and back out", { tag: "@phone" },
   await createPerson(page, { given: unique("Watched") });
   const panel = await openPanel(page);
 
+  // The thread may hold an earlier run's "New person" card (the other project's, same account):
+  // wait for this ask's own, stored in the thread (`data-seq`; a card still streaming has none and
+  // is replaced, losing what its button did), never press the older one.
+  const readBacks = panel.getByTestId("assistant-card").filter({ hasText: "New person" });
+  const before = await readBacks.count();
   await ask(panel, "Tell me when a person is created");
-  const readBack = panel.getByTestId("assistant-card").filter({ hasText: "New person" }).last();
+  await expect(readBacks).toHaveCount(before + 1);
+  const readBack = readBacks.last();
+  await expect(readBack).toHaveAttribute("data-seq", /^\d+$/);
   await expect(readBack.getByTestId("routine-backtest")).toContainText("Would have messaged you");
   await expect(readBack).not.toContainText(/routine/i);
   await readBack.getByRole("button", { name: "Turn on" }).click();

@@ -26,6 +26,11 @@ export interface RelatedSource {
   column: string;
   /** Extra trusted condition, e.g. `rt.object_type = 'person'`. */
   where?: string;
+  /**
+   * A multi-valued extension field kept as a JSON array in `column` of the view `source` (both
+   * trusted identifiers); the filter reads the array with `jsonb_array_elements_text` (filter.ts).
+   */
+  values?: { source: string; column: string };
 }
 
 export interface FieldDefinition {

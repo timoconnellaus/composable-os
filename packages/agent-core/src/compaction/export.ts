@@ -1,5 +1,5 @@
 // The cache report export (spec W2, "Review data"). `ai.cacheReport` produces exactly this JSON from
-// the D1 tables, and `pnpm ai:replay-cache <export.json>` reruns the learner and planner over it.
+// the database tables, and `pnpm ai:replay-cache <export.json>` reruns the learner and planner over it.
 // No message content: only sizes, prices, times and decisions.
 //
 // Record times (`at`, `exportedAt`) are ISO 8601 strings. A decision's `input` is the planner's

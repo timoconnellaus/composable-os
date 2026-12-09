@@ -3,13 +3,14 @@
 // an erase that lands between a load's plan and its batch (S3); the file is never stored, not
 // even where an approval floor would make the load wait (S4); a file whose first row is data, or
 // a mapping that copies a person's data into the copy's own text, is refused (M3, M4). Against
-// real D1. Every person here is invented.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// real Postgres. Every person here is invented.
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { planMembers } from "../src/outside/ingest.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
 const char = (code: number) => String.fromCharCode(code);
@@ -64,24 +65,20 @@ async function load(
 }
 
 async function count(sqlText: string, ...params: unknown[]) {
-  return (
-    (
-      await env.DB.prepare(sqlText)
-        .bind(...params)
-        .first<{ n: number }>()
-    )?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(sqlText, ...params))?.n ?? 0;
 }
 
 /** Every row of every table, as text, that contains one of `needles` (case-insensitive). */
 async function findAnywhere(needles: readonly string[]) {
-  const { results: tables } = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
-  ).all<{ name: string }>();
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) =>
+      !["sqlite_", "_cf_", "core_search"].some((p) => t.name.startsWith(p)) &&
+      t.name !== "d1_migrations",
+  );
   const hits: string[] = [];
   const lower = needles.map((n) => n.toLowerCase());
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
+    const results = await rawSql.all(`SELECT * FROM "${name}"`);
     for (const row of results) {
       if (name === "core_audit" && String(row.operation).endsWith(".erase")) continue;
       const text = JSON.stringify(row).toLowerCase();
@@ -250,32 +247,17 @@ describe("S3: an erase between a load's plan and its batch", () => {
     await load(admin, "members", file);
     const dry = await call<Preview>("outside.file.preview", { kind: "members", file }, admin);
     // The load's own batch: the erase commits first, after the load planned.
-    let erased = false;
-    const racing = createCrmDb(
-      new Proxy(env.DB, {
-        get(target, prop) {
-          if (prop === "batch") {
-            return async (statements: D1PreparedStatement[]) => {
-              if (!erased) {
-                erased = true;
-                await invokeByName("person.erase", { id: person }, ctx(admin));
-              }
-              return target.batch(statements);
-            };
-          }
-          const value = Reflect.get(target, prop);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    );
+    const racing = racingDatabase(db, {
+      beforeBatch: () => invokeByName("person.erase", { id: person }, ctx(admin)),
+    });
     const e = await refusal(
       invokeByName(
         "outside.file.load",
         { kind: "members", file, fingerprint: dry.fingerprint },
-        ctx(admin, { db: racing }),
+        ctx(admin, { db: racing.db }),
       ),
     );
-    expect(erased).toBe(true);
+    expect(racing.fired).toBe(true);
     expect(e.code).toBe("conflict");
     expect(e.details).toMatchObject({ rule: "outside_preview_stale" });
     expect(
@@ -289,41 +271,29 @@ describe("S3: an erase between a load's plan and its batch", () => {
     const file = utf8(`Client ID,E-mail,First,Plan\n${tag}-1,a@${tag}.example.com,Ann,Gold\n`);
     await load(admin, "members", file);
     const dry = await call<Preview>("outside.file.preview", { kind: "members", file }, admin);
-    let done = false;
-    const racing = createCrmDb(
-      new Proxy(env.DB, {
-        get(target, prop) {
-          if (prop === "batch") {
-            return async (statements: D1PreparedStatement[]) => {
-              if (!done) {
-                done = true;
-                await invokeByName(
-                  "outside.unlink",
-                  { kind: "person", ref: `${tag}-1`, why: "not ours" },
-                  ctx(admin),
-                );
-              }
-              return target.batch(statements);
-            };
-          }
-          const value = Reflect.get(target, prop);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    );
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        invokeByName(
+          "outside.unlink",
+          { kind: "person", ref: `${tag}-1`, why: "not ours" },
+          ctx(admin),
+        ),
+    });
     const e = await refusal(
       invokeByName(
         "outside.file.load",
         { kind: "members", file, fingerprint: dry.fingerprint },
-        ctx(admin, { db: racing }),
+        ctx(admin, { db: racing.db }),
       ),
     );
+    expect(racing.fired).toBe(true);
     expect(e.code).toBe("conflict");
     // The unlink stands.
     expect(
-      await env.DB.prepare("SELECT link_how, person_id FROM core_outside_person WHERE ref = ?")
-        .bind(`${tag}-1`)
-        .first(),
+      await rawSql.first(
+        "SELECT link_how, person_id FROM core_outside_person WHERE ref = ?",
+        `${tag}-1`,
+      ),
     ).toEqual({ link_how: "staff", person_id: null });
   });
 });
@@ -416,11 +386,11 @@ describe("M3: a file whose first row is data", () => {
     const tag = unique("rs").toLowerCase();
     const file = utf8(`E-mail,Plan,Secret column ${tag}\ns@${tag}.example.com,Gold,x\n`);
     await load(admin, "members", file);
-    const stored = await env.DB.prepare("SELECT mappings FROM core_outside_settings").first<{
+    const stored = await rawSql.first<{
       mappings: string;
-    }>();
+    }>("SELECT mappings FROM core_outside_settings");
     expect(stored?.mappings).not.toContain(`Secret column ${tag}`);
-    expect(JSON.parse(stored?.mappings ?? "{}").members.shape).toMatch(/^[0-9a-f]{64}$/);
+    expect(jsonColumn(stored?.mappings ?? "{}").members.shape).toMatch(/^[0-9a-f]{64}$/);
     expect(
       (
         await call<{ mappingFrom: string }>(

@@ -1,7 +1,7 @@
 // The integration host (ADR 0050, ADR 0110): the Workshop side of the Cloudflare OS gatekeeper
 // interface. ONE DURABLE OBJECT PER CONNECTION (`INTEGRATION_HOST.getByName(connectionId)`), so
 // no single object carries the deployment's gatekeeper traffic (cost audit U10); listing comes
-// from the D1 mirror.
+// from the database mirror.
 //
 // It owns, in its own storage (the only place persistent RPC stubs can live,
 // allow_irrevocable_stub_storage):
@@ -11,7 +11,7 @@
 //   the class stub `getGatekeeperClassFor(url)` returned (and recreated from it after a restart);
 // - hook controllers and their purpose (sync, webhook, or an agent's request awaiting stage 5);
 // - sync state (backfill and catch-up cursors), driven by alarms.
-// D1 holds only the mirror (core_integration_connection) the UI and operations read.
+// The database holds only the mirror (core_integration_connection) the UI and operations read.
 import { DurableObject, RpcTarget } from "cloudflare:workers";
 import {
   ACCOUNTING_HOST_ONLY,
@@ -56,7 +56,7 @@ import {
   syncKindOf,
   vendorBinding,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { gatekeeperOffered, perClientMissing } from "@composable-os/db/client-entries";
 import {
   CLIENT_OBJECT,
@@ -65,6 +65,7 @@ import {
   refreshOnEachCall,
 } from "@composable-os/db/client-objects";
 import { PROOF } from "@composable-os/db/client-proofs";
+import { CompiledQuery } from "kysely";
 import { inClientScope } from "../client-scope.ts";
 import { runnerJudge } from "../extensions/ai.ts";
 import { isBuiltInHostMail } from "./host-mail.ts";
@@ -154,12 +155,12 @@ interface KindState {
   deleted?: number;
 }
 
-/** Longest sync error kept in the host's state and mirrored to D1. */
+/** Longest sync error kept in the host's state and mirrored to the database. */
 const SYNC_ERROR_MAX = 500;
 
 /**
  * The text a failed sync pass keeps (in the host's storage and mirrored to the connection row in
- * D1). Provider and ingest errors can quote mail addresses; they are replaced so a sync error
+ * database). Provider and ingest errors can quote mail addresses; they are replaced so a sync error
  * never holds an address an erase could not find (ADR 0019 amendment, erase completeness).
  */
 export function syncErrorText(error: unknown): string {
@@ -210,9 +211,11 @@ async function loadUser(env: Env, id: string): Promise<ActingUser> {
   // The host's own sends (customer sign-in codes, stage 23): the system user, no core_user row.
   // Only cos-app's and cos-runner's own code names it; no caller can supply it.
   if (id === SYSTEM_USER.id) return SYSTEM_USER;
-  const row = await env.DB.prepare("SELECT id, email, name, role FROM core_user WHERE id = ?")
-    .bind(id)
-    .first<{ id: string; email: string; name: string; role: string }>();
+  const row = await env.DB.query
+    .selectFrom("core_user")
+    .select(["id", "email", "name", "role"])
+    .where("id", "=", id)
+    .executeTakeFirst();
   if (!row) throw new Error(`The user ${id} no longer exists`);
   const role = (ROLES as readonly string[]).includes(row.role) ? (row.role as Role) : "viewer";
   return { id: row.id, email: row.email, name: row.name, role };
@@ -270,7 +273,7 @@ class WebhookSink extends RpcTarget {
     payload?: unknown;
     headers?: Record<string, string>;
   }): Promise<void> {
-    await recordIntegrationEvents(createCrmDb(this.#env.DB), [
+    await recordIntegrationEvents(this.#env.DB, [
       {
         source: "webhook",
         connectionId: this.#connectionId,
@@ -308,7 +311,7 @@ export class PaymentSink extends RpcTarget {
   }
 
   async #receive(event: unknown): Promise<void> {
-    const crm = createCrmDb(this.#env.DB);
+    const crm = this.#env.DB;
     const key = await recordPaymentEvent(crm, event, this.#connectionId, new Date().toISOString());
     if (!key) {
       console.warn("payments: a delivered event was not one this host understands");
@@ -340,7 +343,7 @@ export class TextSink extends RpcTarget {
   }
 
   async #receive(event: unknown): Promise<void> {
-    const done = await applyTextEvent(createCrmDb(this.#env.DB).query, event);
+    const done = await applyTextEvent(this.#env.DB.query, event);
     if (done === "ignored") console.warn("text: a delivered event was not one this host applies");
   }
 }
@@ -372,17 +375,11 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     if (meta) return meta;
     // First use: read the mirror row the operation wrote.
     const id = this.#client.name ?? "";
-    const row = await this.env.DB.prepare(
-      "SELECT id, vendor, scope, owner_user_id, title FROM core_integration_connection WHERE id = ?",
-    )
-      .bind(id)
-      .first<{
-        id: string;
-        vendor: string;
-        scope: "personal" | "org";
-        owner_user_id: string;
-        title: string;
-      }>();
+    const row = await this.env.DB.query
+      .selectFrom("core_integration_connection")
+      .select(["id", "vendor", "scope", "owner_user_id", "title"])
+      .where("id", "=", id)
+      .executeTakeFirst();
     if (!row) throw new Error(`No connection ${id}`);
     const fresh: Meta = {
       connectionId: row.id,
@@ -426,11 +423,14 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     const meta = await this.#meta();
     const columns = Object.keys(set);
     if (!columns.length) return;
-    await this.env.DB.prepare(
-      `UPDATE core_integration_connection SET ${columns.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`,
-    )
-      .bind(...columns.map((c) => set[c] ?? null), new Date().toISOString(), meta.connectionId)
-      .run();
+    // The columns are this class's own names, never a caller's; `?` placeholders, which the
+    // Postgres handle numbers. A JSON column is written as its text (`resources`, `sync`).
+    await this.env.DB.query.executeQuery(
+      CompiledQuery.raw(
+        `UPDATE core_integration_connection SET ${columns.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`,
+        [...columns.map((c) => set[c] ?? null), new Date().toISOString(), meta.connectionId],
+      ),
+    );
   }
 
   // --- Connect --------------------------------------------------------------------------------
@@ -551,7 +551,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
       // Reconnecting does not restore the bindings: a person binds it again.
       const meta = await this.#meta();
       await revokeBindings(
-        createCrmDb(this.env.DB),
+        this.env.DB,
         { connectionId: meta.connectionId },
         { reason: `${meta.title}'s credentials expired`, by: null },
       );
@@ -1100,7 +1100,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
   }> {
     const meta = await this.#meta();
     if (meta.scope !== "org") throw new Error("Routine mail goes out from org connections only");
-    const db = createCrmDb(this.env.DB).query;
+    const db = this.env.DB.query;
     // Whether routine email goes on its own under the policy and the deploy floor now: an email
     // carrying a personal link goes only then, never to a person's approval (ADR 0723).
     const gate = evaluateGate(
@@ -1204,7 +1204,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     if (meta.scope !== "org" || meta.vendor !== "text") {
       throw new Error("Routine texts go out through the org text connection only");
     }
-    const db = createCrmDb(this.env.DB).query;
+    const db = this.env.DB.query;
     const claimed = await claimRoutineText(db, input.id, meta.connectionId);
     if (!claimed) return { status: "skipped" };
     if (claimed.status !== "send") return { status: claimed.status };
@@ -1339,7 +1339,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     }
     // A stoppable email (ADR 0678): each recipient's stop link is made now, as it goes, and taken
     // back if it does not, so a refused, failed or retried send leaves no token behind.
-    const db = createCrmDb(this.env.DB).query;
+    const db = this.env.DB.query;
     const { links, tokens } = await mintStopLinks(db, stoppable);
     try {
       if (senders) await facet.applyForClient(action, { ...senders, links });
@@ -1505,11 +1505,11 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     const state = await this.ctx.storage.get<SyncState>("sync");
     if (!state) return;
     const meta = await this.#meta();
-    const row = await this.env.DB.prepare(
-      "SELECT sharing_level, status FROM core_integration_connection WHERE id = ?",
-    )
-      .bind(meta.connectionId)
-      .first<{ sharing_level: string; status: string }>();
+    const row = await this.env.DB.query
+      .selectFrom("core_integration_connection")
+      .select(["sharing_level", "status"])
+      .where("id", "=", meta.connectionId)
+      .executeTakeFirst();
     // Expired credentials fail every pull until someone reconnects, so the loop stops here, with
     // no alarm, rather than waking every 15 minutes to fail (docs/cloudflare-costs.md). A
     // reconnect or the provider's "restored" starts it again (#resumeSync).
@@ -1561,7 +1561,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     state.restricted = (state.restricted ?? 0) + result.restricted;
     // "Don't sync": read nothing into the CRM, but keep the cursor moving.
     if (sharing !== "none") {
-      const db = createCrmDb(this.env.DB);
+      const db = this.env.DB;
       // sync.jobChange (ADR 0236): a changed signature of a known person may ask the judge.
       const judge = runnerJudge(this.env);
       for (let i = 0; i < result.items.length; i += SYNC_BATCH_MAX) {
@@ -1606,7 +1606,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     state.reconcileFrom = end >= now ? state.since : to.toISOString();
     if (!listed.complete) return;
     const present = new Set(listed.ids);
-    const db = createCrmDb(this.env.DB);
+    const db = this.env.DB;
     const itemKind = kind === "mail" ? "email" : "meeting";
     const synced = await syncedInWindow(db.query, {
       connectionId: meta.connectionId,
@@ -1635,7 +1635,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
   async #ingest(
     meta: Meta,
     user: ActingUser,
-    db: ReturnType<typeof createCrmDb>,
+    db: CrmDb,
     items: SyncItem[],
     {
       judge,

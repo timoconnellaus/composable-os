@@ -13,7 +13,6 @@ import {
   assistantContextSchema,
   resolveActingUser,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { getAgentByName } from "agents";
 import { z } from "zod";
 import { type AssistantAgent, type AssistantEnv, threadName, USER_HEADER } from "./agent.ts";
@@ -71,7 +70,7 @@ async function caller(
   if (!principal) return problem(401, "Sign in to continue");
   const namespace = env.ASSISTANT;
   if (!namespace) return problem(503, "The assistant is not available on this deployment");
-  const user = await resolveActingUser(createCrmDb(env.DB), principal);
+  const user = await resolveActingUser(env.DB, principal);
   return { user, namespace, stub: () => threadStub(namespace, user.id) };
 }
 

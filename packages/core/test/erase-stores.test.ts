@@ -1,10 +1,10 @@
 // Erase reaches every store (ADR 0320, amending ADR 0019): a person seeded across sync, R2 bodies,
 // extension data, automation runs, notifications, integration events and the outbox is erased,
-// and then nothing identifying them is left anywhere in D1 or blob storage (outside the audit
+// and then nothing identifying them is left anywhere in the database or blob storage (outside the audit
 // columns ADR 0019 keeps on purpose). Also: the organisation equivalent (which keeps a body a person
 // is still on, rewritten without its terms; ADR 0320 amendment), sync dropping an erased
 // address on re-ingest, the erase log and its re-apply, and the per-store helpers.
-import { env } from "cloudflare:workers";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -22,6 +22,7 @@ import {
   subjectMatcher,
 } from "../src/records/erase-subject.ts";
 import { withoutErased } from "../src/sync/ingest.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -48,11 +49,13 @@ function memoryBlobs(): BlobStore & { map: Map<string, string> } {
 async function connection(owner: ActingUser) {
   const id = newId("connection");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, sharing_level, status, created_at, updated_at) VALUES (?, 'fake', 'personal', ?, 'Mail', 'full', 'active', ?, ?)",
-  )
-    .bind(id, owner.id, now, now)
-    .run();
+    id,
+    owner.id,
+    now,
+    now,
+  );
   return id;
 }
 
@@ -102,15 +105,13 @@ async function findAnywhere(
   skip: (table: string, row: Record<string, unknown>) => Record<string, unknown> | null = (_t, r) =>
     r,
 ) {
-  const { results: tables } = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
-  ).all<{ name: string }>();
+  const tables = (await catalogue(db, ["table"])).filter(
+    ({ name }) => !name.startsWith("core_search") && name !== "d1_migrations",
+  );
   const hits: { table: string; needle: string; row: string }[] = [];
   const lower = needles.map((n) => n.toLowerCase());
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all<
-      Record<string, unknown>
-    >();
+    const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);
     for (const raw of results) {
       const row = skip(name, raw);
       if (!row) continue;
@@ -209,9 +210,10 @@ describe("person.erase reaches every store", () => {
       context(member),
     );
     const bystanderEmail = (
-      await env.DB.prepare("SELECT email FROM core_person_emails WHERE person_id = ?")
-        .bind(bystander.id)
-        .first<{ email: string }>()
+      await rawSql.first<{ email: string }>(
+        "SELECT email FROM core_person_emails WHERE person_id = ?",
+        bystander.id,
+      )
     )?.email as string;
 
     // Sync: an email only about them (owned) and one also about the bystander (shared), with
@@ -235,13 +237,16 @@ describe("person.erase reaches every store", () => {
       }),
     ]);
     const now = iso();
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "INSERT INTO core_suggested_contact (email, domain, name, message_count, first_seen_at, last_seen_at, status) VALUES (?, 'former.example', ?, 3, ?, ?, 'open')",
-      ).bind(oldEmail, display, now, now),
-      env.DB.prepare(
+        oldEmail,
+        display,
+        now,
+        now,
+      ),
+      rawSql.statement(
         "INSERT INTO core_job_change_suggestion (id, person_id, signal, dedupe_key, evidence, proposal, status, created_at) VALUES (?, ?, 'bounce', ?, ?, '{}', 'open', ?)",
-      ).bind(
         newId("jobChange"),
         person.id,
         `bounce:${email}`,
@@ -255,17 +260,22 @@ describe("person.erase reaches every store", () => {
     const linkId = newId("record");
     const ticketId = newId("record");
     const otherTicket = newId("record");
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO x_${ext}_person (id, nickname) VALUES (?, ?)`).bind(
+    await rawSql.batch([
+      rawSql.statement(
+        `INSERT INTO x_${ext}_person (id, nickname) VALUES (?, ?)`,
         person.id,
         `Zed ${family}`,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO x_${ext}_link (id, created_at, updated_at, role, person, note) VALUES (?, ?, ?, 'Champion', ?, ?)`,
-      ).bind(linkId, now, now, person.id, `${given} loves us`),
-      env.DB.prepare(
+        linkId,
+        now,
+        now,
+        person.id,
+        `${given} loves us`,
+      ),
+      rawSql.statement(
         `INSERT INTO x_${ext}_ticket (id, created_at, updated_at, summary, contact, watchers, contact_email, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(
         ticketId,
         now,
         now,
@@ -275,15 +285,22 @@ describe("person.erase reaches every store", () => {
         email,
         `Call ${phone}`,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO x_${ext}_ticket (id, created_at, updated_at, summary, contact_email, notes) VALUES (?, ?, ?, 'Unrelated', ?, ?)`,
-      ).bind(otherTicket, now, now, email, `cc ${oldEmail}`),
-      env.DB.prepare(
+        otherTicket,
+        now,
+        now,
+        email,
+        `cc ${oldEmail}`,
+      ),
+      rawSql.statement(
         "INSERT INTO core_search_docs (object_type, record_id, title, body) VALUES (?, ?, ?, '')",
-      ).bind(`${ext}.link`, linkId, `Champion ${email}`),
-      env.DB.prepare(
+        `${ext}.link`,
+        linkId,
+        `Champion ${email}`,
+      ),
+      rawSql.statement(
         "INSERT INTO core_extension_kv (extension_id, key, value, updated_at) VALUES (?, ?, ?, ?), (?, ?, ?, ?)",
-      ).bind(
         ext,
         `last:${person.id}`,
         '"x"',
@@ -293,9 +310,8 @@ describe("person.erase reaches every store", () => {
         JSON.stringify({ people: [person.id], note: `mailed ${email}` }),
         now,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_extension_runs (id, extension_id, kind, name, started_at, duration_ms, outcome, error, logs, operations) VALUES (?, ?, 'tool', 'lookup', ?, 5, 'error', ?, ?, ?)",
-      ).bind(
         newId("record"),
         ext,
         now,
@@ -313,9 +329,8 @@ describe("person.erase reaches every store", () => {
     const aboutRun = newId("record");
     const mentionRun = newId("record");
     const note = (id: string, title: string, body: string, link: string | null, runId?: string) =>
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, created_at) VALUES (?, ?, 'info', ?, ?, ?, ?, ?)",
-      ).bind(
         id,
         member.id,
         title,
@@ -325,9 +340,8 @@ describe("person.erase reaches every store", () => {
         now,
       );
     const run = (id: string, record: string | null, trigger: unknown, steps: unknown) =>
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, status_reason, steps, report, error, started_at, updated_at) VALUES (?, 'aut_x', ?, ?, ?, ?, 'failed', ?, ?, ?, ?, ?, ?)",
-      ).bind(
         id,
         ext,
         JSON.stringify(trigger),
@@ -340,7 +354,7 @@ describe("person.erase reaches every store", () => {
         now,
         now,
       );
-    await env.DB.batch([
+    await rawSql.batch([
       run(
         aboutRun,
         person.id,
@@ -370,27 +384,32 @@ describe("person.erase reaches every store", () => {
           ],
         },
       ]),
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_run_records (object_type, record_id, run_id, role, at) VALUES ('person', ?, ?, 'trigger', ?)",
-      ).bind(person.id, aboutRun, now),
+        person.id,
+        aboutRun,
+        now,
+      ),
       note(newId("record"), `Run finished for ${given}`, "Done", null, aboutRun),
       note(newId("record"), "Follow up", `Call ${display}`, `/people/${person.id}`),
       note(newId("record"), "Your day", `- [Call](/people/${person.id})\n- ${email}`, "/"),
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_notification_delivery (key, kind, channel, user_id, status, detail, created_at) VALUES (?, 'notification', 'email', ?, 'failed', ?, ?)",
-      ).bind(unique("dk"), member.id, `Bounced: ${email}`, now),
-      env.DB.prepare(
+        unique("dk"),
+        member.id,
+        `Bounced: ${email}`,
+        now,
+      ),
+      rawSql.statement(
         "INSERT INTO core_integration_event (id, source, connection_id, type, payload, occurred_at, created_at) VALUES (?, 'webhook', ?, 'form.submitted', ?, ?, ?)",
-      ).bind(
         newId("record"),
         conn,
         JSON.stringify({ email, name: "kept", personIds: [person.id, bystander.id] }),
         now,
         now,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_outbox (id, messages, next_at, created_at) VALUES (?, ?, ?, ?)",
-      ).bind(
         newId("record"),
         JSON.stringify([{ record: { object: "person", id: person.id } }, { record: { id: "x" } }]),
         now,
@@ -402,16 +421,32 @@ describe("person.erase reaches every store", () => {
     // and the erase request they made by deleting the account (which also notified the admins).
     const customerId = newId("customer");
     const sessionId = `ses_${unique("s")}`;
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-      ).bind(customerId, person.id, email, now, now),
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
+        customerId,
+        person.id,
+        email,
+        now,
+        now,
+      ),
+      rawSql.statement(
         "INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-      ).bind(sessionId, customerId, unique("token"), now, now, now),
-      env.DB.prepare(
+        sessionId,
+        customerId,
+        unique("token"),
+        now,
+        now,
+        now,
+      ),
+      rawSql.statement(
         "INSERT INTO core_customer_verification (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, 'hashed', ?, ?, ?)",
-      ).bind(`ver_${unique("v")}`, `sign-in-otp-${email}`, now, now, now),
+        `ver_${unique("v")}`,
+        `sign-in-otp-${email}`,
+        now,
+        now,
+        now,
+      ),
     ]);
     await invoke("customer.invite", { email: oldEmail }, context(admin));
     const principal = { kind: "customer" as const, customerId, personId: person.id };
@@ -426,22 +461,39 @@ describe("person.erase reaches every store", () => {
     // and booking, a coach with their address, and To match naming them beside the bystander.
     const outsideRef = unique("bsref");
     const coachRef = unique("bscoach");
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO core_outside_person (ref, list_id, address, address_folded, given_name, family_name, member_status, active, why_kept, person_id, link_how, linked_at) VALUES (?, 'ol_x', ?, ?, ?, ?, 'member', 1, 'member', ?, 'address', ?)",
-      ).bind(outsideRef, email, email, given, family, person.id, now),
-      env.DB.prepare(
-        "INSERT INTO core_outside_membership (ref, list_id, person_ref, type_ref, name, kind, status, renews) VALUES (?, 'ol_x', ?, 't', 'Unlimited', 'membership', 'live', 1)",
-      ).bind(`${outsideRef}-m`, outsideRef),
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
+        "INSERT INTO core_outside_person (ref, list_id, address, address_folded, given_name, family_name, member_status, active, why_kept, person_id, link_how, linked_at) VALUES (?, 'ol_x', ?, ?, ?, ?, 'member', true, 'member', ?, 'address', ?)",
+        outsideRef,
+        email,
+        email,
+        given,
+        family,
+        person.id,
+        now,
+      ),
+      rawSql.statement(
+        "INSERT INTO core_outside_membership (ref, list_id, person_ref, type_ref, name, kind, status, renews) VALUES (?, 'ol_x', ?, 't', 'Unlimited', 'membership', 'live', true)",
+        `${outsideRef}-m`,
+        outsideRef,
+      ),
+      rawSql.statement(
         "INSERT INTO core_outside_booking (ref, list_id, class_ref, person_ref, state) VALUES (?, 'ol_y', 'c1', ?, 'booked')",
-      ).bind(`${outsideRef}-b`, outsideRef),
-      env.DB.prepare(
-        "INSERT INTO core_outside_staff (ref, list_id, display_name, address, active) VALUES (?, 'ol_y', ?, ?, 1)",
-      ).bind(coachRef, display, email),
-      env.DB.prepare(
+        `${outsideRef}-b`,
+        outsideRef,
+      ),
+      rawSql.statement(
+        "INSERT INTO core_outside_staff (ref, list_id, display_name, address, active) VALUES (?, 'ol_y', ?, ?, true)",
+        coachRef,
+        display,
+        email,
+      ),
+      rawSql.statement(
         "INSERT INTO core_outside_match (kind, ref, why, candidates, created_at) VALUES ('person', ?, 'several_people', ?, ?)",
-      ).bind(unique("bswait"), JSON.stringify([person.id, bystander.id]), now),
+        unique("bswait"),
+        JSON.stringify([person.id, bystander.id]),
+        now,
+      ),
     ]);
 
     const result = await invoke("person.erase", { id: person.id }, context(admin, { blobs }));
@@ -458,7 +510,7 @@ describe("person.erase reaches every store", () => {
     // R2: both bodies are gone, the queue is empty, and the erase log holds only hashes.
     expect([...blobs.map.keys()].filter((k) => k.startsWith("email-bodies/"))).toEqual([]);
     expect(
-      await env.DB.prepare("SELECT count(*) AS n FROM core_blob_deletion").first<{ n: number }>(),
+      await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM core_blob_deletion"),
     ).toEqual({ n: 0 });
     const log = [...blobs.map.entries()].filter(([k]) => k.startsWith("erase-log/"));
     expect(log).toHaveLength(1);
@@ -466,34 +518,28 @@ describe("person.erase reaches every store", () => {
     for (const needle of [person.id, email, oldEmail]) expect(logText).not.toContain(needle);
 
     // The shared email stays for the bystander, without a body reference.
-    const sharedRow = await env.DB.prepare(
+    const sharedRow = await rawSql.first<{ body_ref: string | null; payload: string }>(
       "SELECT body_ref, payload FROM core_activity WHERE external_key = ?",
-    )
-      .bind(`email:${shared.messageId}`)
-      .first<{ body_ref: string | null; payload: string }>();
+      `email:${shared.messageId}`,
+    );
     expect(sharedRow?.body_ref).toBeNull();
 
     // The link row is gone; the ticket keeps the bystander as a watcher.
-    expect(
-      await env.DB.prepare(`SELECT 1 FROM x_${ext}_link WHERE id = ?`).bind(linkId).first(),
-    ).toBeNull();
-    const ticket = await env.DB.prepare(
+    expect(await rawSql.first(`SELECT 1 FROM x_${ext}_link WHERE id = ?`, linkId)).toBeNull();
+    const ticket = await rawSql.first<Record<string, string | null>>(
       `SELECT contact, watchers, contact_email, summary FROM x_${ext}_ticket WHERE id = ?`,
-    )
-      .bind(ticketId)
-      .first<Record<string, string | null>>();
-    expect(ticket).toMatchObject({
+      ticketId,
+    );
+    expect({ ...ticket, watchers: jsonColumn(ticket?.watchers) }).toMatchObject({
       contact: null,
-      watchers: JSON.stringify([bystander.id]),
+      watchers: [bystander.id],
       contact_email: null,
       summary: "Printer broken for [erased]",
     });
     // The kv entry keyed by them is gone; the other is redacted.
     expect(
-      await env.DB.prepare("SELECT key FROM core_extension_kv WHERE extension_id = ?")
-        .bind(ext)
-        .all(),
-    ).toMatchObject({ results: [{ key: "cache" }] });
+      await rawSql.all("SELECT key FROM core_extension_kv WHERE extension_id = ?", ext),
+    ).toMatchObject([{ key: "cache" }]);
 
     // Nothing anywhere: ids, emails (current and former), the phone in any form, the profile.
     const hits = await findAnywhere(
@@ -503,29 +549,41 @@ describe("person.erase reaches every store", () => {
     expect(hits).toEqual([]);
 
     // Names, in the contexts known to be about them.
-    const aboutThem = await env.DB.prepare(
-      `SELECT (SELECT json_group_array(trigger || steps || coalesce(report, '') || coalesce(status_reason, '')) FROM core_automation_runs WHERE id = ?1) AS runs,
-              (SELECT count(*) FROM core_notifications WHERE user_id = ?2) AS notes,
-              (SELECT count(*) FROM x_${ext}_link) AS links,
-              (SELECT coalesce(group_concat(nickname), '') FROM x_${ext}_person) AS nicks`,
+    const runs = (
+      await rawSql.all<{ t: string }>(
+        "SELECT CAST(trigger AS text) || CAST(steps AS text) || coalesce(CAST(report AS text), '') || coalesce(status_reason, '') AS t FROM core_automation_runs WHERE id = ?",
+        aboutRun,
+      )
     )
-      .bind(aboutRun, member.id)
-      .first<{ runs: string; notes: number; links: number; nicks: string }>();
+      .map((r) => r.t)
+      .join("\n");
+    const counts = await rawSql.first<{ notes: number; links: number }>(
+      `SELECT (SELECT count(*) FROM core_notifications WHERE user_id = ?) AS notes,
+              (SELECT count(*) FROM x_${ext}_link) AS links`,
+      member.id,
+    );
+    const nicks = (
+      await rawSql.all<{ nickname: string | null }>(`SELECT nickname FROM x_${ext}_person`)
+    )
+      .map((r) => r.nickname ?? "")
+      .join(",");
+    const aboutThem = { runs, notes: Number(counts?.notes), links: Number(counts?.links), nicks };
     expect(aboutThem?.runs).not.toContain(given);
     expect(aboutThem?.runs).not.toContain(family);
     expect(aboutThem?.notes).toBe(0);
     expect(aboutThem?.nicks).not.toContain(family);
-    const mention = await env.DB.prepare("SELECT steps FROM core_automation_runs WHERE id = ?")
-      .bind(mentionRun)
-      .first<{ steps: string }>();
-    expect(mention?.steps).toContain("Unrelated line");
+    const mention = await rawSql.first<{ steps: string }>(
+      "SELECT steps FROM core_automation_runs WHERE id = ?",
+      mentionRun,
+    );
+    expect(JSON.stringify(jsonColumn(mention?.steps))).toContain("Unrelated line");
 
     // The address is on the erased-address list, as a hash only.
-    const listed = await env.DB.prepare(
+    const listed = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_erased_address WHERE hash IN (?, ?)",
-    )
-      .bind(await erasedAddressHash(email), await erasedAddressHash(oldEmail))
-      .first<{ n: number }>();
+      await erasedAddressHash(email),
+      await erasedAddressHash(oldEmail),
+    );
     expect(listed?.n).toBe(2);
 
     // Erasing again is a no-op that still succeeds (retry safety): the record is gone.
@@ -548,9 +606,10 @@ describe("person.erase reaches every store", () => {
       context(member),
     );
     const keeperEmail = (
-      await env.DB.prepare("SELECT email FROM core_person_emails WHERE person_id = ?")
-        .bind(keeper.id)
-        .first<{ email: string }>()
+      await rawSql.first<{ email: string }>(
+        "SELECT email FROM core_person_emails WHERE person_id = ?",
+        keeper.id,
+      )
     )?.email as string;
     const conn = await connection(member);
     const fromThem = mail({ email, name: "Gone Person" }, [{ email: keeperEmail }], {
@@ -560,18 +619,19 @@ describe("person.erase reaches every store", () => {
     const out = await ingest(member, conn, [fromThem, onlyThem]);
     expect(out.created).toBe(1);
     expect(out.bodies).toEqual([]);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{
+      body: string | null;
+      body_ref: string | null;
+      payload: string;
+    }>(
       "SELECT body, body_ref, payload FROM core_activity WHERE external_key = ?",
-    )
-      .bind(`email:${fromThem.messageId}`)
-      .first<{ body: string | null; body_ref: string | null; payload: string }>();
+      `email:${fromThem.messageId}`,
+    );
     expect(row?.body).toBeNull();
     expect(row?.body_ref).toBeNull();
     expect(row?.payload).not.toContain(email);
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_suggested_contact WHERE email = ?")
-        .bind(email)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_suggested_contact WHERE email = ?", email),
     ).toBeNull();
     expect(await findAnywhere([email], auditKept)).toEqual([]);
 
@@ -587,9 +647,7 @@ describe("person.erase reaches every store", () => {
     });
     await ingest(member, conn, [mail({ email }, [{ email: keeperEmail }])]);
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_suggested_contact WHERE email = ?")
-        .bind(email)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_suggested_contact WHERE email = ?", email),
     ).not.toBeNull();
   });
 });
@@ -613,26 +671,37 @@ describe("organisation.erase reaches every store", () => {
     await invoke("organisation.update", { id: org.id, domains: [{ domain }] }, context(member));
     const now = iso();
     const ticketId = newId("record");
-    await env.DB.batch([
-      env.DB.prepare(`INSERT INTO x_${ext}_organisation (id, motto) VALUES (?, ?)`).bind(
+    await rawSql.batch([
+      rawSql.statement(
+        `INSERT INTO x_${ext}_organisation (id, motto) VALUES (?, ?)`,
         org.id,
         `${name} rules`,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO x_${ext}_ticket (id, created_at, updated_at, summary, company, notes) VALUES (?, ?, ?, ?, ?, ?)`,
-      ).bind(ticketId, now, now, `Outage at ${name}`, org.id, `See ${oldDomain}`),
-      env.DB.prepare(
+        ticketId,
+        now,
+        now,
+        `Outage at ${name}`,
+        org.id,
+        `See ${oldDomain}`,
+      ),
+      rawSql.statement(
         "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, created_at) VALUES (?, ?, 'info', ?, NULL, ?, '{}', ?)",
-      ).bind(newId("record"), member.id, `${name} renewed`, `/organisations/${org.id}`, now),
+        newId("record"),
+        member.id,
+        `${name} renewed`,
+        `/organisations/${org.id}`,
+        now,
+      ),
     ]);
 
     const result = await invoke("organisation.erase", { id: org.id }, context(admin));
     expect(result.notificationsDeleted).toBe(1);
-    const ticket = await env.DB.prepare(
+    const ticket = await rawSql.first<Record<string, string | null>>(
       `SELECT company, summary, notes FROM x_${ext}_ticket WHERE id = ?`,
-    )
-      .bind(ticketId)
-      .first<Record<string, string | null>>();
+      ticketId,
+    );
     expect(ticket).toMatchObject({ company: null, summary: "Outage at [erased]" });
     expect(ticket?.notes).not.toContain(oldDomain);
     expect(await findAnywhere([org.id, domain, oldDomain, street], auditKept)).toEqual([]);
@@ -683,9 +752,10 @@ describe("organisation.erase reaches every store", () => {
     for (const b of out.bodies) blobs.map.set(b.key, text);
     expect(blobs.map.size).toBe(3);
     const row = async (item: { messageId: string }) =>
-      env.DB.prepare("SELECT id, body, body_ref, payload FROM core_activity WHERE external_key = ?")
-        .bind(`email:${item.messageId}`)
-        .first<{ id: string; body: string | null; body_ref: string | null; payload: string }>();
+      rawSql.first<{ id: string; body: string | null; body_ref: string | null; payload: string }>(
+        "SELECT id, body, body_ref, payload FROM core_activity WHERE external_key = ?",
+        `email:${item.messageId}`,
+      );
     const before = { withPerson: await row(withPerson), orgsOnly: await row(orgsOnly) };
     return { org, domain, oldDomain, street, pat, withPerson, orgsOnly, owned, row, before };
   }
@@ -712,11 +782,11 @@ describe("organisation.erase reaches every store", () => {
     }
     // The person stays linked; the payload and snippet lose the organisation's terms too.
     expect(
-      await env.DB.prepare(
+      await rawSql.first(
         "SELECT 1 FROM core_activity_links WHERE activity_id = ? AND object_type = 'person' AND record_id = ?",
-      )
-        .bind(kept?.id, s.pat.id)
-        .first(),
+        kept?.id,
+        s.pat.id,
+      ),
     ).not.toBeNull();
     expect(kept?.payload).not.toContain(s.domain);
 
@@ -729,7 +799,7 @@ describe("organisation.erase reaches every store", () => {
     // Only the organisation on it: the email is deleted.
     expect(await s.row(s.owned)).toBeNull();
 
-    // R2 holds the kept body and the erase log only; D1 holds none of the terms.
+    // R2 holds the kept body and the erase log only; the database holds none of the terms.
     expect([...blobs.map.keys()].filter((k) => k.startsWith("email-bodies/"))).toEqual([bodyKey]);
     for (const value of blobs.map.values()) {
       for (const term of [s.org.id, s.domain, s.oldDomain, s.street]) {
@@ -788,25 +858,24 @@ describe("erase log", () => {
       context(member),
     );
     // Simulate a restore: capture the rows, erase, then put them back.
-    const personRow = await env.DB.prepare("SELECT * FROM core_person WHERE id = ?")
-      .bind(person.id)
-      .first<Record<string, unknown>>();
+    const personRow = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_person WHERE id = ?",
+      person.id,
+    );
     await invoke("person.erase", { id: person.id }, context(admin, { blobs }));
     const cols = Object.keys(personRow ?? {});
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_person (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`,
-    )
-      .bind(...cols.map((c) => personRow?.[c] ?? null))
-      .run();
-    await env.DB.prepare("DELETE FROM core_erased_address WHERE hash = ?")
-      .bind(await erasedAddressHash(email))
-      .run();
+      ...cols.map((c) => personRow?.[c] ?? null),
+    );
+    await rawSql.run(
+      "DELETE FROM core_erased_address WHERE hash = ?",
+      await erasedAddressHash(email),
+    );
 
     const out = await invoke("erasure.reapply", {}, context(admin, { blobs }));
     expect(out.people).toEqual([person.id]);
-    expect(
-      await env.DB.prepare("SELECT 1 FROM core_person WHERE id = ?").bind(person.id).first(),
-    ).toBeNull();
+    expect(await rawSql.first("SELECT 1 FROM core_person WHERE id = ?", person.id)).toBeNull();
     expect(await invoke("erasure.addressStatus", { email }, context(admin))).toMatchObject({
       erased: true,
     });

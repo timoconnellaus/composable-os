@@ -7,6 +7,7 @@
 // owner confirms it themselves.
 
 import { a2uiPartSchema } from "@composable-os/agent-a2ui";
+import { flag } from "@composable-os/db";
 import { z } from "zod";
 import { CARD_STATUS } from "../assistant/events.ts";
 import { BACKTEST_DAYS, backtestRoutine } from "../assistant/routine-backtest.ts";
@@ -80,7 +81,7 @@ function statusOf(
   row: RoutineRow,
   now: string,
 ): { status: RoutineView["status"]; reason: string | null } {
-  if (!row.enabled) return { status: "paused", reason: null };
+  if (!flag(row.enabled)) return { status: "paused", reason: null };
   if (row.paused_reason) return { status: "paused", reason: row.paused_reason };
   if (row.paused_until && row.paused_until > now) {
     return { status: "paused", reason: "Snoozed" };
@@ -558,6 +559,7 @@ export const routineList = defineOperation({
     const rows = (await routinesQuery(ctx.db)
       .where("r.owner_user_id", "=", ctx.user.id)
       .orderBy("r.created_at")
+      .orderBy("r.id")
       .execute()) as RoutineRow[];
     const { timezone } = await loadAutomationSettings(ctx.db);
     const last = await lastRuns(
