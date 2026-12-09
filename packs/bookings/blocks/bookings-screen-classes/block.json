@@ -1,0 +1,12 @@
+{
+  "name": "bookings-screen-classes",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": ["x.bookings.screenClasses"],
+  "files": ["classes.tsx", "LICENSE"],
+  "dependsOn": ["ui-wall"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-signage": "*"
+  }
+}

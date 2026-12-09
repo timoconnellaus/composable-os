@@ -22,6 +22,7 @@ import {
   readBrief,
   readProgramText,
 } from "./authoring.ts";
+import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
 import {
   LAYOUT_SCHEMA,
   type Layout,
@@ -1394,5 +1395,197 @@ export const importText = defineTool({
       values: { ...values, ...imported },
     });
     return answer(created.id, "created");
+  },
+});
+
+// --- A class's program on a screen (stage 83 step 5; ADRs 1030 and 1032) ------------------------
+
+/** A screen showing a class's program (no staff role holds it). */
+export const PROGRAMS_SCREEN = "programs:screen";
+
+const laneExerciseOut = z.object({
+  name: z.string(),
+  rx: z
+    .string()
+    .describe("The target, tidied for the wall: 8–12 sec · legs as straight as possible"),
+  tempo: z.string(),
+  note: z.string(),
+});
+const laneMovement = z.object({
+  label: z.string(),
+  name: z.string().describe("The movement's own name, or empty"),
+  kind: z
+    .enum(["all", "levels", "setup"])
+    .describe("setup: for everyone, its levels only a choice of set-up, drawn inside its ALL lane"),
+  everyone: z
+    .array(laneExerciseOut)
+    .describe("Done by everyone (an ALL movement, or beside the levels)"),
+  levels: z.array(
+    z.object({
+      level: z.number(),
+      exercises: z.array(laneExerciseOut).describe("The exercise, or those done together"),
+      alternatives: z.array(laneExerciseOut).describe("Another choice at the level"),
+      notes: z.array(z.string()),
+    }),
+  ),
+  notes: z.array(z.string()),
+});
+const screenPage = z.object({
+  label: z.string().describe("Warm-up, or the block's label"),
+  warmup: z.boolean(),
+  rounds: z.string().nullable().describe("The rounds as the coach wrote them: Approx 4-7 rounds"),
+  roundsNote: z.string().nullable().describe("What follows the rounds: depending on time"),
+  loading: z
+    .object({
+      title: z.string(),
+      rounds: z.array(z.object({ round: z.number(), count: z.string(), unit: z.string() })),
+      note: z.string(),
+    })
+    .nullable()
+    .describe("Loading across rounds, when written as Round 1 = 8 reps, …"),
+  loadingText: z.string().nullable().describe("Loading as written, when it is not round by round"),
+  text: z.string().nullable().describe("A warm-up's words"),
+  drills: z.array(laneExerciseOut).describe("A warm-up's exercises"),
+  groups: z.array(
+    z.object({
+      kind: z.enum(["all", "levels"]),
+      movements: z.array(laneMovement),
+      rows: z.array(
+        z.object({ level: z.number().optional(), gap: z.array(z.number()).optional() }),
+      ),
+    }),
+  ),
+  notes: z.array(z.string()).describe("Notes written for everyone in the class"),
+});
+
+/** A session's plan as a wall shows it: the warm-up (when it has one), then a page per block. */
+function screenPages(plan: Session, name: (id: string) => string): z.infer<typeof screenPage>[] {
+  const pages: z.infer<typeof screenPage>[] = [];
+  const warm = plan.warmup;
+  if (warm && (warm.text || warm.exercises?.length)) {
+    pages.push({
+      label: "Warm-up",
+      warmup: true,
+      rounds: null,
+      roundsNote: null,
+      loading: null,
+      loadingText: null,
+      text: warm.text ?? null,
+      drills: (warm.exercises ?? []).map((p) => laneExercise(p, name)),
+      groups: [],
+      notes: [],
+    });
+  }
+  for (const block of plan.blocks) {
+    const written = block.roundsText ?? (block.rounds ? `${block.rounds} rounds` : "");
+    const split = splitRounds(written);
+    const loading = parseLoading(block.loading);
+    pages.push({
+      label: block.label,
+      warmup: false,
+      rounds: split.rounds || null,
+      roundsNote: split.note || null,
+      loading,
+      loadingText: !loading && block.loading ? block.loading : null,
+      text: null,
+      drills: [],
+      groups: laneGroups(block.items, name),
+      notes: openNotes(block.notes),
+    });
+  }
+  return pages;
+}
+
+export const screenClass = defineTool({
+  description:
+    "A class's program on a screen on the wall: with no class type, the class types with a class " +
+    "session on the date (to pick from); with one, its session that day as pages (the warm-up, " +
+    "then each block) and the page showing. Only notes written for everyone. Called by a screen " +
+    "showing it, with exactly these arguments.",
+  input: z.object({
+    date: date
+      .optional()
+      .describe(
+        "The business's date (the screen's today); left out, today in UTC until it sets it",
+      ),
+    classTypeId: id.optional().describe("The class type; left out, the screen's list of them"),
+    page: z.number().int().min(0).max(40).default(0).describe("The page showing: 0 is the first"),
+  }),
+  output: z.object({
+    date: z.string(),
+    classTypes: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The class types with a class session on the date"),
+    session: z
+      .object({
+        classTypeId: z.string(),
+        classTypeName: z.string().nullable(),
+        name: z.string().nullable(),
+        focus: z.string().nullable(),
+        programTitle: z.string().nullable(),
+        notes: z.array(z.string()),
+        pages: z.array(screenPage),
+      })
+      .nullable(),
+    page: z.number(),
+  }),
+  risk: "read",
+  audiences: ["device"],
+  permission: PROGRAMS_SCREEN,
+  async handler(input, ctx) {
+    const on = input.date ?? todayUtc();
+    const day = await list(ctx, SESSION, {
+      filter: {
+        and: [
+          { field: "date", op: "eq", value: on },
+          { field: "kind", op: "eq", value: "class" },
+        ],
+      },
+      sort: { field: "week", direction: "asc" },
+      limit: 100,
+    });
+    const types = new Map<string, string>();
+    for (const record of day.items) {
+      const s = sessionOf(record);
+      if (s.classType && !types.has(s.classType)) {
+        types.set(s.classType, s.classTypeName ?? s.name ?? "Class");
+      }
+    }
+    const classTypes = [...types].map(([id, name]) => ({ id, name }));
+    classTypes.sort((a, b) => a.name.localeCompare(b.name));
+    const found = input.classTypeId
+      ? day.items.map(sessionOf).find((s) => s.classType === input.classTypeId)
+      : undefined;
+    if (!found || !input.classTypeId) {
+      return { date: on, classTypes, session: null, page: 0 };
+    }
+    const plan = found.plan as Session | null;
+    const ids = plan
+      ? [
+          ...new Set([
+            ...(plan.warmup?.exercises ?? []).map((p) => p.exercise),
+            ...prescriptions(plan).map((p) => p.prescription.exercise),
+          ]),
+        ]
+      : [];
+    const bank = ids.length
+      ? await list(ctx, EXERCISE, { filter: { field: "id", op: "in", value: ids }, limit: 200 })
+      : { items: [] as RecordShape[] };
+    const names = new Map(bank.items.map((e) => [e.id, text(e.values.name) ?? "Exercise"]));
+    const pages = plan ? screenPages(plan, (id) => names.get(id) ?? "Exercise") : [];
+    return {
+      date: on,
+      classTypes,
+      session: {
+        classTypeId: input.classTypeId,
+        classTypeName: found.classTypeName,
+        name: found.name,
+        focus: found.focus,
+        programTitle: found.programTitle,
+        notes: openNotes(plan?.notes),
+        pages,
+      },
+      page: Math.min(input.page, Math.max(0, pages.length - 1)),
+    };
   },
 });

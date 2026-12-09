@@ -6,6 +6,40 @@ sidebar:
 editUrl: false
 ---
 
+## outside.classes
+
+Tool-only (a shipped pack's tool, a screen's view included): the classes on one day (a local date in the business's zone, today when left out) in the booking system's timetable as last loaded from a file: each one's start and end, its name, its class type, its location and its coach's first name, in order of start. Never who is booked, nor how many places are left. None when the connection is off or no timetable is loaded. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | A local date; today in the business's zone when left out |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `zone` | string | yes |   |   |
+| `loaded` | boolean | yes |   | A timetable is loaded and the connection is on |
+| `exportedOn` | string or null | yes |   | The date the loaded timetable was exported |
+| `classes` | array of object | yes |   |   |
+| `classes[].startsAt` | string | yes |   |   |
+| `classes[].endsAt` | string | yes |   |   |
+| `classes[].title` | string | yes |   |   |
+| `classes[].classType` | string or null | yes |   |   |
+| `classes[].location` | string or null | yes |   |   |
+| `classes[].coach` | string or null | yes |   | The coach's first name, where the file has one |
+| `truncated` | boolean | yes |   |   |
+
 ## outside.file.load
 
 Load a list exported from the booking system, as its dry run showed: the same file, mapping and export date, and the dry run's fingerprint. The host plans again and refuses, writing nothing, unless the plan is the one the dry run showed (the file, the copy, an erase or a Person's address changed since). The list replaces the current one of its kind in one batch: rows not in the new file go, with their links and matches; nothing of an erased person is kept. The mapping is saved for the next export of the same shape. The file itself is not kept; the audit records counts only. A person with bookingSystem:manage only, never an AI, an MCP client, Code Mode, an extension or an automation; never queued for approval (where it would wait, it is refused). An erase, link or other load landing between its plan and its write fails the whole write (conflict), so nothing an erase removed comes back.

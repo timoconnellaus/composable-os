@@ -98338,6 +98338,157 @@
       "invalidates": []
     },
     {
+      "name": "screen.configure",
+      "description": "Set a screen's settings (the TV on the wall): its home view (where its remote's Back goes, and what it shows each morning) with that view's arguments, the hours it shows its quiet page (local times in the business's time zone; until may be past midnight), and how many seconds each slide shows. Replaces all three: leave homeView or idle out for none. Staff with screens:control.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The screen (dev_…)"
+          },
+          "homeView": {
+            "description": "The home view; left out, the screen's menu",
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 81
+          },
+          "homeArgs": {
+            "description": "The home view's arguments (its read tool's input)",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "idle": {
+            "description": "When it shows its quiet page; left out, never",
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "description": "A local time in the business's time zone, HH:MM"
+              },
+              "until": {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "description": "A local time in the business's time zone, HH:MM"
+              }
+            },
+            "required": [
+              "from",
+              "until"
+            ]
+          },
+          "intervalSeconds": {
+            "description": "Seconds each slide shows (5 to 300; 15 left out)",
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 300
+          }
+        },
+        "required": [
+          "deviceId"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string"
+          },
+          "settings": {
+            "type": "object",
+            "properties": {
+              "home": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "view": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "args": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "required": [
+                      "view",
+                      "label",
+                      "args"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The view it goes back to (the remote's Back, and each morning); none: its menu"
+              },
+              "idle": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string"
+                      },
+                      "until": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "until"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Local times (the business's zone) it shows its quiet page between; none: never"
+              },
+              "intervalSeconds": {
+                "type": "number",
+                "description": "How long each slide (or person, in a carousel) shows"
+              }
+            },
+            "required": [
+              "home",
+              "idle",
+              "intervalSeconds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "deviceId",
+          "settings"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "screen.list"
+      ]
+    },
+    {
       "name": "screen.list",
       "description": "The business's screens (TVs paired by a code): each one's name, when it was last seen, and what it shows now (the view, its arguments, who put it there and when); and every view the installed packs declare for screens, saying which a screen may choose itself from its remote. Read-only.",
       "risk": "read",
@@ -98436,6 +98587,134 @@
                       "type": "null"
                     }
                   ]
+                },
+                "over": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "view": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "args": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "setAt": {
+                          "type": "string"
+                        },
+                        "setBy": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "staff",
+                                "screen"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "view",
+                        "label",
+                        "args",
+                        "setAt",
+                        "setBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A view running over what it shows (a timer)"
+                },
+                "settings": {
+                  "type": "object",
+                  "properties": {
+                    "home": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "args": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "label",
+                            "args"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The view it goes back to (the remote's Back, and each morning); none: its menu"
+                    },
+                    "idle": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "string"
+                            },
+                            "until": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Local times (the business's zone) it shows its quiet page between; none: never"
+                    },
+                    "intervalSeconds": {
+                      "type": "number",
+                      "description": "How long each slide (or person, in a carousel) shows"
+                    }
+                  },
+                  "required": [
+                    "home",
+                    "idle",
+                    "intervalSeconds"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -98444,7 +98723,9 @@
                 "paired",
                 "lastSeenAt",
                 "state",
-                "showing"
+                "showing",
+                "over",
+                "settings"
               ],
               "additionalProperties": false
             }
@@ -98469,13 +98750,18 @@
                 "selfSelect": {
                   "type": "boolean",
                   "description": "The screen may choose it itself, from its remote"
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "It may run over the view a screen shows (a timer)"
                 }
               },
               "required": [
                 "key",
                 "label",
                 "description",
-                "selfSelect"
+                "selfSelect",
+                "over"
               ],
               "additionalProperties": false
             }
@@ -98541,7 +98827,7 @@
     },
     {
       "name": "screen.show",
-      "description": "Put a view on a screen (the TV on the wall): one of the views the installed packs declare (screen.list lists them), with its arguments (which class, which day). The screen follows within a second or two. Staff with screens:control.",
+      "description": "Put a view on a screen (the TV on the wall): one of the views the installed packs declare (screen.list lists them), with its arguments (which class, which day); and run a view that declares over (a timer) over it, or stop the one running (over: null). The screen follows within a second or two. Staff with screens:control.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -98569,11 +98855,41 @@
               "type": "string"
             },
             "additionalProperties": {}
+          },
+          "over": {
+            "description": "A view to run over what it shows (one that declares over, a timer); null: none",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 81,
+                    "description": "The view, <pack>.<view>, as an installed pack declares it (screen.list lists them)"
+                  },
+                  "args": {
+                    "description": "The view's arguments: its read tool's input (none for a view that takes none)",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "deviceId",
-          "view"
+          "deviceId"
         ],
         "additionalProperties": false
       },
@@ -98584,58 +98900,122 @@
             "type": "string"
           },
           "showing": {
-            "type": "object",
-            "properties": {
-              "view": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "args": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              },
-              "setAt": {
-                "type": "string"
-              },
-              "setBy": {
+            "anyOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "staff",
-                      "screen"
-                    ]
-                  },
-                  "name": {
+                  "view": {
                     "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "setAt": {
+                    "type": "string"
+                  },
+                  "setBy": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "staff",
+                          "screen"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
-                  "kind",
-                  "name"
+                  "view",
+                  "label",
+                  "args",
+                  "setAt",
+                  "setBy"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "null"
               }
-            },
-            "required": [
-              "view",
-              "label",
-              "args",
-              "setAt",
-              "setBy"
-            ],
-            "additionalProperties": false
+            ]
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "setAt": {
+                    "type": "string"
+                  },
+                  "setBy": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "staff",
+                          "screen"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "view",
+                  "label",
+                  "args",
+                  "setAt",
+                  "setBy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "deviceId",
-          "showing"
+          "showing",
+          "over"
         ],
         "additionalProperties": false
       },
@@ -145798,6 +146178,524 @@
       },
       "invalidates": [],
       "pack": "shop"
+    },
+    {
+      "name": "x.signage.slideCheck",
+      "description": "Check a slide's HTML before saving it: what a screen would refuse, each with what to change (a script, an event attribute, a javascript: link, a frame or form, a picture from outside the media library, a font from outside Google Fonts, too long). Empty when it may be saved. Read-only. (Extension tool from Signage 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "maxLength": 80000
+          }
+        },
+        "required": [
+          "html"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rule",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "problems"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.slideCreate",
+      "description": "Add a slide for the business's screens: a title for staff and its HTML (a 1920 by 1080 canvas), on or off, its place in the turn, the days it shows and how long. Refused, with each reason, when the HTML holds what a screen never shows. Staff who run the screens. (Extension tool from Signage 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What the slide is, for staff: not shown"
+          },
+          "html": {
+            "type": "string",
+            "maxLength": 40000,
+            "description": "The slide: HTML for a 1920 by 1080 canvas. No script, event attributes, javascript: links, frames or forms; pictures only from the media library (/api/media/<id>) or small inline data:image pictures; fonts only from Google Fonts."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Shown on the screens; off keeps it as a draft"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Lower comes first"
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first day it shows"
+          },
+          "endsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last day it shows"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it shows, 5 to 300 seconds; left out, each screen's interval"
+          }
+        },
+        "required": [
+          "title",
+          "html"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Shown on the screens (between its dates, when it has them)"
+          },
+          "order": {
+            "type": "number",
+            "description": "Where it comes in the turn: lower first"
+          },
+          "startsOn": {
+            "description": "The first day it shows, a local date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endsOn": {
+            "description": "The last day it shows, a local date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seconds": {
+            "description": "How long it shows; empty: each screen's interval",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rule",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What a screen would refuse in it now (never shown while there is one)"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "html",
+          "enabled",
+          "order",
+          "startsOn",
+          "endsOn",
+          "seconds",
+          "problems"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.signage.slideCheck",
+        "x.signage.slides"
+      ],
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.slideRemove",
+      "description": "Take a slide off the screens for good: it goes to the Trash, from where it can be brought back. To stop showing it for a while, switch it off instead. Staff who run the screens. (Extension tool from Signage 0.1.0.)",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "removed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.signage.slideCheck",
+        "x.signage.slides"
+      ],
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.slideUpdate",
+      "description": "Change a slide: its title, HTML, whether it is on, its place, its days or how long it shows. Only what is given changes. New HTML is checked as when it was added. Staff who run the screens. (Extension tool from Signage 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What the slide is, for staff: not shown"
+          },
+          "html": {
+            "type": "string",
+            "maxLength": 40000,
+            "description": "The slide: HTML for a 1920 by 1080 canvas. No script, event attributes, javascript: links, frames or forms; pictures only from the media library (/api/media/<id>) or small inline data:image pictures; fonts only from Google Fonts."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Shown on the screens; off keeps it as a draft"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Lower comes first"
+          },
+          "startsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first day it shows"
+          },
+          "endsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last day it shows"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it shows, 5 to 300 seconds; left out, each screen's interval"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "html": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Shown on the screens (between its dates, when it has them)"
+          },
+          "order": {
+            "type": "number",
+            "description": "Where it comes in the turn: lower first"
+          },
+          "startsOn": {
+            "description": "The first day it shows, a local date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endsOn": {
+            "description": "The last day it shows, a local date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seconds": {
+            "description": "How long it shows; empty: each screen's interval",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "rule",
+                "message"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What a screen would refuse in it now (never shown while there is one)"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "html",
+          "enabled",
+          "order",
+          "startsOn",
+          "endsOn",
+          "seconds",
+          "problems"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.signage.slideCheck",
+        "x.signage.slides"
+      ],
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.slides",
+      "description": "The slides the business's screens turn through: each one's title, HTML, whether it is on, its place in the turn, its dates, how long it shows, and anything a screen would refuse in it. Staff who run the screens. Read-only. (Extension tool from Signage 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "slides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "html": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Shown on the screens (between its dates, when it has them)"
+                },
+                "order": {
+                  "type": "number",
+                  "description": "Where it comes in the turn: lower first"
+                },
+                "startsOn": {
+                  "description": "The first day it shows, a local date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endsOn": {
+                  "description": "The last day it shows, a local date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seconds": {
+                  "description": "How long it shows; empty: each screen's interval",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "problems": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "rule": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "rule",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "What a screen would refuse in it now (never shown while there is one)"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "html",
+                "enabled",
+                "order",
+                "startsOn",
+                "endsOn",
+                "seconds",
+                "problems"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "slides"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "signage"
     },
     {
       "name": "x.ticketing.checkIn",

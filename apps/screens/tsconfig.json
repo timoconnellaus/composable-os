@@ -11,6 +11,7 @@
       "../../packs/content/blocks",
       "../../packs/courses/blocks",
       "../../packs/dailychecks/blocks",
+      "../../packs/signage/blocks",
       "../../packs/forms/blocks",
       "../../packs/knowledge/blocks",
       "../../packs/memberships/blocks",

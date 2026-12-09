@@ -2684,3 +2684,51 @@ export const staffMemberDay = defineTool({
     };
   },
 });
+
+// --- Today's classes on a screen (stage 83 step 5; decision 17) ----------------------------------
+
+/** A screen showing the day's classes (no staff role holds it). */
+export const BOOKINGS_SCREEN = "bookings:screen";
+
+export const screenClasses = defineTool({
+  description:
+    "Today's classes on a screen on the wall, from the booking system's timetable as last loaded " +
+    "from a file (the outside connection, not this pack's classes): each one's start and end, its " +
+    "name, its type, its location and its coach's first name. Never who is booked, nor places " +
+    "left. Called by a screen showing it.",
+  input: z.object({}),
+  output: z.object({
+    date: z.string(),
+    zone: z.string(),
+    loaded: z.boolean().describe("A timetable is loaded and the connection is on"),
+    classes: z.array(
+      z.object({
+        startsAt: z.string(),
+        endsAt: z.string(),
+        title: z.string(),
+        classType: z.string().nullable(),
+        location: z.string().nullable(),
+        coach: z.string().nullable(),
+      }),
+    ),
+  }),
+  risk: "read",
+  audiences: ["device"],
+  permission: BOOKINGS_SCREEN,
+  async handler(_input, ctx) {
+    const day = await ctx.ops.call<{
+      date: string;
+      zone: string;
+      loaded: boolean;
+      classes: {
+        startsAt: string;
+        endsAt: string;
+        title: string;
+        classType: string | null;
+        location: string | null;
+        coach: string | null;
+      }[];
+    }>("outside.classes", {});
+    return { date: day.date, zone: day.zone, loaded: day.loaded, classes: day.classes };
+  },
+});
