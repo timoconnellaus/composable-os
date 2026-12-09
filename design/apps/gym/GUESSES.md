@@ -121,9 +121,6 @@ draw these on top; each is platform work or a pack change, not built.
     coach or by the member.
 12. **Coverage, member profiles and the coaches' view** are reports over the above. None exists.
 13. **Charts in the product.** The chart parts are designed in the library and not built.
-14. **The phone header's title does not wrap.** `PageHeader` at phone width pushes its action off
-    the screen when the title is long; the 320 frame wraps the title by hand
-    (`design/README.md`, Rules).
 
 Guessed for the pictures: the nine training types and five body areas, the gym's intended shares,
 and every number in the charts.

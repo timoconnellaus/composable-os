@@ -60,8 +60,28 @@ A frame the owner has agreed is the design its screen must match (U33 in
   view or page (the gym's Picture view), not beside a form.
 - **A phone header's title wraps before it pushes the action off the screen.** At 320 wide the
   gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
-  width keeps the title on one line. Until the library part wraps it, a frame with a long title
-  sets the title to fill and wrap, and hides the spacer; `apps/gym/GUESSES.md` lists it.
+  width kept the title on one line. The part now has `longTitle`: set it on a phone header whose
+  title can be long, and the title fills and wraps beside the action. No frame wraps a title by hand.
+- **Charts sit two to a row on a desktop page.** The gym's Picture used the left 60% of the page and
+  left the rest empty (2026-12-09). The cause: each chart was capped at a reading width and stacked
+  in one column. Two charts that are read together share a row (`Chart pair` in the gym's file); a
+  grid or a list that has the columns to fill the page takes the whole row. Nothing is capped at 760
+  on a page that is 1232 wide inside.
+- **A list of shares is sorted largest first, with zeros last, and its figures agree with every
+  other chart of the same thing.** Training types showed Power 5% under Conditioning 4%, and
+  neither matched the sets in Types by week (2026-12-09). The cause: the shares were typed by hand
+  beside a grid they were not worked out from. Shares are worked out from the counts the page shows.
+- **A fact's label says what was measured and its value is the figure alone** ("Heaviest 5, back
+  squat" and "67.5 kg", never "Back squat" and "5 @ 67.5 kg, your heaviest 5"). **A field's label
+  sits over it and is never in its value** ("Back" over "Mon 11 Jan", never a field that reads
+  "Back Mon 11 Jan"). Both were found on the gym's session-done, pause and log sheets
+  (2026-12-09). The cause: a part with no label of its own was used, so the label went in the text.
+- **The padded empty body is for an empty state only.** A list under it starts 48 down from the
+  header and leaves a gap (the gym's Today, 2026-12-09).
+- **On a kiosk, a statement is 64 and a step where the person types is 40**; a headline never takes
+  a third size because it is long. It wraps.
+- **A website frame runs to its content.** A frame left at a fixed 1200 shows a band of nothing
+  under the page.
 - **A row shows where its item is up to; it carries a button only when the row itself shows
   everything the button will do** ("Mark sent" on a packed order). Anything that says something to
   a person, or needs what happened earlier to judge, is done from the opened item: it shows what
