@@ -2231,6 +2231,18 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("draws a part its link places by value (a Tick's at) with the value left to the code", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "184435",
+      name: "TrainingProfileView",
+      page: true,
+      literal: true,
+    });
+    // The design places the Tick on a MeasureRow's track; where it lies is the data's.
+    expect(r.code).toMatch(/<Tick [^>]*at=\{tickAt\}/);
+  });
+
   it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",

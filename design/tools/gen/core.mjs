@@ -1061,6 +1061,14 @@ function drawnPlace(ctx, el, n) {
   return el;
 }
 
+/** An instance whose link places it by a value the code gives (`<Tick at=… />`). */
+function placedByValue(ctx, n) {
+  const info = componentOf(ctx.doc, n);
+  if (!info) return false;
+  const link = linkOf(ctx.doc, info.comp, info.set, ctx.opts.connect);
+  return /\sat=(…|\{…\})/.test(link?.template ?? "");
+}
+
 export function build(
   ctx,
   n,
@@ -1095,6 +1103,10 @@ export function build(
     const over = n.type === "instance" ? overlayKind(ctx.doc, n) : null;
     if (over === "scrim") return null;
     if (over === "part") return openPart(ctx, { ...n, child_layout: undefined }, key);
+    // A part its link places by value (a Tick's at, along a MeasureRow's track): where the design
+    // drew it is data, which the code gives.
+    if (n.type === "instance" && placedByValue(ctx, n))
+      return build(ctx, { ...n, child_layout: { ...c, absolute: false } }, { parentLayout, key, inSlot });
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
