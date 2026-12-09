@@ -1882,9 +1882,16 @@ function buildPart(ctx, n, el, parentLayout) {
   // : ""}) names the part's default.
   for (const p of parseTemplate(template)) {
     if (p.yes === undefined || !/^<[A-Z]\w*Icon \/>$/.test(p.yes)) continue;
-    const layer = children(doc, n).find(
-      (m) => m.type === "instance" && (m.prop_refs?.visible === p.prop || m.name === p.prop),
+    const shown = children(doc, n).find(
+      (m) =>
+        (m.type === "instance" || m.type === "frame") &&
+        (m.prop_refs?.visible === p.prop || m.name === p.prop),
     );
+    // The property may show a frame that holds the icon (an Alert's icon-slot): its one instance.
+    const layer =
+      shown?.type === "frame"
+        ? children(doc, shown).find((k) => k.type === "instance" && k.visible !== false)
+        : shown;
     const icon = layer ? componentOf(doc, layer) : null;
     const iconLink = icon ? linkOf(doc, icon.comp, icon.set, ctx.opts.connect) : null;
     if (!iconLink?.name || !/Icon$/.test(iconLink.name) || p.yes === `<${iconLink.name} />`)

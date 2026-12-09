@@ -2460,3 +2460,34 @@ describe("a drawing the command names (--draw)", () => {
     expect(specLine(spec)).toContain("--draw pattern");
   });
 });
+
+describe("an icon a part's property shows in a slot frame (stage 96 step 9)", () => {
+  it("draws the icon the instance swapped in, not the part's default", () => {
+    // gym.figcraft 86724: the Alert's icon-slot frame (visible: icon) holds icon/circle-check.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "86724",
+      name: "ScanCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "87336",
+      out: "apps/screens/waiting/bookings/scan.tsx",
+    });
+    expect(r.code).toContain("<CircleCheckIcon />");
+  });
+});
+
+describe("a variant that counts what is entered (stage 96 step 9)", () => {
+  it("is the screen's data when the link maps it by number: PinDots' entered", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82875",
+      name: "CheckInPinView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx",
+    });
+    expect(r.code).toContain("<PinDots entered={pinDotsEntered} />");
+  });
+});
