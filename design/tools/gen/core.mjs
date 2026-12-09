@@ -124,6 +124,9 @@ export function createContext(doc, opts) {
     typeImports: new Map(),
     props: new Map(),
     holes: new Map(),
+    given: new Set(),
+    givenUsed: new Set(),
+    shown: [],
     words: new Map(),
     names: new Set(),
     platform: opts.platform ?? "web",
@@ -643,6 +646,8 @@ export function build(
   n,
   { parentLayout = null, key = "", isRoot = false, inSlot = false } = {},
 ) {
+  if (ctx.mode === "component" && !isRoot && !inSlot && ctx.given?.has(camel(n.name ?? "")))
+    return givenLayer(ctx, n, parentLayout, key);
   const refs = n.prop_refs ?? {};
   let when = null;
   if (n.visible === false) {
@@ -773,6 +778,8 @@ export function build(
     return el;
   }
   const seen = new Map();
+  // What a boolean already shows needs no second test inside it.
+  if (when) ctx.shown.push(when);
   for (const k of kids) {
     const nm = k.name ?? "layer";
     const count = (seen.get(nm) ?? 0) + 1;
@@ -783,10 +790,52 @@ export function build(
     });
     if (child) el.children.push(child);
   }
+  if (when) ctx.shown.pop();
   return el;
 }
 
+/**
+ * The props the part's own code link leaves to the code (`search={…}`): a layer of that name in
+ * the part's design is the caller's. The design draws a sample there (the search button, the
+ * bell, another part); the code takes what the caller gives.
+ */
+export function givenOf(link) {
+  const out = new Set();
+  for (const m of String(link?.template ?? "").matchAll(/\s([A-Za-z_]\w*)=(?:\{…\}|…)/g))
+    out.add(m[1]);
+  return out;
+}
+
+function givenProp(ctx, name) {
+  ctx.givenUsed.add(name);
+  addImport(ctx, "react", "ReactNode", true);
+  return addProp(ctx, name, {
+    type: "ReactNode",
+    optional: true,
+    design: "what the part's link leaves to the caller",
+  });
+}
+
+/** A layer the caller fills: a cell of the layer's size, drawn when the caller gives something. */
+function givenLayer(ctx, n, parentLayout, key) {
+  const prop = givenProp(ctx, camel(n.name));
+  return {
+    key: key || n.name,
+    id: n.id,
+    name: n.name,
+    tag: "box",
+    tokens: ["grid", ...sizeTokens(ctx, n, parentLayout, false)].filter(Boolean),
+    when: ctx.shown.includes(prop) ? null : prop,
+    children: [],
+    text: null,
+    part: null,
+    slot: prop,
+  };
+}
+
 function ownProp(ctx, ref, shownByProp = false) {
+  // A boolean that shows a layer the caller fills is the caller giving it.
+  if (ctx.given?.has(camel(ref))) return givenProp(ctx, camel(ref));
   const def = ctx.ownProps?.[ref];
   const type = def?.type === "boolean" ? "boolean" : def?.type === "text" ? "string" : "ReactNode";
   return addProp(ctx, ref, {
@@ -839,6 +888,8 @@ function wordsExpr(ctx, n, layerName, sample) {
     }
     const prop = addProp(ctx, k.field, {
       type: d?.shape ?? d?.type ?? "string",
+      // Data drawn only when a boolean says so need not be given when it is not.
+      optional: Boolean(n?.id != null && ctx.mode === "component" && shownByProp(ctx.doc, n)),
       design: `sample "${sample}"`,
       layer: n?.id,
     });
@@ -902,8 +953,8 @@ function buildPart(ctx, n, el, parentLayout) {
   for (const [axis, value] of Object.entries(info.variant)) {
     const mapped = link.values?.[axis]?.[value] ?? value;
     values[axis] =
-      mapped === "true" || mapped === "false"
-        ? { bool: mapped === "true" }
+      mapped === "true" || mapped === "false" || typeof mapped === "boolean"
+        ? { bool: mapped === "true" || mapped === true }
         : { literal: String(mapped) };
   }
   for (const [prop, def] of Object.entries(defs)) {
@@ -927,6 +978,13 @@ function buildPart(ctx, n, el, parentLayout) {
       );
       values[prop] = w.todo ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */` } : w;
     } else if (def.type === "slot") {
+      // A slot the part's own link leaves to the caller is passed on, not filled with the sample.
+      if (ctx.mode === "component" && ctx.given.has(camel(prop))) {
+        if (!(prop in placed))
+          fault(ctx, "link-incomplete", n, `"${info.name}"'s link has no {${prop}} for the slot`);
+        values[prop] = { expr: givenProp(ctx, camel(prop)) };
+        continue;
+      }
       const frame = mirrors.find(
         (m) =>
           m.prop_refs?.slot === prop ||
@@ -980,7 +1038,50 @@ function buildPart(ctx, n, el, parentLayout) {
         (t) => t && !(t === "shrink-0" && sizingOf(n).h !== "fixed"),
       )
     : [];
+  el.tokens.push(...overrideTokens(ctx, n));
   return el;
+}
+
+/**
+ * What an instance changes on its part: another fill, stroke colour or padding, or another colour
+ * for its words. The part takes them as classes (packages/ui's parts merge className).
+ */
+function overrideTokens(ctx, n) {
+  if (ctx.platform === "native") return [];
+  const changed = new Set(n.overrides ?? []);
+  const b = n.bound ?? {};
+  const out = [];
+  const role = (what, paint, id) => {
+    const c = tokens.webColour(ctx.doc, id, ctx.roles, paint);
+    if (c.fault)
+      fault(
+        ctx,
+        c.fault.startsWith("raw") ? "raw-value" : "missing-role",
+        n,
+        `${what}: ${c.fault}`,
+      );
+    return c.fault ? null : c.role;
+  };
+  if (changed.has("fills")) {
+    const f = (n.fills ?? []).filter((x) => x.visible !== false).at(-1);
+    const r = f?.type === "solid" ? role("fill", f, b.fill ?? b["fills/0/color"]) : null;
+    if (r) out.push(`bg-${r}`);
+  }
+  if (changed.has("strokes")) {
+    const s = (n.strokes ?? []).filter((x) => x.visible !== false)[0];
+    const r = s ? role("stroke", s, b.stroke ?? b["strokes/0/color"]) : null;
+    if (r) out.push(`border-${r}`);
+  }
+  if (changed.has("padding") && n.layout) out.push(...paddingTokens(ctx, n));
+  const words = new Set();
+  for (const m of descendants(ctx.doc, n)) {
+    if (m.type !== "text" || m.visible === false || !m.overrides?.includes("fills")) continue;
+    const f = (m.fills ?? []).filter((x) => x.visible !== false).at(-1);
+    const r = f?.type === "solid" ? role("text colour", f, m.bound?.fill) : null;
+    if (r) words.add(`text-${r}`);
+  }
+  if (words.size === 1) out.push(...words);
+  return out;
 }
 
 /** The slot frames inside an instance, through the instances it holds, with what fills them. */
@@ -1074,7 +1175,18 @@ export function buildSet(ctx, set) {
   ctx.ownProps = {};
   for (const c of set.type === "componentSet" ? children(ctx.doc, set) : [set])
     Object.assign(ctx.ownProps, c.props ?? {});
+  const ownLink = ctx.opts.connect?.get?.(set.name);
+  ctx.given = givenOf(ownLink);
   const trees = variants.map((v) => build(ctx, v.comp, { isRoot: true, key: "root" }));
+  for (const name of ctx.given) {
+    if (!ctx.givenUsed.has(name))
+      fault(
+        ctx,
+        "link-incomplete",
+        set,
+        `the link leaves ${name} to the caller, but the design has no layer or slot of that name`,
+      );
+  }
   for (const p of pseudo) {
     const [axis, value] = Object.entries(p.values).find(([, x]) => PSEUDO[x]);
     const restValues = { ...p.values, [axis]: "default" };
@@ -1083,7 +1195,14 @@ export function buildSet(ctx, set) {
     );
     if (i < 0) continue;
     const tree = build(
-      { ...ctx, faults: [], props: new Map(ctx.props), imports: new Map(), typeImports: new Map() },
+      {
+        ...ctx,
+        faults: [],
+        props: new Map(ctx.props),
+        imports: new Map(),
+        typeImports: new Map(),
+        shown: [],
+      },
       p.comp,
       { isRoot: true, key: "root" },
     );
@@ -1096,7 +1215,14 @@ export function buildSet(ctx, set) {
       prop: camel(a),
       values: [...new Set(variants.map((v) => v.values[a]).filter(Boolean))],
     }))
-    .filter((a) => a.values.length > 1);
+    .filter((a) => a.values.length > 1)
+    // A property whose values the link maps to true and false is a boolean prop.
+    .map((a) => ({
+      ...a,
+      bool:
+        a.values.every((v) => v === "true" || v === "false") &&
+        a.values.every((v) => typeof ownLink?.values?.[a.axis]?.[v] === "boolean"),
+    }));
   return { trees, variants, props, axes };
 }
 

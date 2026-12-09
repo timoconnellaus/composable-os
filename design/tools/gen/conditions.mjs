@@ -32,20 +32,20 @@ export function conditionsForSet(set, H, P) {
 /** The shortest condition on the props that holds for the variants h among p. */
 export function predicate(set, h, p) {
   const vals = (i) => set.variants[i].values;
-  for (const { axis, prop } of set.props) {
+  const is = (a, v) =>
+    a.bool ? (v === "true" ? a.prop : `!${a.prop}`) : `${a.prop} === ${JSON.stringify(v)}`;
+  for (const a of set.props) {
+    const { axis, prop } = a;
     const S = new Set(h.map((i) => vals(i)[axis]));
     const covers = p.filter((i) => S.has(vals(i)[axis]));
     if (covers.length === h.length && covers.every((i) => h.includes(i))) {
       const all = new Set(p.map((i) => vals(i)[axis]));
       const not = [...all].filter((v) => !S.has(v));
       if (not.length === 1 && S.size > 1) return `${prop} !== ${JSON.stringify(not[0])}`;
-      return [...S].map((v) => `${prop} === ${JSON.stringify(v)}`).join(" || ");
+      return [...S].map((v) => is(a, v)).join(" || ");
     }
   }
   return h
-    .map(
-      (i) =>
-        `(${set.props.map(({ axis, prop }) => `${prop} === ${JSON.stringify(vals(i)[axis])}`).join(" && ")})`,
-    )
+    .map((i) => `(${set.props.map((a) => is(a, vals(i)[a.axis])).join(" && ")})`)
     .join(" || ");
 }

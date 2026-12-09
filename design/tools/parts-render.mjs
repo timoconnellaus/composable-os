@@ -52,6 +52,11 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
   return {
     page,
     async render(spec) {
+      // A variant drawn at a breakpoint is drawn in a window of that width, so the part's own
+      // breakpoint classes (md:, max-md:) follow it; every other part keeps the wide window.
+      const wide = spec.viewport ?? 1440;
+      if (page.viewportSize()?.width !== wide)
+        await page.setViewportSize({ width: wide, height: 1000 });
       await page.mouse.move(0, 0);
       return page.evaluate((s) => window.__renderPart(s), spec);
     },
@@ -73,12 +78,14 @@ export function propsFor(part, link, links, variant, code) {
   const props = {};
   let pseudo = null;
   let width = Math.round(node?.width ?? 320);
+  let viewport;
   let why = null;
   let empty = false;
   for (const [axis, value] of Object.entries(variant.values)) {
     const { rule, prop, values } = axisPlan(part, link, links, axis);
     if (rule?.as === "width") {
       width = Number(rule[value] ?? width);
+      viewport = width;
       continue;
     }
     if (rule?.as === "text") {
@@ -131,7 +138,7 @@ export function propsFor(part, link, links, variant, code) {
     !("children" in code.props)
   )
     children = undefined;
-  return { props, children, pseudo, width, why };
+  return { props, children, pseudo, width, viewport, why };
 }
 
 /** A node as drawn: an instance's layer is its main's layer with the instance's overrides. */

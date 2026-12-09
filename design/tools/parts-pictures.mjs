@@ -85,6 +85,7 @@ for (const t of todo) {
       children: t.plan.children,
       values: t.variant.values,
       width: t.plan.width,
+      viewport: t.plan.viewport,
       native: t.part.platform === "native",
     })
     .catch((error) => ({ ok: false, error: String(error) }));
@@ -93,8 +94,17 @@ for (const t of todo) {
     continue;
   }
   const kebab = t.c.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  // The part's outer element, as check 2 finds it: a wrapper that draws no box (a provider) is not it.
   const target =
-    (await harness.page.$('[data-slot="' + kebab + '"]')) ?? (await harness.page.$("#frame > *"));
+    (await harness.page.$('[data-slot="' + kebab + '"]')) ??
+    (
+      await harness.page.evaluateHandle(() => {
+        let el = document.getElementById("frame")?.firstElementChild ?? null;
+        while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
+          el = el.firstElementChild;
+        return el;
+      })
+    ).asElement();
   if (!target) {
     problems.push(t.label + ": not drawn: nothing on the page");
     continue;
