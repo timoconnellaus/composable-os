@@ -13,9 +13,8 @@
       "importPath": "./native-base/back-header.tsx",
       "language": "react",
       "name": "BackHeader",
-      "notes": "action (one press across from the way back) is not drawn.",
       "source": "blocks/native-base/back-header.tsx",
-      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"} />"
+      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
     },
     {
       "component": "Native / Banner",
@@ -36,9 +35,9 @@
       "importPath": "./native-base/button.tsx",
       "language": "react",
       "name": "Button",
-      "notes": "variant=quiet is the quiet prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
+      "notes": "variant=quiet is the quiet prop and variant=destructive the destructive prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
       "source": "blocks/native-base/button.tsx",
-      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
+      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{variant ? \" destructive\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
       "values": {
         "size": {
           "large": "large"
@@ -94,7 +93,7 @@
       "language": "react",
       "name": "DatePickerField",
       "source": "blocks/native-base/date-picker.tsx",
-      "template": "<DatePickerField mode=\"date\" label=… caption={caption} value=… onSave={…} />"
+      "template": "<DatePickerField mode={mode} label=… caption={caption} value=… onSave={…} />"
     },
     {
       "component": "Native / DepotMarker",
@@ -614,10 +613,10 @@
       "component": "Native / Tab",
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
-      "name": "TabBar",
-      "notes": "One entry of TabBar's tabs. icon (lucide) is optional and is not drawn in the designs.",
+      "name": "TabBarTab",
+      "notes": "One tab of TabBar. icon (lucide) is optional and is not drawn in the designs.",
       "source": "blocks/native-base/tab-bar.tsx",
-      "template": "{ key: …, label: {label} }"
+      "template": "<TabBarTab label={label} current={current} onPress={…} />"
     },
     {
       "component": "Native / TabBar",
@@ -634,7 +633,8 @@
       "language": "react",
       "name": "Text",
       "source": "blocks/native-base/text.tsx",
-      "template": "<Text{tone}>{text}</Text>"
+      "template": "<Text size={size}{weight ? \" weight=…\" : \"\"}{fit ? \" fit=…\" : \"\"}{tone}>{text}</Text>",
+      "notes": "weight=regular and fit=fill are the part with neither prop."
     },
     {
       "component": "Native / VanMarker",

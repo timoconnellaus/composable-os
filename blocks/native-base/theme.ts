@@ -109,6 +109,8 @@ export const theme = {
     /** The brand's colour for words: the brand colour where it reads on the background, else the text's. */
     primaryText: readsOn(brand.primary, brand.background) ? brand.primary : brand.text,
     border: base.border,
+    /** A quiet button's edge (the design's native/buttonBorder): none until a brand gives it one. */
+    buttonBorder: "transparent",
     /** What went wrong, as a border, an icon or a fill: 3:1 on the background. */
     danger: base.danger,
     /** Words that say what went wrong: 4.5:1 on the background, `surface` and `dangerSurface`. */
@@ -163,7 +165,7 @@ export const theme = {
    * bundles it (app.config.ts, the expo-font plugin, family "Inter"); a company's own brand font
    * replaces it here and there.
    */
-  font: { family: "Inter", body: 16, small: 13, title: 24 },
+  font: { family: "Inter", body: 16, small: 13, heading: 18, title: 24 },
   /** The least a press may be, each way: Apple's 44pt and Android's 48dp, the larger taken. */
   target: 48,
 } as const;
