@@ -164,20 +164,29 @@ alone until it has moved (step 8).
 ## The pictures (check 3, `design/tools/parts-pictures.mjs`)
 
 The page draws each variant's code part as check 2 does, at 2x and at the variant's width, and
-photographs its outer element (`.scratch/parts-pictures/code/`, which git ignores). FigCraft's
-`inspect.compare {id, path, density: 2, tolerance: 24}` compares each photograph with its variant
-in the library, read only (a run with no `--out`, a hundred compares a run), and returns the share
-of the picture that changed and the layers that differ, each by position, colour or content. A
-variant fails when over 1% changed or the sizes differ; the line names the first three layers
-(`Button: 5.6% differs; label (content)`), and the photograph is copied to
-`.scratch/parts-pictures/failed/`. `component.playground` draws a variant with other property
+photographs its outer element (`.scratch/parts-pictures/code/`, which git ignores). FigCraft
+draws each variant's own box from the library (`file.export` at 2x with `includeBoundingBox`, so
+a shadow is cut off as the photograph cuts it), read only (a run with no `--out`, a hundred
+variants a run), and its `inspect.compare {id, path, density: 2, tolerance: 24}` says whether the
+sizes match and names the layers that differ, each by position, colour or content. The share of
+the picture that changed is measured by the check: the two pictures' difference, the pixels over
+24 of 255, worn down by one pixel (ImageMagick's `-morphology Erode Square:1`, as
+`design/tools/slot-parts.mjs` does). A variant fails when over 5% is left or the sizes differ; the
+line names the first three layers (`Button: 5.6% differs; label (content)`), and the photograph
+and the design's picture are copied to `.scratch/parts-pictures/failed/`. `--numbers` prints what
+every variant measured. `component.playground` draws a variant with other property
 values without changing the library, for a part whose variants do not cover what a step needs to
 see.
 
-The fonts are the one thing it cannot hold still: FigCraft draws Inter 4.001 from Google Fonts'
-static files, the page draws `@fontsource-variable/inter`, and nearly every label differs by a
-shade of its edges (most of today's 1 to 6% on buttons and fields). It becomes a gate in step 9,
-once both draw from one font file.
+Why it is worn down (found in step 5, 2026-12-09): the two sides draw the same Inter. The words'
+widths match to the pixel, FigCraft's picture is the same with and without the system's fonts, and
+static Inter files on the page change the result by a tenth of a percent. What differs is how the
+letters are drawn: FigCraft places a baseline where the line's metrics put it and Chrome rounds
+the font's ascent and descent first, so a line of words sits one device pixel higher or lower, and
+Chrome's ink is about a tenth heavier. Both are a pixel thick along the letters' edges, which the
+wearing down removes; a part that moved, changed colour or changed size is thicker and stays. A
+change of a few words in small letters is thin too: the styles check (check 2) is the one that
+reads the words. The check becomes a gate in step 9.
 
 ## Where a part lives
 
@@ -232,8 +241,9 @@ Connect's export format.
 The generator ships with tests and runs in `pnpm lint` (`design/tools/gen.mjs --check`). A design
 passes when `gen.mjs --faults` reports none for it: text layers named by word key or `{field}`,
 every instance linked, every link with a place for each slot's content, theme roles present in code.
-A generated part or screen is accepted at 5% changedPercent or less in `inspect.compare`; most of
-what remains at that level is the one-pixel offset between the two Inter builds, which step 9 removes.
+A generated part or screen is accepted at 5% or less of its picture changed, measured as the
+pictures check measures it (the difference worn down by one pixel, so that the one-pixel offset of
+a line of words and Chrome's heavier ink do not count: see "The pictures").
 
 ### Step 3: the charts (group a, 9 parts, web)
 
