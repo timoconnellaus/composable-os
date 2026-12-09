@@ -71,6 +71,15 @@ export const theme = {
     scrim: base.scrim,
     /** Behind a code to be scanned: a scanner reads dark on light, whatever the theme. */
     codeBackground: "#ffffff",
+    /**
+     * The app's chrome (its header and tab bar; the design's native/chrome roles, the web's top
+     * bar): the background's own colours until a brand gives the bar its own.
+     */
+    chrome: brand.background,
+    chromeText: brand.text,
+    chromeMuted: base.muted,
+    chromeBorder: base.border,
+    chromeCurrent: brand.text,
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24 },
   radius: 8,
