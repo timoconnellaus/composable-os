@@ -108,6 +108,14 @@ describe("the client's environment on Postgres", () => {
     expect(() => hostMode({ COS_REGISTRY: "postgres" })).toThrow(/HYPERDRIVE/);
     expect(hostMode({ HYPERDRIVE: env.HYPERDRIVE })).toBe("single");
     expect(() => hostMode({ ...host, COS_REGISTRY: "d1" })).toThrow(/COS_REGISTRY/);
+    // Asked at a Worker's load, where the runtime refuses Hyperdrive's connection string: the
+    // binding is looked for, its connection never read.
+    const atLoad = {
+      get connectionString(): string {
+        throw new Error("read at load");
+      },
+    };
+    expect(hostMode({ COS_REGISTRY: "postgres", HYPERDRIVE: atLoad })).toBe("many");
   });
 
   it("hands a served client its own schema's handle, and nothing of the host's database", async () => {
