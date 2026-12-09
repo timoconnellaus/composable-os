@@ -444,7 +444,8 @@
       "language": "react",
       "name": "DialogContent",
       "source": "packages/ui/src/components/dialog.tsx",
-      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>{footer}</DialogFooter>\n</DialogContent>",
+      "supersedes": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
     },
     {
       "component": "DialogClose",
@@ -557,7 +558,7 @@
       "language": "react",
       "name": "EmptyState",
       "source": "packages/ui/src/components/empty-state.tsx",
-      "template": "<EmptyState title={title}{icon ? \" icon=…\" : \"\"}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+      "template": "<EmptyState title={title}{icon ? \" icon=…\" : \"\"}{has description ? \" description=…\" : \"\"} action={action} />"
     },
     {
       "component": "ErrorState",
@@ -598,7 +599,8 @@
       "language": "react",
       "name": "FieldLabel",
       "source": "packages/ui/src/components/field.tsx",
-      "template": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
+      "template": "<FieldLabel>{label}</FieldLabel>",
+      "supersedes": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
     },
     {
       "component": "FieldLegend",
@@ -691,7 +693,8 @@
       "language": "react",
       "name": "Input",
       "source": "packages/ui/src/components/input.tsx",
-      "template": "<Input placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "template": "<Input placeholder={placeholder} defaultValue={value}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "supersedes": "<Input placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "InsertPoint",
@@ -1328,14 +1331,15 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/party-card",
       "name": "PartyCard",
-      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />",
+      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} partyRole={role} />",
       "source": "packages/ui/src/components/party-card.tsx",
       "values": {
         "frame": {
           "plain": "plain",
           "card": "card"
         }
-      }
+      },
+      "supersedes": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />"
     },
     {
       "component": "PersonBand",
@@ -1686,7 +1690,8 @@
       "language": "react",
       "name": "SelectTrigger",
       "source": "packages/ui/src/components/select.tsx",
-      "template": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
+      "template": "<Select defaultValue={value}{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder}>{value}</SelectValue>\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>",
+      "supersedes": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
     },
     {
       "component": "SelectionBar",
@@ -2128,7 +2133,8 @@
       "language": "react",
       "name": "Textarea",
       "source": "packages/ui/src/components/textarea.tsx",
-      "template": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "template": "<Textarea placeholder={placeholder} defaultValue={value}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "supersedes": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "Tick",

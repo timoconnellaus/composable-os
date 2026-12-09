@@ -164,6 +164,14 @@
       }
     },
     {
+      "component": "Native / Hero",
+      "language": "react",
+      "importPath": "./native-base/hero.tsx",
+      "name": "Hero",
+      "template": "<Hero image={image} kicker={kicker} title={title} line={line} onPress={…} />",
+      "source": "blocks/native-base/hero.tsx"
+    },
+    {
       "component": "Native / HomeIndicator",
       "importPath": "",
       "language": "raw",
@@ -531,7 +539,7 @@
       "language": "react",
       "importPath": "./native-base/set-row.tsx",
       "name": "SetRow",
-      "template": "<SetRow state={state} set={set} value={value} unit={unit} hasEffort={hasEffort} effort={effort} onTick={…} onTarget={…} />",
+      "template": "<SetRow state={state} set={set} value={value} unit={unit} hasEffort={hasEffort} effort={effort} tickLabel={tickLabel} targetLabel={targetLabel} onTick={…} onTarget={…} />",
       "source": "blocks/native-base/set-row.tsx",
       "values": {
         "state": {
