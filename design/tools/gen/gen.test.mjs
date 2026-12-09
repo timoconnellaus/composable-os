@@ -1933,7 +1933,9 @@ describe("a screen from its frame", () => {
   it("keeps a sheet a state's frame draws over its shell, open, one for each width", () => {
     // A sheet draws itself in a portal, where md:hidden on the screen does not reach.
     const r = generate({ ...roster, states: `${roster.states},adding=249604,adding@phone=251547` });
-    expect(r.faults).toEqual([]);
+    // The sheet's field labels are word keys copied from the work order's form (#250180 and the
+    // rest, a design fix asked for, 2026-12-10): words, not this rule's.
+    expect(r.faults.filter((f) => f.kind !== "word-mismatch")).toEqual([]);
     expect(r.code).toContain('import { AtWidth } from "../ui-at-width/at-width.tsx";');
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<ItemSheet\s+open\s/);
     expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s+open\s/);
@@ -1975,6 +1977,106 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain('count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;');
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
+  });
+
+  it("gives each row its own press, picked from the part's props", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "105365",
+      name: "TrainingView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-today/training-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // The week's sessions are a list: each row says what pressing it opens, as ItemRow takes it.
+    expect(r.code).toMatch(
+      /interface TrainingViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> \{/,
+    );
+    expect(r.code).toContain("onPress={itemRow.onPress}");
+  });
+
+  it("finds a hole's element past a slot filled with elements of its own", () => {
+    const jsx =
+      '<SessionItem open content={<><View><Step state="done" /></View>{rows.map((r) => (<SetRow set={r.set} onTick={…} />))}</>} onToggle={…} />';
+    expect(holes(jsx).map((h) => [h.element, h.attr])).toEqual([
+      ["SetRow", "onTick"],
+      ["SessionItem", "onToggle"],
+    ]);
+  });
+  const timetable = {
+    file: "design/apps/gym.figcraft",
+    id: "10150",
+    name: "TimetableView",
+    page: true,
+    literal: true,
+    states: "open=10589,freed=11437",
+    out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+  };
+  it("draws the sheet and the toast a frame draws over its shell, open over the page", () => {
+    const r = generate({ ...timetable, unwrap: true });
+    expect(r.faults).toEqual([]);
+    // The class sheet (a product part around the library's ItemSheet) is the ItemSheet; the toast
+    // is raised in the state that shows it.
+    expect(r.code).toContain("<ItemSheet");
+    expect(r.code).not.toContain("ClassSheet");
+    expect(r.code).toContain("place is cancelled");
+    expect(r.code).toContain("{freed && (");
+  });
+  it("draws the product file's own parts on the page as its layers with --unwrap", () => {
+    const wrapped = generate(timetable);
+    expect(wrapped.code).toContain("WeekTimetable");
+    const r = generate({ ...timetable, unwrap: true });
+    expect(r.code).not.toContain("WeekTimetable");
+    expect(r.code).not.toContain("BodyDesktopGap0");
+    // The timetable's chips are rows the screen maps from its data.
+    expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
+    expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
+
+  it("draws a field's own parts: its label, its select, its description", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "13228",
+      name: "NewOpenView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('"Second time to offer" /* TODO-words */');
+    expect(r.code).toContain("<SelectTrigger");
+    expect(r.code).toContain('"Priya starts in Newtown." /* TODO-words */');
+    expect(r.code).not.toContain("What members see on the class.");
+  });
+
+  it("writes words that look like a number as words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "16549",
+      name: "TypedView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
+    });
+    expect(r.code).not.toMatch(/=\{0\d+\}/);
+  });
+
+  it("draws a record's tab triggers inside a Tabs root and its list", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "29265",
+      phone: "29809",
+      name: "WorkOrderView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
+    expect(r.code).toMatch(
+      /<Tabs className="contents">\s*<TabsList variant="line" className="contents">/,
+    );
   });
 });
 

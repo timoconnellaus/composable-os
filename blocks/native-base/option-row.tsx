@@ -86,7 +86,8 @@ export function OptionRow({
       selected={selected ? "true" : "false"}
       rootPress={{
         accessibilityRole: "radio",
-        accessibilityState: { checked: selected, disabled: !onPress },
+        "aria-checked": selected,
+        "aria-disabled": !onPress,
         disabled: !onPress,
         onPress,
       }}

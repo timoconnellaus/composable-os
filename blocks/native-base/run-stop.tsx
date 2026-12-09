@@ -76,7 +76,7 @@ export function RunStop({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: !onPress }}
+      aria-disabled={!onPress}
       disabled={!onPress}
       onPress={onPress}
       style={runStopStyles.root}

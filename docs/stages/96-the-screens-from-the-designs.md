@@ -364,7 +364,19 @@ parallel).
 
 - **Step 6** — not built — needs: step 1 — Tradies: the crew and storeperson phone app
 
-- **Step 7** — not built — needs: step 1 — Gym: the staff timetable, a class and Today
+- **Step 7** — in progress — branch `stage/screens-7` — Gym: the staff timetable, a class and Today.
+  Built (e3a9ca43f, 33ca20cf7): Today's classes, a new Bookings block `bookings-today` (screen
+  `today`, in no menu; Today lists it first), generated from the Today frame's body (`--unwrap`,
+  the coach's frame its `coach` state) and wired to `x.bookings.day` (still to run, done). Frames:
+  17758 passes (0.0%); 18247 (coach) drawn but not in `frames.json` (its tomorrow rows' `{line}`
+  reads as a date: design fix 5); 18664 (owner) not generated (the generator gives its second
+  group's count its label). Not wired: the coach's and owner's Today (Today does not say whose it
+  is; a coach's tomorrow and "your" classes are not in `x.bookings.day`), check-in times and who
+  came on Today rows. Generator: `--unwrap` (product parts on a page are its layers), a product
+  part around an overlay opens that overlay, unused display helpers dropped; `frames.json` takes a
+  frame's `box`. Waiting on design fixes 1-4 (data under word keys): the staff timetable (10150
+  and its 8 states) and the class list (16940, 16631). TODO-words: 1 file (today-classes.tsx).
+  e2e: bookings.spec.ts (new Today journey) and today.spec.ts pass.
 
 - **Step 8** — not built — needs: step 1 — Gym: the member's bookings (phone app and website)
 

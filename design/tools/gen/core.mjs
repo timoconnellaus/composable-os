@@ -463,6 +463,13 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     // A part of a fixed height keeps it on the phone too (a key, a step of a track); its width is
     // its place's.
     if (native) {
+      // A phone screen one of whose layers fills its height (its body between the header and the
+      // action bar) fills its place, so the bar sits at the foot of the phone.
+      if (ctx.mode === "screen")
+        return n.layout?.mode === "vertical" &&
+          children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill")
+          ? ["flex:1"]
+          : [];
       if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
         return [];
       // A part one of whose layers fills its height (an app's frame: the screen between its bars)
@@ -515,7 +522,17 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     return [...out, ...minmax].filter(Boolean);
   }
   const w = c.sizing_h;
-  const h = c.sizing_v;
+  let h = c.sizing_v;
+  // On a screen, a layout part (one that holds slots: a record's layout) drawn at a fixed height is
+  // as tall as what it holds: the frame's height is its sample's, and the part's own height (a
+  // preview's) gives way.
+  if (ctx.mode === "screen" && vertical && h === "fixed" && n.type === "instance") {
+    const props = componentOf(ctx.doc, n)?.comp?.props ?? {};
+    if (Object.values(props).some((d) => d?.type === "slot")) {
+      h = "hug";
+      out.push("md:h-auto");
+    }
+  }
   if (grid) {
     if (c.grid_column_span > 1) out.push(`col-span-${c.grid_column_span}`);
     if (c.grid_row_span > 1) out.push(`row-span-${c.grid_row_span}`);
@@ -1413,8 +1430,23 @@ export function overlaysOfFrame(doc, frame) {
   return overlaysOver(doc, frame, kids) ?? [];
 }
 
+/** Whether an instance shows one of the product file's own parts (not the library's). */
+function isProductPart(doc, n) {
+  if (n.type !== "instance") return false;
+  const info = componentOf(doc, n);
+  if (!info) return false;
+  return !doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id);
+}
+
 /** An overlay part, open: built as a part, given open when it takes it, sized by itself. */
 export function openPart(ctx, n, key) {
+  // With --unwrap, a product part around one overlay part (the gym's Class sheet around its
+  // ItemSheet) opens that part, drawn with the product part's layers.
+  if (ctx.opts.unwrap && ctx.mode === "screen" && isProductPart(ctx.doc, n)) {
+    const kids = children(ctx.doc, n).filter((k) => k.visible !== false);
+    if (kids.length === 1 && overlayKind(ctx.doc, kids[0]) === "part")
+      return openPart(ctx, { ...kids[0], child_layout: undefined }, key);
+  }
   const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
   if (!part) return null;
   part.tokens = [];
@@ -1428,6 +1460,12 @@ export function openPart(ctx, n, key) {
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
     part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open");
+  // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+    part.link?.name ?? "",
+  )?.[1];
+  if (part.template && root && !part.template.startsWith(`<${root} `))
+    part.template = `<${root} open>${part.template}</${root}>`;
   return part;
 }
 
@@ -1492,7 +1530,7 @@ function textExpr(ctx, n, propRef, sample, layerName) {
   return wordsExpr(ctx, n, layerName, sample);
 }
 
-function wordsExpr(ctx, n, layerName, sample) {
+function wordsExpr(ctx, n, layerName, sample, partType = null) {
   const k = classifyText(layerName, sample);
   if (k.kind === "key") {
     const said = ctx.words.get(k.key);
@@ -1526,11 +1564,20 @@ function wordsExpr(ctx, n, layerName, sample) {
     const anyNode =
       ctx.wordsAnyNode && !d?.helper && (d?.shape ?? d?.type ?? "string") === "string";
     if (anyNode) addImport(ctx, "react", "ReactNode", true);
+    // A number a part takes as an attribute (a stepper's value) is of the attribute's type when
+    // the words name no kind of their own.
+    const asPart =
+      ctx.mode === "screen" &&
+      partType &&
+      !d?.shape &&
+      (!d?.type || d.type === "string") &&
+      !d?.helper &&
+      /^-?\d+(\.\d+)?$/.test(String(sample));
     const prop = addProp(ctx, k.field, {
       // A screen's data is one prop a layer, its sample kept for the fixture (lists.mjs).
       unique: ctx.mode === "screen",
-      sample: sampleOf(d, sample),
-      type: anyNode ? "ReactNode" : (d?.shape ?? d?.type ?? "string"),
+      sample: asPart ? Number(sample) : sampleOf(d, sample),
+      type: anyNode ? "ReactNode" : asPart ? partType : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
@@ -1566,6 +1613,14 @@ function wordsExpr(ctx, n, layerName, sample) {
           sig: "string",
           design: "the money's currency",
         });
+      // The frame's sample is drawn in the business's currency: the designs' businesses are
+      // Australian (en-AU), so a fixture's money is in AUD.
+      if (ctx.mode === "screen") {
+        const at = ctx.variantAt ?? 0;
+        ctx.samples ??= new Map();
+        if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
+        ctx.samples.get(at).set("currency", "AUD");
+      }
       return { expr: d.call(prop, sample) };
     }
     return { expr: prop };
@@ -1622,9 +1677,15 @@ function sampleOf(d, sample) {
   return s;
 }
 
-/** An instance: our code part through its link, never inlined. */
+/**
+ * An instance: our code part through its link, never inlined. With --unwrap, a screen draws a part
+ * of its product file's own (a body, a timetable placed on many screens) as its own layers, so the
+ * screen's rows in it are the screen's data; the library's parts stay parts.
+ */
 function buildPart(ctx, n, el, parentLayout) {
   const doc = ctx.doc;
+  if (ctx.opts.unwrap && ctx.mode === "screen" && isProductPart(doc, n))
+    return build(ctx, { ...n, type: "frame" }, { parentLayout, key: el.key });
   const info = componentOf(doc, n);
   if (!info) {
     fault(ctx, "unlinked-instance", n, "an instance of a component the file lacks");
@@ -1661,11 +1722,42 @@ function buildPart(ctx, n, el, parentLayout) {
   // So does a variant property (tone=…). Inside a quoted piece ({hasCaption ? " caption=…" : ""})
   // the hole stays, and becomes a prop of the part being written.
   for (const prop of [...Object.keys(defs), ...Object.keys(info.variant)]) {
+    // On a screen, a variant that picks one of the part's entries by its place (Segments'
+    // current=…, drawn 1, 2 or 3) is the screen's data, not the design's place number: the hole
+    // stays, a prop of the screen.
+    const places = Object.keys(link.values?.[prop] ?? {});
+    if (
+      ctx.mode === "screen" &&
+      places.length &&
+      places.every((k) => /^\d+$/.test(k)) &&
+      !(prop in defs)
+    )
+      continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')
       .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
       .join('"');
+  }
+  // A piece a variant property switches ({variant ? " quiet" : ""}) is on when the variant's value
+  // is the piece's own name (variant=quiet is the quiet prop); one that sets an attribute of the
+  // property's name ({size ? " size=…" : ""}) is on when the link's values map the value, and takes
+  // it (size=large is size="large"; a value the link does not map leaves it out).
+  for (const p of parseTemplate(template)) {
+    if (p.yes === undefined || !(p.prop in info.variant)) continue;
+    const value = String(info.variant[p.prop]);
+    // A true/false property is the piece's own switch, as it always was.
+    const mappedValue = String(link.values?.[p.prop]?.[value] ?? value);
+    if (/^(true|false)$/.test(value) || /^(true|false)$/.test(mappedValue)) continue;
+    const named = p.yes.match(/^\s*([A-Za-z][\w-]*)(=…)?\s*$/);
+    if (!named) continue;
+    const piece = `{${p.prop} ? ${JSON.stringify(p.yes)} : ${JSON.stringify(p.no)}}`;
+    let on = "";
+    if (named[2] && named[1] === p.prop) {
+      const mapped = link.values?.[p.prop]?.[value];
+      if (mapped !== undefined) on = ` ${p.prop}=${JSON.stringify(String(mapped))}`;
+    } else if (!named[2] && named[1] === value) on = ` ${named[1]}`;
+    template = template.replace(piece, on);
   }
   // An icon the instance swaps is the icon the code draws: the template's own ({icon ? "<PlusIcon />"
   // : ""}) names the part's default.
@@ -1698,7 +1790,9 @@ function buildPart(ctx, n, el, parentLayout) {
     values[axis] =
       mapped === "true" || mapped === "false" || typeof mapped === "boolean"
         ? { bool: mapped === "true" || mapped === true }
-        : typeof mapped === "number" || /^-?\d+(\.\d+)?$/.test(String(mapped))
+        : typeof mapped === "number" ||
+            // A value the link maps to words (Display's size="64") stays words.
+            (/^-?\d+(\.\d+)?$/.test(String(mapped)) && link.values?.[axis]?.[value] === undefined)
           ? { expr: String(mapped) }
           : { literal: String(mapped) };
   }
@@ -1757,8 +1851,16 @@ function buildPart(ctx, n, el, parentLayout) {
         bound ?? n,
         KEY.test(name ?? "") || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
         drawn,
+        placed[prop] === "attr" && link.name && !link.entry
+          ? `ComponentProps<typeof ${link.name}>[${JSON.stringify(prop)}]`
+          : null,
       );
-      values[prop] = textProp(w);
+      values[prop] = w.todo
+        ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
+        : // A part's text property takes words: a number drawn as the design's sample is its words.
+          /^-?\d+(\.\d+)?$/.test(w.expr ?? "")
+          ? { literal: w.expr }
+          : w;
     } else if (def.type === "slot") {
       // A slot the part's own link leaves to the caller is passed on, not filled with the sample.
       if (ctx.mode === "component" && ctx.given.has(camel(prop))) {
@@ -1788,7 +1890,6 @@ function buildPart(ctx, n, el, parentLayout) {
             inSlot: true,
           });
         },
-
         `${info.name}:${prop}`,
       );
       if (!kids.length) continue;
@@ -1841,7 +1942,12 @@ function buildPart(ctx, n, el, parentLayout) {
             (h) => h.ref === d.prop_refs?.characters && h.ids.some((id) => ids.includes(id)),
           );
         });
-      const shown = m ? shownText(doc, m, n) : null;
+      // The words drawn are the layer's: an instance's prop can lag what its layer says.
+      const shown = m
+        ? typeof m.characters === "string"
+          ? m.characters
+          : shownText(doc, m, n)
+        : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
       if (values[prop].todo)
@@ -1902,8 +2008,49 @@ function buildPart(ctx, n, el, parentLayout) {
           inSlot: true,
         });
       },
+      `${hostInfo.name}:${p.prop}`,
     );
     if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
+  }
+  // A hole the link leaves to the code ({…}) that names a part the instance holds (RecordLayout's
+  // recordHeader={…} and its RecordHeader): that instance, as the design fills it, is the value.
+  for (const [, attr] of String(el.template ?? "").matchAll(/\s(\w+)=\{…\}/g)) {
+    if (attr in values) continue;
+    const held = children(doc, n).find(
+      (k) => k.type === "instance" && k.visible !== false && camel(k.name ?? "") === attr,
+    );
+    if (!held) continue;
+    const built = build(ctx, held, {
+      parentLayout: n.layout,
+      key: `${el.key}/${attr}`,
+      inSlot: true,
+    });
+    if (!built) continue;
+    values[attr] = { elements: [built], slotFrame: held };
+    el.template = el.template.replace(`${attr}={…}`, `${attr}={${attr}}`);
+  }
+  // A part whose children are parts (a Field: its label, its input or select, its description)
+  // leaves its children to the code ({…} between its tags): they are the instance's own parts, as
+  // the design draws them, each through its own link.
+  if (/>\{…\}</.test(el.template ?? "") && !("children" in values)) {
+    const kids = children(doc, n).filter(
+      (k) => k.visible !== false && shownIn(doc, k, n, given, defs),
+    );
+    if (kids.length && kids.every((k) => k.type === "instance")) {
+      const built = kids
+        .map((k, i) =>
+          build(ctx, k, {
+            parentLayout: n.layout,
+            key: `${el.key}/children/${k.name ?? "part"}#${i + 1}`,
+            inSlot: true,
+          }),
+        )
+        .filter(Boolean);
+      if (built.length) {
+        values.children = { elements: built, slotFrame: n };
+        el.template = el.template.replace(/>\{…\}</, ">{children}<");
+      }
+    }
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];
@@ -1982,6 +2129,18 @@ function buildPart(ctx, n, el, parentLayout) {
   // A part a press lands on (--press) takes the rest of its props from the hand-written export.
   if (ctx.mode === "component" && ctx.press.has(n.name ?? "")) {
     el.press = addProp(ctx, `${n.name}Press`, {
+      type: `Partial<ComponentProps<typeof ${link.name}>>`,
+      optional: true,
+      design: "the press, its handler and its accessibility, from the hand-written export",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+  }
+  // On a screen each pressed instance takes its own (a sheet's two buttons, a set's three cells),
+  // the same instance in every state of the screen.
+  // In a list's row it is the row's own (lists.mjs).
+  if (ctx.mode === "screen" && ctx.press.has(n.name ?? "")) {
+    el.press = addProp(ctx, `${n.name} press`, {
+      unique: true,
       type: `Partial<ComponentProps<typeof ${link.name}>>`,
       optional: true,
       design: "the press, its handler and its accessibility, from the hand-written export",

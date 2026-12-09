@@ -141,14 +141,15 @@ export function SetRow({
       targetPress={{
         accessibilityRole: "button",
         accessibilityLabel: targetLabel,
-        accessibilityState: { disabled: !onTarget },
+        "aria-disabled": !onTarget,
         disabled: !onTarget,
         onPress: onTarget,
       }}
       tickPress={{
         accessibilityRole: "checkbox",
         accessibilityLabel: tickLabel,
-        accessibilityState: { checked: look.state === "done", disabled: !onTick },
+        "aria-checked": look.state === "done",
+        "aria-disabled": !onTick,
         disabled: !onTick,
         onPress: onTick,
       }}
