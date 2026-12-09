@@ -144,8 +144,12 @@ async function openHarness() {
   page.setDefaultTimeout(30000);
   // FRAMES_DEBUG=1 prints what the page says (a module that did not load names its error there).
   if (process.env.FRAMES_DEBUG) page.on("console", (m) => console.error(`[page] ${m.text()}`));
-  const open = async () => {
-    await page.goto(`${base}/frames.html`);
+  // The phone's theme is fixed when its modules load: a phone frame in another brand or in the dark
+  // is drawn on a page whose address names it (frames/brand.ts).
+  let address = "";
+  const open = async (query = address) => {
+    address = query;
+    await page.goto(`${base}/frames.html${query}`);
     await page.waitForFunction(() => document.body.dataset.ready === "1", null, {
       timeout: 120000,
     });
@@ -159,6 +163,11 @@ async function openHarness() {
       const wide = Math.max(spec.width, 320);
       await page.setViewportSize({ width: wide, height: Math.max(spec.height, 400) });
       await page.mouse.move(wide - 1, 1);
+      const query =
+        spec.native && (spec.brand !== "Composable OS" || spec.theme === "dark")
+          ? `?${new URLSearchParams({ brand: spec.brand, theme: spec.theme })}`
+          : "";
+      if (query !== address) await open(query);
       return page.evaluate((s) => window.__renderFrame(s), spec);
     },
     async close() {

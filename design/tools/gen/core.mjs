@@ -1607,7 +1607,9 @@ function buildPart(ctx, n, el, parentLayout) {
     else if (def.type === "variant") values[prop] = { literal: String(v) };
     else if (def.type === "text") {
       if (!(prop in placed)) continue;
-      const bound = mirrors.find((m) => m.prop_refs?.characters === prop);
+      // Two layers may draw the prop (a status quiet and strong): the one the instance shows.
+      const drawing = mirrors.filter((m) => m.prop_refs?.characters === prop);
+      const bound = drawing.find((m) => shownIn(doc, m, n, given, defs)) ?? drawing[0];
       // Words with no layer in the instance (an empty state, an icon button's label, a
       // placeholder under a value) are the part's own unless the design changed them; changed,
       // they are keyed by the instance's layer name.
@@ -1844,6 +1846,16 @@ function buildPart(ctx, n, el, parentLayout) {
     el.values = values;
     el.tokens = [];
     return el;
+  }
+  // An icon the instance draws whatever its property says (an icon-only button's, which no
+  // property shows or hides) is drawn: the template's icon for that property is on.
+  for (const p of pieces) {
+    if (p.yes === undefined || !/^<[A-Z]\w*Icon \/>$/.test(p.yes)) continue;
+    const layer = children(doc, n).find(
+      (m) => m.type === "instance" && (m.prop_refs?.visible === p.prop || m.name === p.prop),
+    );
+    if (layer && layer.visible !== false && !layer.prop_refs?.visible)
+      values[p.prop] = { bool: true };
   }
   el.values = values;
   ctx.wordsAnyNode = false;

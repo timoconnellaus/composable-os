@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 34,
     fontWeight: "800",
-    textTransform: "uppercase",
+    textTransform: theme.font.headingCase,
     color: theme.color.onPrimary,
   },
   title2: { color: theme.color.onImage },

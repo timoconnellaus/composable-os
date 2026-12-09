@@ -33,6 +33,7 @@ export const fixture = {
           {
             id: "3",
             lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
             title: "5:30 pm · Handstands",
             divider: true,
             hasStatus: false,
@@ -93,6 +94,7 @@ export const fixture = {
           {
             id: "9",
             lengthAndCoach: "60 min · Tess Walker",
+            status: "Full · you are 2nd on the waitlist",
             title: "5:30 pm · Bodyweight",
             divider: true,
             hasStatus: false,

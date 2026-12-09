@@ -2,9 +2,13 @@
 // takes its colour from here (the block lint refuses a colour of a block's own). The brand colours
 // come from `../brand.ts`, which cos writes from product.ts (`mobile.app.colours`); the rest is
 // the base layer's, in a light set and a dark set, and may be edited. A dark brand background takes
-// the dark set, so quiet words, surfaces and the danger colours stay readable on it. Icons are
+// the dark set, so quiet words, surfaces and the danger colours stay readable on it. A brand.ts that
+// names a theme (`product`: a brand of the library's and light or dark) takes every colour from
+// that theme instead (`brands.ts`, the library's), the one the web draws in: default, product and
+// customer themes apply to the web and the phone alike (design/README.md, Themes). Icons are
 // lucide's (`icon.tsx`), the set the web blocks use.
 import { brand } from "../brand.ts";
+import { type BrandName, brands } from "./brands.ts";
 
 /** A `#rrggbb` colour's WCAG relative luminance, 0 (black) to 1 (white). */
 function luminance(hex: string): number {
@@ -91,26 +95,34 @@ export const mapPalettes = {
   },
 } as const;
 
-const dark = isDark(brand.background);
-const base = palettes[dark ? "dark" : "light"];
+/** The theme brand.ts names, when it names one. */
+const named: { name: BrandName; mode: "light" | "dark" } | undefined =
+  "product" in brand ? (brand.product as { name: BrandName; mode: "light" | "dark" }) : undefined;
+const product = named ? brands[named.name][named.mode] : undefined;
+/** The four brand colours: the named theme's, else brand.ts's own. */
+const own = product ?? brand;
+
+const dark = named ? named.mode === "dark" : isDark(own.background);
+const base = product ?? palettes[dark ? "dark" : "light"];
 const map = mapPalettes[dark ? "dark" : "light"];
 
 export const theme = {
   color: {
-    background: brand.background,
+    background: own.background,
     surface: base.surface,
     /** The ground of what floats over the screen: a notice. */
     popover: base.popover,
-    text: brand.text,
+    text: own.text,
     /** Quiet words, readable (4.5:1) on the background and on `surface`. */
     muted: base.muted,
-    primary: brand.primary,
-    onPrimary: brand.onPrimary,
+    primary: own.primary,
+    onPrimary: own.onPrimary,
     /** The brand's colour for words: the brand colour where it reads on the background, else the text's. */
-    primaryText: readsOn(brand.primary, brand.background) ? brand.primary : brand.text,
+    primaryText:
+      product?.primaryText ?? (readsOn(own.primary, own.background) ? own.primary : own.text),
     border: base.border,
     /** A quiet button's edge (the design's native/buttonBorder): none until a brand gives it one. */
-    buttonBorder: "transparent",
+    buttonBorder: product?.buttonBorder ?? "transparent",
     /** What went wrong, as a border, an icon or a fill: 3:1 on the background. */
     danger: base.danger,
     /** Words that say what went wrong: 4.5:1 on the background, `surface` and `dangerSurface`. */
@@ -134,11 +146,11 @@ export const theme = {
      * The app's chrome (its header and tab bar; the design's native/chrome roles, the web's top
      * bar): the background's own colours until a brand gives the bar its own.
      */
-    chrome: brand.background,
-    chromeText: brand.text,
-    chromeMuted: base.muted,
-    chromeBorder: base.border,
-    chromeCurrent: brand.text,
+    chrome: product?.chrome ?? own.background,
+    chromeText: product?.chromeText ?? own.text,
+    chromeMuted: product?.chromeMuted ?? base.muted,
+    chromeBorder: product?.chromeBorder ?? base.border,
+    chromeCurrent: product?.chromeCurrent ?? own.text,
   },
   /** The map's colours: the pins and markers, the route and its casing, the card over the map. */
   map: {
@@ -147,10 +159,10 @@ export const theme = {
     pinInk: map.pinInk,
     pinDone: map.pinDone,
     pinDoneInk: map.pinDoneInk,
-    route: brand.primary,
-    routeCasing: brand.onPrimary,
+    route: own.primary,
+    routeCasing: own.onPrimary,
     routeDriven: map.routeDriven,
-    vanHalo: alpha(brand.primary, map.halo),
+    vanHalo: alpha(own.primary, map.halo),
     card: map.card,
   },
   /** What lifts a layer off the one under it: a chosen segment, a notice, a pulled-up sheet, a card on the map. */
@@ -167,7 +179,21 @@ export const theme = {
    * bundles it (app.config.ts, the expo-font plugin, family "Inter"); a company's own brand font
    * replaces it here and there.
    */
-  font: { family: "Inter", body: 16, small: 13, heading: 18, title: 24 },
+  font: {
+    family: "Inter",
+    body: 16,
+    small: 13,
+    heading: 18,
+    title: 24,
+    /**
+     * A heading's face, weight and case, and a section head's size, as the brand draws them (the
+     * library's heading roles): Inter, semibold, as written and 16 unless a theme says.
+     */
+    headingFamily: product?.headingFamily ?? "Inter",
+    headingWeight: (product?.headingWeight ?? "600") as "400" | "600" | "800",
+    headingCase: (product?.headingCase ?? "none") as "none" | "uppercase",
+    sectionHead: product?.sectionHead ?? 16,
+  },
   /** The least a press may be, each way: Apple's 44pt and Android's 48dp, the larger taken. */
   target: 48,
 } as const;
