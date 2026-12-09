@@ -40,11 +40,42 @@ function otherPart(ctx, name, link) {
   return null;
 }
 
+/** An entry of a list (a tab) as the object its link's template writes. */
+export function entryJs(_ctx, el) {
+  return (el.template ?? el.link.template).replace(/\{([A-Za-z_]\w*)\}/g, (_, prop) => {
+    const v = el.values?.[prop];
+    if (!v) return "undefined";
+    if (v.expr !== undefined) return v.expr;
+    return `${JSON.stringify(v.literal ?? "")}${v.todo ? " /* TODO-words */" : ""}`;
+  });
+}
+
+/** A list part (a file's own part holding entries) where it is used: its variant's list. */
+function listJs(ctx, el) {
+  addImport(ctx, importFrom(ctx, el.link), el.list.name);
+  if (el.list.pick == null) return el.list.name;
+  return /^[A-Za-z_]\w*$/.test(el.list.pick)
+    ? `${el.list.name}.${el.list.pick}`
+    : `${el.list.name}[${JSON.stringify(el.list.pick)}]`;
+}
+
+const isData = (e) => Boolean(e?.link?.entry || e?.list);
+
 /** One part's JSX for one variant. */
 function partJsx(ctx, set, el) {
   const values = {};
   for (const [k, v] of Object.entries(el.values ?? {})) {
-    if (v.elements) {
+    // A prop that takes a list of entries (a tab bar's tabs): an array of their objects, or the
+    // list part that holds them.
+    if (v.elements?.length && v.elements.every(isData)) {
+      const items = v.elements.map((e) => (e.list ? listJs(ctx, e) : entryJs(ctx, e)));
+      values[k] = {
+        expr:
+          v.elements.length === 1 && v.elements[0].list
+            ? items[0]
+            : `[${v.elements.map((e, i) => (e.list ? `...${items[i]}` : items[i])).join(", ")}]`,
+      };
+    } else if (v.elements) {
       const inner = v.elements.map((e) => printSingle(ctx, set, e)).join("\n");
       values[k] = {
         expr: v.elements.length === 1 && !inner.startsWith("{") ? inner : `<>${inner}</>`,
@@ -53,6 +84,8 @@ function partJsx(ctx, set, el) {
   }
   // A call, not an element (a toast): the screen says it where the design draws it, as a note
   // for the action that raises it. Nothing is drawn and nothing imported.
+  // Something the phone draws itself (its status bar) is no code at all: a note where it sits.
+  if (el.link.raw && el.link.drawnBy) return `{/* ${el.link.template} */}`;
   if (el.link.raw) {
     const call = fill(el.template ?? el.link.template, values)
       .replace(/"\{([^{}]+)\}"/g, "$1")

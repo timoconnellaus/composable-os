@@ -35,12 +35,9 @@
     "ui-paper",
     "ui-photo",
     "ui-queue",
-    "ui-schedule",
     "ui-select",
     "ui-toggle",
     "ui-utils"
   ],
-  "packages": {
-    "@composable-os/client": "*"
-  }
+  "packages": {}
 }

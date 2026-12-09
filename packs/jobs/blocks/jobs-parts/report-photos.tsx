@@ -3,26 +3,15 @@ import { Photo } from "../ui-photo/photo.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 export interface ReportPhotosProps {
+  caption?: string;
   className?: string;
 }
 
-export function ReportPhotos({ className }: ReportPhotosProps) {
+export function ReportPhotos({ caption, className }: ReportPhotosProps) {
   return (
     <div className={cn("flex gap-3 items-start", className)}>
-      <Photo
-        className="min-w-0 flex-1"
-        size="lg"
-        pick="none"
-        caption={"Before: tap dripping at the spindle" /* TODO-words */}
-        hasCaption
-      />
-      <Photo
-        className="min-w-0 flex-1"
-        size="lg"
-        pick="none"
-        caption={"After: new washer and O-ring, no drip" /* TODO-words */}
-        hasCaption
-      />
+      <Photo className="min-w-0 flex-1" size="lg" pick="none" caption={caption} hasCaption />
+      <Photo className="min-w-0 flex-1" size="lg" pick="none" caption={caption} hasCaption />
     </div>
   );
 }

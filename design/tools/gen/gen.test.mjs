@@ -1229,3 +1229,103 @@ describe("a base layer's file, from a pack's block", () => {
     expect(besideBlock("packs/jobs/blocks/x/y.tsx", "packages/ui/src/components/a.tsx")).toBeNull();
   });
 });
+
+describe("a prop that takes a list of entries (a tab bar's tabs)", () => {
+  const tab = {
+    component: "Tab",
+    importPath: "@composable-os/ui/components/tab-bar",
+    name: "TabBar",
+    entry: true,
+    template: "{ key: {key}, label: {label} }",
+  };
+  const bar = {
+    component: "TabBar",
+    importPath: "@composable-os/ui/components/tab-bar",
+    name: "TabBar",
+    template: "<TabBar tabs={tabs} current={…} />",
+  };
+  const parts = [
+    {
+      id: 40,
+      parent: 1,
+      type: "component",
+      name: "Tab",
+      layout: row(),
+      props: { label: { type: "text", default: "Tab" } },
+    },
+    {
+      id: 50,
+      parent: 1,
+      type: "component",
+      name: "TabBar",
+      layout: row(),
+      props: { tabs: { type: "slot" } },
+    },
+    frame(51, 50, { name: "tabs", prop_refs: { slot: "tabs" }, layout: row() }),
+  ];
+  const entry = (id, parent, name, label) => ({
+    id,
+    parent,
+    kind: { type: "instance", component: 40, props: { label } },
+    source: 40,
+    name,
+  });
+  it("is an array of the entries' objects, each mapped through the entry's link", () => {
+    const r = gen(
+      [
+        ...parts,
+        frame(2, 1, { type: "component", name: "Shell", layout: row() }),
+        {
+          id: 3,
+          parent: 2,
+          kind: { type: "instance", component: 50, props: {} },
+          source: 50,
+          name: "TabBar",
+        },
+        { id: 4, parent: 3, mirror: true, source: 51, overrides: ["slot"] },
+        entry(5, 4, "app.tab.myDay", "My day"),
+        entry(6, 4, "app.tab.vanStock", "Van stock"),
+      ],
+      2,
+      {},
+      { connect: [tab, bar] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      'tabs={[{ key: "myDay", label: t("app.tab.myDay") }, { key: "vanStock", label: t("app.tab.vanStock") }]}',
+    );
+  });
+  it("an entry's words want a key: its instance is named by it", () => {
+    const r = gen(
+      [
+        ...parts,
+        frame(2, 1, { type: "component", name: "App tabs", layout: row() }),
+        entry(3, 2, "Tab", "My day"),
+      ],
+      2,
+      {},
+      { connect: [tab, bar] },
+    );
+    expect(r.faults).toMatchObject([{ kind: "text-not-key" }]);
+  });
+  it("a part that holds only entries is a constant: one list for each value of its property", () => {
+    const r = gen(
+      [
+        ...parts,
+        { id: 2, parent: 1, type: "componentSet", name: "App tabs" },
+        frame(10, 2, { type: "component", name: "for=crew", layout: row() }),
+        entry(11, 10, "app.tab.myDay", "My day"),
+        frame(20, 2, { type: "component", name: "for=store", layout: row() }),
+        entry(21, 20, "app.tab.stock", "Stock"),
+      ],
+      2,
+      { literal: true, words: undefined },
+      { connect: [tab, bar] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("export const appTabs = {");
+    expect(r.code).toContain('"crew": [{ key: "myDay", label: "My day" /* TODO-words */ }],');
+    expect(r.code).toContain('"store": [{ key: "stock", label: "Stock" /* TODO-words */ }],');
+    expect(r.code).toContain("} as const;");
+  });
+});

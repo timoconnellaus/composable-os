@@ -2,14 +2,19 @@
 import { StyleSheet, View } from "react-native";
 import { Text } from "../native-base/text.tsx";
 
-export function VisitHeading() {
+export interface VisitHeadingProps {
+  address: string;
+  summary: string;
+}
+
+export function VisitHeading({ address, summary }: VisitHeadingProps) {
   return (
     <View style={styles.root}>
       <Text size="heading" tone="default" weight="semibold">
-        {"88 Marion Street, Leichhardt" /* TODO-words */}
+        {address}
       </Text>
       <Text size="body" tone="muted" weight="regular">
-        {"Blocked kitchen sink · Chloe Davies, tenant" /* TODO-words */}
+        {summary}
       </Text>
       <Text size="body" tone="default" weight="regular">
         {"Window 8 to 10 am" /* TODO-words */}

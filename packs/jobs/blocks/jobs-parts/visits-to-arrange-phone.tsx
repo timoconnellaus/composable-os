@@ -3,11 +3,20 @@ import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 export interface VisitsToArrangePhoneProps {
+  fact3?: string;
+  line?: string;
+  title: string;
   count: number;
   className?: string;
 }
 
-export function VisitsToArrangePhone({ count, className }: VisitsToArrangePhoneProps) {
+export function VisitsToArrangePhone({
+  fact3,
+  line,
+  title,
+  count,
+  className,
+}: VisitsToArrangePhoneProps) {
   return (
     <div className={cn("flex flex-col gap-5 px-4 pt-4 pb-6 items-start", className)}>
       <QueueGroup
@@ -21,7 +30,7 @@ export function VisitsToArrangePhone({ count, className }: VisitsToArrangePhoneP
               className="self-stretch"
               state="default"
               divider={false}
-              fact3={"Order received 8:12 am" /* TODO-words */}
+              fact3={fact3}
               hasAction={false}
               hasAttention={false}
               hasFact1={false}
@@ -29,17 +38,15 @@ export function VisitsToArrangePhone({ count, className }: VisitsToArrangePhoneP
               hasFact3
               hasLine
               hasName={false}
-              line={
-                "17 Albermarle Street, Newtown · Hot water system leaking at the base" /* TODO-words */
-              }
+              line={line}
               strongFact2={false}
-              title={"Jack Morrison" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact3={"Order received 7:48 am" /* TODO-words */}
+              fact3={fact3}
               hasAction={false}
               hasAttention={false}
               hasFact1={false}
@@ -47,17 +54,15 @@ export function VisitsToArrangePhone({ count, className }: VisitsToArrangePhoneP
               hasFact3
               hasLine
               hasName={false}
-              line={
-                "3/41 Wardell Road, Dulwich Hill · Toilet cistern runs constantly" /* TODO-words */
-              }
+              line={line}
               strongFact2={false}
-              title={"Amy Tran" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact3={"Order received Mon 4:40 pm" /* TODO-words */}
+              fact3={fact3}
               hasAction={false}
               hasAttention={false}
               hasFact1={false}
@@ -65,15 +70,15 @@ export function VisitsToArrangePhone({ count, className }: VisitsToArrangePhoneP
               hasFact3
               hasLine
               hasName={false}
-              line={"88 Marion Street, Leichhardt · Kitchen mixer tap dripping" /* TODO-words */}
+              line={line}
               strongFact2={false}
-              title={"Chloe Davies" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact3={"Rang us Mon 4:55 pm" /* TODO-words */}
+              fact3={fact3}
               hasAction={false}
               hasAttention={false}
               hasFact1={false}
@@ -81,9 +86,9 @@ export function VisitsToArrangePhone({ count, className }: VisitsToArrangePhoneP
               hasFact3
               hasLine
               hasName={false}
-              line={"22 Frederick Street, Ashfield · Replace the kitchen tap" /* TODO-words */}
+              line={line}
               strongFact2={false}
-              title={"Karen Whitfield" /* TODO-words */}
+              title={title}
             />
           </>
         }
