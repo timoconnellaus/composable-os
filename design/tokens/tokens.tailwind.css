@@ -21,7 +21,7 @@
   --radius-2: 2px;
   --radius-3: 3px;
   --radius-4: 4px;
-  --corner-5: 5px;
+  --radius-5: 5px;
   --radius-6: 6px;
   --radius-8: 8px;
   --radius-10: 10px;
@@ -258,6 +258,11 @@
   --space-40: 160px;
   --space-50: 200px;
   --text-9: 9px;
+  --text-40: 40px;
+  --text-64: 64px;
+  --color-indigo-400: #818cf8;
+  --color-grey-550: #686868;
+  --color-red-550: #c9000a;
 }
 /* Brand · Composable OS */
 @theme static {
@@ -276,7 +281,7 @@
   --color-light-secondary-foreground: var(--color-grey-900);
   --color-light-muted: var(--color-grey-100);
   --color-dark-muted: var(--color-grey-810);
-  --color-light-muted-foreground: var(--color-grey-500);
+  --color-light-muted-foreground: var(--color-grey-550);
   --color-dark-muted-foreground: var(--color-grey-410);
   --color-light-accent: var(--color-grey-100);
   --color-dark-accent: var(--color-grey-810);
@@ -318,7 +323,7 @@
   --color-attention-2: var(--color-amber-530);
   --color-light-topbar: var(--color-white-2);
   --color-dark-topbar: var(--color-grey-960);
-  --color-light-topbar-muted-foreground: var(--color-grey-500);
+  --color-light-topbar-muted-foreground: var(--color-grey-550);
   --color-dark-topbar-muted-foreground: var(--color-grey-410);
   --color-dark-topbar-primary: var(--color-grey-200);
   --color-light-topbar-field: var(--color-white-2);
@@ -341,6 +346,15 @@
   --color-dark-native-buttonborder: var(--color-black-a0);
   --color-light-native-primarytext: var(--color-zinc-900);
   --color-dark-native-primarytext: var(--color-grey-50);
+  --radius-brand-radius-sm: var(--radius-6);
+  --radius-brand-radius-md: var(--radius-8);
+  --radius-brand-radius-lg: var(--radius-10);
+  --radius-brand-radius-xl: var(--radius-14);
+  --radius-brand-radius-card: var(--radius-12);
+  --text-section-head-size: var(--text-16);
+  --brand-image: "picture";
+  --color-light-chart-1: var(--color-orange-500);
+  --color-dark-chart-1: var(--color-blue-500);
 }
 /* Brand · Tradies */
 [data-brand="Tradies"] {
@@ -424,6 +438,15 @@
   --color-dark-native-buttonborder: var(--color-black-a0);
   --color-light-native-primarytext: var(--color-stone-950);
   --color-dark-native-primarytext: var(--color-grey-50);
+  --radius-brand-radius-sm: var(--radius-6);
+  --radius-brand-radius-md: var(--radius-8);
+  --radius-brand-radius-lg: var(--radius-10);
+  --radius-brand-radius-xl: var(--radius-14);
+  --radius-brand-radius-card: var(--radius-12);
+  --text-section-head-size: var(--text-16);
+  --brand-image: "none";
+  --color-light-chart-1: var(--color-orange-500);
+  --color-dark-chart-1: var(--color-blue-500);
 }
 /* Brand · Gym */
 [data-brand="Gym"] {
@@ -507,6 +530,15 @@
   --color-dark-native-buttonborder: var(--color-navy-420);
   --color-light-native-primarytext: var(--color-navy-910);
   --color-dark-native-primarytext: var(--color-lime-500);
+  --radius-brand-radius-sm: var(--radius-6);
+  --radius-brand-radius-md: var(--radius-8);
+  --radius-brand-radius-lg: var(--radius-10);
+  --radius-brand-radius-xl: var(--radius-14);
+  --radius-brand-radius-card: var(--radius-12);
+  --text-section-head-size: var(--text-16);
+  --brand-image: "none";
+  --color-light-chart-1: var(--color-indigo-500);
+  --color-dark-chart-1: var(--color-indigo-400);
 }
 /* Brand · Ghetto Movement */
 [data-brand="Ghetto Movement"] {
@@ -590,6 +622,15 @@
   --color-dark-native-buttonborder: var(--color-grey-400);
   --color-light-native-primarytext: var(--color-purple-510);
   --color-dark-native-primarytext: var(--color-purple-300);
+  --radius-brand-radius-sm: var(--radius-2);
+  --radius-brand-radius-md: var(--radius-4);
+  --radius-brand-radius-lg: var(--radius-4);
+  --radius-brand-radius-xl: var(--radius-6);
+  --radius-brand-radius-card: var(--radius-4);
+  --text-section-head-size: var(--text-20);
+  --brand-image: "none";
+  --color-light-chart-1: var(--color-indigo-500);
+  --color-dark-chart-1: var(--color-indigo-400);
 }
 /* Theme · Light */
 @theme static {
@@ -607,12 +648,12 @@
   --color-muted-foreground: var(--color-light-muted-foreground);
   --color-accent: var(--color-light-accent);
   --color-accent-foreground: var(--color-light-secondary-foreground);
-  --color-destructive: var(--color-red-500);
+  --color-destructive: var(--color-red-550);
   --color-border: var(--color-light-border);
   --color-input: var(--color-light-border);
   --color-ring: var(--color-light-ring);
   --color-success: var(--color-green-600);
-  --color-chart-1: var(--color-orange-500);
+  --color-chart-1: var(--color-light-chart-1);
   --color-chart-2: var(--color-teal-710);
   --color-chart-3: var(--color-sky-700);
   --color-chart-4: var(--color-amber-500);
@@ -631,11 +672,11 @@
   --color-white: var(--color-white-2);
   --color-overlay: var(--color-black-a50-2);
   --color-ring-50: var(--color-light-ring-50);
-  --color-destructive-10: rgba(231, 0, 11, 0.1);
-  --color-destructive-20: rgba(231, 0, 11, 0.2);
-  --color-destructive-40: rgba(231, 0, 11, 0.4);
-  --color-destructive-60: rgba(231, 0, 11, 0.6);
-  --color-destructive-90: rgba(231, 0, 11, 0.9);
+  --color-destructive-10: rgba(201, 0, 10, 0.1);
+  --color-destructive-20: rgba(201, 0, 10, 0.2);
+  --color-destructive-40: rgba(201, 0, 10, 0.4);
+  --color-destructive-60: rgba(201, 0, 10, 0.6);
+  --color-destructive-90: rgba(201, 0, 10, 0.9);
   --color-primary-90: rgba(23, 23, 23, 0.9);
   --color-secondary-80: rgba(245, 245, 245, 0.8);
   --color-secondary-90: rgba(245, 245, 245, 0.9);
@@ -666,8 +707,8 @@
   --color-tabs-trigger-active-border: var(--color-light-transparent);
   --color-kbd-tooltip-bg: var(--color-light-kbd-tooltip-bg);
   --color-destructive-focus-bg: var(--color-500-a10);
-  --color-destructive-5: rgba(231, 0, 11, 0.05);
-  --color-destructive-30: rgba(231, 0, 11, 0.3);
+  --color-destructive-5: rgba(201, 0, 10, 0.05);
+  --color-destructive-30: rgba(201, 0, 10, 0.3);
   --color-muted-60: rgba(245, 245, 245, 0.6);
   --color-muted-40: rgba(245, 245, 245, 0.4);
   --color-muted-30: rgba(245, 245, 245, 0.3);
@@ -742,6 +783,7 @@
   --color-landveil: var(--color-210-a90-2);
   --color-native-buttonborder: var(--color-light-native-buttonborder);
   --color-native-primarytext: var(--color-light-native-primarytext);
+  --color-destructive-ink: var(--color-red-600);
 }
 /* Theme · Dark */
 [data-theme="Dark"] {
@@ -764,7 +806,7 @@
   --color-input: var(--color-dark-input);
   --color-ring: var(--color-dark-ring);
   --color-success: var(--color-green-500);
-  --color-chart-1: var(--color-blue-500);
+  --color-chart-1: var(--color-dark-chart-1);
   --color-chart-2: var(--color-emerald-600);
   --color-chart-3: var(--color-amber-510);
   --color-chart-4: var(--color-purple-400);
@@ -894,11 +936,13 @@
   --color-landveil: var(--color-910-a90-2);
   --color-native-buttonborder: var(--color-dark-native-buttonborder);
   --color-native-primarytext: var(--color-dark-native-primarytext);
+  --color-destructive-ink: var(--color-red-300);
 }
 /* Radius · Mode 1 */
 @theme static {
-  --radius-sm: var(--radius-6);
-  --radius-md: var(--radius-8);
-  --radius-lg: var(--radius-10);
-  --radius-xl: var(--radius-14);
+  --radius-sm: var(--radius-brand-radius-sm);
+  --radius-md: var(--radius-brand-radius-md);
+  --radius-lg: var(--radius-brand-radius-lg);
+  --radius-xl: var(--radius-brand-radius-xl);
+  --radius-card: var(--radius-brand-radius-card);
 }

@@ -74,6 +74,15 @@ A frame the owner has agreed is the design its screen must match (U33 in
   columns with its own numbers (`BarChart`'s overlay), never a second axis. A chart's shapes and
   lines are a component of the product file (the gym's "Chart shapes"), so a screen holds instances
   only.
+- **A control on a phone is 44 high.** The web parts are drawn at desktop size (a button 36, a tab
+  34, a small select 32, a close mark 16). On a phone screen each one is set to 44 high, and 44 wide
+  when it is only an icon; a control a shell draws is set once in the shell. `tools/targets.mjs`
+  checks it.
+- **Red words on a tinted ground take `destructive-ink`.** `destructive` reaches 4.5 to 1 on the
+  page ground only; on a selected row it is 4.3. A fault's words in a row that can be selected (the
+  outline row to check) are `destructive-ink`: red 600 in light, red 300 in dark.
+- **What a role does not see is a property of the shell, not a hidden layer.** The gym shell's
+  `businessItems` takes Payments, Reports and Settings out of the sidebar for the front desk.
 - **A phone header's title wraps before it pushes the action off the screen.** At 320 wide the
   gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
   width kept the title on one line. The part now has `longTitle`: set it on a phone header whose
@@ -163,6 +172,45 @@ do not use Display on a layer inside a component.
 
 Applying a text style clears a layer's OpenType features. Set tabular figures again afterwards
 (`text.setFeatures {features: {tnum: true}}`).
+
+### Text colours reach 4.5 to 1 (2026-12-09)
+
+`tools/contrast.mjs` failed 106 texts in the library and 15 in the product files. The cause was
+two roles, not the screens, so the roles changed:
+
+- **`muted-foreground` and `topbar-muted-foreground`, Composable OS, light:** `grey/500` (#737373)
+  to the new `grey/550` (#686868). #737373 is 4.74 on white and 4.34 on `muted` (#F5F5F5), where
+  avatars, kbd, chips and table heads put it. #686868 is 4.5 or more on every ground the brand has,
+  the red tints included. The other brands' muted greys already passed.
+- **`destructive`, light, every brand:** `red/500` (#E7000B) to the new `red/550` (#C9000A).
+  #E7000B is 4.3 on `muted` for Tradies and Gym and 3.6 on Ghetto Movement's `destructive-10`.
+  #C9000A is the lightest red of that hue that reaches 4.5 on every brand's `background`, `card`,
+  `muted`, `accent`, `secondary`, `warning-bg` and the `destructive-5` and `-10` tints.
+  `native/danger` and the `destructive-N` tints follow it; `button-destructive-bg` keeps `red/500`.
+- Dark was checked the same way, each brand's `muted-foreground` and `destructive` against each
+  ground, and nothing failed, so dark is unchanged.
+- `Alert`'s destructive description was `muted-foreground` at 90%, which no grey that light can
+  carry. It is at 100% now, as the other levels are.
+
+The code has not followed: `globals.css` still has the old `--muted-foreground` and
+`--destructive` for light (`tokens/README.md`). A new text colour is checked against every ground
+of every brand, light and dark, before it is a role.
+
+### A control's target on a phone is 44 by 44
+
+`tools/targets.mjs` measures the box of the part. A control that looks smaller keeps its look and
+grows its box:
+
+- `SheetClose` and `DialogClose` are 44 by 44 with the 16 cross (`mark`) in the middle; `Sheet`,
+  `Dialog` and `CommandDialog` place them 2 from the corner, so the cross is where it was.
+- `TopBar` `breakpoint=phone`: the menu button and the bell are 44 by 44. The bar's left padding
+  and gap went to 0 and its right padding to 12, so each icon and the name are where they were.
+- `TabsTrigger` (`variant=line`) and `RecordTab` have `size`: `default` (34 and 36 high, the
+  desktop) and `touch` (44 high). A product's phone tabs (`… shell phone · tabs`, a record's tabs
+  on a phone) use `size=touch`; the strip is 10 taller there.
+- Still under 44 on a phone, and not changed: `Button` (36, 32), `Input`, `SelectTrigger`,
+  `Textarea`, `Toggle`, `ToggleGroupItem`, `Checkbox`, `Switch` and `ToastAction`. Their size is
+  the code's (`h-9`), and a phone size for them changes every form, so it is the owner's call.
 
 ## Themes
 

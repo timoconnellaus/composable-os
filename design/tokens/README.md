@@ -19,8 +19,11 @@ and `style.list {type: "text"}`, then `biome check --write design/tokens`. Space
 ## The web: `globals.css`
 
 **Names that match: all 32.** Every custom property in `:root` and `.dark` has a Theme role of
-the same name, and in the Composable OS brand every one resolves to the same colour in light and
-in dark (32 of 32; the code's oklch values converted to sRGB).
+the same name. In the Composable OS brand 30 of 32 resolve to the same colour in light and all 32
+in dark (the code's oklch values converted to sRGB). The two that differ in light, since 2026-12-09:
+`muted-foreground` is #686868 (the code: #737373) and `destructive` is #c9000a (the code: #e7000b),
+so that text in them reaches 4.5 to 1 on every ground (design/README.md, Variables). The code has
+not followed yet.
 
 `background`, `foreground`, `card`, `card-foreground`, `popover`, `popover-foreground`, `primary`, `primary-foreground`, `secondary`, `secondary-foreground`, `muted`, `muted-foreground`, `accent`, `accent-foreground`, `destructive`, `border`, `input`, `ring`, `success`, `chart-1`, `chart-2`, `chart-3`, `chart-4`, `chart-5`, `sidebar`, `sidebar-foreground`, `sidebar-primary`, `sidebar-primary-foreground`, `sidebar-accent`, `sidebar-accent-foreground`, `sidebar-border`, `sidebar-ring`.
 
@@ -60,11 +63,11 @@ light then dark. "brand" is a value the app's `brand.ts` supplies.
 | `background` | brand | #ffffff | brand | #0a0a0a | `background` |
 | `surface` | #f4f4f5 | #f4f4f5 | #18181b | #18181b | `light/native/surface` |
 | `text` | brand | #0a0a0a | brand | #fafafa | `foreground` |
-| `muted` | #63636b | #737373 | #a1a1aa | #a1a1a1 | `muted-foreground` |
+| `muted` | #63636b | #686868 | #a1a1aa | #a1a1a1 | `muted-foreground` |
 | `primary` | brand | #171717 | brand | #e5e5e5 | `primary` |
 | `onPrimary` | brand | #fafafa | brand | #171717 | `primary-foreground` |
 | `border` | #e4e4e7 | #e5e5e5 | #27272a | #ffffff@10 | `border` |
-| `danger` | #dc2626 | #e7000b | #ef4444 | #ff6467 | `destructive` |
+| `danger` | #dc2626 | #c9000a | #ef4444 | #ff6467 | `destructive` |
 | `dangerText` | #b91c1c | #b91c1c | #fca5a5 | #fca5a5 | `red/600` |
 | `success` | #10b981 | #16a34a | #10b981 | #26c55f | `success` |
 | `successSurface` | #dcfce7 | #dcfce7 | #052e16 | #052e16 | `green/200` |
