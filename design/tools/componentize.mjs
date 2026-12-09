@@ -517,7 +517,12 @@ function componentize(group, state, clean, name, componentsPage) {
     if (flows)
       swap.push({
         command: "node.set",
-        params: { id: String(instance), sizingH: layout.sizing_h, sizingV: layout.sizing_v },
+        // A fixed-size child's document leaves its sizing out: fixed is the default.
+        params: {
+          id: String(instance),
+          sizingH: layout.sizing_h ?? "fixed",
+          sizingV: layout.sizing_v ?? "fixed",
+        },
       });
     const limits = {};
     for (const [key, to] of [
