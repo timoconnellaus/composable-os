@@ -1,0 +1,385 @@
+# Stage 96: The screens, from the designs
+
+Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
+[ADR 1220](../adr/1220-screens-generated-from-their-frames.md) (this stage's decision),
+[ADR 1210](../adr/1210-design-and-code-kept-in-step-by-three-checks.md) and stage
+[95](95-the-shared-parts-from-the-design-library.md) (the parts, the generator and the three checks
+this stage builds on), [ADR 1120](../adr/1120-declared-screen-patterns-and-bindings.md) (patterns
+and bindings); [`design/README.md`](../../design/README.md) (how the files are laid out, what a
+part's layers mean), `design/apps/trade/` and `design/apps/gym/` (`README.md`, `OPTIONS.md`,
+`GUESSES.md`, `story.md`); [`docs/screen-standards.md`](../screen-standards.md),
+[`docs/screen-patterns.md`](../screen-patterns.md) and [`docs/ui-rules.md`](../ui-rules.md);
+[`apps/screens/README.md`](../../apps/screens/README.md) and
+[`apps/docs/README.md`](../../apps/docs/README.md) (pictures and docs); stage 94's spec on
+`stage/words-checked-by-jev` (`docs/stages/94-words-checked-by-jev.md`: the words files this
+stage waits for). The inventory is [`assets/96/screens.md`](assets/96/screens.md).
+
+Status: **spec agreed (2026-12-10)**. The owner asked for every designed screen to be built
+(2026-12-09); he trusts the recommended option wherever the designs drew options. What this spec
+decides beyond that is listed under "Decided by this spec, open to override", and what it could not
+decide alone is under "Questions for the owner", each with the default the build takes.
+
+## Goal
+
+Every chosen frame in the two product files is a state of a code screen that draws it: generated
+from the frame by `design/tools/gen.mjs` in the house style, wired to the operations that exist
+(UI calls operations, never D1), and checked against the frame's picture at 5% or less. A screen
+whose operations do not exist yet is generated with fixture data into `apps/screens/waiting/` and
+waits for its pack's stage, named. No platform operation is built here.
+
+## What exists today (`stage/ui-parts` at 3ebdd81f2, 2026-12-10)
+
+- **The designs.** `design/apps/trade.figcraft` (Tradies: the office's staff app at 1280 and 390,
+  the crew's and storeperson's phone app at 390) and `design/apps/gym.figcraft` (Gym: staff,
+  the member's phone app and website, the tablet at the door, programs). `gen.mjs --faults` lists
+  718 screen frames; 593 are chosen designs (Tradies 362, Gym 231), drawing 49 code
+  screens. The other 125 are covers, part holders, the gym's two-brand theme proof and options not
+  picked (the inventory lists them).
+- **The generator** (stage 95 step 2, with 9a's semantics) writes a part or a screen in the house
+  style: word keys through `t()`, `{field}` layers as data, money and dates through the display
+  helpers, a sheet, dialog or toast drawn over a screen as that part given open, landmarks and
+  headings, a caller's `link` component for router links, a block's base-layer imports. With
+  `--literal` a text layer not named by a key is written as its words, marked `TODO-words`.
+- **What the generator cannot do for a screen yet.** A list's rows are written as the frame's
+  sample rows, one element each (the work orders queue is twelve `WorkRow`s with their words), so
+  nothing maps rows from data; a frame is generated with its shell (`SliceShell` with the trade
+  shell's slots as props), where the app draws its own frame; and its proof (`design/tools/gen/
+  proof.mjs`) compares one screen, by hand-listed target.
+- **Faults.** With `--literal`, 95 of the chosen frames are refused, for word-mismatch 183, unlinked-instance 8, drawing 19, link-incomplete 10, absolute-position 7, raw-value 2. Without it,
+  438 are refused: their record data (names, titles, addresses) is in layers not yet named `{field}`.
+- **Code today.** 16 of the 49 code screens have a screen today that the generated one
+  replaces (214 frames): the roster (`rostering-week`), time off (`rostering-away`), the class
+  list and the desk (`bookings-class-list`, `bookings-desk`), the member's timetable and bookings
+  (`bookings-timetable`, `bookings-native-timetable`), memberships (`memberships-mine`,
+  `memberships-native-mine`, `memberships-staff-holdings`, `/subscriptions`), training
+  (`programs-native-*`, `programs-coach-client`), the builder and the bank (`programs-builder`,
+  `programs-bank`), Today (`apps/app/src/routes/_app/index.tsx`), and two generic screens the
+  design replaces: the list of classes (`/x/bookings.class`) and an organisation's page. The Jobs
+  pack has no screen (stage 39 step 7), and there is no Stock pack (stage 78 step 14).
+- **The frame.** The designs draw every staff screen inside the slice shell (`SliceShell`, stage 95
+  step 4) and every phone screen inside its app's shell (`Trade app`, `Gym member app`). The app
+  still draws its own frame: the slices are stage 86 step 1's, not built.
+- **Words.** Stage 94 (words files) is specced, not built; its step 1 needs stage 86 step 1.
+- **The branch.** `stage/ui-parts` is behind `origin/main` (stage 93's spec, the Signage pack, the
+  Bookings pack's `screenClasses`); the stage merges it first (step 1).
+
+## Decided by the owner
+
+1. **Every designed screen is built** (2026-12-09): this stage takes all of them, and a screen whose
+   operations do not exist is generated and waits, so nothing drawn is left out.
+2. **The recommended option is the design** wherever options were drawn (`design/README.md`, each
+   product's `OPTIONS.md`): Tradies' picks are marked "(picked)" (2026-12-08); the gym's are "drawn".
+
+## Decided by this spec, open to override
+
+- **A frame is a state of a code screen,** not a screen of its own: its main state, a sheet open, a
+  refusal, an undo, an empty list, a dark frame, a phone frame and the 320 and 430 frames are one
+  block drawn in that state. The inventory groups the 593 frames into 49 code screens.
+- **The block is the frame's page, not its shell.** A staff screen is generated from the layer its
+  shell's `page` slot holds and is drawn in the app's frame (`PageLayout`); a phone screen from what
+  its app's shell holds for the tab. The shell is the app's (stage 86 step 1 for the slices, the
+  client app for the phone), and the picture is compared on the page's box. When stage 86 step 1
+  lands, its frame is checked against the shells' frames once, not per screen.
+- **Record data is named in the design by the operation's field.** A text layer that shows data is
+  named `{field}`, the key of the row the screen's operation returns (`{title}`, `{site.address}`),
+  so a generated screen takes its data as props named as the operation names them. A build step
+  names its own screens' data layers in the product file and records them in
+  `design/apps/<product>/keys.json` (`keys.mjs --save`), and renames a layer for a
+  `word-mismatch`; it changes nothing else in a design file, and never the library (stage 95's rule:
+  the design agents change the library). A `.figcraft` file is a zip git cannot merge: on a
+  conflict a step takes either side and runs `node design/tools/keys.mjs <file>` on the merged
+  `keys.json`, which puts every step's names back.
+- **A list's rows are one row mapped over data** (step 1, in the generator): the instances of one part
+  in a slot or a list frame become a prop that takes an array of that part's props (as stage 95's
+  `entry` does for a tab bar), the first instance drawn for each; the frame's own rows are the
+  fixture. A group (`QueueGroup`) of such rows is a list of groups.
+- **Generated regions and hand code.** The block's file holds the generated region (the view: props
+  in, elements out) and, outside it, the hand-written export: the pack's hooks, the operations, the
+  presses (`--press`), the open item, undo, the router's `link`. A region is never edited by hand:
+  a wrong region is fixed in the design or the generator, then regenerated.
+- **A screen that exists keeps its data and its tests.** Its markup is replaced by the generated
+  view; its hooks, operation calls, permissions, test ids (through `props` on the Semantics line or
+  the part's own props) and its unit and e2e tests stay. A test that read the old markup's words or
+  structure is changed only where the design changed what the screen says, and the PR names each.
+- **Where a screen goes.** A pack's staff screen is a block in its pack (`packs/<pack>/blocks/<pack>-<screen>`),
+  declared in the pack's `screens` (stage 47) and placed in a product's menu; the gym's in
+  `products/gym/product.ts`. The Tradies product is not in this repository (stage 92): its
+  screens are the packs' (Jobs, Rostering), declared there, and the Tradies menu and slices are the
+  private repository's. Today and the record page stay the app's (`apps/app`), drawing the
+  generated parts.
+- **A screen that waits** is generated into `apps/screens/waiting/<pack>/<screen>.tsx` with its
+  fixture data beside it, typed by a local type that names the operation it waits for (no operation is
+  added to a pack's types), and drawn by the frames check. The step's Status line lists it with the
+  stage it waits on. When that stage builds the operations, it moves the file into its pack and wires
+  it; that is the stage's work, not this one's.
+- **Words: `--literal` until stage 94 lands.** Every region is generated with `--literal` and
+  `--words` pointing at the pack's words module once it exists. Each generated file with a
+  `TODO-words` mark is regenerated without `--literal` in step 13; `grep -rl TODO-words` is the
+  list, and each step's Status line gives its count.
+- **The frames check** (step 1, `design/tools/frames.mjs`): for each frame of a code screen, the
+  block is drawn in `apps/screens` in that state (its fixture answers, the clicks that open a sheet
+  or press undo, the width, the theme), photographed at 2x, and compared with the frame's page box
+  exported by FigCraft, by the pictures check's measure (the difference over 24 of 255, worn down by
+  one pixel, ImageMagick's `-morphology Erode Square:1`). A frame passes at 5% or less with the
+  same size (2px allowed, as for parts). A frame a screen cannot draw the same way for a reason (the
+  map's tiles, a live camera) is listed in `design/frames-checks.json` with why, as
+  `parts-checks.json`'s `intended`. The frames' fixtures hold the product story's data
+  (`story.md`) and are not the docs site's pictures: those stay the blocks' own previews, with
+  neutral dummy data (the gym story names the first client, which the docs site never shows).
+- **Drawings are written by hand from the generator's draft** and checked the same way: the day by
+  van and the runs on the clock (a calendar that places visits by time), the map, the charts.
+- **Each PR names each screen's kind** (`docs/screen-standards.md`) and the lines it meets or leaves
+  out, and its pattern where one fits (`docs/screen-patterns.md`). A pattern's binding is stage 86
+  step 11's; until then a queue is the generated view over the pack's read, and the step says so.
+- **Dark and the brands.** A dark frame is the same block in the dark theme; a gym member frame is
+  drawn in the member's brand, as its frame is.
+
+## The inventory
+
+[`assets/96/screens.md`](assets/96/screens.md) lists every frame: its file, section and id, its
+product and pack, its code screen and kind, the screen that draws it today (route and file), the
+operations it needs that exist and the ones that do not (with the stage that brings them), whether it
+builds or waits, and its `gen.mjs --faults` counts with and without `--literal`. Step 1 makes it
+reproducible (`design/tools/frames.mjs --inventory` writes the frame columns; the code columns are
+the spec's and each step corrects its own).
+
+| | Frames | Code screens |
+| --- | --- | --- |
+| Chosen | 593 | 49 |
+| With a screen in code today | 214 | 16 |
+| Builds (its operations exist) | 290 | 30 |
+| Waits on another stage | 303 | 19 wholly |
+
+What the waiting frames wait on, by stage: the Stock pack (stage 78 steps 14 and 16, stage 37 step
+14) for every stock screen, office and phone; texts and mail on a job (stage 36 step 4, stage 39 steps
+6 and 7, stage 56 step 3 for photos) for visits to arrange and the job report; the Invoicing pack and
+sending (stage 35 steps 7 and 10) for the invoices; check-in at the door (stage 51 steps 4 and 6) for
+the door and the tablet; stage 93 (goals, assessments, progressions, the picture, coverage, coaches,
+photos) for a third of the programs frames and every progress photo; and two things no stage
+specifies yet, runs and the map (Plan the day, the crew's My day), and three of the owner's choices
+on memberships (below).
+
+## Acceptance criteria
+
+For each build step, on Node 24 (`/Users/tim/.nvm/versions/node/v24.21.0/bin/node`), heavy commands
+through `/Users/tim/.cos/heavy`:
+
+1. Every frame of the step's code screens that builds is drawn by its block and passes the frames
+   check at 5% or less; every frame that waits is drawn from `apps/screens/waiting/` and passes the
+   same check. The step's Status line gives the count of each and the worst percentage.
+2. Every data and action on a built screen comes from an operation that exists (named in the
+   block's `block.json` `operations`), called through the pack's hooks; no block reads D1, and no
+   operation, tool, permission or migration is added.
+3. A screen that existed draws the generated view; its hooks and tests are kept, and its unit tests
+   pass.
+4. `node design/tools/gen.mjs --check` (every region in step with its frame), `pnpm lint`,
+   `pnpm typecheck`, and the generator's tests pass; `gen.mjs --faults --literal` reports no fault
+   for the step's frames, except those listed in `design/frames-checks.json` with why.
+5. The area's e2e specs pass, run alone (`pnpm --filter @composable-os/app exec playwright test
+   <spec>`), and each new screen's user journey has one test (CONTRIBUTING.md, End-to-end tests):
+   `rostering-blocks.spec.ts` (team), `bookings.spec.ts`, `today.spec.ts`, `memberships.spec.ts`,
+   `programs.spec.ts` and `programs-native-session.spec.ts`, `jobs-acceptance.spec.ts` and a new
+   jobs journey on the fixture product.
+6. The docs are current: each changed or new block has its preview and picture
+   (`pnpm --filter @composable-os/screens shoot`), the pack's `docs/overview.md` says what it
+   draws, and `pnpm --filter @composable-os/docs generate` and `check` pass.
+7. The PR names each screen's kind, the screen-standards lines met or left out, the UI rules applied,
+   and the frames it links (AGENTS.md, Screens).
+
+## Suggested build order
+
+Step 1 comes first. Steps 2 to 12 need step 1 and not each other, so they run at once, each in its
+own worktree from `stage/screens`, merged back locally. Step 13 waits for stage 94's words.
+
+Files they share, and how: `design/apps/<product>/keys.json` and the `.figcraft` files (each step
+names only its own sections' layers; a conflict is resolved with `keys.mjs`, above); a pack's
+`index.ts` `screens` (steps 2 and 3 both add to Jobs': one entry each, kept in order);
+`products/gym/product.ts` (one line a screen); `apps/screens/previews/data/<pack>.ts`;
+`design/frames-checks.json` (one line a frame, sorted); the docs site's generated pages (regenerate,
+never merge by hand).
+
+### Step 1: the generator and the check for screens
+
+- Merge `origin/main` into `stage/screens`.
+- The generator: a screen's page as its root (`gen.mjs <file>#<frame> --page`: the layer its
+  shell's `page` slot or its phone app's place holds); a list of one part's instances as an array
+  prop (the first instance its row, the rest its sample); `{field}` layers as the props of the row
+  they sit in; the frame's sample rows and data written as a fixture file beside the preview
+  (`--fixture <file>`), which the step edits into the operation's output shape; one region per
+  code screen, whose states come from props (`open`, `refused`, `undo`), not from one region a
+  frame. Its tests cover each.
+- The frames check, `design/tools/frames.mjs` (built from `gen/proof.mjs` and
+  `parts-pictures.mjs`): each code screen's frames by id from `design/frames.json` (frame id,
+  block or waiting file, state, width, theme), drawn and compared as above; `--numbers`; a failed
+  frame's two pictures in `.scratch/frames/failed/`; `--inventory` rewrites the inventory's frame
+  columns. Not in `pnpm lint` (it needs Vite, Playwright and FigCraft), as the parts' checks.
+- `apps/screens/frames.html` and `apps/screens/waiting/`, with the harness that draws a block or a
+  waiting screen in a state.
+- Proved end to end on two code screens before the rest start: the roster (web, a screen that exists)
+  and the member's Classes (phone).
+
+### Step 2: Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
+
+109 frames (56 build, 53 wait); 11 code screens. Jobs pack blocks `jobs-work-orders` (Work orders and Customer jobs
+as its tabs), `jobs-work-order`, `jobs-properties`, `jobs-agencies` (People, Agencies),
+`jobs-home`, `jobs-settings`, declared in `packs/jobs/index.ts`. Waiting: Visits to arrange
+and the job report (texts, mail and photos), the invoices and paid invoices (stage 35), and the
+states that send something. The work order's agency number and spending limit are the trades
+product's fields (Questions, 2).
+
+### Step 3: Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
+
+53 frames (40 build, 13 wait); 5 code screens. `jobs-schedule`: Week by person, Day by van (written by hand from
+the draft: it places visits by time), Book a visit and Move a visit as its sheets, over
+`record.list` on visits, `x.jobs.bookVisit`, `moveVisit`, `cancelVisit` (undo), `assignCrew` and
+Rostering's week, away list and candidates. Who is told is drawn and not sent until stage 36 step
+4. Waiting: Plan the day (runs, Questions 4).
+
+### Step 4: Tradies: the team (Home, roster, time, time off)
+
+53 frames (53 build, 0 wait); 4 code screens. Rostering's `rostering-week` (the roster; its markup replaced, its
+`week.tsx`, `assign.tsx` and `parts.tsx` hooks and tests kept), `rostering-away` (time off),
+and new `rostering-time` (timesheets) and `rostering-home` (Team home), over Rostering's tools that
+stage 58 built. This takes the screens stage 58 step 6 names for time to approve and time off;
+stage 58 step 6 keeps what the designs do not draw (My time, leave types and balances, Pay's
+additions) (Questions, 5). Every frame builds.
+
+### Step 5: Tradies: stock in the office
+
+68 frames (0 build, 68 wait); 4 code screens, all waiting on the Stock pack (stage 78 step 14; stage 37 step 14):
+Stock and the Stock Home, Transfers, Stocktakes, Stock settings, generated into
+`apps/screens/waiting/stock/`.
+
+### Step 6: Tradies: the crew and storeperson phone app
+
+79 frames (0 build, 79 wait); 7 code screens, all waiting: My day on the map (runs and the map, Questions 4), and
+the crew's and storeperson's stock screens (stage 78 steps 14 and 16). Generated as native screens
+into `apps/screens/waiting/`, inside the `Trade app` part's place; the map is drawn by hand.
+
+### Step 7: Gym: the staff timetable, a class and Today
+
+18 frames (18 build, 0 wait); 4 code screens, all build. A new `bookings-staff-timetable` (the week and a day on a
+phone) in place of the generic list in `products/gym/product.ts`; `bookings-class-list` and its
+phone block (the class, check-in) with the book, move and cancel sheets; Today for the front desk,
+a coach and the owner in `apps/app` (Today's items from packs are stage 60 step 4's: drawn from what
+`today.get` returns now, and the step lists what is missing).
+
+### Step 8: Gym: the member's bookings (phone app and website)
+
+28 frames (28 build, 0 wait); 2 code screens, all build: `bookings-native-timetable` (Classes, a class, booking,
+the waitlist, cancelling, Bookings) and `bookings-timetable` (the website's timetable and My
+bookings), their markup replaced, their hooks and tests kept.
+
+### Step 9: Gym: memberships, my code and the door (with the kiosk)
+
+60 frames (26 build, 34 wait); 7 code screens. Memberships: a new `memberships-queue` (the people who need
+something, grouped) beside the person's `memberships-staff-holdings`, and the member's
+`memberships-native-mine` and `memberships-mine`, over the subscription operations. My code and
+the PIN (`me.code`, `me.pin.set`, `me.pin.clear`) as new blocks in Bookings (phone and web).
+Waiting: the door and the tablet (stage 51 steps 4 and 6), and the frames that need the owner's
+memberships choices (Questions, 3).
+
+### Step 10: Gym: training (the member's app, the coach, a class's session)
+
+33 frames (33 build, 0 wait); 3 code screens, all build: the member's Training (`programs-native-today`,
+`-session`, `-history`, `-progress`), a class's session (`programs-native-class-today`), and the
+coach's client (`programs-coach-client` and its phone block), their markup replaced.
+
+### Step 11: Gym: programs (the builder, the bank, publishing)
+
+55 frames (36 build, 19 wait); the builder and the bank (`programs-builder`, `programs-bank`): Programs, a new program, the
+builder's views (Sessions, Weeks, History), an item and its kinds that exist, publishing and
+assigning, the assistant's draft, the phone's read-and-change frames. Waiting on stage 93: goals,
+assessments and results, progressions, the picture, coverage, the intended balance, coaches, a
+member's results and profile, the photo item, the assistant's check.
+
+### Step 12: Gym: progress photos
+
+37 frames (0 build, 37 wait), all waiting on stage 93 step 3a and stage 56 step 3: the member's and the coach's
+photo screens, generated into `apps/screens/waiting/programs/`.
+
+### Step 13: the words
+
+When stage 94's words files are in (its steps 4c and 4d, for the gym's day and the team and trade):
+every region marked `TODO-words` regenerated without `--literal`, the frames check run again, and
+the count of `TODO-words` at zero outside `apps/screens/waiting/`.
+
+## Dependencies
+
+- Stage 95 (done) for the parts, the generator and the checks.
+- The design agents on `design/figcraft` for a fault a step finds in the library or in a frame
+  beyond naming (an unlinked instance, a raw value, a part drawn by position); a step lists it and
+  carries on with its other frames.
+- The stages each waiting frame names (the inventory). Stage 86 step 1 for the slices' frame, which
+  this stage does not need. Stage 94 for step 13.
+
+## Migrations and numbers
+
+Block DD: no migrations; ADRs 1220 to 1229 (ADR 1220 written).
+
+## Risks
+
+- **Generating 593 frames as 49 screens hides a frame that is not a state.** A frame that cannot be
+  drawn as a state of its screen (it shows another screen, or a layout the main one cannot become)
+  is its own code screen; the step says so and changes the inventory.
+- **Design drift.** The design agents keep editing the files. A step merges `design/figcraft`
+  before its last run; `gen.mjs --check` and the frames check say which regions to write again.
+- **Fixtures that bend the screen.** A fixture holds the frame's data in the operation's shape and
+  nothing else; one shaped to pass the picture (a class, a style) is a finding.
+- **The binary files.** Two steps saving one `.figcraft` conflict on every merge; `keys.json` is
+  the record, and the file is rebuilt from it.
+- **Hand code around a region growing into a second screen.** The hand-written export holds data,
+  handlers and state only; markup in it is a finding, fixed in the design.
+
+## Status
+
+Spec agreed (2026-12-10). Each build step changes its own line here (CONTRIBUTING.md, Working in
+parallel).
+
+- **Step 1** — not built — The generator and the check for screens
+
+- **Step 2** — not built — needs: step 1 — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
+
+- **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
+
+- **Step 4** — not built — needs: step 1 — Tradies: the team (Home, roster, time, time off)
+
+- **Step 5** — not built — needs: step 1 — Tradies: stock in the office
+
+- **Step 6** — not built — needs: step 1 — Tradies: the crew and storeperson phone app
+
+- **Step 7** — not built — needs: step 1 — Gym: the staff timetable, a class and Today
+
+- **Step 8** — not built — needs: step 1 — Gym: the member's bookings (phone app and website)
+
+- **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
+
+- **Step 10** — not built — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
+
+- **Step 11** — not built — needs: step 1 — Gym: programs (the builder, the bank, publishing)
+
+- **Step 12** — not built — needs: step 1 — Gym: progress photos
+
+- **Step 13** — not built — needs: step 2, step 3, step 4, step 7, step 8, step 9, step 10, step 11, the words files of stage 94 — The words
+
+## Questions for the owner
+
+None blocks the build; each has the default the build takes.
+
+1. **The frame before the slices.** Stage 86 step 1 (the slice shell in the app) is not built. The
+   screens are built as the page inside today's frame and compared on the page's box. Default: go
+   ahead; the shell is checked once when stage 86 lands.
+2. **Tradies is not in this repository** (stage 92). Its screens are built in the Jobs and Rostering
+   packs, tested on the fixture product, and the Tradies menu is the private repository's. A work
+   order's agency number and spending limit, and the limit's refusal, are fields and a rule only
+   the trades product holds (stage 91 step 3): the screens draw them as record fields when present,
+   and the refusal frames wait. Default: that.
+3. **The gym's memberships.** The designs show weekly billing, 4 weeks' notice and a member pausing
+   by themselves; the platform bills monthly, ends at the period's end and lets only staff pause
+   (gym `OPTIONS.md`, last section). The frames for ending, cancelling and pausing wait on his
+   choice. Default: they wait.
+4. **Runs and the map** (Plan the day, the crew's My day) have no stage. Default: generated and
+   waiting; a stage is specced when he asks.
+5. **Stage 58 step 6 and stage 39 step 7** named the timesheet, time off and Jobs screens. This stage
+   builds the ones the designs draw; those steps keep the rest. Default: their specs get a dated
+   note when this stage's steps are built.
