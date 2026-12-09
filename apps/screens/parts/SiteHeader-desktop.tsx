@@ -8,8 +8,11 @@ export default function SiteHeaderPreview({ values }: { values: Record<string, s
       current={values.current as SiteHeaderProps["current"]}
       name="Ghetto Movement"
       link1="Link"
+      link1Href="#"
       link2="Link"
+      link2Href="#"
       link3="Contact"
+      link3Href="#"
       action={<Button>My bookings</Button>}
     />
   );

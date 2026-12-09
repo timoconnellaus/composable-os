@@ -39,6 +39,14 @@ function partJsx(ctx, set, el) {
       };
     } else values[k] = v;
   }
+  // A call, not an element (a toast): the screen says it where the design draws it, as a note
+  // for the action that raises it. Nothing is drawn and nothing imported.
+  if (el.link.raw) {
+    const call = fill(el.template ?? el.link.template, values)
+      .replace(/"\{([^{}]+)\}"/g, "$1")
+      .replace(/\*\//g, "* /");
+    return `{/* On the action that raises it: ${call} */}`;
+  }
   let jsx = fill(el.template ?? el.link.template, values);
   jsx = fillHoles(jsx, (h) => {
     const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
@@ -220,7 +228,14 @@ export function printMerged(ctx, set, m, present, isRoot) {
     base.push(...hide);
     const native = ctx.platform === "native";
     const isText = first.tag === "text";
-    const tag = native ? (isText ? "Text" : "View") : isText ? "span" : "div";
+    // Words with somewhere to go are a link; the one the part's `current` names is the page.
+    const href = !native && isText ? first.href : null;
+    const tag = native ? (isText ? "Text" : "View") : href ? "a" : isText ? "span" : "div";
+    const now =
+      href && set.props?.find((a) => a.prop === "current" && a.values.includes(first.hrefOf));
+    const link = href
+      ? ` href={${href}}${now ? ` aria-current={current === ${JSON.stringify(first.hrefOf)} ? "page" : undefined}` : ""}`
+      : "";
     if (native) addImport(ctx, "react-native", tag);
     const saveClass = ctx.className;
     ctx.className = isRoot && ctx.mode === "component" && !native;
@@ -253,7 +268,9 @@ export function printMerged(ctx, set, m, present, isRoot) {
         inner = `{${expr}}`;
       }
     } else inner = m.children.map((c) => printMerged(ctx, set, c, has, false)).join("\n");
-    out = inner ? `<${tag}${attrs}${lines}>${inner}</${tag}>` : `<${tag}${attrs}${lines} />`;
+    out = inner
+      ? `<${tag}${link}${attrs}${lines}>${inner}</${tag}>`
+      : `<${tag}${link}${attrs}${lines} />`;
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();

@@ -11,8 +11,11 @@ export interface SiteHeaderProps {
   current?: "link1" | "link2" | "none";
   name: string;
   link1: string;
+  link1Href: string;
   link2: string;
+  link2Href: string;
   link3: string;
+  link3Href: string;
   action?: ReactNode;
   className?: string;
 }
@@ -21,8 +24,11 @@ export function SiteHeader({
   current = "link1",
   name,
   link1,
+  link1Href,
   link2,
+  link2Href,
   link3,
+  link3Href,
   action,
   className,
 }: SiteHeaderProps) {
@@ -30,7 +36,9 @@ export function SiteHeader({
     <div className={cn("flex gap-7 px-6 items-center h-16 bg-topbar overflow-hidden", className)}>
       <span className="shrink-0 text-lg font-semibold text-topbar-foreground">{name}</span>
       <div className="min-w-0 flex-1 h-px" />
-      <span
+      <a
+        href={link1Href}
+        aria-current={current === "link1" ? "page" : undefined}
         className={cn(
           "shrink-0 text-sm",
           current === "link1" && "font-semibold text-topbar-foreground",
@@ -38,8 +46,10 @@ export function SiteHeader({
         )}
       >
         {link1}
-      </span>
-      <span
+      </a>
+      <a
+        href={link2Href}
+        aria-current={current === "link2" ? "page" : undefined}
         className={cn(
           "shrink-0 text-sm",
           current !== "link2" && "font-medium text-topbar-muted-foreground",
@@ -47,8 +57,10 @@ export function SiteHeader({
         )}
       >
         {link2}
-      </span>
-      <span className="shrink-0 text-sm font-medium text-topbar-muted-foreground">{link3}</span>
+      </a>
+      <a href={link3Href} className="shrink-0 text-sm font-medium text-topbar-muted-foreground">
+        {link3}
+      </a>
       {action && <div className="grid shrink-0 h-9">{action}</div>}
     </div>
   );
