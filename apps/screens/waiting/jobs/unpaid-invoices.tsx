@@ -2,6 +2,7 @@
 import { formatMinor } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
+  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -761,38 +762,40 @@ export function UnpaidInvoicesView({
         </div>
       )}
       {recordPayment && (
-        <DialogContent className="max-md:hidden" showCloseButton>
-          <DialogHeader>
-            <DialogTitle>{"Record a payment for INV‑1019" /* TODO-words */}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          {
-            <>
-              <div className="flex gap-3 items-start self-stretch">
-                {fields.map((field) => (
-                  <Field key={field.id} className="min-w-0 flex-1" orientation="vertical">
-                    <FieldLabel htmlFor="…">Name</FieldLabel>
-                    <Input id="…" />
-                    <FieldDescription>What members see on the class.</FieldDescription>
-                    <FieldError>Enter a number of seconds.</FieldError>
-                  </Field>
-                ))}
-              </div>
-              <Field className="self-stretch" orientation="vertical">
-                <FieldLabel htmlFor="…">Name</FieldLabel>
-                <Input id="…" />
-                <FieldDescription>What members see on the class.</FieldDescription>
-                <FieldError>Enter a number of seconds.</FieldError>
-              </Field>
-            </>
-          }
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button>Save</Button>
-          </DialogFooter>
-        </DialogContent>
+        <Dialog className="max-md:hidden" open>
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>{"Record a payment for INV‑1019" /* TODO-words */}</DialogTitle>
+              <DialogDescription>{description}</DialogDescription>
+            </DialogHeader>
+            {
+              <>
+                <div className="flex gap-3 items-start self-stretch">
+                  {fields.map((field) => (
+                    <Field key={field.id} className="min-w-0 flex-1" orientation="vertical">
+                      <FieldLabel htmlFor="…">Name</FieldLabel>
+                      <Input id="…" />
+                      <FieldDescription>What members see on the class.</FieldDescription>
+                      <FieldError>Enter a number of seconds.</FieldError>
+                    </Field>
+                  ))}
+                </div>
+                <Field className="self-stretch" orientation="vertical">
+                  <FieldLabel htmlFor="…">Name</FieldLabel>
+                  <Input id="…" />
+                  <FieldDescription>What members see on the class.</FieldDescription>
+                  <FieldError>Enter a number of seconds.</FieldError>
+                </Field>
+              </>
+            }
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button>Save</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

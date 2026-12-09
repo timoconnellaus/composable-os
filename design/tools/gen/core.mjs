@@ -1438,6 +1438,12 @@ export function openPart(ctx, n, key) {
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
     part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open");
+  // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+    part.link?.name ?? "",
+  )?.[1];
+  if (part.template && root && !part.template.startsWith(`<${root} `))
+    part.template = `<${root} open>${part.template}</${root}>`;
   return part;
 }
 
@@ -1576,6 +1582,14 @@ function wordsExpr(ctx, n, layerName, sample) {
           sig: "string",
           design: "the money's currency",
         });
+      // The frame's sample is drawn in the business's currency: the designs' businesses are
+      // Australian (en-AU), so a fixture's money is in AUD.
+      if (ctx.mode === "screen") {
+        const at = ctx.variantAt ?? 0;
+        ctx.samples ??= new Map();
+        if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
+        ctx.samples.get(at).set("currency", "AUD");
+      }
       return { expr: d.call(prop, sample) };
     }
     return { expr: prop };

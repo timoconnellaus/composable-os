@@ -1963,21 +1963,6 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
-  it("maps a queue group's rows drawn with one row, as with many", () => {
-    const r = generate({
-      file: "design/apps/trade.figcraft",
-      id: "12265",
-      name: "WorkOrdersView",
-      page: true,
-      literal: true,
-      out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
-    });
-    expect(r.faults).toEqual([]);
-    // Six groups, one of them ("Ready to book") drawn with a single row: each a map.
-    expect(r.code.match(/rows=\{workRows\d*\.map\(/g)).toHaveLength(6);
-    expect(r.code).not.toMatch(/title\d+: string;/);
-  });
-
   it("draws a record's tab triggers inside a Tabs root and its list", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

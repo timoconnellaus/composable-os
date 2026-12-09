@@ -8,6 +8,7 @@ export const fixture = {
   main: {
     detail: "4 invoices",
     value: 186200,
+    currency: "AUD",
     attentionLabel: "Unpaid invoices",
     detail2: "3 invoices, oldest 34 days",
     value2: 124350,
@@ -180,6 +181,7 @@ export const fixture = {
   mainPhone: {
     detail: "0403 555 611",
     value: 186200,
+    currency: "AUD",
     attentionLabel: "Needs attention",
     detail2: "02 9555 0189",
     value2: 124350,
@@ -376,6 +378,7 @@ export const fixture = {
       },
     ],
     value: 186200,
+    currency: "AUD",
     attentionLabel: "Unpaid invoices",
     workRows: [
       {

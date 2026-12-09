@@ -46,6 +46,7 @@ export const fixture = {
     ],
     subtitle: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
     title: "3/41 Wardell Road, Dulwich Hill",
+    currency: "AUD",
     workRows: [
       {
         id: "1",
@@ -146,6 +147,7 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    currency: "AUD",
     workRows: [
       {
         id: "1",
@@ -233,6 +235,7 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    currency: "AUD",
     workRows: [
       {
         id: "1",

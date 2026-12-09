@@ -91,7 +91,9 @@ export function expected(doc, page) {
     for (const k of children(doc, n))
       walk(k, given.has(camelName(k.name)) && k.type === "instance" ? false : inside);
   };
-  for (const k of children(doc, page)) walk(k, false);
+  // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
+  if (page.type === "instance") walk(page, false);
+  else for (const k of children(doc, page)) walk(k, false);
   return { parts, texts };
 }
 
@@ -126,7 +128,16 @@ export function collect() {
   const hostOf = (f) => {
     for (let c = f.child; c; c = c.child) {
       if (typeof c.type === "string") return c.stateNode;
-      if (!c.child && c.sibling) return null;
+      if (!c.child && c.sibling) break;
+    }
+    // A root that draws nothing of its own before a portal (a dialog's, a sheet's): the first
+    // element it draws, wherever the portal puts it.
+    const stack = f.child ? [f.child] : [];
+    while (stack.length) {
+      const c = stack.pop();
+      if (typeof c.type === "string") return c.stateNode;
+      if (c.sibling) stack.push(c.sibling);
+      if (c.child) stack.push(c.child);
     }
     return null;
   };

@@ -7,6 +7,7 @@ export const fixture = {
   /** Frame 32705. */
   main: {
     detail: "2026-12-04",
+    currency: "AUD",
     detail2: "2026-12-04",
     detail3: "Mon, Sam",
     detail4: "Asked Mon and today",

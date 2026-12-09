@@ -68,6 +68,7 @@ export const fixture = {
     detail3: "Mon, Sam",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -184,6 +185,7 @@ export const fixture = {
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -300,6 +302,7 @@ export const fixture = {
     detail3: "Mon, Sam",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -417,6 +420,7 @@ export const fixture = {
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -578,6 +582,7 @@ export const fixture = {
         hasDescription: false,
       },
     ],
+    currency: "AUD",
     detail4: "Tue 9:40 am",
     label: "From Marcus Reid, Fri 4 Dec",
     label2: "What Sam found, Mon 7 Dec",
@@ -590,6 +595,7 @@ export const fixture = {
   /** Frame 33245. */
   history: {
     detail: "0439 555 410",
+    currency: "AUD",
     detail2: "Pays through Inner West Property Co",
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail4: "Asked Mon",
@@ -707,6 +713,7 @@ export const fixture = {
   /** Frame 33654. */
   historyPhone: {
     detail: "0439 555 410",
+    currency: "AUD",
     detail2: "Pays through Inner West Property Co",
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail4: "Asked Mon",

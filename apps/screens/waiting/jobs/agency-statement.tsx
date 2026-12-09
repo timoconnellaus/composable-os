@@ -3,6 +3,7 @@ import { formatMinor } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
+  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -881,43 +882,45 @@ export function AgencyStatementView({
         </div>
       )}
       {!emailed && (
-        <DialogContent className="max-md:hidden" showCloseButton>
-          <DialogHeader>
-            <DialogTitle>{"Statement for Cooks River Realty" /* TODO-words */}</DialogTitle>
-            <DialogDescription></DialogDescription>
-          </DialogHeader>
-          {
-            <>
-              {timelineEntries.map((timelineEntry) => (
-                <TimelineEntry
-                  key={timelineEntry.id}
+        <Dialog className="max-md:hidden" open>
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>{"Statement for Cooks River Realty" /* TODO-words */}</DialogTitle>
+              <DialogDescription></DialogDescription>
+            </DialogHeader>
+            {
+              <>
+                {timelineEntries.map((timelineEntry) => (
+                  <TimelineEntry
+                    key={timelineEntry.id}
+                    className="self-stretch"
+                    kind="default"
+                    hasBody={false}
+                    meta={timelineEntry.meta}
+                    what={timelineEntry.what}
+                  />
+                ))}
+                <MessageDraft
                   className="self-stretch"
-                  kind="default"
-                  hasBody={false}
-                  meta={timelineEntry.meta}
-                  what={timelineEntry.what}
+                  attached={attached}
+                  hasAttached
+                  hasSubject
+                  subject={subject}
+                  text={text}
+                  to={
+                    "Email to accounts at Cooks River Realty, copy to Nadia Haddad" /* TODO-words */
+                  }
                 />
-              ))}
-              <MessageDraft
-                className="self-stretch"
-                attached={attached}
-                hasAttached
-                hasSubject
-                subject={subject}
-                text={text}
-                to={
-                  "Email to accounts at Cooks River Realty, copy to Nadia Haddad" /* TODO-words */
-                }
-              />
-            </>
-          }
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button>Save</Button>
-          </DialogFooter>
-        </DialogContent>
+              </>
+            }
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button>Save</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

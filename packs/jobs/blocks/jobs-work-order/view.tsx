@@ -8,6 +8,7 @@ import { WorkOrderStepsPhone } from "../jobs-parts/work-order-steps-phone.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
+  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -1625,26 +1626,28 @@ export function WorkOrderView({
         )}
       </>
       {askOver && (
-        <DialogContent className="max-md:hidden" showCloseButton>
-          <DialogHeader>
-            <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
-          </DialogHeader>
-          {fields.map((field) => (
-            <Field key={field.id} className="self-stretch" orientation="vertical">
-              <FieldLabel htmlFor="…">Name</FieldLabel>
-              <Input id="…" />
-              <FieldDescription>What members see on the class.</FieldDescription>
-              <FieldError>Enter a number of seconds.</FieldError>
-            </Field>
-          ))}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DialogClose>
-            <Button>Save</Button>
-          </DialogFooter>
-        </DialogContent>
+        <Dialog className="max-md:hidden" open>
+          <DialogContent showCloseButton>
+            <DialogHeader>
+              <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
+              <DialogDescription>{description}</DialogDescription>
+            </DialogHeader>
+            {fields.map((field) => (
+              <Field key={field.id} className="self-stretch" orientation="vertical">
+                <FieldLabel htmlFor="…">Name</FieldLabel>
+                <Input id="…" />
+                <FieldDescription>What members see on the class.</FieldDescription>
+                <FieldError>Enter a number of seconds.</FieldError>
+              </Field>
+            ))}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <Button>Save</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

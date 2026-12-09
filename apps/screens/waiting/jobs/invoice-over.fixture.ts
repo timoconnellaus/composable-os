@@ -50,6 +50,7 @@ export const fixture = {
     agencysWorkOrder: "WO‑48177\nMarcus Reid",
     property: "6/30 Stanmore Road\nStanmore",
     workDone: "Wed 9 Dec 2026\nSam Okafor\nHot water unit replaced",
+    currency: "AUD",
     moneyLines: [
       {
         id: "1",
@@ -187,6 +188,7 @@ export const fixture = {
     agencysWorkOrder: "WO‑48177\nMarcus Reid",
     property: "6/30 Stanmore Road\nStanmore",
     workDone: "Wed 9 Dec 2026\nSam Okafor\nHot water unit replaced",
+    currency: "AUD",
     moneyLines: [
       {
         id: "1",

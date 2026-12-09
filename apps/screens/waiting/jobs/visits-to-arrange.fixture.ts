@@ -90,6 +90,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    currency: "AUD",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -204,6 +205,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    currency: "AUD",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -318,6 +320,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    currency: "AUD",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -401,6 +404,7 @@ export const fixture = {
       },
     ],
     count4: 2,
+    currency: "AUD",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -550,6 +554,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    currency: "AUD",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -665,6 +670,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    currency: "AUD",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
