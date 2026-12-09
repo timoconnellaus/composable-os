@@ -12,7 +12,7 @@
 //   - `invoice_paid` with money on it is a paid period: an order born paid (periods.ts).
 //   - A failed renewal and an invoice the provider cannot finalize tell staff once each; a
 //     renewal needing the payer to confirm it keeps the provider's link for the payer.
-import type { CoreDatabase, CoreSubscriptionTable } from "@composable-os/db";
+import { type CoreDatabase, type CoreSubscriptionTable, flag } from "@composable-os/db";
 import { type Kysely, type Selectable, sql } from "kysely";
 import { guestMinorNotice } from "../agreements/enforce.ts";
 import { NotFoundError } from "../errors.ts";
@@ -99,7 +99,7 @@ export function reductionsOnly(
   const to = STATE_OF[read.status];
   const reducing = HOLDS[to] < HOLDS[row.state];
   const ending =
-    (read.cancelAtPeriodEnd && row.cancel_at_period_end !== 1) ||
+    (read.cancelAtPeriodEnd && !flag(row.cancel_at_period_end)) ||
     (read.cancelAt !== null && row.cancel_at === null);
   if (!reducing && !ending) return null;
   return {
@@ -108,7 +108,7 @@ export function reductionsOnly(
     trialEnd: row.trial_end,
     currentPeriodStart: row.current_period_start,
     currentPeriodEnd: row.current_period_end,
-    cancelAtPeriodEnd: read.cancelAtPeriodEnd || row.cancel_at_period_end === 1,
+    cancelAtPeriodEnd: read.cancelAtPeriodEnd || flag(row.cancel_at_period_end),
     cancelAt: read.cancelAt ?? row.cancel_at,
     canceledAt: read.canceledAt ?? row.canceled_at,
     endedAt: reducing ? read.endedAt : row.ended_at,
@@ -149,7 +149,7 @@ export function subscriptionSnapshot(row: SubscriptionRow): Record<string, unkno
     trialEnd: row.trial_end,
     currentPeriodStart: row.current_period_start,
     currentPeriodEnd: row.current_period_end,
-    cancelAtPeriodEnd: row.cancel_at_period_end === 1,
+    cancelAtPeriodEnd: flag(row.cancel_at_period_end),
     cancelAt: row.cancel_at,
     canceledAt: row.canceled_at,
     endedAt: row.ended_at,

@@ -125,9 +125,11 @@ async function reachableIds(db: Kysely<CoreDatabase>, plan: Plan, now: number): 
     (c): c is string => c !== null,
   );
   const at = ident(plan.atColumn);
+  // A datetime in any ISO-8601 form, offsets included, compared as an instant.
+  const instant = (x: string) => `CAST(${x} AS timestamptz)`;
   const { rows } = await db.executeQuery<Record<string, unknown>>(
     CompiledQuery.raw(
-      `SELECT id, ${cols.map(ident).join(", ")} FROM ${ident(plan.target.source)} WHERE ${at} IS NOT NULL AND julianday(${at}) >= julianday(?) AND julianday(${at}) <= julianday(?) LIMIT 2000`,
+      `SELECT id, ${cols.map(ident).join(", ")} FROM ${ident(plan.target.source)} WHERE ${at} IS NOT NULL AND ${instant(at)} >= ${instant("?")} AND ${instant(at)} <= ${instant("?")} LIMIT 2000`,
       [new Date(now - BEFORE_MS).toISOString(), new Date(now + AFTER_MS).toISOString()],
     ),
   );

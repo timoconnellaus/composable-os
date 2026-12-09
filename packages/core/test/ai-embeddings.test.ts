@@ -1,7 +1,6 @@
 // Embeddings (ADR 0154): queued in the same batch as a change, embedded only when the text's hash
 // changes, deleted when the record is deleted, made private or erased (ADR 0019), and never made
 // for private or metadata-only synced activities. Similar records and the post-commit hook.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -19,6 +18,7 @@ import {
   vectorId,
 } from "../src/index.ts";
 import { testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 let member: ActingUser;
@@ -43,17 +43,15 @@ beforeEach(async () => {
     },
   };
   // Each test starts with an empty queue (earlier files' writes queue records too).
-  await env.DB.prepare("DELETE FROM core_embedding_queue").run();
+  await rawSql.run("DELETE FROM core_embedding_queue");
 });
 
 const deps = () => ({ db, models, vectors });
 const queued = async () =>
-  (
-    await env.DB.prepare("SELECT object_type, record_id FROM core_embedding_queue").all<{
-      object_type: string;
-      record_id: string;
-    }>()
-  ).results;
+  await rawSql.all<{
+    object_type: string;
+    record_id: string;
+  }>("SELECT object_type, record_id FROM core_embedding_queue");
 
 describe("the queue and the hash", () => {
   it("queues a created record in the same batch and embeds it once", async () => {
@@ -83,11 +81,11 @@ describe("the queue and the hash", () => {
     expect(await queued()).toEqual([]);
 
     // Re-queued with identical text (e.g. a no-op save): the hash matches, nothing is sent.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_embedding_queue (object_type, record_id, queued_at) VALUES ('person', ?, ?)",
-    )
-      .bind(person.id, new Date().toISOString())
-      .run();
+      person.id,
+      new Date().toISOString(),
+    );
     const again = await drainEmbeddingQueue(deps());
     expect(again).toMatchObject({ taken: 1, embedded: 0, unchanged: 1 });
     expect(embedCalls).toHaveLength(1);
@@ -129,9 +127,7 @@ describe("the queue and the hash", () => {
     const out = await drainEmbeddingQueue(deps());
     expect(out.deleted).toBe(1);
     expect(vectors.ids()).not.toContain(await vectorId("task", task.id));
-    const state = await env.DB.prepare("SELECT 1 FROM core_embedding WHERE record_id = ?")
-      .bind(task.id)
-      .first();
+    const state = await rawSql.first("SELECT 1 FROM core_embedding WHERE record_id = ?", task.id);
     expect(state).toBeNull();
   });
 
@@ -143,9 +139,9 @@ describe("the queue and the hash", () => {
     };
     const out = await drainEmbeddingQueue({ db, models: failing, vectors });
     expect(out.failed).toBe(1);
-    const row = await env.DB.prepare("SELECT attempts FROM core_embedding_queue").first<{
+    const row = await rawSql.first<{
       attempts: number;
-    }>();
+    }>("SELECT attempts FROM core_embedding_queue");
     expect(row?.attempts).toBe(1);
     expect((await drainEmbeddingQueue(deps())).embedded).toBe(1);
   });
@@ -158,26 +154,23 @@ describe("restricted and private content", () => {
   }) {
     const id = newId("activity");
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_user_id, author_actor,
          created_at, updated_at, private_to, disclosure)
        VALUES (?, 'email', 'Confidential offer', 'Salary details for the candidate', '{}', ?, ?, 'human', ?, ?, ?, ?)`,
-    )
-      .bind(
-        id,
-        now,
-        member.id,
-        now,
-        now,
-        overrides.private_to ?? null,
-        overrides.disclosure ?? null,
-      )
-      .run();
-    await env.DB.prepare(
+      id,
+      now,
+      member.id,
+      now,
+      now,
+      overrides.private_to ?? null,
+      overrides.disclosure ?? null,
+    );
+    await rawSql.run(
       "INSERT INTO core_embedding_queue (object_type, record_id, queued_at) VALUES ('activity', ?, ?)",
-    )
-      .bind(id, now)
-      .run();
+      id,
+      now,
+    );
     return id;
   }
 
@@ -197,14 +190,12 @@ describe("restricted and private content", () => {
     const id = await syncedActivity({ disclosure: "full" });
     await drainEmbeddingQueue(deps());
     expect(vectors.size).toBe(1);
-    await env.DB.prepare("UPDATE core_activity SET private_to = ? WHERE id = ?")
-      .bind(member.id, id)
-      .run();
-    await env.DB.prepare(
+    await rawSql.run("UPDATE core_activity SET private_to = ? WHERE id = ?", member.id, id);
+    await rawSql.run(
       "INSERT INTO core_embedding_queue (object_type, record_id, queued_at) VALUES ('activity', ?, ?)",
-    )
-      .bind(id, new Date().toISOString())
-      .run();
+      id,
+      new Date().toISOString(),
+    );
     expect((await drainEmbeddingQueue(deps())).deleted).toBe(1);
     expect(vectors.size).toBe(0);
   });
@@ -212,17 +203,20 @@ describe("restricted and private content", () => {
   it("does not embed system timeline posts", async () => {
     const id = newId("activity");
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_activity (id, type, subject, payload, occurred_at, author_user_id, author_actor, created_at, updated_at)
        VALUES (?, 'system', 'Stage changed', '{"kind":"field_change"}', ?, ?, 'system', ?, ?)`,
-    )
-      .bind(id, now, member.id, now, now)
-      .run();
-    await env.DB.prepare(
+      id,
+      now,
+      member.id,
+      now,
+      now,
+    );
+    await rawSql.run(
       "INSERT INTO core_embedding_queue (object_type, record_id, queued_at) VALUES ('activity', ?, ?)",
-    )
-      .bind(id, now)
-      .run();
+      id,
+      now,
+    );
     await drainEmbeddingQueue(deps());
     expect(embedCalls).toEqual([]);
   });
@@ -257,9 +251,7 @@ describe("erase (ADR 0019)", () => {
       context(member, { models }),
     );
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_ai_summary WHERE subject_id = ?")
-        .bind(person.id)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_ai_summary WHERE subject_id = ?", person.id),
     ).not.toBeNull();
 
     // The post-commit hook is how cos-app drains right after the erase.
@@ -273,17 +265,17 @@ describe("erase (ADR 0019)", () => {
     await drainAllEmbeddings(deps());
     expect(vectors.ids()).not.toContain(await vectorId("person", person.id));
     expect(vectors.ids()).not.toContain(await vectorId("activity", note.id));
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_embedding WHERE record_id IN (?, ?)",
-    )
-      .bind(person.id, note.id)
-      .first<{ n: number }>();
+      person.id,
+      note.id,
+    );
     expect(left?.n).toBe(0);
-    const summaries = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_ai_summary WHERE subject_id = ? OR sources LIKE ?",
-    )
-      .bind(person.id, `%${person.id}%`)
-      .first<{ n: number }>();
+    const summaries = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_ai_summary WHERE subject_id = ? OR CAST(sources AS text) LIKE ?",
+      person.id,
+      `%${person.id}%`,
+    );
     expect(summaries?.n).toBe(0);
   });
 });
@@ -388,10 +380,8 @@ describe("post-commit hook and backfill", () => {
   });
 
   it("walks existing records once, queueing the ones never embedded", async () => {
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = ?")
-      .bind(EMBEDDING_BACKFILL_SETTING)
-      .run();
-    await env.DB.prepare("DELETE FROM core_embedding").run();
+    await rawSql.run("DELETE FROM core_settings WHERE key = ?", EMBEDDING_BACKFILL_SETTING);
+    await rawSql.run("DELETE FROM core_embedding");
     let total = 0;
     for (let i = 0; i < 50; i++) {
       const r = await backfillEmbeddingQueue(db, new Date().toISOString());

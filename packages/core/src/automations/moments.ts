@@ -55,6 +55,9 @@ const asNumber = (value: unknown): number | null => {
 
 const clampMinutes = (n: number) => Math.min(Math.max(0, n), MAX_MOMENT_MINUTES);
 
+/** A bound number of minutes, typed: Postgres cannot type a bare parameter (`$1 IS NOT NULL`). */
+const boundMinutes = (n: number | null) => sql<number | null>`CAST(${n} AS double precision)`;
+
 /**
  * Where a record's minutes come from, as SQL over the record (`r`) and, one relation away, the
  * record it points to (`t`): its number, else the setting. The largest any record can have
@@ -69,8 +72,18 @@ interface MinutesPlan {
   max: number;
 }
 
+/** The minutes between 0 and the most, null kept null (Postgres's least/greatest skip a null). */
 const clamp = (column: RawBuilder<unknown>) =>
-  sql<number | null>`max(0, min(${MAX_MOMENT_MINUTES}, ${column}))`;
+  sql<
+    number | null
+  >`CASE WHEN ${column} IS NULL THEN NULL ELSE greatest(0, least(${MAX_MOMENT_MINUTES}, ${column})) END`;
+
+/** An instant (ISO text, or a `timestamptz` column) as a value both sides of a comparison share. */
+const instant = (value: unknown) => sql<number>`CAST(${value} AS timestamptz)`;
+
+/** An instant as ISO text with milliseconds and `Z`, as `toISOString` writes it. */
+const isoOf = (value: unknown) =>
+  sql<string>`to_char(CAST(${value} AS timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 async function minutesPlan(
   db: Kysely<CoreDatabase>,
@@ -79,7 +92,7 @@ async function minutesPlan(
 ): Promise<MinutesPlan | null> {
   if (typeof minutes === "number") {
     const n = clampMinutes(minutes);
-    return { expr: sql<number>`${n}`, join: null, max: n };
+    return { expr: boundMinutes(n), join: null, max: n };
   }
   const ext = def.extension;
   const settings = minutes.setting && ext ? await extensionSettingValues(db, ext) : {};
@@ -87,8 +100,7 @@ async function minutesPlan(
   const setting = settingValue === null ? null : clampMinutes(settingValue);
   const orSetting = (own: RawBuilder<unknown>) =>
     sql<number | null>`coalesce(${clamp(own)}, ${setting})`;
-  if (!minutes.field)
-    return { expr: sql<number | null>`${setting}`, join: null, max: setting ?? 0 };
+  if (!minutes.field) return { expr: boundMinutes(setting), join: null, max: setting ?? 0 };
   const parts = minutes.field.split(".");
   if (parts.length === 1) {
     const field = def.fields.find((f) => f.name === parts[0]);
@@ -157,21 +169,17 @@ export async function recordsAtMoment(
   const from = new Date(sign < 0 ? now - lookback : now - lookback - span).toISOString();
   const until = new Date(sign < 0 ? now + span : now).toISOString();
   const anchor = sql.ref(`r.${anchorColumn}`);
-  const moment = sql<number>`julianday(${anchor}) + ${sign} * ${plan.expr} / 1440.0`;
-  const anchorIso = sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${anchor})`;
+  const moment = sql<number>`CAST(${anchor} AS timestamptz) + ${sql.raw(String(sign))} * CAST(${plan.expr} AS double precision) * interval '1 minute'`;
+  const anchorIso = isoOf(anchor);
   let query = (db as AnyDb)
     .selectFrom(visibleSource(orgReader(db), def, "r"))
-    .select([
-      "r.id as id",
-      anchorIso.as("anchor"),
-      sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${moment})`.as("moment"),
-    ])
+    .select(["r.id as id", anchorIso.as("anchor"), isoOf(moment).as("moment")])
     .where(anchor, "is not", null)
-    .where(sql`julianday(${anchor})`, ">", sql`julianday(${from})`)
-    .where(sql`julianday(${anchor})`, "<=", sql`julianday(${until})`)
+    .where(instant(anchor), ">", instant(from))
+    .where(instant(anchor), "<=", instant(until))
     .where(plan.expr, "is not", null)
-    .where(sql<boolean>`${moment} <= julianday(${at.toISOString()})`)
-    .where(sql<boolean>`${moment} > julianday(${new Date(now - lookback).toISOString()})`);
+    .where(sql<boolean>`${moment} <= ${instant(at.toISOString())}`)
+    .where(sql<boolean>`${moment} > ${instant(new Date(now - lookback).toISOString())}`);
   if (plan.join) {
     query = query.leftJoin(
       visibleSource(orgReader(db), plan.join.target, "t"),
@@ -190,7 +198,7 @@ export async function recordsAtMoment(
   if (options.automationId) {
     // A record this automation already ran for at this value of the field (the run's key).
     query = query.where(
-      sql<boolean>`NOT EXISTS (SELECT 1 FROM core_automation_runs x WHERE x.automation_id = ${options.automationId} AND x.record_object = ${trigger.object} AND x.record_id = r.id AND json_extract(x.trigger, '$.key') = r.id || ':' || ${anchorIso})`,
+      sql<boolean>`NOT EXISTS (SELECT 1 FROM core_automation_runs x WHERE x.automation_id = ${options.automationId} AND x.record_object = ${trigger.object} AND x.record_id = r.id AND x.trigger ->> 'key' = r.id || ':' || ${anchorIso})`,
     );
   }
   const rows = (await query

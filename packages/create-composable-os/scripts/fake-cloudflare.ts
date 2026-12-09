@@ -10,7 +10,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { FakeCloudflare } from "@composable-os/release/testing";
-import { nodeSqliteEngine } from "@composable-os/release/testing/node";
 
 const TOKEN = "local-fake-cloudflare-token";
 const ACCOUNT = "localfakeaccount0000000000000000";
@@ -20,7 +19,6 @@ const port = Number(args[args.indexOf("--port") + 1] ?? 8787) || 8787;
 const cf = new FakeCloudflare({
   token: TOKEN,
   accountId: ACCOUNT,
-  sql: nodeSqliteEngine,
   subdomain: "local",
 });
 function summaryJson() {

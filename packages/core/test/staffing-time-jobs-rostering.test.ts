@@ -2,9 +2,9 @@
 // visit, a staffed crew place counting to the visit's job) records through its own tools as
 // Rostering's `recordsTime` says; Rostering's tools record as before; the rosterers approve every
 // entry and a holder of the job's readers permission who does not roster cannot.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal } from "./helpers.ts";
 import {
@@ -38,9 +38,11 @@ async function create(object: string, values: Record<string, unknown>) {
   ).id;
 }
 async function setRecording(on: boolean) {
-  await env.DB.prepare("UPDATE core_extension_settings SET value = ? WHERE extension_id = ?")
-    .bind(JSON.stringify({ recordsTime: on }), roster)
-    .run();
+  await rawSql.run(
+    "UPDATE core_extension_settings SET value = ? WHERE extension_id = ?",
+    JSON.stringify({ recordsTime: on }),
+    roster,
+  );
 }
 const enter = (who: ActingUser, against: unknown, day: string, pack = ext) =>
   time("enter", { startsAt: `${day}T09:00`, endsAt: `${day}T10:00`, against }, who, pack);
@@ -65,11 +67,13 @@ beforeAll(async () => {
     },
     admin,
   );
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(roster, JSON.stringify({ recordsTime: true }), NOW, admin.id)
-    .run();
+    roster,
+    JSON.stringify({ recordsTime: true }),
+    NOW,
+    admin.id,
+  );
   await grant(reader, [`${ext}:manage`]);
   await grant(rosterer, [`${roster}:manage`]);
   open = await create(`${ext}.step`, { name: "Booked", type: "open", position: 1 });

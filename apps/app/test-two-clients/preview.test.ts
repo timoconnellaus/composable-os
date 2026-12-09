@@ -15,6 +15,7 @@ import {
   setUpTwoClients,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PREVIEW_ENTER_PATH, previewCookieName } from "../src/server/build/preview.ts";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
@@ -34,9 +35,9 @@ const start = async (request: Request) => {
     draft: isDraftScope(scope),
     signedIn: signedIn.ok ? (signedIn.principal?.userId ?? null) : null,
   });
-  const { results } = await scope.DB.prepare(
-    "SELECT value FROM core_meta WHERE key = 'preview-test'",
-  ).all<{ value: string }>();
+  const { results } = await asD1(scope.DB)
+    .prepare("SELECT value FROM core_meta WHERE key = 'preview-test'")
+    .all<{ value: string }>();
   return new Response(results[0]?.value ?? "none");
 };
 const parts: AppParts = { app: { fetch: (request) => start(request) }, start };
@@ -71,14 +72,18 @@ let staffOfA: string;
 beforeAll(async () => {
   await setUpTwoClients(env as never);
   const live = await liveEnvOf(a.id);
-  await live.DB.prepare(
-    "INSERT OR REPLACE INTO core_meta (key, value) VALUES ('preview-test', 'live')",
-  ).run();
+  await asD1(live.DB)
+    .prepare(
+      "INSERT INTO core_meta (key, value) VALUES ('preview-test', 'live') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    )
+    .run();
   const copy = previewCopyOf(live);
   if (!copy) throw new Error("gym-a has no preview copy");
   await copy.fill();
   const draft = copy.environment<Env>();
-  await draft.DB.prepare("UPDATE core_meta SET value = 'copy' WHERE key = 'preview-test'").run();
+  await asD1(draft.DB)
+    .prepare("UPDATE core_meta SET value = 'copy' WHERE key = 'preview-test'")
+    .run();
   staffOfA = (await makePreviewViewers(draft.DB)).staff;
 });
 
@@ -117,9 +122,9 @@ describe("a client's preview hostname", () => {
     // The staff hostname is still live.
     const live = await liveEnvOf(a.id);
     expect(
-      await live.DB.prepare("SELECT value FROM core_meta WHERE key = 'preview-test'").first(
-        "value",
-      ),
+      await asD1(live.DB)
+        .prepare("SELECT value FROM core_meta WHERE key = 'preview-test'")
+        .first("value"),
     ).toBe("live");
   });
 

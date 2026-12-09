@@ -5,7 +5,7 @@
 // tool once. A tool declared `risk: "read"` cannot write, in a dry run or out of one. Test mode
 // reports a write tool as not run, with a placeholder for the step (the report itself:
 // courses.test.ts, where one shipped extension may call another's tool).
-import { env } from "cloudflare:workers";
+
 import {
   type Actor,
   createTestSimulation,
@@ -13,7 +13,9 @@ import {
   invokeByName,
   parseFloor,
 } from "@composable-os/core";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { db, rawSql } from "./database.ts";
 import { call, context, createAdmin, install, source, unique } from "./helpers.ts";
 
 let admin: Awaited<ReturnType<typeof createAdmin>>;
@@ -102,9 +104,10 @@ beforeAll(async () => {
 });
 
 async function setPreset(preset: "cautious" | "balanced" | "autonomous") {
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset }),
+  );
 }
 
 async function newItem(): Promise<string> {
@@ -124,21 +127,20 @@ async function nameOf(itemId: string): Promise<string> {
 }
 
 async function ran(itemId: string): Promise<unknown> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ value: string }>(
     "SELECT value FROM core_extension_kv WHERE extension_id = ? AND key = ?",
-  )
-    .bind(id, `ran:${itemId}`)
-    .first<{ value: string }>();
-  return row ? JSON.parse(row.value) : null;
+    id,
+    `ran:${itemId}`,
+  );
+  return row ? jsonColumnOf(db, row.value) : null;
 }
 
 /** Writes the tool's extension made: zero until a person approves. */
 async function extensionWrites(itemId: string): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.actor = 'extension'",
-  )
-    .bind(itemId)
-    .first<{ n: number }>();
+    itemId,
+  );
   return row?.n ?? 0;
 }
 
@@ -193,13 +195,12 @@ describe("a queued extension tool", () => {
         expect(await nameOf(itemId)).toBe("Before");
         expect(await ran(itemId)).toBeNull();
         expect(await extensionWrites(itemId)).toBe(0);
-        const pending = await env.DB.prepare(
+        const pending = await rawSql.first<{ operation: string; status: string; input: string }>(
           "SELECT operation, status, input FROM core_pending_action WHERE id = ?",
-        )
-          .bind(actionId)
-          .first<{ operation: string; status: string; input: string }>();
+          actionId,
+        );
         expect(pending).toMatchObject({ operation: `x.${id}.${name}`, status: "pending" });
-        expect(JSON.parse(pending?.input ?? "{}")).toEqual({ id: itemId, name: "After" });
+        expect(jsonColumn(pending?.input ?? "{}")).toEqual({ id: itemId, name: "After" });
 
         // The caller is told the tool has not run.
         expect((queued as { message: string }).message).toContain("The tool has not run");
@@ -271,11 +272,11 @@ describe("a read tool", () => {
     expect(await nameOf(itemId)).toBe("Before");
     const store = await call<{ refused?: string }>(admin, `x.${id}.peekStore`, { id: itemId });
     expect(store.refused).toContain("read tool");
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_extension_kv WHERE extension_id = ? AND key = ?",
-    )
-      .bind(id, `peek:${itemId}`)
-      .first<{ n: number }>();
+      id,
+      `peek:${itemId}`,
+    );
     expect(row?.n).toBe(0);
     await expect(call(admin, `x.${id}.look`, { id: itemId })).resolves.toEqual({
       name: "Before",
@@ -299,11 +300,10 @@ describe("a read tool", () => {
   it("in test mode it is not recorded as a run, and a refusal there never counts towards quarantine", async () => {
     const runs = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_extension_runs WHERE extension_id = ? AND name = 'askAi'",
+          id,
         )
-          .bind(id)
-          .first<{ n: number }>()
       )?.n ?? 0;
     const before = await runs();
     for (let i = 0; i < 4; i++) {
@@ -313,11 +313,10 @@ describe("a read tool", () => {
       ).resolves.toMatchObject({ $notRunInTestMode: true });
     }
     expect(await runs()).toBe(before);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ status: string; failure_count: number }>(
       "SELECT status, failure_count FROM core_extensions WHERE id = ?",
-    )
-      .bind(id)
-      .first<{ status: string; failure_count: number }>();
+      id,
+    );
     expect(row).toMatchObject({ status: "active", failure_count: 0 });
   });
 });

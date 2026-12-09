@@ -15,6 +15,8 @@
 // and chat (step 4); snooze with reply targets (step 5). Categories (`conversation.setCategory`),
 // Settings → Inbox and saved replies are step 3's: operations/inbox-settings.ts and
 // operations/saved-reply.ts.
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { enqueueConversationEmbeddings, enqueueEmbeddings } from "../ai/embedding.ts";
@@ -177,14 +179,17 @@ export const inboxList = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    // The status and "nobody has it" are tested row by row (the unary +), so the page walks the
-    // sort index (core_conversation_activity_idx) and stops at its limit instead of sorting every
-    // open conversation. One person's or one assignee's conversations use their own indexes.
+    // The status and "nobody has it" are tested row by row (once a unary +, which kept
+    // SQLite's planner off their indexes), so the page walks the sort index
+    // (core_conversation_activity_idx) and stops at its limit instead of sorting every open
+    // conversation. One person's or one assignee's conversations use their own indexes.
+    const rowByRow = (column: string) => sql.ref(column);
     let query = conversationQuery(ctx.db)
-      .where(sql<boolean>`+c.status IN ${jsonList(input.status)}`)
+      .where(sql<boolean>`${rowByRow("c.status")} IN ${jsonList(input.status)}`)
       .where(conversationReadable(viewer(ctx), "c"));
     if (input.view === "mine") query = query.where("c.assignee_id", "=", ctx.user.id);
-    if (input.view === "unassigned") query = query.where(sql<boolean>`+c.assignee_id IS NULL`);
+    if (input.view === "unassigned")
+      query = query.where(sql<boolean>`${rowByRow("c.assignee_id")} IS NULL`);
     if (input.channel) query = query.where("c.channel", "=", input.channel);
     if (input.category) query = query.where("c.category", "=", input.category);
     if (input.personId) query = query.where("c.person_id", "=", input.personId);
@@ -315,7 +320,9 @@ export const conversationGet = defineOperation({
           .where("c.person_id", "=", row.person_id)
           .where("c.id", "<>", row.id)
           .where(conversationReadable(viewer(ctx), "c"))
-          .orderBy("c.last_inbound_at", "desc")
+          // Never-answered ones last on both databases (Postgres sorts nulls first when descending).
+          .orderBy(sql`c.last_inbound_at DESC NULLS LAST`)
+          .orderBy("c.id", "desc")
           .limit(10)
           .execute()
       : [];
@@ -325,7 +332,7 @@ export const conversationGet = defineOperation({
         row.about_object ? (titles.get(`${row.about_object}:${row.about_id}`) ?? null) : undefined,
       ),
       messages: page.reverse().map((m) => {
-        const payload = JSON.parse(m.payload) as Record<string, unknown>;
+        const payload = jsonColumn(m.payload) as Record<string, unknown>;
         const note = m.type === "note";
         return {
           id: m.id,
@@ -630,9 +637,10 @@ export const conversationLinkPerson = defineOperation({
         })
         .where("id", "=", row.id),
       // Its messages (not its notes) join the Person's timeline: one statement however many.
-      sql`INSERT OR IGNORE INTO core_activity_links (activity_id, object_type, record_id)
-        SELECT a.id, 'person', ${personId} FROM core_activity a
-        WHERE a.conversation_id = ${row.id} AND a.type IN ('email', 'chat')`.compile(ctx.db),
+      sql`INSERT INTO core_activity_links (activity_id, object_type, record_id)
+        SELECT a.id, 'person', CAST(${personId} AS text) FROM core_activity a
+        WHERE a.conversation_id = ${row.id} AND a.type IN ('email', 'chat')
+        ON CONFLICT DO NOTHING`.compile(ctx.db),
     );
     ctx.recordChange({
       object: "conversation",

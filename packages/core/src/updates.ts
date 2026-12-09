@@ -1,8 +1,8 @@
 // The self-updater's port (ADR 0054, ADR 0164). update.* operations read and write the
-// deployment's release state in D1 and call this port for everything that leaves the Worker:
+// deployment's release state in its database and call this port for everything that leaves the Worker:
 // GitHub Releases (read-only, public) and the Cloudflare API (with the stored scoped token). cos-app
 // implements it in src/server/updater.ts; tests pass a fake.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type {
   AutomationControl,
   Channel,
@@ -44,12 +44,23 @@ export interface UpdaterRuntime {
     run: RunRecord;
     record: (run: RunRecord) => Promise<void>;
     automations: AutomationControl;
+    /**
+     * The admin's word that the database provider's backup was taken just before. Without it an
+     * update is refused before anything changes, as `cos upgrade` refuses without
+     * `--backup-taken`.
+     */
+    backupTaken?: boolean;
   }): Promise<UpdateOutcome>;
-  /** Redeploys `run.from_version` and restores `run.bookmark`. */
+  /**
+   * Redeploys `run.from_version`. No data is restored: after an update that applied migrations
+   * it is refused unless `databaseRestored`.
+   */
   rollback(input: {
     run: RunRecord;
     state: DeploymentState;
     automations: AutomationControl;
+    /** The admin's word that the database was restored from the backup taken before the update. */
+    databaseRestored?: boolean;
   }): Promise<void>;
 }
 
@@ -67,7 +78,7 @@ export function automationControlFor(db: Kysely<CoreDatabase>): AutomationContro
         .where("key", "=", KILL_SWITCH_SETTING)
         .executeTakeFirst();
       try {
-        return row ? JSON.parse(row.value) === true : false;
+        return row ? jsonColumnOf(db, row.value) === true : false;
       } catch {
         return false;
       }

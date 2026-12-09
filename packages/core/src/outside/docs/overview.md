@@ -44,7 +44,7 @@ linked and what a customer may see are rules of the host.
 
 - `outside/ingest.ts` reads any booking-system session (the file source, the fake, a system
   connected later) and plans one batch that replaces the copy of a kind, written set based within
-  D1's limits.
+  the limits.
 - `outside/match.ts` holds the host's side of matching: which live Persons and staff accounts hold
   an address, the erased-address list and the suppressed refs, and the links already held. The
   rules themselves are the contract package's `matchPeople`.

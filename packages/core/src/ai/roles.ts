@@ -8,7 +8,7 @@
 // Each layer may set a role's provider, model, params and fallback. Every resolved choice, and
 // its fallback, is checked against what the role needs (tool use, JSON schema, context size,
 // vision, embeddings); an unsuitable model is rejected when it is configured and again when it is
-// resolved. Admin overrides are settings only: provider keys never live in D1 (ADR 0151).
+// resolved. Admin overrides are settings only: provider keys never live in the database (ADR 0151).
 
 export const MODEL_ROLES = [
   "build",

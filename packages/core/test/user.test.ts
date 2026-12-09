@@ -1,5 +1,4 @@
 // user.list and user.updateRole.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -8,6 +7,7 @@ import {
   invoke,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -43,9 +43,10 @@ describe("user.updateRole", () => {
       context(admin),
     );
     expect(result).toMatchObject({ id: target.id, role: "viewer", previousRole: "member" });
-    const row = await env.DB.prepare("SELECT role FROM core_user WHERE id = ?")
-      .bind(target.id)
-      .first<{ role: string }>();
+    const row = await rawSql.first<{ role: string }>(
+      "SELECT role FROM core_user WHERE id = ?",
+      target.id,
+    );
     expect(row?.role).toBe("viewer");
     expect((await auditChanges(target.id)).at(-1)).toMatchObject({
       object_type: "user",
@@ -65,9 +66,10 @@ describe("user.updateRole", () => {
 
   it("cannot demote the last admin", async () => {
     // Make `admin` the only admin in this file's database.
-    await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE role = 'admin' AND id <> ?")
-      .bind(admin.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET role = 'member' WHERE role = 'admin' AND id <> ?",
+      admin.id,
+    );
     await expect(
       invoke("user.updateRole", { id: admin.id, role: "member" }, context(admin)),
     ).rejects.toBeInstanceOf(ConflictError);
@@ -87,12 +89,12 @@ describe("user.updateRole", () => {
         context({ ...second, role: "admin" }),
       ),
     ).rejects.toBeInstanceOf(ConflictError);
-    const admins = await env.DB.prepare("SELECT id FROM core_user WHERE role = 'admin'").all();
-    expect(admins.results).toEqual([{ id: second.id }]);
+    const admins = await rawSql.all("SELECT id FROM core_user WHERE role = 'admin'");
+    expect(admins).toEqual([{ id: second.id }]);
   });
 
   it("keeps an admin when two admins demote each other at the same time", async () => {
-    await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE role = 'admin'").run();
+    await rawSql.run("UPDATE core_user SET role = 'member' WHERE role = 'admin'");
     const a = await createUser("admin");
     const b = await createUser("admin");
     const results = await Promise.allSettled([
@@ -100,9 +102,9 @@ describe("user.updateRole", () => {
       invoke("user.updateRole", { id: b.id, role: "member" }, context(a)),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const admins = await env.DB.prepare(
+    const admins = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_user WHERE role = 'admin'",
-    ).first<{ n: number }>();
+    );
     expect(admins?.n).toBe(1);
   });
 

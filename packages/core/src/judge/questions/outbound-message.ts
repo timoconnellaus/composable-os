@@ -357,10 +357,11 @@ function findingLine(f: OutboundFinding): string {
   return `${where} ${FINDING_WORDS[f.kind]}${quote}`;
 }
 
-export function parseOutboundCheck(text: string | null | undefined): OutboundCheck | null {
+export function parseOutboundCheck(text: unknown): OutboundCheck | null {
   if (!text) return null;
   try {
-    const value = JSON.parse(text) as OutboundCheck;
+    // Parsed jsonb, or text (written out: evals/judge compiles this without the db).
+    const value = (typeof text === "string" ? JSON.parse(text) : text) as OutboundCheck;
     return value && (value.status === "checked" || value.status === "unchecked") ? value : null;
   } catch {
     return null;

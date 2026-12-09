@@ -15,9 +15,10 @@
 //   whose record was the subject, a notification that links to them, an extension row related to
 //   them, an assistant conversation that looked them up). Never across the database.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { scrubPattern } from "../assistant/scrub.ts";
+import { escapeLike } from "../filter.ts";
 import { jsonList } from "./common.ts";
 import { sha256Ref } from "./erase-log.ts";
 
@@ -86,7 +87,7 @@ async function formerValues(
   for (const row of rows) {
     let diff: Record<string, { before?: unknown; after?: unknown }>;
     try {
-      diff = JSON.parse(row.diff) as typeof diff;
+      diff = jsonColumn(row.diff) as typeof diff;
     } catch {
       continue;
     }
@@ -183,7 +184,7 @@ export async function personSubject(
   ]);
   const profiles = people.flatMap((p) => {
     try {
-      return (JSON.parse(p.social_profiles) as { url?: unknown }[])
+      return (jsonColumn(p.social_profiles) as { url?: unknown }[])
         .map((s) => s.url)
         .filter((u): u is string => typeof u === "string");
     } catch {
@@ -193,9 +194,9 @@ export async function personSubject(
   const lower = (values: readonly string[]) => values.map((e) => e.trim().toLowerCase());
   // A live address of theirs is theirs. One they held before (in the audit, an address change, or
   // left behind in the Trash) is theirs only while no other identified Person holds it now (#302).
-  const current = lower(emails.filter((e) => e.live === 1).map((e) => e.email));
+  const current = lower(emails.filter((e) => flag(e.live)).map((e) => e.email));
   const before = lower([
-    ...emails.filter((e) => e.live !== 1).map((e) => e.email),
+    ...emails.filter((e) => !flag(e.live)).map((e) => e.email),
     ...former.filter((v) => v.includes("@")),
     ...changed.former,
   ]).filter((a) => !current.includes(a));
@@ -333,25 +334,24 @@ export function aboutPattern(terms: readonly string[], names: readonly string[])
   return scrubPattern({ terms: [...terms], names: [...names] });
 }
 
-/** Terms bound one by one; past this many, one json_each parameter (D1 binds 100 per query). */
-const INLINE_TERMS = 60;
+/** `%term%` for `LIKE … ESCAPE '\'`: the term's own `%`, `_` and `\` match only themselves. */
+const containing = (term: string) => `%${escapeLike(term)}%`;
 
 /**
- * Does `text` (an SQL expression) contain one of the lower-cased terms? Bound as
- * `instr(lower(text), ?) > 0 OR …`, not a json_each join, because D1 counts every json_each row
- * it walks as a row read: a join would bill each scanned row once per term.
+ * Does `text` (an SQL expression; a `jsonb` one cast to text by the caller) contain one of the
+ * lower-cased terms? Bound as `lower(text) LIKE '%term%' OR …`, not a join over the terms, so
+ * each scanned row is matched once. With `db` given it stays inline; without, past INLINE_TERMS
+ * it is one JSON parameter.
  */
 export function mentionsSql(
   terms: readonly string[],
   text: RawBuilder<unknown> | ReturnType<typeof sql>,
 ): RawBuilder<SqlBool> {
-  if (!terms.length) return sql<SqlBool>`0`;
-  if (terms.length > INLINE_TERMS) {
-    return sql<SqlBool>`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(terms)}) t
-      WHERE instr(lower(${text}), t.value) > 0)`;
-  }
+  if (!terms.length) return sql<SqlBool>`1 = 0`;
+  const lowered = sql`lower(CAST(${text} AS text))`;
+
   return sql<SqlBool>`(${sql.join(
-    terms.map((t) => sql`instr(lower(${text}), ${t}) > 0`),
+    terms.map((t) => sql`${lowered} LIKE ${containing(t)} ESCAPE '\\'`),
     sql` OR `,
   )})`;
 }

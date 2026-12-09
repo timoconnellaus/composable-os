@@ -2,8 +2,9 @@
 // Stage 6b (ADR 0170, 0171, 0173): automation run-as (AC4: binding, consent recorded, revocation
 // pauses and notifies), webhook and sync-event triggers end to end (AC5), the events outbox
 // (exactly once after a failed queue send) and private synced content kept out of triggers.
-// Real D1, the integration host with the fake provider, the real webhook gatekeeper, Workflows
+// Real Postgres, the integration host with the fake provider, the real webhook gatekeeper, Workflows
 // (introspected) and Worker Loader.
+
 import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import {
@@ -15,12 +16,14 @@ import {
   recordIntegrationEvents,
   retryOutbox,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runRow, runsOf, setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { context, createAdmin, createMember, db, install, unique } from "./helpers.ts";
 
@@ -125,11 +128,10 @@ async function automationRow(id: string) {
 }
 
 async function pausedNotices(automationId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ user_id: string; title: string }>(
     "SELECT user_id, title FROM core_notifications WHERE type = 'automation.paused' AND link LIKE ?",
-  )
-    .bind(`%${automationId}%`)
-    .all<{ user_id: string; title: string }>();
+    `%${automationId}%`,
+  );
   return results;
 }
 
@@ -165,10 +167,9 @@ beforeEach(() => {
 
 describe("AC4: run-as bindings", () => {
   it("an automation that declares connections installs waiting for them, and will not run", async () => {
-    expect(await automationRow(WELCOME)).toMatchObject({
-      paused_reason: "Waiting for connections",
-      enabled: 1,
-    });
+    const row = await automationRow(WELCOME);
+    expect(row).toMatchObject({ paused_reason: "Waiting for connections" });
+    expect(flag(row?.enabled)).toBe(true);
     const detail = await op<{ connections: { slot: string; binding: unknown }[]; status: string }>(
       admin,
       "automation.get",
@@ -210,10 +211,10 @@ describe("AC4: run-as bindings", () => {
     expect(bound.pausedReason).toBeNull();
     expect(bound.connections[0]?.binding).toMatchObject({ connectionId: mine, boundBy: member.id });
     expect(await automationRow(WELCOME)).toMatchObject({ paused_reason: null });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ outcome: string; user_id: string }>(
       "SELECT outcome, user_id FROM core_audit WHERE operation = 'automation.bindConnection' AND outcome = 'ok'",
-    ).all<{ outcome: string; user_id: string }>();
-    expect(audit.results).toEqual([{ outcome: "ok", user_id: member.id }]);
+    );
+    expect(audit).toEqual([{ outcome: "ok", user_id: member.id }]);
   });
 
   it("a step reaches the bound connection as its owner; outbound waits for review, then the run resumes", async () => {
@@ -233,7 +234,9 @@ describe("AC4: run-as bindings", () => {
       .select(["owner_user_id", "resources"])
       .where("id", "=", binding.connection_id)
       .executeTakeFirstOrThrow();
-    const ownerAddress = /fake:\/\/outbox\/([^"]+)"/.exec(owner.resources)?.[1] as string;
+    const ownerAddress = /fake:\/\/outbox\/([^"]+)"/.exec(
+      JSON.stringify(jsonColumn(owner.resources)),
+    )?.[1] as string;
     const { runId } = await runWelcome(admin, "Ada");
     expect(runId).toBeDefined();
     await waitFor(runId as string, "review");
@@ -249,7 +252,7 @@ describe("AC4: run-as bindings", () => {
       actor: "automation",
       user_id: owner.owner_user_id,
     });
-    expect(JSON.parse(pending[0]?.origin as string)).toMatchObject({
+    expect(jsonColumn(pending[0]?.origin as string)).toMatchObject({
       automationId: WELCOME,
       runId,
     });
@@ -333,9 +336,8 @@ describe("AC4: run-as bindings", () => {
     expect(result.pausedAutomations).toEqual([WELCOME]);
     expect((await automationRow(WELCOME)).paused_reason).toMatch(/was deactivated/);
     const { resolveActingUser } = await import("@composable-os/core");
-    const { createCrmDb } = await import("@composable-os/db");
     await expect(
-      resolveActingUser(createCrmDb(env.DB), {
+      resolveActingUser(env.DB, {
         userId: leaver.id,
         email: leaver.email,
         name: leaver.name,
@@ -399,9 +401,9 @@ describe("AC5: webhook and sync-event triggers", () => {
     ).toBe(200);
     const unconsumed = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_integration_event WHERE source = 'webhook' AND consumed_at IS NULL",
-        ).first<{ n: number }>()
+        )
       )?.n ?? 0;
     await vi.waitFor(async () => expect(await unconsumed()).toBe(2), { timeout: 10_000 });
 
@@ -416,12 +418,12 @@ describe("AC5: webhook and sync-event triggers", () => {
     for (const instance of await introspector.get()) await instance.waitForStatus("complete");
     const run = await runRow(polled.runIds[0] as string);
     expect(run.status).toBe("completed");
-    expect(JSON.parse(run.trigger)).toMatchObject({
+    expect(jsonColumn(run.trigger)).toMatchObject({
       type: "webhook",
       integration: { source: "webhook", type: "invoice.paid" },
     });
-    const task = await env.DB.prepare("SELECT title FROM core_task WHERE title = 'Paid 42'").all();
-    expect(task.results).toHaveLength(1);
+    const task = await rawSql.all("SELECT title FROM core_task WHERE title = 'Paid 42'");
+    expect(task).toHaveLength(1);
     expect(await unconsumed()).toBe(0);
     // A second tick finds nothing; re-dispatching the same event starts nothing new.
     expect(await pollIntegrationEvents(env)).toMatchObject({ consumed: 0 });
@@ -452,9 +454,7 @@ describe("AC5: webhook and sync-event triggers", () => {
       body: "Private email stand-in",
       links: [{ object: "person", id: person.id }],
     });
-    await env.DB.prepare("UPDATE core_activity SET private_to = ? WHERE id = ?")
-      .bind(admin.id, hidden.id)
-      .run();
+    await rawSql.run("UPDATE core_activity SET private_to = ? WHERE id = ?", admin.id, hidden.id);
     const now = new Date().toISOString();
     const event = (activityId: string, personIds: string[], type = "email.received") => ({
       source: "sync" as const,
@@ -463,8 +463,7 @@ describe("AC5: webhook and sync-event triggers", () => {
       payload: { activityId, direction: "inbound", personIds, organisationIds: [] },
       occurredAt: now,
     });
-    const { createCrmDb } = await import("@composable-os/db");
-    await recordIntegrationEvents(createCrmDb(env.DB), [
+    await recordIntegrationEvents(env.DB, [
       event(shared.id, [person.id]),
       event(hidden.id, [person.id]),
       // Not from a known person: `from: "person"` does not match.
@@ -489,10 +488,11 @@ describe("AC5: webhook and sync-event triggers", () => {
     });
     const runs = await runsOf(EMAILED);
     expect(runs.map((r) => r.record_id)).toEqual([shared.id]);
-    const task = await env.DB.prepare("SELECT title FROM core_task WHERE title = ?")
-      .bind(`Reply to ${shared.id}`)
-      .all();
-    expect(task.results).toHaveLength(1);
+    const task = await rawSql.all(
+      "SELECT title FROM core_task WHERE title = ?",
+      `Reply to ${shared.id}`,
+    );
+    expect(task).toHaveLength(1);
   });
 });
 
@@ -513,7 +513,7 @@ describe("the automation events outbox (ADR 0171)", () => {
     );
     const rows = await db.query.selectFrom("core_automation_outbox").selectAll().execute();
     expect(rows).toHaveLength(1);
-    const messages = JSON.parse(rows[0]?.messages as string) as AutomationQueueMessage[];
+    const messages = jsonColumn(rows[0]?.messages as string) as AutomationQueueMessage[];
     expect(JSON.stringify(messages)).toContain(task.id);
 
     // Within the grace period the cron leaves it alone (the post-commit send may be in flight).
@@ -586,7 +586,7 @@ describe("the automation events outbox (ADR 0171)", () => {
       );
       const rows = await db.query.selectFrom("core_automation_outbox").selectAll().execute();
       expect(rows).toHaveLength(1);
-      expect(JSON.parse(rows[0]?.messages as string)[0]).toMatchObject({
+      expect(jsonColumn(rows[0]?.messages as string)[0]).toMatchObject({
         kind: "approval",
         decision: "rejected",
       });

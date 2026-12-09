@@ -5,8 +5,6 @@
 // refund gives back (the net paid: criterion 23's rule, which a drop-in's refund owed shares),
 // and who may give a discount: within the limit at once, over it waiting for a human admin, an
 // AI's always waiting, a member without the permission refused (criterion 8).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -17,10 +15,13 @@ import {
   PendingApprovalError,
   percentOff,
 } from "../src/index.ts";
+import { ORDER_DISCOUNT_LIMIT_SETTING } from "../src/orders/settings.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const SHOP = extId("adjshop");
 /** Declares a product tax code, with a deposit. */
@@ -226,11 +227,10 @@ describe("a staff discount within the limit (criterion 8)", () => {
       }),
     ]);
     // The views report it.
-    const view = (await env.DB.prepare(
-      "SELECT o.discount, sum(l.line_net) AS net FROM rec_order o JOIN rec_order_line l ON l.order_id = o.id WHERE o.id = ?",
-    )
-      .bind(order.id)
-      .first()) as { discount: number; net: number };
+    const view = (await rawSql.first(
+      "SELECT o.discount, sum(l.line_net) AS net FROM rec_order o JOIN rec_order_line l ON l.order_id = o.id WHERE o.id = ? GROUP BY o.id, o.discount",
+      order.id,
+    )) as { discount: number; net: number };
     expect(view).toEqual({ discount: 2_855, net: 25_695 });
   });
 
@@ -302,9 +302,10 @@ describe("a staff discount within the limit (criterion 8)", () => {
     expect(back.lines.map((l) => l.discount)).toEqual([0, 300]);
     expect((await get(order.id)).adjustments?.map((a) => a.reason)).toEqual(["Two"]);
     // The row is kept, marked removed.
-    const kept = await env.DB.prepare("SELECT removed_by FROM core_order_adjustment WHERE id = ?")
-      .bind(one?.id)
-      .first<{ removed_by: string }>();
+    const kept = await rawSql.first<{ removed_by: string }>(
+      "SELECT removed_by FROM core_order_adjustment WHERE id = ?",
+      one?.id,
+    );
     expect(kept?.removed_by).toBe(desk.id);
   });
 });
@@ -436,11 +437,10 @@ describe("erase", () => {
     await adjust({ id: order.id, amount: 550, reason: "Said they were short this week" });
     const row = await loadOrderRow(db.query, order.id);
     await run("person.erase", { id: row.person_id }, context(admin));
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.first(
       "SELECT amount, reason, kind FROM core_order_adjustment WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(kept).toEqual({ amount: 550, reason: null, kind: "staff" });
   });
 });
@@ -451,70 +451,47 @@ describe("the database keeps adjustments as they were given", () => {
     const adjusted = await adjust({ id: order.id, amount: 100, reason: "Kept" });
     const id = adjusted.lines.length ? (await get(order.id)).adjustments?.[0]?.id : undefined;
     await expect(
-      env.DB.prepare("UPDATE core_order_adjustment SET amount = 1 WHERE id = ?").bind(id).run(),
+      rawSql.run("UPDATE core_order_adjustment SET amount = 1 WHERE id = ?", id),
     ).rejects.toThrow(/core_order_adjustment_fixed/);
-    await expect(
-      env.DB.prepare("DELETE FROM core_order_adjustment WHERE id = ?").bind(id).run(),
-    ).rejects.toThrow(/core_order_adjustment_kept/);
+    await expect(rawSql.run("DELETE FROM core_order_adjustment WHERE id = ?", id)).rejects.toThrow(
+      /core_order_adjustment_kept/,
+    );
     await run("order.cancel", { id: order.id }, staff());
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_order_adjustment (id, order_id, kind, given_by, amount, created_at) VALUES ('oad_x', ?, 'staff', ?, 1, '2026-01-01')",
-      )
-        .bind(order.id, admin.id)
-        .run(),
+        order.id,
+        admin.id,
+      ),
     ).rejects.toThrow(/core_order_adjustment_pending/);
   });
 });
 
+/**
+ * At most this many statements for a discount on an order of 50 lines, its reads and its batch
+ * (measured 70, in 15 round trips, on both databases): far inside the 1,000.
+ */
+const STATEMENTS_CEILING = 100;
+
 describe("statements", () => {
-  it("a discount on an order of 50 lines stays far inside D1's limits", async () => {
+  it("a discount on an order of 50 lines stays far inside the limits", async () => {
     const ids: string[] = [];
     for (let i = 0; i < 50; i += 1) ids.push(await create(CLASS, { name: `Line ${i}`, price: 3 }));
     const order = await buy(ids.map((id) => ({ id })));
     // The local runtime enforces neither 1,000 statements per invocation nor 100 bound
-    // variables per statement: count what the call's batch runs.
-    const batches: number[] = [];
-    let mostBound = 0;
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    mostBound = Math.max(mostBound, values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                return typeof value === "function" ? value.bind(inner) : value;
-              },
-            });
-          };
-        }
-        if (key === "batch") {
-          return (statements: D1PreparedStatement[]) => {
-            batches.push(statements.length);
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    // variables per statement: count what the call runs (./database-meter.ts).
+    const meter = meterDatabase();
+    meter.reset();
     const adjusted = await adjust(
       { id: order.id, amount: 1_234, reason: "Big class" },
-      staff(desk, { db: createCrmDb(counted) }),
+      staff(desk, { db: meter.db }),
     );
     expect(adjusted.lines).toHaveLength(50);
     expect(adjusted.lines.reduce((s, l) => s + l.discount, 0)).toBe(1_234);
-    // One statement per line, the adjustment, the order, its audit and history.
-    expect(Math.max(...batches)).toBeGreaterThanOrEqual(50);
-    expect(Math.max(...batches)).toBeLessThan(100);
-    expect(mostBound).toBeLessThan(100);
+    // One statement per line, the adjustment, the order, its audit and history, and the reads.
+    expect(meter.statements).toBeGreaterThanOrEqual(50);
+    expect(meter.statements).toBeLessThan(STATEMENTS_CEILING);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
 });
 
@@ -550,57 +527,26 @@ describe("the review of PR #380", () => {
     const order = await buy([{ id: yoga }]);
     await checkout(order);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_order SET total = 100, discount = 11900, version = version + 1 WHERE id = ?",
-      )
-        .bind(order.id)
-        .run(),
+        order.id,
+      ),
     ).rejects.toThrow(/core_order_checkout_open/);
   });
 
   it("a discount that lands between the limit check and the write is judged again", async () => {
     const order = await buy([{ id: yoga }]);
-    let armed = false;
-    let fired = false;
     // Another desk's 15% commits after this call's limit was read and before its handler reads.
-    const hook = () => adjust({ id: order.id, percent: 15, reason: "Other desk" }, staff(admin));
-    const wrap = (statement: D1PreparedStatement, query: string): D1PreparedStatement =>
-      new Proxy(statement, {
-        get(inner, name) {
-          if (name === "bind") {
-            return (...values: unknown[]) => {
-              if (values.includes("order_discount_limit")) armed = true;
-              return wrap(inner.bind(...values), query);
-            };
-          }
-          if (name === "all" || name === "first" || name === "raw" || name === "run") {
-            return async (...args: unknown[]) => {
-              if (armed && !fired && /from "core_order" /.test(query)) {
-                fired = true;
-                await hook();
-              }
-              // biome-ignore lint/suspicious/noExplicitAny: forwarding a D1 statement's own method.
-              return (inner as any)[name](...args);
-            };
-          }
-          const value = Reflect.get(inner, name);
-          return typeof value === "function" ? value.bind(inner) : value;
-        },
-      });
-    const hooked = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") return (query: string) => wrap(target.prepare(query), query);
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
+    const racing = racingDatabase(db, {
+      afterRead: {
+        matches: (_sql, parameters) => parameters.includes(ORDER_DISCOUNT_LIMIT_SETTING),
+        run: () => adjust({ id: order.id, percent: 15, reason: "Other desk" }, staff(admin)),
       },
     });
     const refused = await refusal(
-      adjust(
-        { id: order.id, percent: 15, reason: "This desk" },
-        staff(desk, { db: createCrmDb(hooked) }),
-      ),
+      adjust({ id: order.id, percent: 15, reason: "This desk" }, staff(desk, { db: racing.db })),
     );
-    expect(fired).toBe(true);
+    expect(racing.fired).toBe(true);
     expect(refused.details.rule).toBe("discount_limit");
     expect(await loadOrderRow(db.query, order.id)).toMatchObject({ total: 10_200 });
     // Asked again, it waits for an admin.
@@ -651,19 +597,17 @@ describe("the review of PR #380", () => {
     const id = (await get(order.id)).adjustments?.[0]?.id;
     await run("order.unadjust", { id: order.id, adjustmentId: id }, staff(desk));
     const row = await loadOrderRow(db.query, order.id);
-    const audits = await env.DB.prepare(
-      "SELECT id FROM core_audit WHERE operation IN ('order.adjust', 'order.unadjust') AND json_extract(input, '$.id') = ?",
-    )
-      .bind(order.id)
-      .all<{ id: string }>();
-    expect(audits.results).toHaveLength(2);
+    const audits = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_audit WHERE operation IN ('order.adjust', 'order.unadjust') AND input ->> 'id' = ?",
+      order.id,
+    );
+    expect(audits).toHaveLength(2);
     await run("person.erase", { id: row.person_id }, context(admin));
-    for (const { id: auditId } of audits.results) {
-      const after = await env.DB.prepare(
+    for (const { id: auditId } of audits) {
+      const after = await rawSql.first<{ input: string; redacted: number }>(
         "SELECT a.input, (SELECT count(*) FROM core_audit_redactions r WHERE r.audit_id = a.id) AS redacted FROM core_audit a WHERE a.id = ?",
-      )
-        .bind(auditId)
-        .first<{ input: string; redacted: number }>();
+        auditId,
+      );
       expect(after?.redacted).toBe(1);
       expect(after?.input).not.toContain("money is short");
     }
@@ -692,11 +636,10 @@ describe("the review of PR #380", () => {
     // Over the limit: an admin approves it.
     const queued = await pending(adjust({ id: order.id, percent: 99, reason: "Nearly free" }));
     await run("approval.approve", { actionIds: [queued.actionId] }, staff());
-    const lines = await env.DB.prepare(
+    const lines = await rawSql.all<{ line_discount: number }>(
       "SELECT line_discount FROM core_order_line WHERE order_id = ? ORDER BY position",
-    )
-      .bind(order.id)
-      .all<{ line_discount: number }>();
-    expect(lines.results.map((l) => l.line_discount)).toEqual([0, 2]);
+      order.id,
+    );
+    expect(lines.map((l) => l.line_discount)).toEqual([0, 2]);
   });
 });

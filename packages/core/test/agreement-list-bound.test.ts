@@ -1,4 +1,4 @@
-// agreement.list past D1's 100 bound variables a statement (ADR 0640's documents): the versions and
+// agreement.list past the 100 bound variables a statement (ADR 0640's documents): the versions and
 // points of every listed document (up to 500, retired ones included) are read at once, so their
 // ids are bound as one parameter.
 import { beforeAll, describe, expect, it } from "vitest";

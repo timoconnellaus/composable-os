@@ -5,7 +5,7 @@
 // of core_settings, changed only by a human admin (invoice.settings.update). The numbering series
 // are their own rows (numbering.ts). No rate, wording or bank detail ships: the business enters
 // its own.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 
@@ -101,7 +101,7 @@ export async function loadInvoiceSettings(db: Kysely<CoreDatabase>): Promise<Inv
     .executeTakeFirst();
   let stored: Record<string, unknown> = {};
   try {
-    const parsed = row ? (JSON.parse(row.value) as unknown) : {};
+    const parsed = row ? jsonColumnOf<unknown>(db, row.value) : {};
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       stored = parsed as Record<string, unknown>;
     }

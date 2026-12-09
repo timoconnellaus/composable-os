@@ -5,7 +5,6 @@
 // are not valid; a pack tool's calls are counted per caller only; when the store is down calls go
 // through and it is reported; and wrong promo codes are counted per caller, reserved before the
 // lookup, locked for 15 minutes past 20, never on a shared bucket, with a host-wide ceiling.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type ActingUser,
@@ -30,6 +29,7 @@ import {
   WRONG_CODES_PER_ADDRESS,
   WRONG_CODES_PER_CALLER,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 import { releasePackTools } from "./release-packs.ts";
 
@@ -141,9 +141,10 @@ async function stopFor(): Promise<{ person: string; token: string }> {
 
 const choices = async (person: string) =>
   (
-    await env.DB.prepare("SELECT count(*) AS n FROM core_contact_choice WHERE person_id = ?")
-      .bind(person)
-      .first<{ n: number }>()
+    await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_contact_choice WHERE person_id = ?",
+      person,
+    )
   )?.n ?? 0;
 
 describe("per client address: floods only", () => {
@@ -272,14 +273,14 @@ describe("per caller: the tight limits", () => {
 
   it("an order start past the per-account limit is refused before anything is written", async () => {
     const limits = bindings({ caller: 0 });
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_order").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_order");
     const error = await refusal(
       invokeByName("order.start", { lines: [] }, outside(limits, at("a"), customer())),
     );
     expect(error.code).toBe("rate_limited");
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM core_order").first()).toEqual(before);
+    expect(await rawSql.first("SELECT count(*) AS n FROM core_order")).toEqual(before);
   });
 });
 
@@ -407,21 +408,21 @@ describe("wrong promo codes (guesses.ts)", () => {
   it("past the host-wide ceiling, code checks pass a short host-wide rate; admins are told", async () => {
     const group = unique("ceiling");
     const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_wrong_guess (guess_key, window_start, wrong) VALUES (?, ?, ?)",
-    )
-      .bind(`host\n${group}\n${hour}`, hour, HOST_WRONG_CODES_PER_HOUR - 1)
-      .run();
+      `host\n${group}\n${hour}`,
+      hour,
+      HOST_WRONG_CODES_PER_HOUR - 1,
+    );
     const surge = memoryRateLimit(1);
     const someone = asCustomer();
     const c = guessCounter(db, someone, group, now(), { surge });
     await c.check();
     await c.wrong();
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`public_limit.code_ceiling:${hour}`)
-      .first<{ n: number }>();
+      `public_limit.code_ceiling:${hour}`,
+    );
     expect(notice?.n).toBeGreaterThan(0);
     await guessCounter(db, asCustomer(), group, now(), { surge }).check();
     expect(
@@ -440,17 +441,17 @@ describe("wrong promo codes (guesses.ts)", () => {
         old,
       ).check();
     }
-    const rows = await env.DB.prepare("SELECT guess_key FROM core_wrong_guess").all<{
+    const rows = await rawSql.all<{
       guess_key: string;
-    }>();
-    expect(rows.results.some((row) => row.guess_key.includes(key))).toBe(false);
+    }>("SELECT guess_key FROM core_wrong_guess");
+    expect(rows.some((row) => row.guess_key.includes(key))).toBe(false);
     const { deleted } = await purgeWrongGuesses(db, new Date(), { chunk: 1 });
     expect(deleted).toBeGreaterThanOrEqual(3);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_wrong_guess WHERE window_start < ? AND (locked_until IS NULL OR locked_until < ?)",
-    )
-      .bind(new Date(Date.now() - 60 * 60 * 1000).toISOString(), new Date().toISOString())
-      .first<{ n: number }>();
+      new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      new Date().toISOString(),
+    );
     expect(left?.n).toBe(0);
   });
 });

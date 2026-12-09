@@ -1,11 +1,7 @@
-// Stage 49 step 3 (ADR 0762): open hours, when someone takes appointments. The operations are
-// tool-only: the tests call them as a shipped pack's tool run would, for the person who called the
-// tool, and as an AI's tool run would. The ranges are read by wall clock, checked against fixtures
-// worked out by hand, across a clock change and overnight. Every clock is injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
 import { openCovers, openRanges } from "../src/staffing/hours.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -83,15 +79,15 @@ const tool = (user: ActingUser, flags: ToolFlags = { humanOnly: true }) =>
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   await reconcile(fixture, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 async function service(name: string) {
@@ -107,9 +103,10 @@ async function set(user: ActingUser, input: Record<string, unknown>, flags?: Too
   return invoke("staffing.hours.set", input as never, tool(user, flags));
 }
 async function rowsOf(account: string) {
-  return (
-    await env.DB.prepare("SELECT * FROM core_staff_hours WHERE account_id = ?").bind(account).all()
-  ).results as never[];
+  return (await rawSql.all(
+    "SELECT * FROM core_staff_hours WHERE account_id = ?",
+    account,
+  )) as never[];
 }
 const s = (iso: string) => Date.parse(iso) / 1000;
 const iso = (r: { starts: number; ends: number }) => [
@@ -392,9 +389,9 @@ describe("the ranges, by wall clock", () => {
 
 describe("privacy and leaving", () => {
   it("open hours are in no rec_* view", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%' AND sql LIKE '%core_staff_hours%'",
-    ).all();
+    const results = await rawSql.all(
+      "SELECT viewname AS name FROM pg_views WHERE schemaname = current_schema() AND viewname LIKE 'rec_%' AND definition LIKE '%core_staff_hours%'",
+    );
     expect(results).toEqual([]);
   });
 

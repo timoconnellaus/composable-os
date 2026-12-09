@@ -16,6 +16,7 @@
 import type { Principal } from "@composable-os/auth";
 import { hostOnlyCookies } from "@composable-os/auth";
 import { type PreviewTicket, previewTicketKey, verifyPreviewTicket } from "@composable-os/core";
+import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import { readCookie } from "../support.ts";
 
@@ -24,7 +25,7 @@ export const PREVIEW_ENTER_PATH = "/__preview/enter";
 
 /** What the preview reads of a draft scope's environment. */
 export interface PreviewEnv {
-  DB: D1Database;
+  DB: CrmDb;
   BETTER_AUTH_SECRET?: string;
   /** The client's id on a host of many clients; absent on a single client. */
   COS_CLIENT_ID?: string;
@@ -62,11 +63,13 @@ export async function previewPrincipal(
   if (!isDraftScope(env)) return null;
   const ticket = await previewTicketOf(request, env);
   if (!ticket || ticket.w === "customer") return null;
-  const user = await env.DB.prepare(
-    "SELECT id, email, name, role FROM core_user WHERE id = ? AND kind = 'human' AND deactivated_at IS NULL",
-  )
-    .bind(ticket.u)
-    .first<{ id: string; email: string; name: string; role: string }>();
+  const user = await env.DB.query
+    .selectFrom("core_user")
+    .select(["id", "email", "name", "role"])
+    .where("id", "=", ticket.u)
+    .where("kind", "=", "human")
+    .where("deactivated_at", "is", null)
+    .executeTakeFirst();
   return user ? { userId: user.id, email: user.email, name: user.name, roles: [user.role] } : null;
 }
 

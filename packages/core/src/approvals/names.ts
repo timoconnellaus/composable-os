@@ -5,6 +5,8 @@
 // record by its title, else the record it is about, else its object's label
 // (records/display-name.ts). Read through the visibility seam as the reader, so a record the
 // reader may not see, or one that is gone, has no name here.
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -128,7 +130,7 @@ async function toolRecordsOf(
   for (const row of rows) {
     const manifest = (() => {
       try {
-        return JSON.parse(row.manifest) as {
+        return jsonColumn(row.manifest) as {
           tools?: Record<string, { recordAction?: { object?: unknown; idInput?: unknown } }>;
         };
       } catch {

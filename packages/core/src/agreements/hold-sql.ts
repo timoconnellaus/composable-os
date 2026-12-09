@@ -9,6 +9,7 @@
 //   naming an accepted record (nothing is added to what was approved). Other columns (a line's
 //   state, voiding it) stay free.
 import { fitName, ident } from "../extensions/naming.ts";
+import { createTrigger, differs, dropTrigger } from "../extensions/triggers.ts";
 
 export const RECORD_HELD = "core_record_held";
 
@@ -19,6 +20,8 @@ export interface HoldTables {
   table: string;
   columns: readonly string[];
   lists: readonly { table: string; via: string; columns: readonly string[] }[];
+  /** Written for Postgres (stage 67 step 7): PL/pgSQL triggers. SQLite when absent. */
+  pg?: boolean | undefined;
 }
 
 const literal = (value: string) => `'${value.replace(/'/g, "''")}'`;
@@ -36,22 +39,29 @@ export function holdTriggerNames(t: HoldTables): string[] {
 
 /** DROP TRIGGER statements for an object's hold (safe when they do not exist). */
 export function dropHoldTriggers(t: HoldTables): string[] {
-  return holdTriggerNames(t).map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
+  return holdTriggerNames(t).map((name) => dropTrigger(name));
 }
 
 /** CREATE TRIGGER statements holding what an acceptance of a record covers. */
 export function createHoldTriggers(t: HoldTables): string[] {
-  const [own, ...rest] = holdTriggerNames(t).map(ident);
+  const [own, ...rest] = holdTriggerNames(t);
   const accepted = (id: string) =>
     `EXISTS (SELECT 1 FROM core_record_acceptance a WHERE a.object = ${literal(t.object)} AND a.record_id = ${id})`;
-  const refuse = `SELECT RAISE(ABORT, '${RECORD_HELD}');`;
+  const refuse = [{ raise: RECORD_HELD }];
   const changed = (columns: readonly string[]) =>
-    columns.map((c) => `NEW.${ident(c)} IS NOT OLD.${ident(c)}`).join(" OR ");
-  const out: string[] = [];
-  if (t.columns.length) {
+    columns.map((c) => differs(`NEW.${ident(c)}`, `OLD.${ident(c)}`)).join(" OR ");
+  const out: string[][] = [];
+  if (t.columns.length && own) {
     out.push(
-      `CREATE TRIGGER ${own} BEFORE UPDATE OF ${t.columns.map(ident).join(", ")} ON ${ident(t.table)} ` +
-        `WHEN (${changed(t.columns)}) AND ${accepted("OLD.id")} BEGIN ${refuse} END`,
+      createTrigger({
+        name: own,
+        timing: "BEFORE",
+        event: "UPDATE",
+        of: t.columns.map(ident),
+        table: t.table,
+        when: `(${changed(t.columns)}) AND ${accepted("OLD.id")}`,
+        steps: refuse,
+      }),
     );
   }
   t.lists.forEach((list, i) => {
@@ -60,13 +70,26 @@ export function createHoldTriggers(t: HoldTables): string[] {
     const via = ident(list.via);
     const watched = [...new Set([list.via, ...list.columns])];
     out.push(
-      `CREATE TRIGGER ${upd} BEFORE UPDATE OF ${watched.map(ident).join(", ")} ON ${ident(list.table)} ` +
-        `WHEN ((${changed(list.columns)}) AND ${accepted(`OLD.${via}`)}) ` +
-        `OR (NEW.${via} IS NOT OLD.${via} AND (${accepted(`OLD.${via}`)} OR ${accepted(`NEW.${via}`)})) ` +
-        `BEGIN ${refuse} END`,
-      `CREATE TRIGGER ${ins} BEFORE INSERT ON ${ident(list.table)} ` +
-        `WHEN NEW.${via} IS NOT NULL AND ${accepted(`NEW.${via}`)} BEGIN ${refuse} END`,
+      createTrigger({
+        name: upd,
+        timing: "BEFORE",
+        event: "UPDATE",
+        of: watched.map(ident),
+        table: list.table,
+        when:
+          `((${changed(list.columns)}) AND ${accepted(`OLD.${via}`)}) ` +
+          `OR (${differs(`NEW.${via}`, `OLD.${via}`)} AND (${accepted(`OLD.${via}`)} OR ${accepted(`NEW.${via}`)}))`,
+        steps: refuse,
+      }),
+      createTrigger({
+        name: ins,
+        timing: "BEFORE",
+        event: "INSERT",
+        table: list.table,
+        when: `NEW.${via} IS NOT NULL AND ${accepted(`NEW.${via}`)}`,
+        steps: refuse,
+      }),
     );
   });
-  return out;
+  return out.flat();
 }

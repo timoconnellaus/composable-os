@@ -11,7 +11,7 @@
 // - `{ managerOf, record }`: that user's manager. Core users have no manager field (stage 5), so
 //   this always resolves to the admins, with a note saying so (the Deals README documents it).
 // Recipients are deduplicated; with a `dedupeKey`, a repeat for the same (user, key) is ignored
-// by `INSERT OR IGNORE` on core_notifications_dedupe_idx.
+// by `ON CONFLICT DO NOTHING` on core_notifications_dedupe_idx (Kysely's `.onConflict((oc) => oc.doNothing())`).
 //
 // The field registry must be current (the pipeline refreshes it at the start of every
 // invocation); callers outside the pipeline call refreshSchemaRegistry first.
@@ -37,7 +37,7 @@ export interface NotifyInput {
   title: string;
   body?: string | null;
   link?: NotificationLink | null;
-  /** One notification per (user, key): repeats are ignored (INSERT OR IGNORE). */
+  /** One notification per (user, key): repeats are ignored (ON CONFLICT DO NOTHING). */
   dedupeKey?: string;
   /**
    * Shown to the person only (stage 44, ADR 0643): no AI actor acting for them lists it, counts
@@ -227,7 +227,7 @@ export async function resolveRecipients(
 }
 
 /**
- * Resolves `input.to` and returns one INSERT OR IGNORE per recipient, for the caller's batch.
+ * Resolves `input.to` and returns one insert (a repeated dedupe key ignored) per recipient, for the caller's batch.
  * Nothing is written here.
  */
 export async function notifyStatements(
@@ -244,7 +244,7 @@ export async function notifyStatements(
   const statements = userIds.map((userId) =>
     db
       .insertInto("core_notifications")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .values({
         id: newId("notification"),
         user_id: userId,
@@ -254,7 +254,8 @@ export async function notifyStatements(
         link,
         source,
         dedupe_key: input.dedupeKey ?? null,
-        human_only: input.humanOnly ? 1 : 0,
+        // A flag, written `true`/`false` (Postgres's `boolean`; SQLite stores 1/0).
+        human_only: sql<number>`${sql.lit(Boolean(input.humanOnly))}`,
         read_at: null,
         created_at: now,
       }),

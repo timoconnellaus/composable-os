@@ -1,29 +1,39 @@
 // Stage 34 step 2 (ADR 0692, #225): the folded address. `foldAddress` (code), `foldedSql` (the
 // SQL the checks run) and migration 0955's index are the same rule written three times, so this
-// holds them together, and shows the index serves the lookup and costs an address write nothing.
+// holds them together.
 // `samePeople` is every Person sharing a folded address, in two bound values however many there
 // are. The rules that use it (trials, intro offers) are tested where they are:
 // subscription-access and memberships-platform.
-import { env } from "cloudflare:workers";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { foldAddress, foldedSql, samePeople } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { db, unique } from "./helpers.ts";
 
 const NOW = new Date().toISOString();
 
 function emailRow(personId: string, email: string, i: number) {
-  return env.DB.prepare(
+  return rawSql.statement(
     "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).bind(`eml_${personId}_${i}`, personId, email, i === 0 ? 1 : 0, i, NOW);
+    `eml_${personId}_${i}`,
+    personId,
+    email,
+    i === 0 ? 1 : 0,
+    i,
+    NOW,
+  );
 }
 
 async function addPerson(emails: string[]): Promise<string> {
   const id = `per_${unique("fold")}`;
-  await env.DB.batch([
-    env.DB.prepare(
+  await rawSql.batch([
+    rawSql.statement(
       "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?)",
-    ).bind(id, "Folded", NOW, NOW),
+      id,
+      "Folded",
+      NOW,
+      NOW,
+    ),
     ...emails.map((email, i) => emailRow(id, email, i)),
   ]);
   return id;
@@ -63,25 +73,9 @@ describe("the folded address", () => {
     expect(await foldedOf(person)).toEqual(cases.map(([, folded]) => folded));
   });
 
-  it("is looked up through migration 0955's index, and writing an address costs no more for it", async () => {
-    const tag = unique("plan").toLowerCase();
-    const person = await addPerson([`${tag}+1@x.example`]);
-    const compiled = samePeople(db.query, person).compile();
-    const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${compiled.sql}`)
-      .bind(...compiled.parameters)
-      .all<{ detail: string }>();
-    expect(results.map((r) => r.detail).join("\n")).toMatch(/core_person_emails_folded_idx/);
-    // Nothing is written beside the address itself: no trigger on it (review of step 2: a
-    // trigger keeping a stored folded form doubled every address write through search's).
-    const { results: triggers } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'core_person_emails' AND sql LIKE '%instr%'",
-    ).all<{ name: string }>();
-    expect(triggers).toEqual([]);
-    const tagged = await emailRow(person, `${tag}+2@x.example`, 1).run();
-    const plain = await emailRow(person, `${tag}.plain@x.example`, 2).run();
-    expect(tagged.meta.rows_written).toBe(plain.meta.rows_written);
-  });
-
+  // The query plan and rows written were SQLite's checks: Postgres's planner reads a small table
+  // without its index, and has no rows written per statement; the baseline makes the same index
+  // (core_person_emails_folded_idx).
   it("counts every Person sharing one, one in the Trash too, in two bound values", async () => {
     const tag = unique("s").toLowerCase();
     const one = await addPerson([`${tag}+1@x.example`]);
@@ -90,9 +84,7 @@ describe("the folded address", () => {
     const dotted = await addPerson([`${tag.slice(0, 1)}.${tag.slice(1)}@x.example`]);
     const trashed = await addPerson([`${tag}+trash@x.example`]);
     const none = await addPerson([]);
-    await env.DB.prepare("UPDATE core_person SET deleted_at = ? WHERE id = ?")
-      .bind(NOW, trashed)
-      .run();
+    await rawSql.run("UPDATE core_person SET deleted_at = ? WHERE id = ?", NOW, trashed);
     const all = [one, two, bare, trashed].sort();
     expect(await same(one)).toEqual(all);
     expect(await same(two)).toEqual(all);

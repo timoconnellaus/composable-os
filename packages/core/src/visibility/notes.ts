@@ -100,7 +100,7 @@ export function noteScopeWhere(viewer: NoteViewer, alias: string): RawBuilder<un
  */
 export function hiddenNoteIds(viewer: NoteViewer): RawBuilder<unknown> {
   const scope = noteScopeWhere(viewer, "hn");
-  if (!scope) return sql`(SELECT NULL WHERE 0)`;
+  if (!scope) return sql`(SELECT NULL WHERE false)`;
   return sql`(SELECT hn.id FROM core_activity hn WHERE hn.level != 'staff' AND NOT ${scope})`;
 }
 

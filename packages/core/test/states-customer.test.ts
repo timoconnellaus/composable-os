@@ -2,10 +2,10 @@
 // of their own records through the seam, the host writes it for them, and the transition engine
 // judges the move as the customer's: a move that lists `customer` is allowed, one for `staff`
 // only is refused, and the history row says who moved it as, with no staff user as its author.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type CustomerPrincipal, invoke } from "../src/index.ts";
 import { call, declareCustomers, outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -36,11 +36,11 @@ async function booking(holder: string): Promise<string> {
 }
 
 async function history(id: string) {
-  const { results } = await env.DB.prepare(
-    "SELECT position_id, entered_as, entered_by FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, rowid",
-  )
-    .bind(BOOKING, id)
-    .all();
+  const results = await rawSql.all(
+    "SELECT position_id, entered_as, entered_by FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, id",
+    BOOKING,
+    id,
+  );
   return results;
 }
 

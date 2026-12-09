@@ -1,10 +1,10 @@
 // Scenarios for stage 89 step 4 against real bindings: an object made only from
 // archetypes.scheduled with a crew refuses a crew member booked in two places at once (the
 // `staffed` rule, with no rule of its own), and the mark's states map reaches schema.objects.
-import { env } from "cloudflare:workers";
 import * as sdk from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, coreRegistry, createInvoker, type ObjectInfo } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -88,11 +88,13 @@ describe("a crew object made only from archetypes.scheduled", () => {
     admin ??= await createUser("admin");
     fixture = crewFixture(ext);
     await reconcile(fixture.manifest as never, NOW);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(ext, admin.id, NOW, NOW)
-      .run();
+      ext,
+      admin.id,
+      NOW,
+      NOW,
+    );
   }, 60_000);
 
   it("installs, and a crew place takes its visit's start and end", async () => {

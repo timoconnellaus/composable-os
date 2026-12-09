@@ -29,6 +29,8 @@
 // listed, every holder object in the same statement. No statement binds a list of the family or
 // of the documents; the orders and passes read at most 50 ids each. Personal links: one statement
 // for the family's live links (soonest to expire, at most ten), then their forms together.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { versionIntact } from "../agreements/documents.ts";
 import {
@@ -98,7 +100,7 @@ const DAY_MS = 86_400_000;
 /** The most passes read back through the seam: each id is a bound variable. */
 const PASSES_READ = 50;
 
-/** The most holder objects read in one statement, and the most bound variables in it (D1: 100). */
+/** The most holder objects read in one statement, and the most bound variables in it (100). */
 const PASS_COLUMNS = 40;
 const PASS_PARAMETERS = 90;
 
@@ -258,7 +260,7 @@ export async function attentionOf(
       });
     }
     // A trial they chose to cancel ends as they asked: not listed (decision 2).
-    const cancelled = row.cancel_at_period_end === 1 || row.cancel_at !== null;
+    const cancelled = flag(row.cancel_at_period_end) || row.cancel_at !== null;
     if (
       row.state === "trialing" &&
       !cancelled &&
@@ -353,7 +355,7 @@ export async function attentionOf(
             THEN a.prev_zone ELSE a.zone END), 0) AS used
     FROM core_allowance a
     WHERE (a.person_id = ${me} OR a.person_id IN (${dependantsSql(me)}))
-      AND a.live = 1 AND a.trashed = 0 AND a.uses IS NOT NULL
+      AND a.live AND NOT a.trashed AND a.uses IS NOT NULL
       AND (CASE WHEN a.applies_from IS NOT NULL AND a.applies_from > ${now}
         THEN a.prev_per ELSE a.per END) = 'total'
     ORDER BY a.object_type, a.record_id`.execute(ctx.db);
@@ -369,9 +371,9 @@ export async function attentionOf(
   );
   // Through the seam: what the caller may see (their own, a child's only where the object opens
   // to guardians) and the title they may read. Each holder object is a column of one row (its
-  // visible rows as a JSON array), not a term of a compound SELECT, which D1 limits to five: one
+  // visible rows as a JSON array), not a term of a compound SELECT, which SQLite limited to five: one
   // statement for every object in practice, another only past PASS_COLUMNS columns or
-  // PASS_PARAMETERS bound variables (D1 allows 100 of each).
+  // PASS_PARAMETERS bound variables (100 of each).
   const visible = new Map<string, string>();
   const columns: { object: string; query: ReturnType<typeof sql>; parameters: number }[] = [];
   let budget = PASSES_READ;
@@ -385,7 +387,8 @@ export async function attentionOf(
       .slice(0, budget);
     budget -= ids.length;
     const title = listable.titleColumn ? sql.ref(listable.titleColumn) : sql`NULL`;
-    const query = sql`SELECT json_group_array(json_array(id, ${title}))
+    const rowsOf = sql`coalesce(jsonb_agg(jsonb_build_array(id, ${title})), CAST('[]' AS jsonb))`;
+    const query = sql`SELECT ${rowsOf}
         FROM ${visibleSource(ctx, definition)} WHERE id IN (${sql.join(ids)})`;
     columns.push({ object, query, parameters: query.compile(ctx.db).parameters.length });
   }
@@ -402,13 +405,13 @@ export async function attentionOf(
     }
   }
   for (const chunk of statements) {
-    const result = await sql<Record<string, string | null>>`SELECT ${sql.join(
+    const result = await sql<Record<string, unknown>>`SELECT ${sql.join(
       chunk.map((column, n) => sql`(${column.query}) AS ${sql.ref(`c${n}`)}`),
     )}`.execute(ctx.db);
     const row = result.rows[0] ?? {};
     for (const [n, column] of chunk.entries()) {
       const label = getObject(column.object)?.label ?? column.object;
-      const found = JSON.parse(row[`c${n}`] ?? "[]") as [string, unknown][];
+      const found = jsonColumn<[string, unknown][]>(row[`c${n}`] ?? "[]");
       for (const [id, title] of found) {
         visible.set(
           `${column.object}\u0000${id}`,

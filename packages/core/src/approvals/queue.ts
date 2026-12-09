@@ -415,7 +415,7 @@ export async function prepareQueuedAction(req: QueueRequest): Promise<QueuedActi
     }
   }
 
-  // Stored copies are capped so the row stays far below D1's 2 MB limit (ADR 0090).
+  // Stored copies are capped so the row stays far below 2 MB (ADR 0090).
   const stored = capPreview(preview);
   const storedSim = capSimulated(simulatedOutput ?? null, records);
   const truncated =
@@ -461,7 +461,7 @@ export async function prepareQueuedAction(req: QueueRequest): Promise<QueuedActi
       expires_at: expiresAt,
     }),
   ];
-  // D1 allows 100 bound parameters per statement: 4 per row, so 20 rows per insert.
+  // At most 100 bound parameters per statement: 4 per row, so 20 rows per insert.
   const rows = [...recordRows.values()];
   for (let i = 0; i < rows.length; i += 20) {
     statements.push(

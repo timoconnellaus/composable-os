@@ -150,7 +150,11 @@ export const practitionerList = defineOperation({
     atTheAdmin(ctx);
     let query = ctx.db.selectFrom("core_practitioner").selectAll();
     if (input.status) query = query.where("status", "=", input.status);
-    const rows = await query.orderBy("invited_at", "desc").limit(500).execute();
+    const rows = await query
+      .orderBy("invited_at", "desc")
+      .orderBy("id", "desc")
+      .limit(500)
+      .execute();
     return { items: rows.map(toPractitioner) };
   },
 });

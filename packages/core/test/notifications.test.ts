@@ -2,8 +2,7 @@
 // field, managerOf → admins with a note), dedupe, notification.send in the operation's batch,
 // the per-user inbox (list, unread count, mark read), links → app paths, retention, and that the
 // inbox queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -16,6 +15,7 @@ import {
   purgeNotifications,
   ValidationError,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -67,11 +67,10 @@ async function ticket(owner: string | null): Promise<string> {
 }
 
 async function rows(userId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_notifications WHERE user_id = ? ORDER BY created_at, id",
-  )
-    .bind(userId)
-    .all<Record<string, unknown>>();
+    userId,
+  );
   return results;
 }
 
@@ -237,12 +236,12 @@ describe("notification.send", () => {
     });
     const out = await invoke("notification.send", input, ctx);
     expect(out).toEqual({ sent: 1, userIds: [member.id], notes: [] });
-    // The same key again is ignored (INSERT OR IGNORE on the dedupe index).
+    // The same key again is ignored (ON CONFLICT DO NOTHING on the dedupe index).
     await invoke("notification.send", input, ctx);
     const mine = (await rows(member.id)).filter((r) => r.dedupe_key === `won:${id}`);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ type: "automation.message", read_at: null });
-    expect(JSON.parse(String(mine[0]?.source))).toEqual({
+    expect(jsonColumn(mine[0]?.source)).toEqual({
       actor: "automation",
       userId: admin.id,
       automationId: "deals.wonOnboarding",
@@ -267,12 +266,14 @@ describe("the inbox", () => {
   let reader: ActingUser;
   beforeAll(async () => {
     reader = await createUser("viewer");
-    const stmt = env.DB.prepare(
-      "INSERT INTO core_notifications (id, user_id, type, title, link, created_at) VALUES (?, ?, 'system.message', ?, ?, ?)",
-    );
-    await env.DB.batch(
+    const stmt = (...params: unknown[]) =>
+      rawSql.statement(
+        "INSERT INTO core_notifications (id, user_id, type, title, link, created_at) VALUES (?, ?, 'system.message', ?, ?, ?)",
+        ...params,
+      );
+    await rawSql.batch(
       Array.from({ length: 5 }, (_, i) =>
-        stmt.bind(
+        stmt(
           newId("notification"),
           reader.id,
           `n${i}`,
@@ -344,40 +345,30 @@ describe("the inbox", () => {
 
 // --- Cost: indexes, rows read, retention ----------------------------------------------------
 
-let rowsRead = 0;
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+/** A call's cost: its statements. */
+const meter = meterDatabase();
 
+/** The read's plan (`EXPLAIN`'s `QUERY PLAN` lines), after fresh statistics. */
 async function plan(query: string, ...params: unknown[]): Promise<string> {
-  const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${query}`)
-    .bind(...params)
-    .all<{ detail: string }>();
-  return results.map((r) => r.detail).join("\n");
+  await rawSql.run("ANALYZE core_notifications");
+  const results = await rawSql.all<Record<string, string>>(`EXPLAIN ${query}`, ...params);
+  return results.map((r) => r["QUERY PLAN"]).join("\n");
+}
+
+/**
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, the cap), in one
+ * batch: the same SQL on both databases, every value computed here.
+ */
+async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {
+  const per = Math.max(1, Math.floor(99 / Math.max(1, rows[0]?.length ?? 1)));
+  const statements = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    statements.push(
+      rawSql.statement(`${head} VALUES ${chunk.map(() => tuple).join(", ")}`, ...chunk.flat()),
+    );
+  }
+  await rawSql.batch(statements);
 }
 
 describe("cost", () => {
@@ -386,24 +377,27 @@ describe("cost", () => {
   beforeAll(async () => {
     busy = await createUser("member");
     light = await createUser("member");
-    // 3,000 notifications for someone else, 40 for `light` (10 unread).
-    await env.DB.prepare(
-      `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('ntf_busy%06d', i), ?, 'system.message', 'x',
-         strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-01', '+' || i || ' minutes'), NULL FROM k`,
-    )
-      .bind(busy.id)
-      .run();
-    await env.DB.prepare(
-      `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 40)
-       SELECT printf('ntf_light%06d', i), ?, 'system.message', 'x',
-         strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-01', '+' || i || ' minutes'),
-         CASE WHEN i <= 30 THEN '2026-10-02T00:00:00.000Z' END FROM k`,
-    )
-      .bind(light.id)
-      .run();
+    // 3,000 notifications for someone else, 40 for `light` (10 unread), a minute apart.
+    const at = (i: number) =>
+      new Date(Date.parse("2026-10-01T00:00:00.000Z") + i * 60_000).toISOString();
+    const pad = (i: number) => String(i).padStart(6, "0");
+    const head = "INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)";
+    const tuple = "(?, ?, 'system.message', 'x', ?, ?)";
+    await insertRows(
+      head,
+      tuple,
+      Array.from({ length: 3000 }, (_, k) => [`ntf_busy${pad(k + 1)}`, busy.id, at(k + 1), null]),
+    );
+    await insertRows(
+      head,
+      tuple,
+      Array.from({ length: 40 }, (_, k) => [
+        `ntf_light${pad(k + 1)}`,
+        light.id,
+        at(k + 1),
+        k + 1 <= 30 ? "2026-10-02T00:00:00.000Z" : null,
+      ]),
+    );
   });
 
   it("lists a page and counts unread through the user indexes", async () => {
@@ -412,49 +406,48 @@ describe("cost", () => {
       light.id,
     );
     expect(list).toMatch(/core_notifications_user_idx/);
-    expect(list).not.toMatch(/^SCAN core_notifications$/m);
+    expect(list).not.toMatch(/^SCAN core_notifications$|Seq Scan on core_notifications/m);
     const count = await plan(
-      "SELECT count(*) FROM (SELECT 1 FROM core_notifications INDEXED BY core_notifications_unread_idx WHERE user_id = ? AND read_at IS NULL LIMIT 1000)",
+      "SELECT count(*) FROM (SELECT 1 FROM core_notifications WHERE user_id = ? AND read_at IS NULL LIMIT 1000) AS unread",
       light.id,
     );
     expect(count).toMatch(/core_notifications_unread_idx/);
   });
 
   it("reads about a page, not the table, per list and unread count", async () => {
-    const ctx = context(light, { db: meteredDb });
-    rowsRead = 0;
+    const ctx = context(light, { db: meter.db });
+    meter.reset();
     const page = await invoke("notification.list", { limit: 30 }, ctx);
     expect(page.items).toHaveLength(30);
     expect(page.unread).toBe(10);
-    expect(rowsRead).toBeLessThan(150);
-    rowsRead = 0;
+    expect(meter.statements).toBeLessThanOrEqual(5);
+    meter.reset();
     expect(await invoke("notification.unreadCount", {}, ctx)).toEqual({ unread: 10 });
-    expect(rowsRead).toBeLessThan(40);
+    expect(meter.statements).toBeLessThanOrEqual(4);
   });
 
   it("purges notifications older than 90 days in index-ordered chunks", async () => {
     const now = "2027-01-15T00:00:00.000Z"; // cutoff 2026-10-17: every seeded row is older
     const recent = newId("notification");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_notifications (id, user_id, type, title, created_at) VALUES (?, ?, 'system.message', 'recent', ?)",
-    )
-      .bind(recent, light.id, "2027-01-10T00:00:00.000Z")
-      .run();
+      recent,
+      light.id,
+      "2027-01-10T00:00:00.000Z",
+    );
     const purgePlan = await plan(
       "SELECT id FROM core_notifications WHERE created_at < ? ORDER BY created_at LIMIT 500",
       "2026-10-17T00:00:00.000Z",
     );
     expect(purgePlan).toMatch(/core_notifications_created_idx/);
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE created_at < '2026-10-17T00:00:00.000Z'",
-    ).first<{ n: number }>();
-    rowsRead = 0;
-    const result = await purgeNotifications(meteredDb.query, now, { chunk: 1000 });
+    );
+    meter.reset();
+    const result = await purgeNotifications(meter.db.query, now, { chunk: 1000 });
     expect(result).toEqual({ deleted: Number(before?.n), more: false });
-    expect(rowsRead).toBeLessThan(Number(before?.n) * 8);
-    const left = await env.DB.prepare("SELECT id FROM core_notifications WHERE id = ?")
-      .bind(recent)
-      .first();
+    expect(meter.statements).toBeLessThanOrEqual(4);
+    const left = await rawSql.first("SELECT id FROM core_notifications WHERE id = ?", recent);
     expect(left).not.toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 // The shared bindings kept apart (stage 66 step 4, ADR 0615): for each wrapper, code holding
 // client A's binding tries every way it has to reach client B's part, and fails. Files and
-// key-value run on real local R2 and KV, Durable Objects on a real namespace (CLIENT_DB's class);
+// key-value run on real local R2 and KV, Durable Objects on a real namespace (a probe class);
 // queues, Workflows, the search index and the runner on recording stand-ins that behave as the
 // real ones do where it matters (one id space, namespaces, stamps).
 import { env } from "cloudflare:workers";
@@ -25,11 +25,16 @@ import {
   objectNameParts,
   RUNNER_METHODS,
 } from "../src/client-bindings.ts";
-import type { ClientDb } from "../src/client-db.ts";
 import { stampOf, workflowClientOf } from "../src/client-entries.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "../src/client-env-names.ts";
 import { hasBindingWrapper } from "../src/client-environment.ts";
 import type { ClientId } from "../src/registry.ts";
+
+/** The probe objects of the suite's `PROBE` (testing/vitest.ts): each keeps one value. */
+interface Probe extends Rpc.DurableObjectBranded {
+  keep(value: string): Promise<void>;
+  kept(): Promise<string | null>;
+}
 
 const A = "gym-a" as ClientId;
 const B = "gym-b" as ClientId;
@@ -39,7 +44,7 @@ const HOST = { COS_BINDING_KEY: KEY };
 const real = env as unknown as {
   BLOBS: R2Bucket;
   OAUTH_KV: KVNamespace;
-  CLIENT_DB: DurableObjectNamespace<ClientDb>;
+  PROBE: DurableObjectNamespace<Probe>;
 };
 
 /** Every property, own or inherited, of a wrapped binding: none is the real binding. */
@@ -527,8 +532,8 @@ describe("Workflows: the client in the instance id and beside the params", () =>
 describe("Durable Object namespaces: the client in every name", () => {
   const GEN_A = "a".repeat(32);
   const GEN_B = "b".repeat(32);
-  const a = keepObjectsApart(real.CLIENT_DB, A, clientObjectNamer(HOST, A, GEN_A));
-  const b = keepObjectsApart(real.CLIENT_DB, B, clientObjectNamer(HOST, B, GEN_B));
+  const a = keepObjectsApart(real.PROBE, A, clientObjectNamer(HOST, A, GEN_A));
+  const b = keepObjectsApart(real.PROBE, B, clientObjectNamer(HOST, B, GEN_B));
   const partsOf = (stored: string, generation: string | null, key: string | null = KEY) => {
     const parts = objectNameParts(stored);
     return parts && isObjectName(parts, generation, key)
@@ -539,16 +544,12 @@ describe("Durable Object namespaces: the client in every name", () => {
   it("names every object <client>:<proof>:<name>, so the same name is two objects", async () => {
     const stubA = a.get(a.idFromName("workspace"));
     const stubB = b.getByName("workspace");
-    await stubA.query([{ sql: "CREATE TABLE IF NOT EXISTS mine (v TEXT)", params: [] }]);
-    await stubA.query([{ sql: "INSERT INTO mine VALUES ('a')", params: [] }]);
-    const fromB = await stubB.query([{ sql: "SELECT v FROM mine", params: [] }]);
-    expect(fromB.ok).toBe(false);
-    const fromA = await a.getByName("workspace").query([{ sql: "SELECT v FROM mine", params: [] }]);
-    // A reads its own table (the answer's shape is ClientDb's; that it answers is what counts).
-    expect(fromA.ok).toBe(true);
+    await stubA.keep("a");
+    expect(await stubB.kept()).toBeNull();
+    expect(await a.getByName("workspace").kept()).toBe("a");
     const stored = clientObjectName(A, GEN_A, "workspace", KEY);
     expect(stored).toMatch(/^gym-a:[0-9a-f]{32}:workspace$/);
-    expect(a.idFromName("workspace").equals(real.CLIENT_DB.idFromName(stored))).toBe(true);
+    expect(a.idFromName("workspace").equals(real.PROBE.idFromName(stored))).toBe(true);
   });
 
   it("cannot open B's object: not by B's id, a hex id, a unique id or B's prefixed name", async () => {
@@ -558,7 +559,7 @@ describe("Durable Object namespaces: the client in every name", () => {
     // one hangs the file (review of #512, S2).
     expect(outcome(() => a.get(bId))).toBe("refused");
     expect(
-      outcome(() => a.get(real.CLIENT_DB.idFromName(clientObjectName(B, GEN_B, "workspace", KEY)))),
+      outcome(() => a.get(real.PROBE.idFromName(clientObjectName(B, GEN_B, "workspace", KEY)))),
     ).toBe("refused");
     expect(() => a.idFromString(bId.toString())).toThrow(ClientPartError);
     expect(() => a.newUniqueId()).toThrow(ClientPartError);
@@ -569,7 +570,7 @@ describe("Durable Object namespaces: the client in every name", () => {
       client: "gym-a",
       name: looksLikeB,
     });
-    expectNoWayBack(a, real.CLIENT_DB);
+    expectNoWayBack(a, real.PROBE);
   });
 
   it("reads a client back from a name only with the host's proof (review of #512, S1)", () => {
@@ -590,7 +591,7 @@ describe("Durable Object namespaces: the client in every name", () => {
       name: "workspace",
     });
     expect(() =>
-      keepObjectsApart(real.CLIENT_DB, A, clientObjectNamer({}, A, GEN_A)).idFromName("x"),
+      keepObjectsApart(real.PROBE, A, clientObjectNamer({}, A, GEN_A)).idFromName("x"),
     ).toThrow(/COS_BINDING_KEY/);
   });
 
@@ -606,7 +607,7 @@ describe("Durable Object namespaces: the client in every name", () => {
   it("holds only one client's namer: no key, no host env (#515, S2)", () => {
     // The wrapper is a plain object of closures over the namer; nothing in it is the host's env.
     expectNoWayBack(a, HOST);
-    expect(() => keepObjectsApart(real.CLIENT_DB, A, HOST as never)).toThrow(ClientPartError);
+    expect(() => keepObjectsApart(real.PROBE, A, HOST as never)).toThrow(ClientPartError);
   });
 });
 
@@ -735,7 +736,7 @@ describe("every method of every wrapper (review of #512, S2)", () => {
       vectors: keepVectorsApart(fakeIndex() as unknown as Vectorize, A),
       queue: keepQueueApart(recordingQueue() as unknown as Queue<unknown>, A),
       workflow: keepWorkflowApart(fakeWorkflow() as unknown as Workflow<unknown>, A),
-      objects: keepObjectsApart(real.CLIENT_DB, A, clientObjectNamer(HOST, A, null)),
+      objects: keepObjectsApart(real.PROBE, A, clientObjectNamer(HOST, A, null)),
       runner: keepRunnerApart(fakeRunner, A) as object,
       loader: keepLoaderApart({ get: () => null, load: () => null } as unknown as WorkerLoader, A),
       checks: keepChecksApart({ fetch: () => null } as unknown as Fetcher, A),

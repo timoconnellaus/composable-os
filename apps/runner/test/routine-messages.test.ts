@@ -30,11 +30,13 @@ import {
   releaseWaitingRoutineMessages,
   sendHostRoutineMessage,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 const packFiles = (glob: Record<string, string>) =>
   Object.fromEntries(
@@ -143,7 +145,7 @@ interface Row {
   kind: string;
   channel: string;
   status: string;
-  routine: number;
+  routine: boolean;
   held_reason: string | null;
   recipient: string;
   recipient_person_id: string | null;
@@ -156,12 +158,11 @@ interface Row {
 }
 const rowsOf = async (recordId: string, runId?: string): Promise<Row[]> =>
   (
-    await env.DB.prepare(
+    await rawSql.all<Row & { routine: unknown }>(
       `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
+      ...(runId ? [recordId, runId] : [recordId]),
     )
-      .bind(...(runId ? [recordId, runId] : [recordId]))
-      .all<Row>()
-  ).results;
+  ).map((r) => ({ ...r, routine: flag(r.routine) }));
 
 async function member(label: string): Promise<CustomerPrincipal & { email: string }> {
   const tag = unique(label).toLowerCase();
@@ -173,11 +174,14 @@ async function member(label: string): Promise<CustomerPrincipal & { email: strin
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id, email };
 }
 
@@ -226,13 +230,17 @@ async function booking(label: string, classId?: string) {
 async function runOf(automation: string, bookingId: string, triggerType: string): Promise<string> {
   const id = newId("automationRun");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object,
        record_id, status, started_at, updated_at)
      VALUES (?, ?, 'bookings', ?, 'bookings.booking', ?, 'running', ?, ?)`,
-  )
-    .bind(id, `bookings.${automation}`, JSON.stringify({ type: triggerType }), bookingId, now, now)
-    .run();
+    id,
+    `bookings.${automation}`,
+    JSON.stringify({ type: triggerType }),
+    bookingId,
+    now,
+    now,
+  );
   return id;
 }
 
@@ -267,11 +275,12 @@ const prepare = (
   });
 
 const setting = (key: string, value: unknown) =>
-  env.DB.prepare(
+  rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value), new Date().toISOString())
-    .run();
+    key,
+    JSON.stringify(value),
+    new Date().toISOString(),
+  );
 
 beforeAll(async () => {
   introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
@@ -356,7 +365,7 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     ]);
     // Nothing of the number or device, and no words, on a row that cannot go.
     for (const row of rows.filter((r) => r.channel !== "email")) {
-      expect(row).toMatchObject({ recipient: "", subject: null, body: null, routine: 1 });
+      expect(row).toMatchObject({ recipient: "", subject: null, body: null, routine: true });
       expect(row.recipient_person_id).toBe(who.personId);
     }
     const log = await run<{ items: { id: string; channel: string; status: string }[] }>(
@@ -421,7 +430,8 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     expect(text?.body).toMatch(
       /^Example Gym: Booked: Strength, \w+day \d+ \w+ at \d{1,2}:\d\d [ap]m\. Reply STOP to stop$/,
     );
-    expect(text).toMatchObject({ segments: 1, recipient: "+61400000000", routine: 1 });
+    expect(text).toMatchObject({ segments: 1, recipient: "+61400000000" });
+    expect(flag(text?.routine)).toBe(true);
     // The log never shows the number, even while the text waits to go.
     const log = await run<{ items: { id: string; recipient: string }[] }>(
       "routineMail.log",
@@ -458,11 +468,11 @@ describe("a row per channel", { timeout: 60_000 }, () => {
       { reach: reachOf(everyone, everyone) },
     );
     const rows = await rowsOf(b.bookingId, runId);
-    expect(rows.map((r) => [r.channel, r.routine, r.status])).toEqual([
-      ["email", 0, "ready"],
+    expect(rows.map((r) => [r.channel, flag(r.routine), r.status])).toEqual([
+      ["email", false, "ready"],
       // Held for a person: never `ready`, the state a sender acts on (the review of PR #339).
-      ["push", 0, "held"],
-      ["text", 0, "held"],
+      ["push", false, "held"],
+      ["text", false, "held"],
     ]);
     for (const row of rows.filter((r) => r.channel !== "text")) {
       expect(row.held_reason).toMatch(/no person stands behind bookings\.class \S+'s title \(ai\)/);
@@ -580,9 +590,10 @@ describe("quiet hours (ADR 0676)", { timeout: 60_000 }, () => {
     expect(released.ready.map((r) => r.id)).not.toContain(textOf(early));
     const status = async (id: string | undefined) =>
       (
-        await env.DB.prepare("SELECT status FROM core_routine_mail WHERE id = ?")
-          .bind(id)
-          .first<{ status: string }>()
+        await rawSql.first<{ status: string }>(
+          "SELECT status FROM core_routine_mail WHERE id = ?",
+          id,
+        )
       )?.status;
     expect(await status(textOf(early))).toBe("expired");
     expect(await status(textOf(later))).toBe("ready");
@@ -636,23 +647,28 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
     const email = `${unique("buyer").toLowerCase()}@buyers.test`;
     const order = `ord_${unique("o")}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order (id, state, email, currency, total, paid, placed_as, created_at, updated_at)
        VALUES (?, 'paid', ?, 'AUD', 2500, 2500, 'public', ?, ?)`,
-    )
-      .bind(order, email, now, now)
-      .run();
+      order,
+      email,
+      now,
+      now,
+    );
     const { valueHash } = await import("../../../packages/core/src/routine-mail/marks.ts");
     for (const [field, value, standing] of [
       ["$created", "", "host"],
       ["total", 2500, "default"],
       ["currency", "AUD", "default"],
     ] as const) {
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, at) VALUES ('order', ?, ?, ?, ?, ?)",
-      )
-        .bind(order, field, await valueHash(value), standing, now)
-        .run();
+        order,
+        field,
+        await valueHash(value),
+        standing,
+        now,
+      );
     }
     const result = await sendHostRoutineMessage(
       { db: db.query, integrations },
@@ -666,7 +682,7 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
       expect.objectContaining({ subject: "Thank you", text: "We received $25.00." }),
     ]);
     expect(await rowsOf(order)).toEqual([
-      expect.objectContaining({ channel: "email", status: "sent", routine: 1, body: null }),
+      expect.objectContaining({ channel: "email", status: "sent", routine: true, body: null }),
     ]);
     // Asked again for the same occasion: nothing is sent twice.
     await sendHostRoutineMessage(
@@ -684,54 +700,8 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
 describe("the cost of one message on every channel", { timeout: 60_000 }, () => {
   /** A database handle that counts every statement it runs, batches included. */
   function counting() {
-    let n = 0;
-    const d1 = new Proxy(env.DB, {
-      get(target, prop, receiver) {
-        if (prop === "prepare") {
-          return (sql: string) => {
-            const statement = target.prepare(sql);
-            return new Proxy(statement, {
-              get(s, p) {
-                if (p === "bind") {
-                  return (...args: unknown[]) => {
-                    const bound = s.bind(...args);
-                    return new Proxy(bound, {
-                      get(b, q) {
-                        const value = Reflect.get(b, q, b);
-                        if (q === "all" || q === "run" || q === "first" || q === "raw") {
-                          return (...a: unknown[]) => {
-                            n += 1;
-                            return (value as (...x: unknown[]) => unknown).apply(b, a);
-                          };
-                        }
-                        return typeof value === "function" ? value.bind(b) : value;
-                      },
-                    });
-                  };
-                }
-                const value = Reflect.get(s, p, s);
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return (...a: unknown[]) => {
-                    n += 1;
-                    return (value as (...x: unknown[]) => unknown).apply(s, a);
-                  };
-                }
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          };
-        }
-        if (prop === "batch") {
-          return (statements: unknown[]) => {
-            n += statements.length;
-            return target.batch(statements as never);
-          };
-        }
-        const value = Reflect.get(target, prop, receiver);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    return { db: createCrmDb(d1 as D1Database).query, count: () => n };
+    const meter = meterStatements();
+    return { db: meter.db.query, count: () => meter.statements.length };
   }
 
   it("preparing a confirmation for one recipient on email, push and text reads a bounded number of statements", async () => {
@@ -787,12 +757,11 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
   const PUBLIC = { kind: "public" } as const;
   /** The org email connection's sender, as the integration host names it. */
   const sender = async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ resources: string }>(
       "SELECT resources FROM core_integration_connection WHERE id = ?",
-    )
-      .bind(mailConnection)
-      .first<{ resources: string }>();
-    return (JSON.parse(row?.resources ?? "[]") as { key: string }[])[0]?.key as string;
+      mailConnection,
+    );
+    return (jsonColumn(row?.resources ?? "[]") as { key: string }[])[0]?.key as string;
   };
   const reminder = async (b: { bookingId: string; who: { personId: string } }) => {
     const runId = await runOf("classReminder", b.bookingId, "dateRelative");
@@ -904,7 +873,8 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
-    expect(email).toMatchObject({ status: "ready", routine: 1 });
+    expect(email?.status).toBe("ready");
+    expect(flag(email?.routine)).toBe(true);
     await run("routineMail.settings.update", { siteOrigin: "https://moved.example" }, staff());
     try {
       const sent = await integrations.sendRoutineMessage?.({
@@ -953,6 +923,15 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
   });
 
   it("a held reminder the member stopped while it waited is skipped when a person approves it", async () => {
+    // Gatekeeper actions apply in order. The Postgres run keeps
+    // one schema for the file, where an earlier test's held email still waits on this sender:
+    // it is turned down first, so this test's is the first waiting.
+    const leftover = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE status = 'pending'",
+    );
+    if (leftover.length) {
+      await run("approval.reject", { actionIds: leftover.map((r) => r.id) }, staff());
+    }
     const k = await klass();
     const b = await booking("held-stop", k);
     // An AI renamed the class: the reminder is held for a person.
@@ -969,7 +948,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
-    expect(email).toMatchObject({ status: "ready", routine: 0 });
+    expect(email).toMatchObject({ status: "ready", routine: false });
     const queued = await integrations.sendRoutineMessage?.({
       connectionId: mailConnection,
       resource: await sender(),

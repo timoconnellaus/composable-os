@@ -4,7 +4,7 @@
 // - 1 (deploy part): `cos create` then `cos deploy` yields a host and a web app bound to it. The
 //   sign-in on the web app's hostname is apps/app/test/company-web.test.ts, which runs the
 //   template's own host module against the real host.
-// - 2: `cos init` in an Astro-on-a-Worker repo with its own D1 and an Expo app adds only its
+// - 2: `cos init` in an Astro-on-a-Worker repo with its own database and an Expo app adds only its
 //   files, shows every change to one that exists, and afterwards both apps' calls compile, typed.
 // - 3 (config part): a web app with a database binding of its own is refused.
 // - 7: a product with no packs deploys a host told to install none.
@@ -154,7 +154,22 @@ describe("cos create", () => {
     expect(read(dir, "product.ts")).toContain('mobile: {\n    dir: "apps/mobile",');
     // The app's store identity is there to fill in (stage 63).
     expect(read(dir, "product.ts")).toContain("// app: {");
-    expect(JSON.parse(read(dir, "apps/mobile/package.json")).name).toBe("gym-mobile");
+    const mobilePackage = JSON.parse(read(dir, "apps/mobile/package.json"));
+    expect(mobilePackage.name).toBe("gym-mobile");
+    // The copied Account tab's blocks import packages of their own (native-base's icons): each
+    // block.json's packages are in the app's dependencies, so pnpm install brings them.
+    const lock = JSON.parse(read(dir, "blocks.lock.json")) as Record<string, unknown>;
+    expect(Object.keys(lock)).toContain("native-base");
+    for (const block of Object.keys(lock)) {
+      const manifest = JSON.parse(
+        readFileSync(join(here, "../../../blocks", block, "block.json"), "utf8"),
+      ) as { packages?: Record<string, string> };
+      for (const [name, range] of Object.entries(manifest.packages ?? {})) {
+        expect(mobilePackage.dependencies[name], `${block}: ${name}`).toBe(
+          name.startsWith("@composable-os/") ? "1.0.0" : range,
+        );
+      }
+    }
     // The app's identity comes from product.ts through app.config.ts (stage 63): no app.json.
     expect(existsSync(join(dir, "apps/mobile/app.json"))).toBe(false);
     expect(read(dir, "apps/mobile/app.config.ts")).toContain('from "../../product.ts"');
@@ -243,8 +258,8 @@ describe("cos deploy", () => {
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     // Every Worker and resource takes the client's names; the release (demo-*) is unchanged.
-    expect([...world.cf.d1.values()].some((d) => d.name === "shop")).toBe(true);
-    expect([...world.cf.d1.values()].some((d) => d.name === "demo")).toBe(false);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "shop")).toBe(true);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "demo")).toBe(false);
     expect([...world.cf.scripts.keys()].filter((n) => n.startsWith("demo-"))).toEqual([]);
     // The product's label, for every surface that shows its name, on the app and the runner.
     expect(world.cf.liveBinding("shop-app", "COS_PRODUCT_LABEL")?.text).toBe("Shop");
@@ -252,17 +267,17 @@ describe("cos deploy", () => {
     // A second deploy finds the host under its own names and keeps them.
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
-    expect([...world.cf.d1.values()].filter((d) => d.name === "shop")).toHaveLength(1);
+    expect([...world.cf.hyperdrive.values()].filter((d) => d.name === "shop")).toHaveLength(1);
     expect([...world.cf.scripts.keys()].filter((n) => n.startsWith("demo-"))).toEqual([]);
   });
 
-  it("product.ts's location hint goes to the first install's D1 and R2 only (ADR 0580)", async () => {
+  it("product.ts's location hint goes to the first install's R2 only (ADR 0580)", async () => {
     await publish("1.0.0");
     const dir = await created();
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     // No location in product.ts: no hint, and the installer asks nothing.
-    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined, undefined]);
+    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined]);
     // Added later: the host exists, so nothing is moved or sent, and the deploy says so.
     writeFileSync(
       join(dir, "product.ts"),
@@ -271,7 +286,7 @@ describe("cos deploy", () => {
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
     expect(again.output).toContain("a setting cannot move them");
-    expect(world.cf.creates).toHaveLength(2);
+    expect(world.cf.creates).toHaveLength(1);
   });
 
   it("a new host from a product.ts with location oc is created with the hint", async () => {
@@ -283,10 +298,7 @@ describe("cos deploy", () => {
     );
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
-    expect(world.cf.creates).toEqual([
-      { type: "d1", name: "shop", locationHint: "oc" },
-      { type: "r2", name: "shop-blobs", locationHint: "oc" },
-    ]);
+    expect(world.cf.creates).toEqual([{ type: "r2", name: "shop-blobs", locationHint: "oc" }]);
   });
 
   it("keeps the names of a host deployed before client names, and never renames it (ADR 0193)", async () => {
@@ -308,7 +320,7 @@ describe("cos deploy", () => {
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     expect(world.cf.scripts.has("shop-app")).toBe(false);
-    expect([...world.cf.d1.values()].some((d) => d.name === "shop")).toBe(false);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "shop")).toBe(false);
     expect(world.cf.liveBinding("shop-web", "HOST")?.service).toBe("demo-app");
     // The label still reaches it: it is not a name.
     expect(world.cf.liveBinding("demo-app", "COS_PRODUCT_LABEL")?.text).toBe("Shop");
@@ -787,6 +799,13 @@ describe("environments (ADR 0450)", () => {
     const dir = await created();
     setEnvironments(dir, { staging: {}, live: {} });
     world.cf.calls.length = 0;
+    // Each environment's own database: its connection string is set for the run that deploys it.
+    const STAGING_URL = "postgres://shop:Staging-Pa55-not-real@staging-db.example.test/shop";
+    const LIVE_URL = world.env.COS_DATABASE_URL as string;
+    const deployTo = (env: "staging" | "live") => {
+      world.env.COS_DATABASE_URL = env === "staging" ? STAGING_URL : LIVE_URL;
+      return cos("deploy", "--env", env, "--skip-build", "--no-typecheck");
+    };
     const refused = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(refused.code).toBe(1);
     expect(refused.output).toContain("say which with --env (live, staging)");
@@ -794,9 +813,9 @@ describe("environments (ADR 0450)", () => {
     expect(unknown.output).toContain("no environment prod. Its environments: live, staging");
     expect(world.cf.calls).toEqual([]);
 
-    const staging = await cos("deploy", "--env", "staging", "--skip-build", "--no-typecheck");
+    const staging = await deployTo("staging");
     expect(staging.code, staging.output).toBe(0);
-    const live = await cos("deploy", "--env", "live", "--skip-build", "--no-typecheck");
+    const live = await deployTo("live");
     expect(live.code, live.output).toBe(0);
     // Distinct Workers: live keeps the names a product without environments has.
     for (const worker of [
@@ -810,7 +829,10 @@ describe("environments (ADR 0450)", () => {
       expect(world.cf.scripts.has(worker), worker).toBe(true);
     }
     // Distinct databases, each with its own deployment state, and distinct buckets.
-    expect([...world.cf.d1.values()].map((d) => d.name).sort()).toEqual(["shop", "shop-staging"]);
+    expect([...world.cf.hyperdrive.values()].map((d) => d.name).sort()).toEqual([
+      "shop",
+      "shop-staging",
+    ]);
     // Each web app is bound to its own environment's host, and named to it for customer sign-in.
     expect(world.cf.liveBinding("shop-web-staging", "HOST")?.service).toBe("shop-staging-app");
     expect(world.cf.liveBinding("shop-web", "HOST")?.service).toBe("shop-app");
@@ -827,10 +849,13 @@ describe("environments (ADR 0450)", () => {
     }
     // Redeploying staging changes nothing of live's.
     const liveSecrets = new Map(world.cf.scripts.get("shop-app")?.secrets);
-    const liveDb = [...world.cf.d1.entries()].find(([, d]) => d.name === "shop")?.[0] as string;
+    const liveDb = [...world.cf.hyperdrive.entries()].find(
+      ([, h]) => h.name === "shop",
+    )?.[0] as string;
     world.cf.calls.length = 0;
-    const again = await cos("deploy", "--env", "staging", "--skip-build", "--no-typecheck");
+    const again = await deployTo("staging");
     expect(again.code, again.output).toBe(0);
+    expect(world.database(STAGING_URL).state).not.toEqual(world.database(LIVE_URL).state);
     expect(mutating().length).toBeGreaterThan(0);
     const touched = mutating().filter(
       (c) =>
@@ -2012,7 +2037,7 @@ describe("cos init in a repo shaped like the first client's (criterion 2)", () =
     // Both apps' calls now compile against their typed client.
     expect(compiles(dir, ["src/lib/account.ts", "mobile/src/account.ts"])).toEqual([]);
 
-    // Told to, it applies exactly the diffs it showed; the site keeps its own D1.
+    // Told to, it applies exactly the diffs it showed; the site keeps its own database.
     rmSync(join(dir, "product.ts"));
     const second = await cos("init", "--web", ".", "--mobile", "mobile", "--yes");
     expect(second.code, second.output).toBe(0);

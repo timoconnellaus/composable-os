@@ -28,7 +28,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { Mover } from "../records/transitions.ts";
-import { planAcceptance } from "./accept.ts";
+import { grantedSql, planAcceptance } from "./accept.ts";
 import { answersSchema, signatureSchema, typedNameSchema } from "./capture.ts";
 import {
   agreementsDueAt,
@@ -287,8 +287,7 @@ export async function enforceEntry(
 async function agreementManagers(ctx: HandlerContext): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
-      AND (role = 'admin' OR EXISTS (SELECT 1 FROM json_each(coalesce(granted_permissions, '[]'))
-        WHERE value = 'agreements:manage'))
+      AND (role = 'admin' OR ${grantedSql("agreements:manage")})
     ORDER BY id`.execute(ctx.db);
   return rows.map((r) => r.id);
 }

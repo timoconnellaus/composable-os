@@ -27,7 +27,9 @@ export async function loadTags(
     .select(["rt.record_id", "t.name"])
     .where("rt.object_type", "=", object)
     .where("rt.record_id", "in", jsonList(recordIds))
-    .orderBy(sql`t.name COLLATE NOCASE`)
+    // Postgres has no NOCASE (core_tags.name is unique on lower(name) there); SQLite's NOCASE
+    // folded ASCII only, as lower() does.
+    .orderBy(sql`lower(t.name), t.name`)
     .execute();
   for (const row of rows) result.get(row.record_id)?.push(row.name);
   return result;
@@ -76,7 +78,8 @@ export async function queueSetTags(
               sql<string>`${recordId}`.as("record_id"),
               sql<string>`${ctx.now}`.as("created_at"),
             ])
-            .where("name", "in", unique),
+            // Without case: the lower(name) key.
+            .where(sql<string>`lower(name)`, "in", lowered(unique)),
         ),
     );
   }
@@ -95,7 +98,7 @@ export async function queueCreateTags(
   const existing = await ctx.db
     .selectFrom("core_tags")
     .select("name")
-    .where("name", "in", [...names])
+    .where(sql<string>`lower(name)`, "in", lowered(names))
     .execute();
   const canonical = new Map(existing.map((tag) => [tag.name.toLowerCase(), tag.name]));
   const missing = names.filter((name) => !canonical.has(name.toLowerCase()));
@@ -111,10 +114,16 @@ export async function queueCreateTags(
             created_by: ctx.user.id,
           })),
         )
-        .onConflict((oc) => oc.column("name").doNothing()),
+        // No target: the name's unique key is on lower(name).
+        .onConflict((oc) => oc.doNothing()),
     );
   }
   return canonical;
+}
+
+/** Names as the case-blind key compares them (SQLite's NOCASE folds ASCII, as lower() does). */
+function lowered(names: readonly string[]): string[] {
+  return names.map((name) => name.toLowerCase());
 }
 
 /** The order loadTags returns (SQLite NOCASE: ASCII case-folded, then code units). */

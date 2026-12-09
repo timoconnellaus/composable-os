@@ -258,7 +258,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   test.setTimeout(120_000);
   await setUp(page);
   const klass = await oneOff(page, 2 * HOUR, { staffOnly: true });
-  await openScreen(page, "bookings", "Front desk");
+  await openScreen(page, "bookings", "Book someone in");
   // The day the class is on, where this browser is: the desk shows its own zone's days.
   const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
@@ -684,7 +684,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
 
   // The coach books a walk-in two days ahead on the desk, opened from the admin's navigation.
   const screen = await coach.newPage();
-  await openScreen(screen, "bookings", "Front desk");
+  await openScreen(screen, "bookings", "Book someone in");
   const zone = await screen.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await screen
     .getByLabel("Day")

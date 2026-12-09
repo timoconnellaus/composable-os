@@ -28,7 +28,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { DEFAULT_HOST } from "@composable-os/hosts";
+import { BUILD_HOST } from "@composable-os/hosts";
 
 function arg(name: string, fallback?: string): string {
   const args = process.argv.slice(2);
@@ -41,7 +41,8 @@ function arg(name: string, fallback?: string): string {
 const npmDir = resolve(arg("npm"));
 const bundleDir = resolve(arg("bundle-dir"));
 const version = arg("version");
-const release = arg("release", DEFAULT_HOST);
+// The fixture by default: what build-release.ts builds when no host is named (stage 92 Part D).
+const release = arg("release", BUILD_HOST);
 const keep = process.argv.includes("--keep");
 
 const tarballs = JSON.parse(readFileSync(join(npmDir, "tarballs.json"), "utf8")) as string[];

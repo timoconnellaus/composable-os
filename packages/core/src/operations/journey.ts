@@ -19,9 +19,12 @@
 //   journey.settings, settings.update          read: journeys:read; update: a human admin, not on MCP
 //
 // Staff audience only: nothing here is open to customers or the public.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -194,7 +197,7 @@ async function countsOf(
   const rows = await ctx.db
     .selectFrom("core_journey_entry")
     .select(["journey_id", "state", (eb) => eb.fn.countAll<number>().as("n")])
-    // One bound JSON value whatever the number of journeys (D1: 100 bound variables a statement).
+    // One bound JSON value whatever the number of journeys (100 bound variables a statement).
     .where("journey_id", "in", jsonList(ids))
     .groupBy(["journey_id", "state"])
     .execute();
@@ -311,7 +314,7 @@ async function toVersion(
 ): Promise<z.infer<typeof versionSchema>> {
   let definition: unknown = null;
   try {
-    definition = JSON.parse(row.definition);
+    definition = jsonColumn(row.definition);
   } catch {
     definition = null;
   }
@@ -432,7 +435,7 @@ export const journeyGet = defineOperation({
       draftHash,
       draftUpdatedBy: row.draft_updated_by,
       draftUpdatedVia: row.draft_updated_via,
-      draftedByAssistant: row.draft_ai === 1,
+      draftedByAssistant: flag(row.draft_ai),
       problems: await problemsOf(ctx, row, draft),
       summary: draft ? journeySummary(draft, row.kind) : null,
       versions: (
@@ -731,7 +734,7 @@ export const journeyPreview = defineOperation({
       number: shown ? shown.number : (versions.at(-1)?.number ?? 0) + 1,
       draftHash: shown ? null : await journeyHash(row.kind, row.draft),
       draftRev: shown ? null : row.draft_rev,
-      draftedByAssistant: shown ? shown.drafted_by === "assistant" : row.draft_ai === 1,
+      draftedByAssistant: shown ? shown.drafted_by === "assistant" : flag(row.draft_ai),
       summary: shown ? shown.summary : journeySummary(definition, row.kind),
       problems: shown ? [] : await problemsOf(ctx, row, definition),
       person,
@@ -854,12 +857,13 @@ export const journeyPublish = defineOperation({
       id: newId("journeyVersion"),
       journey_id: row.id,
       number: (latest?.number ?? 0) + 1,
-      // The stored working copy as it is: the insert trigger compares it at commit.
-      definition: row.draft,
+      // The stored working copy as it is: the insert trigger compares it at commit (Postgres
+      // reads jsonb parsed, so it goes back as its JSON).
+      definition: typeof row.draft === "string" ? row.draft : JSON.stringify(row.draft),
       summary: journeySummary(definition, row.kind),
       hash: draftHash,
       draft_rev: input.draftRev,
-      drafted_by: row.draft_ai === 1 ? "assistant" : "person",
+      drafted_by: flag(row.draft_ai) ? "assistant" : "person",
       published_at: ctx.now,
       published_by: publishedBy,
       requested_by: ctx.approval ? ctx.user.id : null,
@@ -1257,7 +1261,7 @@ export const journeyLog = defineOperation({
       items: rows.map((r) => {
         let detail: unknown = null;
         try {
-          detail = r.detail === null ? null : JSON.parse(r.detail);
+          detail = r.detail === null ? null : jsonColumn(r.detail);
         } catch {
           detail = null;
         }
@@ -1360,16 +1364,14 @@ export const journeySettingsUpdate = defineOperation({
     // put back what the other changed (a stale read of "send on their own" included).
     const changes: [string, unknown][] = [
       ...(input.sendOnOwn !== undefined
-        ? [["$.sendOnOwn", input.sendOnOwn] as [string, unknown]]
+        ? [["sendOnOwn", input.sendOnOwn] as [string, unknown]]
         : []),
-      ...(input.weekCap !== undefined ? [["$.weekCap", input.weekCap] as [string, unknown]] : []),
-      ...(input.replyToUserIds !== undefined ? [["$.replyTo", replyTo] as [string, unknown]] : []),
-      ["$.updatedAt", ctx.now],
-      ["$.updatedBy", ctx.user.id],
+      ...(input.weekCap !== undefined ? [["weekCap", input.weekCap] as [string, unknown]] : []),
+      ...(input.replyToUserIds !== undefined ? [["replyTo", replyTo] as [string, unknown]] : []),
+      ["updatedAt", ctx.now],
+      ["updatedBy", ctx.user.id],
     ];
-    const args = sql.join(
-      changes.map(([path, value]) => sql`${path}, json(${JSON.stringify(value)})`),
-    );
+    const patch = JSON.stringify(Object.fromEntries(changes));
     ctx.write(
       ctx.db
         .insertInto("core_settings")
@@ -1378,7 +1380,8 @@ export const journeySettingsUpdate = defineOperation({
       ctx.db
         .updateTable("core_settings")
         .set({
-          value: sql<string>`json_set(CASE WHEN json_valid(value) THEN value ELSE '{}' END, ${args})`,
+          value: sql<string>`(CASE WHEN jsonb_typeof(value) = 'object' THEN value
+              ELSE CAST('{}' AS jsonb) END) || CAST(${patch} AS jsonb)`,
           updated_at: ctx.now,
           updated_by: ctx.user.id,
         })
@@ -1390,7 +1393,7 @@ export const journeySettingsUpdate = defineOperation({
       action: "update",
       diff: Object.fromEntries(
         (["sendOnOwn", "weekCap", "replyTo"] as const)
-          .filter((key) => JSON.stringify(settings[key]) !== JSON.stringify(next[key]))
+          .filter((key) => sortedJson(settings[key]) !== sortedJson(next[key]))
           .map((key) => [key, { before: settings[key], after: next[key] }]),
       ),
     });

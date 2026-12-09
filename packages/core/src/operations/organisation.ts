@@ -1,7 +1,7 @@
 // organisation.* operations, mirroring person.*: create/get/update/list/delete/restore, the batch
 // variants, merge and erase. Name, domains, parent and owner are timeline-worthy (the field
 // registry flags them), so updates to them post system activities automatically.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
@@ -226,7 +226,7 @@ export async function loadOrganisations(
       name: row.name,
       domains: domains
         .filter((d) => d.organisation_id === row.id)
-        .map((d) => ({ domain: d.domain, primary: d.is_primary === 1 })),
+        .map((d) => ({ domain: d.domain, primary: flag(d.is_primary) })),
       website: row.website,
       industry: row.industry,
       addresses: addresses
@@ -239,7 +239,7 @@ export async function loadOrganisations(
           region: a.region,
           postalCode: a.postal_code,
           country: a.country,
-          primary: a.is_primary === 1,
+          primary: flag(a.is_primary),
         })),
       parentId: row.parent_id,
       parentName: row.parent_name,
@@ -736,7 +736,7 @@ export const organisationList = defineOperation({
       id: row.id,
       name: row.name,
       primaryDomain: row.primary_domain,
-      domains: JSON.parse(row.domains) as string[],
+      domains: jsonColumn<string[]>(row.domains),
       website: row.website,
       industry: row.industry,
       parentId: row.parent_id,
@@ -744,7 +744,7 @@ export const organisationList = defineOperation({
       ownerId: row.owner_id,
       avatarKey: row.avatar_key,
       currentPeopleCount: Number(row.current_people_count),
-      tags: JSON.parse(row.tags) as string[],
+      tags: jsonColumn<string[]>(row.tags),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

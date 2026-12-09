@@ -10,10 +10,7 @@
 // It retires every live document and changes the customer settings, so it runs only against the
 // database its own dev server made, as the agreement blocks' spec does (E2E_AGREEMENTS_REUSED=1
 // allows a reused one). The settings are put back after each test.
-import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
 import { choose, open, unique } from "./helpers.ts";
 import {
@@ -24,6 +21,7 @@ import {
   openIntegrations,
   sentMail,
 } from "./integration-helpers.ts";
+import { localSql } from "./local-database.ts";
 
 async function op<T>(
   request: APIRequestContext,
@@ -544,8 +542,6 @@ test("a member finishes paying an order from what needs their attention", async 
   }
 });
 
-const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
-
 /**
  * A personal link for `personId` to the form `formId`, as routine mail makes one when the email
  * that carries it goes (as forms.spec makes one, ADR 0723).
@@ -558,11 +554,7 @@ function personalLink(personId: string, formId: string) {
   const sql =
     `INSERT INTO core_intake_link (id, person_id, form_object, form_id, record_object, record_id, made_for, expires_at, created_at) VALUES ('${id}', '${personId}', 'forms.form', '${formId}', 'person', '${personId}', 'e2e:${id}', '${later.toISOString()}', '${now.toISOString()}');` +
     `INSERT INTO core_intake_link_token (token_hash, link_id, sent_to, created_at) VALUES ('${createHash("sha256").update(token).digest("hex")}', '${id}', '${personId}', '${now.toISOString()}');`;
-  execFileSync("pnpm", ["exec", "wrangler", "d1", "execute", "DB", "--local", "--command", sql], {
-    cwd: APP,
-    stdio: "pipe",
-    env: { ...process.env, CI: "true" },
-  });
+  localSql(sql);
   return id;
 }
 
