@@ -41,11 +41,10 @@ export function StockRow({
                 <View
                   style={[
                     styles.has,
-                    level === "low" && styles.has2,
-                    level === "mid" && styles.has3,
-                    level !== "low" && styles.has4,
-                    level === "high" && styles.has5,
-                    level === "full" && styles.has6,
+                    level === "mid" && styles.has2,
+                    level !== "low" && styles.has3,
+                    level === "high" && styles.has4,
+                    level === "full" && styles.has5,
                   ]}
                 />
               </View>
@@ -78,12 +77,14 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     fontFamily: theme.font.family,
     fontSize: theme.font.body,
+    lineHeight: 19,
     fontWeight: "500",
     color: theme.color.text,
   },
   mark: {
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
+    lineHeight: 16,
     fontWeight: "600",
     color: theme.color.dangerText,
   },
@@ -91,6 +92,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
+    lineHeight: 16,
     color: theme.color.muted,
   },
   levelWrap: {
@@ -110,16 +112,16 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     overflow: "hidden",
   },
-  has: { flexShrink: 0, height: 6 },
-  has2: { width: 53, backgroundColor: theme.color.dangerText },
-  has3: { width: 133 },
-  has4: { backgroundColor: theme.color.text },
-  has5: { width: 213 },
-  has6: { width: 266 },
+  has: { width: 53, flexShrink: 0, height: 6, backgroundColor: theme.color.dangerText },
+  has2: { width: 133 },
+  has3: { backgroundColor: theme.color.text },
+  has4: { width: 213 },
+  has5: { width: 266 },
   amount: { flexDirection: "column", alignItems: "flex-end", minWidth: 44 },
   quantity: {
     fontFamily: theme.font.family,
     fontSize: 28,
+    lineHeight: 34,
     fontWeight: "600",
     letterSpacing: -0.28,
     fontVariant: ["tabular-nums"],
@@ -129,6 +131,7 @@ const styles = StyleSheet.create({
   unit: {
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
+    lineHeight: 16,
     color: theme.color.muted,
     textAlign: "right",
   },

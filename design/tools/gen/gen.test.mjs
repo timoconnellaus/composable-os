@@ -82,6 +82,18 @@ function gen(layers, rootId, spec = {}, opts = {}) {
   );
 }
 
+/** As gen, with the generator's own options (the theme's shadows). */
+function genWith(layers, rootId, spec, options) {
+  const { doc, links } = documentOf(layers);
+  const root = doc.resolved.get(rootId) ?? Object.assign({}, doc.nodes[rootId]);
+  return generateFrom(
+    doc,
+    root,
+    { file: doc.file, id: String(rootId), words: "#/words", ...spec },
+    { connect: links, format: false, webRoles: ROLES, nativeRoles: NATIVE, ...options },
+  );
+}
+
 const frame = (id, parent, extra = {}) => ({
   id,
   parent,
@@ -352,6 +364,21 @@ describe("instances", () => {
     const { doc } = documentOf(own);
     expect(node(doc, 4).characters).toBe("Waiting");
     expect(node(doc, 4).prop_refs).toEqual({ characters: "label" });
+  });
+  it("linked to a call (a toast) are a note of the call, for the action that raises it", () => {
+    const call = {
+      component: "Badge",
+      name: "toast",
+      raw: true,
+      template: 'toast.{variant}("{label}")',
+      values: { variant: { quiet: "message" } },
+    };
+    const r = gen(layers, 2, {}, { connect: [call] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '{/* On the action that raises it: toast.message(t("trade.queue.waiting")) */}',
+    );
+    expect(r.code).not.toContain("import { toast }");
   });
   it("with no link are refused, never inlined", () => {
     const r = gen(layers, 2);
@@ -704,6 +731,45 @@ describe("parts and overlays", () => {
   });
 });
 
+describe("an icon-only part", () => {
+  const button = {
+    component: "Button",
+    importPath: "@composable-os/ui/components/button",
+    name: "Button",
+    template: "<Button size={size}>{label}</Button>",
+  };
+  const parts = [
+    { id: 60, parent: 1, type: "componentSet", name: "Button" },
+    {
+      id: 61,
+      parent: 60,
+      type: "component",
+      name: "size=icon",
+      layout: row(),
+      props: { label: { type: "text", default: "Button" } },
+    },
+    frame(2, 1, { layout: row() }),
+  ];
+  const inst = (name) => ({
+    id: 3,
+    parent: 2,
+    kind: { type: "instance", component: 61, props: { label: "Next week" } },
+    source: 61,
+    name,
+  });
+  it("is named by its aria-label, keyed by the instance's layer name", () => {
+    const r = gen([...parts, inst("gym.programs.week.next")], 2, {}, { connect: [button] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '<Button aria-label={t("gym.programs.week.next")} size="icon"></Button>',
+    );
+  });
+  it("with an instance not named by a key is refused", () => {
+    const r = gen([...parts, inst("Button")], 2, {}, { connect: [button] });
+    expect(r.faults).toMatchObject([{ kind: "text-not-key", path: "Screens / f2 / Button" }]);
+  });
+});
+
 describe("layers placed by position", () => {
   const at = (x, y) => [1, 0, 0, 1, x, y];
   it("on a regular grid are a CSS grid", () => {
@@ -820,6 +886,100 @@ describe("what a layer's own size and lines say", () => {
   });
 });
 
+describe("a part its file's hand code wraps", () => {
+  const key = (extra = {}) => [
+    {
+      id: 2,
+      parent: 1,
+      type: "component",
+      name: "Native / Key",
+      width: 106,
+      height: 56,
+      layout: row({ padding: [0, 0, 0, 0] }),
+      child_layout: { sizing_h: "fill", sizing_v: "fixed" },
+      fills: solid(),
+      bound: { fill: "V:nbg" },
+      ...extra,
+    },
+    text(3, 2, "{label}", "1", { style: { ...STYLE, line_height: undefined, font_size: 24 } }),
+  ];
+  it("shares its file: no imports, and styles named for the part (--shared)", () => {
+    const r = gen(key(), 2, { name: "KeyLook", shared: true });
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("import ");
+    expect(r.code).toContain("export function KeyLook(");
+    expect(r.code).toContain("const keyLookStyles = StyleSheet.create({");
+    expect(r.code).toContain("style={keyLookStyles.root}");
+  });
+  it("is not exported (--local)", () => {
+    const r = gen(key(), 2, { name: "KeyLook", local: true });
+    expect(r.code).toContain("\nfunction KeyLook(");
+    expect(r.code).toContain("\ninterface KeyLookProps");
+    expect(r.code).not.toContain("export ");
+  });
+  it("takes its press from the hand code (--press)", () => {
+    const r = gen(key(), 2, { name: "KeyLook", press: "root" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('rootPress?: Omit<PressableProps, "style" | "children">;');
+    expect(r.code).toContain("<Pressable style={styles.root} {...rootPress}>");
+  });
+  it("keeps a fixed height, and gives a text Inter's line height when it has none", () => {
+    const r = gen(key(), 2, { name: "KeyLook" });
+    expect(r.code).toContain("height: 56");
+    expect(r.code).toContain("fontSize: theme.font.title, lineHeight: 29");
+  });
+  it("lifts with one of the theme's shadows, and refuses any other", () => {
+    const shadow = (radius) => [
+      {
+        type: "dropShadow",
+        color: { r: 0, g: 0, b: 0, a: 0.16 },
+        offset: [0, 4],
+        radius,
+        spread: 0,
+        visible: true,
+      },
+    ];
+    const opts = { nativeShadows: new Map([["notice", [0, 4, 12, 0, 0.16]]]) };
+    const lifted = genWith(key({ effects: shadow(12) }), 2, { name: "KeyLook" }, opts);
+    expect(lifted.faults).toEqual([]);
+    expect(lifted.code).toContain("boxShadow: theme.shadow.notice");
+    const other = genWith(key({ effects: shadow(30) }), 2, { name: "KeyLook" }, opts);
+    expect(other.faults.map((f) => f.message).join()).toContain("none of native-base's shadows");
+  });
+});
+
+describe("a slot on the phone", () => {
+  it("stretches what the screen puts in it, where the design fills it across", () => {
+    const r = gen(
+      [
+        {
+          id: 2,
+          parent: 1,
+          type: "component",
+          name: "Native / ActionBar",
+          width: 390,
+          height: 80,
+          layout: row({ mode: "vertical", cross_align: "min" }),
+          fills: solid(),
+          bound: { fill: "V:nbg" },
+          component_props: { actions: { type: "slot", preferred: [] } },
+        },
+        frame(3, 2, {
+          name: "actions",
+          layout: row({ mode: "vertical", cross_align: "min", padding: [0, 0, 0, 0], gap: 8 }),
+          child_layout: { sizing_h: "fill", sizing_v: "hug" },
+          prop_refs: { slot: "actions" },
+        }),
+      ],
+      2,
+      { name: "ActionBar" },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("<View style={styles.actions}>{actions}</View>");
+    expect(r.code).toMatch(/actions: \{[^}]*alignItems: "stretch"/);
+  });
+});
+
 describe("what a part's link leaves to the caller", () => {
   const bar = (template) => ({
     component: "Masthead",
@@ -840,6 +1000,26 @@ describe("what a part's link leaves to the caller", () => {
       '{search && (<div className="grid w-64 shrink-0 h-9">{search}</div>)}',
     );
     expect(r.code).not.toContain("Search or jump to");
+  });
+  it("makes words a link when it gives them somewhere to go", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          type: "component",
+          name: "Masthead",
+          layout: row(),
+          props: { home: { type: "text", default: "Home" } },
+        }),
+        text(3, 2, "home", "Home", { prop_refs: { characters: "home" } }),
+      ],
+      2,
+      {},
+      { connect: [bar("<Masthead home={home} homeHref={…} />")] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("homeHref: string;");
+    expect(r.code).toContain("<a href={homeHref}");
+    expect(r.code).toContain("{home}</a>");
   });
   it("is refused when the design has no layer of that name", () => {
     const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });

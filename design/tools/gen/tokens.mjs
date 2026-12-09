@@ -11,12 +11,36 @@ export function webColours(root = ROOT) {
   return new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]));
 }
 
-/** The colour names blocks/native-base/theme.ts's `theme.color` holds. */
-export function nativeColours(root = ROOT) {
+/** One group of blocks/native-base/theme.ts's `theme` ("color", "map", "shadow"), as written. */
+function nativeGroup(root, group) {
   const ts = readFileSync(join(root, "blocks/native-base/theme.ts"), "utf8");
   const body = ts.slice(ts.indexOf("export const theme"));
-  const color = body.slice(body.indexOf("color: {"), body.indexOf("},", body.indexOf("color: {")));
-  return new Set([...color.matchAll(/^\s+([a-zA-Z]+):/gm)].map((m) => m[1]));
+  const at = body.indexOf(`${group}: {`);
+  return at < 0 ? "" : body.slice(at, body.indexOf("},", at));
+}
+
+/**
+ * The colour names blocks/native-base/theme.ts holds: `theme.color`'s by name, and the map's
+ * (`theme.map`) as "map/<name>", the library's own name for them.
+ */
+export function nativeColours(root = ROOT) {
+  const names = (group) =>
+    [...nativeGroup(root, group).matchAll(/^\s+([a-zA-Z]+):/gm)].map((m) => m[1]);
+  return new Set([...names("color"), ...names("map").map((n) => `map/${n}`)]);
+}
+
+/**
+ * The shadows `theme.shadow` holds, by name: each "0px 4px 12px 0px rgba(0,0,0,0.16)" as
+ * [x, y, blur, spread, alpha], the way a design's drop shadow is compared.
+ */
+export function nativeShadows(root = ROOT) {
+  const out = new Map();
+  for (const m of nativeGroup(root, "shadow").matchAll(/^\s+([a-zA-Z]+):\s*"([^"]+)"/gm)) {
+    const lengths = [...m[2].matchAll(/(-?[\d.]+)px/g)].map((x) => Number(x[1]));
+    const alpha = Number(m[2].match(/,\s*([\d.]+)\s*\)/)?.[1] ?? 1);
+    if (lengths.length === 4) out.set(m[1], [...lengths, alpha]);
+  }
+  return out;
 }
 
 /** The native role a web role is, where the two are one colour (design/README.md, Themes). */
@@ -30,6 +54,8 @@ export const NATIVE_OF_WEB = {
   destructive: "danger",
   success: "success",
   muted: "surface",
+  popover: "popover",
+  "popover-foreground": "text",
 };
 
 /** A variable's value in its first mode, following aliases. */
@@ -137,6 +163,11 @@ export function nativeColour(doc, boundId, roles, paint) {
   if (!v) return { fault: `binds a variable the file lacks (${boundId})` };
   if (v.collectionName !== "Theme")
     return { fault: `binds ${v.collectionName} "${v.name}", not a Theme role` };
+  // black and white are the same in every theme; the phone's theme holds them by those names.
+  if ((v.name === "black" || v.name === "white") && roles.has(v.name))
+    return { expr: `theme.color.${v.name}` };
+  if (v.name.startsWith("map/") && roles.has(v.name))
+    return { expr: `theme.map.${v.name.slice(4)}` };
   const name = v.name.startsWith("native/") ? v.name.slice(7) : NATIVE_OF_WEB[v.name];
   if (name === "transparent") return { expr: '"transparent"' };
   if (name && roles.has(name)) return { expr: `theme.color.${name}` };
@@ -253,7 +284,10 @@ export function nativeFont(_doc, f) {
   style.fontFamily = "theme.font.family";
   const named = { 16: "theme.font.body", 13: "theme.font.small", 24: "theme.font.title" };
   style.fontSize = named[f.size] ?? String(f.size);
-  if (f.leading) style.lineHeight = String(f.leading);
+  // A text with no line height of its own takes Inter's (1.21 of its size, as the design draws it),
+  // written out: a phone would else take its own font's, and two lines would not add up to the
+  // design's height.
+  style.lineHeight = String(f.leading || Math.round(f.size * 1.21));
   if (f.weight && f.weight !== 400) style.fontWeight = JSON.stringify(String(f.weight));
   if (f.tracking) style.letterSpacing = String(Math.round(f.size * f.tracking) / 100);
   if (f.upper) style.textTransform = '"uppercase"';

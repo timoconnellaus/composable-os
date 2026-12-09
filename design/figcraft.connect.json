@@ -366,12 +366,20 @@
     },
     {
       "component": "DataTableRow",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
-      "name": "DataTable",
-      "notes": "A row of DataTable.",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable … />"
+      "name": "DataTableRow",
+      "notes": "A row of a data table: its cells are its children, one for each of the table's columns.",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableRow state={state} selectable={selectable}>{cells}</DataTableRow>",
+      "values": {
+        "state": {
+          "default": "default",
+          "hover": "default",
+          "selected": "selected",
+          "active": "active"
+        }
+      }
     },
     {
       "component": "DayColumn",
@@ -2429,7 +2437,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/site-header",
       "name": "SiteHeader",
-      "template": "<SiteHeader current={current} name={name} link1={link1} link2={link2} link3={link3} action={…} />",
+      "template": "<SiteHeader current={current} name={name} link1={link1} link1Href={…} link2={link2} link2Href={…} link3={link3} link3Href={…} action={…} />",
       "source": "packages/ui/src/components/site-header.tsx",
       "values": {
         "current": {

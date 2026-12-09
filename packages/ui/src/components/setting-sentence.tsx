@@ -52,7 +52,7 @@ export function SettingSentence({
         {control === "pick" && (
           <Select>
             <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
-              <SelectValue placeholder="…" />
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>{selectTriggerChildren}</SelectContent>
           </Select>

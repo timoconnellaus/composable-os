@@ -57,7 +57,7 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
       const wide = spec.viewport ?? 1440;
       if (page.viewportSize()?.width !== wide)
         await page.setViewportSize({ width: wide, height: 1000 });
-      // The pointer rests in the window's far corner, off the part: one at the top left would hover it.
+      // Off the part: the far corner of the window (the part is drawn from the near one).
       await page.mouse.move(wide - 1, 999);
       return page.evaluate((s) => window.__renderPart(s), spec);
     },

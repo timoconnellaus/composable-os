@@ -1,6 +1,7 @@
 // The slice shell's parts and a site's headers (stage 95 step 4): what each draws from what it is
 // given. A link says which slice is current, shows its dot and its count only when told to; the
 // top bar, the sidebar and the shell draw a place only for what the caller gives.
+import { DataTableRow } from "@composable-os/ui/components/data-table";
 import { SiteHeader, SiteHeaderPhone } from "@composable-os/ui/components/site-header";
 import {
   SliceLink,
@@ -126,21 +127,29 @@ describe("the shell", () => {
 });
 
 describe("a site's header", () => {
-  it("marks the current link, and none when the page is none of them", () => {
+  it("draws each link as a link, and says which is the page", () => {
     const at = (current: "link1" | "link2" | "none") =>
       renderToStaticMarkup(
         <SiteHeader
           current={current}
           name="Studio"
           link1="Classes"
+          link1Href="/classes"
           link2="Prices"
+          link2Href="/prices"
           link3="Contact"
+          link3Href="/contact"
         />,
       );
-    expect(at("link1")).toMatch(/font-semibold text-topbar-foreground">Classes/);
-    expect(at("link2")).toMatch(/font-semibold text-topbar-foreground">Prices/);
-    expect(at("link2")).toMatch(/font-medium text-topbar-muted-foreground">Classes/);
-    expect(at("none")).not.toMatch(/font-semibold text-topbar-foreground">(Classes|Prices)/);
+    expect(at("link1")).toMatch(
+      /<a href="\/classes" aria-current="page"[^>]*font-semibold[^>]*>Classes</,
+    );
+    expect(at("link2")).toMatch(
+      /<a href="\/prices" aria-current="page"[^>]*font-semibold[^>]*>Prices</,
+    );
+    expect(at("link2")).toMatch(/<a href="\/classes" class="[^"]*font-medium[^"]*">Classes</);
+    expect(at("none")).not.toContain("aria-current");
+    expect(at("none")).toContain('<a href="/contact"');
   });
 
   it("on a phone draws the name, the menu and the action it is given", () => {
@@ -153,5 +162,22 @@ describe("a site's header", () => {
     );
     expect(html).toContain("Studio");
     expect(html.indexOf("Menu")).toBeLessThan(html.indexOf("My bookings"));
+  });
+});
+
+describe("a data table's row", () => {
+  it("holds the cells it is given, after the tick that selects it", () => {
+    const html = renderToStaticMarkup(<DataTableRow cells={<span>Van 2</span>} />);
+    expect(html.indexOf('data-slot="checkbox"')).toBeGreaterThan(-1);
+    expect(html.indexOf('data-slot="checkbox"')).toBeLessThan(html.indexOf("Van 2"));
+  });
+
+  it("has no tick in a table that selects nothing, and a ticked one when selected", () => {
+    expect(renderToStaticMarkup(<DataTableRow selectable={false} cells={null} />)).not.toContain(
+      'data-slot="checkbox"',
+    );
+    const selected = renderToStaticMarkup(<DataTableRow state="selected" cells={null} />);
+    expect(selected).toContain('data-state="checked"');
+    expect(selected).toContain("bg-muted");
   });
 });

@@ -9,13 +9,14 @@ const dir = dirname(fileURLToPath(import.meta.url));
 // as `./blocks/<block>/…` (src/blocks/ in a client repo, which cos create fills): read here from
 // this folder, as its tsconfig.platform.json does; its own account-sections.gen.ts stays its own.
 // lucide's icons draw with react-native-svg, a native module: test/lucide-shim.tsx draws each as
-// a plain element named for the icon.
+// a plain element named for the icon, and test/svg-shim.tsx a part's own drawing (a map's markers).
 export default defineConfig({
   test: { include: ["test/**/*.test.tsx"], testTimeout: 30_000 },
   resolve: {
     alias: [
       { find: /^react-native$/, replacement: join(dir, "test/react-native-shim.tsx") },
       { find: /^lucide-react-native$/, replacement: join(dir, "test/lucide-shim.tsx") },
+      { find: /^react-native-svg$/, replacement: join(dir, "test/svg-shim.tsx") },
       { find: /^\.\/blocks\/((?:native|web)-[a-z-]+)\//, replacement: `${dir}/$1/` },
     ],
   },

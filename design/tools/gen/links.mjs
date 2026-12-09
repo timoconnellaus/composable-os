@@ -11,8 +11,9 @@ export function readConnect(root = ROOT) {
     const path = join(root, file);
     if (!existsSync(path)) continue;
     for (const link of JSON.parse(readFileSync(path, "utf8")).links ?? []) {
-      if (link.language && link.language !== "react") continue;
-      out.set(link.component, link);
+      // A link in another language is not code this tool writes, but for a call (raw: a toast).
+      if (link.language && link.language !== "react" && link.language !== "raw") continue;
+      out.set(link.component, link.language === "raw" ? { ...link, raw: true } : link);
     }
   }
   // The parts this tool has written, by the layer they came from.
@@ -31,12 +32,15 @@ const fromNode = (l) => ({
   template: l.template,
   values: l.values,
   source: l.source,
+  ...(l.language === "raw" ? { raw: true } : {}),
 });
 
 /** The link of a component (or the set it is a variant of), or null. */
 export function linkOf(doc, comp, set, connect) {
   for (const holder of [comp, set]) {
-    const own = (holder?.code_links ?? []).find((l) => !l.language || l.language === "react");
+    const own = (holder?.code_links ?? []).find(
+      (l) => !l.language || l.language === "react" || l.language === "raw",
+    );
     if (own?.name) return { ...fromNode(own), component: (set ?? comp).name };
   }
   const name = (set ?? comp).name;
