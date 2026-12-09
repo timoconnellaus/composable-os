@@ -109,7 +109,9 @@ for (const { part, link } of linked) {
       continue;
     }
     if (plan.pseudo) await pseudo(harness.page, c.name, plan.pseudo);
-    const look = await codeLook(harness.page, c.name);
+    const look = await codeLook(harness.page, c.name, {
+      wordsInOrder: link.entry.words === "in order",
+    });
     if (!look) {
       say(label + ": not drawn: nothing on the page");
       skipped++;
@@ -231,7 +233,9 @@ function compare(d, c, native) {
           " in design, none in code",
       );
     else {
-      if (!sides.every((w) => num(w, d.stroke.weight)))
+      // A side the design gives a width of its own (strokeSides) is that wide.
+      const wide = (i) => d.stroke.sides?.[i] || d.stroke.weight;
+      if (!c.border.every((w, i) => w === 0 || num(w, wide(i))))
         out.push("stroke width " + d.stroke.weight + " in design, " + nums(c.border) + " in code");
       add(colour("stroke", d.stroke, c.borderColor, native));
     }

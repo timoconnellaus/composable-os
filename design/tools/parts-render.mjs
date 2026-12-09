@@ -85,7 +85,8 @@ export function propsFor(part, link, links, variant, code) {
   const props = {};
   let pseudo = null;
   let width = Math.round(node?.width ?? 320);
-  let viewport;
+  // A part drawn for one width (ToCheckItem / phone) names the window's in parts-checks.json.
+  let viewport = link.entry.viewport;
   let why = null;
   let empty = false;
   for (const [axis, value] of Object.entries(variant.values)) {
@@ -298,8 +299,8 @@ function firstText(nodes, n) {
 }
 
 /** The drawn part's look, measured in the page: its outer element, and its first words. */
-export async function codeLook(page, exportName) {
-  return page.evaluate((name) => {
+export async function codeLook(page, exportName, { wordsInOrder = false } = {}) {
+  return page.evaluate(([name, inOrder]) => {
     const kebab = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
     const frame = document.getElementById("frame");
     let el = document.querySelector('[data-slot="' + kebab + '"]');
@@ -311,10 +312,21 @@ export async function codeLook(page, exportName) {
     if (!el) return null;
     const cs = getComputedStyle(el);
     const box = el.getBoundingClientRect();
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let textEl = el.matches("input, textarea") ? el : el.querySelector("input, textarea");
+    // The first words: a field's own (what is typed in it, or its placeholder), else the first
+    // text in the part. A part whose words sit before its field (a cell's label over the number
+    // typed under it) says so in parts-checks.json (words: "in order"): the first of the two then.
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let textEl = el.matches("input, textarea")
+      ? el
+      : inOrder
+        ? null
+        : el.querySelector("input, textarea");
     while (!textEl && walker.nextNode()) {
       const t = walker.currentNode;
+      if (t.nodeType === Node.ELEMENT_NODE) {
+        if (t.matches("input, textarea")) textEl = t;
+        continue;
+      }
       if (
         t.textContent.trim() &&
         t.parentElement &&
@@ -332,16 +344,27 @@ export async function codeLook(page, exportName) {
       : null;
     const px = (v) => Number.parseFloat(v) || 0;
     const hex = window.__hex;
+    let border = [
+      px(cs.borderTopWidth),
+      px(cs.borderRightWidth),
+      px(cs.borderBottomWidth),
+      px(cs.borderLeftWidth),
+    ];
+    let borderColor = hex(cs.borderTopColor);
+    // A stroke drawn over the padding (the design's strokesIncluded off) is an inset ring in code:
+    // a shadow with no offset and no blur, inside.
+    const ring = border.some((w) => w > 0)
+      ? null
+      : cs.boxShadow.match(/([a-z-]+\([^)]*\)|#[0-9a-f]+) 0px 0px 0px ([\d.]+)px inset/i);
+    if (ring && px(ring[2]) > 0 && hex(ring[1])) {
+      border = [px(ring[2]), px(ring[2]), px(ring[2]), px(ring[2])];
+      borderColor = hex(ring[1]);
+    }
     return {
       rect: { x: box.x, y: box.y, width: box.width, height: box.height },
       fill: hex(cs.backgroundColor),
-      border: [
-        px(cs.borderTopWidth),
-        px(cs.borderRightWidth),
-        px(cs.borderBottomWidth),
-        px(cs.borderLeftWidth),
-      ],
-      borderColor: hex(cs.borderTopColor),
+      border,
+      borderColor,
       radius: [
         px(cs.borderTopLeftRadius),
         px(cs.borderTopRightRadius),
@@ -363,7 +386,7 @@ export async function codeLook(page, exportName) {
           }
         : null,
     };
-  }, exportName);
+  }, [exportName, wordsInOrder]);
 }
 
 /** Every theme colour the page's CSS defines, by its variable's name. */
