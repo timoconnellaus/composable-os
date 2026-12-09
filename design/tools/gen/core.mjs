@@ -1852,6 +1852,9 @@ function buildPart(ctx, n, el, parentLayout) {
       !(prop in defs)
     )
       continue;
+    // A variant the link maps to "…" (RadarChart's axes=types, a sample set of names) is data the
+    // code gives: the hole stays, a prop of the screen.
+    if (Object.values(link.values?.[prop] ?? {}).includes("…")) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')

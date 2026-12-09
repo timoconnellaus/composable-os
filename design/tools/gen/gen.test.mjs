@@ -2204,6 +2204,19 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/nativeButtonOnPress/);
   });
 
+  it("leaves a variant the link maps to \"…\" to the code (a radar chart's axes)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/programs/coverage.tsx",
+    });
+    expect(r.code).not.toContain('axes="types"');
+    expect(r.code).toContain("axes={radarChartAxes}");
+  });
+
   it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
