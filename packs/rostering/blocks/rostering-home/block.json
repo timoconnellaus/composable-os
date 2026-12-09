@@ -1,0 +1,17 @@
+{
+  "name": "rostering-home",
+  "pack": "rostering",
+  "skin": "web",
+  "operations": [
+    "x.rostering.me",
+    "x.rostering.week",
+    "x.rostering.timeWaiting",
+    "x.rostering.leavePending",
+    "x.rostering.awayList"
+  ],
+  "files": ["home.tsx", "home-view.tsx", "LICENSE"],
+  "dependsOn": ["ui-field", "ui-page-layout", "ui-queue", "ui-today"],
+  "packages": {
+    "@composable-os/pack-rostering": "*"
+  }
+}
