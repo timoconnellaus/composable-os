@@ -123,7 +123,7 @@ export interface AddGoalViewProps {
   barColumnShare5?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel?: ComponentProps<typeof BarChart>["label"];
   barChartLabel2?: ComponentProps<typeof BarChart>["label"];
-  selectTriggerChildren?: ReactNode;
+  selectTriggerOptions?: ReactNode;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
@@ -193,7 +193,7 @@ export function AddGoalView({
   barColumnShare5,
   barChartLabel,
   barChartLabel2,
-  selectTriggerChildren,
+  selectTriggerOptions,
   sheetOnOpenChange,
 }: AddGoalViewProps) {
   return (
@@ -535,10 +535,12 @@ export function AddGoalView({
                     >
                       <SelectTrigger className="h-8 self-stretch" size="sm">
                         <SelectValue>
-                          {"An assessment · Pull-up, most reps" /* TODO-words */}
+                          {selectTriggerSelect?.value === undefined
+                            ? "An assessment · Pull-up, most reps" /* TODO-words */
+                            : undefined}
                         </SelectValue>
                       </SelectTrigger>
-                      <SelectContent>{selectTriggerChildren}</SelectContent>
+                      <SelectContent>{selectTriggerOptions}</SelectContent>
                     </Select>
                   }
                   label={"Measured by" /* TODO-words */}
