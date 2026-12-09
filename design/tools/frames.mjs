@@ -452,7 +452,9 @@ async function check() {
     if (!structures.has(f.id)) continue;
     const doc = readDocument(f.file);
     // The page's, then each part drawn over its shell (a sheet: the screen's last, in a portal).
-    const wants = [f.box, ...(f.over ?? [])].map((id) => expected(doc, node(doc, Number(id))));
+    const wants = [f.box, ...(f.over ?? [])].map((id, i) =>
+      expected(doc, node(doc, Number(id)), { placed: i > 0 }),
+    );
     const want = { parts: wants.flatMap((w) => w.parts), texts: wants.flatMap((w) => w.texts) };
     const found = structures.get(f.id);
     // What each side holds, beside the pictures, for reading a failure.

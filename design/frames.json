@@ -105,6 +105,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
       "fixture": "apps/screens/previews/frames/rostering-week.ts"
+    },
+    "rostering-home": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
+      "fixture": "apps/screens/previews/frames/rostering-home.ts"
     }
   },
   "frames": [
@@ -287,6 +292,18 @@
       "box": "117220"
     },
     {
+      "id": "18247",
+      "screen": "bookings-today",
+      "state": "coach",
+      "box": "117222"
+    },
+    {
+      "id": "18664",
+      "screen": "bookings-today",
+      "state": "owner",
+      "box": "117224"
+    },
+    {
       "id": "229369",
       "screen": "rostering-week",
       "state": "main"
@@ -317,6 +334,28 @@
       "id": "255995",
       "screen": "rostering-week",
       "state": "addedPhone"
+    },
+    {
+      "id": "220436",
+      "screen": "rostering-home",
+      "state": "main"
+    },
+    {
+      "id": "220948",
+      "screen": "rostering-home",
+      "state": "mainPhone"
+    },
+    {
+      "id": "226587",
+      "screen": "rostering-home",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "227013",
+      "screen": "rostering-home",
+      "state": "mainPhone",
+      "theme": "dark"
     }
   ]
 }

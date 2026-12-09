@@ -365,18 +365,19 @@ parallel).
 - **Step 6** — not built — needs: step 1 — Tradies: the crew and storeperson phone app
 
 - **Step 7** — in progress — branch `stage/screens-7` — Gym: the staff timetable, a class and Today.
-  Built (e3a9ca43f, 33ca20cf7): Today's classes, a new Bookings block `bookings-today` (screen
-  `today`, in no menu; Today lists it first), generated from the Today frame's body (`--unwrap`,
-  the coach's frame its `coach` state) and wired to `x.bookings.day` (still to run, done). Frames:
-  17758 passes (0.0%); 18247 (coach) drawn but not in `frames.json` (its tomorrow rows' `{line}`
-  reads as a date: design fix 5); 18664 (owner) not generated (the generator gives its second
-  group's count its label). Not wired: the coach's and owner's Today (Today does not say whose it
-  is; a coach's tomorrow and "your" classes are not in `x.bookings.day`), check-in times and who
-  came on Today rows. Generator: `--unwrap` (product parts on a page are its layers), a product
-  part around an overlay opens that overlay, unused display helpers dropped; `frames.json` takes a
-  frame's `box`. Waiting on design fixes 1-4 (data under word keys): the staff timetable (10150
-  and its 8 states) and the class list (16940, 16631). TODO-words: 1 file (today-classes.tsx).
-  e2e: bookings.spec.ts (new Today journey) and today.spec.ts pass.
+  Built (e3a9ca43f, 33ca20cf7, then the owner's view): Today's classes, a Bookings block
+  `bookings-today` (screen `today`, in no menu; Today lists it first), generated from the Today
+  frame's body (`--unwrap`; coach and owner states) and wired to `x.bookings.day`, drawn for whose
+  Today it is (ScreenView's `viewer`, from the signed-in account): the owner's still to run today,
+  the desk's still to run and done. Frames 17758, 18247, 18664 pass (0.0%). Waiting: a coach's own
+  classes (today, tomorrow; the host does not say which are a coach's, so a coach sees the desk's),
+  the owner's week of full or nearly empty classes (which are nearly empty is the host's to say),
+  check-in times and who came on a row. Generator: `--unwrap`, a product part around an overlay
+  opens it, unused display helpers dropped, a text samples only its nearest part's prop; the
+  frames check takes a frame's `box` and walks an instance page's layers. Waiting on design fixes
+  1-4: the staff timetable (10150 and its 8 states) and the class list (16940, 16631).
+  TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
+  Today journey) and today.spec.ts pass.
 
 - **Step 8** — not built — needs: step 1 — Gym: the member's bookings (phone app and website)
 

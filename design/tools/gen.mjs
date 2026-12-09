@@ -57,6 +57,12 @@
 //              window's width.
 //   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);
 //              name@phone=id is that state's phone frame.
+//   A control a screen draws (a Button, a tab, a toggle) takes its press from a prop named for
+//              its words' key (trade.roster.week.previous is previousPress), the same at each
+//              width; --press names another layer, by its name or its key. An input (an Input, a
+//              Select, a Checkbox) takes its value and change from a prop named for its Field's
+//              label key (trade.properties.form.address is addressInput). In a list's row, each
+//              is the row's own.
 //   A drawing on the screen (parts placed by position, a day by the clock; a map or chart frame)
 //              is a place: a required ReactNode prop named for its layer (day), which the
 //              caller fills with the part written by hand from the design.

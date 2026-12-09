@@ -183,7 +183,9 @@ function partJsx(ctx, set, el) {
   // does a part the link's Semantics give props.
   for (const given of [el.press, el.spread]) {
     if (!given) continue;
-    const open = new RegExp(`<${el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`);
+    const open = new RegExp(
+      `<${(given === el.press && el.pressOn) || el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`,
+    );
     jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
   }
   return jsx;

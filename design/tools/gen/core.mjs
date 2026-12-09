@@ -1650,6 +1650,16 @@ const MONTHS3 = [
   "dec",
 ];
 
+/**
+ * A part's text prop from its words: a TODO literal marked, and a sample count drawn as a string,
+ * since a part's text prop takes words (a count shown as-is is "6", not 6).
+ */
+function textProp(w) {
+  if (w.todo) return { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey };
+  if (typeof w.expr === "string" && /^-?\d+(\.\d+)?$/.test(w.expr)) return { literal: w.expr };
+  return w;
+}
+
 /** A sample as the operation would give it: a number for a count or money, else its words. */
 function sampleOf(d, sample) {
   const s = String(sample ?? "");
@@ -1971,9 +1981,7 @@ function buildPart(ctx, n, el, parentLayout) {
         named ? bound.name : p.prop,
         hostGiven[p.prop] ?? def.default,
       );
-      values[p.prop] = w.todo
-        ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
-        : w;
+      values[p.prop] = textProp(w);
       continue;
     }
     const frame =
@@ -2129,12 +2137,39 @@ function buildPart(ctx, n, el, parentLayout) {
   // On a screen each pressed instance takes its own (a sheet's two buttons, a set's three cells),
   // the same instance in every state of the screen.
   // In a list's row it is the row's own (lists.mjs).
-  if (ctx.mode === "screen" && ctx.press.has(n.name ?? "")) {
-    el.press = addProp(ctx, `${n.name} press`, {
+  const said = ctx.mode === "screen" ? (KEY.test(n.name ?? "") ? n.name : pressKey(doc, n)) : null;
+  if (
+    ctx.mode === "screen" &&
+    (ctx.press.has(n.name ?? "") ||
+      (said && ctx.press.has(said)) ||
+      // A control (a button, a tab, a toggle) is pressed wherever a screen draws it, unless its
+      // link leaves its handler to the code already (onPress={…}).
+      (CONTROL.test(info.name ?? "") &&
+        !/^(Kbd)$/.test(info.name ?? "") &&
+        !/\son[A-Z]\w*=\{…\}/.test(link.template ?? "")))
+  ) {
+    // Named for what it does: its words' key (trade.roster.week.previous is previousPress).
+    el.press = addProp(ctx, `${said ? said.split(".").at(-1) : n.name} press`, {
       unique: true,
       type: `Partial<ComponentProps<typeof ${link.name}>>`,
       optional: true,
       design: "the press, its handler and its accessibility, from the hand-written export",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+  }
+  // On a screen a control a person types in or chooses with (an Input, a Select, a Checkbox) takes
+  // its value and its change from the hand-written export, named for what it holds: its Field's
+  // label key (trade.timeOff.form.from is fromInput), else its own key or {field}.
+  if (ctx.mode === "screen" && !el.press && INPUT.test(info.name ?? "")) {
+    const said = fieldKey(doc, n);
+    // A chooser drawn by its trigger (Select's) takes its value on the part its link opens with.
+    const root = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
+    if (root !== link.name) el.pressOn = root;
+    el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
+      unique: true,
+      type: `Partial<ComponentProps<typeof ${root}>>`,
+      optional: true,
+      design: "the value, its change and its name, from the hand-written export",
     });
     addImport(ctx, "react", "ComponentProps", true);
   }
@@ -2328,7 +2363,9 @@ function shownText(doc, m, root) {
     for (let k = doc.nodes[m.parent]; k; k = k.id === root.id ? null : doc.nodes[k.parent]) {
       const v = k.kind?.props?.[ref];
       if (v != null) return String(v);
-      if (k.id === root.id) break;
+      // Only the nearest instance binds the layer: an outer part's prop of the same name (a
+      // group's label over its count badge's label) is another prop.
+      if (k.id === root.id || node(doc, k.id)?.type === "instance") break;
     }
   }
   return m.characters ?? null;
@@ -2344,6 +2381,42 @@ function mirrorChain(doc, k) {
     if (lib) out.push(lib.id);
   }
   return out;
+}
+
+/** The parts a person types in or chooses with: a screen gives each its value and its change. */
+const INPUT =
+  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP)$/;
+
+/**
+ * What an input holds, for its prop's name: the last word of its Field's label key, else of its
+ * own key, else its {field}.
+ */
+function fieldKey(doc, n) {
+  const last = (key) => key?.split(".").at(-1) ?? null;
+  for (
+    let k = n.parent != null ? doc.nodes[n.parent] : null;
+    k;
+    k = k.parent != null ? doc.nodes[k.parent] : null
+  ) {
+    if (componentOf(doc, k)?.name === "Field") {
+      const deep = (m) => children(doc, m).flatMap((c) => [c, ...deep(c)]);
+      const label = deep(k).find(
+        (d) => d.type === "text" && KEY.test(d.name ?? "") && d.visible !== false,
+      );
+      if (label) return last(label.name);
+      break;
+    }
+    if (k.type === "frame" && k.parent == null) break;
+  }
+  if (KEY.test(n.name ?? "")) return last(n.name);
+  const braced = descendants(doc, n).find((d) => /^\{[A-Za-z_][\w.]*\}$/.test(d.name ?? ""));
+  return braced ? last(braced.name.slice(1, -1)) : null;
+}
+
+/** The word key a pressed instance's words are named by (its label), if any. */
+function pressKey(doc, n) {
+  const texts = descendants(doc, n).filter((d) => d.type === "text" && KEY.test(d.name ?? ""));
+  return (texts.find((d) => d.visible !== false) ?? texts[0])?.name ?? null;
 }
 
 function descendants(doc, n, out = []) {
