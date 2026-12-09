@@ -221,7 +221,7 @@ export function RowAction({
         className,
       )}
     >
-      {state === "done" && <CircleCheckIcon />}
+      {state === "done" && <CircleCheckIcon className="size-4 shrink-0" />}
       {state === "done" && (
         <span
           className={cn(

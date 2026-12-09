@@ -348,7 +348,7 @@ parallel).
 - **Step 2** — in progress — branch `stage/ui-parts-codegen` — The generator
 - **Step 3** — not built — needs: step 2 — The charts
 - **Step 4** — not built — needs: step 2 — The app shell
-- **Step 5** — not built — needs: step 2 — The Tradies queue, record and schedule parts
+- **Step 5** — in progress — branch `stage/ui-parts-5` — The Tradies queue, record and schedule parts: 31 parts generated and ItemSheet by hand in `packages/ui`, all linked; left: BoardColumn (its PageCount is the app's until step 8 moves it), PaneActions' picture (its design is empty), and the pictures over 1% (the two Inter builds, step 9)
 - **Step 6** — not built — needs: step 2 — The gym's builder parts
 - **Step 7** — not built — needs: step 2 — The native parts
 - **Step 8** — not built — needs: step 2 — The parts that differ, and the moves

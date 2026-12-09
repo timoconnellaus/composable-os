@@ -121,7 +121,9 @@ export function PaperHead({ from, fromLines, title, number, className }: PaperHe
     <div className={cn("flex md:gap-6 items-start max-md:flex-col max-md:gap-3", className)}>
       <div className="flex flex-col gap-0.5 items-start md:min-w-0 md:flex-1 max-md:self-stretch">
         <span className="self-stretch text-base font-semibold text-foreground">{from}</span>
-        <span className="self-stretch text-xs text-muted-foreground">{fromLines}</span>
+        <span className="self-stretch text-xs text-muted-foreground whitespace-pre-line">
+          {fromLines}
+        </span>
       </div>
       <div className="flex flex-col gap-0.5 md:items-end md:shrink-0 max-md:items-start">
         <span className="text-xl font-semibold text-foreground">{title}</span>
