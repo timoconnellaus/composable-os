@@ -9,10 +9,16 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 
-export default function SelectLabelPreview({ texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function SelectLabelPreview({
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Select open>
-      <SelectTrigger className="w-60">
+      {/* 216 inside the list's padding, as SelectItem's preview. */}
+      <SelectTrigger className="w-[226px]">
         <SelectValue placeholder="Any coach" />
       </SelectTrigger>
       <SelectContent position="popper">

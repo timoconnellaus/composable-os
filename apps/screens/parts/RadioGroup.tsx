@@ -8,7 +8,10 @@ const CHOICES = [
   ["trial", "Free trial (already used)", true],
 ] as const;
 
-export default function RadioGroupPreview(_: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function RadioGroupPreview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <RadioGroup defaultValue="desk">
       {CHOICES.map(([value, label, disabled]) => (

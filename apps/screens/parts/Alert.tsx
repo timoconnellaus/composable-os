@@ -2,7 +2,13 @@
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { CircleAlertIcon } from "lucide-react";
 
-export default function AlertPreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function AlertPreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   const variant =
     values.variant === "destructive" || values.variant === "warning" ? values.variant : "default";
   return (

@@ -3,7 +3,13 @@ import { List } from "../../../blocks/native-base/list.tsx";
 import { Row } from "../../../blocks/native-base/row.tsx";
 import { Screen } from "../../../blocks/native-base/screen.tsx";
 
-export default function Preview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function Preview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Screen title={values.hasTitle === "false" ? undefined : texts.title}>
       <List>

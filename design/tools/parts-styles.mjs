@@ -9,27 +9,25 @@
 //
 //   node design/tools/parts-styles.mjs              every difference, one line each
 //   node design/tools/parts-styles.mjs Button Badge  those parts only
-//   node design/tools/parts-styles.mjs --known      fails on a difference design/parts-known.json does not list
-//   node design/tools/parts-styles.mjs --write-known
+//
+// A difference that is meant is not one: a part's `intended` in design/parts-checks.json says why
+// (`{"styles": {"gap": "…"}}`), and the run counts it apart.
 //
 // Prints "Button size=sm: padding 8 12 in design, 6 12 in code". Needs the install (Vite and
 // Playwright's Chromium, from apps/screens); not part of pnpm lint, which has neither.
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT, readCode } from "./parts-lib.mjs";
+import { intendedWhy, ROOT, readCode } from "./parts-lib.mjs";
 import { checkLinks } from "./parts-links.mjs";
 import {
+  boxOf,
   codeLook,
   cssTokens,
   designLook,
   openHarness,
   propsFor,
-  boxOf,
   rest,
   textsOf,
 } from "./parts-render.mjs";
 
-const KNOWN = join(ROOT, "design/parts-known.json");
 const args = process.argv.slice(2);
 const only = args.filter((a) => !a.startsWith("--"));
 const started = Date.now();
@@ -49,7 +47,7 @@ const harness = await openHarness({
     ...new Set(
       linked
         .map((l) => l.link.ref)
-        .filter((r) => r && r.includes("/"))
+        .filter((r) => r?.includes("/"))
         .map((r) => r.split("#")[0]),
     ),
   ],
@@ -65,9 +63,9 @@ for (const v of Object.values(library.varById)) {
   const design = c && typeof c === "object" ? hexOf(c) : null;
   if (!design || (design.endsWith("00") && design.length === 9)) continue; // nothing to draw
   if (!tokens[v.name])
-    say("theme " + v.name + ": in the design (" + design + "), not in packages/ui's theme");
+    say(`theme ${v.name}: in the design (${design}), not in packages/ui's theme`);
   else if (!same(design, tokens[v.name]))
-    say("theme " + v.name + ": " + design + " in design, " + tokens[v.name] + " in code");
+    say(`theme ${v.name}: ${design} in design, ${tokens[v.name]} in code`);
 }
 
 let drawn = 0;
@@ -87,7 +85,7 @@ for (const { part, link } of linked) {
     };
     const plan = propsFor(part, link, links, v, c);
     if (plan.why) {
-      say(label + ": not drawn: " + plan.why);
+      say(`${label}: not drawn: ${plan.why}`);
       skipped++;
       continue;
     }
@@ -107,7 +105,7 @@ for (const { part, link } of linked) {
       })
       .catch((error) => ({ ok: false, error: String(error) }));
     if (!result.ok) {
-      say(label + ": not drawn: " + shortError(result.error));
+      say(`${label}: not drawn: ${shortError(result.error)}`);
       skipped++;
       continue;
     }
@@ -118,39 +116,20 @@ for (const { part, link } of linked) {
       slot: link.entry.slot,
     });
     if (!look) {
-      say(label + ": not drawn: nothing on the page");
+      say(`${label}: not drawn: nothing on the page`);
       skipped++;
       continue;
     }
     drawn++;
-    for (const d of compare(design, look, native)) say(label + ": " + d);
+    for (const d of compare(design, look, native)) say(`${label}: ${d}`);
   }
 }
 await harness.close();
 
-const sorted = [...new Set(problems)].sort();
+const found = [...new Set(problems)].sort();
+const sorted = found.filter((p) => !intendedWhy(links, p, "styles"));
+const meant = found.length - sorted.length;
 const seconds = ((Date.now() - started) / 1000).toFixed(0);
-if (args.includes("--write-known")) {
-  const known = JSON.parse(readFileSync(KNOWN, "utf8"));
-  known.styles = sorted;
-  writeFileSync(KNOWN, JSON.stringify(known, null, 2) + "\n");
-  console.log(sorted.length + " known differences written to design/parts-known.json");
-  process.exit(0);
-}
-if (args.includes("--known")) {
-  const known = new Set(JSON.parse(readFileSync(KNOWN, "utf8")).styles ?? []);
-  const fresh = sorted.filter((p) => !known.has(p));
-  const gone = [...known].filter(
-    (p) => !sorted.includes(p) && (!only.length || only.some((o) => p.startsWith(o))),
-  );
-  if (fresh.length) console.error("New differences:\n" + fresh.map((p) => "  " + p).join("\n"));
-  if (gone.length)
-    console.error(
-      "Fixed, so take them out of design/parts-known.json (--write-known):\n" +
-        gone.map((p) => "  " + p).join("\n"),
-    );
-  process.exit(fresh.length || gone.length ? 1 : 0);
-}
 for (const p of sorted) console.log(p);
 console.log(
   "\n" +
@@ -159,7 +138,9 @@ console.log(
     skipped +
     " not drawn, " +
     sorted.length +
-    " differences (" +
+    " differences" +
+    (meant ? `, ${meant} meant (design/parts-checks.json)` : "") +
+    " (" +
     seconds +
     "s)",
 );
@@ -167,12 +148,12 @@ process.exit(sorted.length ? 1 : 0);
 
 function labelOf(values) {
   const shown = Object.entries(values).filter(([, v]) => v !== "default" && v !== "false");
-  return shown.length ? " " + shown.map(([k, v]) => k + "=" + v).join(", ") : "";
+  return shown.length ? ` ${shown.map(([k, v]) => `${k}=${v}`).join(", ")}` : "";
 }
 
 async function pseudo(page, name, state) {
   const kebab = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-  const el = (await page.$('[data-slot="' + kebab + '"]')) ?? (await page.$("#frame > *"));
+  const el = (await page.$(`[data-slot="${kebab}"]`)) ?? (await page.$("#frame > *"));
   if (!el) return;
   try {
     if (state === "hover") await el.hover({ force: true, timeout: 2000 });
@@ -187,7 +168,7 @@ function hexOf(c) {
     Math.round(x * 255)
       .toString(16)
       .padStart(2, "0");
-  return "#" + to(c.r) + to(c.g) + to(c.b) + ((c.a ?? 1) < 0.999 ? to(c.a) : "");
+  return `#${to(c.r)}${to(c.g)}${to(c.b)}${(c.a ?? 1) < 0.999 ? to(c.a) : ""}`;
 }
 
 function same(a, b) {
@@ -214,13 +195,10 @@ function colour(kind, d, codeValue, native) {
   const named = Object.entries(tokens)
     .filter(([, v]) => same(v, codeValue))
     .map(([k]) => k);
-  const designSide = d.token
-    ? d.token + (d.value ? " (" + d.value + ")" : "")
-    : (d.value ?? "none");
+  const designSide = d.token ? d.token + (d.value ? ` (${d.value})` : "") : (d.value ?? "none");
   const codeSide =
-    (codeValue ?? "none") +
-    (named.length && !native ? " (" + named.slice(0, 2).join(", ") + ")" : "");
-  return kind + " " + designSide + " in design, " + codeSide + " in code";
+    (codeValue ?? "none") + (named.length && !native ? ` (${named.slice(0, 2).join(", ")})` : "");
+  return `${kind} ${designSide} in design, ${codeSide} in code`;
 }
 
 function compare(d, measured, native) {
@@ -249,11 +227,11 @@ function compare(d, measured, native) {
         ? Math.max(...d.stroke.sides)
         : d.stroke.weight;
       if (!sides.every((w) => num(w, weight)))
-        out.push("stroke width " + weight + " in design, " + nums(c.border) + " in code");
+        out.push(`stroke width ${weight} in design, ${nums(c.border)} in code`);
       add(colour("stroke", d.stroke, c.borderColor, native));
     }
   } else if (c.border.some((w) => w > 0) && c.borderColor)
-    out.push("stroke none in design, " + nums(c.border) + " " + c.borderColor + " in code");
+    out.push(`stroke none in design, ${nums(c.border)} ${c.borderColor} in code`);
   if (d.radius) {
     const pill = (r) => r >= Math.min(c.rect.width, c.rect.height) / 2 - 0.5;
     const ok = d.radius.value.every(
@@ -263,48 +241,43 @@ function compare(d, measured, native) {
       out.push(
         "radius " +
           nums(d.radius.value) +
-          (d.radius.token ? " (" + d.radius.token + ")" : "") +
+          (d.radius.token ? ` (${d.radius.token})` : "") +
           " in design, " +
           nums(c.radius) +
           " in code",
       );
   } else if (c.radius.some((r) => r > 0.5))
-    out.push("radius 0 in design, " + nums(c.radius) + " in code");
+    out.push(`radius 0 in design, ${nums(c.radius)} in code`);
   if (d.padding && !d.padding.value.every((p, i) => num(p, c.padding[i])))
-    out.push("padding " + nums(d.padding.value) + " in design, " + nums(c.padding) + " in code");
+    out.push(`padding ${nums(d.padding.value)} in design, ${nums(c.padding)} in code`);
   if (d.gap) {
     const codeGap = d.gap.axis === "horizontal" ? c.columnGap : c.rowGap;
     if (!num(d.gap.value, codeGap))
       out.push(
         "gap " +
           d.gap.value +
-          (d.gap.token ? " (" + d.gap.token + ")" : "") +
+          (d.gap.token ? ` (${d.gap.token})` : "") +
           " in design, " +
           codeGap +
           " in code",
       );
   }
   if (d.width !== undefined && !num(d.width, c.rect.width))
-    out.push("width " + d.width + " in design, " + Math.round(c.rect.width * 10) / 10 + " in code");
+    out.push(`width ${d.width} in design, ${Math.round(c.rect.width * 10) / 10} in code`);
   if (d.height !== undefined && !num(d.height, c.rect.height))
-    out.push(
-      "height " + d.height + " in design, " + Math.round(c.rect.height * 10) / 10 + " in code",
-    );
+    out.push(`height ${d.height} in design, ${Math.round(c.rect.height * 10) / 10} in code`);
   if (d.text && c.text) {
     const fam = (f) => (f ?? "").replace(/ Variable$/, "");
     if (fam(d.text.family) !== fam(c.text.family))
-      out.push("font " + d.text.family + " in design, " + c.text.family + " in code");
+      out.push(`font ${d.text.family} in design, ${c.text.family} in code`);
     if (!num(d.text.size, c.text.size))
-      out.push("font size " + d.text.size + " in design, " + c.text.size + " in code");
+      out.push(`font size ${d.text.size} in design, ${c.text.size} in code`);
     if (d.text.weight !== c.text.weight)
-      out.push("font weight " + d.text.weight + " in design, " + c.text.weight + " in code");
+      out.push(`font weight ${d.text.weight} in design, ${c.text.weight} in code`);
     if (d.text.lineHeight && c.text.lineHeight && !num(d.text.lineHeight, c.text.lineHeight))
-      out.push(
-        "line height " + d.text.lineHeight + " in design, " + c.text.lineHeight + " in code",
-      );
+      out.push(`line height ${d.text.lineHeight} in design, ${c.text.lineHeight} in code`);
     if (d.text.color) add(colour("text colour", d.text.color, c.text.color, native));
-  } else if (d.text && !c.text)
-    out.push('words "' + d.text.characters + '" in design, none in code');
+  } else if (d.text && !c.text) out.push(`words "${d.text.characters}" in design, none in code`);
   return out;
 }
 
@@ -313,6 +286,6 @@ function shortError(error) {
   return String(error ?? "")
     .split("\n")[0]
     .replace(/https?:\/\/localhost:\d+\/(@fs)?/g, "")
-    .replaceAll(ROOT + "/", "")
+    .replaceAll(`${ROOT}/`, "")
     .slice(0, 200);
 }

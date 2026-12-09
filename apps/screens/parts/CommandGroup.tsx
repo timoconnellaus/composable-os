@@ -7,7 +7,12 @@ import {
 } from "@composable-os/ui/components/command";
 import { UserIcon } from "lucide-react";
 
-export default function CommandGroupPreview({ texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function CommandGroupPreview({
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Command>
       <CommandList>

@@ -66,7 +66,7 @@ function run(target, steps) {
     .filter((line) => line.startsWith("{"))
     .map((line) => JSON.parse(line));
   const failed = lines.find((line) => line.ok === false || line.error);
-  if (failed) throw new Error(String(failed.command) + ": " + String(failed.error).slice(0, 300));
+  if (failed) throw new Error(`${String(failed.command)}: ${String(failed.error).slice(0, 300)}`);
   return lines.map((line) => line.result);
 }
 
@@ -147,7 +147,7 @@ function renderAll(target, state, dir) {
     page = at;
     steps.push({
       command: "file.export",
-      params: { ids: [String(screen)], format: "png", scale: 1, path: join(dir, screen + ".png") },
+      params: { ids: [String(screen)], format: "png", scale: 1, path: join(dir, `${screen}.png`) },
     });
   }
   const copy = join(scratch, "render.figcraft");
@@ -172,7 +172,7 @@ function differs(a, b) {
         "-colorspace",
         "Gray",
         "-threshold",
-        fuzz + "%",
+        `${fuzz}%`,
         "-morphology",
         "Erode",
         "Square:1",
@@ -187,7 +187,7 @@ function differs(a, b) {
     // Pictures of different sizes: counted below.
   }
   try {
-    execFileSync("magick", ["compare", "-metric", "AE", "-fuzz", fuzz + "%", a, b, "null:"], {
+    execFileSync("magick", ["compare", "-metric", "AE", "-fuzz", `${fuzz}%`, a, b, "null:"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -323,7 +323,7 @@ function merge(group, name, state, componentsPage) {
     });
   }
   const instances = run(work, first)
-    .filter((result, i) => first[i].command === "instance.create")
+    .filter((_result, i) => first[i].command === "instance.create")
     .map((result) => result.id);
   // 2. The children move into the slot; the instance takes the member's place, name and size.
   const now = read(work).nodes;
@@ -400,29 +400,29 @@ function merge(group, name, state, componentsPage) {
       { command: "edit.delete", params: { ids: group.mains.map(String) } },
     ]).pop();
     if ((gone?.orphaned ?? []).length > 0)
-      throw new Error(gone.orphaned.length + " instances would lose their component");
+      throw new Error(`${gone.orphaned.length} instances would lose their component`);
   }
   // 4. The pictures.
   const after = join(scratch, "after");
   renderAll(work, state, after);
   for (const screen of state.screens) {
-    const said = differs(join(scratch, "before", screen + ".png"), join(after, screen + ".png"));
+    const said = differs(join(scratch, "before", `${screen}.png`), join(after, `${screen}.png`));
     if (said) {
       // SLOT_KEEP=<dir> keeps the refused file and the two pictures, to see why.
       if (process.env.SLOT_KEEP) {
         mkdirSync(process.env.SLOT_KEEP, { recursive: true });
         copyFileSync(work, join(process.env.SLOT_KEEP, "refused.figcraft"));
         copyFileSync(
-          join(scratch, "before", screen + ".png"),
+          join(scratch, "before", `${screen}.png`),
           join(process.env.SLOT_KEEP, "before.png"),
         );
-        copyFileSync(join(after, screen + ".png"), join(process.env.SLOT_KEEP, "after.png"));
+        copyFileSync(join(after, `${screen}.png`), join(process.env.SLOT_KEEP, "after.png"));
       }
       if (accept) {
-        console.log("changed  " + nodes[screen].name + " (" + said + ")");
+        console.log(`changed  ${nodes[screen].name} (${said})`);
         continue;
       }
-      throw new Error('"' + nodes[screen].name + '" differs (' + said + ")");
+      throw new Error(`"${nodes[screen].name}" differs (${said})`);
     }
   }
   copyFileSync(work, file);
@@ -471,8 +471,8 @@ const describe = (group) => {
   const layout = node.layout ?? {};
   return [
     layout.mode,
-    "gap " + layout.gap,
-    "padding " + (layout.padding ?? []).join(" "),
+    `gap ${layout.gap}`,
+    `padding ${(layout.padding ?? []).join(" ")}`,
     (node.fills ?? []).length ? "filled" : "no fill",
     (node.strokes ?? []).length ? "outlined" : "no outline",
   ].join(", ");
@@ -501,8 +501,8 @@ const taken = new Set(
     .map((node) => node.name),
 );
 ordered.forEach((group, i) => {
-  let name = i === 0 ? partName : partName + " " + (i + 1);
-  for (let n = 2; taken.has(name) && !givenMain; n++) name = partName + " " + (i + n);
+  let name = i === 0 ? partName : `${partName} ${i + 1}`;
+  for (let n = 2; taken.has(name) && !givenMain; n++) name = `${partName} ${i + n}`;
   taken.add(name);
   try {
     // A later group reads the file as the earlier one left it.
@@ -534,6 +534,4 @@ ordered.forEach((group, i) => {
     );
   }
 });
-console.log(
-  "\n" + made + " made, " + replaced + " members swapped, " + refused.length + " refused.",
-);
+console.log(`\n${made} made, ${replaced} members swapped, ${refused.length} refused.`);

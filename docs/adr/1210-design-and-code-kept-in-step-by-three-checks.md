@@ -59,6 +59,11 @@ does not keep up with 366 parts and 900 variants.
 4. **What differs today is listed, and the list only shrinks.** `design/parts-known.json` holds
    each check's known problems; a check fails on a problem the list does not hold and on a listed
    one that is gone. The stage is done when the list is empty and deleted.
+
+   *Amended 2026-12-10 (stage 95, step 9):* the list is empty and deleted, and the `--known`
+   switch with it: each check now fails on anything it finds. A difference that is truly meant is
+   recorded with its reason in `design/parts-checks.json` (a part's `intended`, for the styles
+   and pictures checks only; a link is never intended), and the run counts it apart.
 5. **Where a part lives:** a general part in `packages/ui` (web) or `blocks/native-base` (phone).
    A part only one pack uses may stay in that pack, and the link names it there. The app
    (`apps/app`) holds no part the library draws: its general parts move to `packages/ui`, and

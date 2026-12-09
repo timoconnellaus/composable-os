@@ -10,7 +10,10 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 
-export default function SelectContentPreview(_: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function SelectContentPreview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Select open value="priya">
       <SelectTrigger className="w-60">

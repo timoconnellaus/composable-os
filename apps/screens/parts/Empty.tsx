@@ -10,7 +10,13 @@ import {
 } from "@composable-os/ui/components/empty";
 import { InboxIcon } from "lucide-react";
 
-export default function EmptyPreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function EmptyPreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Empty>
       <EmptyHeader>

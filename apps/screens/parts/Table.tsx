@@ -17,7 +17,12 @@ const ROWS = [
   ["Mia Rossi", "Cleaner", "6", "Not counted"],
 ] as const;
 
-export default function TablePreview({ values }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function TablePreview({
+  values,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Table>
       <TableHeader>

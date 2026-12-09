@@ -10,7 +10,10 @@ import {
 } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 
-export default function FieldSetPreview(_: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function FieldSetPreview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <FieldSet>
       <FieldLegend>New exercise</FieldLegend>
@@ -18,7 +21,6 @@ export default function FieldSetPreview(_: { values: Record<string, string>; tex
         <Field>
           <FieldLabel htmlFor="name">Name</FieldLabel>
           <Input id="name" readOnly value="Wall plank" />
-          <FieldDescription>What members see on the class.</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="video">Video link</FieldLabel>

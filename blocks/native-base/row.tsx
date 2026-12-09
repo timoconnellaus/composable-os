@@ -27,12 +27,11 @@ export function Row({
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: theme.space.sm + 4, paddingHorizontal: theme.space.md },
+  row: { paddingVertical: theme.space.sm + 4, paddingHorizontal: theme.space.md, gap: 2 },
   title: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
   detail: {
     fontSize: theme.font.small,
     color: theme.color.muted,
     fontFamily: theme.font.family,
-    marginTop: 2,
   },
 });

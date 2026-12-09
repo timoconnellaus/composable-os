@@ -61,7 +61,7 @@ function run(target, steps) {
     .filter((line) => line.startsWith("{"))
     .map((line) => JSON.parse(line));
   const failed = lines.find((line) => line.ok === false || line.error);
-  if (failed) throw new Error(String(failed.command) + ": " + String(failed.error).slice(0, 300));
+  if (failed) throw new Error(`${String(failed.command)}: ${String(failed.error).slice(0, 300)}`);
   return lines.map((line) => line.result);
 }
 
@@ -164,7 +164,7 @@ function fingerprints(state) {
   const family = (component) => {
     const main = nodes[component];
     const set = nodes[main?.parent];
-    return set?.type === "componentSet" ? "set:" + set.id : "main:" + component;
+    return set?.type === "componentSet" ? `set:${set.id}` : `main:${component}`;
   };
   const sized = (node, parent, out) => {
     const layout = node.child_layout;
@@ -202,7 +202,7 @@ function fingerprints(state) {
       if (clean(id)) {
         out.instance = family(node.kind.component);
         descend = false;
-      } else out.instance = "main:" + node.kind.component;
+      } else out.instance = `main:${node.kind.component}`;
     } else if (!node.mirror) {
       skip.add("visible");
       const ranged = Object.keys(node).some(
@@ -254,7 +254,7 @@ function groupsOf(state, refused) {
   const grouped = new Set(
     groups.filter((group) => !refused.has(group.key)).flatMap((group) => group.members),
   );
-  const holdsGrouped = (id, top) => {
+  const holdsGrouped = (id, _top) => {
     for (const child of nodes[id].children ?? []) {
       if (grouped.has(child) || holdsGrouped(child, false)) return true;
     }
@@ -275,7 +275,7 @@ function nameFor(state, members, taken) {
   }
   const base = titled([...counts].sort((a, b) => b[1] - a[1])[0][0]);
   let name = base;
-  for (let n = 2; taken.has(name); n++) name = base + " " + n;
+  for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
   taken.add(name);
   return name;
 }
@@ -289,7 +289,7 @@ function renderScreens(target, state, screens, dir) {
     const at = state.pageOf(screen);
     if (at !== page) steps.push({ command: "page.select", params: { id: at } });
     page = at;
-    const path = join(dir, screen + ".png");
+    const path = join(dir, `${screen}.png`);
     paths.set(screen, path);
     steps.push({
       command: "file.export",
@@ -365,7 +365,7 @@ function placeFor(state, componentsPage, width, height) {
 
 function componentize(group, state, clean, name, componentsPage) {
   const { nodes, pageOf, screenOf, isInstance } = state;
-  const [first, ...rest] = group.members;
+  const [first, ..._rest] = group.members;
   const members = group.members;
   const screens = [...new Set(members.map((member) => screenOf.get(member)))];
   const missing = screens.filter((screen) => !before.has(screen));
@@ -405,9 +405,9 @@ function componentize(group, state, clean, name, componentsPage) {
   const taken = new Set();
   const propertyName = (layer, kind) => {
     const base = (nodes[layer].name ?? kind).replace(/[#=]/g, " ").trim() || kind;
-    let unique = kind === "visible" ? "has " + base : base;
+    let unique = kind === "visible" ? `has ${base}` : base;
     for (let n = 2; taken.has(unique); n++)
-      unique = (kind === "visible" ? "has " + base : base) + " " + n;
+      unique = `${kind === "visible" ? `has ${base}` : base} ${n}`;
     taken.add(unique);
     return unique;
   };
@@ -498,7 +498,7 @@ function componentize(group, state, clean, name, componentsPage) {
     .map((result, i) => result?.name ?? result?.property ?? properties[i].params.name);
   const renamed = new Map(properties.map((step, i) => [step.params.name, names[i]]));
   const instances = results
-    .filter((result, i) => steps[i].command === "instance.create")
+    .filter((_result, i) => steps[i].command === "instance.create")
     .map((result) => result.id);
   // 4. Each instance takes its member's place, size, name and values; the member goes.
   const swap = [];
@@ -595,7 +595,7 @@ function componentize(group, state, clean, name, componentsPage) {
       }
       for (const change of list) {
         const target = bySource.get(change.source);
-        if (target == null) throw new Error("no layer in the instance for " + change.source);
+        if (target == null) throw new Error(`no layer in the instance for ${change.source}`);
         if (change.swap)
           inner.push({
             command: "instance.swap",
@@ -616,7 +616,7 @@ function componentize(group, state, clean, name, componentsPage) {
   const after = renderScreens(work, state, screens, join(scratch, "after"));
   for (const screen of screens) {
     const differs = samePixels(before.get(screen), after.get(screen));
-    if (differs) throw new Error('"' + nodes[screen].name + '" differs (' + differs + ")");
+    if (differs) throw new Error(`"${nodes[screen].name}" differs (${differs})`);
   }
   copyFileSync(work, file);
   return { main, properties: names };
@@ -676,13 +676,11 @@ for (;;) {
         " (" +
         where +
         ")" +
-        (properties.length ? " [" + properties.join(", ") + "]" : ""),
+        (properties.length ? ` [${properties.join(", ")}]` : ""),
     );
   } catch (error) {
     refused.set(group.key, { name, members: group.members.length, where, why: error.message });
-    console.log(
-      "refused  " + name + " x" + group.members.length + " (" + where + "): " + error.message,
-    );
+    console.log(`refused  ${name} x${group.members.length} (${where}): ${error.message}`);
   }
 }
 if (!dry) {
@@ -698,6 +696,6 @@ if (!dry) {
   if (refused.size > 0) {
     console.log("\nRefused, for a person to look at:");
     for (const { name, members, where, why } of refused.values())
-      console.log("  " + name + " x" + members + " (" + where + "): " + why);
+      console.log(`  ${name} x${members} (${where}): ${why}`);
   }
 }

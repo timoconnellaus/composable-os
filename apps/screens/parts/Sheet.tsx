@@ -12,8 +12,16 @@ import {
 
 type Side = "top" | "right" | "bottom" | "left";
 
-export default function SheetPreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
-  const side = (["top", "bottom", "left"].includes(values.side ?? "") ? values.side : "right") as Side;
+export default function SheetPreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
+  const side = (
+    ["top", "bottom", "left"].includes(values.side ?? "") ? values.side : "right"
+  ) as Side;
   return (
     <Sheet open>
       <SheetContent side={side} showCloseButton={values.closeButton !== "false"}>

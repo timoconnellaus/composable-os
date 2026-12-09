@@ -25,8 +25,7 @@ export function readDocument(file = LIBRARY) {
       }).toString();
       return JSON.parse(text);
     } catch (error) {
-      if (attempt >= 4)
-        throw new Error(file + ": cannot read document.json (" + error.message + ")");
+      if (attempt >= 4) throw new Error(`${file}: cannot read document.json (${error.message})`);
       execFileSync("sleep", ["2"]);
     }
   }
@@ -46,11 +45,29 @@ export function readLinks(file = CHECKS) {
     for (const link of JSON.parse(readFileSync(path, "utf8")).links ?? []) {
       if ((link.language ?? "react") === "react" || link.source) {
         checks.connect[link.component] ??= link;
-        (checks.connectFrom[link.component] ??= []).push({ link, file: basename(path) });
+        checks.connectFrom[link.component] ??= [];
+        checks.connectFrom[link.component].push({ link, file: basename(path) });
       }
     }
   }
   return checks;
+}
+
+/**
+ * Why a difference a check found is meant, or null: a part's `intended` in design/parts-checks.json.
+ * styles: {property: why}, by the property the line names ("AvatarGroup: gap -8 in design, 0 in
+ * code" is "gap"); pictures: why, for every variant of the part, or {"variant=image": why}.
+ */
+export function intendedWhy(checks, line, kind) {
+  const name = Object.keys(checks.parts ?? {})
+    .filter((n) => line.startsWith(`${n}:`) || line.startsWith(`${n} `))
+    .sort((a, b) => b.length - a.length)[0];
+  const why = name ? checks.parts[name].intended?.[kind] : null;
+  if (!why) return null;
+  if (kind === "styles") return why[line.slice(line.indexOf(": ") + 2).split(" ")[0]] ?? null;
+  if (typeof why === "string") return why;
+  const variant = line.slice(name.length, line.indexOf(": ")).trim();
+  return why[variant] ?? null;
 }
 
 /** "variant=default, size=sm" as { variant: "default", size: "sm" }. */
@@ -67,12 +84,11 @@ export function variantValues(name) {
 /** A FigCraft code link (code connect) as "path#Export", or "npm:<package>#Export". */
 export function codeLinkRef(link) {
   if (!link) return null;
-  if (link.source) return link.source + "#" + link.name;
+  if (link.source) return `${link.source}#${link.name}`;
   const path = link.import_path ?? link.importPath ?? "";
   const ui = path.match(/^@composable-os\/ui\/components\/(.+)$/);
-  if (ui) return "packages/ui/src/components/" + ui[1] + ".tsx#" + link.name;
-  if (path && !path.startsWith(".") && !path.startsWith("#"))
-    return "npm:" + path + "#" + link.name;
+  if (ui) return `packages/ui/src/components/${ui[1]}.tsx#${link.name}`;
+  if (path && !path.startsWith(".") && !path.startsWith("#")) return `npm:${path}#${link.name}`;
   // A raw template with no source (a call, not a component) is no link.
   return null;
 }
@@ -181,7 +197,7 @@ export function linkOf(part, links) {
   return {
     ref: found[0]?.ref ?? null,
     from: found[0]?.from ?? null,
-    conflict: refs.length > 1 ? found.map((f) => f.from + " says " + f.ref).join(", ") : null,
+    conflict: refs.length > 1 ? found.map((f) => `${f.from} says ${f.ref}`).join(", ") : null,
     entry: links.parts?.[part.name] ?? {},
     codeLink: (moved ? inRepo : inLibrary) ?? inRepo ?? null,
   };
@@ -245,15 +261,15 @@ export function readCode(refs) {
   function describe(ref) {
     if (ref.startsWith("npm:")) return npmExport(ref);
     const [file, name] = ref.split("#");
-    if (!existsSync(join(ROOT, file))) return { ok: false, why: "no file " + file };
+    if (!existsSync(join(ROOT, file))) return { ok: false, why: `no file ${file}` };
     const found = exportsOf(file);
-    if (!found) return { ok: false, why: "cannot read " + file };
+    if (!found) return { ok: false, why: `cannot read ${file}` };
     const sym = found.exports.find((e) => e.name === name);
-    if (!sym) return { ok: false, why: file + " exports no " + name };
+    if (!sym) return { ok: false, why: `${file} exports no ${name}` };
     const target = sym.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(sym) : sym;
     const type = checker.getTypeOfSymbolAtLocation(target, found.sf);
     const sig = type.getCallSignatures()[0];
-    if (!sig) return { ok: false, why: name + " in " + file + " is not a component" };
+    if (!sig) return { ok: false, why: `${name} in ${file} is not a component` };
     const members = type.getProperties().map((m) => m.name);
     const param = sig.getParameters()[0];
     const props = {};
@@ -278,22 +294,22 @@ export function readCode(refs) {
     const req = createRequire(join(ROOT, "packages/ui/package.json"));
     let dir;
     try {
-      dir = dirname(req.resolve(pkg + "/package.json"));
+      dir = dirname(req.resolve(`${pkg}/package.json`));
     } catch {
       try {
         let d = dirname(req.resolve(pkg));
         while (!existsSync(join(d, "package.json"))) d = dirname(d);
         dir = d;
       } catch {
-        return { ok: false, why: "no package " + pkg };
+        return { ok: false, why: `no package ${pkg}` };
       }
     }
     const meta = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     const types = meta.types ?? meta.typings;
     if (!types) return { ok: true, file: pkg, name, props: {}, unchecked: true };
     const text = readFileSync(join(dir, types), "utf8");
-    if (!new RegExp("\\b" + name + "\\b").test(text))
-      return { ok: false, why: pkg + " exports no " + name };
+    if (!new RegExp(`\\b${name}\\b`).test(text))
+      return { ok: false, why: `${pkg} exports no ${name}` };
     return { ok: true, file: pkg, name, props: {}, npm: true };
   }
 
@@ -315,7 +331,7 @@ export function readCode(refs) {
 }
 
 /** How a design axis's values reach the code: global rules, then the part's own, then its code link's values. */
-export function axisPlan(part, link, links, axis) {
+export function axisPlan(_part, link, links, axis) {
   const rule = link.entry.axes?.[axis] ?? links.axes?.[axis] ?? null;
   const prop = link.entry.props?.[axis] ?? links.props?.[axis] ?? axis;
   const values = { ...(link.codeLink?.values?.[axis] ?? {}), ...(link.entry.values?.[axis] ?? {}) };

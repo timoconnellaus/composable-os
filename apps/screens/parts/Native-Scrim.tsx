@@ -2,7 +2,10 @@
 import { View } from "react-native";
 import { Scrim } from "../../../blocks/native-base/sheet.tsx";
 
-export default function Preview(_: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function Preview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <View style={{ height: 844 }}>
       <Scrim onPress={() => {}} />
