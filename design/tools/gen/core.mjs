@@ -29,8 +29,10 @@ export const FAULTS = {
 };
 
 const PSEUDO = { hover: "hover:", focus: "focus-visible:" };
+// The chart parts are all drawing parts: MeasureRow's marks and HeatCell's shade are placed by
+// position too, on a scale the part's code works out.
 const DRAWING =
-  /(chart|^map|mapbase|radar|sparkline|marker|pin$|route|^bars?$|^bar(column|cell)$|^tick$|legend|camera)/i;
+  /(chart|^map|mapbase|radar|sparkline|marker|pin$|route|^bars?$|^bar(column|cell)$|^tick$|^measurerow$|^heatcell$|legend|camera)/i;
 const SHAPES = new Set([
   "vector",
   "ellipse",
