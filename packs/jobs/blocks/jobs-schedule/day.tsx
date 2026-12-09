@@ -1,5 +1,7 @@
-// Day by van (stage 96 step 3): the day's visits in one column per crew, placed by the clock, with
-// the hours down the side and a line at now; on a phone, one crew's day at a time, chosen above.
+// Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the
+// clock, with the hours down the side and a line at now; a visit with several people is in each of
+// their columns. On a phone, one person's day at a time, chosen above. (Their van, in the column's
+// head, waits for equipment to say which vehicle is with whom.)
 // The page is generated from the design (day-view.tsx); the day itself is drawn here, by hand from
 // the design's draft, as it places visits by time.
 //

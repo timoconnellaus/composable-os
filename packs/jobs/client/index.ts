@@ -296,9 +296,9 @@ export interface Run<S extends ScheduleShift = ScheduleShift> {
 }
 
 /**
- * A day by crew: the crew places on the roster that start on `date` (in the roster's zone), one
- * visit for the places at the same time and site, and one run for each set of people who go
- * together, runs in order of their first visit. The roster says who is where; nothing here plans
+ * A day by person: the crew places on the roster that start on `date` (in the roster's zone), one
+ * visit for the places at the same time and site, and one run for each person on them, a visit
+ * with several people in each of theirs (the same visit), runs in order of their first visit. The roster says who is where; nothing here plans
  * the drives between (runs and routes wait for their own stage).
  */
 export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | null }>(
@@ -330,13 +330,14 @@ export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | 
   const runs = new Map<string, Run<S>>();
   for (const visit of [...visits.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
     visit.crew.sort((a, b) => a.name.localeCompare(b.name));
-    const key = visit.crew.map((c) => c.account).join(",");
-    let run = runs.get(key);
-    if (!run) {
-      run = { key, crew: visit.crew, visits: [] };
-      runs.set(key, run);
+    for (const person of visit.crew) {
+      let run = runs.get(person.account);
+      if (!run) {
+        run = { key: person.account, crew: [person], visits: [] };
+        runs.set(person.account, run);
+      }
+      run.visits.push(visit);
     }
-    run.visits.push(visit);
   }
   return [...runs.values()];
 }

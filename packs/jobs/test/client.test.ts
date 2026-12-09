@@ -69,7 +69,7 @@ describe("the schedule's plain functions", () => {
     expect(visitAt({ ...at, startsAt: "2026-12-09T21:00:00Z" }, visits)).toBeNull();
   });
 
-  it("makes a day's runs: one visit for its crew's places, one run for the people who go together", () => {
+  it("makes a day's runs: one visit for its crew's places, one run a person, a shared visit in each", () => {
     const at = (over: Partial<ScheduleShift>) => ({
       ...shift(over),
       object: ASSIGNMENT_OBJECT,
@@ -94,8 +94,12 @@ describe("the schedule's plain functions", () => {
     );
     expect(runs.map((r) => r.crew.map((c) => c.name))).toEqual([
       ["Sam Okafor"],
-      ["Dale Nguyen", "Liam Kelly"],
+      ["Dale Nguyen"],
+      ["Liam Kelly"],
     ]);
+    // Dale and Liam's visit is one visit, in each of their days.
+    expect(runs[1]?.visits[0]).toBe(runs[2]?.visits[0]);
+    expect(runs[1]?.visits[0]?.crew.map((c) => c.name)).toEqual(["Dale Nguyen", "Liam Kelly"]);
     expect(runs[0]?.visits.map((v) => v.startsAt)).toEqual([
       "2026-12-06T20:00:00.000Z",
       later.startsAt,
