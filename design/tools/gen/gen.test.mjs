@@ -1076,6 +1076,21 @@ describe("layers placed by position", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("keyed words some rows show and others do not are an optional field of each row", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "ScheduleWeekView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-schedule/week-view.tsx",
+    });
+    // A visit's "Window ends 12 pm" (trade.schedule.chip.windowEnds) on one visit of a day.
+    expect(r.code).toMatch(/note\?: NonNullable<ComponentProps<typeof VisitChip>\["note"\]>;/);
+    expect(r.code).toMatch(/note=\{visitChip\.note\}/);
+    expect(r.code).not.toContain('note={"Window ends');
+  });
+
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
     const block = (id, x, y, h) => ({
       id,
