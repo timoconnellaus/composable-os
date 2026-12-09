@@ -356,7 +356,18 @@ parallel).
 
 - **Step 2** — not built — needs: step 1 — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
 
-- **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
+- **Step 3** — in progress — branch `stage/screens-3` — Tradies: scheduling. Built (7117a9a91,
+  b65636eba, bc86ddad2, fd668c5f4): the day by van, a Jobs block `jobs-schedule` (`ScheduleDay`,
+  generated `--page --phone 65955 --draw run` from #64881) on Rostering's week (`x.rostering.me`,
+  `x.rostering.week`), its runs from the day's crew places (`runsOfDay` in the Jobs client); the
+  generator's `--draw` makes a named layer a place drawn by hand. Deviations: a run is a crew, not a
+  van (no van in the data); drives, breaks, arrival windows and notes are not drawn and "Plan
+  tomorrow's runs" is disabled, all waiting on runs; 64881 and 65955 listed in
+  `frames-checks.json`. Waits: The text did not send (#75941, `apps/screens/waiting/jobs/`, on a
+  stage for message delivery); Plan the day (12 frames, on a stage for runs and route planning; its
+  design refuses: 4 word-mismatches, a variant-mismatch at #204299). Not built yet, waiting on design
+  fixes sent to the coordinator: the week by person (person bands), Book and Move (action words with
+  values), off sick (Separator #78554). TODO-words: 18.
 
 - **Step 4** — not built — needs: step 1 — Tradies: the team (Home, roster, time, time off)
 
