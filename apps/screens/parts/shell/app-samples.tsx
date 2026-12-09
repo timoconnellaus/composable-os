@@ -1,7 +1,6 @@
 // What a caller gives the app's own parts, as the design library draws them: the sidebar's menu, a
 // place's tabs, a task list's rows. The parts checks' previews draw the parts with these.
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
-import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
   DataTableCell,

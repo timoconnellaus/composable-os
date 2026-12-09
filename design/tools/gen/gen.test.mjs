@@ -173,6 +173,22 @@ describe("auto layout", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("min-h-11");
   });
+  it("keeps the floor of a part that hugs its width (a tab a finger presses)", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          type: "component",
+          name: "Tab",
+          layout: row({ padding: [0, 0, 0, 0] }),
+          child_layout: { sizing_h: "hug", sizing_v: "fixed", min_w: 44 },
+        }),
+        frame(3, 2, { child_layout: fixed }),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("w-fit min-w-11");
+  });
   it("refuses a layer placed by position, and a frame without auto layout", () => {
     const r = gen(
       [
@@ -482,6 +498,31 @@ describe("variants", () => {
     expect(r.code).toContain('state === "default" && "bg-background md:hover:bg-muted"');
     expect(r.code).toContain('state === "open" && "bg-muted"');
     expect(r.code).toMatch(/hasNote && \(?<div className="[^"]*max-md:hidden/);
+  });
+});
+
+describe("a variant the code draws no differently", () => {
+  it("is told to the part's own element, so the prop is read", () => {
+    const variant = (id, name) => ({
+      id,
+      parent: 2,
+      type: "component",
+      name,
+      layout: row(),
+      fills: solid(),
+      bound: { fill: "V:bg" },
+    });
+    const r = gen(
+      [
+        { id: 2, parent: 1, type: "componentSet", name: "Head" },
+        variant(3, "avatar=round"),
+        variant(4, "avatar=square"),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('avatar?: "round" | "square";');
+    expect(r.code).toContain("data-avatar={avatar}");
   });
 });
 
