@@ -149,7 +149,16 @@ export function generateFrom(
   if (set.trees.some((t) => !t)) return { code: null, faults: ctx.faults, name };
   set.conditionsFor = (H, P) => conditions(set, H, P);
   const merged = merge(new Map(set.trees.map((t, i) => [i, t])));
-  const body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
+  let body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
+  // A variant the code draws no differently (a square avatar is the avatar's own class, a tab's
+  // being the one shown is its list's) is still told to the part's element, as data-<property>:
+  // hand code and tests read it there, and no prop is left unread.
+  if (platform !== "native")
+    for (const axis of set.props ?? []) {
+      if (!axis?.prop || new RegExp(`\\b${axis.prop}\\b`).test(body)) continue;
+      const attr = axis.prop.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+      body = body.replace(/^<([A-Za-z][\w.]*)/, `<$1 data-${attr}={${axis.prop}}`);
+    }
   const code = assemble(ctx, set, name, body, spec);
   const out = format ? formatTsx(code, spec.out) : code;
   return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
