@@ -2109,6 +2109,26 @@ describe("a screen from its frame", () => {
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
   });
 
+  it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "29265",
+      phone: "29809",
+      name: "WorkOrderView",
+      page: true,
+      literal: true,
+      states: "askOver=30232,askOver@phone=30785",
+      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+    });
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Dialog\s+open/);
+    expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s/);
+    expect(r.code).not.toMatch(/<Dialog className=/);
+    // The footer's buttons and the fields' values are the design's, not the link's sample.
+    expect(r.code).toContain('"Ask Marcus to approve" /* TODO-words */');
+    expect(r.code).not.toMatch(/>Save</);
+    expect(r.code).toContain('defaultValue={"$1,840.00" /* TODO-words */}');
+  });
+
   it("names a part's role property for the part, never the ARIA attribute", () => {
     const r = generate({ file: "design/library.figcraft", id: "PartyCard" });
     expect(r.code).toContain("partyRole: string;");

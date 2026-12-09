@@ -2,5 +2,5 @@
 import { DataTableNumberCell } from "@composable-os/ui/components/data-table";
 
 export default function DataTableNumberCellPreview() {
-  return <DataTableNumberCell inputPress={{ defaultValue: "3", "aria-label": "On hand" }} />;
+  return <DataTableNumberCell value={3} inputPress={{ "aria-label": "On hand" }} />;
 }
