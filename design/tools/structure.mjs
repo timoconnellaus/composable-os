@@ -13,6 +13,9 @@ import { children, componentOf, node } from "./gen/read.mjs";
 
 let connect = null;
 
+/** Parts the code wraps others in for their context (a Tabs root and its list). */
+const CONTEXT_ROOTS = new Set(["Tabs", "TabsList"]);
+
 /** A component's name as the check compares it: an icon's without its "Icon". */
 const bare = (name) => String(name ?? "").replace(/Icon$/, "");
 
@@ -51,6 +54,11 @@ const pascal = (s) =>
  */
 export function expected(doc, page) {
   connect ??= readConnect();
+  const held = (n) => {
+    if (n.type !== "instance") return null;
+    const info = componentOf(doc, n);
+    return info ? linkOf(doc, info.comp, info.set, connect)?.template : null;
+  };
   const parts = [];
   const texts = [];
   const trail = (n) => {
@@ -77,11 +85,27 @@ export function expected(doc, page) {
     }
     if (n.type === "text" && isField(n.name) && String(n.characters ?? "").trim())
       texts.push({ text: norm(n.characters), path: trail(n), container: n.parent });
-    for (const k of children(doc, n)) walk(k, inside);
+    // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
+    // and its RecordHeader) is the screen's to draw, as a slot's content is.
+    const given = new Set([...String(held(n) ?? "").matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
+    for (const k of children(doc, n))
+      walk(k, given.has(camelName(k.name)) && k.type === "instance" ? false : inside);
   };
-  for (const k of children(doc, page)) walk(k, false);
+  // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
+  if (page.type === "instance") walk(page, false);
+  else for (const k of children(doc, page)) walk(k, false);
   return { parts, texts };
 }
+
+/** A layer's name as a prop's: "RecordHeader" -> "recordHeader". */
+const camelName = (s) => {
+  const words = String(s ?? "")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean);
+  return words
+    .map((w, i) => (i ? w[0].toUpperCase() + w.slice(1) : w[0].toLowerCase() + w.slice(1)))
+    .join("");
+};
 
 const norm = (s) => String(s).replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -104,7 +128,16 @@ export function collect() {
   const hostOf = (f) => {
     for (let c = f.child; c; c = c.child) {
       if (typeof c.type === "string") return c.stateNode;
-      if (!c.child && c.sibling) return null;
+      if (!c.child && c.sibling) break;
+    }
+    // A root that draws nothing of its own before a portal (a dialog's, a sheet's): the first
+    // element it draws, wherever the portal puts it.
+    const stack = f.child ? [f.child] : [];
+    while (stack.length) {
+      const c = stack.pop();
+      if (typeof c.type === "string") return c.stateNode;
+      if (c.sibling) stack.push(c.sibling);
+      if (c.child) stack.push(c.child);
     }
     return null;
   };
@@ -133,6 +166,7 @@ export function collect() {
             chosen: Boolean(
               host &&
                 (/^(on|checked|active)$/.test(host.dataset?.state ?? "") ||
+                  host.dataset?.active === "true" ||
                   ["aria-pressed", "aria-checked", "aria-selected"].some(
                     (a) => host.getAttribute?.(a) === "true",
                   ) ||
@@ -179,8 +213,11 @@ function common(a, b) {
 export function compare(want, found, names = linkedNames()) {
   const lines = [];
   // An icon is a component that draws its svg itself, wherever it is; a part, one the view placed.
+  // A context root the code adds for its parts (tab triggers' Tabs and list) is no part of the
+  // design's, unless the design draws one.
+  const wanted = new Set(want.parts.map((p) => p.name));
   const drawn = found.parts
-    .filter((p) => p.shown)
+    .filter((p) => p.shown && !(CONTEXT_ROOTS.has(p.name) && !wanted.has(p.name)))
     .map((p) =>
       p.svg && p.name !== "Icon" && !names.has(p.name)
         ? `icon ${bare(p.name)}`

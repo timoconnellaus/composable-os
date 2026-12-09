@@ -574,7 +574,8 @@
       "language": "react",
       "name": "Field",
       "source": "packages/ui/src/components/field.tsx",
-      "template": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>{…}</Field>"
+      "template": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>{…}</Field>",
+      "supersedes": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>\n  <FieldLabel htmlFor=\"…\">Name</FieldLabel>\n  <Input id=\"…\" />\n  <FieldDescription>What members see on the class.</FieldDescription>\n  <FieldError>Enter a number of seconds.</FieldError>\n</Field>"
     },
     {
       "component": "FieldDescription",
