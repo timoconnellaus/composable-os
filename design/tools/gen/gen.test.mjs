@@ -7,7 +7,7 @@ import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
-import { importsOf, parseSpec as parseSpecFor, regionsIn, specLine, splice } from "./regions.mjs";
+import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
 
@@ -1038,6 +1038,68 @@ describe("layers placed by position", () => {
     );
     expect(r.faults).toMatchObject([{ kind: "drawing" }]);
   });
+  it("draws a layer --draw names by hand, as a place: a van's run on a phone", () => {
+    const spec = {
+      file: "design/apps/trade.figcraft",
+      id: "64881",
+      phone: "65955",
+      name: "DayByVanView",
+      page: true,
+      literal: true,
+      draw: "run",
+      out: "packs/jobs/blocks/jobs-schedule/day-view.tsx",
+    };
+    const r = generate(spec);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("run: ReactNode;");
+    expect(r.code).toMatch(/data-callers>\s*\{run\}\s*<\/div>/);
+    expect(r.code).not.toContain("DriveSegment");
+    expect(specLine(spec)).toContain("--draw run");
+  });
+
+  it("gives each Select a person chooses with its own choices, and the chosen one's words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      phone: "72577",
+      name: "BookVisitView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "PageHeader,body",
+      out: "apps/screens/waiting/jobs/book-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    for (const input of ["work", "window", "length"]) {
+      expect(r.code).toContain(`${input}Select?: Partial<ComponentProps<typeof Select>>;`);
+      expect(r.code).toContain(`<SelectContent>{${input}Options}</SelectContent>`);
+    }
+    expect(r.code).toContain("{workSelect?.value === undefined");
+    expect(r.code).not.toContain("selectTriggerChildren");
+  });
+
+  it("draws a part --draw names as a place: the page a sheet is opened over", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      phone: "72577",
+      name: "BookVisitView",
+      page: true,
+      literal: true,
+      draw: "PageHeader,body",
+      out: "apps/screens/waiting/jobs/book-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("pageHeader: ReactNode;");
+    // Marked as the caller's, for the frames check's structure to leave out.
+    expect(r.code).toMatch(/data-callers>\s*\{pageHeader\}\s*<\/div>/);
+    expect(r.code).toContain("{body}");
+    expect(r.code).not.toContain("<PageHeader");
+    expect(r.code).toContain("{...bookPress}");
+    // A sheet whose link leaves its open and its change to the code says its change once.
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
     const block = (id, x, y, h) => ({
       id,
@@ -2256,6 +2318,59 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/nativeButtonOnPress/);
   });
 
+  it("draws a menu or a select's list the frame shows open inside its root, open", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "160450",
+      name: "WeeksView",
+      page: true,
+      literal: true,
+      states: "cellOpen=160902",
+      out: "packs/programs/blocks/programs-builder/weeks-view.tsx",
+    });
+    // DropdownMenuContent's portal needs its menu: drawn alone, it throws.
+    expect(r.code).toMatch(/<DropdownMenu open onOpenChange=\{\w+\}>\s*<DropdownMenuContent/);
+  });
+
+  it("gives a product part whose link leaves open to the code one onOpenChange (an ItemSheet)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "12265",
+      name: "WorkOrdersView",
+      page: true,
+      literal: true,
+      states: "newOpen=13228",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
+  it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+    });
+    // Two radar charts: each draws its own axes, not the first's.
+    expect(r.code).toMatch(/axes=\{radarChartAxes\}/);
+    expect(r.code).toMatch(/axes=\{radarChartAxes2\}/);
+  });
+
+  it('leaves a variant the link maps to "…" to the code (a radar chart\'s axes)', () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/programs/coverage.tsx",
+    });
+    expect(r.code).not.toContain('axes="types"');
+    expect(r.code).toContain("axes={radarChartAxes}");
+  });
+
   it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2269,12 +2384,8 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
-    expect(r.code).toMatch(
-      /\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open( onOpenChange=\{\w+\})?>/,
-    );
-    expect(r.code).toMatch(
-      /\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open( onOpenChange=\{\w+\})?>/,
-    );
+    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open\b/);
+    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open\b/);
   });
 
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
@@ -2447,6 +2558,19 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/\brole\d*: string;/);
   });
 
+  it("gives an open sheet one close, when its link leaves it to the code too", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "13228",
+      name: "NewOpenView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=\{\w+\}/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
   it("draws a field's own parts: its label, its select, its description", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
@@ -2588,30 +2712,6 @@ describe("a part whose link's values name its variants", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toMatch(/entered\?: "0" \| "2" \| "4" \| "1" \| "3";/);
-  });
-});
-
-describe("a drawing the command names (--draw)", () => {
-  it("draws a code's pattern as a place the caller fills, where a shape would be refused", () => {
-    const r = generate({
-      file: "design/apps/gym.figcraft",
-      id: "82871",
-      name: "MyCodeView",
-      page: true,
-      unwrap: true,
-      literal: true,
-      draw: "pattern",
-      out: "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx",
-    });
-    expect(r.faults).toEqual([]);
-    expect(r.code).toMatch(/\n {2}pattern: ReactNode;/);
-    expect(r.code).toContain("{pattern}");
-  });
-
-  it("keeps --draw in the region's line, so the drift check draws it again", () => {
-    const spec = parseSpecFor("design/apps/gym.figcraft#82871 --page --draw pattern");
-    expect(spec.draw).toBe("pattern");
-    expect(specLine(spec)).toContain("--draw pattern");
   });
 });
 

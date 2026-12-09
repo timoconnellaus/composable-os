@@ -8,6 +8,7 @@
 // - Every {field} and word key the page shows is drawn, in the same order within each container
 //   (the layer that holds them).
 
+import { sitePageOf } from "./gen/core.mjs";
 import { linkOf, readConnect } from "./gen/links.mjs";
 import { children, componentOf, node } from "./gen/read.mjs";
 
@@ -57,7 +58,19 @@ const pascal = (s) =>
  * A part is the page's own: what a part draws inside itself is its own code's (the parts checks
  * check that), but for what its slots hold and the icons it shows.
  */
-export function expected(doc, page, { placed = false, unwrap = false } = {}) {
+export function expected(doc, page, { placed = false, unwrap = false, drawn = new Set() } = {}) {
+  // A part of the product file's own the screen draws as its own layers: every one with --unwrap,
+  // and a website's page under its SiteHeader (gen/core.mjs, buildPart and sitePageOf).
+  const sitePage = page.type === "instance" ? null : sitePageOf(doc, page);
+  const ownLayers = (n) => {
+    if (n.type !== "instance") return false;
+    if (sitePage && n.id === sitePage.id) return true;
+    if (!unwrap) return false;
+    const info = componentOf(doc, n);
+    return (
+      Boolean(info) && !doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id)
+    );
+  };
   connect ??= readConnect();
   const held = (n) => {
     if (n.type !== "instance") return null;
@@ -76,21 +89,17 @@ export function expected(doc, page, { placed = false, unwrap = false } = {}) {
   // its slots and holes are that code's, not the screen's.
   const walk = (n, inPart, up = new Set(), nested = false) => {
     if (!n || n.visible === false) return;
+    // A layer the screen's region names with --draw is the caller's place (the page a sheet is
+    // opened over): what it holds is not this screen's.
+    if (drawn.has(n.name)) return;
     let inside = n.prop_refs?.slot && !nested ? false : inPart;
-    const drawnByPart = n.type === "instance" && inPart;
-    if (n.type === "instance") {
+    const asFrame = ownLayers(n);
+    const drawnByPart = n.type === "instance" && !asFrame && inPart;
+    if (n.type === "instance" && !asFrame) {
       const info = componentOf(doc, n);
       const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
       // A part only the design draws (the phone's status bar) is no code of ours.
       if (info && !link?.template && connect.designOnly?.has(info.name)) return;
-      // A product part a screen generated with --unwrap draws as its own layers (a body placed on
-      // many screens): its layers are walked, as the screen's.
-      const library =
-        info && (doc.fromLibrary.has(info.comp.id) || doc.fromLibrary.has(info.set?.id));
-      if (unwrap && info && !library) {
-        for (const k of children(doc, n)) walk(k, inside, up);
-        return;
-      }
       const icon = info?.name.match(/(?:^|\/ )Icon \/ ([\w-]+)$/)?.[1];
       if (icon) parts.push({ name: `icon ${pascal(icon)}`, path: trail(n) });
       else if (link?.name && /Icon$/.test(link.name))
@@ -104,7 +113,7 @@ export function expected(doc, page, { placed = false, unwrap = false } = {}) {
     // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
     // and its RecordHeader) is the screen's to draw, as a slot's content is.
     // So is a layer the link fills by its name ({footer}: the Sheet's footer and its buttons).
-    const tpl = drawnByPart ? "" : String(held(n) ?? "");
+    const tpl = drawnByPart || asFrame ? "" : String(held(n) ?? "");
     const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
     // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
     const named = new Set([
@@ -121,8 +130,8 @@ export function expected(doc, page, { placed = false, unwrap = false } = {}) {
           (named.has(camelName(k.name)) && k.type !== "text")
           ? false
           : inside,
-        n.type === "instance" ? named : new Set(),
-        n.type === "instance" ? drawnByPart : nested,
+        n.type === "instance" && !asFrame ? named : new Set(),
+        n.type === "instance" && !asFrame ? drawnByPart : nested,
       );
   };
   // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
@@ -193,6 +202,12 @@ export function collect() {
         if (name === "Boundary") view = c.child;
         else if (name && c !== view) {
           const host = hostOf(c);
+          // What the caller draws in a place of its own (data-callers: the page a sheet opens
+          // over) is not the screen's.
+          if (host?.closest?.("[data-callers]")) {
+            walk(c.child);
+            continue;
+          }
           const owner = c._debugOwner;
           parts.push({
             name,

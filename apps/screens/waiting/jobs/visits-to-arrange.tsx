@@ -49,7 +49,7 @@ export interface VisitsToArrangeViewProps {
   notSent?: boolean;
   nobody?: boolean;
   callPress?: Partial<ComponentProps<typeof Button>>;
-  role: string;
+  workOrderNumber: string;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
   label: string;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -64,8 +64,8 @@ export interface VisitsToArrangeViewProps {
   count4: number;
   workRows5: VisitsToArrangeViewWorkRow[];
   mobileInput?: Partial<ComponentProps<typeof Input>>;
-  sendLabel: string;
-  primaryPress?: Partial<ComponentProps<typeof Button>>;
+  name: string;
+  sendToPress?: Partial<ComponentProps<typeof Button>>;
 }
 
 export function VisitsToArrangeView({
@@ -73,7 +73,7 @@ export function VisitsToArrangeView({
   notSent = false,
   nobody = false,
   callPress,
-  role,
+  workOrderNumber,
   offerAnotherPress,
   label,
   buttonPress,
@@ -88,8 +88,8 @@ export function VisitsToArrangeView({
   count4,
   workRows5,
   mobileInput,
-  sendLabel,
-  primaryPress,
+  name,
+  sendToPress,
 }: VisitsToArrangeViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -251,7 +251,7 @@ export function VisitsToArrangeView({
                       hasNote
                       name={"Grace O'Neill" /* TODO-words */}
                       note={"Leak under the bathroom vanity" /* TODO-words */}
-                      partyRole={role}
+                      partyRole={`Tenant · ${workOrderNumber}` /* TODO-words */}
                     />
                     <Separator className="h-px self-stretch" orientation="horizontal" />
                     {textMessages.map((textMessage) => (
@@ -574,10 +574,8 @@ export function VisitsToArrangeView({
                           variant="default"
                           size="default"
                           disabled
-                          {...primaryPress}
-                        >
-                          {sendLabel}
-                        </Button>
+                          {...sendToPress}
+                        >{`Send text to ${name}` /* TODO-words */}</Button>
                       }
                       hasAttached={false}
                       hasSubject={false}

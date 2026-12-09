@@ -129,7 +129,24 @@ function partJsx(ctx, set, el) {
     return `{/* On the action that raises it: ${call} */}`;
   }
   let jsx = fill(el.template ?? el.link.template, values);
+  // A chooser a person uses (a Select the screen gives its value) lists its own choices, named for
+  // what it holds (workSelect's are workOptions), and shows the chosen one's words once it has a
+  // value; until then, the design's.
+  const chooser = el.press && !el.press.includes(".") && /Select$/.test(el.press) ? el.press : null;
+  if (chooser)
+    jsx = jsx.replace(
+      /(<SelectValue\b[^>]*>)\{([\s\S]*?)\}(<\/SelectValue>)/,
+      `$1{${chooser}?.value === undefined ? $2 : undefined}$3`,
+    );
   jsx = fillHoles(jsx, (h) => {
+    if (chooser && !h.attr && h.element === "SelectContent") {
+      addImport(ctx, "react", "ReactNode", true);
+      return addProp(ctx, `${chooser.replace(/Select$/, "")} options`, {
+        type: "ReactNode",
+        optional: true,
+        design: "the choices (SelectItems), from the hand-written export",
+      });
+    }
     const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
     const isElement = h.element && /^[A-Z]/.test(h.element);
     const type =
@@ -156,6 +173,18 @@ function partJsx(ctx, set, el) {
           design: `what ${el.component}'s link leaves to the code`,
         });
       }
+    }
+    // On a screen, the data one instance's link leaves to the code (a chart's axes and shapes, a
+    // select's items) is that instance's: a second instance of the part (a second chart) is named
+    // as its press is (step 4), by its words' key or its layer's name, and by its place only when
+    // that is taken too (radarChartAxes2). The first keeps the part's name.
+    if (ctx.mode === "screen" && h.attr && !/^on[A-Z]/.test(h.attr) && !ctx.rowStack?.length) {
+      const name = holeName(ctx, el, base, pascal(h.attr));
+      return addProp(ctx, name, {
+        type,
+        optional: !ctx.needs?.has(name),
+        design: `what ${el.component}'s link leaves to the code`,
+      });
     }
     return addProp(ctx, base, {
       type,
@@ -239,6 +268,31 @@ function instanceName(ctx, el, what) {
   }
   // A keyed instance drawn again (at the other width) is the same press.
   return camel(`${base} ${what}${el.said || k === 0 ? "" : k + 1}`);
+}
+
+/**
+ * The screen prop for data one instance's link leaves to the code: the part's name (base) for the
+ * first instance that takes it, and every instance its words' key names alike; another instance's
+ * by its words' key or its layer's name, then by its place.
+ */
+function holeName(ctx, el, base, what) {
+  ctx.holeNames ??= new Map();
+  // An instance its words' key names is the same one at each width (a desk's and a phone's header).
+  const who = el.said ? `key:${el.said}` : el.key;
+  const owner = ctx.holeNames.get(base);
+  if (owner === undefined || owner === who) {
+    ctx.holeNames.set(base, who);
+    return base;
+  }
+  const own = camel(`${el.said ?? camel(el.name)} ${what}`);
+  for (let k = 1; ; k++) {
+    const name = k === 1 ? own : `${own}${k}`;
+    const taken = ctx.holeNames.get(name);
+    if (taken === undefined || taken === who) {
+      ctx.holeNames.set(name, who);
+      return name;
+    }
+  }
 }
 
 /** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
@@ -596,6 +650,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
             : pressAttrs
           : "";
     let inner = "";
+    const callers = first.callers && !native ? " data-callers" : "";
     if (first.slot) inner = `{${first.slot}}`;
     else if (isText) {
       const texts = new Map();
@@ -635,8 +690,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
     if (first.slot && els.some((e) => e.bare)) out = inner;
     else
       out = inner
-        ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
-        : `<${tag}${link}${attrs}${shows}${lines} />`;
+        ? `<${tag}${link}${attrs}${callers}${shows}${lines}>${inner}</${tag}>`
+        : `<${tag}${link}${attrs}${callers}${shows}${lines} />`;
     // On the phone a pressed layer filled with a picture is the picture in a Pressable: a
     // Pressable draws no picture of its own.
     if (native && pressed && picture) {
@@ -673,9 +728,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
 /** A part's JSX with more classes on its first element. */
 function withClass(jsx, classes) {
   const open = jsx.match(/^<[A-Za-z][\w.]*/);
-  if (!open) return jsx;
-  // A part already drawn at one width (AtWidth) takes no class: the width is its own.
-  if (open[0] === "<AtWidth" && classes.every((c) => /^(max-)?md:hidden$/.test(c))) return jsx;
+  // AtWidth draws its part at one width only already, and takes no class.
+  if (!open || open[0] === "<AtWidth") return jsx;
   const rest = jsx.slice(open[0].length);
   const has = rest.match(/^ className="([^"]*)"/);
   if (has)

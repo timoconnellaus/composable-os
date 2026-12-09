@@ -112,9 +112,9 @@ export function generateFrom(
     out: spec.out ? relative(ROOT, resolve(ROOT, spec.out)) : null,
     connect: connect ?? links(),
     press: spec.press,
-    draw: spec.draw,
     local: spec.local,
     edit: spec.edit,
+    draw: spec.draw,
     needs: spec.needs,
     unwrap: spec.unwrap,
     // Where a frame's words differ from row to row, the layers to name {field} (fields.mjs).
