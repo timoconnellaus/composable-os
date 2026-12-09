@@ -884,7 +884,7 @@ describe("an icon-only part", () => {
     const r = gen([...parts, inst("gym.programs.week.next")], 2, {}, { connect: [button] });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain(
-      '<Button aria-label={t("gym.programs.week.next")} size="icon"></Button>',
+      '<Button aria-label={t("gym.programs.week.next")} size="icon" {...nextPress}></Button>',
     );
   });
   it("with an instance not named by a key is refused", () => {
@@ -1939,6 +1939,30 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain('import { AtWidth } from "../ui-at-width/at-width.tsx";');
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<ItemSheet\s+open\s/);
     expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s+open\s/);
+  });
+  it("gives each control a press named for what it does, the same at each width", () => {
+    // Previous week is its words' key, trade.roster.week.previous; a list's toggles are the row's.
+    const r = generate(roster);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("previousPress?: Partial<ComponentProps<typeof Button>>;");
+    expect(r.code).toContain("{...previousPress}");
+    expect(r.code).toContain("{...nextPress}");
+    expect(r.code).toMatch(/\{\.\.\.toggleGroupItem\.\w+Press\}/);
+  });
+  it("gives each input its value and change, named for its Field's label", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "45652",
+      name: "NewPropertyView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-properties/new-property-view.tsx",
+    });
+    expect(r.code).toContain("addressInput?: Partial<ComponentProps<typeof Input>>;");
+    expect(r.code).toContain("gettingInTextarea?: Partial<ComponentProps<typeof Textarea>>;");
+    // A Select drawn by its trigger takes its value on the Select.
+    expect(r.code).toContain("agencySelect?: Partial<ComponentProps<typeof Select>>;");
+    expect(r.code).toContain("<Select {...agencySelect}>");
   });
   it("draws a sample count in a part's words as words", () => {
     // A tile's value is its words ("6"), so a drawn count goes in as a string, not 6.
