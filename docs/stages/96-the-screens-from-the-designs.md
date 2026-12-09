@@ -427,8 +427,7 @@ parallel).
   25195, 25485, 26648, 26969, 27290, 27450, 27610, 28461, 28614, 28920. Waiting on data the
   operations do not give (listed, not added): what a membership covers, the cancel-for-free time,
   when a booking was made, why the gym cancelled a class, a class's capacity. TODO-words: 6 files
-  (the six views). e2e: `bookings.spec.ts` 6 of 8 pass (the timetable's three pass; the two that
-  fail are Today's classes, `bookings-today`, from another step), `agreement-blocks.spec.ts` 7 of 7.
+  (the six views). e2e: `bookings.spec.ts` 8 of 8, `agreement-blocks.spec.ts` 7 of 7.
 
 - **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
 
