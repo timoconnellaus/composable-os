@@ -772,7 +772,7 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 5** — not built — needs: step 4 — The Screens pack and the views
 
-- **Step 6** — not built — needs: step 4 — The TV shell in the template
+- **Step 6** — in progress — branch `stage-83-step-6` — The TV shell in the template
 
 - **Step 7** — not built — needs: step 2, step 3 — The coach's screens in the app
 

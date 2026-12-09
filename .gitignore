@@ -31,5 +31,13 @@ apps/checks/work/
 # The checks server and job, bundled (apps/checks/scripts/build.mjs)
 apps/checks/bundle/
 
+# The template TV app's Gradle output, SDK path and settings file, when built in place
+templates/client/apps/tv-android/.gradle/
+templates/client/apps/tv-android/.kotlin/
+templates/client/apps/tv-android/app/build/
+templates/client/apps/tv-android/build/
+templates/client/apps/tv-android/local.properties
+templates/client/apps/tv-android/tv.properties
+
 # pnpm puts its store here when a session runs without the user's pnpm settings
 .pnpm-store/
