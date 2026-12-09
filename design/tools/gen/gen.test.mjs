@@ -358,7 +358,10 @@ describe("text", () => {
 describe("a heading in the brand's face", () => {
   it("takes font-heading for its face, weight and case, not the base's classes", () => {
     const brand = { family: true, weight: true, upper: true, size: false };
-    const { classes } = webFont({ variables: new Map() }, { family: "Inter", size: 20, weight: 600, upper: true, brand });
+    const { classes } = webFont(
+      { variables: new Map() },
+      { family: "Inter", size: 20, weight: 600, upper: true, brand },
+    );
     expect(classes).toContain("font-heading");
     expect(classes).not.toContain("font-semibold");
     expect(classes).not.toContain("uppercase");
@@ -775,7 +778,13 @@ describe("parts and overlays", () => {
     const layers = [
       ...cardParts,
       frame(2, 1, { type: "component", name: "Panel", layout: row() }),
-      { id: 30, parent: 2, kind: { type: "instance", component: 21, props: { hasNote: true } }, source: 21, name: "Card" },
+      {
+        id: 30,
+        parent: 2,
+        kind: { type: "instance", component: 21, props: { hasNote: true } },
+        source: 21,
+        name: "Card",
+      },
       { id: 31, parent: 30, mirror: true, source: 22, visible: true },
       { id: 32, parent: 31, mirror: true, source: 23, overrides: ["slot"] },
       text(33, 32, "label", "Try again"),
@@ -785,7 +794,9 @@ describe("parts and overlays", () => {
     expect(r.code).toContain('cardBody?: ComponentProps<typeof Card>["body"];');
     expect(r.code).not.toContain("Try again");
     // In a product's file, the slot holds what the design draws (its words keyed).
-    expect(gen(layers, 2, {}, { connect: [card] }).faults).toMatchObject([{ kind: "text-not-key" }]);
+    expect(gen(layers, 2, {}, { connect: [card] }).faults).toMatchObject([
+      { kind: "text-not-key" },
+    ]);
   });
 
   const sheet = {
@@ -1229,12 +1240,38 @@ describe("padding an instance changes", () => {
     const layers = [
       { id: 50, parent: 1, type: "component", name: "Inner", layout: pad([0, 0, 0, 0]) },
       { id: 40, parent: 1, type: "component", name: "Box", layout: row() },
-      { id: 41, parent: 40, kind: { type: "instance", component: 50, props: {} }, source: 50, name: "Inner", layout: pad([0, 0, 0, 0]) },
+      {
+        id: 41,
+        parent: 40,
+        kind: { type: "instance", component: 50, props: {} },
+        source: 50,
+        name: "Inner",
+        layout: pad([0, 0, 0, 0]),
+      },
       frame(2, 1, { layout: row() }),
-      { id: 30, parent: 2, kind: { type: "instance", component: 40, props: {} }, source: 40, name: "Box", layout: row() },
-      { id: 31, parent: 30, mirror: true, source: 41, overrides: ["padding"], layout: pad([8, 12, 8, 12]) },
+      {
+        id: 30,
+        parent: 2,
+        kind: { type: "instance", component: 40, props: {} },
+        source: 40,
+        name: "Box",
+        layout: row(),
+      },
+      {
+        id: 31,
+        parent: 30,
+        mirror: true,
+        source: 41,
+        overrides: ["padding"],
+        layout: pad([8, 12, 8, 12]),
+      },
     ];
-    const link = (name) => ({ component: name, importPath: `./${name.toLowerCase()}`, name, template: `<${name} />` });
+    const link = (name) => ({
+      component: name,
+      importPath: `./${name.toLowerCase()}`,
+      name,
+      template: `<${name} />`,
+    });
     const r = gen(layers, 2, {}, { connect: [link("Box"), link("Inner")] });
     expect(r.code).not.toMatch(/<Box className="[^"]*px-/);
   });
@@ -2150,7 +2187,9 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("groupHeadings: ClassesViewGroupHeading[];");
-    expect(r.code).toMatch(/count: (NonNullable<)?ComponentProps<typeof GroupHeading>\["count"\]>?;/);
+    expect(r.code).toMatch(
+      /count: (NonNullable<)?ComponentProps<typeof GroupHeading>\["count"\]>?;/,
+    );
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
@@ -2217,8 +2256,12 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
-    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open( onOpenChange=\{\w+\})?>/);
-    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open( onOpenChange=\{\w+\})?>/);
+    expect(r.code).toMatch(
+      /\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open( onOpenChange=\{\w+\})?>/,
+    );
+    expect(r.code).toMatch(
+      /\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open( onOpenChange=\{\w+\})?>/,
+    );
   });
 
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
@@ -2518,6 +2561,20 @@ describe("a queue's groups (stage 96 step 9)", () => {
     const r = queue("empty=96671,pause=95309,pauseTooLong=95763");
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open( onOpenChange=\{\w+\})?>/);
     expect(r.code).not.toMatch(/<AtWidth className=/);
+  });
+});
+
+describe("a part whose link's values name its variants", () => {
+  it("takes the hole the values fill as the part's variant, not a place the caller fills", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82014",
+      name: "PinDots",
+      literal: true,
+      out: "blocks/native-base/pin-dots.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/entered\?: "0" \| "2" \| "4" \| "1" \| "3";/);
   });
 });
 

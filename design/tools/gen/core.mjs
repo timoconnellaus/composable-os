@@ -2661,7 +2661,8 @@ export function buildSet(ctx, set) {
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.setName = set.name;
-  ctx.given = givenOf(ownLink);
+  // A hole the link's values fill ({…} keyed by a variant) is the part's own variant, not a place.
+  ctx.given = new Set([...givenOf(ownLink)].filter((name) => !ownLink?.values?.[name]));
   ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();
   ctx.dataSeen = new Map();
