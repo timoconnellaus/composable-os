@@ -25,7 +25,14 @@ import { TodayTasks } from "./today-tasks.tsx";
  * The pack screens that are part of Today, shown in it for whoever the host lists them for.
  * Named here until a screen says which place it sits in (stage 79 steps 2 and 5, `places.mine`).
  */
-const TODAY_SCREENS = [{ pack: "dailychecks", key: "today" }] as const;
+const TODAY_SCREENS = [
+  // Today's classes lead the page (stage 96 step 7, the gym's Today frames).
+  { pack: "bookings", key: "today", lead: true },
+  { pack: "dailychecks", key: "today", lead: false },
+] as const;
+
+const leads = (screen: { pack: string; key: string }) =>
+  TODAY_SCREENS.some((t) => t.lead && t.pack === screen.pack && t.key === screen.key);
 
 /** The day's numbers, read again every minute and on focus (the host keeps them for 60 seconds). */
 function useToday() {
@@ -60,6 +67,9 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
       description={today.data ? todayDayWords(today.data) : <Skeleton className="h-5 w-40" />}
     >
       <div className="grid gap-8 pb-6" data-testid="today">
+        {screens.filter(leads).map((screen) => (
+          <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} />
+        ))}
         <TodaySection id="today-on" title="On today">
           {today.isPending ? (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -78,10 +88,12 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
         </TodaySection>
         {!fixedRole && <TodayTasks />}
         {!fixedRole && <Waiting isAdmin={isAdmin} />}
-        {screens.map((screen) => (
-          // The screen brings its own heading, loading line and empty state.
-          <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} />
-        ))}
+        {screens
+          .filter((screen) => !leads(screen))
+          .map((screen) => (
+            // The screen brings its own heading, loading line and empty state.
+            <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} />
+          ))}
       </div>
     </PageLayout>
   );

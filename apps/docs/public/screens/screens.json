@@ -53,6 +53,12 @@
     "height": 775,
     "fingerprint": "984f37437be892a4"
   },
+  "bookings-today": {
+    "skin": "web",
+    "width": 1024,
+    "height": 426,
+    "fingerprint": "662fbf560887e7e5"
+  },
   "content-native-post": {
     "skin": "native",
     "width": 390,

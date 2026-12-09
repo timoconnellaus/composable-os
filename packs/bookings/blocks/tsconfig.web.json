@@ -20,6 +20,8 @@
     "bookings-class-list/*.tsx",
     "bookings-drop-in/*.tsx",
     "bookings-parts/*.tsx",
-    "bookings-screen-classes/*.tsx"
+    "bookings-screen-classes/*.tsx",
+    "bookings-today/*.tsx",
+    "bookings-today/*.ts"
   ]
 }
