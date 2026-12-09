@@ -37,8 +37,9 @@ export interface ScreenView {
   readonly extension: string;
   readonly label: string;
   readonly description: string | null;
-  /** The web block that draws it. */
+  /** The web block that draws it, and the component it exports. */
   readonly block: string;
+  readonly export: string;
   /** The read tool's operation, `x.<pack>.<tool>`. */
   readonly read: string;
   /** The screen may choose it itself. */
@@ -52,6 +53,7 @@ function viewOf(extension: string, local: string, view: ScreenViewManifest): Scr
     label: view.label,
     description: view.description ?? null,
     block: view.block,
+    export: view.export,
     read: `x.${extension}.${view.read}`,
     selfSelect: view.selfSelect === true,
   });

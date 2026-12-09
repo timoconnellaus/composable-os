@@ -1865,6 +1865,21 @@ export interface CoreScreenPairingTable {
   paired_at: Defaulted<string | null>;
 }
 
+/**
+ * Migration 1631 (stage 83 step 5): a screen's settings. Its home view and arguments (JSON), its
+ * idle hours (local HH:MM, the business's zone) and the interval a carousel turns at.
+ */
+export interface CoreScreenSettingsTable {
+  device_id: string;
+  home_view: Defaulted<string | null>;
+  home_args: Defaulted<string | null>;
+  idle_from: Defaulted<string | null>;
+  idle_until: Defaulted<string | null>;
+  interval_seconds: Defaulted<number>;
+  updated_by: string;
+  updated_at: string;
+}
+
 /** Migration 1630: wrong pairing codes an admin typed, and their lock-out. */
 export interface CoreScreenPairLockTable {
   user_id: string;
@@ -5148,6 +5163,7 @@ export interface CoreDatabase {
   core_device_guard: { device_id: string; credential_hash: string };
   core_screen_pairing: CoreScreenPairingTable;
   core_screen_pair_lock: CoreScreenPairLockTable;
+  core_screen_settings: CoreScreenSettingsTable;
   core_agreement_desk_guard: { session_id: string; device_id: string };
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;

@@ -1396,3 +1396,187 @@ export const importText = defineTool({
     return answer(created.id, "created");
   },
 });
+
+// --- A class's program on a screen (stage 83 step 5; ADRs 1030 and 1032) ------------------------
+
+/** A screen showing a class's program (no staff role holds it). */
+export const PROGRAMS_SCREEN = "programs:screen";
+
+const screenLine = z.object({
+  level: z.number().nullable().describe("Its level; null: everyone's"),
+  exercise: z.string(),
+  sets: z.string().describe('Its sets, as read aloud ("3 × 10 reps, rest 60 s")'),
+  note: z.string().nullable(),
+});
+const screenPage = z.object({
+  label: z.string(),
+  rounds: z.number().nullable(),
+  text: z.string().nullable().describe("A warm-up's words"),
+  items: z.array(z.object({ label: z.string(), lines: z.array(screenLine) })),
+  notes: z.array(z.string()).describe("Notes written for everyone in the class"),
+});
+
+/** A set's target as the wall reads it (as the client's describeSets). */
+function setsLine(sets: readonly SetTarget[]): string {
+  const one = (set: SetTarget) => {
+    const parts: string[] = [];
+    if (set.kind === "reps")
+      parts.push(set.repsMax ? `${set.reps}–${set.repsMax} reps` : `${set.reps} reps`);
+    else if (set.kind === "time") parts.push(`${set.seconds} s`);
+    else parts.push(set.holds ? `${set.holds} × ${set.seconds} s hold` : `${set.seconds} s hold`);
+    if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
+    if (set.kind === "reps" && set.tempo) parts.push(set.tempo);
+    if (set.rest) parts.push(`rest ${set.rest} s`);
+    return parts.join(", ");
+  };
+  const groups: { text: string; count: number }[] = [];
+  for (const set of sets) {
+    const text = one(set);
+    const last = groups.at(-1);
+    if (last?.text === text) last.count += 1;
+    else groups.push({ text, count: 1 });
+  }
+  return groups.map((g) => (g.count > 1 ? `${g.count} × ${g.text}` : g.text)).join(", then ");
+}
+
+/** Only the notes written for everyone in the class: a wall is seen by anyone in the room. */
+const openNotes = (notes: readonly { text: string; members?: boolean }[] | undefined) =>
+  (notes ?? []).filter((n) => n.members === true).map((n) => n.text);
+
+/** A session's plan as a wall shows it: the warm-up (when it has one), then a page per block. */
+function screenPages(plan: Session, name: (id: string) => string): z.infer<typeof screenPage>[] {
+  const line = (level: number | null, p: Prescription) => ({
+    level,
+    exercise: name(p.exercise),
+    sets: setsLine(p.sets),
+    note: p.note ?? null,
+  });
+  const pages: z.infer<typeof screenPage>[] = [];
+  const warm = plan.warmup;
+  if (warm && (warm.text || warm.exercises?.length)) {
+    pages.push({
+      label: "Warm-up",
+      rounds: null,
+      text: warm.text ?? null,
+      items: warm.exercises?.length
+        ? [{ label: "", lines: warm.exercises.map((p) => line(null, p)) }]
+        : [],
+      notes: [],
+    });
+  }
+  for (const block of plan.blocks) {
+    pages.push({
+      label: block.label,
+      rounds: block.rounds ?? null,
+      text: null,
+      items: block.items.map((item) => ({
+        label: item.label,
+        lines:
+          item.kind === "all"
+            ? item.exercises.map((p) => line(null, p))
+            : [
+                ...(item.exercises ?? []).map((p) => line(null, p)),
+                ...item.levels.flatMap((l) =>
+                  (l.mode === "one" ? [l.exercise] : l.exercises).map((p) => line(l.level, p)),
+                ),
+              ],
+      })),
+      notes: [...openNotes(block.notes), ...block.items.flatMap((i) => openNotes(i.notes))],
+    });
+  }
+  return pages;
+}
+
+export const screenClass = defineTool({
+  description:
+    "A class's program on a screen on the wall: with no class type, the class types with a class " +
+    "session on the date (to pick from); with one, its session that day as pages (the warm-up, " +
+    "then each block) and the page showing. Only notes written for everyone. Called by a screen " +
+    "showing it, with exactly these arguments.",
+  input: z.object({
+    date: date
+      .optional()
+      .describe(
+        "The business's date (the screen's today); left out, today in UTC until it sets it",
+      ),
+    classTypeId: id.optional().describe("The class type; left out, the screen's list of them"),
+    page: z.number().int().min(0).max(40).default(0).describe("The page showing: 0 is the first"),
+  }),
+  output: z.object({
+    date: z.string(),
+    classTypes: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The class types with a class session on the date"),
+    session: z
+      .object({
+        classTypeId: z.string(),
+        classTypeName: z.string().nullable(),
+        name: z.string().nullable(),
+        focus: z.string().nullable(),
+        programTitle: z.string().nullable(),
+        notes: z.array(z.string()),
+        pages: z.array(screenPage),
+      })
+      .nullable(),
+    page: z.number(),
+  }),
+  risk: "read",
+  audiences: ["device"],
+  permission: PROGRAMS_SCREEN,
+  async handler(input, ctx) {
+    const on = input.date ?? todayUtc();
+    const day = await list(ctx, SESSION, {
+      filter: {
+        and: [
+          { field: "date", op: "eq", value: on },
+          { field: "kind", op: "eq", value: "class" },
+        ],
+      },
+      sort: { field: "week", direction: "asc" },
+      limit: 100,
+    });
+    const types = new Map<string, string>();
+    for (const record of day.items) {
+      const s = sessionOf(record);
+      if (s.classType && !types.has(s.classType)) {
+        types.set(s.classType, s.classTypeName ?? s.name ?? "Class");
+      }
+    }
+    const classTypes = [...types].map(([id, name]) => ({ id, name }));
+    classTypes.sort((a, b) => a.name.localeCompare(b.name));
+    const found = input.classTypeId
+      ? day.items.map(sessionOf).find((s) => s.classType === input.classTypeId)
+      : undefined;
+    if (!found || !input.classTypeId) {
+      return { date: on, classTypes, session: null, page: 0 };
+    }
+    const plan = found.plan as Session | null;
+    const ids = plan
+      ? [
+          ...new Set([
+            ...(plan.warmup?.exercises ?? []).map((p) => p.exercise),
+            ...prescriptions(plan).map((p) => p.prescription.exercise),
+          ]),
+        ]
+      : [];
+    const bank = ids.length
+      ? await list(ctx, EXERCISE, { filter: { field: "id", op: "in", value: ids }, limit: 200 })
+      : { items: [] as RecordShape[] };
+    const names = new Map(bank.items.map((e) => [e.id, text(e.values.name) ?? "Exercise"]));
+    const pages = plan ? screenPages(plan, (id) => names.get(id) ?? "Exercise") : [];
+    return {
+      date: on,
+      classTypes,
+      session: {
+        classTypeId: input.classTypeId,
+        classTypeName: found.classTypeName,
+        name: found.name,
+        focus: found.focus,
+        programTitle: found.programTitle,
+        notes: openNotes(plan?.notes),
+        pages,
+      },
+      page: Math.min(input.page, Math.max(0, pages.length - 1)),
+    };
+  },
+});

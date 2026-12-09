@@ -510,6 +510,36 @@
         ]
       },
       {
+        "label": "Signage",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/signage"
+          },
+          {
+            "slug": "packs/signage/data-model"
+          },
+          {
+            "slug": "packs/signage/tools"
+          },
+          {
+            "slug": "packs/signage/permissions"
+          },
+          {
+            "slug": "packs/signage/screens"
+          },
+          {
+            "slug": "packs/signage/messages"
+          },
+          {
+            "slug": "packs/signage/settings"
+          },
+          {
+            "slug": "packs/signage/decisions"
+          }
+        ]
+      },
+      {
         "label": "Ticketing",
         "collapsed": true,
         "items": [

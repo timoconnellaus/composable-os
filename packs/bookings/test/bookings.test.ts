@@ -258,6 +258,8 @@ describe("bookings pack (test host)", () => {
       "agreement.listHealthNotes",
       "staffing.free",
       "staffing.week",
+      // A wall screen's classes, from the booking system's timetable file (stage 83 step 5).
+      "outside.classes",
     ]);
     const rules = m.objects.classtype?.fields ?? {};
     for (const name of [
@@ -292,6 +294,8 @@ describe("bookings pack (test host)", () => {
       ["leaveWaitlist", ["customer"], "write"],
       ["mine", ["customer"], "read"],
       ["family", ["customer"], "read"],
+      // A paired screen reads today's classes from the timetable file: times, names, coaches.
+      ["screenClasses", ["device"], "read"],
     ]);
     // A parent or guardian staff linked reads and books for the child (ADR 0540).
     expect(m.objects.booking?.customer?.guardians).toEqual({ write: true, madeBy: "madeBy" });

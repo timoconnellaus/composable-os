@@ -12646,6 +12646,57 @@
     ],
     "titleField": "name"
   },
+  "signage.slide": {
+    "description": "A poster a screen turns through: HTML for a 1920 by 1080 canvas, shown on its days, for its seconds. Never runs script; pictures from the media library only.",
+    "fields": {
+      "title": {
+        "label": "Title",
+        "required": true,
+        "type": "text"
+      },
+      "html": {
+        "description": "The slide itself. Written only by the slide tools, which refuse a script, an event attribute, a javascript: link, a frame or form, and a picture from outside the media library.",
+        "label": "HTML",
+        "readOnly": true,
+        "type": "longText"
+      },
+      "enabled": {
+        "default": false,
+        "description": "Off keeps it as a draft.",
+        "label": "On the screens",
+        "type": "boolean"
+      },
+      "order": {
+        "default": 100,
+        "description": "Where it comes in the turn: lower first.",
+        "label": "Order",
+        "max": 10000,
+        "min": 0,
+        "step": 1,
+        "type": "number"
+      },
+      "startsOn": {
+        "label": "First day",
+        "type": "date"
+      },
+      "endsOn": {
+        "label": "Last day",
+        "type": "date"
+      },
+      "seconds": {
+        "description": "How long it shows; empty, each screen's interval.",
+        "label": "Seconds",
+        "max": 300,
+        "min": 5,
+        "step": 1,
+        "type": "number"
+      }
+    },
+    "icon": "presentation",
+    "label": "Slide",
+    "plural": "Slides",
+    "titleField": "title"
+  },
   "ticketing.event": {
     "byHand": {
       "fields": [

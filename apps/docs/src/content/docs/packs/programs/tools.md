@@ -529,6 +529,53 @@ Turn pasted program shorthand, or a document's text, into a working copy with st
 | `faults[].path` | string | yes |   |   |
 | `faults[].message` | string | yes |   |   |
 
+### screenClass
+
+A class's program on a screen on the wall: with no class type, the class types with a class session on the date (to pick from); with one, its session that day as pages (the warm-up, then each block) and the page showing. Only notes written for everyone. Called by a screen showing it, with exactly these arguments.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `device` |
+| Permission | `programs:screen` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, today in UTC until it sets it |
+| `classTypeId` | string |   | min length 1, max length 64 | The class type; left out, the screen's list of them |
+| `page` | integer |   | ≥ 0, ≤ 40, default `0` | The page showing: 0 is the first |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `classTypes` | array of object | yes |   | The class types with a class session on the date |
+| `classTypes[].id` | string | yes |   |   |
+| `classTypes[].name` | string | yes |   |   |
+| `session` | object or null | yes |   |   |
+| `session.classTypeId` | string | yes |   |   |
+| `session.classTypeName` | string or null | yes |   |   |
+| `session.name` | string or null | yes |   |   |
+| `session.focus` | string or null | yes |   |   |
+| `session.programTitle` | string or null | yes |   |   |
+| `session.notes` | array of string | yes |   |   |
+| `session.pages` | array of object | yes |   |   |
+| `session.pages[].label` | string | yes |   |   |
+| `session.pages[].rounds` | number or null | yes |   |   |
+| `session.pages[].text` | string or null | yes |   | A warm-up's words |
+| `session.pages[].items` | array of object | yes |   |   |
+| `session.pages[].items[].label` | string | yes |   |   |
+| `session.pages[].items[].lines` | array of object | yes |   |   |
+| `session.pages[].items[].lines[].level` | number or null | yes |   | Its level; null: everyone's |
+| `session.pages[].items[].lines[].exercise` | string | yes |   |   |
+| `session.pages[].items[].lines[].sets` | string | yes |   | Its sets, as read aloud ("3 × 10 reps, rest 60 s") |
+| `session.pages[].items[].lines[].note` | string or null | yes |   |   |
+| `session.pages[].notes` | array of string | yes |   | Notes written for everyone in the class |
+| `page` | number | yes |   |   |
+
 ## Automations
 
 None.

@@ -49,6 +49,7 @@ import {
 } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { deskOf } from "./device.ts";
 
 /** How long a pairing code is good for. */
@@ -83,6 +84,50 @@ const showingOut = z.object({
   }),
 });
 type ShowingOut = z.infer<typeof showingOut>;
+
+/** A screen's settings (migration 1631), as answered. */
+const settingsOut = z.object({
+  home: z
+    .object({ view: z.string(), label: z.string(), args: z.record(z.string(), z.unknown()) })
+    .nullable()
+    .describe("The view it goes back to (the remote's Back, and each morning); none: its menu"),
+  idle: z
+    .object({ from: z.string(), until: z.string() })
+    .nullable()
+    .describe("Local times (the business's zone) it shows its quiet page between; none: never"),
+  intervalSeconds: z.number().describe("How long each slide (or person, in a carousel) shows"),
+});
+type SettingsOut = z.infer<typeof settingsOut>;
+
+/** The interval a screen with no settings turns a carousel at (stage 83: 15 seconds). */
+export const SCREEN_INTERVAL_SECONDS = 15;
+
+/** A screen's settings (none set: no home view, no idle hours, the default interval). */
+async function settingsOf(ctx: HandlerContext, deviceId: string): Promise<SettingsOut> {
+  const row = await ctx.db
+    .selectFrom("core_screen_settings")
+    .selectAll()
+    .where("device_id", "=", deviceId)
+    .executeTakeFirst();
+  const view = row?.home_view ? await loadScreenView(ctx.db, row.home_view) : null;
+  return {
+    home:
+      view && row?.home_args
+        ? {
+            view: view.key,
+            label: view.label,
+            args: JSON.parse(row.home_args) as Record<string, unknown>,
+          }
+        : null,
+    idle: row?.idle_from && row.idle_until ? { from: row.idle_from, until: row.idle_until } : null,
+    intervalSeconds: row?.interval_seconds ?? SCREEN_INTERVAL_SECONDS,
+  };
+}
+
+const localTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "A local time, HH:MM (24-hour)")
+  .describe("A local time in the business's time zone, HH:MM");
 
 const viewOut = z.object({
   key: z.string(),
@@ -474,6 +519,7 @@ export const screenList = defineOperation({
         lastSeenAt: z.string().nullable(),
         state: z.enum(["active", "lapsed"]),
         showing: showingOut.nullable(),
+        settings: settingsOut,
       }),
     ),
     views: z.array(viewOut),
@@ -500,6 +546,7 @@ export const screenList = defineOperation({
         lastSeenAt: row.last_seen_at,
         state: row.claimed_at && lapsed(row, ctx.now) ? ("lapsed" as const) : ("active" as const),
         showing: await showingOf(ctx, row, byKey.get(row.showing_view ?? "") ?? null),
+        settings: await settingsOf(ctx, row.id),
       });
     }
     return {
@@ -543,6 +590,86 @@ export const screenShow = defineOperation({
   },
 });
 
+export const screenConfigure = defineOperation({
+  name: "screen.configure",
+  description:
+    "Set a screen's settings (the TV on the wall): its home view (where its remote's Back goes, " +
+    "and what it shows each morning) with that view's arguments, the hours it shows its quiet " +
+    "page (local times in the business's time zone; until may be past midnight), and how many " +
+    "seconds each slide shows. Replaces all three: leave homeView or idle out for none. Staff " +
+    "with screens:control.",
+  input: z
+    .object({
+      deviceId,
+      homeView: viewKey.optional().describe("The home view; left out, the screen's menu"),
+      homeArgs: args.describe("The home view's arguments (its read tool's input)"),
+      idle: z
+        .object({ from: localTime, until: localTime })
+        .refine((v) => v.from !== v.until, "From and until must differ")
+        .optional()
+        .describe("When it shows its quiet page; left out, never"),
+      intervalSeconds: z
+        .number()
+        .int()
+        .min(5)
+        .max(300)
+        .optional()
+        .describe(`Seconds each slide shows (5 to 300; ${SCREEN_INTERVAL_SECONDS} left out)`),
+    })
+    .strict(),
+  output: z.object({ deviceId: z.string(), settings: settingsOut }),
+  permission: "screens:control",
+  risk: "write",
+  auditSummary: (output) => ({
+    deviceId: output.deviceId,
+    home: output.settings.home?.view ?? null,
+  }),
+  async handler(input, ctx) {
+    const row = await liveScreen(ctx, input.deviceId);
+    let home: { view: ScreenView; args: string } | null = null;
+    if (input.homeView !== undefined) {
+      const view = await installedView(ctx, input.homeView);
+      home = { view, args: await parseViewArgs(ctx.db, view, input.homeArgs ?? {}) };
+    } else if (input.homeArgs !== undefined) {
+      throw new ValidationError("Arguments without a home view: name the view too.", {
+        field: "homeArgs",
+        rule: "screen_args",
+      });
+    }
+    const values = {
+      home_view: home?.view.key ?? null,
+      home_args: home?.args ?? null,
+      idle_from: input.idle?.from ?? null,
+      idle_until: input.idle?.until ?? null,
+      interval_seconds: input.intervalSeconds ?? SCREEN_INTERVAL_SECONDS,
+      updated_by: ctx.user.id,
+      updated_at: ctx.now,
+    };
+    ctx.write(
+      ctx.db
+        .insertInto("core_screen_settings")
+        .values({ device_id: row.id, ...values })
+        .onConflict((oc) => oc.column("device_id").doUpdateSet(values)),
+    );
+    // The screen reads its settings with what it shows: it hears at once.
+    ctx.live?.relay([screenTopic(row.id)]);
+    return {
+      deviceId: row.id,
+      settings: {
+        home: home
+          ? {
+              view: home.view.key,
+              label: home.view.label,
+              args: JSON.parse(home.args) as Record<string, unknown>,
+            }
+          : null,
+        idle: input.idle ?? null,
+        intervalSeconds: values.interval_seconds,
+      },
+    };
+  },
+});
+
 /** The screen this device call comes from, or a refusal (a device holding a role is not one). */
 function callingScreen(ctx: HandlerContext): string {
   const caller = ctx.principal;
@@ -565,10 +692,15 @@ export const screenCurrent = defineOperation({
     showing: showingOut
       .extend({
         block: z.string().describe("The web block that draws the view"),
+        export: z.string().describe("The component the block exports"),
         read: z.string().describe("The read tool to call, with exactly args"),
       })
       .nullable(),
     selectable: z.array(viewOut).describe("Views the screen may choose itself (screen.select)"),
+    settings: settingsOut,
+    business: z.string().nullable().describe("The business's name, for the screen's quiet page"),
+    zone: z.string().describe("The business's time zone: the screen's clock and its idle hours"),
+    now: z.string().describe("The host's time, so the screen's clock and timer agree with it"),
   }),
   permission: "records:read",
   risk: "read",
@@ -583,9 +715,17 @@ export const screenCurrent = defineOperation({
     const showing = await showingOf(ctx, row, view);
     ctx.live?.watchScreen(id);
     const views = await listScreenViews(ctx.db);
+    const general = await loadGeneralSettings(ctx.db);
     return {
       name: row.name,
-      showing: showing && view ? { ...showing, block: view.block, read: view.read } : null,
+      showing:
+        showing && view
+          ? { ...showing, block: view.block, export: view.export, read: view.read }
+          : null,
+      settings: await settingsOf(ctx, id),
+      business: general.orgName,
+      zone: general.timezone,
+      now: ctx.now,
       selectable: views
         .filter((v) => v.selfSelect)
         .map((v) => ({
@@ -653,6 +793,7 @@ export const screenDeviceOperations = [
   screenPair,
   screenList,
   screenShow,
+  screenConfigure,
   screenCurrent,
   screenSelect,
 ] as const;

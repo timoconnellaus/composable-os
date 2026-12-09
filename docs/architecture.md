@@ -1631,7 +1631,11 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   place the device check looks at the input. Staff set what it shows (`screen.show`,
   `screens:control`); the screen may set a `selfSelect` view itself (`screen.select`), one whose
   read names no person (the contract check, `screenViewIssues`). A change announces the topic
-  `screen.device=<id>`, which `screen.current` grants.
+  `screen.device=<id>`, which `screen.current` grants. Its settings (home view, quiet hours, the
+  slides' interval) are `core_screen_settings` (migration 1631, `screen.configure`), given back by
+  `screen.current`. The page that draws it is the one pack's `screenPage` (Signage's `signage-tv`,
+  stage 83 step 5), which the app's `/screen` mounts with every declared view's block, found at
+  build time (`virtual:cos-screen-views`).
 - **Its handler has no raw database.** It reads and writes records through `ctx.records`. A core
   operation marked `hostInternal` keeps the database for account and session bookkeeping.
 - **A call by a practitioner** (ADR 0581) takes the customer's path: no role, never queued, the

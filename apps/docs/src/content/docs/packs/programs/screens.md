@@ -92,6 +92,12 @@ Web. History and progress (stage 41): per exercise, a person's sets over time an
 
 <img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="1256" loading="lazy" decoding="async" />
 
+### programs-screen-class
+
+Web. A class's program on a wall screen (stage 83 step 5): today's class types to pick from, then the chosen one's session a page at a time (the warm-up, then each block), large enough to coach from across the room. [The block](/reference/blocks/programs-screen-class/).
+
+<img class="cos-screen" src="/screens/programs-screen-class.png" alt="programs-screen-class, drawn with dummy data" width="1248" height="723" loading="lazy" decoding="async" />
+
 ### programs-session
 
 Web. One session to do (stage 41): the workout logger, built on the web base layer. [The block](/reference/blocks/programs-session/).

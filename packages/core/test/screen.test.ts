@@ -67,9 +67,21 @@ const MANIFEST = manifest(PACK, {
     staffList: tool({ audiences: undefined, permission: undefined }),
   } as never,
   screenViews: {
-    board: { label: "Board", block: `${PACK}-board`, read: "boardRead", selfSelect: true },
-    class: { label: "Class", block: `${PACK}-class`, read: "classRead", selfSelect: true },
-    client: { label: "Client", block: `${PACK}-client`, read: "clientRead" },
+    board: {
+      label: "Board",
+      block: `${PACK}-board`,
+      export: "BoardView",
+      read: "boardRead",
+      selfSelect: true,
+    },
+    class: {
+      label: "Class",
+      block: `${PACK}-class`,
+      export: "ClassView",
+      read: "classRead",
+      selfSelect: true,
+    },
+    client: { label: "Client", block: `${PACK}-client`, export: "ClientView", read: "clientRead" },
   },
 });
 
@@ -429,6 +441,109 @@ describe("what a screen shows and reads", () => {
       { key: `${PACK}.class`, label: "Class", description: null, selfSelect: true },
       { key: `${PACK}.client`, label: "Client", description: null, selfSelect: false },
     ]);
+  });
+});
+
+describe("a screen's settings and its remote (stage 83 step 5)", () => {
+  it("staff set its home view, quiet hours and slide interval; the screen reads them with what it shows", async () => {
+    const { tv, deviceId } = await paired();
+    const events: CommitEvent[] = [];
+    const set = (await invokeByName(
+      "screen.configure",
+      {
+        deviceId,
+        homeView: `${PACK}.class`,
+        homeArgs: { classId: "cls_home" },
+        idle: { from: "22:00", until: "05:30" },
+        intervalSeconds: 20,
+      },
+      { ...context(controller), onCommitted: (e: CommitEvent) => events.push(e) },
+    )) as { deviceId: string; settings: Record<string, unknown> };
+    expect(set).toEqual({
+      deviceId,
+      settings: {
+        home: { view: `${PACK}.class`, label: "Class", args: { classId: "cls_home" } },
+        idle: { from: "22:00", until: "05:30" },
+        intervalSeconds: 20,
+      },
+    });
+    // The screen hears at once.
+    expect(events.flatMap((e) => e.topics)).toContain(`screen.device=${deviceId}`);
+    await show(admin, deviceId, `${PACK}.board`);
+    const now = await tv.call("screen.current");
+    expect(now).toMatchObject({
+      showing: { view: `${PACK}.board`, block: `${PACK}-board`, export: "BoardView" },
+      settings: set.settings,
+    });
+    expect(typeof now.zone).toBe("string");
+    expect(typeof now.now).toBe("string");
+    const listed = (await invoke("screen.list", {}, context(controller))).screens.find(
+      (s) => s.id === deviceId,
+    );
+    expect(listed?.settings).toEqual(set.settings);
+    // Set again, it replaces all three: no home and no quiet hours, the interval by default.
+    const cleared = await invoke("screen.configure", { deviceId }, context(controller));
+    expect(cleared.settings).toEqual({ home: null, idle: null, intervalSeconds: 15 });
+  });
+
+  it("refuses arguments without a view, a home view that is not installed, and bad hours", async () => {
+    const { deviceId } = await paired();
+    const args = await refusal(
+      invoke(
+        "screen.configure",
+        { deviceId, homeArgs: { classId: "x" } } as never,
+        context(controller),
+      ),
+    );
+    expect(args.details).toMatchObject({ rule: "screen_args" });
+    const missing = await refusal(
+      invoke("screen.configure", { deviceId, homeView: `${PACK}.nothing` }, context(controller)),
+    );
+    expect(missing.details).toMatchObject({ rule: "screen_view" });
+    const badArgs = await refusal(
+      invoke(
+        "screen.configure",
+        { deviceId, homeView: `${PACK}.class`, homeArgs: { classId: 3 } },
+        context(controller),
+      ),
+    );
+    expect(badArgs.details).toMatchObject({ rule: "screen_args" });
+    for (const idle of [
+      { from: "22:00", until: "22:00" },
+      { from: "25:00", until: "05:00" },
+    ]) {
+      const refused = await refusal(
+        invoke("screen.configure", { deviceId, idle }, context(controller)),
+      );
+      expect(refused.code).toBe("invalid_input");
+    }
+    const interval = await refusal(
+      invoke("screen.configure", { deviceId, intervalSeconds: 2 }, context(controller)),
+    );
+    expect(interval.code).toBe("invalid_input");
+    const member_ = await refusal(invoke("screen.configure", { deviceId }, context(member)));
+    expect(member_.code).toBe("forbidden");
+  });
+
+  it("the remote pages through a view: each page it chooses is the only one it may read", async () => {
+    const { tv } = await paired();
+    for (const block of [0, 1, 2]) {
+      await tv.call("screen.select", { view: `${PACK}.class`, args: { classId: "cls_p", block } });
+      await tv.call(`x.${PACK}.classRead`, { classId: "cls_p", block });
+      if (block > 0) {
+        const before = await refusal(
+          tv.call(`x.${PACK}.classRead`, { classId: "cls_p", block: block - 1 }),
+        );
+        expect(before.details).toMatchObject({ rule: "screen_view" });
+      }
+    }
+    // From the page back to its list: a view's other arguments.
+    await tv.call("screen.select", { view: `${PACK}.board` });
+    const now = await tv.call("screen.current");
+    expect(now.showing).toMatchObject({ view: `${PACK}.board`, setBy: { kind: "screen" } });
+    // And never a view that is not installed.
+    const nothing = await refusal(tv.call("screen.select", { view: `${PACK}.nothing` }));
+    expect(nothing.details).toMatchObject({ rule: "screen_view" });
   });
 });
 

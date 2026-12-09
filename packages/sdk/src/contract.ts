@@ -1102,6 +1102,11 @@ export interface ScreenViewSpec {
   description?: string;
   /** The web block that draws it: a web block of this pack (`<id>-<name>`). */
   block: string;
+  /**
+   * The component the block exports (PascalCase), as a staff screen names one. The screen's page
+   * draws it with the read's answer (stage 83 step 5).
+   */
+  export: string;
   /** The tool of this pack the screen reads it through (open to `device` only, a read). */
   read: string;
   /** The screen may choose it itself (its remote): a view about no one person only. */
@@ -1439,6 +1444,13 @@ export interface ExtensionSpec {
    * it shows through.
    */
   screenViews?: Record<string, ScreenViewSpec>;
+  /**
+   * The page a paired screen draws (the desk origin's `/screen`, stage 83 step 5): a web block of
+   * this pack that pairs the TV, draws whatever it shows with that view's block, follows its live
+   * topic and answers its remote. The app finds it in the build, naming no pack; one shipped pack
+   * of a build declares it.
+   */
+  screenPage?: { block: string; export: string };
   /**
    * Permissions of this extension's tools (`<id>:<word>`) a human admin may grant to a staff
    * account one by one (ADR 0449), on top of its role: a coach who is a member granted the

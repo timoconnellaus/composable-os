@@ -6,6 +6,43 @@ sidebar:
 editUrl: false
 ---
 
+## screen.configure
+
+Set a screen's settings (the TV on the wall): its home view (where its remote's Back goes, and what it shows each morning) with that view's arguments, the hours it shows its quiet page (local times in the business's time zone; until may be past midnight), and how many seconds each slide shows. Replaces all three: leave homeView or idle out for none. Staff with screens:control.
+
+|  |  |
+| --- | --- |
+| Permission | `screens:control` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deviceId` | string | yes | min length 1, max length 64 | The screen (dev_…) |
+| `homeView` | string |   | min length 3, max length 81 | The home view; left out, the screen's menu |
+| `homeArgs` | map of any |   |   | The home view's arguments (its read tool's input) |
+| `idle` | object |   |   | When it shows its quiet page; left out, never |
+| `idle.from` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | A local time in the business's time zone, HH:MM |
+| `idle.until` | string | yes | pattern `^([01]\d\|2[0-3]):[0-5]\d$` | A local time in the business's time zone, HH:MM |
+| `intervalSeconds` | integer |   | ≥ 5, ≤ 300 | Seconds each slide shows (5 to 300; 15 left out) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deviceId` | string | yes |   |   |
+| `settings` | object | yes |   |   |
+| `settings.home` | object or null | yes |   | The view it goes back to (the remote's Back, and each morning); none: its menu |
+| `settings.home.view` | string | yes |   |   |
+| `settings.home.label` | string | yes |   |   |
+| `settings.home.args` | map of any | yes |   |   |
+| `settings.idle` | object or null | yes |   | Local times (the business's zone) it shows its quiet page between; none: never |
+| `settings.idle.from` | string | yes |   |   |
+| `settings.idle.until` | string | yes |   |   |
+| `settings.intervalSeconds` | number | yes |   | How long each slide (or person, in a carousel) shows |
+
 ## screen.current
 
 Called by a screen (the TV) on the desk origin: what it shows now, the view's block and read tool and the exact arguments to read it with, and the views it may choose itself from its remote. Live: the screen hears at once when staff or its remote change it. Only the screen itself.
@@ -35,12 +72,25 @@ No fields.
 | `showing.setBy.kind` | `"staff"`, `"screen"` | yes |   |   |
 | `showing.setBy.name` | string | yes |   |   |
 | `showing.block` | string | yes |   | The web block that draws the view |
+| `showing.export` | string | yes |   | The component the block exports |
 | `showing.read` | string | yes |   | The read tool to call, with exactly args |
 | `selectable` | array of object | yes |   | Views the screen may choose itself (screen.select) |
 | `selectable[].key` | string | yes |   |   |
 | `selectable[].label` | string | yes |   |   |
 | `selectable[].description` | string or null | yes |   |   |
 | `selectable[].selfSelect` | boolean | yes |   | The screen may choose it itself, from its remote |
+| `settings` | object | yes |   |   |
+| `settings.home` | object or null | yes |   | The view it goes back to (the remote's Back, and each morning); none: its menu |
+| `settings.home.view` | string | yes |   |   |
+| `settings.home.label` | string | yes |   |   |
+| `settings.home.args` | map of any | yes |   |   |
+| `settings.idle` | object or null | yes |   | Local times (the business's zone) it shows its quiet page between; none: never |
+| `settings.idle.from` | string | yes |   |   |
+| `settings.idle.until` | string | yes |   |   |
+| `settings.intervalSeconds` | number | yes |   | How long each slide (or person, in a carousel) shows |
+| `business` | string or null | yes |   | The business's name, for the screen's quiet page |
+| `zone` | string | yes |   | The business's time zone: the screen's clock and its idle hours |
+| `now` | string | yes |   | The host's time, so the screen's clock and timer agree with it |
 
 ## screen.list
 
@@ -74,6 +124,15 @@ No fields.
 | `screens[].showing.setBy` | object | yes |   |   |
 | `screens[].showing.setBy.kind` | `"staff"`, `"screen"` | yes |   |   |
 | `screens[].showing.setBy.name` | string | yes |   |   |
+| `screens[].settings` | object | yes |   |   |
+| `screens[].settings.home` | object or null | yes |   | The view it goes back to (the remote's Back, and each morning); none: its menu |
+| `screens[].settings.home.view` | string | yes |   |   |
+| `screens[].settings.home.label` | string | yes |   |   |
+| `screens[].settings.home.args` | map of any | yes |   |   |
+| `screens[].settings.idle` | object or null | yes |   | Local times (the business's zone) it shows its quiet page between; none: never |
+| `screens[].settings.idle.from` | string | yes |   |   |
+| `screens[].settings.idle.until` | string | yes |   |   |
+| `screens[].settings.intervalSeconds` | number | yes |   | How long each slide (or person, in a carousel) shows |
 | `views` | array of object | yes |   |   |
 | `views[].key` | string | yes |   |   |
 | `views[].label` | string | yes |   |   |

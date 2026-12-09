@@ -243,6 +243,34 @@ describe("logging and reading, as a coach", () => {
     return { host, assignmentId: out.assignmentId, session: first.id };
   }
 
+  it("screenClass: a screen lists the day's class types, then shows one's session as pages", async () => {
+    const { host, session } = await assigned({ classTypeId: "rec_hand" });
+    const record = host.records.get("programs.session")?.get(session) as { date: string };
+    const screen = { caller: { kind: "device", deviceId: "dev_tv", name: "Floor" } as never };
+    const list = await host.runTool<{ classTypes: { id: string }[]; session: unknown }>(
+      "screenClass",
+      { date: record.date },
+      screen,
+    );
+    expect(list.classTypes.map((t) => t.id)).toEqual(["rec_hand"]);
+    expect(list.session).toBeNull();
+    const shown = await host.runTool<{
+      session: { classTypeId: string; pages: { label: string }[] } | null;
+      page: number;
+    }>("screenClass", { date: record.date, classTypeId: "rec_hand", page: 30 }, screen);
+    expect(shown.session?.classTypeId).toBe("rec_hand");
+    expect(shown.session?.pages.length).toBeGreaterThan(0);
+    // A page past the end shows the last.
+    expect(shown.page).toBe((shown.session?.pages.length ?? 1) - 1);
+    // Another day has nothing to choose.
+    const empty = await host.runTool<{ classTypes: unknown[] }>(
+      "screenClass",
+      { date: "2030-01-01" },
+      screen,
+    );
+    expect(empty.classTypes).toEqual([]);
+  });
+
   it("logs a set once however often it is saved, and takes it back", async () => {
     const { host, session } = await assigned({ personId: "per_ada" });
     const set = { sessionId: session, item: "A2", setNumber: 1 };

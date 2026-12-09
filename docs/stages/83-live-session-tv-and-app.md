@@ -410,6 +410,9 @@ which.
      a class program's blocks and running the timer (each a `screen.select`). The classes view
      reads the booking-system connection's timetable (stage 65's copy, from a timetable file
      staff load and reload, decision 17), not Bookings; which pack declares it is settled here. `programs.client` and `programs.semiPrivate` move to step 15.
+   - *Amended 2026-12-09 (step 5's build):* the pack's id is `signage` (its slide `signage.slide`,
+     its TV page block `signage-tv`), since `screens` is a core permission namespace (ADR 1032);
+     Bookings declares the classes view, reading the timetable through core's `outside.classes`.
    - Staff control: a web block in the staff admin (the Screens place) and operations reachable by
      MCP: which screen shows what, and a button for each view. Every operation the old staff tools
      had has one here (show program, next and previous block, timer, message, slides, home).
@@ -770,7 +773,7 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 4** — built — PR #849 — Screens in core: the `screen` use and `showing` on `core_device` and the pairing rows (migration 1630); pairing by a 6-character code at the desk's `/screen` (`screen.pairStart`, `screen.pairPoll`, `screen.pair`); `screenViews` with `selfSelect` and their contract check; `screen.show`, `screen.list` (`screens:control`), `screen.current`, `screen.select`; the device check for a screen. ADR 1032. Left for step 5: Settings → Screens, the view blocks, the TV's live socket and remote; the `screens` pack id is a reserved core namespace.
 
-- **Step 5** — not built — needs: step 4 — The Screens pack and the views
+- **Step 5** — in progress — branch `stage-83-step-5` — The Signage pack and the views: the pack is `signage` (`screens` is a core permission namespace); `signage.slide` with the HTML check at write and the sandboxed, CSP'd frame; screen settings in core (`screen.configure`, migration 1631: home view, quiet hours, interval); the `screenPage` contract field and the TV page (`signage-tv`) with the live socket and the remote; the menu, message, timer, slides and clock views; `programs.class`; Bookings' classes view from the timetable file through core's `outside.classes`; the Screens place (control and slides) and its operations on MCP. ADR 1032's note of 2026-12-09. Not built: names shown as first name and last initial (with step 15's person views), the e2e journey (needs step 2's `sessionChange`); slides' library pictures wait for the desk origin to serve media (issue #851).
 
 - **Step 6** — not built — needs: step 4 — The TV shell in the template
 

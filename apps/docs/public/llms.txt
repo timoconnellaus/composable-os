@@ -149,6 +149,14 @@
 - [Shop: screens](https://docs.composableos.dev/packs/shop/screens/)
 - [Shop: settings](https://docs.composableos.dev/packs/shop/settings/)
 - [Shop: operations and tools](https://docs.composableos.dev/packs/shop/tools/)
+- [Signage: data model](https://docs.composableos.dev/packs/signage/data-model/)
+- [Signage: decisions](https://docs.composableos.dev/packs/signage/decisions/)
+- [Signage](https://docs.composableos.dev/packs/signage/): What a business's screens show. Slides of checked HTML, a message, a timer, a menu and a clock on each paired TV, chosen by staff on the web or by MCP, or from the TV's own remote; other packs add views of their own.
+- [Signage: messages](https://docs.composableos.dev/packs/signage/messages/)
+- [Signage: permissions and roles](https://docs.composableos.dev/packs/signage/permissions/)
+- [Signage: screens](https://docs.composableos.dev/packs/signage/screens/)
+- [Signage: settings](https://docs.composableos.dev/packs/signage/settings/)
+- [Signage: operations and tools](https://docs.composableos.dev/packs/signage/tools/)
 - [Ticketing: data model](https://docs.composableos.dev/packs/ticketing/data-model/)
 - [Ticketing: decisions](https://docs.composableos.dev/packs/ticketing/decisions/)
 - [Ticketing](https://docs.composableos.dev/packs/ticketing/): Events, ticket types for sale and the tickets a paid order grants, with check-in at the door. Buyers are people; tickets are theirs to see.
@@ -236,6 +244,7 @@
 - [bookings-drop-in](https://docs.composableos.dev/reference/blocks/bookings-drop-in/): Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with \"Pay for this class\".
 - [bookings-native-class-list](https://docs.composableos.dev/reference/blocks/bookings-native-class-list/): The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come.
 - [bookings-native-timetable](https://docs.composableos.dev/reference/blocks/bookings-native-timetable/): The timetable in the gym's app (stage 31a, decision 9): book and cancel with the membership or pass a member already holds.
+- [bookings-screen-classes](https://docs.composableos.dev/reference/blocks/bookings-screen-classes/): Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes.
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [content-native-post](https://docs.composableos.dev/reference/blocks/content-native-post/): One post, for the mobile app (stage 28): its title, date, cover and body as the public reads it (`usePost`: the published version only).
 - [content-native-rich-text](https://docs.composableos.dev/reference/blocks/content-native-rich-text/): Rich text for the mobile app (stage 28, ADR 0440): a post's body drawn block by block with React Native's own components, from the same structured data the web block draws.
@@ -302,6 +311,7 @@
 - [programs-native-session](https://docs.composableos.dev/reference/blocks/programs-native-session/): One session to do, for the mobile app (stage 41): the workout logger.
 - [programs-native-today](https://docs.composableos.dev/reference/blocks/programs-native-today/): A member's day, for the mobile app (stage 41): their own sessions on a date; pressing one opens it (the app's navigation, `onOpen`).
 - [programs-progress](https://docs.composableos.dev/reference/blocks/programs-progress/): History and progress (stage 41): per exercise, a person's sets over time and their bests; per program, sessions done against planned.
+- [programs-screen-class](https://docs.composableos.dev/reference/blocks/programs-screen-class/): A class's program on a wall screen (stage 83 step 5): today's class types to pick from, then the chosen one's session a page at a time (the warm-up, then each block), large enough to coach from across the room.
 - [programs-session](https://docs.composableos.dev/reference/blocks/programs-session/): One session to do (stage 41): the workout logger, built on the web base layer.
 - [programs-today](https://docs.composableos.dev/reference/blocks/programs-today/): A member's day (stage 41): their own sessions on a date, each opened to do it.
 - [rostering-away](https://docs.composableos.dev/reference/blocks/rostering-away/): Everyone's time off (stage 45 step 7), for someone who rosters: by week, who said they cannot work, with their notes, and adding or ending someone's time off for them.
@@ -325,6 +335,10 @@
 - [shop-checkout](https://docs.composableos.dev/reference/blocks/shop-checkout/): Checkout for a site (stage 84 step 1): how the basket gets to the buyer (posted or collected), the address for post, their email when they are not signed in, what must be agreed to first, then the payment provider's page and back.
 - [shop-item](https://docs.composableos.dev/reference/blocks/shop-item/): An item's page for a site (stage 84 step 1): its pictures, name, price and description, a choice for each of its options (Size, Colour), how many, whether the version chosen is low or sold out, and \"Add to basket\".
 - [shop-items](https://docs.composableos.dev/reference/blocks/shop-items/): The shop page for a site (stage 84 step 1): the items on sale online as tiles, a picture, the name, the price and whether it has sold out, with a filter by category.
+- [signage-control](https://docs.composableos.dev/reference/blocks/signage-control/): Screens (stage 83 step 5): the business's screens on the wall and what each shows, to change from the admin.
+- [signage-slides](https://docs.composableos.dev/reference/blocks/signage-slides/): Slides (stage 83 step 5): the posters the screens turn through, a library with its editor.
+- [signage-tv](https://docs.composableos.dev/reference/blocks/signage-tv/): The TV's page (stage 83 step 5; ADRs 1030 and 1032): what the desk origin's /screen draws.
+- [signage-views](https://docs.composableos.dev/reference/blocks/signage-views/): Signage's views on a wall screen (stage 83 step 5): home (the menu), a message, a timer, the slides and the quiet page.
 - [ticketing-checkout](https://docs.composableos.dev/reference/blocks/ticketing-checkout/): Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page.
 - [ticketing-events](https://docs.composableos.dev/reference/blocks/ticketing-events/): The events on sale, and one event's details, for a site's events page (stage 27).
 - [ticketing-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-my-tickets/): A signed-in customer's tickets, for a site (stage 27).
@@ -357,6 +371,7 @@
 - [ui-toggle-group](https://docs.composableos.dev/reference/blocks/ui-toggle-group/)
 - [ui-toggle](https://docs.composableos.dev/reference/blocks/ui-toggle/)
 - [ui-utils](https://docs.composableos.dev/reference/blocks/ui-utils/)
+- [ui-wall](https://docs.composableos.dev/reference/blocks/ui-wall/): The parts of a wall screen (stage 83 step 5): what every view on a TV draws the same way, whichever pack's it is: the header with the time, the remote's keys at the foot, an empty state, the time ticking, and a view's keys handed to the page.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [web-account-delete](https://docs.composableos.dev/reference/blocks/web-account-delete/): Delete my account (stage 48), for the web.
