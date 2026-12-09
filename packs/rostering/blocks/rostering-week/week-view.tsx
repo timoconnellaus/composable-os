@@ -19,6 +19,8 @@ export interface RosterWeekViewWeekDay {
   id: string;
   time: string;
   state: NonNullable<ComponentProps<typeof VisitChip>["state"]>;
+  what: NonNullable<ComponentProps<typeof VisitChip>["what"]>;
+  where: NonNullable<ComponentProps<typeof VisitChip>["where"]>;
 }
 
 export interface RosterWeekViewWeekDay2 {
@@ -56,6 +58,7 @@ export interface RosterWeekViewPerson {
   name: string;
   time: string;
   where: string;
+  what: NonNullable<ComponentProps<typeof VisitChip>["what"]>;
 }
 
 export interface RosterWeekViewSeparator {
@@ -64,6 +67,7 @@ export interface RosterWeekViewSeparator {
   name: string;
   time: string;
   where: string;
+  what: NonNullable<ComponentProps<typeof VisitChip>["what"]>;
 }
 
 export interface RosterWeekViewToggleGroupItem2 {
@@ -202,7 +206,7 @@ export function RosterWeekView({
                         state="default"
                         hasWhat
                         time={person.time}
-                        what="8 h"
+                        what={person.what}
                         where={person.where}
                       />
                     }
@@ -257,7 +261,7 @@ export function RosterWeekView({
                             state="default"
                             hasWhat
                             time={separator.time}
-                            what="8 h"
+                            what={separator.what}
                             where={separator.where}
                           />
                         }
@@ -328,8 +332,8 @@ export function RosterWeekView({
                       state={weekDay.state}
                       hasWhat
                       time={weekDay.time}
-                      what="8 h"
-                      where="Van 1"
+                      what={weekDay.what}
+                      where={weekDay.where}
                     />
                   }
                 />

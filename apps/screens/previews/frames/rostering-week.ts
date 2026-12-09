@@ -41,6 +41,7 @@ export const fixture = {
         name: "Sam Okafor",
         time: "7 am to 3:30 pm",
         where: "Van 1",
+        what: "8 h",
       },
       {
         id: "2",
@@ -48,6 +49,7 @@ export const fixture = {
         name: "Dale Nguyen",
         time: "7 am to 3:30 pm",
         where: "Van 2",
+        what: "8 h",
       },
     ],
     separators2: [
@@ -113,26 +115,36 @@ export const fixture = {
         id: "1",
         time: "7 am to 3:30 pm",
         state: "done",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "2",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "3",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "4",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "5",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
     ],
     crewWeeks: [
@@ -380,6 +392,7 @@ export const fixture = {
         name: "Priya Shah",
         time: "7 am to 3:30 pm",
         where: "Van 3",
+        what: "8 h",
       },
       {
         id: "2",
@@ -387,6 +400,7 @@ export const fixture = {
         name: "Pat Marsh",
         time: "7:30 am to 4 pm",
         where: "Warehouse",
+        what: "8 h",
       },
       {
         id: "3",
@@ -394,6 +408,7 @@ export const fixture = {
         name: "Jo Marsh",
         time: "8 am to 4:30 pm",
         where: "Office",
+        what: "8 h",
       },
     ],
   },
@@ -434,6 +449,7 @@ export const fixture = {
         name: "Sam Okafor",
         time: "7 am to 3:30 pm",
         where: "Van 1",
+        what: "8 h",
       },
       {
         id: "2",
@@ -441,6 +457,7 @@ export const fixture = {
         name: "Dale Nguyen",
         time: "7 am to 3:30 pm",
         where: "Van 2",
+        what: "8 h",
       },
     ],
     separators2: [
@@ -506,26 +523,36 @@ export const fixture = {
         id: "1",
         time: "7 am to 3:30 pm",
         state: "done",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "2",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "3",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "4",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "5",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
     ],
     crewWeeks: [
@@ -773,6 +800,7 @@ export const fixture = {
         name: "Priya Shah",
         time: "7 am to 3:30 pm",
         where: "Van 3",
+        what: "8 h",
       },
       {
         id: "2",
@@ -780,6 +808,7 @@ export const fixture = {
         name: "Pat Marsh",
         time: "7:30 am to 4 pm",
         where: "Warehouse",
+        what: "8 h",
       },
       {
         id: "3",
@@ -787,6 +816,7 @@ export const fixture = {
         name: "Jo Marsh",
         time: "8 am to 4:30 pm",
         where: "Office",
+        what: "8 h",
       },
     ],
   },
@@ -827,6 +857,7 @@ export const fixture = {
         name: "Sam Okafor",
         time: "7 am to 3:30 pm",
         where: "Van 1",
+        what: "8 h",
       },
       {
         id: "2",
@@ -834,6 +865,7 @@ export const fixture = {
         name: "Dale Nguyen",
         time: "7 am to 3:30 pm",
         where: "Van 2",
+        what: "8 h",
       },
     ],
     separators: [
@@ -843,6 +875,7 @@ export const fixture = {
         name: "Priya Shah",
         time: "7 am to 3:30 pm",
         where: "Van 3",
+        what: "8 h",
       },
       {
         id: "2",
@@ -850,6 +883,7 @@ export const fixture = {
         name: "Pat Marsh",
         time: "7:30 am to 4 pm",
         where: "Warehouse",
+        what: "8 h",
       },
       {
         id: "3",
@@ -857,6 +891,7 @@ export const fixture = {
         name: "Jo Marsh",
         time: "8 am to 4:30 pm",
         where: "Office",
+        what: "8 h",
       },
     ],
     dayHeads: [
@@ -896,26 +931,36 @@ export const fixture = {
         id: "1",
         time: "7 am to 3:30 pm",
         state: "done",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "2",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "3",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "4",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "5",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
     ],
     crewWeeks: [
@@ -1221,6 +1266,7 @@ export const fixture = {
         name: "Sam Okafor",
         time: "7 am to 3:30 pm",
         where: "Van 1",
+        what: "8 h",
       },
       {
         id: "2",
@@ -1228,6 +1274,7 @@ export const fixture = {
         name: "Dale Nguyen",
         time: "7 am to 3:30 pm",
         where: "Van 2",
+        what: "8 h",
       },
     ],
     separators: [
@@ -1237,6 +1284,7 @@ export const fixture = {
         name: "Priya Shah",
         time: "7 am to 3:30 pm",
         where: "Van 3",
+        what: "8 h",
       },
       {
         id: "2",
@@ -1244,6 +1292,7 @@ export const fixture = {
         name: "Pat Marsh",
         time: "7:30 am to 4 pm",
         where: "Warehouse",
+        what: "8 h",
       },
       {
         id: "3",
@@ -1251,6 +1300,7 @@ export const fixture = {
         name: "Jo Marsh",
         time: "8 am to 4:30 pm",
         where: "Office",
+        what: "8 h",
       },
     ],
     dayHeads: [
@@ -1290,26 +1340,36 @@ export const fixture = {
         id: "1",
         time: "7 am to 3:30 pm",
         state: "done",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "2",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "3",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "4",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
       {
         id: "5",
         time: "7 am to 3:30 pm",
         state: "default",
+        what: "8 h",
+        where: "Van 1",
       },
     ],
     crewWeeks: [

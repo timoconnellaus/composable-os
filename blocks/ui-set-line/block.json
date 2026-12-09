@@ -1,0 +1,16 @@
+{
+  "name": "ui-set-line",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "set-line.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-hooks",
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {}
+}

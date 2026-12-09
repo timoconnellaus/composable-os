@@ -1964,6 +1964,32 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
+
+  it("gives each row its own press, picked from the part's props", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "105365",
+      name: "TrainingView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-today/training-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // The week's sessions are a list: each row says what pressing it opens, as ItemRow takes it.
+    expect(r.code).toMatch(
+      /interface TrainingViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> \{/,
+    );
+    expect(r.code).toContain("onPress={itemRow.onPress}");
+  });
+
+  it("finds a hole's element past a slot filled with elements of its own", () => {
+    const jsx =
+      '<SessionItem open content={<><View><Step state="done" /></View>{rows.map((r) => (<SetRow set={r.set} onTick={…} />))}</>} onToggle={…} />';
+    expect(holes(jsx).map((h) => [h.element, h.attr])).toEqual([
+      ["SetRow", "onTick"],
+      ["SessionItem", "onToggle"],
+    ]);
+  });
   const timetable = {
     file: "design/apps/gym.figcraft",
     id: "10150",

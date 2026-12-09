@@ -96,7 +96,7 @@ export function PickRow({
       {...look}
       rootPress={{
         accessibilityRole: "button",
-        accessibilityState: { disabled: !onPress },
+        "aria-disabled": !onPress,
         disabled: !onPress,
         onPress,
       }}
