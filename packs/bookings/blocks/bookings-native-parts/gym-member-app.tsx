@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 24,
     fontWeight: "800",
-    textTransform: "uppercase",
+    textTransform: theme.font.headingCase,
     color: theme.color.onPrimary,
   },
   screen: {

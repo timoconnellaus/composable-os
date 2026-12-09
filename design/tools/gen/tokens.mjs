@@ -2,8 +2,8 @@
 // class (web) or theme value (phone); a raw value is taken only when it is a step of the library's
 // scale, and anything else is a fault naming the layer.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT, variable } from "./read.mjs";
+import { join, relative } from "node:path";
+import { ROOT, readDocument, variable } from "./read.mjs";
 
 /** The colour roles packages/ui's theme defines (`--color-<name>` in globals.css). */
 export function webColours(root = ROOT) {
@@ -225,7 +225,32 @@ export function fontOf(doc, n) {
     strike: s.decoration === "strikethrough",
     underline: s.decoration === "underline",
     tabular: Boolean(n.features?.tnum),
+    // The brand's heading roles the layer is bound to (design/README.md, Themes): a theme draws them.
+    brand: {
+      family: boundName(doc, n.bound?.fontFamily) === "heading-family",
+      weight: boundName(doc, n.bound?.fontWeight) === "heading-weight",
+      upper: boundName(doc, n.bound?.textCase) === "heading-case",
+      size: boundName(doc, n.bound?.fontSize) === "section-head-size",
+    },
   };
+}
+
+/** The name of a variable a layer is bound to, from the file or the library it came from. */
+function boundName(doc, id) {
+  if (!id) return null;
+  const local = String(id).split(":").slice(-2).join(":");
+  const v = doc.variables.get(id) ?? doc.variables.get(local);
+  if (v) return v.name;
+  for (const l of doc.libraries?.values?.() ?? []) {
+    try {
+      const lib = readDocument(relative(ROOT, l.path));
+      const w = lib.variables.get(id) ?? lib.variables.get(local);
+      if (w) return w.name;
+    } catch {
+      // A library not on this machine: the layer's own values stand.
+    }
+  }
+  return null;
 }
 
 function weightOf(styleName = "") {
@@ -285,16 +310,19 @@ export function nativeFont(_doc, f) {
   const faults = [];
   if (f.family && !/^Inter/.test(f.family))
     faults.push(`font "${f.family}" is not Inter (theme.font.family)`);
-  style.fontFamily = "theme.font.family";
+  // A heading bound to the brand's heading roles takes the theme's (a brand's face, weight and case).
+  style.fontFamily = f.brand?.family ? "theme.font.headingFamily" : "theme.font.family";
   const named = { 16: "theme.font.body", 13: "theme.font.small", 24: "theme.font.title" };
-  style.fontSize = named[f.size] ?? String(f.size);
+  style.fontSize = f.brand?.size ? "theme.font.sectionHead" : (named[f.size] ?? String(f.size));
   // A text with no line height of its own takes Inter's (1.21 of its size, as the design draws it),
   // written out: a phone would else take its own font's, and two lines would not add up to the
   // design's height.
   style.lineHeight = String(f.leading || Math.round(f.size * 1.21));
-  if (f.weight && f.weight !== 400) style.fontWeight = JSON.stringify(String(f.weight));
+  if (f.brand?.weight) style.fontWeight = "theme.font.headingWeight";
+  else if (f.weight && f.weight !== 400) style.fontWeight = JSON.stringify(String(f.weight));
   if (f.tracking) style.letterSpacing = String(Math.round(f.size * f.tracking) / 100);
-  if (f.upper) style.textTransform = '"uppercase"';
+  if (f.brand?.upper) style.textTransform = "theme.font.headingCase";
+  else if (f.upper) style.textTransform = '"uppercase"';
   if (f.strike) style.textDecorationLine = '"line-through"';
   if (f.underline) style.textDecorationLine = '"underline"';
   if (f.tabular) style.fontVariant = '["tabular-nums"]';

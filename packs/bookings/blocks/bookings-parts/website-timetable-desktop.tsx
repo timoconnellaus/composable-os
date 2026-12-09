@@ -74,6 +74,7 @@ export function WebsiteTimetableDesktop({
               state="default"
               divider
               fact1={"60 min · Kai Mercer" /* TODO-words */}
+              fact2={"Booked" /* TODO-words */}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -183,6 +184,7 @@ export function WebsiteTimetableDesktop({
               state="default"
               divider
               fact1={"60 min · Tess Walker" /* TODO-words */}
+              fact2={"Full · you are 2nd on the waitlist" /* TODO-words */}
               hasAction={false}
               hasAttention={false}
               hasFact1

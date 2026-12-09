@@ -277,7 +277,8 @@ function abstractRows(ctx, units, name) {
       return null;
     }
     // The same data drawn plainly in one row and through a display helper in another (a date, and
-    // a date with words after it) is the helper's: the row's value is the data.
+    // a date with words after it: "Tue 8 Dec (today)") is words: what the helper cannot say is drawn,
+    // and the rows' values are the words.
     // A number the rows draw differently (a count) is the row's number.
     if (
       kinds.size === 1 &&
@@ -301,8 +302,22 @@ function abstractRows(ctx, units, name) {
       const bare = new Set(
         given.map((x) => String(x.value).replace(/^\w+\(([^,()]+)(?:, [^()]+)?\)$/, "$1")),
       );
-      const wrapped = given.find((x) => /^\w+\(/.test(String(x.value))) ?? given[0];
+      const wrapped = given.find((x) => !/^\w+\(/.test(String(x.value))) ?? given[0];
       if (bare.size === 1 && kinds.size === 1) {
+        // Drawn as words, every row's value is the words its layer shows.
+        const plainField = given.some((x) => /^\w+\(/.test(String(x.value)))
+          ? String(wrapped.value).match(new RegExp(`^${item}\\.(\\w+)$`))?.[1]
+          : null;
+        if (plainField) {
+          if (fields.has(plainField)) fields.get(plainField).type = "string";
+          renames.forEach((map, r) => {
+            for (const [p, f] of map) {
+              if (f !== plainField) continue;
+              const shown = ctx.props.get(p)?.design?.match(/^sample "([\s\S]*)"$/)?.[1];
+              if (shown !== undefined) rows[r][f] = shown;
+            }
+          });
+        }
         // A row that draws none of it has none: the field is optional, and drawn when given.
         if (given.length < vs.length) {
           const f = String([...bare][0]).match(new RegExp(`^${item}\\.(\\w+)$`))?.[1];
