@@ -343,9 +343,10 @@ jobs:
   # and a change that fails lint would have held them for nothing while other pull requests
   # queued. When lint fails the shards are skipped, which fails "E2E smoke (Playwright)" too.
   #
-  # The app runs on Postgres (stage 67), against a postgres:17 service container on the local
-  # container's port, as the unit job has; e2e/dev-server.mjs builds the run's schema from the
-  # baseline before the dev server starts.
+  # The app runs on Postgres (stage 67), against the throwaway local Postgres the unit job starts
+  # (`node scripts/postgres.mjs --throwaway`: its shared memory and settings, which a service
+  # container cannot be given); e2e/dev-server.mjs builds the run's schema from the baseline before
+  # the dev server starts.
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/4
     needs: [changes, lint]
@@ -356,28 +357,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: cos
-        ports:
-          - 54329:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d cos"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
-          --shm-size 1g
     env:
-      # The service container: set, so no local container is started (scripts/dev-postgres.mjs).
+      # The throwaway container below: set, so no other is started (scripts/dev-postgres.mjs).
       COS_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:54329/cos
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
         with:
           playwright: "@composable-os/app"
+      - run: node scripts/postgres.mjs --throwaway
       - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
       # Every server function of a production build (`vite build`, run by `vite preview`), called
       # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the
@@ -385,6 +373,12 @@ jobs:
       # the same build holds none of local dev's one-click sign-in (check-dev-only-absent.mjs).
       - if: matrix.shard == 1
         run: pnpm --filter @composable-os/app test:built
+      # When a shard fails, what the server said and what was still running on it (a session left
+      # waiting on a lock, refused connections), which the job's log, cut short, does not hold.
+      - if: failure()
+        run: |
+          docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|ERROR|terminated by signal|too many clients|deadlock|out of memory" | sort | uniq -c | sort -rn | head -40 || true
+          docker exec cos-postgres psql -U postgres -d cos -c "SELECT pid, state, wait_event_type, wait_event, now() - xact_start AS in_transaction, left(query, 200) AS query FROM pg_stat_activity WHERE datname = 'cos' AND pid <> pg_backend_pid() ORDER BY xact_start NULLS LAST" || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
