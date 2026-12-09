@@ -98,8 +98,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | `theme` | `text` | Theme |   |   |   |
 | `guidance` | `longText` | Guidance for coaches |   |   | For whoever runs it. Never shown to members. |
 | `layout` | `document` | Layout | yes |   | Weeks of sessions of blocks of items, each item bank exercises with typed sets, or up to five levels; notes for coaches unless marked as shown to members. |
-| `importKey` | `text` | Import key |   | read-only | The name its text had where it came from: one program per key. |
-| `importedHash` | `text` | Imported content |   | read-only | What the text import last wrote, so a re-run never overwrites an edit. |
+| `importKey` | `text` | Import key |   | read-only | The key it was saved under (its document's name in the source): one program per key. |
+| `importedHash` | `text` | Imported content |   | read-only | What was last saved under its key, so a save again never overwrites an edit. |
 
 ### Behaviour declarations
 

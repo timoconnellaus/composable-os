@@ -9955,6 +9955,13 @@
                   "optional": true,
                   "type": "number"
                 },
+                "roundsText": {
+                  "description": "The rounds as the coach wrote them, shown to members: Approx 4-7 rounds",
+                  "max": 80,
+                  "min": 1,
+                  "optional": true,
+                  "type": "text"
+                },
                 "items": {
                   "max": 12,
                   "min": 1,
@@ -10376,14 +10383,14 @@
         "type": "document"
       },
       "importKey": {
-        "description": "The name its text had where it came from: one program per key.",
+        "description": "The key it was saved under (its document's name in the source): one program per key.",
         "internal": true,
         "label": "Import key",
         "readOnly": true,
         "type": "text"
       },
       "importedHash": {
-        "description": "What the text import last wrote, so a re-run never overwrites an edit.",
+        "description": "What was last saved under its key, so a save again never overwrites an edit.",
         "internal": true,
         "label": "Imported content",
         "readOnly": true,
@@ -10782,6 +10789,13 @@
                   "min": 1,
                   "optional": true,
                   "type": "number"
+                },
+                "roundsText": {
+                  "description": "The rounds as the coach wrote them, shown to members: Approx 4-7 rounds",
+                  "max": 80,
+                  "min": 1,
+                  "optional": true,
+                  "type": "text"
                 },
                 "items": {
                   "max": 12,

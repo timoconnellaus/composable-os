@@ -1,5 +1,5 @@
 // Programs and courses: an exercise bank of real exercises with themes, levels and equipment; a
-// class program and client programs, written in the shorthand coaches type and published;
+// class program and client programs, saved as data through the pack's operation and published;
 // assigned weeks ago, with sessions done and sets logged on their days; and two courses, one a
 // beginners' course given to members.
 import {
@@ -347,123 +347,227 @@ export const EXERCISES: readonly {
   },
 ];
 
-const CLASS_PROGRAM = `Title: Bodyweight Strength, this block
-Kind: class
-Guidance: Reps are a guide; pick the level that leaves two good reps in reserve.
+type Rx = readonly [name: string, amount: number, unit?: "sec"];
+const MEASURE = new Map<string, Measure>(EXERCISES.map((e) => [e.name, e.measure]));
 
-Session: Monday
-Warm-up: Wrists and shoulders
-- Wrist prep circuit x 60 sec
-- Band shoulder dislocate x 10
-Block A: 4 rounds
-A1: Push
-  1: Push up x 8
-  3: Parallel bar dip x 6
-  5: Ring dip x 5
-A2: Pull
-  1: Ring row x 8
-  3: Chin up x 5
-  5: Pull up x 6
-Block B: 3 rounds
-B1: Hollow body hold x 30 sec
-B2: Arch hold x 30 sec
+/** An exercise's sets as data: one a round, reps or seconds (a hold when the bank measures one). */
+function prescription([name, amount, unit]: Rx, sets: number) {
+  const target =
+    unit === "sec"
+      ? {
+          kind: MEASURE.get(name) === "hold" ? ("hold" as const) : ("time" as const),
+          seconds: amount,
+        }
+      : { kind: "reps" as const, reps: amount };
+  return { exercise: name, sets: Array.from({ length: sets }, () => ({ ...target })) };
+}
+/** An item for everyone. */
+const all = (label: string, rx: Rx) => (rounds: number) => ({
+  label,
+  exercises: [prescription(rx, rounds)],
+});
+/** An item with levels, its heading shown to members. */
+const levels =
+  (label: string, heading: string, list: readonly [number, Rx][]) => (rounds: number) => ({
+    label,
+    levels: list.map(([level, rx]) => ({ level, exercises: [prescription(rx, rounds)] })),
+    notes: [{ text: heading, members: true }],
+  });
+const block = (label: string, rounds: number, items: ((rounds: number) => unknown)[]) => ({
+  label,
+  rounds,
+  items: items.map((item) => item(rounds)),
+});
 
-Session: Wednesday
-Block A: 4 rounds
-A1: Legs
-  1: Bulgarian split squat x 8
-  3: Cossack squat x 8
-  5: Pistol squat x 4
-A2: Pike push up x 8
-Block B: 3 rounds
-B1: L-sit x 15 sec
-B2: Nordic curl x 4
+/** The class program, as data (ADR 0448, amended 2026-12-09: programs are data, not text). */
+const CLASS_PROGRAM = {
+  title: "Bodyweight Strength, this block",
+  kind: "class" as const,
+  guidance: "Reps are a guide; pick the level that leaves two good reps in reserve.",
+  weeks: [
+    {
+      sessions: [
+        {
+          name: "Monday",
+          day: 1,
+          warmup: {
+            text: "Wrists and shoulders",
+            exercises: [
+              prescription(["Wrist prep circuit", 60, "sec"], 1),
+              prescription(["Band shoulder dislocate", 10], 1),
+            ],
+          },
+          blocks: [
+            block("A", 4, [
+              levels("A1", "Push", [
+                [1, ["Push up", 8]],
+                [3, ["Parallel bar dip", 6]],
+                [5, ["Ring dip", 5]],
+              ]),
+              levels("A2", "Pull", [
+                [1, ["Ring row", 8]],
+                [3, ["Chin up", 5]],
+                [5, ["Pull up", 6]],
+              ]),
+            ]),
+            block("B", 3, [
+              all("B1", ["Hollow body hold", 30, "sec"]),
+              all("B2", ["Arch hold", 30, "sec"]),
+            ]),
+          ],
+        },
+        {
+          name: "Wednesday",
+          day: 3,
+          blocks: [
+            block("A", 4, [
+              levels("A1", "Legs", [
+                [1, ["Bulgarian split squat", 8]],
+                [3, ["Cossack squat", 8]],
+                [5, ["Pistol squat", 4]],
+              ]),
+              all("A2", ["Pike push up", 8]),
+            ]),
+            block("B", 3, [all("B1", ["L-sit", 15, "sec"]), all("B2", ["Nordic curl", 4])]),
+          ],
+        },
+        {
+          name: "Friday",
+          day: 5,
+          blocks: [
+            block("A", 5, [all("A1", ["Planche lean", 15, "sec"]), all("A2", ["Chin up", 6])]),
+            block("B", 3, [all("B1", ["Dragon flag", 4]), all("B2", ["Bridge", 30, "sec"])]),
+          ],
+        },
+      ],
+    },
+  ],
+};
 
-Session: Friday
-Block A: 5 rounds
-A1: Planche lean x 15 sec
-A2: Chin up x 6
-Block B: 3 rounds
-B1: Dragon flag x 4
-B2: Bridge x 30 sec
-`;
+/** Two sessions a week, each one block of two items. */
+const twice = (
+  first: { name: string; day: number; rounds: number; a1: Rx; a2: Rx },
+  second: { name: string; day: number; rounds: number; a1: Rx; a2: Rx },
+  label?: string,
+) => ({
+  ...(label ? { label } : {}),
+  sessions: [first, second].map((s) => ({
+    name: s.name,
+    day: s.day,
+    blocks: [block("A", s.rounds, [all("A1", s.a1), all("A2", s.a2)])],
+  })),
+});
 
 const CLIENT_PROGRAMS = [
   {
     key: "handstand",
-    title: "Handstand foundations",
-    text: `Title: Handstand foundations
-Kind: client
-Guidance: Short, frequent sessions. Stop when the line breaks.
-
-Week: 1
-Session: Tuesday
-Warm-up: Wrists
-- Wrist prep circuit x 90 sec
-Block A: 5 rounds
-A1: Chest-to-wall handstand x 30 sec
-A2: Hollow body hold x 30 sec
-Session: Saturday
-Block A: 6 rounds
-A1: Handstand kick up x 5
-A2: Pike push up x 8
-
-Week: 2
-Session: Tuesday
-Block A: 5 rounds
-A1: Chest-to-wall handstand x 40 sec
-A2: Planche lean x 15 sec
-Session: Saturday
-Block A: 6 rounds
-A1: Handstand kick up x 6
-A2: Pike push up x 10
-`,
+    program: {
+      title: "Handstand foundations",
+      kind: "client" as const,
+      guidance: "Short, frequent sessions. Stop when the line breaks.",
+      weeks: [
+        {
+          sessions: [
+            {
+              name: "Tuesday",
+              day: 2,
+              warmup: {
+                text: "Wrists",
+                exercises: [prescription(["Wrist prep circuit", 90, "sec"], 1)],
+              },
+              blocks: [
+                block("A", 5, [
+                  all("A1", ["Chest-to-wall handstand", 30, "sec"]),
+                  all("A2", ["Hollow body hold", 30, "sec"]),
+                ]),
+              ],
+            },
+            {
+              name: "Saturday",
+              day: 6,
+              blocks: [
+                block("A", 6, [
+                  all("A1", ["Handstand kick up", 5]),
+                  all("A2", ["Pike push up", 8]),
+                ]),
+              ],
+            },
+          ],
+        },
+        twice(
+          {
+            name: "Tuesday",
+            day: 2,
+            rounds: 5,
+            a1: ["Chest-to-wall handstand", 40, "sec"],
+            a2: ["Planche lean", 15, "sec"],
+          },
+          {
+            name: "Saturday",
+            day: 6,
+            rounds: 6,
+            a1: ["Handstand kick up", 6],
+            a2: ["Pike push up", 10],
+          },
+        ),
+      ],
+    },
   },
   {
     key: "strength",
-    title: "First pull up",
-    text: `Title: First pull up
-Kind: client
-Guidance: Twice a week, at least two days apart.
-
-Week: 1
-Session: Monday
-Block A: 4 rounds
-A1: Ring row x 10
-A2: Chin up x 3
-Session: Thursday
-Block A: 4 rounds
-A1: Ring row x 10
-A2: Hollow body hold x 30 sec
-
-Week: 2
-Session: Monday
-Block A: 4 rounds
-A1: Chin up x 4
-A2: Arch hold x 30 sec
-Session: Thursday
-Block A: 4 rounds
-A1: Pull up x 2
-A2: Hollow body hold x 40 sec
-`,
+    program: {
+      title: "First pull up",
+      kind: "client" as const,
+      guidance: "Twice a week, at least two days apart.",
+      weeks: [
+        twice(
+          { name: "Monday", day: 1, rounds: 4, a1: ["Ring row", 10], a2: ["Chin up", 3] },
+          {
+            name: "Thursday",
+            day: 4,
+            rounds: 4,
+            a1: ["Ring row", 10],
+            a2: ["Hollow body hold", 30, "sec"],
+          },
+        ),
+        twice(
+          { name: "Monday", day: 1, rounds: 4, a1: ["Chin up", 4], a2: ["Arch hold", 30, "sec"] },
+          {
+            name: "Thursday",
+            day: 4,
+            rounds: 4,
+            a1: ["Pull up", 2],
+            a2: ["Hollow body hold", 40, "sec"],
+          },
+        ),
+      ],
+    },
   },
   {
     key: "mobility",
-    title: "Hips and spine",
-    text: `Title: Hips and spine
-Kind: client
-Guidance: Slow and controlled; breathe into each position.
-
-Week: 1
-Session: Wednesday
-Block A: 3 rounds
-A1: Cossack squat x 8
-A2: Pancake stretch x 60 sec
-Session: Sunday
-Block A: 3 rounds
-A1: Jefferson curl x 8
-A2: Bridge x 30 sec
-`,
+    program: {
+      title: "Hips and spine",
+      kind: "client" as const,
+      guidance: "Slow and controlled; breathe into each position.",
+      weeks: [
+        twice(
+          {
+            name: "Wednesday",
+            day: 3,
+            rounds: 3,
+            a1: ["Cossack squat", 8],
+            a2: ["Pancake stretch", 60, "sec"],
+          },
+          {
+            name: "Sunday",
+            day: 7,
+            rounds: 3,
+            a1: ["Jefferson curl", 8],
+            a2: ["Bridge", 30, "sec"],
+          },
+        ),
+      ],
+    },
   },
 ] as const;
 
@@ -492,26 +596,16 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
       { at: at(-70) },
     ),
   ];
-  // The class program and client programs, written in shorthand and published.
+  // The class program and client programs, saved as data and published.
   const programs = [
-    {
-      key: "class",
-      title: "Bodyweight Strength, this block",
-      text: CLASS_PROGRAM,
-      kind: "class" as const,
-    },
-    ...CLIENT_PROGRAMS.map((p) => ({
-      key: p.key,
-      title: p.title,
-      text: p.text,
-      kind: "client" as const,
-    })),
+    { key: "class", program: CLASS_PROGRAM },
+    ...CLIENT_PROGRAMS.map((p) => ({ key: p.key, program: p.program })),
   ];
   for (const p of programs) {
     steps.push({
       key: `program:${p.key}`,
-      op: "x.programs.importText",
-      input: { text: p.text, kind: p.kind, key: `demo-${p.key}` },
+      op: "x.programs.programSave",
+      input: { program: p.program, key: `demo-${p.key}` },
       at: at(-60),
       makes: { object: "programs.program", idField: "programId" },
     });

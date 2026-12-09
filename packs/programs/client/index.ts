@@ -26,7 +26,6 @@ import type {
   classToday,
   draft,
   history,
-  importText,
   logAdd,
   logRemove,
   logUpdate,
@@ -93,7 +92,6 @@ export type ProgramsOperations = {
   "x.programs.history": { kind: "query" } & Io<typeof history>;
   "x.programs.progress": { kind: "query" } & Io<typeof progress>;
   "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
-  "x.programs.importText": { kind: "mutation" } & Io<typeof importText>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -795,13 +793,21 @@ export const layoutEdits = {
       const s = sessionAt(l, at);
       s.blocks = move(s.blocks, from, to);
     }),
-  setBlock: (layout: Layout, at: At, values: { label?: string; rounds?: number | null }) =>
+  setBlock: (
+    layout: Layout,
+    at: At,
+    values: { label?: string; rounds?: number | null; roundsText?: string | null },
+  ) =>
     edit(layout, (l) => {
       const b = blockAt(l, at);
       if (values.label !== undefined) b.label = values.label;
       if (values.rounds !== undefined) {
         if (values.rounds === null) delete b.rounds;
         else b.rounds = values.rounds;
+      }
+      if (values.roundsText !== undefined) {
+        if (values.roundsText === null || values.roundsText === "") delete b.roundsText;
+        else b.roundsText = values.roundsText;
       }
     }),
   /** An item for everyone with one exercise, or with levels (level 1 of the exercise). */
@@ -1127,7 +1133,6 @@ export const PROGRAMS_HOOKS_CALL = {
   usePrograms: ["record.list"],
   useCreateProgram: ["record.create"],
   useDraft: ["x.programs.draft"],
-  useImportText: ["x.programs.importText"],
   useAssign: ["x.programs.assign"],
   useVersions: ["record.versions"],
   usePublishOffered: ["access.mine"],
@@ -1349,9 +1354,6 @@ function allProgramsHooks(
     useDraft() {
       return useMutation(api.mutation("x.programs.draft"));
     },
-    useImportText() {
-      return useMutation(api.mutation("x.programs.importText"));
-    },
     useAssign() {
       return useMutation(api.mutation("x.programs.assign"));
     },
@@ -1371,13 +1373,13 @@ function allProgramsHooks(
     },
     /**
      * What the person may do with programs (ADR 1001): start one, which of `ids` they may change,
-     * and whether they may draft one or import one. A coach starts client programs and changes
+     * and whether they may draft one. A coach starts client programs and changes
      * those they made or that a client they look after has; the host holds it on every write.
      */
     useProgramAccess(ids: readonly string[]) {
       const access = useQuery(
         api.query("access.mine", {
-          operations: ["x.programs.draft", "x.programs.importText"],
+          operations: ["x.programs.draft"],
           records: [{ object: PROGRAM, ids: [...ids] }],
         }),
       );
@@ -1387,7 +1389,6 @@ function allProgramsHooks(
         create: Boolean(record?.create),
         change: new Set(record?.change ?? []),
         draft: Boolean(access.data?.operations.includes("x.programs.draft")),
-        importText: Boolean(access.data?.operations.includes("x.programs.importText")),
       };
     },
     /** What the person may do with the bank (ADR 1001): add an exercise, and change which of `ids`. */

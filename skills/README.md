@@ -13,7 +13,7 @@ pointed here from `AGENTS.md`.
 | [`start-client-app`](start-client-app/SKILL.md) | A company's own product: a client repo from the template or an existing one, its packs, the first deploy |
 | [`import-content`](import-content/SKILL.md) | A company's existing posts and pictures loaded with `cos content import` |
 | [`import-courses`](import-courses/SKILL.md) | Courses, videos and students moved from a course platform with `cos courses import` |
-| [`import-programs`](import-programs/SKILL.md) | A gym's exercise bank, programs and past training moved with `cos programs import` |
+| [`import-programs`](import-programs/SKILL.md) | A gym's programs loaded from a coach's documents as data, over MCP (`x.programs.programSave`) |
 | [`product-gym`](product-gym/SKILL.md) | What the Gym product is: its packs, words, places, known gaps and files; read before work that touches it |
 | [`product-tradies`](product-tradies/SKILL.md) | What the Tradies product is: who it is for, where its plan stands, known gaps and where its files will live; read before work that touches it |
 

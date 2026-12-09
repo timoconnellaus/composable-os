@@ -1,70 +1,100 @@
 ---
 name: import-programs
-description: Move a gym's exercise bank, class types, programs and past training onto its Composable OS host with cos programs import - import the people first, convert the old documents and spreadsheets to the programs folder (exercises.csv with keys and easier and harder versions, classtypes.csv, one .txt per program in the Programs pack's shorthand, training.csv with one row per past set), dry run until it names no problem, import, re-run safely, then have a person publish and assign. Use when asked to move a gym's or coach's programming, workouts or training history onto the host.
+description: Load a gym's or coach's training programs onto its Composable OS host as data, through the host's operations over MCP - read the coach's documents, make sure the exercise bank and class types have what they name, save each program with x.programs.programSave under a key (a dry run first, then for real), read it back with x.programs.programGet and check it against the document, re-run safely, then have a person publish and assign. Use when asked to move a gym's programming, workouts or a coach's program documents onto the host.
 ---
 
-# Import programs
+# Load programs
 
 Describes extension contract version 1.
 
 ## When to use it
 
-A gym's programming lives somewhere else (documents, spreadsheets, another app's export) and
-should be on its host as Programs pack records: the exercise bank every program is built from, the
-class types, the programs themselves, and what people did before, set by set. The import runs as a
-staff member who signs in for the run, on the same door as the content and courses imports (ADR
-0470). Read the "Programs" section of `docs/importing.md` in full first: it defines the folder.
-This skill is the order to do it in.
+A gym's programming lives in documents (a coach's Word or Google documents, spreadsheets, PDFs,
+another app's export) and should be on its host as Programs pack records. Programs are data: the
+product has no text form of a program, and no import command. You, an agent outside the product,
+read the documents and save each program through the Programs pack's operations, connected to the
+host over MCP as the staff member who asked you (ADR 0448, amended 2026-12-09). Coaches then edit
+the programs in the builder.
+
+## What you call
+
+Connect to the host's MCP server (`docs/mcp.md`), signed in as yourself. Find each operation and
+its input schema with `describe_operations` and call it with `call_operation`:
+
+- `x.programs.programSave`: makes or changes a program from data (dry run, key, problems).
+- `x.programs.programGet`: reads a program back as the same data, with its exercises' names.
+- `record.list` and `record.create` on `programs.exercise` (the exercise bank) and
+  `bookings.classtype` (class types: Programs requires Bookings, ADR 0980).
+- `record.publish` and `x.programs.assign`, only as step 7 says.
 
 ## The steps
 
-1. **Check the host has what it needs:** the Programs pack in `product.ts`'s `packs` and
-   installed, with Bookings, which it requires (`cos deploy` installs it with Programs); you are
-   staff, signed in as yourself.
-2. **Import the people first** with the people CSV import (the People list's Import). The programs import
-   finds each training row's person by email and never creates one. A row whose address no person
-   has is listed with its line and left out.
-3. **Write the converter** from the old material to the folder:
-   - `exercises.csv`: one row per exercise of the bank, each with a `key` that stays the same
-     between runs, its `measure`, and `easier` and `harder` as other rows' keys. Use the pack's
-     options for `theme`, `equipment` and `body_areas`, or add the options on the host first.
-   - `classtypes.csv`: the kinds of class programs are assigned to. They are Bookings' class types
-     (`bookings.classtype`, ADR 0980), the same ones the timetable uses; the import writes their
-     name and order only, and their booking rules are set in Bookings afterwards.
-   - `programs/<key>.txt`: one program per file, in the pack's shorthand (`packs/programs/
-     authoring.ts` documents it, and `x.programs.importText` reads the same text). Say `Kind:`
-     for a client's or a course's program. An item that has both an exercise for everyone and
-     levels is the exercise on the item's line with level lines under it.
-   - `training.csv`: one row per set someone did, with its date, the session's name, the exercise
-     (a key of `exercises.csv`, or an exercise's exact name), and what was done.
+1. **Check the host** has the Programs pack (with Bookings, which it requires) and that you are
+   staff. `describe_operations` lists `x.programs.programSave` when it does.
+2. **Read every document in full** and list the programs in it. For each, note everything it says:
+   title; whether it is a class program (run in a class type's classes), a client's or a course's;
+   guidance for coaches; weeks; each session's name, its day of the week (Monday 1 to Sunday 7),
+   focus and warm-up (its words, and exercises with numbers); blocks (A, B, …) with their rounds,
+   as a number and as written ("Approx 4-7 rounds"); items with their labels exactly as written
+   (A1, B3, B4: numbers may skip); for each item the exercises for everyone, its levels (1 to 5,
+   which may skip), or both; for each exercise its sets (reps or a range, seconds, holds, load,
+   tempo such as `32X1`, rest) and the coach's words beside the numbers; and every note, with who
+   it is for.
+3. **The exercise bank.** List it (`record.list` on `programs.exercise`, every page). For each
+   exercise the documents name, find the bank's exercise. When the bank has none, add one
+   (`record.create` with its `name`, `measure`: `reps`, `weight_reps`, `time` or `hold`,
+   and what else the document says), unless it is a bank exercise under another name: then use the
+   bank's name, and ask the person when you are not sure. Never rename the bank's exercises to fit
+   a document.
+4. **Class types.** A class program runs in a class type's classes. List `bookings.classtype`;
+   when the class type the document is for is missing, add it by name (its booking rules are set in
+   Bookings by a person).
+5. **Save each program**, one per document section, with `x.programs.programSave`, giving its
+   `key` (the document's name, the same on every run) and `dryRun: true` first. Fix every problem
+   it names (each with its path: an exercise the bank does not have, an item with nothing in it,
+   two levels with one number) in the data or the bank, until there are none. Then save without
+   `dryRun`. It is a working copy: nothing is published.
+6. **Check each program** with `x.programs.programGet` against its document, session by session:
+   every block's rounds, every item's label, levels and mode, every exercise and its number of
+   sets, reps, seconds, load and tempo, and every note and who sees it. Tell the person what you
+   could not express and how you wrote it instead.
+7. **Publish and assign are a person's.** A person with the publish permission publishes each
+   program (your own publish request waits for a person, ADR 0480), and a published version is
+   assigned (`x.programs.assign`) to a person or a class type from a start date. Assign only when
+   the person asks you to, with the start date they give.
+8. **Re-run** after a document changes: saved again under its key, a program is `updated`, or
+   `unchanged` when nothing changed; a `conflict` means someone edited it since (in the builder):
+   it is left alone, and you tell the person rather than overwrite it.
 
-   List whatever does not convert (a superset written as prose, a test day, a body measurement) and
-   say so. Never drop anything silently.
-4. **Dry run:** `pnpm cos programs import <folder> --host <url> --dry-run` (add `--email <you>` for
-   a code by email). Fix every problem it names (file and line) in the converter, until there are
-   none. A shorthand line it cannot read is a problem: rewrite it, or make it a `*` note for
-   coaches, rather than lose it. Read the rows it says matched nobody: a missing person is fixed by
-   importing people.
-5. **Import:** the same without `--dry-run`. Look at a program in the builder, and at one person's
-   history.
-6. **Re-run** after fixing the converter: nothing is made twice; a record someone edited since is
-   reported as a conflict and left alone.
-7. **Publish and assign:** programs come in as working copies. A person with the publish permission
-   publishes them, and a coach assigns a published version to a person or a class type. Neither is
-   the import's, and never an AI's own decision.
+## Writing a program as data
+
+- **Sets:** one entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8
+  reps is four `{"kind": "reps", "reps": 8}`. A range is `reps` and `repsMax` (8-12). A timed
+  exercise is `time` with `seconds`; a static hold is `hold` (`holds` when a set is several).
+- **Rounds:** `rounds` is a number; when the document says more ("Approx 4-7 rounds", "EMOM 10
+  min"), give that as `roundsText` too, as written. Members see it.
+- **Levels:** a level is one exercise, or two or three `together` (all of them) or
+  `alternatives` (written "or" or "|": the member does one). An item with an exercise everyone
+  does after the level they took has both `exercises` and `levels`.
+- **Notes:** a note is for coaches only unless `members: true`; only words meant for members (on
+  the TV and in the app) are marked so. Guidance is for coaches. A coach's word beside an
+  exercise's numbers is that exercise's `note`.
+- **Nothing dropped:** what has no place (a test day, a superset written as prose, a body
+  measurement) goes in a note for coaches, or is listed to the person. Never left out silently.
 
 ## The rules
 
-- Past training is history: imported sessions are done, have no assignment, and are marked
-  `source: import`, as are their sets. Never make an assignment to carry old training.
-- What the import brings in starts no automation and sends no message. Never work around that by
-  writing the records with `record.create` or a tool instead of the command.
-- Never work around a refusal (an exercise not found, a line not read, an option the field does not
-  have) by changing the host or the pack. Fix the folder or the people import.
-- The import runs as a person. Do not look for a stored token, an API key or a staff client: there
-  is none, by design (ADR 0470).
+- Never guess an exercise: a name the bank does not have is a problem the save names, not a near
+  match. Fix it in the bank or the data.
+- Never work around a refusal (an exercise not found, a field the schema does not have, an option a
+  field does not offer) by changing the host or the pack. When the data cannot say what a coach
+  wrote, say so to the person: that is a change to the pack, made properly.
+- Past training (what members did before, set by set) has no import: say so if asked, and do not
+  write sessions or sets to stand in for it.
+- What you write is audited as you, and the approval policy applies to it: a change that waits
+  for a person is not done until it is approved.
 
 ## The check
 
-`pnpm cos programs import <folder> --host <url> --dry-run` names no problem, and a second run
-without `--dry-run` reports every record unchanged.
+Every program saved again under its key reports `unchanged`, and `x.programs.programGet` of each
+matches its document.

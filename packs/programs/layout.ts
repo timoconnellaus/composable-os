@@ -3,7 +3,7 @@
 // program with levels and a client program with typed sets: there is one layout.
 //
 //   program → weeks → sessions (a name, a focus, a day of its week, a warm-up)
-//           → blocks (a label, rounds, notes) → items (a label such as A1)
+//           → blocks (a label, rounds and the rounds as written, notes) → items (a label such as A1)
 //
 // An item is for everyone (`kind: "all"`: one or more bank exercises done together) or has
 // levels (`kind: "levels"`: up to five, possibly sparse, each one exercise, several done
@@ -209,6 +209,13 @@ const BLOCK: DocumentObjectNode = {
   fields: {
     label: { type: "text", min: 1, max: 4, description: "A, B, …" },
     rounds: { type: "number", min: 1, max: 50, integer: true, optional: true },
+    roundsText: {
+      type: "text",
+      min: 1,
+      max: 80,
+      optional: true,
+      description: "The rounds as the coach wrote them, shown to members: Approx 4-7 rounds",
+    },
     items: { type: "array", min: 1, max: 12, unique: "label", of: { type: "use", def: "item" } },
     notes: NOTES,
   },
@@ -326,6 +333,8 @@ export type Item =
 export interface Block {
   label: string;
   rounds?: number;
+  /** The rounds as written ("Approx 4-7 rounds"), shown instead of the number when there is one. */
+  roundsText?: string;
   items: Item[];
   notes?: Note[];
 }

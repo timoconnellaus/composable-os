@@ -207,8 +207,9 @@ which.
     refuses `selfSelect` on a view whose arguments or read reach one person; whichever way a view
     was chosen, the screen's read tool is called only with the arguments of what it is showing.
 16. **Programs are imported first.** The first gym's programs are loaded into the Programs pack
-    with `cos programs import` (stage 41) before the move; from moving day coaches write programs
-    on the platform. A prerequisite of step 14, not a build step.
+    as data over MCP (stage 41's `x.programs.programSave`, `skills/import-programs`; amended
+    2026-12-09: `cos programs import` was removed, ADR 0448) before the move; from moving day
+    coaches write programs on the platform. A prerequisite of step 14, not a build step.
 17. **Classes come from the old booking system as a timetable file,** never a live connection
     (the owner, 2026-12-09: there will be no live connection to that system). Staff export the
     timetable from it and load it through the booking-system connection's file source (stage 65,

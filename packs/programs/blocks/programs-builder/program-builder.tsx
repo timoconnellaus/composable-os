@@ -62,7 +62,6 @@ type BuilderHooks = Pick<
   | "useCreateProgram"
   | "useDraft"
   | "useExercises"
-  | "useImportText"
   | "usePeople"
   | "useProgramAccess"
   | "usePrograms"
@@ -532,6 +531,22 @@ function SessionCard({
                       change(
                         layoutEdits.setBlock(layout, blockAt, {
                           rounds: numberFrom(e.target.value) ?? null,
+                        }),
+                      )
+                    }
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <FieldLabel>Rounds as written</FieldLabel>
+                  <Input
+                    aria-label="Rounds as written"
+                    className="w-56"
+                    placeholder="Approx 4-7 rounds"
+                    value={block.roundsText ?? ""}
+                    onChange={(e) =>
+                      change(
+                        layoutEdits.setBlock(layout, blockAt, {
+                          roundsText: e.target.value || null,
                         }),
                       )
                     }
@@ -1475,7 +1490,7 @@ function Assign({
   );
 }
 
-/** A list of programs with a button to open one, and to start one blank, drafted or imported. */
+/** A list of programs with a button to open one, and to start one blank or drafted. */
 export function ProgramList({
   programs,
   onOpen,
@@ -1486,14 +1501,11 @@ export function ProgramList({
   const list = programs.usePrograms();
   const create = programs.useCreateProgram();
   const draft = programs.useDraft();
-  const importText = programs.useImportText();
-  // What the host lets this person do (ADR 1001): a coach starts client programs, and neither
-  // drafts nor imports; staff do all three.
+  // What the host lets this person do (ADR 1001): a coach starts client programs and does not
+  // draft; staff do both.
   const may = programs.useProgramAccess([]);
   const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
-  const [text, setText] = useState("");
-  const [unread, setUnread] = useState<{ line: number; text: string; reason: string }[]>([]);
   return (
     <div className="grid gap-4">
       <ul className="grid gap-2" aria-label="Programs">
@@ -1554,42 +1566,6 @@ export function ProgramList({
           >
             Draft from the bank
           </Button>
-        </div>
-      ) : null}
-      {may.importText ? (
-        <div className="grid gap-2">
-          <Field className="gap-2">
-            <FieldLabel htmlFor="import-text">Paste a program</FieldLabel>
-            <Textarea
-              id="import-text"
-              className="min-h-32 font-mono text-xs"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
-          <div>
-            <Button
-              variant="outline"
-              disabled={!text.trim() || importText.isPending}
-              onClick={async () => {
-                const out = await importText.mutateAsync({ text });
-                setUnread(out.unread);
-                if (out.programId) onOpen(out.programId);
-              }}
-            >
-              Import
-            </Button>
-          </div>
-          {unread.length ? (
-            <ul className="grid gap-1 text-sm" aria-label="Lines not read">
-              {unread.map((u) => (
-                <li key={`${u.line}-${u.text}`}>
-                  {u.line ? `Line ${u.line}: ` : ""}
-                  <code>{u.text}</code> ({u.reason})
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       ) : null}
     </div>

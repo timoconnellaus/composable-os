@@ -35,7 +35,6 @@
     "@composable-os/demo-data": "workspace:*",
     "@composable-os/extension-check": "workspace:*",
     "@composable-os/hosts": "workspace:*",
-    "@composable-os/pack-programs": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/products": "workspace:*",
     "@composable-os/release": "workspace:*",

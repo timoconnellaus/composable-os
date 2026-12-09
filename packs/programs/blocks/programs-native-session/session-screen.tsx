@@ -207,7 +207,11 @@ export function SessionScreen({
         <View key={block.label} style={styles.block}>
           <Text style={styles.heading}>
             Block {block.label}
-            {block.rounds ? ` · ${block.rounds} rounds` : ""}
+            {block.roundsText
+              ? ` · ${block.roundsText}`
+              : block.rounds
+                ? ` · ${block.rounds} rounds`
+                : ""}
           </Text>
           {(block.notes ?? []).map((n) => (
             <Text key={n.text} style={styles.muted}>

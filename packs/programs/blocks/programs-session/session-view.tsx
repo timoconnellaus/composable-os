@@ -238,7 +238,11 @@ export function SessionView({
           <section key={block.label} aria-label={`Block ${block.label}`} className="grid gap-3">
             <h3 className="font-semibold">
               Block {block.label}
-              {block.rounds ? ` · ${block.rounds} rounds` : ""}
+              {block.roundsText
+                ? ` · ${block.roundsText}`
+                : block.rounds
+                  ? ` · ${block.rounds} rounds`
+                  : ""}
             </h3>
             {(block.notes ?? []).map((n) => (
               <p key={n.text} className="text-sm italic">

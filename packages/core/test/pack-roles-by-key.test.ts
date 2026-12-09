@@ -182,7 +182,7 @@ describe("one role per key", () => {
         expect(packRoleReaches(packRole, tool(op)), op).toBe(true);
       }
       // Not the desk's cancelling or moving, not a builder's.
-      for (const op of ["x.bookings.cancelFor", "x.bookings.move", "x.programs.importText"]) {
+      for (const op of ["x.bookings.cancelFor", "x.bookings.move", "x.programs.programSave"]) {
         expect(packRoleReaches(packRole, tool(op)), op).toBe(false);
       }
     }
