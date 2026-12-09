@@ -151,6 +151,11 @@
       "view": "apps/screens/waiting/bookings/check-in-open.tsx#CheckInOpenView",
       "fixture": "apps/screens/waiting/bookings/check-in-open.fixture.ts"
     },
+    "waiting-bookings-door": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/door.tsx#DoorView",
+      "fixture": "apps/screens/waiting/bookings/door.fixture.ts"
+    },
     "waiting-bookings-scan": {
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/bookings/scan.tsx#ScanCodeView",
@@ -1053,6 +1058,43 @@
       "id": "82872",
       "screen": "waiting-bookings-check-in-open",
       "state": "checkedIn"
+    },
+    {
+      "id": "83673",
+      "screen": "waiting-bookings-door",
+      "state": "main"
+    },
+    {
+      "id": "84127",
+      "screen": "waiting-bookings-door",
+      "state": "someone"
+    },
+    {
+      "id": "84581",
+      "screen": "waiting-bookings-door",
+      "state": "nobody"
+    },
+    {
+      "id": "85035",
+      "screen": "waiting-bookings-door",
+      "state": "mainPhone"
+    },
+    {
+      "id": "86270",
+      "screen": "waiting-bookings-door",
+      "state": "checkIn"
+    },
+    {
+      "id": "90266",
+      "screen": "waiting-bookings-door",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "90694",
+      "screen": "waiting-bookings-door",
+      "state": "mainPhone",
+      "theme": "dark"
     },
     {
       "id": "86724",
