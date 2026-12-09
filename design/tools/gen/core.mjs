@@ -1632,6 +1632,12 @@ function buildPart(ctx, n, el, parentLayout) {
   // So does a variant property (tone=…). Inside a quoted piece ({hasCaption ? " caption=…" : ""})
   // the hole stays, and becomes a prop of the part being written.
   for (const prop of [...Object.keys(defs), ...Object.keys(info.variant)]) {
+    // On a screen, a variant that picks one of the part's entries by its place (Segments'
+    // current=…, drawn 1, 2 or 3) is the screen's data, not the design's place number: the hole
+    // stays, a prop of the screen.
+    const places = Object.keys(link.values?.[prop] ?? {});
+    if (ctx.mode === "screen" && places.length && places.every((k) => /^\d+$/.test(k)) && !(prop in defs))
+      continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')
@@ -1751,7 +1757,10 @@ function buildPart(ctx, n, el, parentLayout) {
       );
       values[prop] = w.todo
         ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
-        : w;
+        : // A part's text property takes words: a number drawn as the design's sample is its words.
+          /^-?\d+(\.\d+)?$/.test(w.expr ?? "")
+          ? { literal: w.expr }
+          : w;
     } else if (def.type === "slot") {
       // A slot the part's own link leaves to the caller is passed on, not filled with the sample.
       if (ctx.mode === "component" && ctx.given.has(camel(prop))) {

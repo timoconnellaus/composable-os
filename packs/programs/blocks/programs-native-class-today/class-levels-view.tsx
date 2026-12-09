@@ -41,6 +41,7 @@ export interface ClassLevelsViewProps {
   nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
   nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
   nativeSegmentsOnChange?: ComponentProps<typeof Segments>["onChange"];
+  nativeSegmentsCurrent?: ComponentProps<typeof Segments>["current"];
   nativeSegmentsSegments?: ComponentProps<typeof Segments>["segments"];
   nativeRowDetail?: ComponentProps<typeof Row>["detail"];
   nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
@@ -56,6 +57,7 @@ export function ClassLevelsView({
   nativeBackHeaderLine,
   nativeBackHeaderOnBack,
   nativeSegmentsOnChange,
+  nativeSegmentsCurrent,
   nativeSegmentsSegments,
   nativeRowDetail,
   nativeButtonOnPress,
@@ -77,7 +79,7 @@ export function ClassLevelsView({
               <View style={{ alignSelf: "stretch" }}>
                 <Segments
                   segments={nativeSegmentsSegments}
-                  current={2}
+                  current={nativeSegmentsCurrent}
                   onChange={nativeSegmentsOnChange}
                 />
               </View>

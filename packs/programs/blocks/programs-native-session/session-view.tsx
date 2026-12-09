@@ -15,6 +15,14 @@ export interface SessionViewItemRow {
   detail: string;
   status: string;
   exerciseName: string;
+  onPress?: ComponentProps<typeof ItemRow>["onPress"];
+}
+
+export interface SessionViewItemRow2 {
+  id: string;
+  detail: string;
+  status: string;
+  exerciseName: string;
   divider: boolean;
   onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
@@ -22,13 +30,11 @@ export interface SessionViewItemRow {
 export interface SessionViewProps {
   sessionName: string;
   label: string;
-  detail: string;
-  status: string;
-  exerciseName: string;
-  label2: string;
   itemRows: SessionViewItemRow[];
+  label2: string;
+  itemRows2: SessionViewItemRow2[];
   label3: string;
-  itemRows2: SessionViewItemRow[];
+  itemRows3: SessionViewItemRow2[];
   label4: string;
   detail6: string;
   status6: string;
@@ -40,20 +46,17 @@ export interface SessionViewProps {
   nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
   nativeItemRowOnPress?: ComponentProps<typeof ItemRow>["onPress"];
   nativeItemRowOnPress2?: ComponentProps<typeof ItemRow>["onPress"];
-  nativeItemRowOnPress3?: ComponentProps<typeof ItemRow>["onPress"];
   nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
 }
 
 export function SessionView({
   sessionName,
   label,
-  detail,
-  status,
-  exerciseName,
-  label2,
   itemRows,
-  label3,
+  label2,
   itemRows2,
+  label3,
+  itemRows3,
   label4,
   detail6,
   status6,
@@ -65,7 +68,6 @@ export function SessionView({
   nativeBackHeaderOnBack,
   nativeItemRowOnPress,
   nativeItemRowOnPress2,
-  nativeItemRowOnPress3,
   nativeButtonOnPress,
 }: SessionViewProps) {
   return (
@@ -93,21 +95,21 @@ export function SessionView({
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <List>
-                  {
-                    <View style={{ alignSelf: "stretch" }}>
+                  {itemRows.map((itemRow) => (
+                    <View key={itemRow.id} style={{ alignSelf: "stretch" }}>
                       <ItemRow
-                        title={exerciseName}
+                        title={itemRow.exerciseName}
                         hasAttention={false}
                         hasDetail
-                        detail={detail}
+                        detail={itemRow.detail}
                         hasStatus
                         strongStatus={false}
-                        status={status}
+                        status={itemRow.status}
                         divider={false}
-                        onPress={nativeItemRowOnPress}
+                        onPress={itemRow.onPress}
                       />
                     </View>
-                  }
+                  ))}
                 </List>
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -115,7 +117,7 @@ export function SessionView({
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <List>
-                  {itemRows.map((itemRow) => (
+                  {itemRows2.map((itemRow) => (
                     <View key={itemRow.id} style={{ alignSelf: "stretch" }}>
                       <ItemRow
                         title={itemRow.exerciseName}
@@ -137,7 +139,7 @@ export function SessionView({
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <List>
-                  {itemRows2.map((itemRow) => (
+                  {itemRows3.map((itemRow) => (
                     <View key={itemRow.id} style={{ alignSelf: "stretch" }}>
                       <ItemRow
                         title={itemRow.exerciseName}
@@ -171,7 +173,7 @@ export function SessionView({
                           strongStatus={false}
                           status={status6}
                           divider={false}
-                          onPress={nativeItemRowOnPress2}
+                          onPress={nativeItemRowOnPress}
                         />
                       </View>
                       <View style={{ alignSelf: "stretch" }}>
@@ -184,7 +186,7 @@ export function SessionView({
                           strongStatus={false}
                           status={status7}
                           divider
-                          onPress={nativeItemRowOnPress3}
+                          onPress={nativeItemRowOnPress2}
                         />
                       </View>
                     </>

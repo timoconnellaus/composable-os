@@ -8,11 +8,16 @@ export const fixture = {
   main: {
     sessionName: "Lower strength and handstand line",
     label: "A",
-    detail: "4 × 5 @ 67.5 kg · rest 2:30",
-    status: "Last time 4 × 5 @ 65 kg",
-    exerciseName: "Back squat",
-    label2: "B",
     itemRows: [
+      {
+        id: "1",
+        detail: "4 × 5 @ 67.5 kg · rest 2:30",
+        status: "Last time 4 × 5 @ 65 kg",
+        exerciseName: "Back squat",
+      },
+    ],
+    label2: "B",
+    itemRows2: [
       {
         id: "1",
         detail: "3 × 8 @ 60 kg",
@@ -29,7 +34,7 @@ export const fixture = {
       },
     ],
     label3: "C",
-    itemRows2: [
+    itemRows3: [
       {
         id: "1",
         detail: "3 × 8 @ 12.5 kg",

@@ -6,10 +6,15 @@ import type { TrainingViewProps } from "../../../../packs/programs/blocks/progra
 export const fixture = {
   /** Frame 105365. */
   main: {
-    detail: "Class · Kai Mercer",
-    status: "Booked",
-    title: "5:30 pm · Handstands",
     itemRows: [
+      {
+        id: "1",
+        detail: "Class · Kai Mercer",
+        status: "Booked",
+        title: "5:30 pm · Handstands",
+      },
+    ],
+    itemRows2: [
       {
         id: "1",
         detail: "7 exercises",
@@ -27,10 +32,15 @@ export const fixture = {
   },
   /** Frame 106467. */
   empty: {
-    detail: "Class · Kai Mercer",
-    status: "Booked",
-    title: "5:30 pm · Handstands",
     itemRows: [
+      {
+        id: "1",
+        detail: "Class · Kai Mercer",
+        status: "Booked",
+        title: "5:30 pm · Handstands",
+      },
+    ],
+    itemRows2: [
       {
         id: "1",
         detail: "7 exercises",

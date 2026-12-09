@@ -11,6 +11,14 @@ import { Screen } from "../native-base/screen.tsx";
 export interface TrainingViewItemRow {
   id: string;
   detail: string;
+  status: string;
+  title: string;
+  onPress?: ComponentProps<typeof ItemRow>["onPress"];
+}
+
+export interface TrainingViewItemRow2 {
+  id: string;
+  detail: string;
   title: string;
   divider: boolean;
   onPress?: ComponentProps<typeof ItemRow>["onPress"];
@@ -18,27 +26,21 @@ export interface TrainingViewItemRow {
 
 export interface TrainingViewProps {
   empty?: boolean;
-  detail: string;
-  status: string;
-  title: string;
   itemRows: TrainingViewItemRow[];
+  itemRows2: TrainingViewItemRow2[];
   detail4: string;
   nativeItemRowOnPress?: ComponentProps<typeof ItemRow>["onPress"];
   nativeItemRowOnPress2?: ComponentProps<typeof ItemRow>["onPress"];
-  nativeItemRowOnPress3?: ComponentProps<typeof ItemRow>["onPress"];
   nativeEmptyStateLine?: ComponentProps<typeof EmptyState>["line"];
 }
 
 export function TrainingView({
   empty = false,
-  detail,
-  status,
-  title,
   itemRows,
+  itemRows2,
   detail4,
   nativeItemRowOnPress,
   nativeItemRowOnPress2,
-  nativeItemRowOnPress3,
   nativeEmptyStateLine,
 }: TrainingViewProps) {
   return (
@@ -65,21 +67,21 @@ export function TrainingView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
-                    {
-                      <View style={{ alignSelf: "stretch" }}>
+                    {itemRows.map((itemRow) => (
+                      <View key={itemRow.id} style={{ alignSelf: "stretch" }}>
                         <ItemRow
-                          title={title}
+                          title={itemRow.title}
                           hasAttention={false}
                           hasDetail
-                          detail={detail}
+                          detail={itemRow.detail}
                           hasStatus={false}
                           strongStatus
-                          status={status}
+                          status={itemRow.status}
                           divider={false}
-                          onPress={nativeItemRowOnPress}
+                          onPress={itemRow.onPress}
                         />
                       </View>
-                    }
+                    ))}
                   </List>
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -91,7 +93,7 @@ export function TrainingView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
-                    {itemRows.map((itemRow) => (
+                    {itemRows2.map((itemRow) => (
                       <View key={itemRow.id} style={{ alignSelf: "stretch" }}>
                         <ItemRow
                           title={itemRow.title}
@@ -123,7 +125,7 @@ export function TrainingView({
                             hasStatus={false}
                             strongStatus={false}
                             divider={false}
-                            onPress={nativeItemRowOnPress2}
+                            onPress={nativeItemRowOnPress}
                           />
                         </View>
                         <View style={{ alignSelf: "stretch" }}>
@@ -134,7 +136,7 @@ export function TrainingView({
                             hasStatus={false}
                             strongStatus={false}
                             divider
-                            onPress={nativeItemRowOnPress3}
+                            onPress={nativeItemRowOnPress2}
                           />
                         </View>
                       </>

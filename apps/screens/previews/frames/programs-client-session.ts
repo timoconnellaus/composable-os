@@ -99,6 +99,12 @@ export const fixture = {
       },
     ],
     count3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
+    unit: "kg",
+    value: "67.5",
+    value2: "5 reps @ 67.5 kg",
+    value3: "5 @ 65 kg, Mon 30 Nov",
+    value4: "Logged by Tess Walker",
+    setTitle: "Back squat, set 4",
   },
   /** Frame 111078. */
   mainPhone: {
@@ -195,6 +201,12 @@ export const fixture = {
       },
     ],
     count3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
+    unit: "kg",
+    value: "67.5",
+    value2: "5 reps @ 67.5 kg",
+    value3: "5 @ 65 kg, Mon 30 Nov",
+    value4: "Logged by Tess Walker",
+    setTitle: "Back squat, set 4",
   },
   /** Frame 108664. */
   log: {
@@ -291,6 +303,12 @@ export const fixture = {
       },
     ],
     count3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
+    unit: "kg",
+    value: "67.5",
+    value2: "5 reps @ 67.5 kg",
+    value3: "5 @ 65 kg, Mon 30 Nov",
+    value4: "Logged by Tess Walker",
+    setTitle: "Back squat, set 4",
     log: true,
   },
 } satisfies Record<string, Partial<ClientSessionViewProps>>;
