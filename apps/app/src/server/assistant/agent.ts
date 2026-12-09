@@ -10,12 +10,12 @@
 // `assistant` for the owner (ADR 0200), with the thread id as its MCP session. Reasoning is kept
 // and replayed (ADR 0201).
 //
-// Writes to D1 go only through operations: the turn's tool calls, `thread.open` once, and one
+// Writes to the database go only through operations: the turn's tool calls, `thread.open` once, and one
 // `thread.finishTurn` per turn (unread count, preview, the records it referenced, for erase, and
 // the compaction review data). Compaction (ADR 0341) lives in ./compaction.ts, behind a few hook
 // points here; it holds the object's one idle alarm.
 //
-// Memory (ADR 0342) lives in D1 and is read live each turn (core's `memoryForTurn`); the object
+// Memory (ADR 0342) lives in the database and is read live each turn (core's `memoryForTurn`); the object
 // keeps only when the memory block was last folded, which compaction moves on.
 import { type A2uiPart, prepareCard } from "@composable-os/agent-a2ui";
 import {
@@ -99,7 +99,7 @@ import {
   withCardText,
   withSavedLines,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -273,7 +273,7 @@ export class AssistantAgent
       cancelAlarm: async (id) => {
         await this.cancelSchedule(id);
       },
-      rails: () => loadCacheRails(createCrmDb(this.#env.DB).query),
+      rails: () => loadCacheRails(this.#env.DB.query),
       openSummary: () => this.#openSummary(),
       record: (review) => this.#recordCacheReview(review),
       foldPendingLines: () => this.foldPendingLines(),
@@ -289,7 +289,7 @@ export class AssistantAgent
   protected async foldPendingLines(): Promise<void> {
     const owner = this.#meta("owner");
     if (!owner) return;
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     const { state } = await foldPendingLines(db.query, owner, this.#memoryState());
     this.#setMeta("memory", JSON.stringify(state));
   }
@@ -822,7 +822,7 @@ export class AssistantAgent
     text: string,
   ): Promise<{ text: string; cards: A2uiPart[] }> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const ai = aiContextFor(env, db);
     const models = ai.models?.chatModels ? await ai.models.chatModels("assistant.core") : [];
     if (!models.length) throw new ThreadError(503, "AI is not configured for this deployment");
@@ -887,7 +887,7 @@ export class AssistantAgent
     if (this.#anyoneWatching()) this.#setMeta("last_seen_seq", String(store.lastSeq()));
     const unread = this.#unread();
     const user = await this.#actingUser(userId);
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     await invokeByName(
       "thread.finishTurn",
       {
@@ -1004,16 +1004,16 @@ export class AssistantAgent
   }
 
   async #actingUser(userId: string): Promise<ActingUser> {
-    const user = await activeUser(createCrmDb(this.#env.DB), userId);
+    const user = await activeUser(this.#env.DB, userId);
     if (!user) throw new ThreadError(403, "This account cannot sign in");
     return user;
   }
 
-  /** The thread's id (ath_…), its D1 row created the first time through `thread.open`. */
+  /** The thread's id (ath_…), its database row created the first time through `thread.open`. */
   async #threadId(user: ActingUser): Promise<string> {
     const known = this.#meta("thread_id");
     if (known) return known;
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     const opened = (await invokeByName(
       "thread.open",
       {},
@@ -1057,7 +1057,7 @@ export class AssistantAgent
     const extensionHost = extensionHostFor(env);
     const integrations = integrationRuntimeFor(env);
     const blobs = blobStoreFor(env);
-    const db = turn?.db ?? createCrmDb(env.DB);
+    const db = turn?.db ?? env.DB;
     const agentJobs = agentJobsFor(env);
     const context: InvocationContext = {
       ...(integrations ? { integrations } : {}),
@@ -1127,7 +1127,7 @@ export class AssistantAgent
   /** The last turn's prefix rebuilt for a summary call, so it reads the same cache. */
   async #openSummary(): Promise<SummaryRequest> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const user = await this.#owner();
     const threadId = await this.#threadId(user);
     const ai = aiContextFor(env, db);
@@ -1161,7 +1161,7 @@ export class AssistantAgent
 
   /** Review data with no turn to ride on, as the owner. */
   async #recordCacheReview(review: CacheReview): Promise<CacheEstimate | null> {
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     const user = await this.#owner();
     const out = (await invokeByName("ai.recordCacheReview", review, {
       actor: "human",
@@ -1179,7 +1179,7 @@ export class AssistantAgent
 
   async #turn(request: TurnRequest, running: RunningTurn): Promise<void> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const store = this.#messages;
     let status: "done" | "error" | "stopped" = "error";
     let error: string | null = null;
@@ -1368,7 +1368,7 @@ export class AssistantAgent
         console.warn("assistant: could not plan compaction", caught);
       }
     }
-    // The bookkeeping row (D1): once per turn, through an operation, as the owner. It also indexes
+    // The bookkeeping row (the database): once per turn, through an operation, as the owner. It also indexes
     // the records and emails the turn referenced, so an erase can find this thread, and carries
     // the turn's compaction review data.
     if (threadId && turnUser) {

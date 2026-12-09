@@ -21,7 +21,7 @@ export const PUBLIC_EMAIL_DOMAINS = new Set([
   "hey.com",
 ]);
 
-/** Snippets stored in D1 and the search index are at most this long (cost audit U1). */
+/** Snippets stored in the database and the search index are at most this long (cost audit U1). */
 export const SNIPPET_MAX = 2000;
 
 export function normaliseEmail(value: string | null | undefined): string | null {

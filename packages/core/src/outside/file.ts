@@ -16,7 +16,7 @@
 //
 // Where the file lives: nowhere but the request. The bytes arrive in the call's input, are held in
 // the Worker's memory while the call runs, and are dropped when it returns; nothing of the file is
-// written to D1, R2, KV, a log or the audit (the input's `file` is redacted). Between the dry run
+// written to the database, R2, KV, a log or the audit (the input's `file` is redacted). Between the dry run
 // and the load the server holds nothing: the person's browser keeps the file and sends it again
 // with the load (ADR 0020's stateless rule), and the load plans again and refuses unless its plan
 // is the one the dry run showed (the fingerprint). So an erase between the two cannot be defeated
@@ -24,7 +24,7 @@
 // Nor is the file kept by an approval: both operations are `neverQueued`, refused where a preset
 // or the deploy floor would make them wait (a pending action would keep the input whole). And an
 // erase landing between a load's plan and its write fails the write (`guardStatement`).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type BookingSystemBookingState,
   type BookingSystemMemberStatus,
@@ -43,7 +43,7 @@ import {
   refusalCode,
   type TimetableFileMapping,
 } from "@composable-os/gatekeeper-booking-system";
-import { CompiledQuery, type Kysely } from "kysely";
+import { CompiledQuery, type Kysely, sql } from "kysely";
 import { saltedHash } from "../contact/suppression.ts";
 import { normaliseCustomerEmail } from "../customers/accounts.ts";
 import { sha256Hex } from "../digest.ts";
@@ -630,7 +630,7 @@ export async function savedMappings(db: Db): Promise<Partial<Record<ListKind, Sa
     .where("id", "=", 1)
     .executeTakeFirst();
   try {
-    const parsed = JSON.parse(row?.mappings ?? "{}") as unknown;
+    const parsed = jsonColumn(row?.mappings ?? "{}") as unknown;
     return parsed && typeof parsed === "object"
       ? (parsed as Partial<Record<ListKind, SavedMapping>>)
       : {};
@@ -760,8 +760,10 @@ function leftOut(issues: readonly FileIssue[]): number {
   ).size;
 }
 
+/** A flag as one form whichever database read it (SQLite's 1, Postgres's true) or a plan holds. */
+const sigValue = (value: unknown) => (typeof value === "boolean" ? Number(value) : (value ?? null));
 const sig = (row: Record<string, unknown>, keys: readonly string[]) =>
-  JSON.stringify(keys.map((k) => row[k] ?? null));
+  JSON.stringify(keys.map((k) => sigValue(row[k])));
 
 function compare(
   current: ReadonlyMap<string, string>,
@@ -1180,17 +1182,15 @@ export async function saveMappingStatement(
     ...(mapping.dateFormat ? { dateFormat: mapping.dateFormat } : {}),
     shape: await shapeOf(db, headers),
   };
-  return CompiledQuery.raw(
-    "UPDATE core_outside_settings SET mappings = json_set(CASE WHEN json_valid(mappings) THEN mappings ELSE '{}' END, ?, json(?)) WHERE id = 1",
-    [`$.${kind}`, JSON.stringify(saved)],
+  return sql`UPDATE core_outside_settings SET mappings = (CASE WHEN jsonb_typeof(mappings) = 'object' THEN mappings ELSE CAST('{}' AS jsonb) END) || jsonb_build_object(CAST(${kind} AS text), CAST(${JSON.stringify(saved)} AS jsonb)) WHERE id = 1`.compile(
+    db,
   );
 }
 
 /** The statement that forgets a kind's saved mapping (`outside.settings.update`, a human admin). */
-export function clearMappingStatement(kind: ListKind): CompiledQuery {
-  return CompiledQuery.raw(
-    "UPDATE core_outside_settings SET mappings = json_remove(CASE WHEN json_valid(mappings) THEN mappings ELSE '{}' END, ?) WHERE id = 1",
-    [`$.${kind}`],
+export function clearMappingStatement(db: Db, kind: ListKind): CompiledQuery {
+  return sql`UPDATE core_outside_settings SET mappings = (CASE WHEN jsonb_typeof(mappings) = 'object' THEN mappings ELSE CAST('{}' AS jsonb) END) - CAST(${kind} AS text) WHERE id = 1`.compile(
+    db,
   );
 }
 

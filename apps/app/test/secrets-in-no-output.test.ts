@@ -7,10 +7,11 @@ import { env } from "cloudflare:workers";
 import { runTurn } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { coreRegistry } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { catalogue } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { db, rawSql } from "./database.ts";
 import { ensureAdmin } from "./helpers.ts";
 
 const admin: Principal = {
@@ -88,7 +89,7 @@ describe("a client's secrets in no operation's output", () => {
     expect(ran).toEqual(
       expect.arrayContaining(["ai.settings", "judge.get", "desk.status", "device.list"]),
     );
-    const database = await dumpDatabase(env.DB);
+    const database = await dumpDatabase();
     for (const needle of needles) {
       for (const output of outputs)
         expect(output.includes(needle), output.slice(0, 200)).toBe(false);
@@ -179,7 +180,7 @@ describe("a client's secrets in no operation's output", () => {
           embed: { provider: "openai", model: "text-embedding-3-small" },
         }),
       } as typeof env;
-      const models = aiContextFor(withSecrets, createCrmDb(env.DB)).models;
+      const models = aiContextFor(withSecrets, env.DB).models;
       if (!models?.chatModels || !models.embed) throw new Error("no model runner");
       const outputs: string[] = [];
       const caught = async (label: string, work: Promise<unknown>) => {
@@ -227,14 +228,11 @@ describe("a client's secrets in no operation's output", () => {
 });
 
 /** Every row of every table, as text. */
-async function dumpDatabase(db: D1Database): Promise<string> {
-  const { results: tables } = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '_cf_%'")
-    .all<{ name: string }>();
+async function dumpDatabase(): Promise<string> {
+  const tables = await catalogue(db, ["table"]);
   const parts: string[] = [];
   for (const { name } of tables) {
-    const { results } = await db.prepare(`SELECT * FROM "${name}"`).all();
-    parts.push(safeText(results));
+    parts.push(safeText(await rawSql.all(`SELECT * FROM "${name}"`)));
   }
   return parts.join("\n");
 }

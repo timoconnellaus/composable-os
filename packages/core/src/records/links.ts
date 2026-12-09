@@ -224,7 +224,7 @@ export function queueMoveLinks(
   ctx.write(
     ctx.db
       .insertInto("core_activity_links")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(["activity_id", "object_type", "record_id"])
       .expression(
         ctx.db
@@ -239,7 +239,7 @@ export function queueMoveLinks(
       .where("record_id", "=", fromId),
     ctx.db
       .insertInto("core_task_links")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(["task_id", "object_type", "record_id"])
       .expression(
         ctx.db

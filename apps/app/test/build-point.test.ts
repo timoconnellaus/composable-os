@@ -6,7 +6,6 @@
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import { type AssistantEvent, invoke, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fromFrame, PREVIEW_MESSAGE } from "../src/components/build/build-preview.tsx";
 import {
@@ -18,6 +17,7 @@ import {
 } from "../src/lib/point.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
+import { rawSql } from "./database.ts";
 
 /** Just enough of an element for `pointedAt`: an attribute, its parent, its text, `closest`. */
 class FakeElement {
@@ -162,7 +162,7 @@ describe("what Build takes from the frame (criterion 2)", () => {
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as BuilderHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function admin() {
@@ -174,7 +174,7 @@ async function admin() {
     roles: [],
   };
   const user = await resolveActingUser(db, principal);
-  await env.DB.prepare("UPDATE core_user SET role = 'admin' WHERE id = ?").bind(user.id).run();
+  await rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", user.id);
   return { principal, user: { ...user, role: "admin" as const } };
 }
 

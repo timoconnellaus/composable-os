@@ -4,6 +4,8 @@
 // breaks, in this order; Today's "Changes waiting for you" (stage 60, ADR 0874) counts the
 // actions no rule refuses. The roster rule (`assertRosterApprover`, ADRs 0625 and 0626) reads the
 // shift and the approver's grants, so it is kept apart and run between the two halves, as before.
+
+import { jsonColumn } from "@composable-os/db";
 import { ForbiddenError } from "../errors.ts";
 import { ACCOUNTING_VOID_KINDS, READER_KINDS, REFUND_KINDS } from "../integrations/outbound.ts";
 import { type Actor, holdsPermission, type Role, roleHasPermission } from "../principals.ts";
@@ -31,7 +33,7 @@ export interface Approver {
 export function actionKindOf(target: Pick<ApproverTarget, "connection_id" | "input">): string {
   if (target.connection_id === null || !target.input) return "";
   try {
-    const input = JSON.parse(target.input) as { actionKind?: { tag?: unknown } | null };
+    const input = jsonColumn(target.input) as { actionKind?: { tag?: unknown } | null };
     return typeof input?.actionKind?.tag === "string" ? input.actionKind.tag : "";
   } catch {
     return "";

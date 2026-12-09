@@ -5,7 +5,7 @@
 // At each turn's end it turns the provider's usage into cache observations and usage stats, runs
 // the planner, and either compacts or sets the one idle alarm just before the estimated cache
 // expiry. When the alarm fires it asks the planner again. The review data rides on the turn's own
-// D1 write; only an idle alarm or a finished compaction makes one of its own.
+// database write; only an idle alarm or a finished compaction makes one of its own.
 //
 // A compaction asks the model for a "where we left off" note over the same prefix and history the
 // last turn sent, so the call reads them from the cache, and then commits two values in one
@@ -312,7 +312,7 @@ export class ThreadCompaction {
   }
 
   /**
-   * The turn is stored: learn from its usage and plan. Returns the review data for the turn's D1
+   * The turn is stored: learn from its usage and plan. Returns the review data for the turn's database
    * write. Only local work and one read of the rails, so the turn's end is not held up.
    */
   async finishTurn(turn: FinishedTurn): Promise<CacheReview> {

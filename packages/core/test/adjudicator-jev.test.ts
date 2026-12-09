@@ -4,7 +4,7 @@
 // escalates with the rule named; every unavailable reason escalates (judge_unavailable); the
 // eligibility limits of ADR 0204 unchanged; shadow mode records Jev verdicts; spend counted in the
 // verdict's batch; judge.test and judge.setKey for human admins only, the key never stored.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -30,6 +30,7 @@ import {
   unavailableJudge,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 const POLICY = `# Northwind: what AI may change
@@ -115,27 +116,26 @@ async function queue(promise: Promise<unknown>): Promise<PendingApproval> {
 }
 
 async function setMode(mode: "off" | "shadow" | "active", extra: Record<string, unknown> = {}) {
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
-  )
-    .bind(
-      JSON.stringify({ mode, threshold: 0.8, enabledAt: "2000-01-01T00:00:00.000Z", ...extra }),
-      new Date().toISOString(),
-    )
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    JSON.stringify({ mode, threshold: 0.8, enabledAt: "2000-01-01T00:00:00.000Z", ...extra }),
+    new Date().toISOString(),
+  );
 }
 
 async function verdictRow(actionId: string) {
-  return env.DB.prepare("SELECT * FROM core_adjudication WHERE action_id = ?")
-    .bind(actionId)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_adjudication WHERE action_id = ?",
+    actionId,
+  );
 }
 
 async function status(actionId: string) {
   return (
-    await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-      .bind(actionId)
-      .first<{ status: string }>()
+    await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_pending_action WHERE id = ?",
+      actionId,
+    )
   )?.status;
 }
 
@@ -171,7 +171,7 @@ describe("the Jev reviewer", () => {
       outcome: "recorded",
       reason: `Allowed by rule 1: ${rules[0]?.text}`,
     });
-    const judgement = JSON.parse(String(row?.judgement));
+    const judgement = jsonColumn(row?.judgement);
     expect(judgement).toMatchObject({ rules: 4, thresholds: POLICY_THRESHOLDS });
     expect(judgement.allowedBy).toMatchObject({ rule: 1 });
     expect(await status(p.actionId)).toBe("pending");
@@ -284,8 +284,8 @@ describe("the Jev reviewer", () => {
       expect(calls).toHaveLength(0);
       expect(await status(p.actionId)).toBe("pending");
       const row = await verdictRow(p.actionId);
-      expect(JSON.parse(String(row?.judgement))).toMatchObject({ unavailable: reason });
-      expect(JSON.parse(String(row?.error))).toMatchObject({ code: "judge_unavailable" });
+      expect(jsonColumn(row?.judgement)).toMatchObject({ unavailable: reason });
+      expect(jsonColumn(row?.error)).toMatchObject({ code: "judge_unavailable" });
     },
   );
 
@@ -367,18 +367,16 @@ describe("the Jev reviewer", () => {
       },
     };
     const day = new Date().toISOString().slice(0, 10);
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ calls: number; input_tokens: number }>(
       "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'adjudicator.policy'",
-    )
-      .bind(day)
-      .first<{ calls: number; input_tokens: number }>();
+      day,
+    );
     const p = await person();
     await adjudicatePendingAction(deps(counted), p.actionId);
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ calls: number; input_tokens: number }>(
       "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'adjudicator.policy'",
-    )
-      .bind(day)
-      .first<{ calls: number; input_tokens: number }>();
+      day,
+    );
     expect((after?.calls ?? 0) - (before?.calls ?? 0)).toBe(1);
     expect((after?.input_tokens ?? 0) - (before?.input_tokens ?? 0)).toBe(1234);
     const view = await invoke(
@@ -454,7 +452,7 @@ describe("judge.test and judge.setKey", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("judge.setKey stores the key through the AI admin, never in D1, the audit log or a response", async () => {
+  it("judge.setKey stores the key through the AI admin, never in the database, the audit log or a response", async () => {
     const stored: (string | null)[] = [];
     const aiAdmin = {
       status: () => ({
@@ -488,7 +486,7 @@ describe("judge.test and judge.setKey", () => {
     expect(stored).toEqual([KEY, null]);
     // Nowhere in the database: settings, audit rows or their changes.
     for (const table of ["core_settings", "core_audit", "core_audit_changes"]) {
-      const { results } = await env.DB.prepare(`SELECT * FROM ${table}`).all();
+      const results = await rawSql.all(`SELECT * FROM ${table}`);
       expect(JSON.stringify(results), table).not.toContain(KEY);
     }
     // People only, admins only, never on MCP.

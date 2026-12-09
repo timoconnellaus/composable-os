@@ -1,6 +1,8 @@
 // Stage 23, the HTTP surface (ADR 0403, ADR 0415): the route, the callers, the envelope, the
 // manifest and cross-origin calls. Isolation over HTTP is http-isolation.test.ts; keys are
 // http-idempotency.test.ts.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import customerContract from "../api/v1/customer.json";
 import publicContract from "../api/v1/public.json";
@@ -414,5 +416,5 @@ it("calls go through the pipeline: an outside write over HTTP is audited as one"
     .orderBy("at", "desc")
     .executeTakeFirstOrThrow();
   expect(row).toMatchObject({ actor: "customer", outcome: "ok" });
-  expect(JSON.parse(row.origin)).toEqual({ surface: "client" });
+  expect(jsonColumn(row.origin)).toEqual({ surface: "client" });
 });

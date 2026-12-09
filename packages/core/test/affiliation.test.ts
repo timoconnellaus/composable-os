@@ -1,7 +1,7 @@
-// affiliation.* and person.changeJob, end to end on real D1.
-import { env } from "cloudflare:workers";
+// affiliation.* and person.changeJob, end to end on real Postgres.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ForbiddenError, invoke, ValidationError } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, timeline, unique } from "./helpers.ts";
 
 let member: ActingUser;
@@ -72,11 +72,10 @@ describe("affiliation.create, update and end", () => {
       { personId: person.id, organisationId: orgs[1]?.id ?? "", primary: true },
       ctx(),
     );
-    const { results } = await env.DB.prepare(
-      "SELECT id FROM core_affiliation WHERE person_id = ? AND is_primary = 1",
-    )
-      .bind(person.id)
-      .all<{ id: string }>();
+    const results = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_affiliation WHERE person_id = ? AND is_primary",
+      person.id,
+    );
     expect(results.map((r) => r.id)).toEqual([second.id]);
 
     await expect(
@@ -141,6 +140,29 @@ describe("affiliation.create, update and end", () => {
         ctx(),
       ),
     ).rejects.toThrow(/No organisation/);
+  });
+});
+
+describe("affiliation.list", () => {
+  it("lists by start date, newest first, an undated one after the dated ones", async () => {
+    // Postgres sorts a null first in a descending order, SQLite last: the order says which.
+    const { person, orgs } = await personAndOrgs(3);
+    const [a, b, c] = orgs;
+    const make = (org: { id: string } | undefined, startedOn?: string) =>
+      invoke(
+        "affiliation.create",
+        {
+          personId: person.id,
+          organisationId: org?.id ?? "",
+          ...(startedOn ? { startedOn } : {}),
+        },
+        ctx(),
+      );
+    const first = await make(a, "2024-01-01");
+    const undated = await make(b);
+    const later = await make(c, "2025-06-01");
+    const list = await invoke("affiliation.list", { personId: person.id }, ctx());
+    expect(list.items.map((i) => i.id)).toEqual([first.id, later.id, undated.id]);
   });
 });
 

@@ -1,7 +1,6 @@
 // Stage 22 step 2 (ADR 0402, ADR 0411): every operation declares its audiences, staff only by
 // default; invoke() refuses a caller whose audience is not listed before it looks at the input,
 // with the answer an unknown operation gets; and nothing above a write can be opened.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import committed from "../open-operations.json";
@@ -21,6 +20,7 @@ import {
   RISK_CLASSES,
   UnknownOperationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -177,9 +177,9 @@ describe("invoke() refuses a caller whose audience is not listed", () => {
 
   it("refuses before validation, runs nothing and writes nothing", async () => {
     handled = 0;
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_audit").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_audit");
     const error = await refusal(() =>
       invokeFixture(
         "fixture.mine",
@@ -190,9 +190,9 @@ describe("invoke() refuses a caller whose audience is not listed", () => {
     // Invalid input would be `invalid_input` if validation had run first.
     expect((error as UnknownOperationError).code).toBe("unknown_operation");
     expect(handled).toBe(0);
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM core_audit").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_audit");
     expect(after?.n).toBe(before?.n);
   });
 

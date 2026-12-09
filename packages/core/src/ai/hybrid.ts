@@ -9,11 +9,11 @@
 // and the ranking is the lexical one. Query embeddings are cached per isolate, and callers embed
 // only when typing pauses (Cmd-K), never per keystroke.
 import type { CoreDatabase } from "@composable-os/db";
-import { type Kysely, sql } from "kysely";
+import { searchDocs } from "@composable-os/db/search";
+import type { Kysely } from "kysely";
 import { clientState } from "../client-scope.ts";
 import { listObjects } from "../fields/index.ts";
 import {
-  ftsQuery,
   highlight,
   loadDisplays,
   type SearchHit,
@@ -22,7 +22,6 @@ import {
   searchTerms,
   snippetSegments,
 } from "../operations/search.ts";
-import { jsonList } from "../records/common.ts";
 import type { Reader } from "../visibility/index.ts";
 import type { ModelRunner } from "./client.ts";
 import { embeddingTexts, isEmbeddable } from "./embedding.ts";
@@ -82,18 +81,20 @@ interface Ranked {
   snip?: string | null;
 }
 
+/** Records whose words match `terms`, every one (`every`) or any, each as a prefix. */
 async function lexical(
   db: Kysely<CoreDatabase>,
-  match: string,
+  terms: readonly string[],
+  every: boolean,
   objects: readonly string[],
 ): Promise<Ranked[]> {
-  const rows = await sql<{ object_type: string; record_id: string; snip: string | null }>`
-    SELECT d.object_type, d.record_id,
-      snippet(core_search, 1, ${SNIPPET_OPEN}, ${SNIPPET_CLOSE}, '…', 10) AS snip
-    FROM core_search JOIN core_search_docs d ON d.id = core_search.rowid
-    WHERE core_search MATCH ${match} AND d.object_type IN ${jsonList([...objects])}
-    ORDER BY bm25(core_search, 10.0, 1.0), d.id
-    LIMIT ${CANDIDATES}`.execute(db);
+  const rows = await searchDocs({
+    words: terms.join(" "),
+    every,
+    objects,
+    limit: CANDIDATES,
+    snippet: { open: SNIPPET_OPEN, close: SNIPPET_CLOSE, words: 10 },
+  }).execute(db);
   return rows.rows.map((r) => ({ object: r.object_type, id: r.record_id, snip: r.snip }));
 }
 
@@ -124,18 +125,15 @@ export async function hybridSearch(
     lists.push({
       weight: WEIGHTS.all,
       source: "text",
-      items: await lexical(deps.db, ftsQuery(terms), objects),
+      items: await lexical(deps.db, terms, true, objects),
     });
     if (terms.length > 1) {
-      const any = terms
-        .filter((t) => t.length >= 3)
-        .map((t) => `"${t}"*`)
-        .join(" OR ");
-      if (any)
+      const any = terms.filter((t) => t.length >= 3);
+      if (any.length)
         lists.push({
           weight: WEIGHTS.any,
           source: "text",
-          items: await lexical(deps.db, any, objects),
+          items: await lexical(deps.db, any, false, objects),
         });
     }
   }

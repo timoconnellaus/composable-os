@@ -93,7 +93,7 @@ describe("the operator's Stream account on a fleet (G10)", () => {
       const upgraded = await runIn(
         world,
         ...["fleet", "upgrade", "--env", "live", "--keys-file", keysPath, "--version", "1.1.0"],
-        ...["--yes", "--skip-staging"],
+        ...["--yes", "--backup-taken", "--skip-staging"],
       );
       expect(upgraded.code, upgraded.output).toBe(0);
       // A new upload of the app Worker, with every Stream setting as it was.

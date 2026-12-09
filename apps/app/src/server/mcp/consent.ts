@@ -7,7 +7,6 @@
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { createIdentityProvider, type IdentityEnv, type Principal } from "@composable-os/auth";
 import { grantableScopes, MCP_SCOPES, type McpScope, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { escapeHtml } from "../html.ts";
@@ -155,7 +154,7 @@ async function showConsent(
   }
   const auth = await signedIn(request, env);
   if ("response" in auth) return auth.response;
-  const user = await resolveActingUser(createCrmDb(env.DB), auth.principal);
+  const user = await resolveActingUser(env.DB, auth.principal);
   const consent = await api.describeConsent(authRequest);
   const { handle, headers } = await api.beginConsent(authRequest);
   const grantable = grantableScopes(user.role);
@@ -250,7 +249,7 @@ async function decideConsent(
   });
   if (!registered.ok) return errorPage(registered.error.message, 403);
   const { id, scopes: granted } = registered.data as { id: string; scopes: string[] };
-  const user = await resolveActingUser(createCrmDb(env.DB), auth.principal);
+  const user = await resolveActingUser(env.DB, auth.principal);
   const props: McpProps = { connectionId: id, userId: user.id };
   const { redirectTo } = await api.completeAuthorization({
     request: approved.request,

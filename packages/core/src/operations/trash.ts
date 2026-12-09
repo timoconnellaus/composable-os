@@ -336,7 +336,7 @@ export const trashPurge = defineOperation({
     for (const object of ["person", "organisation"] as const) {
       const ids = purged.filter((r) => r.object === object).map((r) => r.id);
       if (ids.length) {
-        // One JSON parameter per list: D1 binds at most 100 per statement.
+        // One JSON parameter per list: at most 100 bound a statement.
         ctx.write(
           ctx.db
             .deleteFrom("core_duplicate_pair")

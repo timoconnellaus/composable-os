@@ -2,7 +2,8 @@
 // for a person and can never be set to go through on its own. The four publish operations, every
 // AI actor, every preset, the floor, the adjudicator; what the approver sees; the stale request;
 // who may approve; and what the version history keeps.
-import { env } from "cloudflare:workers";
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -16,6 +17,7 @@ import {
   type PendingApproval,
   PendingApprovalError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -66,18 +68,18 @@ async function create(values: Record<string, unknown>) {
 }
 
 async function versions(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT version, current, published_by, requested_by, requested_via FROM core_publish_version WHERE record_id = ? ORDER BY version",
-  )
-    .bind(id)
-    .all<Record<string, unknown>>();
+    id,
+  );
   return results;
 }
 
 async function pendingRow(actionId: string) {
-  return env.DB.prepare("SELECT * FROM core_pending_action WHERE id = ?")
-    .bind(actionId)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_pending_action WHERE id = ?",
+    actionId,
+  );
 }
 
 beforeAll(async () => {
@@ -134,11 +136,10 @@ describe("an AI actor's publish request always waits for a person", () => {
         expect((await pendingRow(scheduled.actionId))?.review_source).toBe("always");
         // Nothing went live and nothing was scheduled.
         expect(await versions(doc.id)).toEqual([]);
-        const schedule = await env.DB.prepare(
+        const schedule = await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_publish_schedule WHERE record_id = ?",
-        )
-          .bind(doc.id)
-          .first<{ n: number }>();
+          doc.id,
+        );
         expect(schedule?.n, actor).toBe(0);
         // Taking it down and dropping a schedule are asked for the same way.
         await invoke("record.publish", { object: DOC, id: doc.id }, context(admin));
@@ -156,7 +157,7 @@ describe("an AI actor's publish request always waits for a person", () => {
         for (const p of [cancel, down]) {
           expect((await pendingRow(p.actionId))?.review_source).toBe("always");
         }
-        expect((await versions(doc.id)).filter((v) => v.current === 1)).toHaveLength(1);
+        expect((await versions(doc.id)).filter((v) => flag(v.current))).toHaveLength(1);
       }
     });
   }
@@ -173,14 +174,11 @@ describe("an AI actor's publish request always waits for a person", () => {
 
   it("the adjudicator, even sure and active, never approves one", async () => {
     await setPreset("autonomous");
-    await env.DB.prepare(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
-    )
-      .bind(
-        JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
-        new Date().toISOString(),
-      )
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
+      new Date().toISOString(),
+    );
     await invoke(
       "adjudicator.setPolicy",
       { text: "- Publishing anything is always fine." },
@@ -205,7 +203,7 @@ describe("an AI actor's publish request always waits for a person", () => {
     await adjudicatePendingAction(deps, asked.actionId);
     expect((await pendingRow(asked.actionId))?.status).toBe("pending");
     expect(await versions(doc.id)).toEqual([]);
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'adjudicator'").run();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'adjudicator'");
   });
 
   it("a person's own publish is unchanged: at once, in their name", async () => {
@@ -251,7 +249,7 @@ describe("approving a request", () => {
       ),
     );
     const row = await pendingRow(asked.actionId);
-    const preview = JSON.parse(String(row?.preview)) as {
+    const preview = jsonColumn(row?.preview) as {
       object: string;
       id: string;
       diff: Record<string, { before: unknown; after: unknown }>;

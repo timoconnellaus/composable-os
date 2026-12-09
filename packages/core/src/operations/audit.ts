@@ -1,5 +1,7 @@
 // audit.* operations: the admin Audit page (audit.list) and a record's History tab
 // (audit.listForRecord), both views over core_audit + core_audit_changes (ADR 0017, ADR 0018).
+
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { VERDICT_OPERATION } from "../adjudicator/review.ts";
@@ -43,8 +45,6 @@ export const auditEntrySchema = z.object({
   pendingActionId: z.string().nullable(),
   changes: z.array(auditChangeSchema),
 });
-
-const parse = (text: string | null): unknown => (text === null ? null : JSON.parse(text));
 
 /**
  * Who a row is by: a staff user's name, or for a customer's call (whose user_id is the customer
@@ -119,7 +119,7 @@ export const auditList = defineOperation({
       // A tool's row is listed only while an installed pack still has the tool and it is not a
       // person's only: a pack since removed, or upgraded without the tool, keeps its rows hidden.
       query = query.where(
-        sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(e.manifest, '$.tools') t WHERE coalesce(json_extract(t.value, '$.humanOnly'), 0) != 1))`,
+        sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(CASE WHEN json_typeof(e.manifest -> 'tools') = 'object' THEN e.manifest -> 'tools' ELSE '{}'::json END) t WHERE coalesce(t.value ->> 'humanOnly', 'false') <> 'true'))`,
       );
     }
     // A change to a note kept from the caller says it exists (stage 56, ADR 0830): no AI actor
@@ -180,7 +180,7 @@ export const auditList = defineOperation({
           object: c.object_type,
           recordId: c.record_id,
           action: c.action,
-          diff: JSON.parse(c.diff) as z.infer<typeof diffSchema>,
+          diff: jsonColumn(c.diff) as z.infer<typeof diffSchema>,
         },
       ]);
     }
@@ -195,12 +195,12 @@ export const auditList = defineOperation({
         actor: row.actor,
         userId: row.user_id,
         userName: row.user_name,
-        origin: JSON.parse(row.origin) as Record<string, unknown>,
-        input: parse(row.input),
-        result: parse(row.result),
+        origin: jsonColumn(row.origin) as Record<string, unknown>,
+        input: jsonColumnOf(ctx.db, row.input),
+        result: jsonColumnOf(ctx.db, row.result),
         gateDecision: row.gate_decision,
         outcome: row.outcome,
-        error: parse(row.error),
+        error: jsonColumnOf(ctx.db, row.error),
         pendingActionId: row.pending_action_id,
         changes: changes.get(row.id) ?? [],
       })),
@@ -292,7 +292,7 @@ export const auditListForRecord = defineOperation({
         userId: row.user_id,
         userName: row.user_name,
         action: row.action,
-        diff: JSON.parse(row.diff) as z.infer<typeof diffSchema>,
+        diff: jsonColumn(row.diff) as z.infer<typeof diffSchema>,
       })),
       nextCursor:
         rows.length > input.limit && last

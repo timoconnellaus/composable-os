@@ -1,0 +1,113 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the seed rows > are in the tables SQLite's migrations left rows in, and in no other 1`] = `
+[
+  "core_agreement_rev",
+  "core_document_counter",
+  "core_journey",
+  "core_location",
+  "core_note_kind",
+  "core_outbound_kind",
+  "core_outside_settings",
+  "core_settings",
+  "core_setup",
+]
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 1`] = `
+{
+  "rows": [
+    "{"id":1,"rev":0}",
+  ],
+  "table": "core_agreement_rev",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 2`] = `
+{
+  "rows": [
+    "{"series":"credit_note","prefix":"CN-","next_number":1,"version":0,"updated_at":null,"updated_by":null}",
+    "{"series":"invoice","prefix":"INV-","next_number":1,"version":0,"updated_at":null,"updated_by":null}",
+    "{"series":"quote","prefix":"Q-","next_number":1,"version":0,"updated_at":null,"updated_by":null}",
+  ],
+  "table": "core_document_counter",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 3`] = `
+{
+  "rows": [
+    "{"id":"jny_starter_not_seen","name":"We have not seen you","kind":"service","status":"draft","owner_id":null,"draft":{"conditions":[{"not":false,"test":"liveMembership"}],"entry":{"days":14,"signal":"bookings.attended","type":"quiet"},"exits":["bookings.booked","bookings.attended"],"includeBulk":false,"reentry":{"days":30,"rule":"after"},"replyTo":null,"steps":[{"body":"Hi {firstName},\\n\\nWe have not seen you at {business} for two weeks. Your membership is still here for you, and we would love to see you back.\\n\\n{unsubscribe}","channel":"email","id":"nudge","subject":"We have not seen you for a while","type":"send"},{"days":7,"hours":0,"id":"wait_7","type":"wait","weekdaysOnly":false},{"condition":{"not":false,"signal":"bookings.attended","test":"signalSinceEntry"},"goTo":"end","id":"back","otherwise":"call","type":"branch"},{"assignee":"owner","dueDays":2,"id":"call","title":"Call them: not seen for three weeks","type":"task"},{"id":"end","type":"end"}]},"draft_rev":0,"draft_updated_at":"2026-11-24T00:00:00.000Z","draft_updated_by":"host","draft_updated_via":"host","draft_ai":false,"current_version_id":null,"starter":"not_seen","created_at":"2026-11-24T00:00:00.000Z","created_by":"host","status_at":null,"status_by":null}",
+    "{"id":"jny_starter_trial_ended","name":"Trial ended without joining","kind":"promotional","status":"draft","owner_id":null,"draft":{"conditions":[{"not":true,"test":"liveMembership"}],"entry":{"signal":"memberships.trialEnded","type":"signal"},"exits":["memberships.started","memberships.passStarted"],"includeBulk":false,"reentry":{"rule":"once"},"replyTo":null,"steps":[{"days":1,"hours":0,"id":"wait_1","type":"wait","weekdaysOnly":false},{"body":"Hi {firstName},\\n\\nThank you for trying {business}. We hope you enjoyed it. If you would like to keep going, we would love to have you as a member.\\n\\n{unsubscribe}","channel":"email","id":"thanks","subject":"Thanks for trying {business}","type":"send"},{"days":5,"hours":0,"id":"wait_5","type":"wait","weekdaysOnly":false},{"body":"Hi {firstName},\\n\\nIf anything is stopping you from joining, reply and let us know. We are happy to help.\\n\\n{unsubscribe}","channel":"email","id":"question","subject":"Any questions about joining?","type":"send"},{"id":"end","type":"end"}]},"draft_rev":0,"draft_updated_at":"2026-11-24T00:00:00.000Z","draft_updated_by":"host","draft_updated_via":"host","draft_ai":false,"current_version_id":null,"starter":"trial_ended","created_at":"2026-11-24T00:00:00.000Z","created_by":"host","status_at":null,"status_by":null}",
+    "{"id":"jny_starter_welcome","name":"Welcome series","kind":"service","status":"draft","owner_id":null,"draft":{"conditions":[],"entry":{"signal":"memberships.started","type":"signal"},"exits":["memberships.ended"],"includeBulk":false,"reentry":{"rule":"once"},"replyTo":null,"steps":[{"body":"Hi {firstName},\\n\\nWelcome to {business}. We are glad you joined.\\n\\nIf you have any questions, just reply to this email.\\n\\n{unsubscribe}","channel":"email","id":"welcome","subject":"Welcome to {business}","type":"send"},{"days":3,"hours":0,"id":"wait_3","type":"wait","weekdaysOnly":false},{"body":"Hi {firstName},\\n\\nHow are your first few days going? Reply and tell us if there is anything we can help with.\\n\\n{unsubscribe}","channel":"email","id":"settling","subject":"How is your first week going?","type":"send"},{"days":7,"hours":0,"id":"wait_7","type":"wait","weekdaysOnly":false},{"body":"Hi {firstName},\\n\\nYou have been with us for ten days. Booking your next few sessions ahead is the easiest way to keep going.\\n\\n{unsubscribe}","channel":"email","id":"habit","subject":"Making it a habit","type":"send"},{"id":"end","type":"end"}]},"draft_rev":0,"draft_updated_at":"2026-11-24T00:00:00.000Z","draft_updated_by":"host","draft_updated_via":"host","draft_ai":false,"current_version_id":null,"starter":"welcome","created_at":"2026-11-24T00:00:00.000Z","created_by":"host","status_at":null,"status_by":null}",
+    "{"id":"jny_starter_win_back","name":"Win-back after a membership ends","kind":"promotional","status":"draft","owner_id":null,"draft":{"conditions":[],"entry":{"signal":"memberships.ended","type":"signal"},"exits":["memberships.started","memberships.passStarted"],"includeBulk":false,"reentry":{"days":180,"rule":"after"},"replyTo":null,"steps":[{"days":14,"hours":0,"id":"wait_14","type":"wait","weekdaysOnly":false},{"body":"Hi {firstName},\\n\\nIt has been a couple of weeks since your membership ended. If you would like to come back, we would be glad to have you.\\n\\n{unsubscribe}","channel":"email","id":"miss_you","subject":"We miss you at {business}","type":"send"},{"days":21,"hours":0,"id":"wait_21","type":"wait","weekdaysOnly":false},{"body":"Hi {firstName},\\n\\nJust checking in one last time. Reply to this email if there is anything we could do better.\\n\\n{unsubscribe}","channel":"email","id":"last","subject":"Still thinking about it?","type":"send"},{"id":"end","type":"end"}]},"draft_rev":0,"draft_updated_at":"2026-11-24T00:00:00.000Z","draft_updated_by":"host","draft_updated_via":"host","draft_ai":false,"current_version_id":null,"starter":"win_back","created_at":"2026-11-24T00:00:00.000Z","created_by":"host","status_at":null,"status_by":null}",
+  ],
+  "table": "core_journey",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 4`] = `
+{
+  "rows": [
+    "{"id":"loc_00000000000000000000000001","name":"Main location","short_name":null,"address":null,"timezone":"UTC","public":true,"drop_in_price":null,"state":"open","notes":null,"main":true,"created_at":"<now>","created_by":null,"updated_at":"<now>","updated_by":null}",
+  ],
+  "table": "core_location",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 5`] = `
+{
+  "rows": [
+    "{"id":"nkd_from_client","key":"from_client","name":"From the client","default_level":"coaches","lowest_level":"staff","sections":[],"files_allowed":true,"evidence":false,"retention_years":null,"active":true,"position":3,"created_by":null,"created_at":"2026-11-24T00:00:00.000Z","updated_by":null,"updated_at":"2026-11-24T00:00:00.000Z"}",
+    "{"id":"nkd_note","key":"note","name":"Note","default_level":"staff","lowest_level":"staff","sections":[],"files_allowed":false,"evidence":false,"retention_years":null,"active":true,"position":0,"created_by":null,"created_at":"2026-11-24T00:00:00.000Z","updated_by":null,"updated_at":"2026-11-24T00:00:00.000Z"}",
+    "{"id":"nkd_sensitive","key":"sensitive","name":"Sensitive","default_level":"sensitive","lowest_level":"sensitive","sections":[],"files_allowed":false,"evidence":false,"retention_years":null,"active":true,"position":2,"created_by":null,"created_at":"2026-11-24T00:00:00.000Z","updated_by":null,"updated_at":"2026-11-24T00:00:00.000Z"}",
+    "{"id":"nkd_session","key":"session","name":"Session note","default_level":"coaches","lowest_level":"staff","sections":[{"hint":"What you worked on together","key":"worked_on","label":"Worked on","required":true},{"hint":null,"key":"how_it_went","label":"How it went","required":false},{"hint":null,"key":"next_time","label":"Next time","required":false}],"files_allowed":false,"evidence":false,"retention_years":null,"active":true,"position":1,"created_by":null,"created_at":"2026-11-24T00:00:00.000Z","updated_by":null,"updated_at":"2026-11-24T00:00:00.000Z"}",
+  ],
+  "table": "core_note_kind",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 6`] = `
+{
+  "rows": [
+    "{"tag":"email.signin","vendor":"email-send","label":"Send sign-in codes","auto_approvable":true,"auto_approve":false,"first_seen_at":"<now>","updated_at":"<now>","updated_by":null}",
+  ],
+  "table": "core_outbound_kind",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 7`] = `
+{
+  "rows": [
+    "{"id":1,"source":"file","enabled":true,"member_types":null,"manage_url":null,"book_url":null,"largest_age_days":31,"mappings":{},"updated_by":null,"updated_at":null}",
+  ],
+  "table": "core_outside_settings",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 8`] = `
+{
+  "rows": [
+    "{"key":"approval_policy","value":{"preset":"balanced"},"updated_at":"<now>","updated_by":null}",
+    "{"key":"audit_retention","value":{"years":null},"updated_at":"<now>","updated_by":null}",
+    "{"key":"automation_debounce_seconds","value":30,"updated_at":"<now>","updated_by":null}",
+    "{"key":"automation_timezone","value":"UTC","updated_at":"<now>","updated_by":null}",
+    "{"key":"automations_kill_switch","value":false,"updated_at":"<now>","updated_by":null}",
+    "{"key":"base_currency","value":"USD","updated_at":"<now>","updated_by":null}",
+    "{"key":"finance_installed_at","value":"<now>","updated_at":"<now>","updated_by":null}",
+    "{"key":"notification_delivery","value":{"digestHour":8,"email":null,"escalationChannels":["email"],"escalationMinutes":30,"slack":null},"updated_at":"<now>","updated_by":null}",
+    "{"key":"notification_routes","value":[],"updated_at":"<now>","updated_by":null}",
+    "{"key":"text_number_salt","value":"<random>","updated_at":"<now>","updated_by":null}",
+  ],
+  "table": "core_settings",
+}
+`;
+
+exports[`the seed rows > hold the rows SQLite's migrations left, in normal form 9`] = `
+{
+  "rows": [
+    "{"id":1,"status":"pending","step":"admin","data":{},"updated_at":"<now>","updated_by":null,"completed_at":null}",
+  ],
+  "table": "core_setup",
+}
+`;

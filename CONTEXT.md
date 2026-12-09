@@ -1313,7 +1313,8 @@ gatekeeper against what that client's connection stored, so it can only reach th
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
-client's staff hostname (`<id>-admin.<domain>`), its desk hostname (`<id>-desk.<domain>`), the
+client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain), its desk
+hostname (`<id>-desk.<domain>`), the
 callback address, and `clients.<domain>`, where clients' own domains point. Only our code is
 served under its registrable domain: it is not on the Public Suffix List, so a client's web code
 never is (the owner's rule of 2026-11-27). `cos` attaches each hostname on the domain's **zone**
@@ -1324,7 +1325,10 @@ A client's web hostname, on a domain whose DNS the client holds (`www.gym-a.exam
 Cloudflare for SaaS custom hostname on the fleet's zone, recorded unverified, proved by the
 client's CNAME to the fleet (Cloudflare's real-time validation) and named by its `_cos-client` TXT
 record, verified in the registry only once both hold, and then served by cos-front. A subdomain,
-never a bare domain. One client's alone, and never under the fleet's registrable domain.
+never a bare domain. One client's alone, and never under the fleet's registrable domain. Since
+stage 67 step 13 a client's staff and desk hostnames may be on its own domain too
+(`admin.gym-a.example`, `desk.gym-a.example`), the same way, served by cos-app once verified;
+the staff one is then the client's staff address.
 _Avoid_: vanity domain, custom domain (that is a Workers Custom Domain)
 
 **cos-front** (stage 66 step 8; ADR 0619)

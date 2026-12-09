@@ -16,7 +16,7 @@ import {
 } from "@composable-os/core/extension-check";
 import { type TieredPack, tierOf } from "@composable-os/sdk";
 import { evaluateFiles, readExtensionFiles } from "./evaluate.ts";
-import { createLocalDb, type LocalDb } from "./local-db.ts";
+import { createLocalPostgresDb, type LocalDb } from "./local-db.ts";
 import { findPlatform, type Platform } from "./platform.ts";
 import { portalBlockIssues } from "./portal.ts";
 
@@ -148,7 +148,11 @@ async function installSibling(
     beside: beside(run),
   });
   if (issues.length || !plan) return issues[0]?.message ?? "it has no reconcile plan";
-  local.batch(plan.statements);
+  try {
+    await local.batch(plan.statements);
+  } catch (error) {
+    return `its install failed: ${(error as Error).message}`;
+  }
   return null;
 }
 
@@ -271,7 +275,11 @@ async function rolePeers(
   return peers;
 }
 
-/** Checks the extension in `dir`. Throws ExtCheckError when there is nothing to check. */
+/**
+ * Checks the extension in `dir`. Throws ExtCheckError when there is nothing to check. The local
+ * database is Postgres in PGlite, and the extension is installed in it once it passes: a statement
+ * Postgres refuses is an issue.
+ */
 export async function checkExtensionDir(
   dir: string,
   options: { now?: string } = {},
@@ -288,7 +296,7 @@ export async function checkExtensionDir(
   const now = options.now ?? new Date().toISOString();
   const files = readExtensionFiles(root);
   const evaluated = await evaluateFiles(platform, files);
-  const local = await createLocalDb(platform.migrations);
+  const local = await createLocalPostgresDb(platform.postgres);
   try {
     const before: CheckIssue[] = [];
     const done = new Set([id]);
@@ -332,7 +340,11 @@ export async function checkExtensionDir(
     // where the files are; the host has only the manifest.
     const portal = result.manifest ? portalBlockIssues(root, result.manifest, platform.root) : [];
     const covers = evaluated.ok ? discountObjectIssues(evaluated.manifest, run) : [];
-    const issues = [...before, ...result.issues, ...portal, ...covers];
+    const installed =
+      evaluated.ok && !before.length && !result.issues.length
+        ? await installOnPostgres(local, id, evaluated.manifest, now, [...done], run)
+        : [];
+    const issues = [...before, ...result.issues, ...portal, ...covers, ...installed];
     return {
       ...result,
       id,
@@ -343,6 +355,41 @@ export async function checkExtensionDir(
       issues: issues.map((issue) => located(files, issue)),
     };
   } finally {
-    local.close();
+    await local.close();
+  }
+}
+
+/**
+ * The extension installed in the local Postgres: its plan as the host makes it,
+ * applied as one batch. Postgres refusing a statement (a type, a name, a trigger) is an issue.
+ */
+async function installOnPostgres(
+  local: LocalDb,
+  id: string,
+  manifest: unknown,
+  now: string,
+  installed: string[],
+  run: SiblingRun,
+): Promise<CheckIssue[]> {
+  const { issues, plan } = await checkManifest(local.db, id, manifest, now, {
+    installed,
+    features: "all",
+    beside: beside(run),
+  });
+  if (issues.length || !plan) return [];
+  try {
+    await local.batch(plan.statements);
+    return [];
+  } catch (error) {
+    return [
+      {
+        stage: "reconcile",
+        code: "postgres",
+        path: "(root)",
+        message: `Installing it on Postgres failed: ${(error as Error).message}`,
+        suggestion:
+          "A field, an index or a formula the reconciler writes no Postgres for: report it on the platform",
+      },
+    ];
   }
 }

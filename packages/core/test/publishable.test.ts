@@ -2,10 +2,12 @@
 // edit, published versions, the publish move, reading and restoring an old version. Publishing
 // needs `records:publish` (admins by default) and a person: an AI actor only asks, and a person
 // approves (ADR 0480, tested in publish-requests.test.ts).
-import { env } from "cloudflare:workers";
+
+import { flag } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, getObject, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditChanges, context, createUser, refusal, unique } from "./helpers.ts";
 
@@ -181,13 +183,12 @@ describe("versions", () => {
       expect((r.reason as { details?: { reason?: string } }).details?.reason).toBe(
         "published_meanwhile",
       );
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ version: number; current: number }>(
       "SELECT version, current FROM core_publish_version WHERE record_id = ? ORDER BY version",
-    )
-      .bind(doc.id)
-      .all<{ version: number; current: number }>();
-    expect(rows.results.filter((r) => r.current === 1)).toHaveLength(1);
-    expect(rows.results.map((r) => r.version)).toEqual(rows.results.map((_, i) => i + 1));
+      doc.id,
+    );
+    expect(rows.filter((r) => flag(r.current))).toHaveLength(1);
+    expect(rows.map((r) => r.version)).toEqual(rows.map((_, i) => i + 1));
   });
 });
 
@@ -212,11 +213,10 @@ describe("who publishes", () => {
       ai("assistant"),
     );
     expect(edited.values.body).toBe("Drafted by the assistant");
-    const none = await env.DB.prepare(
+    const none = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(doc.id)
-      .first<{ n: number }>();
+      doc.id,
+    );
     expect(none?.n).toBe(0);
     expect(
       (await invoke("record.publish", { object: DOC, id: doc.id }, context(admin))).version,

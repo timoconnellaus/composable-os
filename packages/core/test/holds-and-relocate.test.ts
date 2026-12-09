@@ -2,7 +2,6 @@
 // the declaring extension's own code either; and `location.relocate` moves a whole chain of
 // records that agree with one another (room, its classes, their bookings), refused clearly past
 // its bound, with the target location held open at commit (ADR 0911).
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -17,6 +16,7 @@ import {
   RELOCATE_MAX_DEPTH,
   relocationChain,
 } from "../src/operations/location.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditChanges, context, createUser, unique } from "./helpers.ts";
 
@@ -204,9 +204,10 @@ describe("location.relocate along a chain", () => {
     const at = async (object: string, rid: string, field: string) => {
       const column = getObject(object)?.fields.find((f) => f.name === field)?.column as string;
       return (
-        await env.DB.prepare(`SELECT ${column} AS v FROM ${objectTableOf(object)} WHERE id = ?`)
-          .bind(rid)
-          .first<{ v: string }>()
+        await rawSql.first<{ v: string }>(
+          `SELECT ${column} AS v FROM ${objectTableOf(object)} WHERE id = ?`,
+          rid,
+        )
       )?.v;
     };
     expect(await at(ROOM, room, "location")).toBe(harbour);
@@ -230,21 +231,16 @@ describe("location.relocate along a chain", () => {
     ).id;
     await invoke("location.close", { id: closed }, context(admin));
     const guard = locationOpenGuard(closed);
-    const error = await env.DB.prepare(guard.sql)
-      .bind(...guard.parameters)
-      .run()
-      .then(
-        () => null,
-        (e: unknown) => e,
-      );
+    const error = await rawSql.run(guard.sql, ...guard.parameters).then(
+      () => null,
+      (e: unknown) => e,
+    );
     expect(toOperationError(error)).toMatchObject({
       code: "conflict",
       details: { reason: "closed_meanwhile" },
     });
     // An open one passes.
     const open = locationOpenGuard(harbour);
-    await env.DB.prepare(open.sql)
-      .bind(...open.parameters)
-      .run();
+    await rawSql.run(open.sql, ...open.parameters);
   });
 });

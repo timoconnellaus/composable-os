@@ -1,0 +1,22 @@
+// The proof of stage 67 step 1 on Cloudflare (docs/research/postgres-through-hyperdrive.md): the
+// Postgres handle through a real Hyperdrive to Neon. Deployed only by hand with scripts/deploy.mjs,
+// which fills in the Hyperdrive configuration's id (PROOF_HYPERDRIVE_ID) and the placement, and sets
+// PROOF_KEY, a fresh random secret; nothing here names an account or a database. Deleted after use
+// (node scripts/deploy.mjs --remove).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "cos-pg-proof",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // Filled in by scripts/deploy.mjs.
+      "id": "00000000000000000000000000000000",
+      // `wrangler dev` only: the local server of packages/db (node scripts/postgres.mjs).
+      "localConnectionString": "postgres://postgres:postgres@127.0.0.1:54329/postgres"
+    }
+  ]
+}

@@ -1,21 +1,16 @@
 // cos-app as a many-client host's (stage 66 step 4, ADR 0615): the committed wrangler.jsonc, plus
 // what the deploy engine adds for a fleet deployment and never commits (step 7): the registry
-// (REGISTRY) and the query path of every client's database (CLIENT_DB_QUERIES, never the raw CLIENT_DB). Its suite is test-two-clients/: two clients
+// on Postgres: the registry's schema and each client's. Its suite is test-two-clients/: two clients
 // on one deployment, through the app's real entries (src/server/entry.ts; TanStack Start itself
 // needs its build, so the suite stands a recorder in its place).
 import { generateKeyPairSync } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
 import { clientAppProps } from "@composable-os/db/client-proofs";
+import { postgresSuite } from "@composable-os/db/testing/postgres-suite";
 import { TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
-import { addClientDbService, TEST_PROPS_KEY } from "@composable-os/db/testing/vitest";
+import { TEST_PROPS_KEY, twoClientRegistry } from "@composable-os/db/testing/vitest";
 import { mergeConfig } from "vitest/config";
-
-const migrationsDir = fileURLToPath(new URL("../../packages/db/migrations", import.meta.url));
-const registryMigrationsDir = fileURLToPath(
-  new URL("../../packages/db/registry-migrations", import.meta.url),
-);
 
 // A stand-in cos-runner that answers `callAs` with the client it was called as, so the suite sees
 // what the app's RUNNER wrapper sends (the real runner's entries are apps/runner's suite). It
@@ -68,7 +63,7 @@ const webApp = (name: string, props?: Record<string, string>) => ({
   },
 });
 
-export default mergeConfig(
+const config = mergeConfig(
   defineWorkersTestConfig({
     include: ["test-two-clients/**/*.test.ts"],
     // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
@@ -76,18 +71,18 @@ export default mergeConfig(
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       main: "./test-two-clients/worker.ts",
-      miniflare: await addClientDbService({
-        d1Databases: ["REGISTRY"],
+      // A fleet on Postgres: the registry and the clients' schemas in the run's own database
+      // through HYPERDRIVE (stage 67 step 10).
+      miniflare: twoClientRegistry({
         // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
         durableObjects: {
           CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
         },
         bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(migrationsDir),
-          REGISTRY_MIGRATIONS: await readD1Migrations(registryMigrationsDir),
+          COS_PROPS_KEY: TEST_PROPS_KEY,
           // Which of its clients' environments this deployment holds (ADR 0613).
           COS_HOST_ENVIRONMENT: "live",
-          // The host's object-naming key (client-proofs.ts); its props key is addClientDbService's.
+          // The host's object-naming key (client-proofs.ts).
           COS_BINDING_KEY: BINDING_KEY_FOR_TESTS,
           // The deployment's one callback address (step 6, ADR 0616; entry.ts routes it first).
           COS_CALLBACK_HOSTNAME: "callbacks.test",
@@ -158,3 +153,8 @@ export default mergeConfig(
     },
   },
 );
+
+export default postgresSuite(config, {
+  root: fileURLToPath(new URL(".", import.meta.url)),
+  twoClients: true,
+});

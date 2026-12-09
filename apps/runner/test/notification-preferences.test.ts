@@ -18,12 +18,14 @@ import {
   invokeByName,
   PendingApprovalError,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runNotificationCron } from "../src/notifications/deliver.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
@@ -75,21 +77,20 @@ const tick = () => runNotificationCron(env, new Date(Date.now() + 31_000));
 
 /** The id of the "Approvals waiting" notice titled for `clientName`. */
 async function noticeFor(clientName: string): Promise<string> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ id: string }>(
     "SELECT id FROM core_notifications WHERE type = 'approval.pending' AND title = ?",
-  )
-    .bind(`${clientName} is waiting for your approval`)
-    .first<{ id: string }>();
+    `${clientName} is waiting for your approval`,
+  );
   expect(row?.id).toBeTruthy();
   return row?.id ?? "";
 }
 
 /** Pending outbound sends on the fake outbox. */
 async function pendingSends() {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ change_set_id: string; input: string }>(
     "SELECT change_set_id, input FROM core_pending_action WHERE action_kind IN ('fake.send', 'fake.internal') AND status = 'pending'",
-  ).all<{ change_set_id: string; input: string }>();
-  return results.map((r) => ({ changeSetId: r.change_set_id, input: JSON.parse(r.input) }));
+  );
+  return results.map((r) => ({ changeSetId: r.change_set_id, input: jsonColumn(r.input) }));
 }
 
 /** What notification.setPreferences returns, as far as this test reads it. */
@@ -161,19 +162,19 @@ describe("a notification preference is honoured", () => {
     const quiet = await tick();
     await tick();
     expect(quiet.notifications.map((n) => n.key)).not.toContain(`n:${secondNotice}:email`);
-    const ledger = await env.DB.prepare(
+    const ledger = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery WHERE key LIKE ?",
-    )
-      .bind(`n:${secondNotice}:%`)
-      .first<{ n: number }>();
+      `n:${secondNotice}:%`,
+    );
     expect(ledger?.n).toBe(0);
     const quietSubject = `Send email: [${activeHost.strings.name}] ${second} is waiting for your approval`;
     expect((await pendingSends()).map((s) => s.input.title)).not.toContain(quietSubject);
     expect(await fakeProviderStub(env, address).sent()).toHaveLength(1);
     // The notice itself is still there, in the app.
-    const inApp = await env.DB.prepare("SELECT user_id FROM core_notifications WHERE id = ?")
-      .bind(secondNotice)
-      .first<{ user_id: string }>();
+    const inApp = await rawSql.first<{ user_id: string }>(
+      "SELECT user_id FROM core_notifications WHERE id = ?",
+      secondNotice,
+    );
     expect(inApp?.user_id).toBe(admin.id);
   });
 });

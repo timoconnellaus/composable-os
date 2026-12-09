@@ -22,6 +22,7 @@
 // server's: `:today_from`, `:today_to` and `:now`, and for a comparison the same window a day or
 // a week earlier with `:now` at the same local time.
 
+import { jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { formatDayTime, formatMinor } from "@composable-os/sdk/display";
 import { allowsAudience } from "../audiences.ts";
@@ -135,7 +136,7 @@ export async function loadViewer(ctx: HandlerContext): Promise<Viewer> {
   const packs: InstalledPack[] = [];
   for (const row of rows) {
     try {
-      packs.push({ id: row.id, manifest: JSON.parse(row.manifest) as ExtensionManifest });
+      packs.push({ id: row.id, manifest: jsonColumn(row.manifest) as ExtensionManifest });
     } catch {
       // An unreadable row contributes nothing; the others are unaffected.
       console.warn(`today: the installed manifest of ${row.id} could not be read`);

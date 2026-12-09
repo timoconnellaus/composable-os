@@ -1,7 +1,6 @@
 // Live updates in core (stage 83 step 1, ADR 1030): an object's declared live fields, what a commit
 // announces, what a live read names, and the tickets. The room and the sockets are cos-app's
 // (apps/app/test/live-room.test.ts); the client's hub is packages/client's.
-import { env } from "cloudflare:workers";
 import type { ToolManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -27,6 +26,7 @@ import {
   readLiveTicket,
   verifyLiveTicket,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -253,11 +253,14 @@ describe("a live read (ADR 1030)", () => {
       }) as unknown as ExtensionHost;
     // Installed so the tool can run.
     const at = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(PACK, JSON.stringify(MANIFEST), admin.id, at, at)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      PACK,
+      JSON.stringify(MANIFEST),
+      admin.id,
+      at,
+      at,
+    );
 
     const read = toolOperation(MANIFEST, "today", tools.today, "shipped");
     expect(read.live).toBe(true);
@@ -326,23 +329,26 @@ describe("tickets (ADR 1030)", () => {
   it("a revoked device no longer stands", async () => {
     const id = newId("device");
     const at = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_device (id, name, use, enrolled_by, enrolled_at, enrol_expires_at, enrol_code_hash) VALUES (?, 'Fixture TV', 'signing', ?, ?, ?, ?)",
-    )
-      .bind(id, admin.id, at, at, "a".repeat(64))
-      .run();
+      id,
+      admin.id,
+      at,
+      at,
+      "a".repeat(64),
+    );
     expect(await liveCallerStands(db.query, { kind: "device", id })).toBe(false);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_device SET claimed_at = ?, enrol_code_hash = NULL WHERE id = ?",
-    )
-      .bind(at, id)
-      .run();
+      at,
+      id,
+    );
     expect(await liveCallerStands(db.query, { kind: "device", id })).toBe(true);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_device SET revoked_at = ?, revoke_reason = 'admin' WHERE id = ?",
-    )
-      .bind(at, id)
-      .run();
+      at,
+      id,
+    );
     expect(await liveCallerStands(db.query, { kind: "device", id })).toBe(false);
     expect(await liveCallerStands(db.query, { kind: "staff", id: admin.id })).toBe(true);
   });

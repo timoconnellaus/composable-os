@@ -6,7 +6,6 @@
 // a reversal by a person moves the order back; refunds go back the way the money came; and the
 // database refuses a `voucher` or `stored_value` row (no ledger entry can exist yet), a recorded
 // row without who received it, and any edit of the host's rows (criterion 17).
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -16,6 +15,7 @@ import {
   memoryEventSink,
   PendingApprovalError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, historyOf, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -161,35 +161,34 @@ const record = (input: Record<string, unknown>, ctx = staff(desk)) =>
   );
 
 async function hostRows(orderId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_order_payment WHERE order_id = ? AND provider = 'host' ORDER BY received_at, amount DESC",
-  )
-    .bind(orderId)
-    .all<Record<string, unknown>>();
+    orderId,
+  );
   return results;
 }
 
 async function granted(orderId: string) {
-  const row = await env.DB.prepare("SELECT count(*) AS n FROM core_order_grant WHERE order_id = ?")
-    .bind(orderId)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(
+    "SELECT count(*) AS n FROM core_order_grant WHERE order_id = ?",
+    orderId,
+  );
   return row?.n ?? 0;
 }
 
 async function taken(ticketTypeId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ held: number; taken: number }>(
     "SELECT held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(TICKET_TYPE, ticketTypeId)
-    .first<{ held: number; taken: number }>();
+    TICKET_TYPE,
+    ticketTypeId,
+  );
 }
 
 async function told(dedupeKey: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
-  )
-    .bind(dedupeKey)
-    .first<{ n: number }>();
+    dedupeKey,
+  );
   return row?.n ?? 0;
 }
 
@@ -247,19 +246,17 @@ describe("a payment recorded by a person (criterion 17)", () => {
     expect(await taken(id)).toEqual({ held: 0, taken: 2 });
     // On the Person's timeline, and admins told (no threshold set: every one).
     const person = (await loadOrderRow(db.query, order.id)).person_id;
-    const post = await env.DB.prepare(
+    const post = await rawSql.first<{ subject: string }>(
       "SELECT a.subject FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id WHERE l.record_id = ? AND a.subject LIKE 'Payment recorded%'",
-    )
-      .bind(person)
-      .first<{ subject: string }>();
+      person,
+    );
     expect(post?.subject).toBe("Payment recorded: $100.00 by cash");
     expect(await told(`order.payment_recorded:${paid.paymentId}`)).toBeGreaterThan(0);
     // The report view has it, by method.
-    const view = await env.DB.prepare(
+    const view = await rawSql.first(
       "SELECT method, recorded_kind, amount FROM rec_order_payment WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(view).toEqual({ method: "recorded", recorded_kind: "cash", amount: 10_000 });
   });
 
@@ -423,11 +420,10 @@ describe("a reversal (criterion 17)", () => {
     const order = await buy(await ticketType());
     await run("order.checkout", { id: order.id, token: order.token, returnUrl: RETURN }, guest());
     await providerPays(order.id);
-    const provider = await env.DB.prepare(
+    const provider = await rawSql.first<{ event_id: string }>(
       "SELECT event_id FROM core_order_payment WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first<{ event_id: string }>();
+      order.id,
+    );
     expect(
       await refusal(
         run("order.reversePayment", { paymentId: provider?.event_id, reason: "No" }, staff(desk)),
@@ -481,12 +477,11 @@ describe("refunds go back the way the money came", () => {
     );
     expect(rest).toMatchObject({ amount: 3_000, order: { state: "refunded", refunded: 5_000 } });
     expect(await granted(order.id)).toBe(1);
-    const refunds = await env.DB.prepare(
+    const refunds = await rawSql.all(
       "SELECT method, recorded_kind, status, amount, requested_by FROM core_order_refund WHERE order_id = ? ORDER BY amount",
-    )
-      .bind(order.id)
-      .all();
-    expect(refunds.results).toEqual([
+      order.id,
+    );
+    expect(refunds).toEqual([
       {
         method: "recorded",
         recorded_kind: "transfer",
@@ -533,12 +528,11 @@ describe("refunds go back the way the money came", () => {
       state: "refunded",
       refunded: 100_000,
     });
-    const methods = await env.DB.prepare(
+    const methods = await rawSql.all(
       "SELECT method, sum(amount) AS amount FROM rec_order_payment WHERE order_id = ? GROUP BY method ORDER BY method",
-    )
-      .bind(order.id)
-      .all();
-    expect(methods.results).toEqual([
+      order.id,
+    );
+    expect(methods).toEqual([
       { method: "provider", amount: 20_000 },
       { method: "recorded", amount: 80_000 },
     ]);
@@ -557,11 +551,10 @@ describe("the database's guard on payment rows (criterion 17)", () => {
       ...values,
     };
     const columns = Object.keys(row);
-    return env.DB.prepare(
+    return rawSql.run(
       `INSERT INTO core_order_payment (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-    )
-      .bind(...Object.values(row))
-      .run();
+      ...Object.values(row),
+    );
   };
 
   it("refuses a voucher or stored value row without its ledger entry, and a recorded one without who", async () => {
@@ -613,14 +606,14 @@ describe("the database's guard on payment rows (criterion 17)", () => {
       /core_order_payment_amount/,
     );
     await expect(
-      env.DB.prepare("UPDATE core_order_payment SET amount = 1 WHERE event_id = ?")
-        .bind(paid.paymentId)
-        .run(),
+      rawSql.run("UPDATE core_order_payment SET amount = 1 WHERE event_id = ?", paid.paymentId),
     ).rejects.toThrow(/core_order_payment_fixed/);
     await expect(
-      env.DB.prepare("UPDATE core_order_payment SET recorded_by = ? WHERE event_id = ?")
-        .bind(member.id, paid.paymentId)
-        .run(),
+      rawSql.run(
+        "UPDATE core_order_payment SET recorded_by = ? WHERE event_id = ?",
+        member.id,
+        paid.paymentId,
+      ),
     ).rejects.toThrow(/core_order_payment_fixed/);
   });
 });
@@ -630,11 +623,10 @@ describe("erase", () => {
     const order = await buy(await ticketType());
     const paid = await record({ id: order.id, amount: 5_000, reference: "Payer ref 7731" });
     const person = (await loadOrderRow(db.query, order.id)).person_id;
-    const logged = await env.DB.prepare(
-      "SELECT id FROM core_audit WHERE operation = 'order.recordPayment' AND json_extract(input, '$.id') = ?",
-    )
-      .bind(order.id)
-      .first<{ id: string }>();
+    const logged = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_audit WHERE operation = 'order.recordPayment' AND input ->> 'id' = ?",
+      order.id,
+    );
     await run("person.erase", { id: person }, context(admin));
     const [row] = await hostRows(order.id);
     expect(row).toMatchObject({
@@ -643,11 +635,10 @@ describe("erase", () => {
       recorded_kind: "transfer",
       reference: null,
     });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; redacted: number }>(
       "SELECT a.input, (SELECT count(*) FROM core_audit_redactions r WHERE r.audit_id = a.id) AS redacted FROM core_audit a WHERE a.id = ?",
-    )
-      .bind(logged?.id)
-      .first<{ input: string; redacted: number }>();
+      logged?.id,
+    );
     expect(audit?.redacted).toBe(1);
     expect(audit?.input).not.toContain("7731");
   });
@@ -679,11 +670,10 @@ async function bookingState(id: string) {
 }
 
 async function refundsDue(orderId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all(
     "SELECT entered, reason FROM core_sellable_refund_due WHERE order_id = ?",
-  )
-    .bind(orderId)
-    .all();
+    orderId,
+  );
   return results;
 }
 
@@ -735,11 +725,10 @@ describe("a drop-in paid another way (review of PR #426)", () => {
       const order = await buy(await ticketType());
       await run("order.checkout", { id: order.id, token: order.token, returnUrl: RETURN }, guest());
       const paid = await record({ id: order.id, amount: 5_000 });
-      const notice = await env.DB.prepare(
+      const notice = await rawSql.first<{ body: string }>(
         "SELECT body FROM core_notifications WHERE dedupe_key = ?",
-      )
-        .bind(`order.payment_recorded:${paid.paymentId}`)
-        .first<{ body: string }>();
+        `order.payment_recorded:${paid.paymentId}`,
+      );
       expect(notice?.body).toContain("opened a payment page");
       // Without a page and under the threshold, nobody is told.
       const quiet = await record({ id: (await buy(await ticketType())).id, amount: 5_000 });
@@ -765,9 +754,7 @@ describe("a drop-in paid another way (review of PR #426)", () => {
     const order = await buy(await ticketType());
     const paid = await record({ id: order.id, amount: 5_000 });
     await expect(
-      env.DB.prepare("DELETE FROM core_order_payment WHERE event_id = ?")
-        .bind(paid.paymentId)
-        .run(),
+      rawSql.run("DELETE FROM core_order_payment WHERE event_id = ?", paid.paymentId),
     ).rejects.toThrow(/core_order_payment_kept/);
     const back = await run<{ refundId: string }>(
       "order.recordRefund",
@@ -775,18 +762,15 @@ describe("a drop-in paid another way (review of PR #426)", () => {
       staff(desk),
     );
     await expect(
-      env.DB.prepare("DELETE FROM core_order_refund WHERE id = ?").bind(back.refundId).run(),
+      rawSql.run("DELETE FROM core_order_refund WHERE id = ?", back.refundId),
     ).rejects.toThrow(/core_order_refund_kept/);
     await expect(
-      env.DB.prepare("UPDATE core_order_refund SET amount = 1 WHERE id = ?")
-        .bind(back.refundId)
-        .run(),
+      rawSql.run("UPDATE core_order_refund SET amount = 1 WHERE id = ?", back.refundId),
     ).rejects.toThrow(/core_order_refund_fixed/);
-    const view = await env.DB.prepare(
+    const view = await rawSql.first(
       "SELECT method, recorded_kind, amount, status FROM rec_order_refund WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(view).toEqual({
       method: "recorded",
       recorded_kind: "cash",

@@ -226,7 +226,7 @@ say "If your dashboard has no account tokens, use My Profile → API Tokens inst
 step "Name: crm-install-test"
 step "Permissions, all at Account level (the same ones docs/deploying.md lists for create-composable-os):"
 note "    Workers Scripts           Edit"
-note "    D1                        Edit"
+note "    Hyperdrive                Edit"
 note "    Workers R2 Storage        Edit"
 note "    Workers KV Storage        Edit"
 note "    Queues                    Edit"
@@ -250,7 +250,7 @@ if api "/accounts/${CF_TEST_ACCOUNT_ID}/tokens/verify" >/dev/null 2>&1 || api "/
 else
   warn "the token did not verify"; ok=false
 fi
-for check in "workers/scripts:Workers Scripts" "d1/database:D1" "r2/buckets:R2" "storage/kv/namespaces:KV" "queues:Queues" "vectorize/v2/indexes:Vectorize" "ai-gateway/gateways:AI Gateway"; do
+for check in "workers/scripts:Workers Scripts" "hyperdrive/configs:Hyperdrive" "r2/buckets:R2" "storage/kv/namespaces:KV" "queues:Queues" "vectorize/v2/indexes:Vectorize" "ai-gateway/gateways:AI Gateway"; do
   path="${check%%:*}"; label="${check#*:}"
   if api "/accounts/${CF_TEST_ACCOUNT_ID}/${path}" >/dev/null 2>&1; then say "✓ $label"; else warn "$label: no access"; ok=false; fi
 done

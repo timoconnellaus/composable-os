@@ -13,6 +13,7 @@ import {
   TWO_CLIENT_FIRST_ADMIN,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
@@ -58,18 +59,18 @@ let staffCookie = "";
 
 beforeAll(async () => {
   await setUpTwoClients(env);
-  const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+  const registry = twoClientRegistryDb(env);
   // Each client's staff address on the fleet's domain, marked; gym-a's allowed origins name its
   // own site and, wrongly, gym-b's staff address (a sibling, which the rule never lets in).
   await registry.batch([
     registry
       .prepare(
-        "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, 'staff', 1, 1)",
+        "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, 'staff', TRUE, TRUE)",
       )
       .bind(A, a.id),
     registry
       .prepare(
-        "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, 'staff', 1, 1)",
+        "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, 'staff', TRUE, TRUE)",
       )
       .bind(B, b.id),
     registry

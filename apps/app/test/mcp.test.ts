@@ -1,9 +1,9 @@
 // /mcp end to end in workerd (stage 2 AC2): OAuth discovery, and MCP tools generated from the
 // registry, read with the MCP TypeScript client. mcp-flows.test.ts covers AC3-7 and 9.
-import { env } from "cloudflare:workers";
 import { coreRegistry } from "@composable-os/core";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { toolInputSchema } from "../src/server/mcp/tools.ts";
+import { rawSql } from "./database.ts";
 import {
   appFor,
   call,
@@ -116,9 +116,7 @@ describe("tools from the registry (AC2)", () => {
     // tool is listed and every other call is refused (the role itself is tested in apps/runner).
     // Every staff account, pack roles included, reads published versions of a staff-read object
     // (ADR 0701), and its own Today (ADR 0874): those reads are all it is described.
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'ticketing.door' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET pack_role = 'ticketing.door' WHERE id = ?", coach.id);
     const client = await mcpClient(fetchApp, tokens.access_token);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names.filter((n) => n !== "describe_operations" && n !== "call_operation")).toEqual([]);

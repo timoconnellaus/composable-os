@@ -6,10 +6,11 @@
 // month closed while the read is failing says so in its closed version. A page cursor that does
 // not move stops the run. Another account starts its own history, and the old account's marker is
 // retired rather than left due every minute.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PAYOUT_CALLS_PER_RUN, RETIRED_AT } from "../src/finance/payout-sync.ts";
 import { type ActingUser, invokeByName, runPayoutsDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { payoutsDouble } from "./payouts-double.ts";
 
@@ -24,9 +25,7 @@ const dayOf = (n: number) => new Date(Date.UTC(2026, 0, n + 1)).toISOString().sl
 const sync = (iso: string) => runPayoutsDue(db, { integrations, clock: () => new Date(iso) });
 
 async function count(table: string): Promise<number> {
-  return (
-    (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`))?.n ?? 0;
 }
 
 /** One payout a day from day `from` to `to`, each synced that morning; the last day's minute. */
@@ -65,11 +64,11 @@ const notes = async (month: string, now: string) =>
 beforeAll(async () => {
   admin = await createUser("admin");
   const set = (key: string, value: unknown) =>
-    env.DB.prepare(
+    rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(key, JSON.stringify(value))
-      .run();
+      key,
+      JSON.stringify(value),
+    );
   await set("org_timezone", "Australia/Sydney");
   await set("order_currency", "AUD");
   await set("finance_settings", { yearStartMonth: 7, firstPeriod: "2026-01", categoryLabels: {} });
@@ -94,12 +93,12 @@ describe("an outage longer than the lookback loses no payout", () => {
   it("a revoked key is a failure: it keeps its place, says the connection needs attention, and a month closed meanwhile says so", async () => {
     double.mode.reads = "revoked";
     await daily(43, 62);
-    const marker = await env.DB.prepare(
+    const marker = await rawSql.first<{ state: string; done: unknown; reason: string }>(
       "SELECT state, done, reason FROM core_payout_sync WHERE next_at != ?",
-    )
-      .bind(RETIRED_AT)
-      .first<{ state: string; done: number; reason: string }>();
-    expect(marker).toMatchObject({ state: "failing", done: 0 });
+      RETIRED_AT,
+    );
+    expect(marker?.state).toBe("failing");
+    expect(flag(marker?.done)).toBe(false);
     expect(marker?.reason).toMatch(/401/);
     const preview = await notes("2026-02", morning(55));
     expect(preview.some((n) => /needs? attention/.test(n))).toBe(true);
@@ -125,9 +124,10 @@ describe("an outage longer than the lookback loses no payout", () => {
     double.mode.linesUnavailable = true;
     await daily(65, 84);
     expect(await count("core_payout")).toBe(60);
-    const marker = await env.DB.prepare("SELECT state FROM core_payout_sync WHERE next_at != ?")
-      .bind(RETIRED_AT)
-      .first<{ state: string }>();
+    const marker = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_payout_sync WHERE next_at != ?",
+      RETIRED_AT,
+    );
     expect(marker?.state).toBe("unavailable");
     double.mode.linesUnavailable = false;
     await catchUp(morning(85));
@@ -144,9 +144,10 @@ describe("the read never calls without end", () => {
     const result = await sync(morning(86));
     expect(result?.state).toBe("failing");
     expect(double.calls.listPayouts + double.calls.payoutLines - before).toBeLessThanOrEqual(3);
-    const marker = await env.DB.prepare("SELECT reason FROM core_payout_sync WHERE next_at != ?")
-      .bind(RETIRED_AT)
-      .first<{ reason: string }>();
+    const marker = await rawSql.first<{ reason: string }>(
+      "SELECT reason FROM core_payout_sync WHERE next_at != ?",
+      RETIRED_AT,
+    );
     expect(marker?.reason).toMatch(/cursor/);
     double.mode.stuck = false;
     double.mode.pageSize = 100;
@@ -157,20 +158,17 @@ describe("the read never calls without end", () => {
 
 describe("one history per account", () => {
   it("another account starts its own; the old marker is retired, not due every minute", async () => {
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_integration_connection SET status = 'disconnected' WHERE id = ?",
-    )
-      .bind(connection)
-      .run();
+      connection,
+    );
     const other = await double.connect(admin.id);
     // The old account's marker is due the next morning: that run starts the new account's.
     const result = await sync(morning(88));
     expect(result?.provider).toBe("fake");
-    const rows = (
-      await env.DB.prepare(
-        "SELECT account, since, next_at FROM core_payout_sync ORDER BY account",
-      ).all<{ account: string; since: string; next_at: string }>()
-    ).results;
+    const rows = await rawSql.all<{ account: string; since: string; next_at: string }>(
+      "SELECT account, since, next_at FROM core_payout_sync ORDER BY account",
+    );
     const mine = rows.find((r) => r.account.startsWith(other));
     const old = rows.find((r) => r.account.startsWith(connection));
     // From the first month finance counts, less 14 days: its own history.

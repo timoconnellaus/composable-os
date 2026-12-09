@@ -5,7 +5,7 @@
 // the view's read tool with exactly the arguments it shows, and nothing else. It may choose a view
 // about no one person itself (`screen.select`, the remote), never a person's, never for another
 // screen. All names here are fixture names.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -25,6 +25,7 @@ import {
   type RunToolInput,
 } from "../src/index.ts";
 import { outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { releasePackTools } from "./release-packs.ts";
@@ -196,17 +197,22 @@ beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
   controller = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-    .bind(JSON.stringify(["screens:control"]), controller.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+    JSON.stringify(["screens:control"]),
+    controller.id,
+  );
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id,
        installed_at, updated_at)
      VALUES (?, 'shipped', 'active', '1.0.0', 'fixture', ?, ?, ?, ?)`,
-  )
-    .bind(PACK, JSON.stringify(MANIFEST), admin.id, now, now)
-    .run();
+    PACK,
+    JSON.stringify(MANIFEST),
+    admin.id,
+    now,
+    now,
+  );
 }, 60_000);
 
 describe("pairing a screen", () => {
@@ -288,7 +294,7 @@ describe("pairing a screen", () => {
     // Another address is not counted with it.
     await new Tv("192.0.2.15").desk("screen.pairStart");
     // Counted by a keyed hash: no pairing row holds the address (stage 23 criterion 14).
-    const { results } = await env.DB.prepare("SELECT * FROM core_screen_pairing").all();
+    const results = await rawSql.all("SELECT * FROM core_screen_pairing");
     expect(results.length).toBeGreaterThan(10);
     expect(JSON.stringify(results)).not.toContain("192.0.2.14");
   });
@@ -342,12 +348,16 @@ describe("what a screen shows and reads", () => {
     const notShown = await refusal(tv.call(`x.${PACK}.boardRead`));
     expect(notShown.details).toMatchObject({ rule: "screen_view" });
     // Audited as the screen's, its input not kept.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; outcome: string; input: string }>(
       "SELECT actor, outcome, input FROM core_audit WHERE operation = ? AND user_id = ? ORDER BY at DESC",
-    )
-      .bind(`x.${PACK}.classRead`, deviceId)
-      .first<{ actor: string; outcome: string; input: string }>();
-    expect(audit).toEqual({ actor: "device", outcome: "forbidden", input: "null" });
+      `x.${PACK}.classRead`,
+      deviceId,
+    );
+    expect({ ...audit, input: jsonColumn(audit?.input) }).toEqual({
+      actor: "device",
+      outcome: "forbidden",
+      input: null,
+    });
   });
 
   it("checks the view is installed and its arguments parse", async () => {

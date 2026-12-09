@@ -156,7 +156,7 @@ export const supportGrantApprove = defineOperation({
       sql`INSERT INTO core_user
             (id, name, email, email_verified, image, role, kind, support_grant_id, created_at, updated_at)
           SELECT ${userId}, ${supportUserName(grant.staff_email)}, ${supportUserEmail(grant.id)},
-            0, NULL, role, 'human', id, ${ctx.now}, ${ctx.now}
+            false, NULL, role, 'human', id, ${ctx.now}, ${ctx.now}
           FROM core_support_grants
           WHERE id = ${grant.id} AND status = 'approved' AND user_id = ${userId}`.compile(ctx.db),
     );

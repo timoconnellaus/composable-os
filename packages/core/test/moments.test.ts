@@ -5,10 +5,10 @@
 // an instant is a length of time, the same on both sides of a clock change. That each due record
 // starts one run however many ticks see it (the key is the record and the field's value) is the
 // runner's: apps/runner/test/bookings-messages.test.ts.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, MOMENT_LOOKBACK_MINUTES, recordsAtMoment } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -137,11 +137,12 @@ describe("minutes read per record", () => {
     // No setting stored and no installed manifest to default from: only the own number counts.
     expect((await due(trigger, shift(start, -180))).map((m) => m.id)).toEqual([]);
     expect((await due(trigger, shift(start, -60))).map((m) => m.id)).toEqual([own]);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extension_settings (extension_id, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (extension_id) DO UPDATE SET value = excluded.value",
-    )
-      .bind(ext, JSON.stringify({ reminder: 120 }), new Date().toISOString())
-      .run();
+      ext,
+      JSON.stringify({ reminder: 120 }),
+      new Date().toISOString(),
+    );
     expect((await due(trigger, shift(start, -120))).map((m) => m.id).sort()).toEqual(
       [fallback, none].sort(),
     );
@@ -244,11 +245,16 @@ describe("only due rows are read (the review's finding)", () => {
       [ran, `${ran}:${start}`],
       [keep, `${keep}:2027-04-01T08:00:00.000Z`],
     ] as const) {
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, started_at, updated_at) VALUES (?, 'mom.remind', ?, ?, ?, ?, 'completed', ?, ?)",
-      )
-        .bind(`arn_${unique("m")}`, ext, JSON.stringify({ key }), KLASS, id, now, now)
-        .run();
+        `arn_${unique("m")}`,
+        ext,
+        JSON.stringify({ key }),
+        KLASS,
+        id,
+        now,
+        now,
+      );
     }
     const fresh = await recordsAtMoment(db.query, before, new Date(at), 100, {
       conditions,

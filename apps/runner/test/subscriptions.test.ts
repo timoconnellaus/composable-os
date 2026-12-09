@@ -4,6 +4,7 @@
 // is refused and changes nothing; a cancel at the period's end goes through the gatekeeper's
 // action and shows only once the provider's event says so. What is subscribed to is the online
 // plan fixture (packages/core/test/fixtures/onlineplan), reconciled as a shipped pack would be.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -12,11 +13,13 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import planExtension from "../../../packages/core/test/fixtures/onlineplan/index.ts";
 import { signatureHeader } from "../../../packages/gatekeeper-payments/src/signature.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -38,9 +41,7 @@ function staff(user: ActingUser) {
 const guest = { principal: { kind: "public" as const }, db, integrations };
 
 async function subscription(id: string) {
-  return env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
 }
 
 /** Posts a provider delivery to the gatekeeper's webhook, signed with `secret`. */
@@ -100,7 +101,7 @@ describe("the billing portal through the integration host", () => {
       .select("resources")
       .where("id", "=", connectionId)
       .executeTakeFirstOrThrow();
-    const key = (JSON.parse(bound.resources) as { key: string }[])[0]?.key ?? resource;
+    const key = (jsonColumn(bound.resources) as { key: string }[])[0]?.key ?? resource;
     const args = [{ customerRef: "fcus_someone", returnUrl: RETURN }];
     for (const [actor, origin] of [
       ["mcp", { surface: "mcp" }],
@@ -174,11 +175,10 @@ describe("a subscription through the fake provider", () => {
     const sub = (await subscription(started.subscriptionId)) as Record<string, unknown>;
     expect(sub.provider_ref).toMatch(/^fsub_/);
     // The trial's zero invoice is no order.
-    const none = await env.DB.prepare(
+    const none = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_order WHERE subscription_id = ?",
-    )
-      .bind(started.subscriptionId)
-      .first<{ n: number }>();
+      started.subscriptionId,
+    );
     expect(none?.n).toBe(0);
 
     // The trial ends and the provider charges the first period: it reports it, signed.
@@ -230,11 +230,10 @@ describe("a subscription through the fake provider", () => {
     expect((await deliver(renewal)).status).toBe(200);
     await vi.waitFor(
       async () => {
-        const order = await env.DB.prepare(
+        const order = await rawSql.first(
           "SELECT state, total, period_start FROM core_order WHERE subscription_id = ?",
-        )
-          .bind(started.subscriptionId)
-          .first();
+          started.subscriptionId,
+        );
         expect(order).toEqual({ state: "paid", total: 2900, period_start: periodStart });
       },
       { timeout: 15_000 },
@@ -252,14 +251,13 @@ describe("a subscription through the fake provider", () => {
     );
     await vi.waitFor(
       async () =>
-        expect((await subscription(started.subscriptionId))?.cancel_at_period_end).toBe(1),
+        expect(flag((await subscription(started.subscriptionId))?.cancel_at_period_end)).toBe(true),
       { timeout: 15_000 },
     );
-    const orders = await env.DB.prepare(
+    const orders = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_order WHERE subscription_id = ?",
-    )
-      .bind(started.subscriptionId)
-      .first<{ n: number }>();
+      started.subscriptionId,
+    );
     expect(orders?.n).toBe(1);
   });
 });

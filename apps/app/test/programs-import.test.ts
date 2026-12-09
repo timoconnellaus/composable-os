@@ -8,7 +8,7 @@
 // sets); a dry run writes nothing; a bad folder stops before any write, each problem with its file
 // and line; a re-run makes nothing twice; a coach's edit since is kept; what the import brings in
 // starts no automation and sends no message; a member reads their own imported training; one
-// batch of 25 sets stays far inside D1's limits.
+// batch of 25 sets stays far inside the limits.
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -26,7 +26,7 @@ import {
   recordTriggerSource,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -42,10 +42,11 @@ import bookings from "../../../packs/bookings/index.ts";
 import programs from "../../../packs/programs/index.ts";
 import { handleApi } from "../src/server/http/api.ts";
 import { boundTestEnv } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const EXERCISE = "programs.exercise";
 const PROGRAM = "programs.program";
 const SESSION = "programs.session";
@@ -133,29 +134,27 @@ const run = (plan = readProgramsFolder(folder()), dryRun = false) =>
 
 const rows = async (object: string) => {
   const table = `x_${object.replace(".", "_")}`;
-  return (
-    await env.DB.prepare(
-      `SELECT t.* FROM ${table} t JOIN core_import_key k ON k.record_id = t.id WHERE k.object_type = ? AND k.import_key LIKE ?`,
-    )
-      .bind(object, `%${tag}%`)
-      .all<Record<string, unknown>>()
-  ).results;
+  return await rawSql.all<Record<string, unknown>>(
+    `SELECT t.* FROM ${table} t JOIN core_import_key k ON k.record_id = t.id WHERE k.object_type = ? AND k.import_key LIKE ?`,
+    object,
+    `%${tag}%`,
+  );
 };
 const keyed = async (object: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_import_key WHERE object_type = ? AND import_key LIKE ?",
+      object,
+      `%${tag}%`,
     )
-      .bind(object, `%${tag}%`)
-      .first<{ n: number }>()
   )?.n ?? 0;
 const personKeys = async (object: string, person: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_import_key WHERE object_type = ? AND import_key LIKE ?",
+      object,
+      `${person}|%`,
     )
-      .bind(object, `${person}|%`)
-      .first<{ n: number }>()
   )?.n ?? 0;
 
 beforeAll(async () => {
@@ -466,7 +465,7 @@ describe("cos programs import against the real host", () => {
     expect(made.flatMap((m) => matchNotificationRoutes(m, [route]))).toHaveLength(1);
   });
 
-  it("one call's batch of 25 sets stays far inside D1's statement and bound-value limits", async () => {
+  it("one call's batch of 25 sets stays far inside the statement and bound-value limits", async () => {
     const batches: { statements: number; maxBound: number }[] = [];
     const counting: CrmDb = {
       query: db.query,
@@ -506,7 +505,7 @@ describe("cos programs import against the real host", () => {
     );
     expect(out.results.every((r: { outcome: string }) => r.outcome === "created")).toBe(true);
     const biggest = batches.reduce((a, b) => (b.statements > a.statements ? b : a));
-    // D1 runs at most 1,000 statements an invocation, each with at most 100 bound values. One
+    // A call runs at most 1,000 statements an invocation, each with at most 100 bound values. One
     // call is one batch of about 4 statements a set (105 for 25 when this was written): the door's
     // 25 records a call keep it there whatever the folder's size.
     expect(batches).toHaveLength(1);
@@ -518,11 +517,10 @@ describe("cos programs import against the real host", () => {
     const ana = people.ana?.personId as string;
     const mentions = async () =>
       (
-        await env.DB.prepare(
-          "SELECT count(*) AS n FROM core_import_key WHERE instr(lower(import_key), lower(?1)) > 0 OR instr(lower(written), lower(?1)) > 0",
+        await rawSql.first<{ n: number }>(
+          "SELECT count(*) AS n FROM core_import_key WHERE lower(import_key) LIKE '%' || lower(?1) || '%' OR lower(CAST(written AS text)) LIKE '%' || lower(?1) || '%'",
+          ana,
         )
-          .bind(ana)
-          .first<{ n: number }>()
       )?.n ?? 0;
     expect(await mentions()).toBeGreaterThan(0);
     await invoke("person.erase", { id: ana }, staff());

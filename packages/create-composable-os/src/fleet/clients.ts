@@ -1,7 +1,8 @@
 // The operator's commands for a host of many clients (stage 66 step 7, ADR 0618): `cos client
 // add`, `pause`, `resume`, `list`, `secret set|remove`, `export`, `import` and `remove`. Each runs
-// over the registry (a `D1Database`: D1's REST API from `cos`, Node's SQLite in the tests) and the
-// operator's Worker (`Operator`), so the same code is what the tests drive.
+// over the registry (its `RegistryStatements`: the fleet database's `registry` schema from `cos`,
+// PGlite in the tests) and the operator's Worker (`Operator`), so the same code is what the tests
+// drive.
 //
 // Every command that changes more than one thing records where it has got to in
 // `registry_operations` (registry migration 0795), and a second run of the same command for the
@@ -12,6 +13,8 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import type { Migration, MigrationLevel } from "@composable-os/db";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
+import type { SchemaExportPart as ExportPart } from "@composable-os/db/postgres-transfer";
 import {
   type ClientId,
   type ClientStatus,
@@ -48,10 +51,10 @@ import {
   listHostnames,
   type NewClient,
   newClientProblems,
+  promoteHostname,
   readClient,
   recordCustomHostnameId,
   recordSchemaVersion,
-  removeClientRows,
   removeHostname,
   saveOperation,
   setClientStatus,
@@ -60,7 +63,6 @@ import {
   verifyHostname,
   wasRemoved,
 } from "@composable-os/db/registry-writes";
-import type { ExportPart } from "@composable-os/db/sql-export";
 import {
   flagsProblem,
   transferPathProblem,
@@ -75,6 +77,7 @@ import {
   clientTxtValue,
   type FleetEdge,
   NotOursError,
+  ownDomainWorker,
   recordsFor,
   saasStep,
   type TxtLookup,
@@ -84,7 +87,11 @@ import type { Operator } from "./operator-client.ts";
 export class FleetError extends Error {}
 
 export interface FleetContext {
-  registry: D1Database;
+  /**
+   * The fleet database's `registry` schema (stage 67 step 11), reached by `cos` with the fleet's
+   * connection string (`COS_FLEET_DATABASE_URL`); each client is a schema of the same database.
+   */
+  registry: RegistryStatements;
   operator: Operator;
   fleet: FleetState;
   /** The installed release's core migrations: what a client's database is migrated with. */
@@ -225,6 +232,43 @@ export function canonicalDomain(domain: string): string | null {
 /** The registrable domain of a hostname (packages/db's, also what cos-front refuses under). */
 export { registrableDomain };
 
+/** Whether a hostname is on the fleet's own domain (where `cos` attaches it to cos-app). */
+export function onFleetDomain(fleet: FleetState, hostname: string): boolean {
+  const domain = canonicalDomain(fleet.domain) ?? fleet.domain;
+  return hostname.endsWith(`.${domain}`);
+}
+
+/**
+ * Whether a client's hostname is on the client's own domain: its web hostname, and since stage 67
+ * step 13 a staff or desk hostname off the fleet's domain. Each is a Cloudflare for SaaS custom
+ * hostname, added unverified, its DNS records printed, served once `cos client hostname verify`
+ * finds it proved and named by the client's TXT.
+ */
+export function onOwnDomain(fleet: FleetState, h: { hostname: string; surface: string }): boolean {
+  return h.surface === "web" || !onFleetDomain(fleet, h.hostname);
+}
+
+/**
+ * The registrable domain of a client's staff hostname on its own domain, or null: where its desk
+ * hostname on its own domain must be too.
+ */
+export function ownStaffDomain(
+  fleet: FleetState,
+  hostnames: readonly { hostname: string; surface: string }[],
+): string | null {
+  const own = hostnames.find((h) => h.surface === "staff" && !onFleetDomain(fleet, h.hostname));
+  return own ? registrableDomain(own.hostname) : null;
+}
+
+/**
+ * The desk hostname that goes with a staff hostname on the client's own domain (`--desk`): its
+ * first label replaced by `desk` (`admin.gym.example` gives `desk.gym.example`), where the
+ * client's TV pairs.
+ */
+export function deskHostnameBeside(staff: string): string {
+  return `desk.${staff.slice(staff.indexOf(".") + 1)}`;
+}
+
 /**
  * What is wrong with a hostname for this fleet on its surface, beyond the registry's own rules
  * (stage 66 step 8, ADR 0619; the owner's rule of 2026-11-27, ADR 0616 "Cookies"):
@@ -232,13 +276,17 @@ export { registrableDomain };
  *   never anywhere under the fleet domain's registrable domain, where a page could set cookies
  *   for the staff hostnames beside it (no Public Suffix listing is assumed: review of #526, S3);
  * - a **staff**, **desk** or **preview** hostname is served by cos-app (our code only), so it is on
- *   the fleet's own domain, where `cos` attaches it;
+ *   the fleet's own domain, where `cos` attaches it; or, a **staff** or **desk** hostname, on the
+ *   client's own domain (stage 67 step 13, ADR 0619 amended 2026-12-09): a subdomain, never
+ *   elsewhere under the fleet's registrable domain, and a desk hostname there only on the same
+ *   domain as the client's staff hostname (`staffDomain`);
  * - none is the fleet's CNAME target `clients.<domain>`.
  */
 export function hostnameProblem(
   fleet: FleetState,
   hostname: string,
   surface: "staff" | "web" | "desk" | "preview",
+  own: { staffDomain?: string | null } = {},
 ): string | null {
   const domain = canonicalDomain(fleet.domain) ?? fleet.domain;
   const registrable = registrableDomain(domain);
@@ -256,19 +304,38 @@ export function hostnameProblem(
       ? `${hostname} is a bare domain: use a subdomain (www.${hostname}), and redirect the bare domain to it in the client's own DNS`
       : null;
   }
-  return hostname.endsWith(`.${domain}`)
-    ? null
-    : `${hostname}: a client's ${surface} hostname is on the fleet's domain (${domain}), where cos attaches it`;
+  if (hostname.endsWith(`.${domain}`)) return null;
+  if (surface === "preview" || isUnder(hostname, registrable)) {
+    return `${hostname}: a client's ${surface} hostname is on the fleet's domain (${domain}), where cos attaches it${surface === "preview" ? "" : ", or on the client's own domain"}`;
+  }
+  // On the client's own domain: a subdomain, for the same reason as a web hostname (the CNAME).
+  if (registrableDomain(hostname) === hostname) {
+    return `${hostname} is a bare domain: use a subdomain (${surface === "staff" ? "admin" : "desk"}.${hostname})`;
+  }
+  if (surface === "desk") {
+    if (!own.staffDomain) {
+      return `${hostname}: a desk hostname on the client's own domain goes with its staff hostname there (--staff-hostname); without one it is on the fleet's domain (${domain})`;
+    }
+    if (registrableDomain(hostname) !== own.staffDomain) {
+      return `${hostname}: a desk hostname is on the same domain as the client's staff hostname (${own.staffDomain})`;
+    }
+  }
+  return null;
 }
 
 /** Every hostname problem of a client to add (`hostnameProblem`, one line each). */
 export function fleetHostnameProblems(ctx: FleetContext, client: NewClient): string[] {
-  const own = client.hostnames.some((h) => h.surface === "web") ? ownDomainsProblem(ctx) : null;
+  const owned = client.hostnames.filter((h) => onOwnDomain(ctx.fleet, h));
+  const own = owned.length ? ownDomainsProblem(ctx) : null;
+  const staffDomain = ownStaffDomain(ctx.fleet, client.hostnames);
+  const what = owned.every((h) => h.surface === "web")
+    ? "a web hostname (the client's own domain)"
+    : "a hostname on the client's own domain";
   return [
     ...client.hostnames
-      .map((h) => hostnameProblem(ctx.fleet, h.hostname, h.surface))
+      .map((h) => hostnameProblem(ctx.fleet, h.hostname, h.surface, { staffDomain }))
       .filter((p): p is string => p !== null),
-    ...(own ? [`a web hostname (the client's own domain): ${own}`] : []),
+    ...(own ? [`${what}: ${own}`] : []),
   ];
 }
 
@@ -546,10 +613,20 @@ export function additionsFrom(
  * The client as it would be added: its staff hostname on the fleet's domain unless named, a desk
  * hostname there when asked for, and a web hostname (its own domain) only when one is named,
  * written **unverified**: it is served once `cos client hostname verify` finds it active.
+ *
+ * A staff hostname named on the client's own domain (stage 67 step 13) is written unverified too,
+ * with `<id>-admin.<domain>` beside it, verified, as its staff address until it is verified (when
+ * it takes over and the fallback goes). `--desk` then gives the desk hostname beside it on the
+ * client's own domain (`deskHostnameBeside`), unverified, with no fallback.
  */
 export function plannedClient(ctx: FleetContext, input: AddInput): NewClient {
   const id = input.id;
-  const desk = input.deskHostname ?? (input.desk ? `${id}-desk.${ctx.fleet.domain}` : null);
+  const fallback = `${id}-admin.${ctx.fleet.domain}`;
+  const staff = input.staffHostname ?? fallback;
+  const ownStaff = !onFleetDomain(ctx.fleet, staff);
+  const desk =
+    input.deskHostname ??
+    (input.desk ? (ownStaff ? deskHostnameBeside(staff) : `${id}-desk.${ctx.fleet.domain}`) : null);
   return {
     id,
     environment: ctx.fleet.environment,
@@ -558,8 +635,21 @@ export function plannedClient(ctx: FleetContext, input: AddInput): NewClient {
     locationHint: input.locationHint ?? null,
     imported: input.imported ?? false,
     hostnames: [
-      { hostname: input.staffHostname ?? `${id}-admin.${ctx.fleet.domain}`, surface: "staff" },
-      ...(desk ? [{ hostname: desk, surface: "desk" as const }] : []),
+      ...(ownStaff
+        ? [
+            { hostname: staff, surface: "staff" as const, verified: false },
+            { hostname: fallback, surface: "staff" as const },
+          ]
+        : [{ hostname: staff, surface: "staff" as const }]),
+      ...(desk
+        ? [
+            {
+              hostname: desk,
+              surface: "desk" as const,
+              ...(onFleetDomain(ctx.fleet, desk) ? {} : { verified: false }),
+            },
+          ]
+        : []),
       {
         hostname: input.previewHostname ?? previewHostnameOf(ctx, id),
         surface: "preview" as const,
@@ -631,14 +721,31 @@ export async function previewHostnameCommand(
   return 0;
 }
 
-/** The lines that tell the operator what the client adds to its DNS for its own domain. */
-export function dnsInstructions(ctx: FleetContext, id: string, hostname: string): string[] {
+/**
+ * The lines that tell the operator what the client adds to its DNS for a hostname on its own
+ * domain (a web hostname; a staff or desk hostname, stage 67 step 13). We never write the client's
+ * zone: the client adds them.
+ */
+export function dnsInstructions(
+  ctx: FleetContext,
+  id: string,
+  hostname: string,
+  surface: string = "web",
+): string[] {
   const target = fleetClientTarget(canonicalDomain(ctx.fleet.domain) ?? ctx.fleet.domain);
   return [
     `  ${hostname}: unverified, served nowhere yet. The client adds, at its DNS provider:`,
     ...recordsFor(hostname, target, ctx.fleet.environment, id).map(
       (r) => `    ${r.type.padEnd(5)} ${r.name}  ${r.value}    (${r.why})`,
     ),
+    ...(surface === "staff"
+      ? [
+          "  The CNAME must stay DNS only: a proxied one carries no WebSockets, and the staff app's assistant uses one.",
+          `  Once verified it is ${id}'s staff address (a passkey is bound to the hostname it is made on): send the first admin's setup link for it only then.`,
+        ]
+      : surface === "desk"
+        ? [`  Once verified it is ${id}'s desk hostname, where its TV pairs.`]
+        : []),
     `  then: cos client hostname verify ${id} ${hostname}`,
   ];
 }
@@ -718,9 +825,9 @@ async function attachHostnames(ctx: FleetContext, id: string, client: NewClient)
     return;
   }
   for (const h of client.hostnames) {
-    if (h.surface === "web") {
+    if (onOwnDomain(ctx.fleet, h)) {
       await ownCustomHostname(ctx, id as ClientId, h.hostname);
-      for (const line of dnsInstructions(ctx, id, h.hostname)) ctx.io.out(line);
+      for (const line of dnsInstructions(ctx, id, h.hostname, h.surface)) ctx.io.out(line);
     } else {
       try {
         ctx.io.out(`  ${await ctx.edge.attachFleetHostname(h.hostname)}`);
@@ -832,7 +939,7 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
   ctx.io.out(REFRESH_NOTE);
   await awaitReachable(
     ctx,
-    client.hostnames.filter((h) => h.surface !== "web").map((h) => h.hostname),
+    client.hostnames.filter((h) => !onOwnDomain(ctx.fleet, h)).map((h) => h.hostname),
   );
   return 0;
 }
@@ -878,12 +985,17 @@ export async function awaitReachable(ctx: FleetContext, hostnames: string[]): Pr
 }
 
 /**
- * Refuses a web hostname whose registrable domain another client already has a hostname under:
- * whoever holds a domain's DNS holds every name under it, so one domain is one client's.
+ * Refuses a hostname on the client's own domain (web, staff or desk) whose registrable domain
+ * another client already has a hostname under: whoever holds a domain's DNS holds every name under
+ * it, so one domain is one client's.
  */
-async function refuseSharedDomain(ctx: FleetContext, id: string, client: NewClient) {
+async function refuseSharedDomain(
+  ctx: FleetContext,
+  id: string,
+  client: Pick<NewClient, "hostnames">,
+) {
   for (const h of client.hostnames) {
-    if (h.surface !== "web") continue;
+    if (!onOwnDomain(ctx.fleet, h)) continue;
     const domain = registrableDomain(h.hostname);
     const { results } = await ctx.registry
       .prepare(
@@ -900,18 +1012,30 @@ async function refuseSharedDomain(ctx: FleetContext, id: string, client: NewClie
   }
 }
 
-// --- a client's own domain (stage 66 step 8) -----------------------------------------------------
+// --- a client's own domain (stage 66 step 8; staff and desk, stage 67 step 13) -----------------
+
+/** The surfaces a hostname on a client's own domain is added for. */
+export type OwnDomainSurface = "web" | "staff" | "desk";
+
+const OWN_DOMAIN_SURFACES: readonly OwnDomainSurface[] = ["web", "staff", "desk"];
 
 /**
- * `cos client hostname add|verify|remove|list <id> [<hostname>]`: a client's own web domain.
+ * `cos client hostname add|verify|remove|list <id> [<hostname>] [--surface web|staff|desk]`: a
+ * hostname on a client's own domain. Its web hostname (stage 66 step 8), served by cos-front; or a
+ * staff or desk hostname there (stage 67 step 13, ADR 0619 amended 2026-12-09), served by cos-app.
  * - **add**: the registry records it unverified, and the fleet's zone gets a custom hostname for
- *   it, validated by TXT records the command prints for the client to add (ownership and the
- *   certificate) beside the CNAME that sends its visitors. Refused anywhere under the fleet's
- *   registrable domain, on a domain another client has, and for a fleet whose zone is not known.
- * - **verify**: only when Cloudflare reports the custom hostname and its certificate active: then
- *   its route to cos-front, then the registry's mark. Until then it says what is pending, and
- *   changes nothing.
- * - **remove**: asks for the id; its route and custom hostname, then the registry's row.
+ *   it; the command prints the DNS records the client adds (a DNS-only CNAME to the fleet's target
+ *   and the TXT naming the client). Refused anywhere under the fleet's registrable domain (a staff
+ *   or desk hostname on the fleet's domain is `cos client add`'s), on a domain another client has,
+ *   as a second one of its surface, and for a fleet whose zone is not known. `--surface` is given
+ *   at add only: verify and remove read the surface from the registry's row.
+ * - **verify**: only when Cloudflare reports the custom hostname and its certificate active and
+ *   the TXT names this client of this environment: then its route (cos-front for web, cos-app for
+ *   staff and desk), then the registry's mark. A staff or desk hostname becomes the surface's
+ *   address at once, and the one on the fleet's domain it replaces is detached and removed. Until
+ *   then it says what is pending, and changes nothing.
+ * - **remove**: asks for the id; its route and custom hostname, then the registry's row. The
+ *   client's staff address is never removed.
  * Each finds before it makes, so a re-run converges.
  */
 export async function hostnameCommand(
@@ -919,7 +1043,7 @@ export async function hostnameCommand(
   verb: string,
   raw: string,
   name?: string,
-  { adopt = false }: { adopt?: boolean } = {},
+  { adopt = false, surface: given }: { adopt?: boolean; surface?: string } = {},
 ): Promise<number> {
   const id = idOf(raw);
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
@@ -932,41 +1056,61 @@ export async function hostnameCommand(
     return 0;
   }
   if (!["add", "verify", "remove"].includes(verb) || !name) {
-    throw new FleetError("cos client hostname add|verify|remove <id> <hostname> | list <id>");
+    throw new FleetError(
+      "cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | list <id>",
+    );
+  }
+  if (given !== undefined && verb !== "add") {
+    throw new FleetError(`--surface is given at add only: ${verb} reads it from the registry`);
+  }
+  const surface = (given ?? "web") as OwnDomainSurface;
+  if (!OWN_DOMAIN_SURFACES.includes(surface)) {
+    throw new FleetError(`--surface is ${OWN_DOMAIN_SURFACES.join(", ")}`);
   }
   const hostname = canonicalDomain(name);
   if (!hostname) throw new FleetError(`${name} is not a hostname`);
   const rows = await listHostnames(ctx.registry, id);
   const row = rows.find((h) => h.hostname === hostname);
   if (verb === "add") {
-    const problem = hostnameProblem(ctx.fleet, hostname, "web");
+    if (surface !== "web" && onFleetDomain(ctx.fleet, hostname)) {
+      throw new FleetError(
+        `Cannot add ${hostname}: a ${surface} hostname on the fleet's domain is attached by cos client add; this adds one on the client's own domain`,
+      );
+    }
+    const problem = hostnameProblem(ctx.fleet, hostname, surface, {
+      staffDomain: ownStaffDomain(ctx.fleet, rows),
+    });
     if (problem) throw new FleetError(`Cannot add ${hostname}: ${problem}`);
-    const others = rows.filter((h) => h.surface === "web" && h.hostname !== hostname);
+    if (row && row.surface !== surface) {
+      throw new FleetError(`${hostname} is ${id}'s ${row.surface} hostname already`);
+    }
+    const others = rows.filter(
+      (h) => h.surface === surface && h.hostname !== hostname && onOwnDomain(ctx.fleet, h),
+    );
     if (others.length) {
       throw new FleetError(
-        `${id} has a web hostname already (${others.map((h) => h.hostname).join(", ")}): remove it first`,
+        surface === "web"
+          ? `${id} has a web hostname already (${others.map((h) => h.hostname).join(", ")}): remove it first`
+          : `${id} has a ${surface} hostname on its own domain already (${others.map((h) => h.hostname).join(", ")}): remove it first`,
       );
     }
     const taken = await hostnamesTaken(ctx.registry, [hostname]);
     if (taken.some((t) => t.client !== id)) {
       throw new FleetError(`Taken: ${hostname} (${taken[0]?.client})`);
     }
-    await refuseSharedDomain(ctx, id, {
-      id,
-      environment: ctx.fleet.environment,
-      tier: "standard",
-      hostnames: [{ hostname, surface: "web" }],
-    });
+    await refuseSharedDomain(ctx, id, { hostnames: [{ hostname, surface }] });
     const own = ownDomainsProblem(ctx);
     if (own) throw new FleetError(`Cannot add ${hostname}: ${own}`);
     if (ctx.dryRun) {
-      ctx.io.out(`Would add ${hostname} to ${id}, unverified. Nothing was changed (--dry-run).`);
+      ctx.io.out(
+        `Would add ${hostname} to ${id} as its ${surface} hostname, unverified. Nothing was changed (--dry-run).`,
+      );
       return 0;
     }
     if (adopt) {
       // Adopting takes a custom hostname whose id this registry lost, never another deployment's
       // (review of #543, N1): the domain's own TXT must already name this environment's client,
-      // and no other Worker (another deployment's cos-front) may hold its route.
+      // and no other Worker (another deployment's cos-front or cos-app) may hold its route.
       const edge = ctx.edge as FleetEdge;
       const mine = clientTxtValue(ctx.fleet.environment, id);
       let named: string[];
@@ -982,10 +1126,10 @@ export async function hostnameCommand(
           `Cannot adopt ${hostname}: its TXT ${clientTxtName(hostname)} does not say only ${mine} (${named.join(", ") || "none"}), so it may be another deployment's. Nothing was changed.`,
         );
       }
-      const other = await edge.otherRouteWorker(hostname);
+      const other = await edge.otherRouteWorker(hostname, ownDomainWorker(surface));
       if (other) {
         throw new FleetError(
-          `Cannot adopt ${hostname}: its route is ${other}'s, not this deployment's cos-front, so it is another deployment's. Nothing was changed.`,
+          `Cannot adopt ${hostname}: its route is ${other}'s, not this deployment's ${surface === "web" ? "cos-front" : "cos-app"}, so it is another deployment's. Nothing was changed.`,
         );
       }
       await confirmFor(
@@ -994,7 +1138,7 @@ export async function hostnameCommand(
         `This adopts the custom hostname ${hostname} already on the zone as the one this deployment made for ${id} (only after a crash lost its id)`,
       );
     }
-    await addHostname(ctx.registry, id, hostname, "web", {
+    await addHostname(ctx.registry, id, hostname, surface, {
       callbackHostname: ctx.fleet.callbackHostname,
     });
     try {
@@ -1005,16 +1149,33 @@ export async function hostnameCommand(
       throw error;
     }
     await repairFallback(ctx);
-    ctx.io.out(`Added ${hostname} to ${id}:`);
-    for (const line of dnsInstructions(ctx, id, hostname)) ctx.io.out(line);
+    ctx.io.out(
+      `Added ${hostname} to ${id}${surface === "web" ? "" : ` as its ${surface} hostname`}:`,
+    );
+    for (const line of dnsInstructions(ctx, id, hostname, surface)) ctx.io.out(line);
+    const replaced = rows.find(
+      (h) => h.surface === surface && h.primary && onFleetDomain(ctx.fleet, h.hostname),
+    );
+    if (replaced && surface === "staff") {
+      ctx.io.out(
+        `  Once verified it replaces ${replaced.hostname}, which is then detached: a passkey made on ${replaced.hostname} stops working, and ${id}'s staff sign in at ${hostname} and add one again.`,
+      );
+    } else if (replaced) {
+      ctx.io.out(
+        `  Once verified it replaces ${replaced.hostname}, which is then detached: a TV paired there pairs again at ${hostname}.`,
+      );
+    }
     return 0;
   }
   if (!ctx.edge)
     throw new FleetError("This fleet's zone is not known: run cos fleet install again");
   const edge = ctx.edge;
-  if (!row || row.surface !== "web") {
-    throw new FleetError(`${hostname} is not a web hostname of ${id}`);
+  if (!row || !onOwnDomain(ctx.fleet, row)) {
+    throw new FleetError(
+      `${hostname} is not a web hostname of ${id}, nor a staff or desk hostname on its own domain`,
+    );
   }
+  const worker = ownDomainWorker(row.surface);
   const ours = row.customHostnameId;
   if (verb === "verify") {
     if (!ours) {
@@ -1062,7 +1223,7 @@ export async function hostnameCommand(
     ];
     if (missing.length) {
       ctx.io.out(`${hostname} is not verified: ${missing.join("; ")}. Nothing was changed.`);
-      for (const line of dnsInstructions(ctx, id, hostname)) ctx.io.out(line);
+      for (const line of dnsInstructions(ctx, id, hostname, row.surface)) ctx.io.out(line);
       return 1;
     }
     if (ctx.dryRun) {
@@ -1070,29 +1231,58 @@ export async function hostnameCommand(
       return 0;
     }
     await repairFallback(ctx);
-    // The route first, the mark last: a hostname marked verified is one cos-front is reached on.
+    // The route first, the mark last: a hostname marked verified is one its Worker is reached on.
     // A route of it that is another Worker's (another deployment's) is refused, never re-pointed.
     try {
-      await edge.routeToFront(hostname);
+      if (worker === "front") await edge.routeToFront(hostname);
+      else await edge.routeToApp(hostname);
     } catch (error) {
       if (error instanceof NotOursError)
         throw new FleetError(`${error.message}. Nothing was changed.`);
       throw error;
     }
-    await verifyHostname(ctx.registry, id, hostname);
-    ctx.io.out(`Verified ${hostname} for ${id}: cos-front serves it. ${REFRESH_NOTE}`);
+    if (worker === "front") {
+      await verifyHostname(ctx.registry, id, hostname);
+      ctx.io.out(`Verified ${hostname} for ${id}: cos-front serves it. ${REFRESH_NOTE}`);
+      await awaitReachable(ctx, [hostname]);
+      return 0;
+    }
+    // A staff or desk hostname on the client's own domain is the surface's address at once (its
+    // sign-in links and mail, its passkeys, its TV's pairing), and the one on the fleet's domain it
+    // replaces goes: detached first, then its row, so a re-run after a crash finishes it.
+    await promoteHostname(ctx.registry, id, hostname);
+    ctx.io.out(
+      `Verified ${hostname} for ${id}: cos-app serves it as its ${row.surface} hostname, its address. ${REFRESH_NOTE}`,
+    );
+    for (const old of rows) {
+      if (old.surface !== row.surface || old.hostname === hostname) continue;
+      if (!onFleetDomain(ctx.fleet, old.hostname)) continue;
+      try {
+        ctx.io.out(`  ${await edge.detachFleetHostname(old.hostname)}`);
+      } catch (error) {
+        if (error instanceof NotOursError) throw new FleetError(error.message);
+        throw error;
+      }
+      await removeHostname(ctx.registry, id, old.hostname);
+      ctx.io.out(`  ${old.hostname}: removed, replaced by ${hostname}`);
+    }
     await awaitReachable(ctx, [hostname]);
     return 0;
+  }
+  if (row.surface === "staff" && row.primary) {
+    throw new FleetError(
+      `${hostname} is ${id}'s staff address: it stays (a client needs one, and its staff's passkeys are bound to it)`,
+    );
   }
   if (ctx.dryRun) {
     ctx.io.out(`Would remove ${hostname} from ${id}. Nothing was changed (--dry-run).`);
     return 0;
   }
   await confirmFor(ctx, id, `This removes ${hostname} from ${id}`);
-  // Cloudflare's side first, only what this deployment made (its cos-front's route, the custom
+  // Cloudflare's side first, only what this deployment made (its Worker's route, the custom
   // hostname whose id it recorded), while the row still says which; then the row. A re-run after
   // a crash between the two finds nothing left and removes the row.
-  ctx.io.out(`  ${await edge.removeCustomHostname(hostname, ours)}`);
+  ctx.io.out(`  ${await edge.removeCustomHostname(hostname, ours, worker)}`);
   await removeHostname(ctx.registry, id, hostname);
   ctx.io.out(`Removed ${hostname} from ${id}. ${REFRESH_NOTE}`);
   return 0;
@@ -1105,9 +1295,11 @@ async function detachHostnames(ctx: FleetContext, id: ClientId): Promise<void> {
     return;
   }
   for (const h of await listHostnames(ctx.registry, id)) {
-    if (h.surface === "web") {
-      // Only what this deployment made: its cos-front's route, the custom hostname it recorded.
-      ctx.io.out(`  ${await ctx.edge.removeCustomHostname(h.hostname, h.customHostnameId)}`);
+    if (onOwnDomain(ctx.fleet, h)) {
+      // Only what this deployment made: its Worker's route, the custom hostname it recorded.
+      ctx.io.out(
+        `  ${await ctx.edge.removeCustomHostname(h.hostname, h.customHostnameId, ownDomainWorker(h.surface))}`,
+      );
     } else {
       ctx.io.out(`  ${await ctx.edge.detachFleetHostname(h.hostname)}`);
     }
@@ -1925,12 +2117,8 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
     await saveOperation(ctx.registry, op.id, state);
   }
   if (state.step === "views") {
-    // No view came from the export: made again from the host's own definitions (N3).
-    const made = await ctx.operator.op<{ views: number }>("rebuild-views", {
-      client: id,
-      migrations: ctx.migrations,
-    });
-    ctx.io.out(`  views: ${made.views} made from this host's definitions`);
+    // The record views are the reconciler's (stage 67 step 7).
+    ctx.io.out("  views: left to the reconciler (stage 67 step 7)");
     state.step = "files";
     await saveOperation(ctx.registry, op.id, state);
   }
@@ -2065,7 +2253,7 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   ctx.io.out(REFRESH_NOTE);
   await awaitReachable(
     ctx,
-    client.hostnames.filter((h) => h.surface !== "web").map((h) => h.hostname),
+    client.hostnames.filter((h) => !onOwnDomain(ctx.fleet, h)).map((h) => h.hostname),
   );
   return 0;
 }
@@ -2147,7 +2335,9 @@ export async function removeClient(ctx: FleetContext, raw: string): Promise<numb
     state.step = "registry";
     await saveOperation(ctx.registry, op.id, state);
   }
-  await removeClientRows(ctx.registry, id);
+  // Its schema and its registry rows in one transaction (stage 67 step 11): never one without the
+  // other. `erase-db` above left the schema for this step.
+  await ctx.operator.op("remove-client", { client: id });
   state.step = "done";
   await finishOperation(ctx.registry, op.id, "succeeded", state);
   ctx.io.out(`\nRemoved ${id}. Its id is never used again. ${REFRESH_NOTE}`);

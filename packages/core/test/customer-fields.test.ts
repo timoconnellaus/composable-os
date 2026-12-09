@@ -1,7 +1,8 @@
 // Stage 22, acceptance criterion 5: fields. A field an object does not list as readable never
 // appears in a customer's response, including in filters, sorts, errors and field diffs, and
 // filtering or sorting on one is refused, exactly as for a field that does not exist.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getObject } from "../src/fields/index.ts";
 import {
@@ -26,6 +27,7 @@ import {
   TICKET,
   UNLISTED,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -205,16 +207,20 @@ describe("filters and sorts", () => {
 
 describe("writes and field diffs", () => {
   async function diffsOf(recordId: string) {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{
+      diff: string;
+      actor: string;
+      user_id: string;
+      outcome: string;
+    }>(
       `SELECT c.diff, a.actor, a.user_id, a.outcome FROM core_audit_changes c
        JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.actor = 'customer'
        ORDER BY c.id`,
-    )
-      .bind(recordId)
-      .all<{ diff: string; actor: string; user_id: string; outcome: string }>();
+      recordId,
+    );
     return results.map((row) => ({
       ...row,
-      diff: JSON.parse(row.diff) as Record<string, unknown>,
+      diff: jsonColumn(row.diff) as Record<string, unknown>,
     }));
   }
 

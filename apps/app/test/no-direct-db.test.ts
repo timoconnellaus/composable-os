@@ -1,4 +1,4 @@
-// Acceptance criterion 1 (stage 1): the UI never touches D1 directly. Only server code in
+// Acceptance criterion 1 (stage 1): the UI never touches the database directly. Only server code in
 // src/server/ may import the database package or read the DB binding; routes, components and
 // client libraries go through operations (callOp).
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ describe("UI code", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(5);
   });
 
-  it("never touches D1 directly", () => {
+  it("never touches the database directly", () => {
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
       FORBIDDEN.filter(({ pattern }) => pattern.test(text)).map(({ why }) => `${file} ${why}`),
     );

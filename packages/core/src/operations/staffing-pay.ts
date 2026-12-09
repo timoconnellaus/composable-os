@@ -11,6 +11,7 @@
 // rows say which period and who, never what it totals. Marking a shift not worked is a rosterer's
 // (a person applies an AI's request), as any roster correction.
 import type { CorePayPeriodTable } from "@composable-os/db";
+import { sql } from "kysely";
 import { z } from "zod";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -147,14 +148,17 @@ const rangeOf = (
 
 async function versionsOf(ctx: HandlerContext, starts: readonly string[]): Promise<PeriodRow[]> {
   if (!starts.length) return [];
-  return ctx.db
-    .selectFrom("core_pay_period")
-    .selectAll()
-    .where("start_date", "in", jsonList([...starts]))
-    .where("state", "!=", "locking")
-    .orderBy("start_date")
-    .orderBy("version")
-    .execute();
+  return (
+    ctx.db
+      .selectFrom("core_pay_period")
+      .selectAll()
+      // A date column on Postgres: compared as its text, as the list holds.
+      .where(sql`CAST(start_date AS text)`, "in", jsonList([...starts]))
+      .where("state", "!=", "locking")
+      .orderBy("start_date")
+      .orderBy("version")
+      .execute()
+  );
 }
 
 /** `current` and up to `count` periods before it, newest first. */
@@ -789,8 +793,8 @@ export const staffingPayPeriodLock = defineOperation({
         reopened_at: null,
         reopen_reason: null,
       }),
-      ...lineInserts(id, lines),
-      ...leaveLineInserts(id, leave),
+      ...lineInserts(ctx.db, id, lines),
+      ...leaveLineInserts(ctx.db, id, leave),
       ctx.db.updateTable("core_pay_period").set({ state: "locked" }).where("id", "=", id),
     );
     return { id, start: range.start, end: range.end, version };

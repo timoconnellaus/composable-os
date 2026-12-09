@@ -1,6 +1,10 @@
 // The shipped "Overview" dashboard (stage 4a): core data at a glance, and every user's default
-// Home. It lives in code, not D1, so its SQL ships and upgrades with the release; anyone can
+// Home. It lives in code, not the database, so its SQL ships and upgrades with the release; anyone can
 // copy it into an editable dashboard (`dashboard.create` with `copyFrom`).
+//
+// The SQL is Postgres's (stage 67): a month is `to_char(created_at, 'YYYY-MM')` and its first
+// instant `date_trunc('month', …)`, a timestamptz the handle returns as an ISO string; a task's
+// `due_at` is text (a date or an instant), compared as text.
 //
 // Every query walks an index (ADR 0057, packages/core/test/dashboards-rows-read.test.ts):
 // people and organisations by the live created_at indexes (migration 0080), activities by
@@ -12,7 +16,9 @@ export const OVERVIEW_DASHBOARD_ID = "dsh_overview";
 
 const OWNER = "(:owner IS NULL OR owner_id = :owner)";
 const IN_RANGE = "created_at >= :date_from AND created_at < :date_to";
-const WEEK = "strftime('%Y-%m-%dT%H:%M:%fZ', :now, '+7 days')";
+const ISO = '\'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"\'';
+// A week from `:now`, written in the ISO form a task's `due_at` text is compared in.
+const WEEK = `to_char(CAST(:now AS timestamptz) + interval '7 days', ${ISO})`;
 const MIN = "'0000-01-01T00:00:00.000Z'";
 const MAX = "'9999-12-31T23:59:59.999Z'";
 
@@ -24,7 +30,7 @@ const createdInRange = (owner = true) => ({
   ],
 });
 
-// Activities: `type <> 'system'` rather than `type IN (...)`, which the planner (D1 keeps no
+// Activities: `type <> 'system'` rather than `type IN (...)`, which the planner (the database keeps no
 // ANALYZE statistics) would answer from the type index, reading every activity of those types
 // whatever the date range.
 export const OVERVIEW_DASHBOARD: {
@@ -112,19 +118,18 @@ export const OVERVIEW_DASHBOARD: {
         type: "line",
         title: "People and organisations added",
         sql: [
-          "SELECT month, series, object, value,",
-          "  month || '-01T00:00:00.000Z' AS bucket_start,",
-          "  strftime('%Y-%m-%dT%H:%M:%fZ', month || '-01', '+1 month') AS bucket_end",
+          "SELECT to_char(bucket, 'YYYY-MM') AS month, series, object, value,",
+          "  bucket AS bucket_start, bucket + interval '1 month' AS bucket_end",
           "FROM (",
-          "  SELECT substr(created_at, 1, 7) AS month, 'People' AS series, 'person' AS object,",
+          "  SELECT date_trunc('month', created_at) AS bucket, 'People' AS series, 'person' AS object,",
           "    COUNT(*) AS value",
-          `  FROM rec_person WHERE ${IN_RANGE} AND ${OWNER}`,
-          "  GROUP BY substr(created_at, 1, 7)",
+          "  FROM rec_person WHERE created_at >= :date_from AND created_at < :date_to AND (:owner IS NULL OR owner_id = :owner)",
+          "  GROUP BY date_trunc('month', created_at)",
           "  UNION ALL",
-          "  SELECT substr(created_at, 1, 7), 'Organisations', 'organisation', COUNT(*)",
-          `  FROM rec_organisation WHERE ${IN_RANGE} AND ${OWNER}`,
-          "  GROUP BY substr(created_at, 1, 7)",
-          ")",
+          "  SELECT date_trunc('month', created_at), 'Organisations', 'organisation', COUNT(*)",
+          "  FROM rec_organisation WHERE created_at >= :date_from AND created_at < :date_to AND (:owner IS NULL OR owner_id = :owner)",
+          "  GROUP BY date_trunc('month', created_at)",
+          ") AS added",
           "ORDER BY month, series",
         ].join("\n"),
         mapping: { x: "month", y: "value", series: "series" },

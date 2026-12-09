@@ -1,6 +1,6 @@
 // Agents and approvals end to end in workerd (ADR 0344, ADR 0345, stage 17 acceptance criteria 7, 8
 // and the spoken approval of 12): the person's AssistantAgent, AgentJob objects with their alarms,
-// the in-process tools and the scripted model, over real D1. The stand-in judge answers
+// the in-process tools and the scripted model, over real Postgres. The stand-in judge answers
 // `grant.leastPrivilege` and `approval.intent` (AI_FAKE_MODEL).
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
@@ -17,15 +17,15 @@ import {
   resolveActingUser,
   routineAgentStarter,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { agentJobsFor, type OperationsEnv } from "../src/server/operations.ts";
 import { threadState as state, turn } from "./assistant-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const appEnv = env as unknown as AssistantHttpEnv;
 const opsEnv = env as unknown as OperationsEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(role: "member" | "admin" = "member") {
@@ -37,7 +37,7 @@ async function member(role: "member" | "admin" = "member") {
     roles: [],
   };
   const user = await resolveActingUser(db, principal);
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, user.id);
   return { principal, user: { ...user, role } };
 }
 type Member = Awaited<ReturnType<typeof member>>;
@@ -253,11 +253,10 @@ describe("agents", () => {
       { ...brief, operations: ["organisation.get"] },
       pack,
     )) as { jobId: string };
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ starter_kind: string; starter_id: string }>(
       "SELECT starter_kind, starter_id FROM core_agent_job WHERE id = ?",
-    )
-      .bind(start.jobId)
-      .first<{ starter_kind: string; starter_id: string }>();
+      start.jobId,
+    );
     expect(row).toEqual({ starter_kind: "extension", starter_id: "packagent" });
     expect((await status(m, start.jobId)).startedBy).toEqual({
       kind: "extension",
@@ -298,6 +297,7 @@ describe("what an agent is told and may do", () => {
         async (_o, s: DurableObjectState) => ({
           tables: s.storage.sql
             .exec<{ n: number }>(
+              // d1-names: the Durable Object's own SQLite storage, not the database.
               "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name LIKE 'job_%'",
             )
             .toArray()[0]?.n,
@@ -326,11 +326,10 @@ describe("what an agent is told and may do", () => {
     const stub = (appEnv as unknown as { AGENT_JOB: DurableObjectNamespace }).AGENT_JOB;
     const object = stub.get(stub.idFromName(`job:${waiting.jobId}`));
     await runDurableObjectAlarm(object);
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ title: string }>(
       "SELECT title FROM core_notifications WHERE user_id = ? AND type = 'approval.pending' AND title LIKE '%has changes waiting%'",
-    )
-      .bind(m.user.id)
-      .first<{ title: string }>();
+      m.user.id,
+    );
     expect(notice?.title).toContain("Account research");
     expect((await stored(waiting.jobId)).alarm).not.toBeNull();
 
@@ -598,16 +597,16 @@ describe("what an agent is told and may do", () => {
       human(m.user),
     )) as { jobId: string };
     await invokeByName("person.erase", { id: person.id }, human(m.user));
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ title: string; brief: string; records: string }>(
       "SELECT title, brief, records FROM core_agent_job WHERE id = ?",
-    )
-      .bind(job.jobId)
-      .first<{ title: string; brief: string; records: string }>();
+      job.jobId,
+    );
     expect(JSON.stringify(row)).not.toContain(person.displayName);
     expect(JSON.stringify(row)).not.toContain(person.id);
-    const refs = await env.DB.prepare("SELECT count(*) AS n FROM core_agent_job_refs WHERE ref = ?")
-      .bind(person.id)
-      .first<{ n: number }>();
+    const refs = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_agent_job_refs WHERE ref = ?",
+      person.id,
+    );
     expect(refs?.n).toBe(0);
   });
 });
@@ -763,11 +762,10 @@ describe("approvals in the chat", () => {
     ])) as CoreOutput<"approval.decide">[];
     expect(one?.status).toBe("decided");
     expect(two?.status).toBe("decided");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE pending_action_id = ? AND operation = 'organisation.delete' AND outcome = 'ok'",
-    )
-      .bind(pending.actionId)
-      .first<{ n: number }>();
+      pending.actionId,
+    );
     expect(audit?.n).toBe(1);
   });
 

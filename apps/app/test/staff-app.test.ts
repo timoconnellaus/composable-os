@@ -12,6 +12,7 @@ import { handleNativeStaffSignIn } from "../src/server/http/native.ts";
 import { runOperation } from "../src/server/operations.ts";
 import { boundTestEnv } from "./bound-env.ts";
 import { signInInBrowser } from "./browser-sign-in.ts";
+import { rawSql } from "./database.ts";
 import { memoryStore } from "./helpers.ts";
 import { ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
@@ -120,13 +121,18 @@ async function asAdmin(name: string, input: unknown) {
 beforeAll(async () => {
   admin = await signUp(hostEnv as never, "admin");
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:ticketing', 'Ticketing', 'ticketing@extensions.crm.invalid', 0, ?, ?, 'extension')",
-    ).bind(now, now),
-    env.DB.prepare(
-      "INSERT OR IGNORE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('ticketing', 'shipped', 'active', '0.1.0', 'abc123', ?, 'extension:ticketing', ?, ?)",
-    ).bind(JSON.stringify(ticketing), now, now),
+  await rawSql.batch([
+    rawSql.statement(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:ticketing', 'Ticketing', 'ticketing@extensions.crm.invalid', FALSE, ?, ?, 'extension') ON CONFLICT DO NOTHING",
+      now,
+      now,
+    ),
+    rawSql.statement(
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('ticketing', 'shipped', 'active', '0.1.0', 'abc123', ?, 'extension:ticketing', ?, ?) ON CONFLICT DO NOTHING",
+      JSON.stringify(ticketing),
+      now,
+      now,
+    ),
   ]);
   // A coach invited with the door role, as an admin does in Settings → Users.
   coachEmail = `${unique("coach")}@example.com`;
@@ -248,15 +254,24 @@ describe("the owner's client on the phone (stage 60, ADR 0872)", () => {
     const id = `pac_${crypto.randomUUID().replaceAll("-", "").slice(0, 26).toUpperCase()}`;
     const now = new Date().toISOString();
     const expires = new Date(Date.now() + 86_400_000).toISOString();
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'mcp', '{}', ?, ?)",
-      ).bind(set, admin.id, now, now),
-      env.DB.prepare(
+        set,
+        admin.id,
+        now,
+        now,
+      ),
+      rawSql.statement(
         `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
           user_id, origin, preview, simulated, status, created_at, expires_at, review_source)
          VALUES (?, ?, 'extension.disable', 'extension', '{"id":"fixture"}', 'Fixture', 'mcp', ?, '{"surface":"mcp"}', '[]', '{}', 'pending', ?, ?, 'policy')`,
-      ).bind(id, set, admin.id, now, expires),
+        id,
+        set,
+        admin.id,
+        now,
+        expires,
+      ),
     ]);
     return id;
   }
@@ -288,15 +303,17 @@ describe("the owner's client on the phone (stage 60, ADR 0872)", () => {
     expect(await direct.json()).toMatchObject({
       error: { code: "forbidden", details: { reason: "review_on_computer" } },
     });
-    const ticketingRow = await env.DB.prepare("SELECT status FROM core_extensions WHERE id = ?")
-      .bind("ticketing")
-      .first<{ status: string }>();
+    const ticketingRow = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_extensions WHERE id = ?",
+      "ticketing",
+    );
     expect(ticketingRow?.status).toBe("active");
     // Rejecting the waiting change from the phone is fine.
     expect((await call(token, "approval.reject", { actionIds: [id] })).status).toBe(200);
-    const row = await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-      .bind(id)
-      .first<{ status: string }>();
+    const row = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_pending_action WHERE id = ?",
+      id,
+    );
     expect(row?.status).toBe("rejected");
     await staff.signOut();
   });

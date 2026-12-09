@@ -1,4 +1,4 @@
-// An Astro site on a Worker with its own D1, shaped like the first client's repository.
+// An Astro site on a Worker with its own database, shaped like the first client's repository.
 {
   "name": "movement-site",
   "main": "./dist/_worker.js/index.js",

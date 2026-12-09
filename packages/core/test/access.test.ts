@@ -6,8 +6,7 @@
 // (criterion 6). The stage 22 isolation suite covers the same callers directly and over HTTP
 // (isolation-suite.ts).
 
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import {
   type DocumentSchema,
   documentMediaReach,
@@ -39,6 +38,7 @@ import {
   readyVideo,
 } from "./access-fixtures.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -374,37 +374,16 @@ describe("holders read the holders' parts; no one else does (criteria 4, 5 and 7
     expect(await ask(world.lapsed)).toEqual([]);
   });
 
-  it("asks of a page of 200 ids in statements that each bind well under D1's 100 variables", async () => {
+  it("asks of a page of 200 ids in statements that each bind well under the 100 variables", async () => {
     const course = getObject(COURSE);
     if (!course) throw new Error("no course");
-    // The local runtime does not enforce D1's limit, so each statement's bound variables are counted.
-    const bound: number[] = [];
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            const bind = statement.bind.bind(statement);
-            statement.bind = (...values: unknown[]) => {
-              bound.push(values.length);
-              return bind(...values);
-            };
-            return statement;
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    // The local runtime does not enforce the limit, so each statement's bound variables are counted.
+    const meter = meterDatabase();
     const ids = [world.course, ...Array.from({ length: 199 }, (_, i) => `missing_${i}`)];
-    const held = await holdsAccess(
-      { db: createCrmDb(counted).query, principal: world.holder },
-      course,
-      ids,
-    );
+    const held = await holdsAccess({ db: meter.db.query, principal: world.holder }, course, ids);
     expect([...held]).toEqual([world.course]);
-    expect(bound.length).toBeGreaterThan(0);
-    expect(Math.max(...bound)).toBeLessThan(20);
+    expect(meter.statements).toBeGreaterThan(0);
+    expect(Math.max(...meter.bound)).toBeLessThan(20);
   });
 });
 
@@ -438,10 +417,10 @@ describe("media.play follows the same answer (criteria 3, 4 and 5)", () => {
       ),
     ).toEqual(NOT_FOUND);
     // An audited call keeps no token.
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'media.play' AND result IS NOT NULL",
-    ).all<{ result: string }>();
-    for (const row of rows.results) expect(row.result).not.toMatch(/eyJ/);
+    );
+    for (const row of rows) expect(row.result).not.toMatch(/eyJ/);
   });
 
   it("what a published version shows is written with its reach", async () => {
@@ -507,7 +486,7 @@ describe("the seam takes a third kind of source (criterion 6)", () => {
         }>`SELECT value FROM core_settings WHERE key = ${String(optionsOf(source).setting)}`.execute(
           query.db,
         );
-        const passes = JSON.parse(row.rows[0]?.value ?? "{}") as Record<string, string[]>;
+        const passes = jsonColumn(row.rows[0]?.value ?? "{}") as Record<string, string[]>;
         return new Set((passes[query.personId] ?? []).filter((id) => query.ids.includes(id)));
       },
     });
@@ -556,9 +535,12 @@ describe("the seam takes a third kind of source (criterion 6)", () => {
     await invoke("record.publish", { object: `${EXT}.course`, id: course }, context(admin));
     passHolder = await member(admin, "Pass");
     other = await member(admin, "NoPass");
-    await env.DB.prepare("INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)")
-      .bind(SETTING, JSON.stringify({ [passHolder.personId]: [course] }), new Date().toISOString())
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)",
+      SETTING,
+      JSON.stringify({ [passHolder.personId]: [course] }),
+      new Date().toISOString(),
+    );
   });
 
   afterAll(() => unregisterAccessSource(KIND));

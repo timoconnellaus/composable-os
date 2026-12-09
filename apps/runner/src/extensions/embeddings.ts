@@ -9,11 +9,11 @@ import {
   type VectorizeLike,
   vectorizeStore,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { runnerModels } from "./ai.ts";
 
 interface EmbedEnv {
-  DB: D1Database;
+  DB: CrmDb;
   VECTORIZE?: unknown;
 }
 
@@ -41,7 +41,7 @@ export async function embedFromEvents(
   if (!found) return;
   try {
     await embedRecordEvents(
-      { db: createCrmDb(env.DB), models: found.models, vectors: vectorizeStore(found.index) },
+      { db: env.DB, models: found.models, vectors: vectorizeStore(found.index) },
       changes,
     );
   } catch (error) {

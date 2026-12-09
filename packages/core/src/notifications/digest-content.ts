@@ -13,7 +13,7 @@
 // Activities are never part of it: they have no owner, and private ones stay private. A change I
 // made myself (actor human, my user id) is left out; changes by the assistant, an automation or a
 // connected app are listed even when they acted for me.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import { getField, getObject, isCoreObject, type ObjectDefinition } from "../fields/index.ts";
@@ -48,7 +48,8 @@ interface ChangeRow {
   object_type: string;
   record_id: string;
   action: string;
-  diff: string;
+  /** `jsonb`. */
+  diff: unknown;
   at: string;
 }
 
@@ -72,9 +73,9 @@ export interface RecentChanges {
   names: Map<string, string>;
 }
 
-function parseKeys(text: string): string[] {
+function parseKeys(text: unknown): string[] {
   try {
-    const value = JSON.parse(text) as unknown;
+    const value = jsonColumn<unknown>(text);
     return value && typeof value === "object" && !Array.isArray(value) ? Object.keys(value) : [];
   } catch {
     return [];
@@ -108,12 +109,12 @@ export async function loadRecentChanges(
 ): Promise<RecentChanges> {
   const result = await sql<ChangeRow>`
     WITH recent AS (
-      SELECT id, user_id, actor, outcome FROM core_audit INDEXED BY core_audit_at_idx
+      SELECT id, user_id, actor, outcome FROM core_audit
       WHERE at >= ${since} AND at <= ${upTo}
       ORDER BY at DESC, id DESC LIMIT ${DIGEST_AUDIT_SCAN})
     SELECT r.user_id, r.actor, c.object_type, c.record_id, c.action, c.diff, c.at
     FROM recent r
-    JOIN core_audit_changes c INDEXED BY core_audit_changes_audit_idx ON c.audit_id = r.id
+    JOIN core_audit_changes c ON c.audit_id = r.id
     WHERE r.outcome = 'ok' AND c.object_type <> 'activity'
     LIMIT ${DIGEST_CHANGE_SCAN}`.execute(db);
   const rows = result.rows.filter((r) => !UNDIGESTED_OBJECTS.has(r.object_type));
@@ -264,16 +265,16 @@ export async function tasksDueFor(
   options: { localDate: string; bound: string; now: string; appOrigin: string | null },
 ): Promise<{ tasks: DigestTask[]; total: number }> {
   const rows = await sql<{ id: string; title: string; due_at: string }>`
-    SELECT id, title, due_at FROM core_task INDEXED BY core_task_assignee_idx
+    SELECT id, title, due_at FROM core_task
     WHERE assignee_id = ${userId} AND status = 'open' AND due_at < ${options.bound}
       AND deleted_at IS NULL
     ORDER BY due_at LIMIT ${DIGEST_SECTION_ITEMS}`.execute(db);
   let total = rows.rows.length;
   if (total === DIGEST_SECTION_ITEMS) {
     const count = await sql<{ n: number }>`SELECT count(*) AS n FROM (
-        SELECT 1 FROM core_task INDEXED BY core_task_assignee_idx
+        SELECT 1 FROM core_task
         WHERE assignee_id = ${userId} AND status = 'open' AND due_at < ${options.bound}
-          AND deleted_at IS NULL LIMIT ${DIGEST_COUNT_CAP})`.execute(db);
+          AND deleted_at IS NULL LIMIT ${DIGEST_COUNT_CAP}) AS due`.execute(db);
     total = Number(count.rows[0]?.n ?? total);
   }
   const href = "/tasks";

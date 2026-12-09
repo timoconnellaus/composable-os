@@ -17,7 +17,7 @@ import {
   loadCustomer,
   type OpenOperationsFile,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import openOperations from "../../../packages/core/open-operations.json";
 import { type ApiEnv, handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
@@ -31,7 +31,7 @@ const apiEnv = {
   CUSTOMER_AUTH_SECRET: CUSTOMER_SECRET,
   CUSTOMER_AUTH_URL: ORIGIN,
 } as unknown as ApiEnv & McpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let admin: TestUser;
 let customerCookie = "";
@@ -139,10 +139,10 @@ async function traceOf(operation: string, recordIds: string[], since: string) {
     .execute();
   const { id: _id, at: _at, origin, ...row } = audit;
   return {
-    origin: JSON.parse(origin) as { surface: string },
-    row: { ...row, input: JSON.parse(row.input), result: row.result && JSON.parse(row.result) },
-    changes: changes.map((c) => ({ ...c, diff: JSON.parse(c.diff) })),
-    posts: posts.map((p) => ({ ...p, payload: JSON.parse(p.payload) })),
+    origin: jsonColumn<{ surface: string }>(origin),
+    row: { ...row, input: jsonColumn(row.input), result: row.result && jsonColumn(row.result) },
+    changes: changes.map((c) => ({ ...c, diff: jsonColumn(c.diff) })),
+    posts: posts.map((p) => ({ ...p, payload: jsonColumn(p.payload) })),
   };
 }
 

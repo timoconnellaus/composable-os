@@ -16,6 +16,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -71,11 +72,15 @@ async function account(name: string, role: "member" | "viewer"): Promise<ActingU
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 /** A cleaner: the rostered team role and nothing else. */
@@ -91,12 +96,12 @@ const settings = (values: Record<string, unknown>, ctx = staff()) =>
 const localDate = (inMs: number) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(Date.now() + inMs));
 async function noticesFor(user: ActingUser, since: string) {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ title: string; body: string | null }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? AND created_at >= ? ORDER BY created_at",
-  )
-    .bind(user.id, since)
-    .all<{ title: string; body: string | null }>();
-  return rows.results;
+    user.id,
+    since,
+  );
+  return rows;
 }
 
 type Entry = { id: string; state: string };
@@ -203,10 +208,10 @@ describe("recording time through Rostering's tools (stage 58 step 5)", () => {
     const told = await noticesFor(ari, since);
     expect(told.length).toBeGreaterThanOrEqual(1);
     // The note and the reason never reach the audit log.
-    const audit = await env.DB.prepare(
-      "SELECT operation FROM core_audit WHERE input LIKE '%Private words%' OR result LIKE '%Private words%' OR input LIKE '%Wrong afternoon%' OR result LIKE '%Wrong afternoon%'",
-    ).all<{ operation: string }>();
-    expect(audit.results).toEqual([]);
+    const audit = await rawSql.all<{ operation: string }>(
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%Private words%' OR CAST(result AS text) LIKE '%Private words%' OR CAST(input AS text) LIKE '%Wrong afternoon%' OR CAST(result AS text) LIKE '%Wrong afternoon%'",
+    );
+    expect(audit).toEqual([]);
   });
 
   it("a member granted the rosterers' permission approves time", async () => {
@@ -282,10 +287,10 @@ describe("leave through Rostering's tools (stage 58 step 5)", () => {
     );
     expect(balances.items.find((b) => b.type.id === type)?.balance).toBe(900);
     // The amount and the note never reach the audit log.
-    const audit = await env.DB.prepare(
-      "SELECT operation FROM core_audit WHERE input LIKE '%Opening balance%' OR result LIKE '%Opening balance%'",
-    ).all<{ operation: string }>();
-    expect(audit.results).toEqual([]);
+    const audit = await rawSql.all<{ operation: string }>(
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%Opening balance%' OR CAST(result AS text) LIKE '%Opening balance%'",
+    );
+    expect(audit).toEqual([]);
   });
 
   it("an assistant never asks for, reads or decides leave for a person", async () => {

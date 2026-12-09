@@ -9,7 +9,7 @@
 // for whom is identity, and a merge moves, ends or deletes links; and for any change to a discount
 // past its first state, live, paused or ended (ADR 0693, amended by ADR 0699): what buyers are
 // charged is a person's to change.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { getObject, listObjects } from "../fields/index.ts";
 import { orgReader, visibleSource } from "../visibility/index.ts";
@@ -143,7 +143,7 @@ export async function touchesPersonApproves(
         .executeTakeFirst();
       if (!row) return false;
       const settings =
-        (JSON.parse(row.manifest) as { settings?: Record<string, { personApproves?: boolean }> })
+        (jsonColumn(row.manifest) as { settings?: Record<string, { personApproves?: boolean }> })
           .settings ?? {};
       return Object.keys(input.values).some(
         (name) => Object.hasOwn(settings, name) && settings[name]?.personApproves === true,

@@ -2,7 +2,7 @@
 // end of quiet hours releasing or expiring what waited, the host's own kinds (declared in core,
 // checked as a pack's, off until a human admin turns them on, asked for by host code only), and
 // the settings that switch text and push on, a human admin's only.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -18,6 +18,7 @@ import {
   sendHostRoutineMessage,
 } from "../src/index.ts";
 import { valueHash } from "../src/routine-mail/marks.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 const QUIET = { start: "21:00", end: "07:00" };
@@ -106,40 +107,34 @@ async function waiting(
   waitUntil: string,
   untilAt: string | null,
   channel = "push",
-  extra: { routine?: 0 | 1; kind?: string } = {},
+  extra: { routine?: boolean; kind?: string } = {},
 ) {
   const id = newId("routineMail");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_routine_mail (id, kind, message, extension_id, record_object, record_id,
        channel, recipient, recipient_key, recipient_rule, trigger_type,
        idempotency_key, routine, status, subject, body, wait_until, until_at, created_at, updated_at)
      VALUES (?, ?, 'note', 'core', 'order', 'ord_1', ?,
        'device_1', ?, 'person', 'host', ?, ?, 'waiting',
        'Reminder', 'Strength at 06:30.', ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      extra.kind ?? `core.${RELEASE_KIND}`,
-      channel,
-      `${channel}:per_1`,
-      unique("k"),
-      extra.routine ?? 1,
-      waitUntil,
-      untilAt,
-      now,
-      now,
-    )
-    .run();
+    id,
+    extra.kind ?? `core.${RELEASE_KIND}`,
+    channel,
+    `${channel}:per_1`,
+    unique("k"),
+    extra.routine ?? true,
+    waitUntil,
+    untilAt,
+    now,
+    now,
+  );
   return id;
 }
 
 const statusOf = async (id: string) =>
-  (
-    await env.DB.prepare("SELECT status FROM core_routine_mail WHERE id = ?")
-      .bind(id)
-      .first<{ status: string }>()
-  )?.status;
+  (await rawSql.first<{ status: string }>("SELECT status FROM core_routine_mail WHERE id = ?", id))
+    ?.status;
 
 describe("the end of quiet hours (ADR 0676)", () => {
   beforeAll(async () => {
@@ -180,9 +175,7 @@ describe("the end of quiet hours (ADR 0676)", () => {
     expect(released.ready.map((r) => r.id)).not.toContain(late);
     expect(released.expired).toBeGreaterThanOrEqual(1);
     const row = (id: string) =>
-      env.DB.prepare("SELECT status, recipient, body FROM core_routine_mail WHERE id = ?")
-        .bind(id)
-        .first();
+      rawSql.first("SELECT status, recipient, body FROM core_routine_mail WHERE id = ?", id);
     expect(await row(goes)).toEqual({
       status: "ready",
       recipient: "device_1",
@@ -197,7 +190,7 @@ describe("the end of quiet hours (ADR 0676)", () => {
 
   it("a held one is never made ready by the clock; one whose kind or channel was switched off since is off (the review of PR #339)", async () => {
     const seven = "2031-02-02T07:00:00.000Z";
-    const held = await waiting(seven, null, "push", { routine: 0 });
+    const held = await waiting(seven, null, "push", { routine: false });
     const unknown = await waiting(seven, null, "push", { kind: "core.noSuchKind" });
     const switched = await waiting(seven, null, "text");
     await invokeByName(
@@ -225,16 +218,18 @@ describe("the end of quiet hours (ADR 0676)", () => {
     const seven = "2031-03-02T07:00:00.000Z";
     const now = new Date().toISOString();
     // 600 waiting rows, more than one batch of 500.
-    await env.DB.prepare(
+    await rawSql.run(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
        INSERT INTO core_routine_mail (id, kind, message, extension_id, record_object, record_id,
          channel, recipient, recipient_key, recipient_rule, trigger_type, idempotency_key, routine,
          status, wait_until, created_at, updated_at)
        SELECT 'rml_bulk' || i, ?, 'note', 'core', 'order', 'ord_1', 'push', '', 'push:p' || i,
-         'person', 'host', 'bulk:' || i, 1, 'waiting', ?, ?, ? FROM n`,
-    )
-      .bind(`core.${RELEASE_KIND}`, seven, now, now)
-      .run();
+         'person', 'host', 'bulk:' || i, true, 'waiting', ?, ?, ? FROM n`,
+      `core.${RELEASE_KIND}`,
+      seven,
+      now,
+      now,
+    );
     const released = await releaseWaitingRoutineMessages(db.query, seven);
     expect(released.ready.filter((r) => r.id.startsWith("rml_bulk"))).toHaveLength(600);
   });
@@ -270,12 +265,14 @@ beforeAll(async () => {
 async function paidOrder(email: string): Promise<string> {
   const id = `ord_${unique("o")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, state, email, currency, total, paid, placed_as, created_at, updated_at)
      VALUES (?, 'paid', ?, 'AUD', 2500, 2500, 'public', ?, ?)`,
-  )
-    .bind(id, email.toLowerCase(), now, now)
-    .run();
+    id,
+    email.toLowerCase(),
+    now,
+    now,
+  );
   // The order's creation is the host's; its total, as a verified payment event writes it (the
   // standing host kinds' own columns get in step 2), stands as a default here.
   for (const [field, value, standing] of [
@@ -283,24 +280,26 @@ async function paidOrder(email: string): Promise<string> {
     ["total", 2500, "default"],
     ["currency", "AUD", "default"],
   ] as const) {
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, at)
        VALUES ('order', ?, ?, ?, ?, ?)`,
-    )
-      .bind(id, field, await valueHash(value), standing, now)
-      .run();
+      id,
+      field,
+      await valueHash(value),
+      standing,
+      now,
+    );
   }
   return id;
 }
 
 const rowsOf = async (recordId: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.all<Record<string, unknown>>(
       "SELECT kind, extension_id, channel, status, routine, held_reason, automation_id, run_id, trigger_type, error FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, channel",
+      recordId,
     )
-      .bind(recordId)
-      .all()
-  ).results;
+  ).map((row) => ({ ...row, routine: flag(row.routine) }));
 
 describe("host kinds (ADR 0670)", () => {
   it("are declared with the same contract checks as a pack's", () => {
@@ -364,7 +363,7 @@ describe("host kinds (ADR 0670)", () => {
         extension_id: "core",
         channel: "email",
         status: "ready",
-        routine: 1,
+        routine: true,
         held_reason: null,
         automation_id: null,
         run_id: null,
@@ -443,9 +442,11 @@ describe("host kinds (ADR 0670)", () => {
       occasion: "evt_a",
       connectionId: "con_x",
     });
-    await env.DB.prepare("UPDATE core_order SET email = ? WHERE id = ?")
-      .bind(`${unique("second")}@buyers.test`.toLowerCase(), order)
-      .run();
+    await rawSql.run(
+      "UPDATE core_order SET email = ? WHERE id = ?",
+      `${unique("second")}@buyers.test`.toLowerCase(),
+      order,
+    );
     await prepareHostRoutineMail(db.query, {
       kind: KIND,
       record: order,
