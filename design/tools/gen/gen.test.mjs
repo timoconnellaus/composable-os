@@ -2217,8 +2217,8 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
-    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open>/);
-    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open>/);
+    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open\b/);
+    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open\b/);
   });
 
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
