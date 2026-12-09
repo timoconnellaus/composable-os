@@ -346,4 +346,5 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
   };
 }
 
-export type JobsHooks = ReturnType<typeof createJobsHooks>;
+/** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
+export type JobsHooks = ReturnType<typeof allJobsHooks>;
