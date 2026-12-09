@@ -291,6 +291,12 @@ one for each flow, stay beside them until the owner removes them.
 - A row is as wide as its longest real value (U48): the fact columns of a list are set by script to
   the widest value in that list, and what is left goes to the title and its line. A script measures
   every one-line text against its width, and none may be cut while there is room in the row.
+- A frame is as tall as what is in it: a script compares the bottom of every layer with the bottom of
+  its frame (frames with a sheet or dialog over them, and the fixed phone sizes, are left out), and
+  nothing may run past it. A table's columns are set the same way as a list's: each as wide as its
+  longest value, the last one taking what is left.
+- In a list, every row carries the same facts in the same columns; a row with a fact missing pulls
+  the others out of line (U50).
 - A count of none is not drawn: a page heading or a group heading with nothing to count has no "0"
   beside it. The empty state under it says so once.
 - A section holds every frame in it. A frame that grows is followed by its section, and the sections
