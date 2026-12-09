@@ -40,7 +40,7 @@ export function SiteHeader({
       className={cn("flex gap-7 px-6 items-center h-16 bg-topbar overflow-hidden", className)}
       {...props}
     >
-      <span className="shrink-0 text-lg font-semibold text-topbar-foreground">{name}</span>
+      <span className="shrink-0 font-heading text-lg text-topbar-foreground">{name}</span>
       <div className="min-w-0 flex-1 h-px" />
       <Link
         href={link1Href}
@@ -88,7 +88,7 @@ export function SiteHeaderPhone({ name, menu, action, className, ...props }: Sit
       className={cn("flex gap-4 px-4 items-center h-16 bg-topbar overflow-hidden", className)}
       {...props}
     >
-      <span className="shrink-0 text-lg font-semibold text-topbar-foreground">{name}</span>
+      <span className="shrink-0 font-heading text-lg text-topbar-foreground">{name}</span>
       <div className="min-w-0 flex-1 h-px" />
       {menu && <div className="grid shrink-0">{menu}</div>}
       {action && <div className="grid shrink-0 h-11 min-w-11">{action}</div>}

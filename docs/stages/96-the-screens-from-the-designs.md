@@ -369,7 +369,20 @@ parallel).
 
 - **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
 
-- **Step 4** — not built — needs: step 1 — Tradies: the team (Home, roster, time, time off)
+- **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).
+  Built (f7a89c86e, ba2918619, 598ea295c): Team home, a block `rostering-home` (`TeamHome` over
+  me, week, timeWaiting, leavePending, awayList; the client gains `useTimeWaiting` and
+  `useLeavePending`); Timesheets, a block `rostering-time` (`Timesheets` over timeWaiting, a
+  row a person sorted into longer, shorter and as rostered); Time off's view (`TimeOffView`, main
+  and added) beside `TimeOff`. Frames 220436, 220948, 226587, 227013, 236402, 236828, 240607,
+  240985, 242757, 243183, 256186, 256588, 246797, 247199 pass (worst 1.0%). Team home is in the
+  menu (c5e75c85d; its tiles' values the host's); Timesheets and Time off wait for theirs (41, 42). Generator:
+  the week parts in packages/ui (`ui-week`), overlays kept open with `AtWidth`, a slot's lone row
+  a list, a screen's presses and inputs named for their keys (0205356ac). Waiting on design fixes
+  (sheets 50-53): the roster's leave, open and the person rows (RosterWeek keeps its markup), Time's open,
+  approved and done, Time off's adding, open, approved (TimeOff keeps its markup) and its empty
+  frames (EmptyState's action slot). TODO-words: 4 files (home-view, time-view, away-view,
+  week-view). e2e: rostering-blocks.spec.ts passes.
 
 - **Step 5** — not built — needs: step 1 — Tradies: stock in the office
 
@@ -390,7 +403,24 @@ parallel).
   TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
   Today journey) and today.spec.ts pass.
 
-- **Step 8** — not built — needs: step 1 — Gym: the member's bookings (phone app and website)
+- **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
+  website). Built (regions 745fd41fe and the commit naming this line; generator 37057f0a9: a website
+  frame's page is the part under its `SiteHeader`, and a state drawn at one width alone takes one
+  condition at both): six generated views in Bookings, `ClassesView`, `ClassView`, `BookingsView`,
+  `BookingView` (`bookings-native-timetable`) and `TimetableView`, `MyBookingsView`
+  (`bookings-timetable`), with their fixtures. Frames 24219, 24370, 24991, 25263, 25337, 25411,
+  25621, 25553, 26351, 28042, 27770, 28332, 27906 pass both checks (13, worst 1.5%). Not wired yet:
+  the screens still draw their old markup, because what the views would show is not yet data
+  (design fixes, sent to the coordinator): the Hero's kicker, title and line, a group's count and
+  the cancelled row on the phone are literal; `gym.app.class.action`, `gym.app.booking.cancel` and
+  `gym.bookings.cancelNamed` show several texts; the website's dialog titles hold a class's name;
+  `Classes list` is linked to the coach's `ClassListScreen` (the undo frames); RowAction takes its
+  press on its box, not its button; the website rows are WorkRow's phone layout at the desk and the
+  dialogs are not centred. Waiting on those: 24523, 24679, 24835, 25059, 25127, 25195, 25485, 26648,
+  26969, 27290, 27450, 27610, 28461, 28614, 28920. Missing from the operations (listed, not added):
+  what a membership covers, the cancel-for-free time, when a booking was made, why the gym cancelled
+  a class, a class's capacity. TODO-words: 6 files (the six views). e2e: not run (no screen a user
+  reaches changed).
 
 - **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
 

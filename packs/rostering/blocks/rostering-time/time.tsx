@@ -1,0 +1,98 @@
+// Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer
+// than rostered, shorter than rostered and as rostered. The view is generated from the design
+// (time-view.tsx, design/apps/trade.figcraft#236402); this file holds its data, the host's own
+// read (x.rostering.timeWaiting): each entry beside its shift and the tolerance either way.
+import { formatMinutes } from "@composable-os/client";
+import { dayLabel, type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
+import { FieldError } from "../ui-field/field.tsx";
+import { TimesheetsView, type TimesheetsViewProps } from "./time-view.tsx";
+
+type Hooks = Pick<RosteringHooks, "useTimeWaiting">;
+type Waiting = NonNullable<ReturnType<Hooks["useTimeWaiting"]>["data"]>;
+
+const span = (a: string, b: string) => Math.max(0, (Date.parse(b) - Date.parse(a)) / 60000);
+const hours = (m: number) => formatMinutes(Math.round(m)) || "0 h";
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** One person's waiting time, added up: what they recorded and what they were rostered. */
+export function timesheets(waiting: Waiting | undefined) {
+  const people = new Map<
+    string,
+    { name: string; entries: number; worked: number; rostered: number; last: string }
+  >();
+  for (const item of waiting?.items ?? []) {
+    const p = people.get(item.account) ?? {
+      name: item.name,
+      entries: 0,
+      worked: 0,
+      rostered: 0,
+      last: "",
+    };
+    if (item.entry) {
+      p.entries += 1;
+      p.worked += item.entry.minutes ?? 0;
+      if (item.entry.localDate > p.last) p.last = item.entry.localDate;
+    }
+    if (item.shift) p.rostered += span(item.shift.startsAt, item.shift.endsAt);
+    people.set(item.account, p);
+  }
+  const tolerance = waiting?.tolerance ?? 0;
+  return [...people.entries()].map(([account, p]) => ({
+    account,
+    ...p,
+    over: p.worked - p.rostered > tolerance ? p.worked - p.rostered : 0,
+    under: p.rostered - p.worked > tolerance ? p.rostered - p.worked : 0,
+  }));
+}
+
+/** The view's props from the host's answer. */
+export function timeProps(waiting: Waiting | undefined, locale = "en-AU"): TimesheetsViewProps {
+  const sheets = timesheets(waiting);
+  const row = (s: (typeof sheets)[number]) => ({
+    id: s.account,
+    title: s.name,
+    line: plural(s.entries, "entry", "entries"),
+    fact1: hours(s.worked),
+    fact2: `Rostered ${hours(s.rostered)}`,
+    fact3: s.last ? `Last ${dayLabel(s.last, locale)}` : "",
+  });
+  const longer = sheets.filter((s) => s.over);
+  const shorter = sheets.filter((s) => s.under);
+  const asRostered = sheets.filter((s) => !s.over && !s.under);
+  const worked = sheets.reduce((sum, s) => sum + s.worked, 0);
+  const rostered = sheets.reduce((sum, s) => sum + s.rostered, 0);
+  const overtime = sheets.reduce((sum, s) => sum + s.over, 0);
+  return {
+    // TODO-words
+    weekTitle: waiting ? `Week to ${dayLabel(waiting.to, locale)}` : "Timesheets",
+    toApprove: String(sheets.length),
+    detail: `${plural(sheets.length, "person", "people")} waiting`,
+    attentionLabel: "Needs attention",
+    detail2: `Rostered ${hours(rostered)}`,
+    hoursWorked: hours(worked),
+    attentionLabel2: "Needs attention",
+    detail3: longer.map((s) => `${s.name} ${hours(s.over)}`).join(", ") || "None",
+    overtime: hours(overtime),
+    attentionLabel3: "Needs attention",
+    detail4: waiting ? `${dayLabel(waiting.from, locale)} to ${dayLabel(waiting.to, locale)}` : "",
+    payRun: waiting?.to ?? "",
+    attentionLabel4: "Needs attention",
+    workRows: longer.map((s, i) => ({
+      ...row(s),
+      attention: `${hours(s.over)} over`,
+      divider: i > 0,
+    })),
+    count: longer.length,
+    workRows2: shorter.map((s) => ({ ...row(s), attention: `${hours(s.under)} short` })),
+    count2: shorter.length,
+    workRows3: asRostered.map((s, i) => ({ ...row(s), divider: i > 0 })),
+    count3: asRostered.length,
+  };
+}
+
+export function Timesheets({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?: string }) {
+  const waiting = rostering.useTimeWaiting({});
+  if (waiting.isPending) return <p aria-busy="true">Loading timesheets…</p>;
+  if (waiting.error) return <FieldError>{rosterRefusal(waiting.error).message}</FieldError>;
+  return <TimesheetsView {...timeProps(waiting.data, locale)} />;
+}

@@ -124,6 +124,7 @@ export interface AgencyStatementViewProps {
   timelineEntries2: AgencyStatementViewTimelineEntry2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function AgencyStatementView({
@@ -173,6 +174,7 @@ export function AgencyStatementView({
   timelineEntries2,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
+  dialogOnOpenChange,
 }: AgencyStatementViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -448,7 +450,7 @@ export function AgencyStatementView({
                   tiles={
                     <>
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Unpaid invoices" /* TODO-words */}
                         value={formatMinor(value, currency)}
                         detail={detail}
@@ -459,7 +461,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Overdue invoices" /* TODO-words */}
                         value={formatMinor(value2, currency)}
                         detail={detail2}
@@ -470,7 +472,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel2}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Usual time to pay" /* TODO-words */}
                         value={value3}
                         detail={detail3}
@@ -689,7 +691,7 @@ export function AgencyStatementView({
                   tiles={
                     <>
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Unpaid invoices" /* TODO-words */}
                         value={formatMinor(value, currency)}
                         detail={detail}
@@ -700,7 +702,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Overdue invoices" /* TODO-words */}
                         value={formatMinor(value2, currency)}
                         detail={detail2}
@@ -711,7 +713,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel2}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Usual time to pay" /* TODO-words */}
                         value={value3}
                         detail={detail3}
@@ -928,7 +930,7 @@ export function AgencyStatementView({
       )}
       {!emailed && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Statement for Cooks River Realty" /* TODO-words */}</DialogTitle>

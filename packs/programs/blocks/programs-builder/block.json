@@ -25,7 +25,25 @@
     "ui-textarea",
     "ui-table",
     "ui-checkbox",
-    "ui-field"
+    "ui-field",
+    "programs-parts",
+    "ui-alert",
+    "ui-at-width",
+    "ui-command",
+    "ui-contents",
+    "ui-dropdown-menu",
+    "ui-inline-edit",
+    "ui-outline",
+    "ui-page-layout",
+    "ui-set-line",
+    "ui-sheet",
+    "ui-side-panel",
+    "ui-step-track",
+    "ui-to-check",
+    "ui-toggle-group",
+    "ui-timeline",
+    "ui-assistant-message",
+    "ui-plan-grid"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"
