@@ -734,6 +734,12 @@ export const ELEMENTS = new Set([
   "dt",
   "dd",
   "p",
+  "table",
+  "thead",
+  "tbody",
+  "tr",
+  "th",
+  "td",
   "h1",
   "h2",
   "h3",
@@ -765,6 +771,7 @@ export function semanticsOf(link) {
       if (ELEMENTS.has(tok)) s.as = tok;
       else if (tok === "heading") s.heading = true;
       else if (tok === "props") s.props = true;
+      else if (tok === "none") s.none = true;
       else if (tok === "node") s.node = true;
       else if (/^role:[a-z]+$/.test(tok)) s.role = tok.slice(5);
       else s.unknown = tok;
@@ -786,7 +793,7 @@ function meaningOf(ctx, n, isRoot, inSlot) {
       ctx,
       "link-incomplete",
       n,
-      `the link's Semantics say "${n.name}" is ${sem.unknown}, which is no element, role:<role>, heading, props or node`,
+      `the link's Semantics say "${n.name}" is ${sem.unknown}, which is no element, role:<role>, heading, props, node or none`,
     );
   return sem;
 }
@@ -797,6 +804,9 @@ function mean(ctx, el, sem, { isRoot = false, level = null } = {}) {
   const name = isRoot ? "root" : camel(el.name);
   if (sem.as) el.as = sem.as;
   if (sem.role) el.role = sem.role;
+  // A slot with no element of its own (cells=none): what fills it sits straight in the layer
+  // around it, as a row's cells sit in the row (no element may come between a tr and its td).
+  if (sem.none) el.bare = true;
   if (sem.heading) {
     el.heading = addProp(ctx, `${name}Level`, {
       type: "1 | 2 | 3 | 4 | 5 | 6",

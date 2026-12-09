@@ -11,6 +11,7 @@ export default function DataTableCellPreview({
   return (
     <DataTableCell
       content={(values.content ?? "text") as NonNullable<DataTableCellProps["content"]>}
+      lines={(values.lines ?? "one") as NonNullable<DataTableCellProps["lines"]>}
       value={texts.value ?? "Mia Brennan"}
       firstTag="Plumbing"
       secondTag="Urgent"

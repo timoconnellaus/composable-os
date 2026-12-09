@@ -15,7 +15,12 @@ import type { FieldDefinition, Filter, ObjectDefinition, Sort } from "@composabl
 import { getField } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { DataTableHead, SelectionBar } from "@composable-os/ui/components/data-table";
+import {
+  DataTableCell,
+  DataTableHead,
+  DataTableRow as DataTableRowPart,
+  SelectionBar,
+} from "@composable-os/ui/components/data-table";
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Table } from "@composable-os/ui/components/table";
@@ -211,6 +216,15 @@ const SELECT_WIDTH = 44;
 // Sticky cells need an opaque background that follows the row's state.
 const STICKY_CELL =
   "sticky z-[1] bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted group-data-[active]/row:bg-accent";
+// A sticky cell covers its row's ring (the active row's, from the design), so it draws the part
+// of the ring that crosses it: the row's first cell its top, bottom and left edge, the cell after
+// the tick its top and bottom, beside the line that divides it from the cells scrolling under it.
+const STICKY_RING_START =
+  "group-data-[active]/row:shadow-[inset_0_2px_0_color-mix(in_oklab,var(--ring)_50%,transparent),inset_0_-2px_0_color-mix(in_oklab,var(--ring)_50%,transparent),inset_2px_0_0_color-mix(in_oklab,var(--ring)_50%,transparent)]";
+const STICKY_RING_MIDDLE =
+  "shadow-[1px_0_0_var(--border)] group-data-[active]/row:shadow-[1px_0_0_var(--border),inset_0_2px_0_color-mix(in_oklab,var(--ring)_50%,transparent),inset_0_-2px_0_color-mix(in_oklab,var(--ring)_50%,transparent)]";
+const STICKY_RING_START_DIVIDED =
+  "shadow-[1px_0_0_var(--border)] group-data-[active]/row:shadow-[1px_0_0_var(--border),inset_0_2px_0_color-mix(in_oklab,var(--ring)_50%,transparent),inset_0_-2px_0_color-mix(in_oklab,var(--ring)_50%,transparent),inset_2px_0_0_color-mix(in_oklab,var(--ring)_50%,transparent)]";
 
 export function DataTable<Row extends { id: string }>({
   object,
@@ -682,53 +696,62 @@ function DataTableRowImpl<Row extends { id: string }>({
   onToggle,
   onOpen,
 }: DataTableRowProps<Row>) {
+  // The row and its cells are packages/ui's DataTableRow and DataTableCell (from the design
+  // library). This file gives them the record, where the row sits in the virtual list, and the
+  // columns that stay put when the table scrolls sideways.
   return (
-    <tr
+    <DataTableRowPart
       ref={measure}
+      state={active ? "active" : selected ? "selected" : "default"}
+      selectable={selectable}
       data-index={index}
       data-active={active || undefined}
       data-state={selected ? "selected" : undefined}
       aria-selected={selectable ? selected : undefined}
       aria-rowindex={index + 2}
-      className="group/row absolute inset-x-0 top-0 grid border-b hover:bg-muted data-[active]:bg-accent data-[active]:outline-2 data-[active]:-outline-offset-2 data-[active]:outline-ring/50 data-[state=selected]:bg-muted"
+      className="group/row absolute inset-x-0 top-0 grid items-stretch"
       style={{ gridTemplateColumns, transform: `translateY(${offset}px)` }}
       onClick={() => onActivate(index)}
       onDoubleClick={() => onOpen?.(row)}
       {...pointAt({ kind: "record", object, record: row.id, label: title })}
-    >
-      {selectable && (
-        <td className={cn("left-0 flex min-h-10 items-center pl-4", STICKY_CELL)}>
-          <Checkbox
-            aria-label="Select row"
-            checked={selected}
-            onCheckedChange={() => onToggle(row.id)}
-            onClick={(event) => event.stopPropagation()}
-          />
-        </td>
-      )}
-      {visible.map((field, column) => {
+      selectProps={{ className: cn("left-0", STICKY_CELL, STICKY_RING_START) }}
+      checkboxProps={{
+        "aria-label": "Select row",
+        checked: selected,
+        onCheckedChange: () => onToggle(row.id),
+        onClick: (event) => event.stopPropagation(),
+      }}
+      cells={visible.map((field, column) => {
         const content = renderCell[field.name]?.(row) ?? (
           <DefaultCell field={field} value={(row as Record<string, unknown>)[field.name]} />
         );
         const pendingHere = column === 0 ? waiting : undefined;
         return (
-          <td
+          <DataTableCell
             key={field.name}
             className={cn(
-              "flex min-h-10 min-w-0 items-center px-3 py-2",
-              column === 0 && [STICKY_CELL, "shadow-[1px_0_0_var(--border)]"],
+              "min-w-0",
+              column === 0 && [
+                STICKY_CELL,
+                selectable ? STICKY_RING_MIDDLE : STICKY_RING_START_DIVIDED,
+              ],
               column === 0 && !selectable && "pl-4 sm:pl-6",
             )}
             style={column === 0 ? { left: firstLeft } : undefined}
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="min-w-0 truncate">{content}</div>
-              {pendingHere && <PendingPopover items={pendingHere} compact />}
-            </div>
-          </td>
+            value={
+              pendingHere ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="min-w-0 truncate">{content}</span>
+                  <PendingPopover items={pendingHere} compact />
+                </span>
+              ) : (
+                content
+              )
+            }
+          />
         );
       })}
-    </tr>
+    />
   );
 }
 

@@ -438,9 +438,12 @@ export function printMerged(ctx, set, m, present, isRoot) {
       : native
         ? ` source={${picture}}`
         : ` style={${picture} ? { backgroundImage: \`url(\${${picture}})\` } : undefined}`;
-    out = inner
-      ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
-      : `<${tag}${link}${attrs}${shows}${lines} />`;
+    // A slot the link says has no element of its own: what fills it, and nothing around it.
+    if (first.slot && els.some((e) => e.bare)) out = inner;
+    else
+      out = inner
+        ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
+        : `<${tag}${link}${attrs}${shows}${lines} />`;
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();

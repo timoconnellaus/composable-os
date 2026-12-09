@@ -527,11 +527,13 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   | --- | --- |
   | `nav`, `header`, `footer`, `main`, `aside`, `section`, `article` | That landmark element |
   | `ul`, `ol`, `li`, `dl`, `dt`, `dd`, `p` | That element (a list, its item, a term and its value) |
+  | `table`, `thead`, `tbody`, `tr`, `th`, `td` | That element of a table (a `DataTableRow` is a `tr`, its cells `td`s) |
   | `h1` to `h6` | A heading of that level, whatever its text style |
   | `heading` | A heading whose level the page chooses: the part takes `<layer>Level` (1 to 6; left out, the text style's level, else 2) |
   | `role:<role>` | The ARIA role (`role:alert`, `role:toolbar`, `role:status`) |
   | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id (`data-*`), a handler, `aria-*`, and classes, which join the design's own. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props; on a part the caller gives whole (a `RecordLayout`'s `RecordTabsBar`), the box it sits in (where it sticks) |
   | `node` | The layer's words may be any node (links, a mark), not only a string |
+  | `none` | A slot with no element of its own: what fills it sits straight in the layer around it (a row's `cells`, since nothing may come between a `tr` and its `td`s) |
 
   A name the design has no layer for, or a word that is none of these, is refused
   (`link-incomplete`).
