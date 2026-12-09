@@ -62,9 +62,12 @@ function devPacks(): string {
 
 /**
  * Local dev on Postgres (stage 67; dev-database.ts): the app and the runner get the Hyperdrive
- * binding to the local Postgres and COS_DATABASE/COS_SCHEMA, in `vite dev` only.
+ * binding to the local Postgres and COS_DATABASE/COS_SCHEMA, in `vite dev` only, and in the
+ * build scripts/check-built-server-fns.mjs makes for `vite preview` (COS_BUILT_CHECK=1), never a
+ * release's.
  */
 const devPostgres = devPostgresTarget(process.env, REPO_ROOT);
+const builtCheck = process.env.COS_BUILT_CHECK === "1";
 
 export default defineConfig(({ command }) => ({
   // `#/…` is src/ (tsconfig paths), as in `import { callOp } from "#/lib/operations"`.
@@ -123,7 +126,9 @@ export default defineConfig(({ command }) => ({
               }
             },
           }
-        : {}),
+        : builtCheck
+          ? { config: (app) => applyDevPostgres(app, devPostgres) }
+          : {}),
       auxiliaryWorkers:
         command === "serve"
           ? [
