@@ -268,6 +268,15 @@ new ones are for staff only.
 - **Coaches is for admins and the staff they grant it to** (decision 18). Nothing on the screen says
   so: the slice is not shown to anyone else.
 - **An assessment records** reps, time, a weight, the step reached, a distance in cm, or a photo.
+- **An earlier period on a radar is an outline in a second colour** (`chart-2`): the grey one was
+  lost under the last 8 weeks.
+- **Recovery and prehab, and exercises with no type,** are two rows under the type bars: the sets
+  counted and left off the radar, and the exercises that still need a type.
+- **What an assessment records** is drawn open (`what-an-assessment-records.png`): reps, time,
+  weight, step reached, distance in cm, photo.
+- **A week's number is one fact:** Lower strength is in week 6 of 12 on Mon 7 Dec on every screen,
+  and its first photo is week 1, Mon 2 Nov. A program with changes not published is still Running.
+
 
 ### Progress photos (stage 93 step 3a)
 
@@ -283,6 +292,18 @@ new ones are for staff only.
   them, and can delete a photo they took while it is still shared.
 - A pose is a grey figure (`Native / Photo`, `Native / Camera`): the pictures hold no person.
 - The member's app is dark in the Ghetto Movement brand, so the dark state is every member screen.
+- **The Weeks view and the photo item:** the photo item is C4, after the Planche hold assessment
+  at C3. Its cells say "Photo", never "Assessed", and the Picture's Assessments row does not count
+  it. The other builder screens are drawn before C4 is added.
+- **Comparing** shows the two photos and the gym's guide in one row, the pickers above them, and
+  the separate test's results in the line under the title (a photo holds no result).
+- **Sharing** offers each coach who coaches her (Tess Walker, Kai Mercer), one photo at a time.
+- **A coach deleting** is asked first, and told it is for good.
+- **The lock screen** names the person and the test, with no picture, on the member's phone and the
+  coach's.
+- **Storage full** (decision 27): the photo is not sent and not kept, for the member and the coach.
+- **The coach's class list** for a photo item lists the members with nothing about who has a photo.
+- The coach's photo screens are drawn light and dark.
 
 ### The exercise bank
 

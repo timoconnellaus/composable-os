@@ -951,6 +951,10 @@ height. The roster drew "At TAFE" as a one-line part beside two-line shifts, and
 it because it compared only cards of the same part (2026-12-09). It now compares the cards in the
 cells of a grid row by height whatever part each is.
 
+A chart's legend is not a grid: its keys (`LegendKey`) each hold the mark of their own series, a
+bar's swatch beside a dashed line, and the marks are not cards. The check leaves a row of legend
+keys out, and nothing else (2026-12-09).
+
 **Example:** "Awaiting tenant" and "Order received" on one line each, their counts on one line
 across the row, passes. "Waiting on the tenant" on two lines beside "Order received" on one, with
 the count below each, breaks it.

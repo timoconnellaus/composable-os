@@ -70,7 +70,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
   view or page (the gym's Picture view), not beside a form. Where the shape is what is read (a
   program, a person or a coach against a balance), a `RadarChart` leads and the bars or table sit
   under it as detail; the actual shape is filled `chart-1`, what it is held against is a dashed ink
-  outline, an earlier period a grey one. A second measure on a bar chart is an ink line over the
+  outline, an earlier period a solid outline in `chart-2` (grey is lost under the filled shape). A second measure on a bar chart is an ink line over the
   columns with its own numbers (`BarChart`'s overlay), never a second axis. A chart's shapes and
   lines are a component of the product file (the gym's "Chart shapes"), so a screen holds instances
   only.
@@ -367,7 +367,8 @@ one for each flow, stay beside them until the owner removes them.
   high, never a shorter part of their own: a day away says what it is and how long ("At TAFE", "All
   day"). A chip that needs attention in a grid row drops its third line (`hasWhat` off) and carries
   that fact on its first. A cell with no shift takes `empty`, not a gap. The check compares the
-  cards in the cells of a grid row by height whatever part each is, and fails a cell with none.
+  cards in the cells of a grid row by height whatever part each is, and fails a cell with none. A chart's legend is not a grid: a row
+  of `LegendKey` is left out of the check, and nothing else is.
 - A screen's shell is as tall as the screen: a shell shorter than its frame cuts the page off
   inside a frame that looks long enough.
 - A variant exists only where a component's own structure changes, such as desktop and phone. State

@@ -261,7 +261,9 @@ function unevenRows(file) {
  * cell with no card counts as a different height. A shift and a day away in one week row are two parts and must still be one height. A row
  * where a cell stacks several cards is a column of a calendar and grows with what it holds. A layer
  * an instance brings takes its layout and its height from the component when it has none of its
- * own. Returns "page / screen / row: grid cells (heights)".
+ * own. A chart's legend is not a grid: a row of LegendKey holds each series' own mark (a bar's
+ * swatch, a dashed line), which are not cards, and is left out. Returns
+ * "page / screen / row: grid cells (heights)".
  */
 function unevenGridRows(file) {
   const { pages, nodes } = documentOf(file);
@@ -299,7 +301,11 @@ function unevenGridRows(file) {
         new Set(cells.map((cell) => Math.round(cell.transform?.[5] ?? 0))).size === 1;
       const samePart = new Set(cells.map((cell) => cell.kind.component)).size === 1;
       const cards = cells.map((cell) => cardsIn(cell.id));
-      if (sameLine && samePart && cards.every((held) => held.length < 2)) {
+      const part = nodes[cells[0].kind.component];
+      const legend =
+        (nodes[part?.parent]?.type === "componentSet" ? nodes[part.parent].name : part?.name) ===
+        "LegendKey";
+      if (sameLine && samePart && !legend && cards.every((held) => held.length < 2)) {
         // A cell with no card beside cells that hold one is a gap in the grid: it takes the
         // part's empty kind.
         const heights = cards.map(([card]) =>
