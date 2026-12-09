@@ -8,7 +8,7 @@ import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
-import { fill, holes, parseTemplate } from "./template.mjs";
+import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
@@ -699,6 +699,17 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill a row's words with values from the row (a set row's tick label)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "176224",
+      name: "ClassSessionView",
+      page: true,
+      literal: true,
+    });
+    expect(r.code).toMatch(/tickLabel=\{`Set \$\{setRow\.n\d?\} done`/);
+  });
+
   it("fill the placeholders in what a condition puts in, and place them", () => {
     const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
     expect(placements(parseTemplate(t))).toMatchObject({ hasLine: "cond", line: "attr" });
