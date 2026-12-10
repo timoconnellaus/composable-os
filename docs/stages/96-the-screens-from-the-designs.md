@@ -620,8 +620,9 @@ parallel).
   `"pageWidth": "fluid"`). Frames: 86 of 87 programs frames match (after gym e3807108f and library 136);
   185919 waits on the BarChart rule for its columns (gym). Weeks' cells fill once the library's
   PlanCell does. TODO-words:
-  701 across 37 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
-  the host).
+  803 across 44 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
+  the host); programs-native-session.spec.ts follows the redesigned session (tick a set, the rest,
+  a done set's Effort stepper and Save set). Docs pictures re-shot after the phone list fix.
 
 - **Step 12** — not built — needs: step 1 — Gym: progress photos
 
