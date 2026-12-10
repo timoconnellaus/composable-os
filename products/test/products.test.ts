@@ -163,7 +163,7 @@ describe("the check refuses", () => {
       shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
     };
     expect(messages(p)).toEqual([
-      "places.team.holds[9]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
+      "places.team.holds[10]: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
       "settings.shop: list shop.item is held twice: here and at places.shop.holds[1] (U2, one way in)",
     ]);
   });
