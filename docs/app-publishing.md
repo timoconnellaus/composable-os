@@ -91,7 +91,7 @@ A person makes each in the client's own account and sets it; nothing prints a va
   JSON key, invited to the client's store account with only the permission to release to testing
   tracks for this app.
 - **The deploy credential** (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`): the token
-  `cos deploy` uses for this host (D1 read and write is what the app jobs need). For a hosted
+  `cos deploy` uses for this host. For a hosted
   client it reaches the whole fleet (stage 46), which is why only the two `cos` jobs hold it.
 
 Keep a copy of nothing. A leaked key is revoked in the client's account and made again.

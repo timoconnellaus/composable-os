@@ -11,6 +11,7 @@ const scanCamera = createElement("img", { src: cameraUrl, alt: "", style: { widt
 export const fixture = {
   /** Frame 86724. */
   main: {
+    timeZone: "Australia/Sydney",
     name: "Nina Kowalski",
     scanCamera,
     workRows: [
@@ -44,6 +45,7 @@ export const fixture = {
   },
   /** Frame 87336. */
   mainPhone: {
+    timeZone: "Australia/Sydney",
     name: "Nina Kowalski",
     scanCamera,
     workRows: [
@@ -77,6 +79,7 @@ export const fixture = {
   },
   /** Frame 87178. */
   scanningPhone: {
+    timeZone: "Australia/Sydney",
     name: "Nina Kowalski",
     scanCamera,
     workRows: [
@@ -111,6 +114,7 @@ export const fixture = {
   },
   /** Frame 87494. */
   notInPhone: {
+    timeZone: "Australia/Sydney",
     name: "Hamish Doyle",
     scanCamera,
     workRows: [
@@ -145,6 +149,7 @@ export const fixture = {
   },
   /** Frame 87652. */
   notFoundPhone: {
+    timeZone: "Australia/Sydney",
     name: "Nina Kowalski",
     scanCamera,
     workRows: [
@@ -179,6 +184,7 @@ export const fixture = {
   },
   /** Frame 87810. */
   cameraOffPhone: {
+    timeZone: "Australia/Sydney",
     name: "Nina Kowalski",
     scanCamera,
     emptyStateDescription: "Turn it on for this site in the browser.",
@@ -214,6 +220,7 @@ export const fixture = {
   },
   /** Frame 87968. */
   noSignalPhone: {
+    timeZone: "Australia/Sydney",
     name: "Nina Kowalski",
     scanCamera,
     workRows: [

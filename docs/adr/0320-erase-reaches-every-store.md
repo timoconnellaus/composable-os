@@ -225,3 +225,8 @@ unshared addresses go into `core_outside_suppressed` by keyed hash (not on the e
 list, which stays the Person's own addresses), which every load checks; the erase log carries them
 for a re-apply, and `erasure.allowAddress` lifts an address, with the refs of the one erase that
 suppressed it.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

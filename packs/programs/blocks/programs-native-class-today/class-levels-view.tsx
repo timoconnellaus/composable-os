@@ -39,6 +39,7 @@ export interface ClassLevelsViewProps {
   label2: string;
   itemRows2: ClassLevelsViewItemRow2[];
   time: string;
+  timeZone: string | null;
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSegmentsChange: ComponentProps<typeof Segments>["onChange"];
   nativeSegmentsCurrent: ComponentProps<typeof Segments>["current"];
@@ -56,6 +57,7 @@ export function ClassLevelsView({
   label2,
   itemRows2,
   time,
+  timeZone,
   trainingBack,
   nativeSegmentsChange,
   nativeSegmentsCurrent,
@@ -147,7 +149,7 @@ export function ClassLevelsView({
       <View style={{ alignSelf: "stretch" }}>
         <ActionBar
           hasLine
-          line={`You are booked. Log from ${formatClock(time)}.` /* TODO-words */}
+          line={`You are booked. Log from ${formatClock(time, timeZone)}.` /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
               <Button label={"Start" /* TODO-words */} quiet size="large" onPress={startPress} />

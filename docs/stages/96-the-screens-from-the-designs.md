@@ -513,10 +513,70 @@ parallel).
   the owner's week of full or nearly empty classes (which are nearly empty is the host's to say),
   check-in times and who came on a row. Generator: `--unwrap`, a product part around an overlay
   opens it, unused display helpers dropped, a text samples only its nearest part's prop; the
-  frames check takes a frame's `box` and walks an instance page's layers. Waiting on design fixes
-  1-4: the staff timetable (10150 and its 8 states) and the class list (16940, 16631).
-  TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
-  Today journey) and today.spec.ts pass.
+  frames check takes a frame's `box` and walks an instance page's layers. Design fixes 1-4 landed; the staff timetable (10150 and its 8 states, 16940 its
+  phone class) and the coach's class list (16631) wait on two more: the gym's week timetable
+  part built from the library's week parts, and the check-in rows' checkbox in the action slot.
+  Built (dd93428ad, a3047a4c2, merged -8 and design/figcraft-gym through e0e9faa48): a staff
+  screen is given `links` (`ScreenLinks`, ADR 0660 amended): its pack's screens, a record's page.
+  The class list (`bookings-class-list`) is generated from 16940 with the check-in 16631 as a
+  state (`ClassListView`), wired to `x.bookings.roster` and the tick (a checkbox per name, on the
+  class's own day); its back goes to the timetable, "Book someone in" to the desk. Frames 16940,
+  16631 pass (worst 2.5%). `bookings.spec.ts` 8 of 8, `agreement-acceptances.spec.ts` 5 of 5.
+  Not designed yet (kept the old way): choosing one of today's classes from the menu, the host's
+  answer after a tick, the health note, and cancelling a class on the phone (button disabled).
+  Built (ea9182e8b, 162dbe03e, 998b0022f, 80a3d3936; generator a7e6701e8: a clock reads its
+  zone, e6e5e4f8a: a whole weekday is long; sdk a3b572ce6: `formatDay` without its month): the
+  staff timetable, a Bookings block `bookings-staff-timetable` (screen `timetable`, the gym's and
+  the fixture's "Timetable"), generated from 10150 with its phone day 16465 and the empty week
+  (`--page --unwrap --press VisitChip`), wired to `x.bookings.day` for each day of the week, each
+  chip's time in its class's zone; a chip opens its class list. `bookings-parts/week-timetable.tsx`
+  is gone (29249 deleted). Frames 10150, 16465, 17536, 19153, 195268, 195723 pass; bookings
+  frames 25411 and 27906 pass on fixtures that say why the gym cancelled. `bookings.spec.ts` 8 of
+  8 (on 4f367a8eb: the local Programs extension carries exercise-options.ts).
+  Built (gym through 85573ab36, stage/screens-gen b01ed6796 merged; 20de63a64, 5a30db3a2,
+  9a86cd492, a39b15bd5): the class sheets of 10150 as states (--states open, freed, cancelLate,
+  cancelInTime, cancelClass, bookFull, move; --press VisitChip,WorkRow). On the desk a chip opens
+  the class's sheet (`x.bookings.classList`); a booked name pressed offers Move (15580, `move`)
+  or Cancel place (12948, `cancelFor`: the host says whether it is late); Book someone in on a
+  class with a waitlist (14695: `findPeople` in the SearchSelect, `bookFor` with waitlist),
+  else the desk; Cancel class (13816, `cancelClass`, a reason). A coach's chip opens the class
+  list (screens are told their reader wherever shown: `viewerOf`). The check-in (16631) is Field
+  rows, checked per person. Generator: pinnable widths (WorkRow `breakpoint`, `phone:`/`desk:`;
+  207010's exemption removed), SearchSelect given whole, a Field's frame children, children merged
+  across states in an order every state agrees with (d06df6f37). Links: AlertDialog's footer
+  slot. SearchSelect `onQueryChange`. The toggle's data default was withdrawn (616afdffc) for
+  -3's a77b2c324. Frames: 10150, 16465, 17536, 19153, 195268, 195723, 16940 pass; the sheet
+  states fail on the chosen chip (design: default, named "chosen") and the dialogs' place (the
+  design draws them at the top). `bookings.spec.ts` 8 of 8.
+  Not designed yet (kept the old way, or not shown): the row menu (Move, Cancel place), the
+  freed toast's undo, a cancel late (the host decides; 12271 not shown), booking into a class
+  with places (the desk), "X of Y came", when check-in opens and when a name booked (the host
+  does not say yet).
+  Faults sent: 16631's QueueGroup rows padding override; the structure check counts a Field's
+  own label and description as extra; jobs-schedule's preview cannot resolve
+  pack-rostering/client from packs/jobs (not this step's). Programs regions drift (Training).
+  Built (stage/screens-11 and design/figcraft-gym through c6142c3f3 merged; 18dd19ea6, bc8ab62f3,
+  d66bf3c7f, c4bf3a339, eee9f1230; generator: a slot's padding override drawn as its gap is,
+  check: a Field's own frames are the screen's, a part chosen by its props): `x.bookings.classList`
+  gives a booked row its `cancelBy` (the host's, as on `mine`); the desk asks the late question
+  (12271) once now is past it, else 12948, and the host still decides. The sheet's Book someone in
+  is its own press. 16631 passes (0.0%); 8 of 13 staff timetable frames pass: 12271, 12948, 13816,
+  14695 and 15580 differ in the harness's dialog place and the page under the overlay, and 13816
+  lacks its title's words. `bookings.spec.ts` 9 of 9, with the desk's sheet: cancel a place (the
+  minute cron moves the first waiter in) and book someone onto the waitlist.
+  Built (gym 1032e6315 merged; 323091cb3, 39a66f67d, 17609b717, 1ac63db7d, 8e1fcc865, 37fdcb7c9,
+  2220aeabf, c2f04ffc9): the frames check lays the design's own shell under a frame pictured whole
+  (page and what is over it unseen), and an AlertDialog centres on the 648 window as a Dialog does;
+  a sheet's scrim gives way to a dialog's over it (one scrim, as the gym draws 12271-15580).
+  Generator: a day and time takes its sample's weekday and no year; a field drawn as words in one
+  state and through a display helper in another is two props (the work orders' details too); a
+  pressed part's handler goes past an arrow in its props. The member website: a timetable row
+  opens its class (26969, Book) or a full class's waitlist question (26648, `x.bookings.book`);
+  My bookings asks the in-time cancel (27610) or the late one (27290) as the host answers. Frames:
+  staff timetable 13 of 13, website timetable and My bookings 10 of 11 (28461: the phone dialog's
+  footer stacks, the design draws it in a row). `bookings.spec.ts` 9 of 9.
+  Not designed yet: the timetable's own waiting count, room and the waitlist's cut-off in the
+  dialogs (the timetable operation does not give a member them; the dialog says what it has).
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
@@ -559,7 +619,7 @@ parallel).
   …" says "your membership or pass"), the cancel-for-free time of a class not yet booked
   (`state.resolve` answers it for a booking only; ClassView's is empty), why the gym cancelled a
   class, a class's capacity. TODO-words: 6 files (the six views). e2e: `bookings.spec.ts` 8 of 8,
-  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876).
+  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876). The staff week timetable part (`WeekTimetable`, 29249) is regenerated from the library's week parts (5964bca25, design/figcraft-gym through ebf509b4b); its phone day (16465) has no region until step 7's `bookings-staff-timetable` is built. `bookings.spec.ts` 8 of 8 after.
 
 - **Step 9** — in progress — branch `stage/screens-9` — Gym: memberships, my code and the door (with the kiosk).
   Built: the memberships queue (bb5e6245f, efcdd2a37; generator 1eb76fd5e, 75681dee0), a

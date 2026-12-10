@@ -129,7 +129,10 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    parameters (a dateRange `date` binds `:date_from` and `:date_to`; a user filter `owner` binds
    `:owner`); `:now`, `:today` and `:me` are always there. Each data widget is one read-only
    `SELECT` over the `rec_*` views (`rec_x_<id>_<object>`, columns in snake_case: `closedAt` is
-   `closed_at`). An object's places (`capacity`) are not columns of its view: join
+   `closed_at`), in Postgres's SQL: a parameter's date is `CAST(:today AS date)`, a month
+   `date_trunc('month', …)` or `to_char(x, 'YYYY-MM')`, a flag `true` or `false`, and only the
+   functions the validator allows run (a refused one names what to write instead; Leads:
+   `converted-this-month`). An object's places (`capacity`) are not columns of its view: join
    `rec_capacity` on `object_type` and `record_id` for `places`, `held`, `taken` and
    `available` (Ticketing: `ticketSales`). `mapping` names the result columns the chart uses (`value` for a kpi, `x` and
    `y` for bar and line, `label` and `value` for donut and leaderboard, `columns` for a table).

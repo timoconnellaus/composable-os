@@ -4,14 +4,16 @@ import { cn } from "../ui-utils/utils.ts";
 
 export interface WebsitePageProps extends Omit<ComponentProps<"div">, "children" | "content"> {
   content?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
-export function WebsitePage({ content, className, ...props }: WebsitePageProps) {
+export function WebsitePage({ content, breakpoint, className, ...props }: WebsitePageProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex flex-col md:px-40 md:pt-8 md:pb-12 items-start overflow-hidden max-md:px-4 max-md:pt-5 max-md:pb-8",
+        "flex flex-col desk:px-40 desk:pt-8 desk:pb-12 items-start overflow-hidden phone:px-4 phone:pt-5 phone:pb-8",
         className,
       )}
       {...props}

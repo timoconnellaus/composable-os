@@ -90,3 +90,8 @@ client's environment. They are still never in a
 client's database. Settings → AI cannot store a key there (its Cloudflare API token is the host's
 and in no client's environment), so a client's keys are set by the operator. A single-client
 deployment is unchanged: Workers secrets or BYOK, as above.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Keys still never reach the database: on Postgres, as on D1, `query.sql`, backups and the audit log
+would expose them.

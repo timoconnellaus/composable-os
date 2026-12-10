@@ -2057,6 +2057,15 @@ export default defineExtension({
   // host refuses the rest): the desk, any member of staff or a coach granted `bookings:desk`; the
   // list, the coach role or any member (a viewer cannot tick). Never a customer's tool.
   screens: {
+    // The staff timetable (stage 96 step 7): the week's classes from the day view; a class opens
+    // its class list. In the gym's menu as "Timetable", in place of the classes' list.
+    timetable: {
+      label: "Timetable",
+      block: "bookings-staff-timetable",
+      export: "StaffTimetable",
+      place: { key: "bookings", order: 5 },
+      opens: ["day"],
+    },
     desk: {
       label: "Front desk",
       block: "bookings-desk",

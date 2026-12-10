@@ -105,12 +105,13 @@ installing a product with no repository.
 
 ```text
   cos install [options]                  install, or repair an existing install (idempotent);
-                                         on Postgres with --postgres or COS_DATABASE_URL
-  cos upgrade [--version X.Y.Z]          update to a newer release (preflight, bookmark, migrate,
+                                         on Postgres, its connection string from COS_DATABASE_URL
+                                         (or asked, hidden)
+  cos upgrade [--version X.Y.Z]          update to a newer release (preflight, migrate,
                                          switch all Workers, smoke check; rolls back on failure);
-                                         on Postgres, after the provider's backup (--backup-taken)
-  cos rollback                           redeploy the previous release and restore its bookmark;
-                                         on Postgres the Workers only (--database-restored)
+                                         after the provider's backup (--backup-taken)
+  cos rollback                           redeploy the previous release; after migrations, only
+                                         once the database is restored (--database-restored)
   cos status                             installed version, channel, URL and available releases
   cos uninstall                          delete the Workers, bucket, namespace and Hyperdrive
                                          configuration (asks), never the database itself

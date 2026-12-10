@@ -6,6 +6,7 @@ import type { VisitsToArrangeViewProps } from "./visits-to-arrange.tsx";
 export const fixture = {
   /** Frame 35904. */
   main: {
+    timeZone: "Australia/Sydney",
     pageCount: 8,
     title: "Move the visit at 104 Illawarra Road",
     optionCards: [
@@ -178,6 +179,7 @@ export const fixture = {
   },
   /** Frame 39233. */
   mainPhone: {
+    timeZone: "Australia/Sydney",
     pageCount: 8,
     title: "Move the visit at 104 Illawarra Road",
     optionCards: [
@@ -350,6 +352,7 @@ export const fixture = {
   },
   /** Frame 36386. */
   noneOpen: {
+    timeZone: "Australia/Sydney",
     pageCount: 8,
     title: "Move the visit at 104 Illawarra Road",
     optionCards: [
@@ -523,6 +526,7 @@ export const fixture = {
   },
   /** Frame 38743. */
   notSent: {
+    timeZone: "Australia/Sydney",
     pageCount: 8,
     title: "Move the visit at 104 Illawarra Road",
     optionCards: [
@@ -698,6 +702,7 @@ export const fixture = {
   },
   /** Frame 40005. */
   nobody: {
+    timeZone: "Australia/Sydney",
     pageCount: 8,
     title: "Move the visit at 104 Illawarra Road",
     optionCards: [
@@ -871,6 +876,7 @@ export const fixture = {
   },
   /** Frame 40231. */
   nobodyPhone: {
+    timeZone: "Australia/Sydney",
     pageCount: 8,
     title: "Move the visit at 104 Illawarra Road",
     optionCards: [

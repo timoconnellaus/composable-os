@@ -45,6 +45,7 @@ export interface RecordTabsBarProps extends Omit<ComponentProps<"div">, "childre
   hasTitle?: boolean;
   titleProps?: ComponentProps<"span"> & { [key: `data-${string}`]: string | undefined };
   title?: string;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -54,19 +55,21 @@ export function RecordTabsBar({
   hasTitle = false,
   titleProps,
   title,
+  breakpoint,
   className,
   ...props
 }: RecordTabsBarProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex md:px-6 md:items-center bg-background border-b border-border overflow-hidden max-md:flex-col max-md:px-4 max-md:items-start",
+        "flex desk:px-6 desk:items-center bg-background border-b border-border overflow-hidden phone:flex-col phone:px-4 phone:items-start",
         className,
       )}
       {...props}
     >
       {hasTitle && (
-        <div className="flex pt-2 items-start self-stretch md:hidden">
+        <div className="flex pt-2 items-start self-stretch desk:hidden">
           <span
             {...titleProps}
             className={cn(
@@ -80,7 +83,7 @@ export function RecordTabsBar({
       )}
       <div
         {...tabsProps}
-        className={cn("flex gap-4 items-center md:shrink-0", tabsProps?.className)}
+        className={cn("flex gap-4 items-center desk:shrink-0", tabsProps?.className)}
       >
         {tabs}
       </div>
@@ -116,6 +119,7 @@ export interface RecordHeaderProps extends Omit<ComponentProps<"header">, "child
   hasBanner?: boolean;
   banner?: ReactNode;
   avatarChildren?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -138,13 +142,15 @@ export function RecordHeader({
   hasBanner = false,
   banner,
   avatarChildren,
+  breakpoint,
   className,
   ...props
 }: RecordHeaderProps) {
   return (
     <header
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex flex-col gap-2 md:px-6 py-3 items-start bg-background max-md:px-4",
+        "flex flex-col gap-2 desk:px-6 py-3 items-start bg-background phone:px-4",
         className,
       )}
       {...props}
@@ -155,7 +161,7 @@ export function RecordHeader({
           <span className="shrink-0 text-sm text-muted-foreground">{backLabel}</span>
         </Link>
       )}
-      <div className="flex gap-3 items-center self-stretch max-md:flex-wrap">
+      <div className="flex gap-3 items-center self-stretch phone:flex-wrap">
         {hasAvatar &&
           (avatar === "round" ? (
             <Avatar size="lg" {...avatarProps}>
@@ -171,7 +177,7 @@ export function RecordHeader({
             <h1
               {...titleProps}
               className={cn(
-                "shrink-0 md:font-heading md:text-xl tracking-tight text-foreground max-md:text-lg max-md:font-semibold",
+                "shrink-0 desk:font-heading desk:text-xl tracking-tight text-foreground phone:text-lg phone:font-semibold",
                 titleProps?.className,
               )}
             >
@@ -185,7 +191,7 @@ export function RecordHeader({
         </div>
         <div
           {...actionsProps}
-          className={cn("flex gap-2 items-center shrink-0 max-md:w-89.5", actionsProps?.className)}
+          className={cn("flex gap-2 items-center shrink-0 phone:w-89.5", actionsProps?.className)}
         >
           {actions}
         </div>
@@ -265,6 +271,7 @@ export interface RecordLayoutProps extends Omit<ComponentProps<"div">, "children
   main?: ReactNode;
   sideProps?: ComponentProps<"aside"> & { [key: `data-${string}`]: string | undefined };
   side?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -277,12 +284,17 @@ export function RecordLayout({
   main,
   sideProps,
   side,
+  breakpoint,
   className,
   ...props
 }: RecordLayoutProps) {
   return (
     <div
-      className={cn("flex flex-col items-start md:h-160 bg-background overflow-hidden", className)}
+      data-breakpoint={breakpoint}
+      className={cn(
+        "flex flex-col items-start desk:h-160 bg-background overflow-hidden",
+        className,
+      )}
       {...props}
     >
       {recordHeader && <div className="grid self-stretch">{recordHeader}</div>}
@@ -297,14 +309,14 @@ export function RecordLayout({
       <div
         {...columnsProps}
         className={cn(
-          "flex items-start md:min-h-0 md:flex-1 self-stretch max-md:flex-col",
+          "flex items-start desk:min-h-0 desk:flex-1 self-stretch phone:flex-col",
           columnsProps?.className,
         )}
       >
         <div
           {...mainProps}
           className={cn(
-            "flex flex-col gap-4 md:px-6 pt-4 pb-6 items-start md:min-w-0 md:flex-1 self-stretch max-md:px-4",
+            "flex flex-col gap-4 desk:px-6 pt-4 pb-6 items-start desk:min-w-0 desk:flex-1 self-stretch phone:px-4",
             mainProps?.className,
           )}
         >
@@ -313,7 +325,7 @@ export function RecordLayout({
         <aside
           {...sideProps}
           className={cn(
-            "flex flex-col gap-4 md:pl-4 md:pr-6 pt-4 md:pb-6 items-start md:w-88 md:shrink-0 self-stretch md:border-l md:border-border max-md:px-4 max-md:order-first",
+            "flex flex-col gap-4 desk:pl-4 desk:pr-6 pt-4 desk:pb-6 items-start desk:w-88 desk:shrink-0 self-stretch desk:border-l desk:border-border phone:px-4 phone:order-first",
             sideProps?.className,
           )}
         >

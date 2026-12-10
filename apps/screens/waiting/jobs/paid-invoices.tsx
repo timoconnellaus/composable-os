@@ -299,6 +299,7 @@ export function PaidInvoicesView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state={workRow.state}
                     divider={workRow.divider}
                     fact3={workRow.fact3}
@@ -325,6 +326,7 @@ export function PaidInvoicesView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={workRow.divider}
                     fact3={workRow.fact3}

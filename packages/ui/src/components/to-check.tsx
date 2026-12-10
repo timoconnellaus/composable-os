@@ -39,6 +39,7 @@ interface ToCheckItemLookProps extends Omit<ComponentProps<"div">, "children"> {
   hasAction?: boolean;
   action?: string;
   actionPress?: PressProps;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -48,26 +49,28 @@ function ToCheckItemLook({
   hasAction = true,
   action,
   actionPress,
+  breakpoint,
   className,
   ...props
 }: ToCheckItemLookProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex md:gap-3 md:py-2 items-start border-t border-border max-md:flex-col max-md:gap-0.5 max-md:py-2.5",
+        "flex desk:gap-3 desk:py-2 items-start border-t border-border phone:flex-col phone:gap-0.5 phone:py-2.5",
         className,
       )}
       {...props}
     >
-      <span className="md:w-32 md:shrink-0 md:text-[13px] md:leading-4.5 font-medium md:text-foreground max-md:self-stretch max-md:text-xs max-md:text-muted-foreground">
+      <span className="desk:w-32 desk:shrink-0 desk:text-[13px] desk:leading-4.5 font-medium desk:text-foreground phone:self-stretch phone:text-xs phone:text-muted-foreground">
         {where}
       </span>
-      <span className="md:min-w-0 md:flex-1 text-[13px] leading-4.5 text-foreground max-md:self-stretch">
+      <span className="desk:min-w-0 desk:flex-1 text-[13px] leading-4.5 text-foreground phone:self-stretch">
         {what}
       </span>
       {hasAction && (
         <Pressable
-          className="md:shrink-0 text-[13px] leading-4.5 font-medium underline text-primary-ink"
+          className="desk:shrink-0 text-[13px] leading-4.5 font-medium underline text-primary-ink"
           press={actionPress}
           inline
         >

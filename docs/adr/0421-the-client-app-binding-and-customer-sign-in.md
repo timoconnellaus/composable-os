@@ -153,3 +153,8 @@ that header, to count the call against the visitor's address in the flood limits
 it never names a caller. A bound Worker must never pass on a `cos-visitor-address` the browser
 sent. One that sends no address (an older template) is counted as one shared bucket for the client
 app, never locked out of codes, and the admins are told once a day.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -80,6 +80,7 @@ export function TextNotSentView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={workRow.divider}
                     fact3={workRow.fact3}
@@ -106,6 +107,7 @@ export function TextNotSentView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={false}
                     fact3={workRow.fact3}
@@ -132,6 +134,7 @@ export function TextNotSentView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     attention={"Not answering" /* TODO-words */}
                     divider={false}
@@ -159,6 +162,7 @@ export function TextNotSentView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="open"
                     divider={false}
                     fact3={workRow.fact3}

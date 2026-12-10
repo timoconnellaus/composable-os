@@ -36,3 +36,8 @@ old one.
 Old names live on in pre-rename accounts and in `legacy.ts`. Tests cover the update, a second
 update, and a rollback of a pre-rename install (`packages/release/test/legacy.test.ts`) and the CLI
 path with the old environment variables (`packages/create-relationship-os/test/cli.test.ts`).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+A deployment's database is no longer a D1 database: a pre-rename install's database name names its
+Hyperdrive configuration.

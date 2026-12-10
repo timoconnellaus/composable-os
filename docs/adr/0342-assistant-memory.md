@@ -105,3 +105,8 @@ visibility (stage 14) and erase (ADR 0320). Memory that copies those facts would
 > - **A person's own lines** (the memory page, Redo) skip the judge: they typed them. The id, email
 >   and duplicate checks still hold.
 > - `core_memory_settings` (memory on or paused per person) is added beside the two tables.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

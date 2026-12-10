@@ -149,13 +149,15 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
         .filter((m) => m[1] === m[2] && !variants.has(m[1]))
         .map((m) => m[1]),
     ]);
-    // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
+    // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds, and
+    // the frames it lays them out in (a Field's control and its FieldContent) are the screen's.
     const kidsGiven = />\{…\}</.test(tpl);
     for (const k of children(doc, n))
       walk(
         k,
-        ((kidsGiven || given.has(camelName(k.name)) || heldIds.has(k.id)) &&
-          k.type === "instance") ||
+        (kidsGiven && k.type === "frame") ||
+          ((kidsGiven || given.has(camelName(k.name)) || heldIds.has(k.id)) &&
+            k.type === "instance") ||
           (named.has(camelName(k.name)) && k.type !== "text")
           ? false
           : inside,
@@ -396,7 +398,9 @@ export function compare(want, found, names = linkedNames()) {
         p.svg && p.name !== "Icon" && !names.has(p.name)
           ? `icon ${bare(p.name)}`
           : p.own && names.has(p.name)
-            ? p.name + (p.chosen ? " (chosen)" : "")
+            ? // chosen as its element says (aria-pressed, data-state) or as its props draw it
+              // (VisitChip's state="selected"), as the design's variant is read
+              p.name + (p.chosen || chosen(p.props) ? " (chosen)" : "")
             : null,
     }))
     .filter((x) => x.name);

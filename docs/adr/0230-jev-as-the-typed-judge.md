@@ -217,3 +217,8 @@ Until check 2 passes, the Worker secret `TYPESAFE_API_KEY` is the key path to re
 > deployment the judge never routes through a gateway. It calls TypeSafe directly with the
 > tenant's own `TYPESAFE_API_KEY` (a tenant Worker secret, like the customer's other own keys);
 > `AI_GATEWAY_ID` and `JUDGE_BYOK` are ignored there. Why: [ADR 0232](0232-judge-defaults-and-user-decisions.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

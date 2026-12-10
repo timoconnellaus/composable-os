@@ -71,3 +71,9 @@ spaces creates nothing. With the folding taken out of the host's write, those fa
   One statement per column whatever the size of the table: inside D1's 1,000 statements.
 - The index name of a uniqueness rule is fitted (`fitName`) like the trigger names: one that fits
   is unchanged.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

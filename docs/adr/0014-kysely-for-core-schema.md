@@ -32,3 +32,12 @@ Drizzle and Kysely.
   drift becomes a problem.
 - D1 has no interactive transactions, so the dialect rejects `db.transaction()`. Atomic writes use
   `D1Database.batch()` (as the migration runner does).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Kysely stays, with its own Postgres dialect over `pg` through Hyperdrive; the in-repo D1 dialect is
+deleted. `createPostgresCrmDb` (`@composable-os/db/postgres`) gives the same `CrmDb`: `query`,
+`batch`, `readOnly` and `size`. Interactive transactions are still refused, and an atomic write is
+still one batch, now one Postgres transaction holding the client's lock. The handle's table types
+are still `src/schema.ts`, in SQLite's shapes (flags read through `flag()`, JSON through
+`jsonColumn()`); `src/schema-postgres.ts` holds the Postgres types, not yet swapped in. Better Auth gets its Kysely adapter over the handle's own Kysely.

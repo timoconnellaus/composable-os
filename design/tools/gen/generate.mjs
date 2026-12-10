@@ -165,6 +165,8 @@ export function generateFrom(
       doc,
       frames.flatMap((f) => [f.page, ...(f.overlays ?? [])]),
     );
+    // The width each frame is drawn at: a part pinned to the other is told so (core.mjs, pinned).
+    ctx.frameWidths = frames.map((f) => f.values.breakpoint ?? widthOf(f.frame));
     ctx.screenFrames = frames;
     const trees = frames.map((f, i) => {
       ctx.variantAt = i;
@@ -211,6 +213,7 @@ export function generateFrom(
   } else {
     ctx.ownProps = {};
     ctx.screenName = name;
+    ctx.frameWidths = [widthOf(root)];
     ctx.listSlots = listSlotsIn(doc, [root]);
     const tree = build(ctx, root, { isRoot: true, key: "root" });
     set = { trees: [tree], variants: [{ values: {} }], props: [], axes: [] };
@@ -230,6 +233,18 @@ export function generateFrom(
     reorder: platform !== "native",
   });
   let body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
+  // A part drawn at both widths (breakpoint=phone and desktop) draws by the window's width, unless
+  // a screen pins it to one (a phone row in a desk's narrow sheet): its width classes are the
+  // phone: and desk: variants (packages/ui/src/styles/globals.css), which its data-breakpoint pins.
+  const widths = new Set(set.variants.map((v) => v.values?.breakpoint).filter(Boolean));
+  if (isComponent && platform !== "native" && widths.size > 1) {
+    body = pinnable(body);
+    ctx.props.set("breakpoint", {
+      type: '"phone" | "desktop"',
+      optional: true,
+      design: "the width the part is drawn at when the screen pins it, else the window's",
+    });
+  }
   // A variant the code draws no differently (a square avatar is the avatar's own class, a tab's
   // being the one shown is its list's) is still told to the part's element, as data-<property>:
   // hand code and tests read it there, and no prop is left unread.
@@ -257,6 +272,23 @@ export function generateFrom(
       phone: f.values.breakpoint === "phone",
     })),
   };
+}
+
+/** A frame's width as a breakpoint: under 768 is a phone's. */
+function widthOf(frame) {
+  const w = frame?.width;
+  return typeof w === "number" ? (w < 768 ? "phone" : "desktop") : null;
+}
+
+/**
+ * A part's width classes as the pinnable variants: max-md: is phone:, md: is desk: (a tablet's
+ * md:max-lg: stays), and its element says the width it is pinned to.
+ */
+export function pinnable(body) {
+  const out = body
+    .replace(/(^|[\s"'`])max-md:/g, "$1phone:")
+    .replace(/(^|[\s"'`])md:(?!max-lg:)/g, "$1desk:");
+  return out.replace(/^<([A-Za-z][\w.]*)/, "<$1 data-breakpoint={breakpoint}");
 }
 
 /**

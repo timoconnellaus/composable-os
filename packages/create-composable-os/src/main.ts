@@ -5,7 +5,7 @@
 //   npx @composable-os/cli install                      install (interactive)
 //   npx @composable-os/cli install --yes --token … …    install (non-interactive, e.g. CI)
 //   cos upgrade [--version X.Y.Z]       same steps as Settings → Updates
-//   cos rollback                        undo the last update (redeploy + restore the bookmark)
+//   cos rollback                        undo the last update (redeploy; the database restored by you)
 //   cos status                          what is installed and what is available
 
 import { existsSync, readFileSync } from "node:fs";
@@ -186,12 +186,13 @@ A client repo (stage 24)
 
 Installing a product with no client repo
   cos install [options]                  install, or repair an existing install (idempotent);
-                                         on Postgres with --postgres or ${DATABASE_URL_ENV}
-  cos upgrade [--version X.Y.Z]          update to a newer release (preflight, bookmark, migrate,
+                                         on Postgres, its connection string from ${DATABASE_URL_ENV}
+                                         (or asked, hidden)
+  cos upgrade [--version X.Y.Z]          update to a newer release (preflight, migrate,
                                          switch all Workers, smoke check; rolls back on failure);
-                                         on Postgres, after the provider's backup (--backup-taken)
-  cos rollback                           redeploy the previous release and restore its bookmark;
-                                         on Postgres the Workers only (--database-restored)
+                                         after the provider's backup (--backup-taken)
+  cos rollback                           redeploy the previous release; after migrations, only
+                                         once the database is restored (--database-restored)
   cos status                             installed version, channel, URL and available releases
   cos uninstall                          delete the Workers, bucket, namespace and Hyperdrive
                                          configuration (asks), never the database itself

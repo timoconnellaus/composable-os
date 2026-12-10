@@ -93,3 +93,8 @@ per deployment).
 >   deployment counts every model call in its own D1 (`core_ai_usage`, migration 0260: requests and
 >   tokens per day, role and provider, billed or not; never content). Settings → AI shows it split
 >   into "Your plan" and "Your own key". Billing still comes only from the gateway's logs.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

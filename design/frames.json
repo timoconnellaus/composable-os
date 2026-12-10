@@ -21,6 +21,11 @@
       "view": "packs/bookings/blocks/bookings-native-timetable/class-view.tsx#ClassView",
       "fixture": "apps/screens/previews/frames/bookings-class.ts"
     },
+    "bookings-class-list": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-class-list/class-list-view.tsx#ClassListView",
+      "fixture": "apps/screens/previews/frames/bookings-class-list.ts"
+    },
     "bookings-classes": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
@@ -35,6 +40,11 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
       "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
+    },
+    "bookings-staff-timetable": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx#StaffTimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-staff-timetable.ts"
     },
     "bookings-timetable": {
       "file": "design/apps/gym.figcraft",
@@ -626,6 +636,16 @@
       "state": "main"
     },
     {
+      "id": "16631",
+      "screen": "bookings-class-list",
+      "state": "checkIn"
+    },
+    {
+      "id": "16940",
+      "screen": "bookings-class-list",
+      "state": "main"
+    },
+    {
       "id": "24219",
       "screen": "bookings-classes",
       "state": "main"
@@ -644,6 +664,26 @@
       "id": "27906",
       "screen": "bookings-my-bookings",
       "state": "cancelledByGym"
+    },
+    {
+      "id": "27290",
+      "screen": "bookings-my-bookings",
+      "state": "late"
+    },
+    {
+      "id": "28461",
+      "screen": "bookings-my-bookings",
+      "state": "latePhone"
+    },
+    {
+      "id": "27450",
+      "screen": "bookings-my-bookings",
+      "state": "leave"
+    },
+    {
+      "id": "27610",
+      "screen": "bookings-my-bookings",
+      "state": "inTime"
     },
     {
       "id": "28332",
@@ -671,6 +711,73 @@
       "state": "main"
     },
     {
+      "id": "10150",
+      "screen": "bookings-staff-timetable",
+      "state": "main"
+    },
+    {
+      "id": "10589",
+      "screen": "bookings-staff-timetable",
+      "state": "open"
+    },
+    {
+      "id": "11437",
+      "screen": "bookings-staff-timetable",
+      "state": "freed"
+    },
+    {
+      "id": "12271",
+      "screen": "bookings-staff-timetable",
+      "state": "cancelLate"
+    },
+    {
+      "id": "12948",
+      "screen": "bookings-staff-timetable",
+      "state": "cancelInTime"
+    },
+    {
+      "id": "13816",
+      "screen": "bookings-staff-timetable",
+      "state": "cancelClass"
+    },
+    {
+      "id": "14695",
+      "screen": "bookings-staff-timetable",
+      "state": "bookFull"
+    },
+    {
+      "id": "15580",
+      "screen": "bookings-staff-timetable",
+      "state": "move"
+    },
+    {
+      "id": "16465",
+      "screen": "bookings-staff-timetable",
+      "state": "mainPhone"
+    },
+    {
+      "id": "17536",
+      "screen": "bookings-staff-timetable",
+      "state": "empty"
+    },
+    {
+      "id": "19153",
+      "screen": "bookings-staff-timetable",
+      "state": "emptyPhone"
+    },
+    {
+      "id": "195268",
+      "screen": "bookings-staff-timetable",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "195723",
+      "screen": "bookings-staff-timetable",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
       "id": "26351",
       "screen": "bookings-timetable",
       "state": "main"
@@ -679,6 +786,16 @@
       "id": "28042",
       "screen": "bookings-timetable",
       "state": "mainPhone"
+    },
+    {
+      "id": "26969",
+      "screen": "bookings-timetable",
+      "state": "open"
+    },
+    {
+      "id": "26648",
+      "screen": "bookings-timetable",
+      "state": "join"
     },
     {
       "id": "17758",

@@ -17,7 +17,7 @@ export interface DayByVanViewRunHead {
 
 export interface DayByVanViewToggleGroupItem {
   id: string;
-  van: string;
+  person: string;
   toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   pressed: boolean;
 }
@@ -91,7 +91,7 @@ export function DayByVanView({
       <div className="flex flex-col gap-3 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-3 max-md:pb-6">
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
-          value={toggleGroupItems.find((item) => item.pressed)?.van ?? ""}
+          value={toggleGroupItems.find((item) => item.pressed)?.person ?? ""}
           type="single"
           variant="outline"
           size="default"
@@ -101,10 +101,10 @@ export function DayByVanView({
             <ToggleGroupItem
               key={toggleGroupItem.id}
               className="h-11 min-w-11"
-              value={toggleGroupItem.van}
+              value={toggleGroupItem.person}
               {...toggleGroupItem.toggleGroupItemPress}
             >
-              {toggleGroupItem.van}
+              {toggleGroupItem.person}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>

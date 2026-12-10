@@ -31,11 +31,14 @@ export interface CountingViewProps {
   finished?: boolean;
   enterCount?: boolean;
   title: string;
+  counted: number;
+  total: number;
   title2: string;
   title3: string;
   detail: string;
   detail2: string;
   countRows: CountingViewCountRow[];
+  count: number;
   backLabel: string;
   mark: string;
   mark2: string;
@@ -47,7 +50,7 @@ export interface CountingViewProps {
   differencesLine: ComponentProps<typeof BackHeader>["line"];
   differencesBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
-  reviewPress: ComponentProps<typeof Button>["onPress"];
+  countMorePress: ComponentProps<typeof Button>["onPress"];
   finishPress: ComponentProps<typeof Button>["onPress"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
   nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
@@ -64,11 +67,14 @@ export function CountingView({
   finished = false,
   enterCount = false,
   title,
+  counted,
+  total,
   title2,
   title3,
   detail,
   detail2,
   countRows,
+  count,
   backLabel,
   mark,
   mark2,
@@ -80,7 +86,7 @@ export function CountingView({
   differencesLine,
   differencesBack,
   nativeNoticeBarNoticeOnAction,
-  reviewPress,
+  countMorePress,
   finishPress,
   nativeStepperChange,
   nativeStepperLabel,
@@ -107,9 +113,9 @@ export function CountingView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Text size="body" tone="default" weight="regular">
-                    {"13 of 16 parts counted." /* TODO-words */}
-                  </Text>
+                  <Text size="body" tone="default" weight="regular">{
+                    `${counted} of ${total} parts counted.` /* TODO-words */
+                  }</Text>
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
@@ -382,10 +388,10 @@ export function CountingView({
               actions={
                 <View style={{ alignSelf: "stretch" }}>
                   <Button
-                    label={"Count 3 more parts" /* TODO-words */}
+                    label={`Count ${count} more parts` /* TODO-words */}
                     disabled
                     size="large"
-                    onPress={reviewPress}
+                    onPress={countMorePress}
                   />
                 </View>
               }

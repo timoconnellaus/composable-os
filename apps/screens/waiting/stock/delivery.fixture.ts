@@ -8,6 +8,8 @@ export const fixture = {
   main: {
     deliveriesLine: "Order 4471920 · due today",
     title: "Reece delivery",
+    checked: 4,
+    total: 9,
     checkRows: [
       {
         id: "1",
@@ -85,6 +87,7 @@ export const fixture = {
         quantity: "2",
       },
     ],
+    count: 5,
     detail3: "Of the 18 that arrived",
     value: 1,
     title11: "Flexi hose 450 mm",
@@ -123,6 +126,8 @@ export const fixture = {
   /** Frame 125094. */
   received: {
     title: "Tradelink",
+    checked: 4,
+    total: 9,
     checkRows: [
       {
         id: "1",
@@ -200,6 +205,7 @@ export const fixture = {
         quantity: "2",
       },
     ],
+    count: 5,
     detail3: "Of the 18 that arrived",
     value: 1,
     title11: "Flexi hose 450 mm",
@@ -271,6 +277,8 @@ export const fixture = {
     ],
     action: "Undo",
     message: "Reece delivery received into the Warehouse",
+    checked: 4,
+    total: 9,
     checkRows: [
       {
         id: "1",
@@ -348,6 +356,7 @@ export const fixture = {
         quantity: "2",
       },
     ],
+    count: 5,
     detail3: "Of the 18 that arrived",
     value: 1,
     title11: "Flexi hose 450 mm",

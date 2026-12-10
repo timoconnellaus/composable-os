@@ -225,7 +225,7 @@ Lossless type changes only: `text → longText`, `number ↔ currency/percent`, 
 ## Formula language
 
 A formula is an expression over fields of the **same record** (no cross-record rollups). It is
-parsed and type-checked by `extension.check`, compiled to a SQLite expression and computed in the
+parsed and type-checked by `extension.check`, compiled to a Postgres expression and computed in the
 object's `rec_*` view, so formula fields can be filtered and sorted like any other field. They are
 read-only.
 

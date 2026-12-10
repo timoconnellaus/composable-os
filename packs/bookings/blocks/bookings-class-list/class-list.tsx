@@ -1,44 +1,54 @@
-// A class's list, for its coach (stage 31a step 7): who is booked, ticked, not come and waiting,
-// and a button to tick each name. When the list opens, whether a name can be ticked, and who
-// ticked it first when two coaches tick at once are the host's; this shows its answers. Nothing
-// here shows what anyone paid with. "Health note" marks a yes on someone's current health form
-// (stage 44, decision 18): the host gives the mark only, never the form, and only to a person.
+// A class's list, for its coach and the desk (stage 31a step 7; stage 96 step 7): who is booked
+// and who waits, drawn by the generated ClassListView. On the class's own day it is the check-in:
+// a box to tick each name, which the host answers (who ticked first when two coaches tick at once,
+// whether the list is open yet). Nothing here shows what anyone paid with. "Health note" marks a
+// yes on someone's current health form (stage 44, decision 18): the host gives the mark only.
+// Not designed yet (stage 96 step 7's Status): choosing one of today's classes when the list is
+// opened from the navigation, the host's answer after a tick, the health note, and the phone's
+// cancel-class question (the button waits for it).
+import type { ScreenLinks } from "@composable-os/client";
+import { dateIn, formatClock } from "@composable-os/client";
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import { classTime, ordinal, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
+import { ClassListView, type ClassListViewProps } from "./class-list-view.tsx";
 
 type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
+type Roster = NonNullable<ReturnType<BookingsHooks["useRoster"]>["data"]>;
 
 /**
- * A class's list as the product's admin shows it (stage 47): on a class's page, that class's
- * list; opened from the navigation (a coach), today's classes in this browser's zone to choose
- * one from. Which classes a coach may open (today's only) is the host's: it lists no others.
+ * A class's list as the admin shows it: on a class's page, that class's list; opened from the
+ * navigation (a coach), today's classes in this browser's zone to choose one from. Which classes
+ * a coach may open (today's only) is the host's: it lists no others.
  */
 export function TodayClassList({
   bookings,
   classId,
+  links,
 }: {
   bookings: Hooks & Pick<BookingsHooks, "useDay">;
   classId?: string;
+  links?: ScreenLinks;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
-  if (classId) return <ClassList bookings={bookings} classId={classId} />;
+  if (classId) return <ClassList bookings={bookings} classId={classId} links={links} />;
   if (chosen) {
     return (
-      <div className="grid gap-3">
-        <Button type="button" variant="outline" className="w-fit" onClick={() => setChosen(null)}>
-          Today's classes
-        </Button>
-        <ClassList bookings={bookings} classId={chosen} />
-      </div>
+      <ClassList
+        bookings={bookings}
+        classId={chosen}
+        links={links}
+        onBack={() => setChosen(null)}
+      />
     );
   }
   return <TodayClasses bookings={bookings} onOpen={setChosen} />;
 }
 
+// Not designed yet: today's classes to choose one from, when the list is opened from the menu.
 function TodayClasses({
   bookings,
   onOpen,
@@ -52,7 +62,7 @@ function TodayClasses({
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
   if (!day.data.classes.length) return <EmptyState role="status" title="No classes today." />;
   return (
-    <ul className="grid gap-2" aria-label="Today's classes">
+    <ul className="grid gap-2 p-4" aria-label="Today's classes">
       {day.data.classes.map((klass) => (
         <li key={klass.id}>
           <Button
@@ -72,23 +82,103 @@ function TodayClasses({
   );
 }
 
-const STATE_LABEL: Record<string, string> = {
-  booked: "Booked",
-  attended: "Came",
-  no_show: "Did not come",
-  waiting: "Waiting",
-};
+/** The states of a booking on the list a coach ticks; cancelled and moved ones are not on it. */
+const ON_LIST = new Set(["booked", "attended", "no_show"]);
 
-export function ClassList({ bookings, classId }: { bookings: Hooks; classId: string }) {
+/** What a row says of a booking beside the name: came, did not come; nothing while booked. */
+function stateWords(state: string | null): string {
+  if (state === "attended") return "Came";
+  if (state === "no_show") return "Did not come";
+  return "";
+}
+
+/** The view's props from the host's list: the check-in on the class's own day, else the list. */
+export function classListProps(
+  list: Roster,
+  on: {
+    tick?: (bookingId: string, came: boolean) => void;
+    busy?: boolean;
+    back?: string;
+    bookSomeoneIn?: () => void;
+  } = {},
+): ClassListViewProps {
+  const klass = list.class;
+  const zone = klass.timeZone;
+  const booked = list.bookings.filter((b) => ON_LIST.has(b.state ?? ""));
+  const waiting = list.bookings.filter((b) => b.state === "waiting");
+  const name = (b: Roster["bookings"][number]) => b.person?.name ?? "No name";
+  const checkIn = dateIn(klass.startsAt, zone) === todayIn(zone) && klass.state !== "cancelled";
+  return {
+    checkIn,
+    title: klass.title ?? "Class",
+    summary: [classTime(klass), klass.staffMember].filter(Boolean).join(" · "),
+    count: booked.length,
+    queueGroups: [
+      {
+        id: "booked",
+        label: "Booked",
+        count: booked.length,
+        workRows: booked.map((b, i) => ({
+          id: b.id,
+          title: name(b),
+          fact1: stateWords(b.state),
+          divider: i > 0,
+        })),
+      },
+      ...(waiting.length
+        ? [
+            {
+              id: "waiting",
+              label: "Waitlist",
+              count: waiting.length,
+              workRows: waiting.map((b, i) => ({
+                id: b.id,
+                title: name(b),
+                fact1: ordinal(i + 1),
+                divider: i > 0,
+              })),
+            },
+          ]
+        : []),
+    ],
+    fields: booked.map((b) => ({
+      id: b.id,
+      name: name(b),
+      // When they were ticked, in the class's zone.
+      line:
+        b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b.state),
+      checked: b.state === "attended",
+      checkboxCheckbox: {
+        checked: b.state === "attended",
+        disabled: on.busy || !on.tick,
+        "aria-label": `Came: ${name(b)}`,
+        onCheckedChange: (value) => on.tick?.(b.id, value === true),
+      },
+    })),
+    ...(on.bookSomeoneIn ? { bookSomeoneInPress: { onClick: on.bookSomeoneIn } } : {}),
+    // Not designed yet on a phone: the cancel-class question (stage 96 step 7's Status).
+    cancelClassPress: { disabled: true },
+    ...(on.back ? { pageHeaderHref: on.back } : {}),
+  };
+}
+
+export function ClassList({
+  bookings,
+  classId,
+  links,
+  onBack,
+}: {
+  bookings: Hooks;
+  classId: string;
+  links?: ScreenLinks;
+  onBack?: () => void;
+}) {
   const list = bookings.useRoster({ classId });
   const tick = bookings.useMarkAttended();
   const untick = bookings.useUndoAttended();
   const [message, setMessage] = useState<string | null>(null);
   if (list.isPending) return <p aria-busy="true">Loading the list…</p>;
   if (list.error || !list.data) return <FieldError>We could not load the list.</FieldError>;
-  const { class: klass } = list.data;
-  // Cancelled and moved bookings are not on the list a coach ticks.
-  const shown = list.data.bookings.filter((b) => b.state && b.state in STATE_LABEL);
   const say = async (done: Promise<MarkResult>) => {
     setMessage(null);
     try {
@@ -98,54 +188,38 @@ export function ClassList({ bookings, classId }: { bookings: Hooks; classId: str
     }
     await list.refetch?.();
   };
+  const props = classListProps(list.data, {
+    tick: (bookingId, came) =>
+      void say(came ? tick.mutateAsync({ bookingId }) : untick.mutateAsync({ bookingId })),
+    busy: tick.isPending || untick.isPending,
+    ...(links ? { back: links.screen("timetable") } : {}),
+    ...(links ? { bookSomeoneIn: () => links.go(links.screen("desk")) } : {}),
+  });
+  const noted = list.data.bookings.filter((b) => b.healthNote && ON_LIST.has(b.state ?? ""));
   return (
-    <section className="grid gap-3" aria-label="Class list">
-      <h2 className="text-lg font-medium">
-        {klass.title ?? "Class"} · {classTime(klass)}
-      </h2>
-      <p>
-        {klass.booked} booked of {klass.places ?? "unlimited"}
-      </p>
-      <ul className="grid gap-2">
-        {shown.map((booking) => {
-          const name = booking.person?.name ?? "No name";
-          return (
-            <li
-              key={booking.id}
-              className="flex items-center justify-between gap-4 rounded-md border p-2"
-            >
-              <span>
-                {name} · {STATE_LABEL[booking.state ?? ""]}
-                {booking.markedBy ? ` (${booking.markedBy})` : ""}
-                {booking.healthNote ? (
-                  <span className="ml-2 rounded border px-1 text-xs" data-testid="health-note">
-                    Health note
-                  </span>
-                ) : null}
-              </span>
-              {booking.state === "booked" || booking.state === "no_show" ? (
-                <Button
-                  type="button"
-                  disabled={tick.isPending}
-                  onClick={() => say(tick.mutateAsync({ bookingId: booking.id }))}
-                >
-                  Tick {name}
-                </Button>
-              ) : booking.state === "attended" ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={untick.isPending}
-                  onClick={() => say(untick.mutateAsync({ bookingId: booking.id }))}
-                >
-                  Untick {name}
-                </Button>
-              ) : null}
+    <section aria-label="Class list">
+      {/* Not designed yet: back to today's classes when one was chosen from the menu. */}
+      {onBack ? (
+        <Button type="button" variant="outline" className="m-4 w-fit" onClick={onBack}>
+          Today's classes
+        </Button>
+      ) : null}
+      <ClassListView {...props} />
+      {/* Not designed yet: the host's answer after a tick, and who has a health note. */}
+      {message ? (
+        <p role="status" className="px-4">
+          {message}
+        </p>
+      ) : null}
+      {noted.length ? (
+        <ul className="grid gap-1 px-4 pb-4 text-sm" aria-label="Health notes">
+          {noted.map((b) => (
+            <li key={b.id} data-testid="health-note">
+              Health note: {b.person?.name ?? "No name"}
             </li>
-          );
-        })}
-      </ul>
-      {message ? <p role="status">{message}</p> : null}
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

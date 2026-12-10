@@ -53,3 +53,10 @@ The [Workers Rate Limiting binding](https://developers.cloudflare.com/workers/ru
   app (cost audit D4 option c).
 - Rate-limit hits are not visible in the Cloudflare dashboard. They show up in Workers Logs as 429
   responses and `rate_limited` errors.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock").

@@ -82,3 +82,8 @@ first real use (Ticketing) comes soon.
   for an existing extension that already models the request, the sign of `offsetDays`, whether an
   automation ships on or off, reading an operation's input schema before calling it, and what the
   test host does not evaluate. The trial extension was not kept.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+`cos ext check` no longer uses Node's SQLite: it reconciles in PGlite (Postgres in memory) over the
+baseline, and `cos ext test` runs on a local Postgres.

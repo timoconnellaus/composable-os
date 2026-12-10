@@ -832,7 +832,8 @@ export default defineExtension({
     // The memberships that need someone (stage 96 step 9): failing payments, first payments not
     // made, memberships set to end and paused ones, grouped, for the staff who look after them.
     queue: {
-      label: "Memberships",
+      // Named by what it holds, beside the Memberships list in the same place (as To review is).
+      label: "To sort",
       block: "memberships-queue",
       export: "MembershipsQueue",
       place: { key: "people", order: 20 },

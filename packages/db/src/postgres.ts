@@ -1,6 +1,6 @@
 // The Postgres handle (stage 67 step 1, ADR 1101): a CrmDb over `pg` and Kysely's Postgres
 // compiler, made for one client's schema. It is the one handle since the
-// switch (stage 67, step 14); nothing outside the Postgres tests uses it yet.
+// switch (stage 67, step 14).
 //
 // Every unit of work is one transaction that carries its own schema path, never a path left on a
 // connection, because Hyperdrive and every production pooler hand a connection to another caller

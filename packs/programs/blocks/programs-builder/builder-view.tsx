@@ -621,6 +621,7 @@ export interface BuilderViewProps {
   assignPress2?: Partial<ComponentProps<typeof Button>>;
   tryAgainPress?: Partial<ComponentProps<typeof Button>>;
   time: string;
+  timeZone: string | null;
   text: string;
   stopARepShortOfA: string;
   n: number;
@@ -743,6 +744,7 @@ export function BuilderView({
   assignPress2,
   tryAgainPress,
   time,
+  timeZone,
   text,
   stopARepShortOfA,
   n,
@@ -3028,7 +3030,7 @@ export function BuilderView({
                   <CircleAlertIcon />
                   <AlertTitle>{"Your last change is not saved" /* TODO-words */}</AlertTitle>
                   <AlertDescription>{
-                    `The connection dropped at ${formatClock(time)}. The change is kept on this computer.` /* TODO-words */
+                    `The connection dropped at ${formatClock(time, timeZone)}. The change is kept on this computer.` /* TODO-words */
                   }</AlertDescription>
                   <AlertAction>
                     {

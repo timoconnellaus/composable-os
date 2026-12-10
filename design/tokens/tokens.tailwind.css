@@ -263,6 +263,7 @@
   --color-indigo-400: #818cf8;
   --color-grey-550: #686868;
   --color-red-550: #c9000a;
+  --leading-relaxed-14: 22.75px;
 }
 /* Brand · Composable OS */
 @theme static {
@@ -783,6 +784,7 @@
   --color-landveil: var(--color-210-a90-2);
   --color-native-buttonborder: var(--color-light-native-buttonborder);
   --color-native-primarytext: var(--color-light-native-primarytext);
+  --color-onimage: var(--color-white-2);
 }
 /* Theme · Dark */
 [data-theme="Dark"] {
@@ -935,6 +937,7 @@
   --color-landveil: var(--color-910-a90-2);
   --color-native-buttonborder: var(--color-dark-native-buttonborder);
   --color-native-primarytext: var(--color-dark-native-primarytext);
+  --color-onimage: var(--color-white-2);
 }
 /* Radius · Mode 1 */
 @theme static {

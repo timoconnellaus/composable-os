@@ -462,36 +462,40 @@ export function PropertyView({
         {firstOrder && (
           <RecordLayout
             className="min-h-0 flex-1 self-stretch max-md:hidden max-md:hidden"
-            main={queueGroups.map((queueGroup) => (
-              <QueueGroup
-                key={queueGroup.id}
-                className="self-stretch"
-                tone="plain"
-                hasNote={false}
-                label={"Open work order" /* TODO-words */}
-                rows={queueGroup.workRows.map((workRow) => (
-                  <WorkRow
-                    key={workRow.id}
+            main={
+              <div className="flex flex-col gap-6 self-stretch">
+                {queueGroups.map((queueGroup) => (
+                  <QueueGroup
+                    key={queueGroup.id}
                     className="self-stretch"
-                    state="default"
-                    divider={false}
-                    fact2={workRow.fact2}
-                    fact3={workRow.fact3}
-                    hasAction={false}
-                    hasAttention={false}
-                    hasFact1={false}
-                    hasFact2
-                    hasFact3
-                    hasLine
-                    hasName={false}
-                    line={workRow.line}
-                    strongFact2={false}
-                    title={workRow.title}
+                    tone="plain"
+                    hasNote={false}
+                    label={"Open work order" /* TODO-words */}
+                    rows={queueGroup.workRows.map((workRow) => (
+                      <WorkRow
+                        key={workRow.id}
+                        className="self-stretch"
+                        state="default"
+                        divider={false}
+                        fact2={workRow.fact2}
+                        fact3={workRow.fact3}
+                        hasAction={false}
+                        hasAttention={false}
+                        hasFact1={false}
+                        hasFact2
+                        hasFact3
+                        hasLine
+                        hasName={false}
+                        line={workRow.line}
+                        strongFact2={false}
+                        title={workRow.title}
+                      />
+                    ))}
+                    count={queueGroup.count}
                   />
                 ))}
-                count={queueGroup.count}
-              />
-            ))}
+              </div>
+            }
             side={
               <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard

@@ -206,3 +206,9 @@ What else can briefly hold an erased person's data, and for how long:
 
 The gatekeeper facets are the one place an erase cannot reach yet: disconnecting the connection
 deletes them, and `UPSTREAMS.md` (V4) proposes the scrub API upstream.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+D1's Time Travel is gone. A backup is the database provider's (a Neon branch or snapshot), taken
+before every upgrade; it holds erased values until it is deleted, and the erase log in R2, outside
+the database, still lets `erasure.reapply` erase again after a restore.
