@@ -40,8 +40,11 @@ export interface DeliveryViewProps {
   received?: boolean;
   line?: boolean;
   title: string;
+  checked: number;
+  total: number;
   detail: string;
   checkRows: DeliveryViewCheckRow[];
+  count: number;
   status: string;
   detail3: string;
   itemRows: DeliveryViewItemRow[];
@@ -54,7 +57,7 @@ export interface DeliveryViewProps {
   addPartPress: ComponentProps<typeof Button>["onPress"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
-  receivePress: ComponentProps<typeof Button>["onPress"];
+  checkMorePress: ComponentProps<typeof Button>["onPress"];
   unlistedPress: ComponentProps<typeof Button>["onPress"];
   ofChange: ComponentProps<typeof Stepper>["onChange"];
   ofLabel: ComponentProps<typeof Stepper>["label"];
@@ -71,8 +74,11 @@ export function DeliveryView({
   received = false,
   line = false,
   title,
+  checked,
+  total,
   detail,
   checkRows,
+  count,
   status,
   detail3,
   itemRows,
@@ -85,7 +91,7 @@ export function DeliveryView({
   addPartPress,
   nativeItemRowPress,
   nativeNoticeBarNoticeOnAction,
-  receivePress,
+  checkMorePress,
   unlistedPress,
   ofChange,
   ofLabel,
@@ -113,9 +119,9 @@ export function DeliveryView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Text size="body" tone="default" weight="regular">
-                    {"4 of 9 parts checked." /* TODO-words */}
-                  </Text>
+                  <Text size="body" tone="default" weight="regular">{
+                    `${checked} of ${total} parts checked.` /* TODO-words */
+                  }</Text>
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
@@ -227,10 +233,10 @@ export function DeliveryView({
             actions={
               <View style={{ alignSelf: "stretch" }}>
                 <Button
-                  label={"Check 5 more parts" /* TODO-words */}
+                  label={`Check ${count} more parts` /* TODO-words */}
                   disabled
                   size="large"
-                  onPress={receivePress}
+                  onPress={checkMorePress}
                 />
               </View>
             }

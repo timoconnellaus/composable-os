@@ -41,6 +41,8 @@ export interface DeliveriesViewProps {
   value: string;
   docketNumber: string;
   quantityRows: DeliveriesViewQuantityRow[];
+  count: number;
+  place: string;
   titleAction: ComponentProps<typeof EmptyState>["action"];
   deliveriesBack: ComponentProps<typeof BackHeader>["onBack"];
   fromPress: ComponentProps<typeof PickRow>["onPress"];
@@ -58,6 +60,8 @@ export function DeliveriesView({
   value,
   docketNumber,
   quantityRows,
+  count,
+  place,
   titleAction,
   deliveriesBack,
   fromPress,
@@ -229,7 +233,7 @@ export function DeliveriesView({
               actions={
                 <View style={{ alignSelf: "stretch" }}>
                   <Button
-                    label={"Receive 2 parts into the Warehouse" /* TODO-words */}
+                    label={`Receive ${count} parts into ${place}` /* TODO-words */}
                     size="large"
                     onPress={receivePress}
                   />

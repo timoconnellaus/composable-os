@@ -1,46 +1,4 @@
 {
-  "Display": {
-    "fontFamily": "{Base.heading-family}",
-    "fontWeight": "{Base.heading-weight}",
-    "fontSize": "{Base.text/24}",
-    "lineHeight": "{Base.leading/32}",
-    "letterSpacing": "-2.5%",
-    "textCase": "original",
-    "resolved": {
-      "fontFamily": "Inter",
-      "fontWeight": 600,
-      "fontSize": 24,
-      "lineHeight": 32
-    }
-  },
-  "Display 2": {
-    "fontFamily": "{Base.heading-family}",
-    "fontWeight": "{Base.heading-weight}",
-    "fontSize": "{Base.text/20}",
-    "lineHeight": "{Base.leading/28}",
-    "letterSpacing": "-2.5%",
-    "textCase": "original",
-    "resolved": {
-      "fontFamily": "Inter",
-      "fontWeight": 600,
-      "fontSize": 20,
-      "lineHeight": 28
-    }
-  },
-  "Display 3": {
-    "fontFamily": "{Base.heading-family}",
-    "fontWeight": "{Base.heading-weight}",
-    "fontSize": "{Base.text/18}",
-    "lineHeight": "{Base.leading/28}",
-    "letterSpacing": "-2.5%",
-    "textCase": "original",
-    "resolved": {
-      "fontFamily": "Inter",
-      "fontWeight": 600,
-      "fontSize": 18,
-      "lineHeight": 28
-    }
-  },
   "Heading 1": {
     "fontFamily": "{Base.font/sans}",
     "fontWeight": "{Base.weight/semibold}",
@@ -93,34 +51,6 @@
     "resolved": {
       "fontFamily": "Inter",
       "fontWeight": 600,
-      "fontSize": 16,
-      "lineHeight": 24
-    }
-  },
-  "Subtitle": {
-    "fontFamily": "{Base.font/sans}",
-    "fontWeight": "{Base.weight/medium}",
-    "fontSize": "{Base.text/18}",
-    "lineHeight": "{Base.leading/28}",
-    "letterSpacing": "0%",
-    "textCase": "original",
-    "resolved": {
-      "fontFamily": "Inter",
-      "fontWeight": 500,
-      "fontSize": 18,
-      "lineHeight": 28
-    }
-  },
-  "Lead": {
-    "fontFamily": "{Base.font/sans}",
-    "fontWeight": "{Base.weight/medium}",
-    "fontSize": "{Base.text/16}",
-    "lineHeight": "{Base.leading/24}",
-    "letterSpacing": "0%",
-    "textCase": "original",
-    "resolved": {
-      "fontFamily": "Inter",
-      "fontWeight": 500,
       "fontSize": 16,
       "lineHeight": 24
     }
@@ -209,7 +139,7 @@
       "lineHeight": 18
     }
   },
-  "Label": {
+  "Caption strong": {
     "fontFamily": "{Base.font/sans}",
     "fontWeight": "{Base.weight/medium}",
     "fontSize": "{Base.text/12}",
@@ -223,7 +153,7 @@
       "lineHeight": 16
     }
   },
-  "Label bold": {
+  "Caption bold": {
     "fontFamily": "{Base.font/sans}",
     "fontWeight": "{Base.weight/semibold}",
     "fontSize": "{Base.text/12}",
@@ -283,28 +213,28 @@
     "fontFamily": "{Base.font/sans}",
     "fontWeight": "{Base.weight/medium}",
     "fontSize": "{Base.text/10}",
-    "lineHeight": "{Base.leading/16}",
+    "lineHeight": "{Base.leading/14}",
     "letterSpacing": "0%",
     "textCase": "original",
     "resolved": {
       "fontFamily": "Inter",
       "fontWeight": 500,
       "fontSize": 10,
-      "lineHeight": 16
+      "lineHeight": 14
     }
   },
   "Code": {
     "fontFamily": "{Base.font/mono}",
     "fontWeight": "{Base.weight/medium}",
     "fontSize": "{Base.text/12}",
-    "lineHeight": "{Base.leading/12}",
+    "lineHeight": "{Base.leading/16}",
     "letterSpacing": "0%",
     "textCase": "original",
     "resolved": {
       "fontFamily": "Menlo",
       "fontWeight": 500,
       "fontSize": 12,
-      "lineHeight": 12
+      "lineHeight": 16
     }
   }
 }

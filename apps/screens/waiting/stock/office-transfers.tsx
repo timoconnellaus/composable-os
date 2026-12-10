@@ -1123,8 +1123,8 @@ export function OfficeTransfersView({
                         <>
                           <DataTableHead sort="off" label={"Part" /* TODO-words */} />
                           <DataTableHead sort="off" label={"To send" /* TODO-words */} />
-                          <DataTableHead sort="off" label={`In ${from2}` /* TODO-words */} />
-                          <DataTableHead sort="off" label={`In ${to2}` /* TODO-words */} />
+                          <DataTableHead sort="off" label={from2} />
+                          <DataTableHead sort="off" label={to2} />
                         </>
                       }
                       rows={dataTableRows2.map((dataTableRow) => (
