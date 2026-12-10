@@ -220,7 +220,8 @@ export function sheetProps(
   const name = klass.title ?? klass.classType?.name ?? "Class";
   const booked = list.bookings.filter((b) => BOOKED.has(b.state ?? ""));
   const waiting = list.bookings.filter((b) => b.state === "waiting");
-  const full = klass.available !== null && klass.available <= 0;
+  // Someone waits only on a class the host has said is full.
+  const full = waiting.length > 0;
   const press = (b: Booking) =>
     on.rowMenu
       ? {
@@ -431,7 +432,8 @@ function WeekWithSheet({
   };
   const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
   const others = classesThisWeek.filter(
-    (k) => k.id !== classId && k.state === "scheduled" && (k.available ?? 1) > 0,
+    // Whether it has a place is the host's: a move to a full class is refused, and said so.
+    (k) => k.id !== classId && k.state === "scheduled",
   );
   const props = {
     ...week,
