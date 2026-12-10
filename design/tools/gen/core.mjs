@@ -1115,7 +1115,11 @@ export function build(
     // A part its link places by value (a Tick's at, along a MeasureRow's track): where the design
     // drew it is data, which the code gives.
     if (n.type === "instance" && placedByValue(ctx, n))
-      return build(ctx, { ...n, child_layout: { ...c, absolute: false } }, { parentLayout, key, inSlot });
+      return build(
+        ctx,
+        { ...n, child_layout: { ...c, absolute: false } },
+        { parentLayout, key, inSlot },
+      );
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
@@ -2398,7 +2402,8 @@ function buildPart(ctx, n, el, parentLayout) {
     // A chooser with no label of its own is named for the words it shows until chosen
     // (gym.programs.bank.allEquipment is allEquipmentSelect).
     const said =
-      fieldKey(doc, n) ?? (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
+      fieldKey(doc, n) ??
+      (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
     if (root !== link.name) el.pressOn = root;
     el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
       unique: true,

@@ -373,7 +373,9 @@ export function compare(want, found, names = linkedNames()) {
       if (!got) continue;
       for (const [k, v] of Object.entries(w))
         if (k in got && got[k] !== v)
-          lines.push(`variant ${wants[i].name} ${k}: design ${v}, code ${got[k]}: ${wants[i].path}`);
+          lines.push(
+            `variant ${wants[i].name} ${k}: design ${v}, code ${got[k]}: ${wants[i].path}`,
+          );
     }
   }
   // Words: in each container, in order, each within one element's words.

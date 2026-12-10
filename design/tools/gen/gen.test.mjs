@@ -2469,7 +2469,9 @@ describe("a screen from its frame", () => {
     });
     // Each block's note is the block's, though a row's note inside one block is the row list's.
     const used = new Set([...r.code.matchAll(/\boutlineGroup\.(\w+)/g)].map((m) => m[1]));
-    const types = [...r.code.matchAll(/export interface (BuilderViewOutlineGroup\d*) \{([^}]*)\}/g)];
+    const types = [
+      ...r.code.matchAll(/export interface (BuilderViewOutlineGroup\d*) \{([^}]*)\}/g),
+    ];
     for (const f of used)
       expect(types.some((t) => new RegExp(`\\b${f}\\??:`).test(t[2]))).toBe(true);
     expect(used.has("note")).toBe(true);
