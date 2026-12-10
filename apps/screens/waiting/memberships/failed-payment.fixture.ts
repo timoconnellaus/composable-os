@@ -6,6 +6,8 @@ import type { FailedPaymentViewProps } from "./failed-payment.tsx";
 export const fixture = {
   /** Frame 94401. */
   main: {
+    name2: "Callum Reid",
+    name: "Callum",
     summary: "The Athlete · $65 a week, since Mon 3 Aug",
     title: "Callum Reid",
     value: "Mon 7 Dec, $65.00: card declined. Tried twice.",
@@ -18,7 +20,7 @@ export const fixture = {
     personName: "Callum Reid",
     fact12: "The Master",
     fact22: "$99 a week",
-    line2: "His bank asked him to confirm Mon 7 Dec. Link sent.",
+    line2: "The bank asked to confirm Mon 7 Dec. Link sent.",
     count: 2,
     workRows: [
       {
@@ -63,13 +65,15 @@ export const fixture = {
   },
   /** Frame 100408. */
   mainPhone: {
+    name2: "Callum Reid",
+    name: "Callum",
     fact1: "The Athlete",
     fact2: "$65 a week",
     line: "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.",
     personName: "Callum Reid",
     fact12: "The Master",
     fact22: "$99 a week",
-    line2: "His bank asked him to confirm Mon 7 Dec. Link sent.",
+    line2: "The bank asked to confirm Mon 7 Dec. Link sent.",
     count: 2,
     workRows: [
       {

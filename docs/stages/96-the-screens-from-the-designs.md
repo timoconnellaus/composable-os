@@ -577,7 +577,10 @@ parallel).
   `memberships-native-mine` and `memberships-mine` keep their hand-written markup; a failed
   payment opened (94401, 100408): tries, next try and card are not the host's. The PIN row shows
   no state and 82876 is not drawn by the app (whether a PIN is set or turned off is not the
-  host's); a refused PIN has no words in the design. After the gym editor's fixes (merged 7cd5dbdec,
+  host's); a refused PIN has no words in the design. After design/figcraft-gym e3807108f (keyed
+  words take their names as values), 82876 counts the wrong tries: waiting too, since the host
+  keeps none per member (ADR 0782 locks a device's name entry), so `CheckInPinScreen` gives
+  `count={0}`, never shown. After the gym editor's fixes (merged 7cd5dbdec,
   9fbcdcc31; regenerated e92adee87, 41e9ef841, 0c27e1b57; generator 98bc12a24, 581a146c5,
   5844ed1d9, 26f817dbb): the pause sheet 95309 passes; PinDots draws 1 to 4; the Kiosk part has its
   screen slot. The website's My code (9ad889675, docs ba37a0049), a Bookings block
