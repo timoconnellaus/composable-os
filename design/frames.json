@@ -385,6 +385,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/stock/counting.tsx#CountingView",
       "fixture": "apps/screens/waiting/stock/counting.fixture.ts"
+    },
+    "jobs-my-day": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx#MyDayView",
+      "fixture": "apps/screens/previews/frames/jobs-my-day.ts"
     }
   },
   "frames": [
@@ -1865,6 +1870,52 @@
       "id": "126552",
       "screen": "waiting-stock-counting",
       "state": "enterCount"
+    },
+    {
+      "id": "88827",
+      "screen": "jobs-my-day",
+      "state": "main"
+    },
+    {
+      "id": "88975",
+      "screen": "jobs-my-day",
+      "state": "onTheWay"
+    },
+    {
+      "id": "89279",
+      "screen": "jobs-my-day",
+      "state": "arrived"
+    },
+    {
+      "id": "89599",
+      "screen": "jobs-my-day",
+      "state": "done"
+    },
+    {
+      "id": "89749",
+      "screen": "jobs-my-day",
+      "state": "none"
+    },
+    {
+      "id": "89867",
+      "screen": "jobs-my-day",
+      "state": "noSignal"
+    },
+    {
+      "id": "90023",
+      "screen": "jobs-my-day",
+      "state": "pulledUp"
+    },
+    {
+      "id": "90225",
+      "screen": "jobs-my-day",
+      "state": "added"
+    },
+    {
+      "id": "89127",
+      "screen": "jobs-my-day",
+      "state": "onTheWay",
+      "theme": "dark"
     }
   ]
 }
