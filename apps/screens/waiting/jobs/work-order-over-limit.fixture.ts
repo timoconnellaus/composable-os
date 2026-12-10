@@ -4,6 +4,7 @@
 import type { WorkOrderOverLimitViewProps } from "./work-order-over-limit.tsx";
 
 export const fixture = {
+  /** Frame 31218. */
   main: {
     subtitle2: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title4: "Hot water unit past repair, replace",
@@ -88,6 +89,7 @@ export const fixture = {
     detail4: "Asked Mon",
     subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
   },
+  /** Frame 31769. */
   mainPhone: {
     detail: "2026-12-04",
     detail2: "2026-12-04",

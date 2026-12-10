@@ -44,11 +44,15 @@ export interface MyDayViewProps {
   phone: string;
   n: number;
   total: number;
+  role: string;
+  clientName: string;
+  clientPhone: string;
+  phonePress?: Partial<ComponentProps<typeof Fact>>;
   value: string;
   value2: string;
-  value3: string;
   crewNotes: string;
   day: string;
+  day2: string;
   done2: number;
   detail: string;
   place: string;
@@ -74,6 +78,7 @@ export interface MyDayViewProps {
   window3: string;
   time6: string;
   drive5: string;
+  time7: string;
   texts: MyDayViewText[];
   minutes: number;
   startPress?: ComponentProps<typeof Button>["onPress"];
@@ -115,11 +120,15 @@ export function MyDayView({
   phone,
   n,
   total,
+  role,
+  clientName,
+  clientPhone,
+  phonePress,
   value,
   value2,
-  value3,
   crewNotes,
   day,
+  day2,
   done2,
   detail,
   place,
@@ -145,6 +154,7 @@ export function MyDayView({
   window3,
   time6,
   drive5,
+  time7,
   texts,
   minutes,
   startPress,
@@ -281,13 +291,19 @@ export function MyDayView({
                       {
                         <>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Tenant" /* TODO-words */} value={value} divider={false} />
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            {...phonePress}
+                          />
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={"Window" /* TODO-words */} value={value} divider />
                           </View>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Window" /* TODO-words */} value={value2} divider />
-                          </View>
-                          <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Work order" /* TODO-words */} value={value3} divider />
+                            <Fact label={"Work order" /* TODO-words */} value={value2} divider />
                           </View>
                         </>
                       }
@@ -338,13 +354,19 @@ export function MyDayView({
                       {
                         <>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Tenant" /* TODO-words */} value={value} divider={false} />
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            {...phonePress}
+                          />
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={"Window" /* TODO-words */} value={value} divider />
                           </View>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Window" /* TODO-words */} value={value2} divider />
-                          </View>
-                          <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Work order" /* TODO-words */} value={value3} divider />
+                            <Fact label={"Work order" /* TODO-words */} value={value2} divider />
                           </View>
                         </>
                       }
@@ -429,7 +451,7 @@ export function MyDayView({
                   <EmptyState
                     title={"No visits today" /* TODO-words */}
                     line={
-                      `The office has not sent a run for ${formatDay(day, { weekday: "long", month: "long", year: false })}.` /* TODO-words */
+                      `The office has not sent a run for ${formatDay(day2, { weekday: "long", month: "long", year: false })}.` /* TODO-words */
                     }
                   />
                 </View>
@@ -623,7 +645,7 @@ export function MyDayView({
                     {depot !== undefined && (
                       <View style={{ alignSelf: "stretch" }}>
                         <Text size="body" tone="default" weight="regular">{
-                          `Back at the ${depot} about ${time3}` /* TODO-words */
+                          `Back at the ${depot} about ${time7}` /* TODO-words */
                         }</Text>
                       </View>
                     )}

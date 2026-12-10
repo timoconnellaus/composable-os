@@ -4,14 +4,14 @@
 //
 // Partly wired (stage 96 Status): the run (its stops, drives and the time back at the depot) waits on
 // runs; the text on the way waits on texting from the crew's phone; the client's name and phone
-// (the owner, 2026-12-10: the crew's own visits only) fill the visit's Tenant row when the job has
-// a tenant: the design's row names a tenant, so a customer's waits for a row that names its role,
-// and the phone is words until the row can be pressed to call or text; the work order waits with
+// (the owner, 2026-12-10: the crew's own visits only) fill the client's row, named for their role
+// (Tenant or Customer), and the Phone row, pressed to call or text them; the work order waits with
 // the trade fields; the crew sees no prices, so no spending limit. On site, Finish visit says the work is done
 // (markDone). The day done's driving and on-site totals wait on runs.
 import { dateIn, formatClockRange, viewerTimeZone } from "@composable-os/client";
 import { type JobsHooks, myDayOf } from "@composable-os/pack-jobs/client";
 import { useState } from "react";
+import { Alert, Linking, Platform } from "react-native";
 import { MyDayView, type MyDayViewProps } from "../jobs-native-parts/my-day-view.tsx";
 import { Text } from "../native-base/text.tsx";
 
@@ -36,9 +36,13 @@ const NOT_YET = {
   total: 0,
   value: "",
   value2: "",
-  value3: "",
+  role: "",
+  clientName: "",
+  clientPhone: "",
+  phonePress: undefined,
   crewNotes: "",
   day: "",
+  day2: "",
   done2: 0,
   detail: "",
   place: "",
@@ -64,6 +68,7 @@ const NOT_YET = {
   window3: "",
   time6: "",
   drive5: "",
+  time7: "",
   texts: [],
   minutes: 0,
   startPress: undefined,
@@ -80,6 +85,21 @@ const NOT_YET = {
   showPress: idle,
   timeZone: null,
 } satisfies Omit<MyDayViewProps, "date" | "count">;
+
+/**
+ * Calls or texts the client: the phone asks which (a browser has no such choice: it calls).
+ * The number is dialled as written, its spaces left out.
+ */
+export function reach(phone: string) {
+  const number = phone.replace(/[^\d+]/g, "");
+  const open = (scheme: "tel" | "sms") => void Linking.openURL(`${scheme}:${number}`);
+  if (Platform.OS === "web") return open("tel");
+  Alert.alert(phone, undefined, [
+    { text: "Call", onPress: () => open("tel") },
+    { text: "Text", onPress: () => open("sms") },
+    { text: "Cancel", style: "cancel" },
+  ]);
+}
 
 /** The crew's day, from their visits. */
 export function MyDayScreen({ jobs }: { jobs: Hooks }) {
@@ -113,6 +133,7 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
     date: today,
     count: day.visits.length,
     day: today,
+    day2: today,
     // The day's clock is read in its visits' zone, never the phone's.
     timeZone: zone,
     done2: day.done,
@@ -127,8 +148,11 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
     crewNotes: current.crewNotes ?? "",
     name: client?.name ?? "",
     phone: client?.phone ?? "",
-    // The design's row is the tenant's: "Chloe Davies, 0405 555 334".
-    value: client?.as === "tenant" ? [client.name, client.phone].filter(Boolean).join(", ") : "",
+    role: client ? (client.as === "tenant" ? "Tenant" : "Customer") : "",
+    clientName: client?.name ?? "",
+    clientPhone: client?.phone ?? "",
+    phonePress: client?.phone ? { onPress: () => reach(client.phone ?? "") } : undefined,
+    value: window,
   };
   return (
     <>

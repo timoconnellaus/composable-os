@@ -2623,15 +2623,20 @@ function buildPart(ctx, n, el, parentLayout) {
       // link leaves its handler to the code already (onPress={…}).
       (CONTROL.test(info.name ?? "") &&
         !/^(Kbd)$/.test(info.name ?? "") &&
-        !/\son[A-Z]\w*=\{…\}/.test(link.template ?? "")))
+        !/\son[A-Z]\w*=\{…\}/.test(link.template ?? "")) ||
+      // A part drawn pressable (a phone number to call) is pressed where the screen draws it.
+      info.variant?.pressable === "true")
   ) {
     // Named for what it does: its words' key (trade.roster.week.previous is previousPress). One
     // pressed by its part's name is named for the part, whatever words it shows: every row of a
     // list of it takes the same press (a week's VisitChips, one with a note).
     const byPart = !(said && ctx.press.has(said)) && Boolean(link.name && ctx.press.has(link.name));
+    // A pressable part with no key of its own is named for the label it shows (Phone is phonePress).
+    const shown =
+      info.variant?.pressable === "true" && typeof given.label === "string" ? given.label : null;
     el.press = addProp(
       ctx,
-      `${byPart ? link.name : said ? said.split(".").at(-1) : n.name} press`,
+      `${byPart ? link.name : said ? said.split(".").at(-1) : (shown ?? n.name)} press`,
       {
         unique: true,
         type: `Partial<ComponentProps<typeof ${link.name}>>`,
