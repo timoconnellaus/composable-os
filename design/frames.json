@@ -2552,6 +2552,11 @@
       "state": "arrived"
     },
     {
+      "id": "307828",
+      "screen": "jobs-my-day",
+      "state": "onSite"
+    },
+    {
       "id": "89599",
       "screen": "jobs-my-day",
       "state": "done"

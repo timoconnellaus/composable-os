@@ -138,13 +138,6 @@ export interface WeekByPersonViewTimelineEntry {
   hasBody: boolean;
 }
 
-export interface WeekByPersonViewToggleGroupItem2 {
-  id: string;
-  toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
-  pressed: boolean;
-  label: NonNullable<ComponentProps<typeof ToggleGroupItem>["value"]>;
-}
-
 export interface WeekByPersonViewCrewWeek3 {
   id: string;
   line: string;
@@ -223,11 +216,7 @@ export interface WeekByPersonViewProps {
   bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
   dayHeads: WeekByPersonViewDayHead[];
-  visitChips3: WeekByPersonViewVisitChip[];
   visitChips4: WeekByPersonViewVisitChip[];
-  line3: string;
-  name3: string;
-  personBandPress3?: Partial<ComponentProps<typeof PersonBand>>;
   visitChips12: WeekByPersonViewVisitChip3[];
   line4: string;
   name4: string;
@@ -242,16 +231,19 @@ export interface WeekByPersonViewProps {
   movePress?: Partial<ComponentProps<typeof Button>>;
   openWorkOrderPress?: Partial<ComponentProps<typeof Button>>;
   window: string;
-  crew: string;
+  removeCrewPress?: Partial<ComponentProps<typeof Button>>;
+  crewName: string;
+  van: string;
   lengthAndLicence: string;
   textPress?: Partial<ComponentProps<typeof Button>>;
   callPress?: Partial<ComponentProps<typeof Button>>;
   phone: string;
   name5: string;
+  partyRole: string;
   timelineEntries: WeekByPersonViewTimelineEntry[];
-  toggleGroupItems2: WeekByPersonViewToggleGroupItem2[];
   crewWeeks3: WeekByPersonViewCrewWeek3[];
   cancelPress?: Partial<ComponentProps<typeof Button>>;
+  customer: string;
   crewWeeks4: WeekByPersonViewCrewWeek4[];
   crewWeeks5: WeekByPersonViewCrewWeek5[];
   actionPress?: Partial<ComponentProps<typeof Button>>;
@@ -269,11 +261,7 @@ export function WeekByPersonView({
   bookVisitPress,
   title,
   dayHeads,
-  visitChips3,
   visitChips4,
-  line3,
-  name3,
-  personBandPress3,
   visitChips12,
   line4,
   name4,
@@ -288,16 +276,19 @@ export function WeekByPersonView({
   movePress,
   openWorkOrderPress,
   window,
-  crew,
+  removeCrewPress,
+  crewName,
+  van,
   lengthAndLicence,
   textPress,
   callPress,
   phone,
   name5,
+  partyRole,
   timelineEntries,
-  toggleGroupItems2,
   crewWeeks3,
   cancelPress,
+  customer,
   crewWeeks4,
   crewWeeks5,
   actionPress,
@@ -406,7 +397,7 @@ export function WeekByPersonView({
         {choosing && (
           <div className="flex flex-col gap-2 md:pb-4 items-start self-stretch max-md:pb-1">
             <Alert className="self-stretch" variant="default">
-              <AlertTitle>{"Booking a visit for Corner Bakehouse" /* TODO-words */}</AlertTitle>
+              <AlertTitle>{`Booking a visit for ${customer}` /* TODO-words */}</AlertTitle>
               <AlertDescription>{description}</AlertDescription>
             </Alert>
             <Button
@@ -442,28 +433,7 @@ export function WeekByPersonView({
                 ))}
               </ToggleGroup>
             )}
-            {open && (
-              <ToggleGroup
-                className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-                defaultValue={"Wed 9"}
-                type="single"
-                variant="outline"
-                size="default"
-                spacing={1}
-              >
-                {toggleGroupItems2.map((toggleGroupItem) => (
-                  <ToggleGroupItem
-                    key={toggleGroupItem.id}
-                    className="h-11 min-w-11"
-                    value={toggleGroupItem.label}
-                    {...toggleGroupItem.toggleGroupItemPress}
-                  >
-                    {toggleGroupItem.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-            {choosing && (
+            {((open && !choosing && !sick && !none) || (!open && choosing && !sick && !none)) && (
               <ToggleGroup
                 className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
                 defaultValue={"Wed 9"}
@@ -542,7 +512,7 @@ export function WeekByPersonView({
                               {...crewWeek.personBandPress}
                             />
                             <WeekDay
-                              className="md:h-auto self-stretch *:self-stretch w-auto"
+                              className="self-stretch *:self-stretch w-auto"
                               content={crewWeek.visitChips.map((visitChip) => (
                                 <VisitChip
                                   key={visitChip.id}
@@ -602,37 +572,6 @@ export function WeekByPersonView({
                 </div>
               )}
             </>
-            {open && (
-              <CrewWeek
-                className="self-stretch *:self-stretch w-auto md:hidden"
-                content={
-                  <>
-                    <PersonBand
-                      className="self-stretch w-auto"
-                      line={line3}
-                      name={name3}
-                      {...personBandPress3}
-                    />
-                    <WeekDay
-                      className="self-stretch *:self-stretch w-auto"
-                      content={visitChips3.map((visitChip) => (
-                        <VisitChip
-                          key={visitChip.id}
-                          className="self-stretch"
-                          state="default"
-                          hasWhat
-                          time={visitChip.time}
-                          what={visitChip.what}
-                          where={visitChip.where}
-                          {...visitChip.visitChipPress}
-                        />
-                      ))}
-                    />
-                  </>
-                }
-              />
-            )}
-            {open && <Separator className="h-px self-stretch md:hidden" orientation="horizontal" />}
             <>
               {!open && !choosing && !sick && !none && (
                 <CrewWeek
@@ -676,7 +615,7 @@ export function WeekByPersonView({
                         {...personBandPress4}
                       />
                       <WeekDay
-                        className="md:h-auto self-stretch *:self-stretch w-auto"
+                        className="self-stretch *:self-stretch w-auto"
                         content={visitChips4.map((visitChip) => (
                           <VisitChip
                             key={visitChip.id}
@@ -866,10 +805,19 @@ export function WeekByPersonView({
                     label={"Window" /* TODO-words */}
                     value={window}
                   />
-                  <DetailItem
+                  <PartyCard
                     className="self-stretch"
-                    label={"Crew" /* TODO-words */}
-                    value={crew}
+                    frame="card"
+                    actions={
+                      <Button className="h-8" variant="outline" size="sm" {...removeCrewPress}>
+                        {"Remove" /* TODO-words */}
+                      </Button>
+                    }
+                    hasActions
+                    hasDetail={false}
+                    hasNote={false}
+                    name={crewName}
+                    partyRole={`Crew · ${van}` /* TODO-words */}
                   />
                   <DetailItem
                     className="self-stretch"
@@ -894,7 +842,7 @@ export function WeekByPersonView({
                     hasDetail
                     hasNote={false}
                     name={name5}
-                    partyRole={"Tenant" /* TODO-words */}
+                    partyRole={`${partyRole}` /* TODO-words */}
                   />
                   <History
                     className="self-stretch *:self-stretch w-auto"
@@ -948,10 +896,24 @@ export function WeekByPersonView({
                     label={"Window" /* TODO-words */}
                     value={window}
                   />
-                  <DetailItem
+                  <PartyCard
                     className="self-stretch"
-                    label={"Crew" /* TODO-words */}
-                    value={crew}
+                    frame="card"
+                    actions={
+                      <Button
+                        className="h-11 min-w-11"
+                        variant="outline"
+                        size="touch"
+                        {...removeCrewPress}
+                      >
+                        {"Remove" /* TODO-words */}
+                      </Button>
+                    }
+                    hasActions
+                    hasDetail={false}
+                    hasNote={false}
+                    name={crewName}
+                    partyRole={`Crew · ${van}` /* TODO-words */}
                   />
                   <DetailItem
                     className="self-stretch"
@@ -976,7 +938,7 @@ export function WeekByPersonView({
                     hasDetail
                     hasNote={false}
                     name={name5}
-                    partyRole={"Tenant" /* TODO-words */}
+                    partyRole={`${partyRole}` /* TODO-words */}
                   />
                   <History
                     className="self-stretch *:self-stretch w-auto"
