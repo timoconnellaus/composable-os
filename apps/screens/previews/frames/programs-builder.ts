@@ -8807,6 +8807,23 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     notInBank: true,
