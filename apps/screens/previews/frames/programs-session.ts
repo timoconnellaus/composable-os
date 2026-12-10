@@ -6,7 +6,7 @@ import type { SessionViewProps } from "../../../../packs/programs/blocks/program
 export const fixture = {
   /** Frame 105366. */
   main: {
-    line: "Week 6 · from Tess Walker",
+    trainingLine: "Week 6 · from Tess Walker",
     sessionName: "Lower strength and handstand line",
     note: "Slow lowers. Leave two reps in the tank.",
     groupHeadings: [

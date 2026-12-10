@@ -1456,6 +1456,23 @@ export const fixture = {
         title: "B2 · Dip",
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 177074. */
   mainPhone: {
@@ -2907,6 +2924,23 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+      },
+    ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
       },
     ],
   },
@@ -4363,6 +4397,23 @@ export const fixture = {
       },
     ],
     selected: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 152978. */
   eachSet: {
@@ -5817,6 +5868,23 @@ export const fixture = {
       },
     ],
     eachSet: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 153656. */
   noSets: {
@@ -7271,6 +7339,23 @@ export const fixture = {
       },
     ],
     noSets: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 153882. */
   notInBank: {
@@ -8725,6 +8810,23 @@ export const fixture = {
       },
     ],
     notInBank: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 157709. */
   phaseBegins: {
@@ -10179,6 +10281,23 @@ export const fixture = {
       },
     ],
     phaseBegins: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 157935. */
   adding: {
@@ -11633,6 +11752,23 @@ export const fixture = {
       },
     ],
     adding: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 158161. */
   rowMenu: {
@@ -13087,6 +13223,23 @@ export const fixture = {
       },
     ],
     rowMenu: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 158387. */
   nothingToCheck: {
@@ -14541,6 +14694,23 @@ export const fixture = {
       },
     ],
     nothingToCheck: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 162555. */
   publishCheck: {
@@ -15995,6 +16165,23 @@ export const fixture = {
     ],
     value10: 2,
     publishCheck: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 162781. */
   published: {
@@ -17449,6 +17636,23 @@ export const fixture = {
       },
     ],
     published: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 163007. */
   assign: {
@@ -18903,6 +19107,23 @@ export const fixture = {
     ],
     summary6: "Published today, 2:15 pm",
     assign: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 166044. */
   notSaved: {
@@ -20357,6 +20578,23 @@ export const fixture = {
       },
     ],
     notSaved: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 166270. */
   unreadable: {
@@ -21811,6 +22049,23 @@ export const fixture = {
       },
     ],
     unreadable: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 166496. */
   longNames: {
@@ -23266,6 +23521,23 @@ export const fixture = {
     label17: "C3",
     name8: "Planche lean",
     longNames: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 165818. */
   newProgram: {
@@ -24720,6 +24992,23 @@ export const fixture = {
       },
     ],
     newProgram: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
   /** Frame 177076. */
   selectedPhone: {
@@ -26174,5 +26463,22 @@ export const fixture = {
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
     selected: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
   },
 } satisfies Record<string, Partial<BuilderViewProps>>;

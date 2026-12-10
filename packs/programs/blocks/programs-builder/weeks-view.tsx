@@ -53,20 +53,17 @@ export interface WeeksViewPlanCell {
   value: string;
   state: NonNullable<ComponentProps<typeof PlanCell>["state"]>;
   hasSecond: boolean;
-  shaded: boolean;
 }
 
 export interface WeeksViewPlanCell2 {
   id: string;
   value: string;
-  shaded: boolean;
 }
 
 export interface WeeksViewPlanCell3 {
   id: string;
   value: string;
   state: NonNullable<ComponentProps<typeof PlanCell>["state"]>;
-  shaded: boolean;
 }
 
 export interface WeeksViewProps {
@@ -331,10 +328,10 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={planCell.hasSecond}
                         second={planCell.second}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag={false}
@@ -348,10 +345,10 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={planCell.hasSecond}
                         second={planCell.second}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag
@@ -366,9 +363,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state="none"
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag
@@ -383,9 +380,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag={false}
@@ -399,9 +396,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag={false}
@@ -415,10 +412,10 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={planCell.hasSecond}
                         second={planCell.second}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag={false}
@@ -432,9 +429,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag={false}
@@ -448,9 +445,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag={false}
@@ -464,9 +461,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag
@@ -481,9 +478,9 @@ export function WeeksView({
                       <PlanCell
                         key={planCell.id}
                         state={planCell.state}
+                        shaded={false}
                         hasSecond={false}
                         value={planCell.value}
-                        shaded={planCell.shaded}
                       />
                     ))}
                     hasTag

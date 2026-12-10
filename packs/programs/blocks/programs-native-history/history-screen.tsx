@@ -101,7 +101,7 @@ export function pastSessionProps(
   }
   return {
     sessionName: session.name ?? "Session",
-    line: pastSessionLine(session),
+    historyLine: pastSessionLine(session),
     historyBack: onBack,
     groupHeadings: groups,
   };
@@ -226,8 +226,7 @@ export function correctSetProps(
     setTitle: `${name}, set ${set.setNumber ?? 1}`,
     day: detail.session.date ?? "",
     n: set.setNumber ?? 1,
-    reps: (timed ? set.actual.seconds : set.actual.reps) ?? 0,
-    load: set.actual.load ?? 0,
+    loggedLine: `Logged ${describeDoneSets([set.actual]) || "nothing"}` /* TODO-words */,
     // A save the host refused says why, beside what was typed.
     refused: Boolean(error),
     reason: error ?? "",

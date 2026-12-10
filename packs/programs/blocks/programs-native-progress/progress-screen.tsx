@@ -51,7 +51,7 @@ export function progressProps(
     value: `${sum((a) => a.done)} of ${sum((a) => a.sessions)}`,
     value2: `${thisWeek.filter((s) => s.state === "done").length} of ${thisWeek.length}`,
     // The first session the member has: progress counts from there.
-    since: shortDay(
+    trainingLine: since(
       (week ?? []).reduce<string | null>(
         (first, s) => (s.date !== null && (first === null || s.date < first) ? s.date : first),
         null,
@@ -104,7 +104,7 @@ export function exerciseProgressProps(
     at.set.actual.load !== null ? `${v} kg` : at.set.actual.seconds !== null ? `${v} s` : `${v}`;
   return {
     exerciseName: history.exercise.name ?? "Exercise",
-    line: plural(history.sets.length, "set") + " logged",
+    progressLine: plural(history.sets.length, "set") + " logged",
     progressBack: onBack,
     trendLineValues: days.map((d) => d.value),
     trendLineLabel:
@@ -119,6 +119,9 @@ export function exerciseProgressProps(
     })),
   };
 }
+
+/** The line under Progress: since the member's first session ("Since Mon 3 Aug"). */
+const since = (date: string | null) => (date ? `Since ${shortDay(date)}` /* TODO-words */ : "");
 
 export function ProgressScreen({
   programs,

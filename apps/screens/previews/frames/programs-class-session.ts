@@ -6,7 +6,7 @@ import type { ClassSessionViewProps } from "../../../../packs/programs/blocks/pr
 export const fixture = {
   /** Frame 176224. */
   main: {
-    line: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
+    trainingLine: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
     className: "Handstands",
     label: "A",
     facts: "5 min",
@@ -76,6 +76,6 @@ export const fixture = {
     facts4: "Best of 3",
     label7: "C1",
     exerciseName4: "Freestanding hold",
-    line2: "2 of 12 sets done",
+    line: "2 of 12 sets done",
   },
 } satisfies Record<string, Partial<ClassSessionViewProps>>;

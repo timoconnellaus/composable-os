@@ -119,7 +119,7 @@ export function sessionProps(
 ): SessionViewProps {
   const steps = stepsOf(plan, state);
   return {
-    line: [session.programTitle, session.classTypeName, formatDay(session.date)]
+    trainingLine: [session.programTitle, session.classTypeName, formatDay(session.date)]
       .filter(Boolean)
       .join(" · "),
     sessionName: session.name ?? "Session",
@@ -478,21 +478,17 @@ export function setProps(
     exerciseName,
     setTitle: `Set ${setNumber}`,
     n: setNumber,
-    reps: "reps" in target ? Number(target.reps) || 0 : lengthOf(target),
-    load: target.load !== undefined ? String(target.load) : "",
-    reps2: num(row.values[count]),
+    plannedLine: `Planned ${describeSets([target])}` /* TODO-words */,
+    reps: num(row.values[count]),
     weight: withLoad ? num(row.values.load) : 0,
     effort: row.rpe ?? 0,
     nativeStepperLabel: count === "reps" ? "Reps" : "Seconds",
-    nativeStepperCaption: count === "reps" ? "reps" : "s",
     nativeStepperChange: (v: number) =>
       log.dispatch({ type: "edit", ...at, field: count, text: String(v) }),
     nativeStepperLabel2: "Weight",
-    nativeStepperCaption2: "kg",
     nativeStepperChange2: (v: number) =>
       log.dispatch({ type: "edit", ...at, field: "load", text: String(v) }),
     nativeStepperLabel3: "Effort",
-    nativeStepperCaption3: "RPE",
     nativeStepperChange3: (v: number) =>
       log.dispatch({ type: "rpe", ...at, rpe: v > 0 ? v : null }),
     plannedBack: onDone,
