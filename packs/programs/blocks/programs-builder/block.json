@@ -16,11 +16,7 @@
     "x.programs.draft",
     "x.programs.importText"
   ],
-  "files": [
-    "program-builder.tsx",
-    "programs-view.tsx",
-    "LICENSE"
-  ],
+  "files": ["program-builder.tsx", "programs-view.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-card",

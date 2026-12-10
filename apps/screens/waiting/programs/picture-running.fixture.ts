@@ -154,6 +154,5 @@ export const fixture = {
     week8: "Week 6",
     week9: "Week 7",
     week10: "Week 8",
-  
   },
 } satisfies Record<string, Partial<PictureRunningViewProps>>;
