@@ -530,12 +530,28 @@ parallel).
   is gone (29249 deleted). Frames 10150, 16465, 17536, 19153, 195268, 195723 pass; bookings
   frames 25411 and 27906 pass on fixtures that say why the gym cancelled. `bookings.spec.ts` 8 of
   8 (on 4f367a8eb: the local Programs extension carries exercise-options.ts).
-  Not designed yet (kept the old way, or not shown): the class sheets on the week (book, move,
-  cancel; a chip opens the class list instead), "X of Y came" on a done class, the toggle's first
-  day, the empty week's words.
-  Faults sent: 16631's checkbox draws 44px below its name (2 of 3 fail on content and colour).
-  TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
-  Today journey) and today.spec.ts pass.
+  Built (gym through 85573ab36, stage/screens-gen b01ed6796 merged; 20de63a64, 5a30db3a2,
+  9a86cd492, a39b15bd5): the class sheets of 10150 as states (--states open, freed, cancelLate,
+  cancelInTime, cancelClass, bookFull, move; --press VisitChip,WorkRow). On the desk a chip opens
+  the class's sheet (`x.bookings.classList`); a booked name pressed offers Move (15580, `move`)
+  or Cancel place (12948, `cancelFor`: the host says whether it is late); Book someone in on a
+  class with a waitlist (14695: `findPeople` in the SearchSelect, `bookFor` with waitlist),
+  else the desk; Cancel class (13816, `cancelClass`, a reason). A coach's chip opens the class
+  list (screens are told their reader wherever shown: `viewerOf`). The check-in (16631) is Field
+  rows, checked per person. Generator: pinnable widths (WorkRow `breakpoint`, `phone:`/`desk:`;
+  207010's exemption removed), SearchSelect given whole, a Field's frame children, children merged
+  across states in an order every state agrees with (d06df6f37). Links: AlertDialog's footer
+  slot. SearchSelect `onQueryChange`. The toggle's data default was withdrawn (616afdffc) for
+  -3's a77b2c324. Frames: 10150, 16465, 17536, 19153, 195268, 195723, 16940 pass; the sheet
+  states fail on the chosen chip (design: default, named "chosen") and the dialogs' place (the
+  design draws them at the top). `bookings.spec.ts` 8 of 8.
+  Not designed yet (kept the old way, or not shown): the row menu (Move, Cancel place), the
+  freed toast's undo, a cancel late (the host decides; 12271 not shown), booking into a class
+  with places (the desk), "X of Y came", when check-in opens and when a name booked (the host
+  does not say yet).
+  Faults sent: 16631's QueueGroup rows padding override; the structure check counts a Field's
+  own label and description as extra; jobs-schedule's preview cannot resolve
+  pack-rostering/client from packs/jobs (not this step's). Programs regions drift (Training).
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
