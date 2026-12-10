@@ -1283,23 +1283,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -1416,26 +1399,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -2770,23 +2736,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -2903,26 +2852,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -4124,23 +4056,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -4257,26 +4172,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -5745,23 +5643,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -5878,26 +5759,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -7233,23 +7097,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -7366,26 +7213,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels2: [
@@ -8721,23 +8551,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -8906,26 +8719,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     notInBank: true,
@@ -10209,23 +10005,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     outlineGroups5: [
       {
         id: "1",
@@ -10314,26 +10093,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -11709,26 +11471,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -11885,23 +11630,6 @@ export const fixture = {
             outlineSubRows: [],
           },
         ],
-      },
-    ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
       },
     ],
     adding: true,
@@ -13185,23 +12913,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -13318,26 +13029,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -14453,23 +14147,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -14586,26 +14263,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -16148,23 +15808,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -16281,26 +15924,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -17649,23 +17275,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -17782,26 +17391,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -19115,23 +18707,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -19248,26 +18823,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -20625,23 +20183,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -20758,26 +20299,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -22103,23 +21627,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -22236,26 +21743,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -23543,23 +23033,6 @@ export const fixture = {
     summary4: "Base · Week 1 · Wednesday",
     note5:
       "Wrist prep on the floor and on the parallettes, 2 × 10 scapula push-ups, 2 × 10 band dislocates, 2 × 8 cat-cow, 30 s dead hang, then two easy sets of the first lift",
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -23676,26 +23149,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -25090,23 +24546,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -25223,26 +24662,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
@@ -26445,23 +25867,6 @@ export const fixture = {
         ],
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
     sidePanels5: [
       {
         id: "1",
@@ -26578,26 +25983,9 @@ export const fixture = {
     sidePanels4: [
       {
         id: "1",
-        ringSupportTurnOut: "“Ring support turn out, 3 × 20 s”",
+        note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        commandItems: [
-          {
-            id: "1",
-            exerciseName: "Ring support hold, turned out",
-            state: "selected",
-          },
-          {
-            id: "2",
-            exerciseName: "Ring support hold",
-            state: "default",
-          },
-          {
-            id: "3",
-            exerciseName: "Ring support swing",
-            state: "default",
-          },
-        ],
       },
     ],
     sidePanels3: [
