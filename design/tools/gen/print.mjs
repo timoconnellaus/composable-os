@@ -253,12 +253,36 @@ function partJsx(ctx, set, el) {
   // does a part the link's Semantics give props.
   for (const given of [el.press, el.spread]) {
     if (!given) continue;
-    const open = new RegExp(
-      `<${(given === el.press && el.pressOn) || el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`,
-    );
-    jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
+    const name = (given === el.press && el.pressOn) || el.link.name;
+    const start = jsx.search(new RegExp(`<${name}(?![\\w.])`));
+    if (start < 0) continue;
+    const end = openTagEnd(jsx, start);
+    const head = jsx.slice(0, end).trimEnd();
+    jsx = `${head} {...${given}}${jsx.slice(head.length)}`;
   }
   return jsx;
+}
+
+/**
+ * Where an opening tag's attributes end (at its `>` or `/>`): a `>` inside an attribute's
+ * braces or quotes (an arrow's `=>` in action={rows.map((row) => …)}) is not the tag's.
+ */
+export function openTagEnd(jsx, start) {
+  let depth = 0;
+  let quote = null;
+  for (let i = start + 1; i < jsx.length; i++) {
+    const c = jsx[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (depth === 0 && c === ">") return jsx[i - 1] === "/" ? i - 1 : i;
+  }
+  return jsx.length;
 }
 
 /**
