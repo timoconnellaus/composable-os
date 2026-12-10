@@ -153,6 +153,34 @@ const row = (extra = {}) => ({
   ...extra,
 });
 
+describe("a layer whose proportions are locked", () => {
+  const layers = [
+    frame(2, 1, {
+      layout: row({ mode: "vertical", gap: 8, padding: [0, 0, 0, 0], cross_align: "min" }),
+      bound: { gap: "V:s2" },
+    }),
+    // A photo held to 3:4, drawn 120 by 160, as wide as its column.
+    frame(3, 2, {
+      child_layout: { sizing_h: "fill", sizing_v: "fixed" },
+      width: 120,
+      height: 160,
+      constrain_proportions: true,
+    }),
+  ];
+  it("keeps its ratio on the web: its height follows its width", () => {
+    const r = gen(layers, 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('className="shrink-0 self-stretch aspect-[3/4]"');
+    expect(r.code).not.toMatch(/h-40/);
+  });
+  it("keeps its ratio on a phone", () => {
+    const r = gen(layers, 2, { native: true });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/aspectRatio: 3 \/ 4/);
+    expect(r.code).not.toMatch(/height: 160/);
+  });
+});
+
 describe("auto layout", () => {
   it("is flex with gap, padding and alignment from the bound steps", () => {
     const r = gen(
@@ -2352,6 +2380,74 @@ describe("a slot's rows", () => {
     expect(r.faults).toEqual([]);
     // Both days map their chips: the one that holds one chip too.
     expect(r.code.match(/\.map\(\(chip\) =>/g)).toHaveLength(2);
+  });
+});
+
+describe("a height the design pins on a phone", () => {
+  const screen = (id, name, states) =>
+    generate({
+      file: "design/apps/gym.figcraft",
+      id,
+      name,
+      native: true,
+      page: true,
+      literal: true,
+      states,
+      out: `apps/screens/waiting/programs/${name}.tsx`,
+    });
+  it("holds Compare's photos to the 3:4 the design locks, as wide as their tile", () => {
+    const r = screen("192172", "progress-compare", "body=192304");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/alignSelf: "stretch", aspectRatio: 3 \/ 4/);
+    expect(r.code).not.toMatch(/height: 198,/);
+  });
+  it("keeps a locked photo drawn at a size of its own (the delete screen's 171 by 228)", () => {
+    const r = screen("192438", "progress-photo", "shared=192546,coachTook=192654,deleting=193425");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/style=\{\{ width: 171, aspectRatio: 3 \/ 4 \}\}>\s*<Photo/);
+  });
+  it("makes a screen's pinned body fill the screen, not its sample's height ('A photo')", () => {
+    const r = screen("192438", "progress-photo", "shared=192546,coachTook=192654,deleting=193425");
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toMatch(/height: 515/);
+    expect(r.code).toMatch(/body: \{[^}]*flex: 1,\s*minHeight: 0/);
+  });
+  it("keeps a photo's pinned height in a tile as tall as what it holds (Photos)", () => {
+    const r = screen("191486", "progress-photos", "none=191634,one=191732,deleted=195133");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/style=\{\{ alignSelf: "stretch", height: \d+ \}\}>\s*<Photo/);
+  });
+  it("keeps a part's floor height (a notice's 56, with or without its action)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "17235",
+      name: "NoticeLook",
+      native: true,
+      shared: true,
+      local: true,
+      press: "action",
+      out: "blocks/native-base/notice.tsx",
+    });
+    expect(r.code).toContain("minHeight: 56");
+  });
+});
+
+describe('a product file\'s native part, named "… / native"', () => {
+  it("names a list of it by the part, not by the skin", () => {
+    // The member's progress photos (gym 191486) draw rows of "Photo tile / native".
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "191486",
+      name: "ProgressPhotosView",
+      native: true,
+      page: true,
+      literal: true,
+      states: "none=191634,one=191732,deleted=195133",
+      out: "apps/screens/waiting/programs/progress-photos.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("photoTiles: ");
+    expect(r.code).not.toMatch(/\bnatives\b/);
   });
 });
 

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import { theme } from "./theme.ts";
 
@@ -71,8 +70,9 @@ export function PhotoFigure({
 /**
  * A picture of a position or of a member's body. It fills its container (the container gives its
  * size), the picture at `uri` cropped to cover it (the host's address for it, read each time and
- * not kept on the phone), or the subject's figure, whole and centred, while there is none. `label`
- * says what it is of to a screen reader.
+ * not kept on the phone), or the subject's figure while there is none: at the size the design draws
+ * it, centred and cut by the photo's edges (library 146: its shapes are centred, not scaled).
+ * `label` says what it is of to a screen reader.
  */
 export function Photo({
   subject = "position",
@@ -83,18 +83,9 @@ export function Photo({
   uri?: string | null;
   label?: string;
 }) {
-  const [size, setSize] = useState<{ width: number; height: number }>(FRAME);
-  // The figure keeps its own shape: as wide as the photo, unless that makes it taller.
-  const width = Math.min(size.width, (size.height * FRAME.width) / FRAME.height);
   return (
     <View
       style={styles.photo}
-      onLayout={(event) =>
-        setSize({
-          width: event.nativeEvent.layout.width,
-          height: event.nativeEvent.layout.height,
-        })
-      }
       {...(label
         ? { accessible: true, accessibilityRole: "image" as const, accessibilityLabel: label }
         : {})}
@@ -102,7 +93,11 @@ export function Photo({
       {uri ? (
         <Image source={{ uri, cache: "reload" }} resizeMode="cover" style={styles.picture} />
       ) : (
-        <PhotoFigure subject={subject} width={width} colour={theme.color.muted} />
+        // Placed over the photo, not in its flow: the photo's height is its place's, never the
+        // figure's.
+        <View style={styles.figureBox} pointerEvents="none">
+          <PhotoFigure subject={subject} width={FRAME.width} colour={theme.color.muted} />
+        </View>
       )}
     </View>
   );
@@ -122,4 +117,13 @@ const styles = StyleSheet.create({
   },
   picture: { width: "100%", height: "100%" },
   figure: { position: "absolute", opacity: 0.5 },
+  figureBox: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });
