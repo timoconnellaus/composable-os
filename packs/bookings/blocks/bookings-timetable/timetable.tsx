@@ -32,10 +32,11 @@ import type {
 import {
   bookingFor,
   byDay,
+  cancelFreeLabel,
   classTime,
   lengthAndCoach,
   placesAndWaiting,
-  placesLabel,
+  placesOfLabel,
   refusalMessage,
   timeAndTitle,
   waitingFor,
@@ -117,7 +118,10 @@ export function timetableProps(
     summary2: opened
       ? full
         ? `${said}. ${waitingNow ? `${waitingNow} waiting. ` : ""}A place that comes free ${closes ? `before ${closes}` : "in time"} is booked for you, and you get an email.`
-        : `${said}. ${placesLabel(opened.places)}.`
+        : [said, placesOfLabel(opened.places), cancelFreeLabel(opened)]
+            .filter(Boolean)
+            .map((s) => `${s}.`)
+            .join(" ")
       : "",
     cancelPress: { onClick: on.close },
     bookPress: { disabled: data.busy, onClick: () => opened && on.book(opened) },

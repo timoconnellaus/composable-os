@@ -176,6 +176,31 @@ export function placesLabel(places: TimetableClass["places"]): string {
   return places.available === 1 ? "1 place left" : `${places.available} places left`;
 }
 
+/** "5 of 14 places left": a class's places left of how many, as the host told them ("Full"). */
+export function placesOfLabel(places: TimetableClass["places"]): string {
+  const left = places.available;
+  if (places.status === "sold_out" || left == null || places.places == null) {
+    return placesLabel(places);
+  }
+  return `${left} of ${places.places} ${left === 1 && places.places === 1 ? "place" : "places"} left`;
+}
+
+/**
+ * Until when a place booked now is cancelled in time, as the host said (`cancelBy`): "Cancel for
+ * free until 2:30 pm today", "… until Thu 10 Dec, 2:00 am"; "A cancel now is late" once it has
+ * passed; empty when the host did not say.
+ */
+export function cancelFreeLabel(
+  klass: Pick<TimetableClass, "cancelBy" | "timeZone">,
+  locale?: string,
+  now: Date = new Date(),
+): string {
+  if (!klass.cancelBy) return "";
+  if (Date.parse(klass.cancelBy) <= now.getTime()) return "A cancel now is late";
+  const until = cancelByLabel({ state: "booked", ...klass }, locale);
+  return `Cancel for free ${until.charAt(0).toLowerCase()}${until.slice(1)}`;
+}
+
 /** "Full · 1 waiting": a class's places and, once it is full, how many wait (the host's count). */
 export function placesAndWaiting(klass: Pick<TimetableClass, "places" | "waitlist">): string {
   const waiting = klass.waitlist?.waiting ?? 0;

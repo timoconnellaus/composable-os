@@ -40,6 +40,11 @@ const timeZone = z
 const places = z.object({
   status: z.enum(["available", "low", "sold_out"]),
   available: z.number().nullable().optional().describe("Places left; null when unlimited"),
+  places: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("How many places the class has; null when unlimited"),
 });
 
 const named = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
@@ -67,6 +72,13 @@ const classOutput = z.object({
   notes: z.string().nullable(),
   places,
   waitlist,
+  cancelBy: z
+    .string()
+    .nullable()
+    .describe(
+      "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, " +
+        "as the host works it out); null when not known. Later a cancel is late.",
+    ),
 });
 type ClassOut = z.infer<typeof classOutput>;
 
@@ -88,21 +100,29 @@ async function byIds(
 }
 
 /**
- * What the host says of a class's places, as an outsider may be told (`show: "exact"`), and of
- * its waitlist: how many wait, never who, and when it stops moving people in.
+ * What the host says of a class's places, as an outsider may be told (`show: "exact"`: how many
+ * are left, of how many), of its waitlist (how many wait, never who, and when it stops moving
+ * people in) and until when a place booked now is cancelled in time.
  */
-async function placesOf(ctx: Ctx, id: string): Promise<Pick<ClassOut, "places" | "waitlist">> {
+async function placesOf(
+  ctx: Ctx,
+  id: string,
+): Promise<Pick<ClassOut, "places" | "waitlist" | "cancelBy">> {
   const view = await ctx.ops.call<{
     status: "available" | "low" | "sold_out";
     available?: number | null;
+    places?: number | null;
     waitlist?: { waiting: number; closesAt: string | null };
+    requests?: Record<string, string | null>;
   }>("capacity.get", { object: CLASS, id });
   return {
     places: {
       status: view.status,
       ...(view.available === undefined ? {} : { available: view.available }),
+      ...(view.places === undefined ? {} : { places: view.places }),
     },
     waitlist: view.waitlist ?? null,
+    cancelBy: view.requests?.cancel ?? null,
   };
 }
 
@@ -333,8 +353,9 @@ export const timetable = defineTool({
   description:
     "The gym's timetable: its scheduled classes between two times (default: the next 7 days), " +
     "soonest first, each with its name, class type, start and end in its own time zone, coach, " +
-    "room, notes for members, how many places are left, and how many wait and until when its " +
-    "waitlist moves people in. Filter by class type or coach. Only " +
+    "room, notes for members, how many places are left of how many, how many wait and until " +
+    "when its waitlist moves people in, and until when a place booked now is cancelled in " +
+    "time. Filter by class type or coach. Only " +
     "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
     "the gym books it) are the host's: book answers with them. Read-only.",
   input: z.object({
@@ -370,8 +391,9 @@ export const timetable = defineTool({
 export const classGet = defineTool({
   description:
     "One scheduled class of the timetable: its name, class type, start and end in its own time " +
-    "zone, coach, room, notes for members, how many places are left, and how many wait and " +
-    "until when its waitlist moves people in. Not found once it is " +
+    "zone, coach, room, notes for members, how many places are left of how many, how many " +
+    "wait and until when its waitlist moves people in, and until when a place booked now is " +
+    "cancelled in time. Not found once it is " +
     "not scheduled. Never who is booked. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({ class: classOutput }),
