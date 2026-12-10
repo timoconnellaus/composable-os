@@ -1927,6 +1927,21 @@ function buildPart(ctx, n, el, parentLayout) {
       .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
       .join('"');
   }
+  // In a part whose own link leaves words to the caller that no layer draws, a part it holds that
+  // leaves an attribute of that name (value="…") takes the caller's words.
+  if (ctx.mode === "component")
+    for (const name of ctx.passThrough ?? []) {
+      const hole = new RegExp(`(\\s${name})=("…"|\\{…\\}|…)`);
+      if (!hole.test(template)) continue;
+      template = template.replace(hole, `$1={${name}}`);
+      ctx.givenUsed.add(name);
+      values[name] = {
+        expr: addProp(ctx, name, {
+          type: "string",
+          design: "the words the link leaves to the caller",
+        }),
+      };
+    }
   // A piece a variant property switches ({variant ? " quiet" : ""}) is on when the variant's value
   // is the piece's own name (variant=quiet is the quiet prop); one that sets an attribute of the
   // property's name ({size ? " size=…" : ""}) is on when the link's values map the value, and takes
@@ -2723,6 +2738,17 @@ export function buildSet(ctx, set) {
   ctx.setName = set.name;
   // A hole the link's values fill ({…} keyed by a variant) is the part's own variant, not a place.
   ctx.given = new Set([...givenOf(ownLink)].filter((name) => !ownLink?.values?.[name]));
+  // A text property the link leaves to the caller that no layer draws (OptionCard's value) is
+  // words the code passes through: the part it holds whose link leaves the same attribute
+  // (RadioGroupItem's value="…") takes it.
+  const drawn = new Set(
+    descendants(ctx.doc, set)
+      .map((m) => m.prop_refs?.characters)
+      .filter(Boolean),
+  );
+  ctx.passThrough = new Set(
+    [...ctx.given].filter((name) => ctx.ownProps[name]?.type === "text" && !drawn.has(name)),
+  );
   ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();
   ctx.dataSeen = new Map();

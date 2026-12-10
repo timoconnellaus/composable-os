@@ -10618,7 +10618,7 @@
       "Van 3": "{value}"
     },
     "Stock / A · Pick the part, then set the number on a sheet": {
-      "2 in Van 1": "trade.usePart.number.inVan",
+      "2 in Van 1": "trade.usePart.number.inVan: {count} in {van}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
@@ -12286,7 +12286,7 @@
       "arrived of 3 sent": "trade.transfer.arrived.of"
     },
     "Stock / Set the number": {
-      "2 in Van 1": "trade.usePart.number.inVan",
+      "2 in Van 1": "trade.usePart.number.inVan: {count} in {van}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
@@ -14314,7 +14314,7 @@
       " / More than the van has / Trade app / screen / Native / Screen / body / Native / List / rows / Native / PickRow / row / words\nVan 1": "{value}"
     },
     "Stock / More than the van shows": {
-      " / More than the van shows / Sheet / content / Native / Stepper / number\nNone left in Van 1": "trade.usePart.number.inVan",
+      " / More than the van shows / Sheet / content / Native / Stepper / number\nNone left in Van 1": "trade.usePart.number.noneLeft: None left in {van}",
       " / More than the van shows / Trade app / screen / Native / Screen / body / Native / List / rows / Native / StockRow / row / words\nNone left in Van 1": "{mark}"
     },
     "Stock / New stocktake": {
