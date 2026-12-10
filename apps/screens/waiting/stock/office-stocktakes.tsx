@@ -1834,8 +1834,8 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Place to count" /* TODO-words */}</FieldLabel>
@@ -1855,7 +1855,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Counted by" /* TODO-words */}</FieldLabel>
@@ -1872,7 +1872,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1906,8 +1906,8 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Place to count" /* TODO-words */}</FieldLabel>
@@ -1927,7 +1927,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Counted by" /* TODO-words */}</FieldLabel>
@@ -1944,7 +1944,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1979,8 +1979,12 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical" data-invalid="true">
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      data-invalid="true"
+                    >
                       {
                         <>
                           <FieldLabel>{"Place to count" /* TODO-words */}</FieldLabel>
@@ -2002,7 +2006,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Counted by" /* TODO-words */}</FieldLabel>
@@ -2019,7 +2023,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -2054,8 +2058,12 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical" data-invalid="true">
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field
+                      className="self-stretch gap-1.5"
+                      orientation="vertical"
+                      data-invalid="true"
+                    >
                       {
                         <>
                           <FieldLabel>{"Place to count" /* TODO-words */}</FieldLabel>
@@ -2077,7 +2085,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Counted by" /* TODO-words */}</FieldLabel>
@@ -2094,7 +2102,7 @@ export function OfficeStocktakesView({
                         </>
                       }
                     </Field>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>

@@ -2570,6 +2570,8 @@ describe("a screen from its frame", () => {
     for (const f of used)
       expect(types.some((t) => new RegExp(`\\b${f}\\??:`).test(t[2]))).toBe(true);
     expect(used.has("note")).toBe(true);
+  });
+
   it("names a press by its part when --press names the part: every row of a list takes the same", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

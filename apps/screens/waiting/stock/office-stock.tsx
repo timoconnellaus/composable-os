@@ -144,11 +144,11 @@ export interface OfficeStockViewProps {
   dataTableRows2: OfficeStockViewDataTableRow2[];
   timelineEntries2: OfficeStockViewTimelineEntry2[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
-  selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
+  placeSelect?: Partial<ComponentProps<typeof Select>>;
   dataTableRows3: OfficeStockViewDataTableRow3[];
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   dataTableSelectionBar?: ComponentProps<typeof DataTable>["selectionBar"];
-  selectTriggerOptions?: ReactNode;
+  placeOptions?: ReactNode;
   dataTableSelectionBar2?: ComponentProps<typeof DataTable>["selectionBar"];
   dataTableSelectionBar3?: ComponentProps<typeof DataTable>["selectionBar"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -192,11 +192,11 @@ export function OfficeStockView({
   dataTableRows2,
   timelineEntries2,
   buttonPress,
-  selectTriggerSelect,
+  placeSelect,
   dataTableRows3,
   pageHeaderHref,
   dataTableSelectionBar,
-  selectTriggerOptions,
+  placeOptions,
   dataTableSelectionBar2,
   dataTableSelectionBar3,
   itemSheetOnOpenChange,
@@ -332,15 +332,13 @@ export function OfficeStockView({
                 placeholder={"Search parts" /* TODO-words */}
                 {...inputInput}
               />
-              <Select defaultValue={"All places" /* TODO-words */} {...selectTriggerSelect}>
+              <Select defaultValue={"All places" /* TODO-words */} {...placeSelect}>
                 <SelectTrigger className="w-37.5 shrink-0 h-8" size="sm">
                   <SelectValue>
-                    {selectTriggerSelect?.value === undefined
-                      ? "All places" /* TODO-words */
-                      : undefined}
+                    {placeSelect?.value === undefined ? "All places" /* TODO-words */ : undefined}
                   </SelectValue>
                 </SelectTrigger>
-                <SelectContent>{selectTriggerOptions}</SelectContent>
+                <SelectContent>{placeOptions}</SelectContent>
               </Select>
               <Toggle
                 className="h-8 min-w-8"
@@ -1318,7 +1316,7 @@ export function OfficeStockView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-4 self-stretch">
                     <RecordSection
                       className="self-stretch"
                       label={"On hand in each place" /* TODO-words */}
@@ -1500,7 +1498,7 @@ export function OfficeStockView({
                         />
                       }
                     />
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1514,7 +1512,7 @@ export function OfficeStockView({
                 description={description}
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-4 self-stretch">
                     <RecordSection
                       className="self-stretch"
                       label={"On hand in each place" /* TODO-words */}
@@ -1696,7 +1694,7 @@ export function OfficeStockView({
                         />
                       }
                     />
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>

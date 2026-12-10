@@ -1344,9 +1344,9 @@ export function OfficeTransfersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3 self-stretch">
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"From" /* TODO-words */}</FieldLabel>
@@ -1366,7 +1366,7 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"To" /* TODO-words */}</FieldLabel>
@@ -1388,7 +1388,7 @@ export function OfficeTransfersView({
                       </Field>
                     </div>
                     <div className="flex flex-col gap-3 items-start self-stretch">
-                      <Field className="self-stretch" orientation="vertical">
+                      <Field className="self-stretch gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Part" /* TODO-words */}</FieldLabel>
@@ -1411,7 +1411,7 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="w-27.5" orientation="vertical">
+                      <Field className="w-27.5 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"How many" /* TODO-words */}</FieldLabel>
@@ -1427,7 +1427,7 @@ export function OfficeTransfersView({
                     <Button className="h-8" variant="outline" size="sm" {...addPartPress2}>
                       {"Add another part" /* TODO-words */}
                     </Button>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1460,9 +1460,9 @@ export function OfficeTransfersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3 self-stretch">
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"From" /* TODO-words */}</FieldLabel>
@@ -1482,7 +1482,7 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"To" /* TODO-words */}</FieldLabel>
@@ -1504,7 +1504,7 @@ export function OfficeTransfersView({
                       </Field>
                     </div>
                     <div className="flex flex-col gap-3 items-start self-stretch">
-                      <Field className="self-stretch" orientation="vertical">
+                      <Field className="self-stretch gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Part" /* TODO-words */}</FieldLabel>
@@ -1527,7 +1527,7 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="w-27.5" orientation="vertical">
+                      <Field className="w-27.5 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"How many" /* TODO-words */}</FieldLabel>
@@ -1548,7 +1548,7 @@ export function OfficeTransfersView({
                     >
                       {"Add another part" /* TODO-words */}
                     </Button>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1582,9 +1582,9 @@ export function OfficeTransfersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3 self-stretch">
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"From" /* TODO-words */}</FieldLabel>
@@ -1604,7 +1604,7 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"To" /* TODO-words */}</FieldLabel>
@@ -1626,7 +1626,7 @@ export function OfficeTransfersView({
                       </Field>
                     </div>
                     <div className="flex flex-col gap-3 items-start self-stretch">
-                      <Field className="self-stretch" orientation="vertical">
+                      <Field className="self-stretch gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Part" /* TODO-words */}</FieldLabel>
@@ -1646,7 +1646,11 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="w-101.75" orientation="vertical" data-invalid="true">
+                      <Field
+                        className="w-101.75 gap-1.5"
+                        orientation="vertical"
+                        data-invalid="true"
+                      >
                         {
                           <>
                             <FieldLabel>{"How many" /* TODO-words */}</FieldLabel>
@@ -1666,7 +1670,7 @@ export function OfficeTransfersView({
                     <Button className="h-8" variant="outline" size="sm" {...addPartPress2}>
                       {"Add another part" /* TODO-words */}
                     </Button>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1700,9 +1704,9 @@ export function OfficeTransfersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3 self-stretch">
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"From" /* TODO-words */}</FieldLabel>
@@ -1722,7 +1726,7 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"To" /* TODO-words */}</FieldLabel>
@@ -1744,7 +1748,7 @@ export function OfficeTransfersView({
                       </Field>
                     </div>
                     <div className="flex flex-col gap-3 items-start self-stretch">
-                      <Field className="self-stretch" orientation="vertical">
+                      <Field className="self-stretch gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Part" /* TODO-words */}</FieldLabel>
@@ -1764,7 +1768,11 @@ export function OfficeTransfersView({
                           </>
                         }
                       </Field>
-                      <Field className="self-stretch" orientation="vertical" data-invalid="true">
+                      <Field
+                        className="self-stretch gap-1.5"
+                        orientation="vertical"
+                        data-invalid="true"
+                      >
                         {
                           <>
                             <FieldLabel>{"How many" /* TODO-words */}</FieldLabel>
@@ -1789,7 +1797,7 @@ export function OfficeTransfersView({
                     >
                       {"Add another part" /* TODO-words */}
                     </Button>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
