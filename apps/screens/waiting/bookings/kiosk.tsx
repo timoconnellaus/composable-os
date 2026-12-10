@@ -48,7 +48,11 @@ export function KioskView({
         </Text>
       )}
       {!off && <PinDots entered={pinDotsEntered} />}
-      {!off && <Keypad onKey={nativeKeypadKey} deleteLabel={nativeKeypadDeleteLabel} />}
+      {!off && (
+        <View style={{ width: 420 }}>
+          <Keypad onKey={nativeKeypadKey} deleteLabel={nativeKeypadDeleteLabel} />
+        </View>
+      )}
     </View>
   );
 }
@@ -59,6 +63,7 @@ const styles = StyleSheet.create({
     gap: 32,
     justifyContent: "center",
     alignItems: "center",
+    flex: 1,
     overflow: "hidden",
   },
 });

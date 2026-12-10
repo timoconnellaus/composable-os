@@ -7,6 +7,7 @@ export const fixture = {
   /** Frame 89971. */
   main: {
     personName: "Nina K.",
+    pinDotsEntered: "2",
   },
   /** Frame 89972. */
   notFound: {
