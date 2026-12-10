@@ -398,6 +398,18 @@ parallel).
   frames check takes a frame's `box` and walks an instance page's layers. Design fixes 1-4 landed; the staff timetable (10150 and its 8 states, 16940 its
   phone class) and the coach's class list (16631) wait on two more: the gym's week timetable
   part built from the library's week parts, and the check-in rows' checkbox in the action slot.
+  Built (dd93428ad, a3047a4c2, merged -8 and design/figcraft-gym through e0e9faa48): a staff
+  screen is given `links` (`ScreenLinks`, ADR 0660 amended): its pack's screens, a record's page.
+  The class list (`bookings-class-list`) is generated from 16940 with the check-in 16631 as a
+  state (`ClassListView`), wired to `x.bookings.roster` and the tick (a checkbox per name, on the
+  class's own day); its back goes to the timetable, "Book someone in" to the desk. Frames 16940,
+  16631 pass (worst 2.5%). `bookings.spec.ts` 8 of 8, `agreement-acceptances.spec.ts` 5 of 5.
+  Not designed yet (kept the old way): choosing one of today's classes from the menu, the host's
+  answer after a tick, the health note, and cancelling a class on the phone (button disabled).
+  Waiting: the staff timetable (10150, its phone day 16465, the class sheets' states), on the gym
+  editor detaching WeekTimetable (29249) in its nine screens; then `bookings-parts/week-timetable.tsx`
+  goes. The phone day's bands are two fixed slots with a literal chip state per band, its chip
+  time takes no zone, and a chip takes no press.
   TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
   Today journey) and today.spec.ts pass.
 
