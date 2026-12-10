@@ -31,7 +31,7 @@ export function DetailItem({ label, value, className, ...props }: DetailItemProp
   return (
     <div className={cn("flex flex-col gap-0.5 items-start", className)} {...props}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="self-stretch text-sm text-foreground">{value}</dd>
+      <dd className="self-stretch text-sm text-foreground whitespace-pre-line">{value}</dd>
     </div>
   );
 }
@@ -101,6 +101,7 @@ export interface RecordHeaderProps extends Omit<ComponentProps<"header">, "child
   backHref?: string;
   link?: ElementType<ComponentProps<"a">>;
   backLabel?: string;
+  hasAvatar?: boolean;
   avatarProps?: Partial<ComponentProps<typeof Avatar>> & {
     [key: `data-${string}`]: string | undefined;
   };
@@ -124,6 +125,7 @@ export function RecordHeader({
   backHref,
   link: Link = "a",
   backLabel,
+  hasAvatar = true,
   avatarProps,
   titleProps,
   title,
@@ -154,15 +156,16 @@ export function RecordHeader({
         </Link>
       )}
       <div className="flex gap-3 items-center self-stretch max-md:flex-wrap">
-        {avatar === "round" ? (
-          <Avatar size="lg" {...avatarProps}>
-            <AvatarFallback>{avatarChildren}</AvatarFallback>
-          </Avatar>
-        ) : (
-          <Avatar className="rounded-md" size="lg" {...avatarProps}>
-            <AvatarFallback>{avatarChildren}</AvatarFallback>
-          </Avatar>
-        )}
+        {hasAvatar &&
+          (avatar === "round" ? (
+            <Avatar size="lg" {...avatarProps}>
+              <AvatarFallback>{avatarChildren}</AvatarFallback>
+            </Avatar>
+          ) : (
+            <Avatar className="rounded-md" size="lg" {...avatarProps}>
+              <AvatarFallback>{avatarChildren}</AvatarFallback>
+            </Avatar>
+          ))}
         <div className="flex flex-col gap-0.5 items-start min-w-0 flex-1">
           <div className="flex gap-2 items-center self-stretch">
             <h1
