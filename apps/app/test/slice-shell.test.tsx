@@ -65,9 +65,9 @@ describe("the top bar", () => {
         notificationBell={<i id="bell" />}
       />,
     );
-    expect(html).toMatch(/max-md:hidden"><i id="search">/);
-    expect(html).toMatch(/max-md:hidden"><i id="user">/);
-    expect(html).not.toMatch(/max-md:hidden"><i id="bell">/);
+    expect(html).toMatch(/phone:hidden"><i id="search">/);
+    expect(html).toMatch(/phone:hidden"><i id="user">/);
+    expect(html).not.toMatch(/phone:hidden"><i id="bell">/);
   });
 });
 
@@ -115,8 +115,8 @@ describe("the shell", () => {
     );
     for (const part of ["Top", "Slices", "Side", "Tabs", "Page"]) expect(full).toContain(part);
     // The slices' own row is a phone's; the sidebar is a desktop's.
-    expect(full).toMatch(/md:hidden"><nav>Slices/);
-    expect(full).toMatch(/max-md:hidden"><aside>Side/);
+    expect(full).toMatch(/desk:hidden"><nav>Slices/);
+    expect(full).toMatch(/phone:hidden"><aside>Side/);
   });
 
   it("takes the window's height from the app", () => {
