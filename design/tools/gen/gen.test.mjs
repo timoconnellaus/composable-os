@@ -3304,18 +3304,6 @@ describe("a part pinned to one width (WorkRow's phone rows in a desk's sheet)", 
   });
 });
 
-describe("a toggle group's first choice on a screen", () => {
-  const view = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-  it("is data when its words are no key (a day, a van): the chosen item's value", () => {
-    const week = view("packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx");
-    expect(week).toContain("defaultValue={toggleGroupValue}");
-    expect(week).not.toContain('defaultValue={"Tue 8"}');
-    expect(view("packs/jobs/blocks/jobs-schedule/day-view.tsx")).toContain(
-      "defaultValue={togglesValue}",
-    );
-  });
-});
-
 describe("a part a link's hole holds, shown by a boolean of its name", () => {
   it("draws PageHeader's count as the PageCount it holds, its number the screen's data", () => {
     const r = generate({

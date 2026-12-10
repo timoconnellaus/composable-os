@@ -2555,23 +2555,10 @@ function buildPart(ctx, n, el, parentLayout) {
       ? descendants(doc, pressed).find((m) => m.prop_refs?.characters === "label")
       : null;
     const shown = words ? shownText(doc, words, pressed) : null;
-    // On a screen, a toggle whose words are no key of the product's (a day, "Tue 8") is data:
-    // which one is chosen first is the screen's to say, as its items' values are.
-    const keyed = keyOf(pressed?.name ?? "") || keyOf(words?.name ?? "");
-    const value =
-      shown != null && ctx.mode === "screen" && !keyed
-        ? addProp(ctx, `${n.name} value`, {
-            unique: true,
-            type: "string",
-            sample: shown,
-            design: "the toggle chosen first: its item's value",
-          })
-        : null;
-    if (value) values[value] = { expr: value };
     if (shown != null)
       el.template = el.template.replace(
         /^<\w+/,
-        (s) => `${s} defaultValue={${value ?? JSON.stringify(shown)}}`,
+        (s) => `${s} defaultValue={${JSON.stringify(shown)}}`,
       );
   }
   el.values = values;
