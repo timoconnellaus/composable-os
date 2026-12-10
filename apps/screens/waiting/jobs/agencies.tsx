@@ -337,8 +337,8 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                  <div className="flex flex-col gap-3 items-start self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Property manager's mobile" /* TODO-words */}</FieldLabel>
@@ -350,7 +350,7 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Property manager's email" /* TODO-words */}</FieldLabel>
