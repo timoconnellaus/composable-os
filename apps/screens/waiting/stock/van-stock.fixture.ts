@@ -740,6 +740,7 @@ export const fixture = {
   },
   /** Frame 118372. */
   empty: {
+    titleAction: { label: "Ask the Warehouse for parts", onPress: () => undefined },
     detail: "Minimum 2 · 2 sent from the Warehouse",
     mark: "None left in Van 1",
     title: "PVC trap 50 mm",

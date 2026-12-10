@@ -325,6 +325,8 @@ export const fixture = {
   },
   /** Frame 119457. */
   setNumber: {
+    count: 2,
+    van: "Van 1",
     query: "inlet",
     stockRows3: [
       {

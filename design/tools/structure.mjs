@@ -106,8 +106,10 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
       const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
       // A part only the design draws (the phone's status bar) is no code of ours.
       if (info && !link?.template && connect.designOnly?.has(info.name)) return;
+      // An icon is the one its link draws (Native / Icon / close is lucide's X), else its name's.
       const icon = info?.name.match(/(?:^|\/ )Icon \/ ([\w-]+)$/)?.[1];
-      if (icon) parts.push({ name: `icon ${pascal(icon)}`, path: trail(n) });
+      const drawsIcon = String(link?.template ?? "").match(/\bicon=\{([A-Z]\w*)\}/)?.[1];
+      if (icon) parts.push({ name: `icon ${bare(drawsIcon ?? pascal(icon))}`, path: trail(n) });
       else if (link?.name && /Icon$/.test(link.name))
         parts.push({ name: `icon ${bare(link.name)}`, path: trail(n) });
       else if (link?.name && !inside)
@@ -304,7 +306,9 @@ export function collect() {
   for (const el of [frame, ...portals].flatMap((r) => [...r.querySelectorAll("*")])) {
     let own = "";
     for (const t of el.childNodes) if (t.nodeType === 3) own += t.textContent;
-    // A field's placeholder is words it shows.
+    // A field's value is words it shows; with none, its placeholder.
+    const field = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+    if (!own && field && el.type !== "hidden" && el.value) own = el.value;
     if (!own && el.getAttribute("placeholder") && !el.value) own = el.getAttribute("placeholder");
     own = own.replace(/\s+/g, " ").trim();
     if (own && el.checkVisibility()) texts.push(own);

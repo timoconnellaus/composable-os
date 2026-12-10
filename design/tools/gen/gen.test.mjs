@@ -2976,6 +2976,14 @@ describe("the frames check's structure check", () => {
     expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
 
+  it("names an icon by what its link draws (Native / Icon / close is lucide's X)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // Van stock's search with words in it (frame 118044): the field's clear press.
+    const { parts } = expected(doc, node(doc, 118044));
+    expect(parts.map((p) => p.name)).toContain("icon X");
+    expect(parts.map((p) => p.name)).not.toContain("icon Close");
+  });
+
   it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {
     const found = drawn({ texts: ["Tue 8", "Mon 7"] });
     found.parts = found.parts
