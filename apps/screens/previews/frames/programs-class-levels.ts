@@ -12,7 +12,7 @@ export const fixture = {
       { key: "3", label: "Level 3" },
     ],
     nativeSegmentsCurrent: "2",
-    trainingLine: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
+    line: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
     className: "Handstands",
     exerciseName: "Wrists and shoulders",
     nativeRowDetail: "5 min",

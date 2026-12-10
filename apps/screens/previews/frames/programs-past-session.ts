@@ -6,7 +6,7 @@ import type { PastSessionViewProps } from "../../../../packs/programs/blocks/pro
 export const fixture = {
   /** Frame 106463. */
   main: {
-    historyLine: "Mon 30 Nov · 20 of 22 sets · 44 min",
+    line: "Mon 30 Nov · 20 of 22 sets · 44 min",
     sessionName: "Lower strength and handstand line",
     groupHeadings: [
       {
