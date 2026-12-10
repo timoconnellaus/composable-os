@@ -147,13 +147,15 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
         .filter((m) => m[1] === m[2] && !variants.has(m[1]))
         .map((m) => m[1]),
     ]);
-    // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
+    // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds, and
+    // the frames it lays them out in (a Field's control and its FieldContent) are the screen's.
     const kidsGiven = />\{…\}</.test(tpl);
     for (const k of children(doc, n))
       walk(
         k,
-        ((kidsGiven || given.has(camelName(k.name)) || heldIds.has(k.id)) &&
-          k.type === "instance") ||
+        (kidsGiven && k.type === "frame") ||
+          ((kidsGiven || given.has(camelName(k.name)) || heldIds.has(k.id)) &&
+            k.type === "instance") ||
           (named.has(camelName(k.name)) && k.type !== "text")
           ? false
           : inside,

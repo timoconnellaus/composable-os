@@ -2757,7 +2757,13 @@ function overrideTokens(ctx, n) {
   else {
     // (a frame of its own: a part it holds, a Field's Textarea, pads itself)
     const padded = children(ctx.doc, n).filter(
-      (m) => m.type !== "instance" && m.layout && m.overrides?.includes("padding"),
+      (m) =>
+        m.type !== "instance" &&
+        m.layout &&
+        m.overrides?.includes("padding") &&
+        // A slot frame's padding is its held box's (slotHeld), not the part's.
+        !m.overrides.includes("slot") &&
+        !m.prop_refs?.slot,
     );
     if (padded.length === 1) {
       const p = paddingTokens(ctx, padded[0]);
@@ -2804,17 +2810,22 @@ function drawnByAnotherVariant(doc, info, prop) {
 
 /**
  * What a slot holds, as the part is given it: when the instance changes the slot frame's gap (a
- * sheet's fields nearer each other than the part spaces them), held in a box with that gap.
+ * sheet's fields nearer each other than the part spaces them) or its padding (a queue's rows
+ * inset in their card), held in a box with that gap and padding.
  */
 function slotHeld(ctx, frame, kids) {
   const L = frame?.layout;
-  if (!L || !frame.overrides?.includes("gap") || ctx.platform === "native" || kids.length < 2)
-    return kids;
-  const g = tokens.space(ctx.doc, L.gap, frame.bound?.gap);
+  if (!L || ctx.platform === "native" || !kids.length) return kids;
+  // One element may be a list the screen maps (a queue's rows): its gap holds between them too.
+  const gapped = frame.overrides?.includes("gap");
+  const padded = frame.overrides?.includes("padding");
+  if (!gapped && !padded) return kids;
+  const g = gapped ? tokens.space(ctx.doc, L.gap, frame.bound?.gap) : { step: null };
   if (g.fault) {
     fault(ctx, "raw-value", frame, `gap: ${g.fault}`);
     return kids;
   }
+  const pad = padded ? paddingTokens(ctx, frame) : [];
   return [
     {
       key: `${kids[0].key}#held`,
@@ -2824,7 +2835,8 @@ function slotHeld(ctx, frame, kids) {
       tokens: [
         "flex",
         ...(L.mode === "vertical" ? ["flex-col"] : []),
-        `gap-${g.step ?? "0"}`,
+        ...(gapped ? [`gap-${g.step ?? "0"}`] : []),
+        ...pad,
         "self-stretch",
       ],
       when: null,

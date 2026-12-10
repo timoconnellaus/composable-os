@@ -2792,14 +2792,24 @@ describe("a screen from its frame", () => {
       out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
     });
     // Each row is a Field (46f204805): its control and its words are the design's, as laid out.
-    expect(r.code).toMatch(/rows=\{fields\.map\(\(field\) =>/);
+    // The rows slot's gap and padding are the instance's (bound to the spacing): a box holds them,
+    // and the QueueGroup keeps its own.
+    expect(r.code).toMatch(
+      /rows=\{\s*<div className="flex flex-col gap-2 px-4 py-3 self-stretch">\s*\{fields\.map\(\(field\) =>/,
+    );
+    expect(r.code).toMatch(/<QueueGroup\s+className="self-stretch"\s/);
     expect(r.code).toContain("defaultChecked={field.checked}");
     expect(r.code).toMatch(/\{\.\.\.field\.\w+\}/);
     expect(r.code).toContain("<FieldLabel>{field.name}</FieldLabel>");
     expect(r.code).not.toContain("{…}");
     expect(r.code).not.toMatch(/checkbox\w*2\b/i);
     expect(r.code).toMatch(/checked: boolean;/);
-  });
+    // The structure check wants what the Field's frames hold: they are the screen's to draw.
+    const doc = readDocument("design/apps/gym.figcraft");
+    const [frame] = framesToCheck(["16631"]);
+    const names = expected(doc, node(doc, Number(frame.box)), {}).parts.map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["Checkbox", "FieldLabel", "FieldDescription"]));
+  }, 60_000);
 
   it("takes a website frame's page from below the site's header, a dialog drawn at one width open at both", () => {
     // The gym's member website: SiteHeader (the website's) over the product file's page part; the
