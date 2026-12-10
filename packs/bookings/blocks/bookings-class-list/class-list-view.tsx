@@ -81,6 +81,7 @@ export function ClassListView({
                   action={
                     <Checkbox
                       className="w-11 shrink-0 h-11"
+                      size="touch"
                       defaultChecked={workRow.checked}
                       {...workRow.checkboxCheckbox}
                     />
