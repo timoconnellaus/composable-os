@@ -185,7 +185,7 @@ export function UnpaidInvoicesView({
         />
         <PageHeader
           className="self-stretch md:hidden"
-          title={title}
+          title={title2}
           description={description}
           count={false}
           back={
@@ -222,7 +222,7 @@ export function UnpaidInvoicesView({
                   from={from}
                   fromLines={fromLines}
                   number={number}
-                  title={title2}
+                  title={title}
                 />
                 <InvoicePartyPhone
                   className="md:h-auto self-stretch *:self-stretch w-auto"
