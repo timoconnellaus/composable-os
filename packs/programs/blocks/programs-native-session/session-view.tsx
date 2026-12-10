@@ -32,19 +32,19 @@ export interface SessionViewGroupHeading {
 }
 
 export interface SessionViewProps {
+  line: string;
   sessionName: string;
   note: string;
   groupHeadings: SessionViewGroupHeading[];
-  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   startPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function SessionView({
+  line,
   sessionName,
   note,
   groupHeadings,
-  trainingLine,
   trainingBack,
   startPress,
 }: SessionViewProps) {
@@ -59,7 +59,7 @@ export function SessionView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={sessionName}
-                  line={trainingLine}
+                  line={line}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

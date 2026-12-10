@@ -119,11 +119,9 @@ export function corner(doc, value, boundId) {
       if (v.name === "corner/full" || px >= 999) return { cls: "full", value: px };
       return { cls: RADIUS[px] ?? `[${px}px]`, value: px };
     }
+    // The brand's button corner: packages/ui's --button-radius (the default brand's 8, a brand's own).
     if (v?.name === "button-radius")
-      return {
-        cls: "[var(--button-radius)]",
-        fault: "binds button-radius, which packages/ui has no class for",
-      };
+      return { cls: "[var(--button-radius,var(--radius-md))]", value: resolvedValue(doc, v) };
     return {
       fault: `binds ${v ? `${v.collectionName} "${v.name}"` : boundId}, not a Radius role or Base corner`,
     };

@@ -117,19 +117,7 @@ export function myBookingsProps(
       if (!open) on?.close();
     },
     queueGroups: groups,
-    day: "",
-    workRows: [],
-    count: 0,
-    day2: "",
-    lengthAndCoach2: "",
-    status2: "",
-    title2: "",
-    lengthAndCoach3: "",
-    status3: "",
-    title3: "",
-    count2: 0,
-    reason: "",
-    label2: "",
+    queueGroups2: [],
   };
 }
 

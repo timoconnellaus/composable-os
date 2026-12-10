@@ -90,15 +90,32 @@ function drawnPlaces(view) {
 }
 
 /** The frames to check: each with its screen, its page's box and how it is drawn. */
-export function framesToCheck(filter = []) {
-  const config = JSON.parse(readFileSync(FRAMES, "utf8"));
+export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAMES, "utf8"))) {
   const out = [];
   for (const f of config.frames) {
     const screen = config.screens[f.screen];
     if (!screen) throw new Error(`design/frames.json: frame ${f.id} names no screen "${f.screen}"`);
     if (filter.length && !filter.includes(f.screen) && !filter.includes(String(f.id))) continue;
     const doc = readDocument(screen.file);
-    const frame = find(doc, String(f.id));
+    let frame = null;
+    try {
+      frame = find(doc, String(f.id));
+    } catch {
+      // Not in the file: below.
+    }
+    // A frame the design no longer has (redrawn under another id, or removed) is a failure of its
+    // own, named, so the other frames are still checked.
+    if (!frame) {
+      out.push({
+        ...f,
+        id: String(f.id),
+        file: screen.file,
+        view: screen.view,
+        name: "(no such frame)",
+        missing: `${screen.file} has no frame ${f.id}: map it to its redrawn id in design/frames.json, or remove it`,
+      });
+      continue;
+    }
     let page;
     if (f.box) {
       // A screen the app draws part of (Today's header is the app's): compared on its own layer.
@@ -485,11 +502,12 @@ function designSide(frames, photographs) {
 
 async function check() {
   const started = Date.now();
-  const frames = framesToCheck(only);
+  const all = framesToCheck(only);
+  const frames = all.filter((f) => !f.missing);
   const meant = intended();
   rmSync(join(OUT, "failed"), { recursive: true, force: true });
   for (const d of ["code", "design", "failed"]) mkdirSync(join(OUT, d), { recursive: true });
-  const problems = [];
+  const problems = all.filter((f) => f.missing).map((f) => ({ f, line: f.missing }));
   const measured = [];
   const photographs = new Map();
   const structures = new Map();
@@ -622,7 +640,7 @@ async function check() {
   if (args.includes("--numbers")) console.log(`${measured.sort().join("\n")}\n`);
   for (const l of failed) console.log(l);
   console.log(
-    `\n${passed} of ${frames.length} frames match (worst ${worst.toFixed(1)}%), ${failed.length} fail` +
+    `\n${passed} of ${all.length} frames match (worst ${worst.toFixed(1)}%), ${failed.length} fail` +
       (apart ? `, ${apart} drawn otherwise as meant (design/frames-checks.json)` : "") +
       ` (${((Date.now() - started) / 1000).toFixed(0)}s). Pictures of the failures: ${join(OUT, "failed")}`,
   );

@@ -14,6 +14,9 @@
 :root,
 .light {
   --radius: 0.625rem;
+  /* A button's corner, the library's brand role button-radius: the default brand's corner/8 here,
+     a brand's own where its tokens set it (design/tokens/tokens.css: the Gym's is round). */
+  --button-radius: calc(var(--radius) - 2px);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
