@@ -3361,5 +3361,67 @@ describe("a sample day in a fixture, from the words the design draws", () => {
     expect(sampleDay("5 Jan")).toBe("2026-01-05");
     expect(sampleDay("Due 4 Nov")).toBe("2026-11-04");
     expect(sampleDay("no date here")).toBeNull();
+
+describe("a nested part the part exposes (an exposed instance)", () => {
+  it("gives its words and its checked to the part, as the part's own props", () => {
+    // SettingSentence's select and switch are exposed: their value and checked are the part's.
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "SettingSentence",
+      out: "packages/ui/src/components/setting-sentence.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("value?: string;");
+    expect(r.code).toContain("checked?: boolean;");
+    expect(r.code).toContain("checked = true,");
+    expect(r.code).toContain("defaultChecked={checked}");
+    expect(r.code).toContain("<Select defaultValue={value}>");
+    expect(r.code).toContain("<SelectValue>{value}</SelectValue>");
+    expect(r.code).not.toContain("TODO-words");
+  });
+  it("is one prop in every variant, and a second of one kind is numbered", () => {
+    // A letterhead's desktop and phone PaperHead give one title, which it must be given.
+    const head = generate({
+      file: "design/apps/trade.figcraft",
+      id: "204391",
+      name: "Letterhead",
+      literal: true,
+      out: "packs/jobs/blocks/jobs-parts/letterhead.tsx",
+    });
+    expect(head.code).toContain("title: string;");
+    expect(head.code).not.toContain("title2");
+    expect(head.code).not.toContain("Tax invoice");
+    // A field pair's two fields: label and value, then label2 and value2.
+    const pair = generate({
+      file: "design/apps/trade.figcraft",
+      id: "139170",
+      name: "FieldPair",
+      literal: true,
+      out: "packs/jobs/blocks/jobs-parts/field-pair.tsx",
+    });
+    expect(pair.code).toContain("<FieldLabel>{label}</FieldLabel>");
+    expect(pair.code).toContain("<FieldLabel>{label2}</FieldLabel>");
+    expect(pair.code).toContain("<Select defaultValue={value2}>");
+    // Hidden by the part's hasDescription, its description need not be given.
+    expect(pair.code).toContain("description?: string;");
+  });
+  it("is given on a screen what the nested part draws there", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "219525",
+      name: "JobsSettingsView",
+      literal: true,
+      phone: "220037",
+      page: true,
+      out: "apps/screens/waiting/jobs/settings.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // A list of a pick's and a switch's sentences gives each row's value and checked.
+    expect(r.code).toMatch(
+      /value=\{settingSentence\.value\}\s+checked=\{settingSentence\.checked\}/,
+    );
+    const data = JSON.stringify(r.fixture);
+    expect(data).toContain('"value":"2 tries"');
+    expect(data).toContain('"checked":true');
   });
 });

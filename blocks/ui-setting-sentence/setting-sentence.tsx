@@ -12,10 +12,12 @@ import type { ComponentProps, ReactNode } from "react";
 export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "children"> {
   control?: "pick" | "switch";
   before: string;
+  value?: string;
   hasAfter?: boolean;
   after?: string;
   hasSays?: boolean;
   says?: string;
+  checked?: boolean;
   selectTriggerChildren?: ReactNode;
   className?: string;
 }
@@ -23,10 +25,12 @@ export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "child
 export function SettingSentence({
   control = "pick",
   before,
+  value,
   hasAfter = true,
   after,
   hasSays = false,
   says,
+  checked = true,
   selectTriggerChildren,
   className,
   ...props
@@ -40,7 +44,9 @@ export function SettingSentence({
           control === "switch" && "gap-3 py-2",
         )}
       >
-        {control === "switch" && <Switch className="w-8 shrink-0 h-[18.4px]" defaultChecked />}
+        {control === "switch" && (
+          <Switch className="w-8 shrink-0 h-[18.4px]" defaultChecked={checked} />
+        )}
         <span
           className={cn(
             "text-sm text-foreground",
@@ -51,9 +57,9 @@ export function SettingSentence({
           {before}
         </span>
         {control === "pick" && (
-          <Select defaultValue={"7 days" /* TODO-words */}>
+          <Select defaultValue={value}>
             <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
-              <SelectValue>{"7 days" /* TODO-words */}</SelectValue>
+              <SelectValue>{value}</SelectValue>
             </SelectTrigger>
             <SelectContent>{selectTriggerChildren}</SelectContent>
           </Select>

@@ -41,6 +41,7 @@ export interface PaidInvoicesViewProps {
   from: string;
   fromLines: string;
   number: string;
+  title: string;
   billTo: string;
   agencysWorkOrder: string;
   property: string;
@@ -72,6 +73,7 @@ export function PaidInvoicesView({
   from,
   fromLines,
   number,
+  title,
   billTo,
   agencysWorkOrder,
   property,
@@ -187,6 +189,7 @@ export function PaidInvoicesView({
                       from={from}
                       fromLines={fromLines}
                       number={number}
+                      title={title}
                     />
                     <InvoiceParty
                       className="md:h-auto self-stretch *:self-stretch w-auto"

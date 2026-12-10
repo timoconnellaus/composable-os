@@ -5,13 +5,23 @@ import { Select, SelectContent, SelectTrigger, SelectValue } from "../ui-select/
 import { cn } from "../ui-utils/utils.ts";
 
 export interface FieldPairProps extends Omit<ComponentProps<"div">, "children"> {
+  label: string;
+  value?: string;
   hasDescription: ReactNode;
+  description?: string;
+  label2: string;
+  value2?: string;
   selectTriggerChildren?: ReactNode;
   className?: string;
 }
 
 export function FieldPair({
+  label,
+  value,
   hasDescription,
+  description,
+  label2,
+  value2,
   selectTriggerChildren,
   className,
   ...props
@@ -21,17 +31,15 @@ export function FieldPair({
       <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
         {
           <>
-            <FieldLabel>{"Window" /* TODO-words */}</FieldLabel>
-            <Select defaultValue={"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}>
+            <FieldLabel>{label}</FieldLabel>
+            <Select defaultValue={value}>
               <SelectTrigger className="h-9 self-stretch" size="default">
-                <SelectValue>{"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}</SelectValue>
+                <SelectValue>{value}</SelectValue>
               </SelectTrigger>
               <SelectContent>{selectTriggerChildren}</SelectContent>
             </Select>
             {hasDescription && (
-              <FieldDescription className="self-stretch">
-                {"Grace agreed this by text today at 8:41 am." /* TODO-words */}
-              </FieldDescription>
+              <FieldDescription className="self-stretch">{description}</FieldDescription>
             )}
           </>
         }
@@ -39,10 +47,10 @@ export function FieldPair({
       <Field className="w-28 shrink-0 gap-1.5" orientation="vertical">
         {
           <>
-            <FieldLabel>{"Length" /* TODO-words */}</FieldLabel>
-            <Select defaultValue={"45 min" /* TODO-words */}>
+            <FieldLabel>{label2}</FieldLabel>
+            <Select defaultValue={value2}>
               <SelectTrigger className="h-9 self-stretch" size="default">
-                <SelectValue>{"45 min" /* TODO-words */}</SelectValue>
+                <SelectValue>{value2}</SelectValue>
               </SelectTrigger>
               <SelectContent>{selectTriggerChildren}</SelectContent>
             </Select>

@@ -1921,7 +1921,8 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
     }
     return { expr: prop };
   }
-  if (ctx.opts.literal) return { literal: sample, todo: true };
+  // Words of a nested part the part exposes are the caller's (exposeProps): no key to name.
+  if (ctx.opts.literal || ctx.exposing) return { literal: sample, todo: true };
   fault(
     ctx,
     "text-not-key",
@@ -2158,6 +2159,7 @@ function buildPart(ctx, n, el, parentLayout) {
           : { literal: String(mapped) };
   }
   ctx.wordsAnyNode = ctx.mode === "component" && Boolean(el.sem?.node);
+  ctx.exposing = ctx.mode === "component" && Boolean(n.exposed);
   for (const [prop, def] of Object.entries(defs)) {
     const v = given[prop] ?? def.default;
     if (def.type === "boolean") values[prop] = { bool: v === true || v === "true" };
@@ -2303,11 +2305,21 @@ function buildPart(ctx, n, el, parentLayout) {
       values[prop] = { elements: slotHeld(ctx, frame, kids), slotFrame: frame };
     }
   }
+  // A nested part the part exposes (SettingSentence's SelectTrigger and Switch, Letterhead's
+  // PaperHead) gives its properties to the part: a design cannot bind them to the part's own, so
+  // its words, its booleans and its true/false variants (checked) are the part's props, passed
+  // through. A screen's instance gives them from the nested part as it draws it (below).
+  ctx.exposing = false;
+  if (ctx.mode === "component" && n.exposed) exposeProps(ctx, n, info, link, el, values);
   // A part this tool wrote shows data its design gives no property for (a count in a nested part):
   // pass what this instance's layer shows.
   if (link.spec && ctx.opts.partProps) {
     const deep = deepDescendants(doc, n);
     for (const [prop, p] of ctx.opts.partProps(link.spec)) {
+      if (p.exposed) {
+        if (!(prop in values)) passExposed(ctx, n, deep, el, values, prop, p);
+        continue;
+      }
       if (p.layer == null || prop in values) continue;
       if (
         p.variants &&
@@ -2847,6 +2859,134 @@ function slotFrames(doc, n, out = []) {
 }
 
 /** Every layer under an instance, through the instances it holds. */
+/**
+ * The properties of a nested part the part exposes, made the part's own (buildPart): its words
+ * (optional: the nested part's placeholder shows without them), its booleans and the true/false
+ * variants its link switches an attribute with (Switch's checked is defaultChecked={checked}),
+ * defaulting to the design's. Each prop knows the nested part by its layers, for a screen.
+ */
+function exposeProps(ctx, n, info, link, el, values) {
+  const doc = ctx.doc;
+  // The nested part is known by its own layer: a screen's copy of the part mirrors it.
+  const ids = [n.id];
+  // Two nested parts of one kind in a variant (two fields' labels) give two props, numbered in
+  // the order they are drawn; each variant's first (a letterhead's desktop and phone PaperHead)
+  // is the same prop.
+  ctx.exposedSeen ??= new Map();
+  const nameFor = (prop) => {
+    const key = `${ctx.variantAt}:${info.name}:${prop}`;
+    const nth = (ctx.exposedSeen.get(key) ?? 0) + 1;
+    ctx.exposedSeen.set(key, nth);
+    const bare = camel(prop);
+    for (let i = nth; ; i++) {
+      const name = i > 1 ? `${bare}${i}` : bare;
+      const known = ctx.props.get(name);
+      if (!known && !RESERVED.has(name)) return name;
+      if (known?.exposed?.nested === info.name && known.exposed.nth === nth) {
+        known.exposed.ids.push(...ids);
+        return name;
+      }
+    }
+  };
+  // Words are optional where the nested part draws without them (a select's placeholder shows) or
+  // a boolean of the part hides it.
+  const optional = "placeholder" in (info.comp.props ?? {}) || Boolean(shownByProp(doc, n));
+  // Its words: only those the design wrote as a sample (words with no data field or key of their
+  // own), which are the caller's to give. Words a layer names as data are passed already.
+  for (const [prop, def] of Object.entries(info.comp.props ?? {})) {
+    if (def.type !== "text" || !/\/\* TODO-words \*\/$/.test(values[prop]?.expr ?? "")) continue;
+    const name = nameFor(prop);
+    if (!ctx.props.has(name))
+      ctx.props.set(name, {
+        type: "string",
+        sig: "string",
+        optional,
+        design: `the ${info.name}'s ${prop} (an exposed part)`,
+        exposed: {
+          ids: [...ids],
+          prop,
+          nested: info.name,
+          nth: ctx.exposedSeen.get(`${ctx.variantAt}:${info.name}:${prop}`),
+        },
+      });
+    values[prop] = { expr: name };
+  }
+  // Its value as a person sets it (a switch's checked, a toggle's pressed), a true/false variant
+  // its link writes as an attribute: the design's value is the default.
+  for (const [axis, value] of Object.entries(info.variant)) {
+    if (!/^(checked|pressed)$/.test(axis)) continue;
+    const mapped = String(link.values?.[axis]?.[value] ?? value);
+    if (!/^(true|false)$/.test(mapped)) continue;
+    const piece = parseTemplate(el.template).find((p) => p.prop === axis && p.yes !== undefined);
+    const attr = piece?.yes.match(/^\s*([A-Za-z][\w-]*)\s*$/)?.[1];
+    if (!attr || piece.no !== "") continue;
+    const name = nameFor(axis);
+    if (!ctx.props.has(name))
+      ctx.props.set(name, {
+        type: "boolean",
+        sig: "boolean",
+        optional: true,
+        default: mapped === "true",
+        design: `the ${info.name}'s ${axis} (an exposed part)`,
+        exposed: {
+          ids: [...ids],
+          axis,
+          nested: info.name,
+          nth: ctx.exposedSeen.get(`${ctx.variantAt}:${info.name}:${axis}`),
+        },
+      });
+    el.template = el.template.replace(
+      `{${axis} ? ${JSON.stringify(piece.yes)} : ""}`,
+      ` ${attr}={${name}}`,
+    );
+    values[axis] = { expr: name };
+  }
+}
+
+/**
+ * A screen's instance of a part that exposes a nested part gives the part what the nested part
+ * draws here: its words (as data), its boolean or its variant (checked or not).
+ */
+function passExposed(ctx, n, deep, el, values, prop, p) {
+  const doc = ctx.doc;
+  // Every instance's template takes the prop, given or not, so the rows of a list (a switch's
+  // and a pick's sentence) are one template.
+  if (!new RegExp(`\\s${prop}=`).test(el.template))
+    el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
+  const d = deep.find(
+    (m) =>
+      m.type === "instance" &&
+      [m.id, ...mirrorChain(doc, m)].some((id) => p.exposed.ids.includes(id)),
+  );
+  if (!d) return;
+  const info = componentOf(doc, d);
+  if (p.exposed.axis) {
+    const v = info?.variant?.[p.exposed.axis];
+    if (v === undefined) return;
+    values[prop] = { bool: String(v) === "true" };
+  } else if (p.type === "boolean") {
+    const v = d.kind?.props?.[p.exposed.prop] ?? info?.comp?.props?.[p.exposed.prop]?.default;
+    values[prop] = { bool: v === true || v === "true" };
+  } else {
+    const def = info?.comp?.props?.[p.exposed.prop];
+    const v = d.kind?.props?.[p.exposed.prop] ?? def?.default;
+    // The words the nested part draws: its layer's, which can lag its prop.
+    const layer = descendants(doc, d).find(
+      (m) => m.prop_refs?.characters === p.exposed.prop && m.visible !== false,
+    );
+    const shown = typeof layer?.characters === "string" ? layer.characters : v;
+    if (shown == null || shown === "") return;
+    // A placeholder the nested part shows only without a value is not drawn when it has one.
+    if (layer === undefined && p.exposed.prop === "placeholder") return;
+    values[prop] = wordsExpr(ctx, layer ?? d, `{${prop}}`, String(shown));
+    if (values[prop].todo)
+      values[prop] = {
+        expr: `${JSON.stringify(String(shown))} /* TODO-words */`,
+        wordKey: values[prop].wordKey,
+      };
+  }
+}
+
 function deepDescendants(doc, n, out = []) {
   for (const k of children(doc, n)) {
     out.push(k);

@@ -3,10 +3,11 @@ import type { ComponentProps } from "react";
 import { PaperHead } from "../ui-paper/paper.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
-export interface LetterheadProps extends Omit<ComponentProps<"div">, "children"> {
+export interface LetterheadProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   from: string;
   fromLines: string;
   number: string;
+  title: string;
   breakpoint?: "phone" | "desktop";
   className?: string;
 }
@@ -15,6 +16,7 @@ export function Letterhead({
   from,
   fromLines,
   number,
+  title,
   breakpoint,
   className,
   ...props
@@ -30,7 +32,7 @@ export function Letterhead({
         from={from}
         fromLines={fromLines}
         number={number}
-        title={"Tax invoice" /* TODO-words */}
+        title={title}
       />
     </div>
   );
