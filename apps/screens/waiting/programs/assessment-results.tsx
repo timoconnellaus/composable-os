@@ -381,7 +381,7 @@ export function AssessmentResultsView({
         }
       />
       <Sheet open onOpenChange={sheetOnOpenChange}>
-        <SheetContent side="right" showCloseButton>
+        <SheetContent side="right" size="wide" showCloseButton>
           <SheetHeader>
             <SheetTitle>{chartTitle}</SheetTitle>
             <SheetDescription>{summary3}</SheetDescription>

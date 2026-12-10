@@ -3,6 +3,7 @@ import { CircleAlertIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { BodyPhoneGap16 } from "../programs-parts/body-phone-gap-16.tsx";
 import { ProgramPage } from "../programs-parts/program-page.tsx";
+import { ProgramSession } from "../programs-parts/program-session.tsx";
 import { SessionTitle } from "../programs-parts/session-title.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
@@ -253,10 +254,6 @@ export interface BuilderViewProps {
   problem2: string;
   where2: string;
   value: number;
-  focus: string;
-  sessionName3: string;
-  summary3: string;
-  note: string;
   label: string;
   facts: string;
   label2: string;
@@ -270,7 +267,7 @@ export interface BuilderViewProps {
   name7: string;
   steps: BuilderViewStep[];
   label5: string;
-  note2: string;
+  note: string;
   tagLabel: string;
   name8: string;
   facts3: string;
@@ -284,7 +281,7 @@ export interface BuilderViewProps {
   name11: string;
   outlineSubRows: BuilderViewOutlineSubRow[];
   label9: string;
-  note3: string;
+  note2: string;
   facts6: string;
   label10: string;
   name12: string;
@@ -294,10 +291,10 @@ export interface BuilderViewProps {
   facts8: string;
   label12: string;
   name14: string;
-  focus2: string;
-  sessionName4: string;
-  summary4: string;
-  note4: string;
+  focus: string;
+  sessionName3: string;
+  summary3: string;
+  note3: string;
   label13: string;
   facts9: string;
   label14: string;
@@ -315,8 +312,12 @@ export interface BuilderViewProps {
   facts14: string;
   label21: string;
   ringSupportTurnOut: string;
-  selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
+  focus2: string;
+  sessionName4: string;
+  summary4: string;
+  note4: string;
   note5: string;
+  selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
   note6: string;
   facts15: string;
   label22: string;
@@ -423,10 +424,6 @@ export function BuilderView({
   problem2,
   where2,
   value,
-  focus,
-  sessionName3,
-  summary3,
-  note,
   label,
   facts,
   label2,
@@ -440,7 +437,7 @@ export function BuilderView({
   name7,
   steps,
   label5,
-  note2,
+  note,
   tagLabel,
   name8,
   facts3,
@@ -454,7 +451,7 @@ export function BuilderView({
   name11,
   outlineSubRows,
   label9,
-  note3,
+  note2,
   facts6,
   label10,
   name12,
@@ -464,10 +461,10 @@ export function BuilderView({
   facts8,
   label12,
   name14,
-  focus2,
-  sessionName4,
-  summary4,
-  note4,
+  focus,
+  sessionName3,
+  summary3,
+  note3,
   label13,
   facts9,
   label14,
@@ -485,8 +482,12 @@ export function BuilderView({
   facts14,
   label21,
   ringSupportTurnOut,
-  selectTriggerSelect,
+  focus2,
+  sessionName4,
+  summary4,
+  note4,
   note5,
+  selectTriggerSelect,
   note6,
   facts15,
   label22,
@@ -1018,144 +1019,156 @@ export function BuilderView({
               title={"To check" /* TODO-words */}
               value={value}
             />
-            <Select
-              defaultValue={"Week 1 · Monday · Push and planche" /* TODO-words */}
-              {...selectTriggerSelect}
-            >
-              <SelectTrigger className="h-11 self-stretch" size="touch">
-                <SelectValue>
-                  {selectTriggerSelect?.value === undefined
-                    ? "Week 1 · Monday · Push and planche" /* TODO-words */
-                    : undefined}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>{selectTriggerOptions}</SelectContent>
-            </Select>
-            <OutlineGroup
+            <ProgramSession
               className="self-stretch"
-              hasNote={false}
-              label={"Warm-up" /* TODO-words */}
-              rows={<OutlineText className="self-stretch" text={note} />}
-            />
-            <OutlineGroup
-              className="self-stretch"
-              hasNote={false}
-              label={label}
-              rows={
-                <OutlineRow
-                  className="self-stretch"
-                  state="rest"
-                  tone="plain"
-                  hasFacts={false}
-                  hasMore={false}
-                  hasNote
-                  hasNoteFor={false}
-                  hasTag={false}
-                  hasUnder={false}
-                  label={label2}
-                  note={note2}
-                  title={name}
-                />
-              }
-            />
-            <OutlineGroup
-              className="self-stretch"
-              hasNote={false}
-              label={label3}
-              rows={
+              addBlock={false}
+              blocks={
                 <>
-                  <OutlineRow
+                  <OutlineGroup
                     className="self-stretch"
-                    state="rest"
-                    tone="plain"
-                    hasFacts={false}
-                    hasMore={false}
-                    hasNote
-                    hasNoteFor={false}
-                    hasTag
-                    hasUnder={false}
-                    label={label4}
-                    note={note3}
-                    tag={"Progression" /* TODO-words */}
-                    title={name2}
-                  />
-                  <OutlineRow
-                    className="self-stretch"
-                    state="rest"
-                    tone="plain"
-                    hasFacts={false}
-                    hasMore={false}
                     hasNote={false}
-                    hasNoteFor={false}
-                    hasTag
-                    hasUnder
-                    label={label5}
-                    tag={tagLabel}
-                    title={name3}
-                    under={outlineSubRows.map((outlineSubRow) => (
-                      <OutlineSubRow
-                        key={outlineSubRow.id}
+                    label={label}
+                    rows={
+                      <OutlineRow
                         className="self-stretch"
-                        facts={outlineSubRow.facts}
-                        label={outlineSubRow.label}
-                        title={outlineSubRow.name}
+                        state="rest"
+                        tone="plain"
+                        hasFacts={false}
+                        hasMore={false}
+                        hasNote
+                        hasNoteFor={false}
+                        hasTag={false}
+                        hasUnder={false}
+                        label={label2}
+                        note={note}
+                        title={name}
                       />
-                    ))}
+                    }
+                  />
+                  <OutlineGroup
+                    className="self-stretch"
+                    hasNote={false}
+                    label={label3}
+                    rows={
+                      <>
+                        <OutlineRow
+                          className="self-stretch"
+                          state="rest"
+                          tone="plain"
+                          hasFacts={false}
+                          hasMore={false}
+                          hasNote
+                          hasNoteFor={false}
+                          hasTag
+                          hasUnder={false}
+                          label={label4}
+                          note={note2}
+                          tag={"Progression" /* TODO-words */}
+                          title={name2}
+                        />
+                        <OutlineRow
+                          className="self-stretch"
+                          state="rest"
+                          tone="plain"
+                          hasFacts={false}
+                          hasMore={false}
+                          hasNote={false}
+                          hasNoteFor={false}
+                          hasTag
+                          hasUnder
+                          label={label5}
+                          tag={tagLabel}
+                          title={name3}
+                          under={outlineSubRows.map((outlineSubRow) => (
+                            <OutlineSubRow
+                              key={outlineSubRow.id}
+                              className="self-stretch"
+                              facts={outlineSubRow.facts}
+                              label={outlineSubRow.label}
+                              title={outlineSubRow.name}
+                            />
+                          ))}
+                        />
+                      </>
+                    }
+                  />
+                  <OutlineGroup
+                    className="self-stretch"
+                    hasNote
+                    label={label9}
+                    note={note3}
+                    rows={
+                      <>
+                        <OutlineRow
+                          className="self-stretch"
+                          state="rest"
+                          tone="plain"
+                          hasFacts={false}
+                          hasMore={false}
+                          hasNote
+                          hasNoteFor={false}
+                          hasTag={false}
+                          hasUnder={false}
+                          label={label10}
+                          note={note4}
+                          title={name7}
+                        />
+                        <OutlineRow
+                          className="self-stretch text-destructive"
+                          state="rest"
+                          tone="check"
+                          facts={facts4}
+                          hasFacts
+                          hasMore={false}
+                          hasNote={false}
+                          hasNoteFor={false}
+                          hasTag={false}
+                          hasUnder={false}
+                          label={label11}
+                          title={name8}
+                        />
+                        <OutlineRow
+                          className="self-stretch"
+                          state="rest"
+                          tone="plain"
+                          hasFacts={false}
+                          hasMore={false}
+                          hasNote
+                          hasNoteFor={false}
+                          hasTag
+                          hasUnder={false}
+                          label={label12}
+                          note={note5}
+                          tag={"Assessment" /* TODO-words */}
+                          title={name9}
+                        />
+                      </>
+                    }
                   />
                 </>
               }
-            />
-            <OutlineGroup
-              className="self-stretch"
-              hasNote
-              label={label9}
-              note={note4}
-              rows={
-                <>
-                  <OutlineRow
-                    className="self-stretch"
-                    state="rest"
-                    tone="plain"
-                    hasFacts={false}
-                    hasMore={false}
-                    hasNote
-                    hasNoteFor={false}
-                    hasTag={false}
-                    hasUnder={false}
-                    label={label10}
-                    note={note5}
-                    title={name7}
-                  />
-                  <OutlineRow
-                    className="self-stretch text-destructive"
-                    state="rest"
-                    tone="check"
-                    facts={facts4}
-                    hasFacts
-                    hasMore={false}
-                    hasNote={false}
-                    hasNoteFor={false}
-                    hasTag={false}
-                    hasUnder={false}
-                    label={label11}
-                    title={name8}
-                  />
-                  <OutlineRow
-                    className="self-stretch"
-                    state="rest"
-                    tone="plain"
-                    hasFacts={false}
-                    hasMore={false}
-                    hasNote
-                    hasNoteFor={false}
-                    hasTag
-                    hasUnder={false}
-                    label={label12}
-                    note={note6}
-                    tag={"Assessment" /* TODO-words */}
-                    title={name9}
-                  />
-                </>
+              title={
+                <Select
+                  defaultValue={"Week 1 · Monday · Push and planche" /* TODO-words */}
+                  {...selectTriggerSelect}
+                >
+                  <SelectTrigger className="h-11 self-stretch" size="touch">
+                    <SelectValue>
+                      {selectTriggerSelect?.value === undefined
+                        ? "Week 1 · Monday · Push and planche" /* TODO-words */
+                        : undefined}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>{selectTriggerOptions}</SelectContent>
+                </Select>
+              }
+              warmUp={
+                <OutlineGroup
+                  className="self-stretch"
+                  hasNote={false}
+                  label={"Warm-up" /* TODO-words */}
+                  rows={<OutlineText className="self-stretch" text={note6} />}
+                />
               }
             />
           </>
@@ -1363,268 +1376,291 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -1774,268 +1810,291 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="selected"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="selected"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -2334,268 +2393,291 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="selected"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="selected"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -2968,268 +3050,291 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="selected"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="selected"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -3470,114 +3575,126 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName2}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      title={name3}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name4}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            title={name3}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label5}
-                        tag={tagLabel}
-                        title={name9}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="selected"
-                        tone="check"
-                        facts={facts6}
-                        hasFacts
-                        hasMore
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label9}
-                        title={ringSupportTurnOut}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name4}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              tag={tagLabel}
+                              title={name9}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="selected"
+                              tone="check"
+                              facts={facts6}
+                              hasFacts
+                              hasMore
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label9}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName2}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note} />}
+                    />
                   }
                 />
               </>
@@ -3750,268 +3867,291 @@ export function BuilderView({
             }
             document={
               <>
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -4237,271 +4377,294 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts}
-                        hasFacts
-                        hasMore={false}
-                        hasNote
-                        hasNoteFor
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label2}
-                        note={stopARepShortOfA}
-                        noteFor={"Coaches" /* TODO-words */}
-                        title={name2}
-                      />
-                      <InsertPoint label={"Exercise" /* TODO-words */} />
-                    </>
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
-                            className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
-                          />
+                        label={label}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts}
+                              hasFacts
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label2}
+                              note={stopARepShortOfA}
+                              noteFor={"Coaches" /* TODO-words */}
+                              title={name2}
+                            />
+                            <InsertPoint label={"Exercise" /* TODO-words */} />
+                          </>
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -4651,268 +4814,291 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="selected"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="selected"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -5039,268 +5225,291 @@ export function BuilderView({
             }
             document={
               <>
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore={false}
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore={false}
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={name25}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={name25}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -5443,268 +5652,291 @@ export function BuilderView({
                     }
                   </AlertAction>
                 </Alert>
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="selected"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="selected"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -5973,268 +6205,291 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="selected"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={stopARepShortOfA}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={name2}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="selected"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={stopARepShortOfA}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={name2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
+                        label={label9}
                         note={note2}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name13}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name14}
+                            />
+                          </>
+                        }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note3}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name13}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name14}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName4}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note4} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName3}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name15}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note3} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name16}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name15}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name21}
-                        under={outlineSubRows2.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name16}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name21}
+                              under={outlineSubRows2.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName4}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note4} />}
+                    />
                   }
                 />
               </>
@@ -6478,281 +6733,304 @@ export function BuilderView({
                   title={"To check" /* TODO-words */}
                   value={value}
                 />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName2}
-                  when={summary3}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="selected"
-                      tone="plain"
-                      facts={facts}
-                      hasFacts
-                      hasMore
-                      hasNote
-                      hasNoteFor
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label2}
-                      note={note2}
-                      noteFor={"Coaches" /* TODO-words */}
-                      title={note3}
-                    />
-                  }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label3}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts2}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label4}
-                        tag={"Progression" /* TODO-words */}
-                        title={name3}
-                        under={
-                          <StepTrack
+                        label={label}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="selected"
+                            tone="plain"
+                            facts={facts}
+                            hasFacts
+                            hasMore
+                            hasNote
+                            hasNoteFor
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label2}
+                            note={note}
+                            noteFor={"Coaches" /* TODO-words */}
+                            title={note2}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
-                        hasNote
-                        hasNoteFor
-                        hasTag
-                        hasUnder
-                        label={label5}
-                        note={note4}
-                        noteFor={"Members" /* TODO-words */}
-                        tag={tagLabel}
-                        title={name8}
-                        under={
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote={false}
+                        label={label3}
+                        rows={
                           <>
-                            <OutlineSubRow
+                            <OutlineRow
                               className="self-stretch"
-                              facts={facts3}
-                              label={label6}
-                              title={name9}
+                              state="rest"
+                              tone="plain"
+                              facts={facts2}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label4}
+                              tag={"Progression" /* TODO-words */}
+                              title={name3}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
                             />
-                            <OutlineSubRow
+                            <OutlineRow
                               className="self-stretch"
-                              facts={facts4}
-                              label={label7}
-                              title={note5}
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote
+                              hasNoteFor
+                              hasTag
+                              hasUnder
+                              label={label5}
+                              note={note3}
+                              noteFor={"Members" /* TODO-words */}
+                              tag={tagLabel}
+                              title={name8}
+                              under={
+                                <>
+                                  <OutlineSubRow
+                                    className="self-stretch"
+                                    facts={facts3}
+                                    label={label6}
+                                    title={name9}
+                                  />
+                                  <OutlineSubRow
+                                    className="self-stretch"
+                                    facts={facts4}
+                                    label={label7}
+                                    title={note4}
+                                  />
+                                  <OutlineSubRow
+                                    className="self-stretch"
+                                    facts={facts5}
+                                    label={label8}
+                                    title={name10}
+                                  />
+                                </>
+                              }
                             />
-                            <OutlineSubRow
+                          </>
+                        }
+                      />
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
+                        hasNote
+                        label={label9}
+                        note={note5}
+                        rows={
+                          <>
+                            <OutlineRow
                               className="self-stretch"
-                              facts={facts5}
-                              label={label8}
-                              title={name10}
+                              state="rest"
+                              tone="plain"
+                              facts={facts6}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label10}
+                              title={name11}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts7}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label11}
+                              title={name12}
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts8}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder={false}
+                              label={label12}
+                              tag={"Assessment" /* TODO-words */}
+                              title={name13}
                             />
                           </>
                         }
                       />
                     </>
                   }
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote
-                  label={label9}
-                  note={note6}
-                  rows={
-                    <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts6}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label10}
-                        title={name11}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts7}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label11}
-                        title={name12}
-                      />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts8}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder={false}
-                        label={label12}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name13}
-                      />
-                    </>
-                  }
-                />
-                <InsertPoint className="max-w-190" label={"Block" /* TODO-words */} />
-                <SessionTitle
-                  className="self-stretch max-w-190"
-                  focus={focus2}
-                  hasFocus
-                  hasMore={false}
-                  title={sessionName3}
-                  when={summary4}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note7} />}
-                />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label13}
-                  rows={
-                    <OutlineRow
-                      className="self-stretch"
-                      state="rest"
-                      tone="plain"
-                      facts={facts9}
-                      hasFacts
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus}
+                      hasFocus
                       hasMore={false}
+                      title={sessionName2}
+                      when={summary3}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
                       hasNote={false}
-                      hasNoteFor={false}
-                      hasTag={false}
-                      hasUnder={false}
-                      label={label14}
-                      title={name14}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note6} />}
                     />
                   }
                 />
-                <OutlineGroup
-                  className="self-stretch max-w-190"
-                  hasNote={false}
-                  label={label15}
-                  rows={
+                <ProgramSession
+                  className="self-stretch"
+                  addBlock={false}
+                  blocks={
                     <>
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        facts={facts10}
-                        hasFacts
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label16}
-                        tag={"Progression" /* TODO-words */}
-                        title={name15}
-                        under={
-                          <StepTrack
+                        label={label13}
+                        rows={
+                          <OutlineRow
                             className="self-stretch"
-                            steps={steps2.map((step) => (
-                              <Step
-                                key={step.id}
-                                className="min-w-0 flex-1"
-                                state={step.state}
-                                name={step.name}
-                                number={step.number}
-                              />
-                            ))}
+                            state="rest"
+                            tone="plain"
+                            facts={facts9}
+                            hasFacts
+                            hasMore={false}
+                            hasNote={false}
+                            hasNoteFor={false}
+                            hasTag={false}
+                            hasUnder={false}
+                            label={label14}
+                            title={name14}
                           />
                         }
                       />
-                      <OutlineRow
-                        className="self-stretch"
-                        state="rest"
-                        tone="plain"
-                        hasFacts={false}
-                        hasMore={false}
+                      <OutlineGroup
+                        className="self-stretch max-w-190"
                         hasNote={false}
-                        hasNoteFor={false}
-                        hasTag
-                        hasUnder
-                        label={label17}
-                        tag={tagLabel2}
-                        title={name20}
-                        under={outlineSubRows.map((outlineSubRow) => (
-                          <OutlineSubRow
-                            key={outlineSubRow.id}
-                            className="self-stretch"
-                            facts={outlineSubRow.facts}
-                            label={outlineSubRow.label}
-                            title={outlineSubRow.name}
-                          />
-                        ))}
-                      />
-                      <OutlineRow
-                        className="self-stretch text-destructive"
-                        state="rest"
-                        tone="check"
-                        facts={facts14}
-                        hasFacts
-                        hasMore={false}
-                        hasNote={false}
-                        hasNoteFor={false}
-                        hasTag={false}
-                        hasUnder={false}
-                        label={label21}
-                        title={ringSupportTurnOut}
+                        label={label15}
+                        rows={
+                          <>
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              facts={facts10}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label16}
+                              tag={"Progression" /* TODO-words */}
+                              title={name15}
+                              under={
+                                <StepTrack
+                                  className="self-stretch"
+                                  steps={steps2.map((step) => (
+                                    <Step
+                                      key={step.id}
+                                      className="min-w-0 flex-1"
+                                      state={step.state}
+                                      name={step.name}
+                                      number={step.number}
+                                    />
+                                  ))}
+                                />
+                              }
+                            />
+                            <OutlineRow
+                              className="self-stretch"
+                              state="rest"
+                              tone="plain"
+                              hasFacts={false}
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag
+                              hasUnder
+                              label={label17}
+                              tag={tagLabel2}
+                              title={name20}
+                              under={outlineSubRows.map((outlineSubRow) => (
+                                <OutlineSubRow
+                                  key={outlineSubRow.id}
+                                  className="self-stretch"
+                                  facts={outlineSubRow.facts}
+                                  label={outlineSubRow.label}
+                                  title={outlineSubRow.name}
+                                />
+                              ))}
+                            />
+                            <OutlineRow
+                              className="self-stretch text-destructive"
+                              state="rest"
+                              tone="check"
+                              facts={facts14}
+                              hasFacts
+                              hasMore={false}
+                              hasNote={false}
+                              hasNoteFor={false}
+                              hasTag={false}
+                              hasUnder={false}
+                              label={label21}
+                              title={ringSupportTurnOut}
+                            />
+                          </>
+                        }
                       />
                     </>
+                  }
+                  title={
+                    <SessionTitle
+                      className="self-stretch max-w-190"
+                      focus={focus2}
+                      hasFocus
+                      hasMore={false}
+                      title={sessionName3}
+                      when={summary4}
+                    />
+                  }
+                  warmUp={
+                    <OutlineGroup
+                      className="self-stretch max-w-190"
+                      hasNote={false}
+                      label={"Warm-up" /* TODO-words */}
+                      rows={<OutlineText className="self-stretch" text={note7} />}
+                    />
                   }
                 />
               </>
@@ -6920,7 +7198,7 @@ export function BuilderView({
         {publishCheck && (
           <AtWidth phone={false}>
             <Sheet open onOpenChange={sheetOnOpenChange}>
-              <SheetContent side="right" showCloseButton>
+              <SheetContent side="right" size="wide" showCloseButton>
                 <SheetHeader>
                   <SheetTitle>{"Publish Bodyweight, term 1" /* TODO-words */}</SheetTitle>
                   <SheetDescription>{summary5}</SheetDescription>
@@ -6993,7 +7271,7 @@ export function BuilderView({
         {assign && (
           <AtWidth phone={false}>
             <Sheet open onOpenChange={sheetOnOpenChange}>
-              <SheetContent side="right" showCloseButton>
+              <SheetContent side="right" size="wide" showCloseButton>
                 <SheetHeader>
                   <SheetTitle>{"Assign Bodyweight, term 1" /* TODO-words */}</SheetTitle>
                   <SheetDescription>{summary6}</SheetDescription>
@@ -7098,7 +7376,7 @@ export function BuilderView({
         {selected && (
           <AtWidth phone>
             <Sheet open onOpenChange={sheetOnOpenChange}>
-              <SheetContent side="bottom" showCloseButton>
+              <SheetContent side="bottom" size="default" showCloseButton>
                 <SheetHeader>
                   <SheetTitle>{summary2}</SheetTitle>
                   <SheetDescription>{"Everyone does the same" /* TODO-words */}</SheetDescription>

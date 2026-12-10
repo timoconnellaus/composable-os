@@ -507,7 +507,7 @@ export function AddGoalView({
         }
       />
       <Sheet open onOpenChange={sheetOnOpenChange}>
-        <SheetContent side="right" showCloseButton>
+        <SheetContent side="right" size="wide" showCloseButton>
           <SheetHeader>
             <SheetTitle>{"Add a goal" /* TODO-words */}</SheetTitle>
             <SheetDescription>{personName2}</SheetDescription>

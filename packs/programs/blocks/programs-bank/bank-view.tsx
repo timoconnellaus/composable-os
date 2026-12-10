@@ -162,7 +162,7 @@ export function BankView({
       </>
       {open && (
         <Sheet open onOpenChange={sheetOnOpenChange}>
-          <SheetContent side="right" showCloseButton>
+          <SheetContent side="right" size="wide" showCloseButton>
             <SheetHeader>
               <SheetTitle>{exerciseName}</SheetTitle>
               <SheetDescription>{summary14}</SheetDescription>

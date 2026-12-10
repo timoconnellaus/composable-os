@@ -211,7 +211,7 @@ export function HistoryView({
       />
       {publishChanges && (
         <Sheet open onOpenChange={sheetOnOpenChange}>
-          <SheetContent side="right" showCloseButton>
+          <SheetContent side="right" size="wide" showCloseButton>
             <SheetHeader>
               <SheetTitle>{"Publish 2 changes" /* TODO-words */}</SheetTitle>
               <SheetDescription>{summary3}</SheetDescription>
