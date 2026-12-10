@@ -248,7 +248,8 @@
       "name": "Checkbox",
       "source": "packages/ui/src/components/checkbox.tsx",
       "supersedes": "<Checkbox{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />",
-      "template": "<Checkbox size={size}{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
+      "values": { "size": { "touch": "touch" } },
+      "template": "<Checkbox{size ? \" size=…\" : \"\"}{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
     },
     {
       "component": "Command",
@@ -1372,7 +1373,8 @@
       "language": "react",
       "name": "SearchSelect",
       "source": "packages/ui/src/components/search-select.tsx",
-      "template": "<SearchSelect label=\"Time zone\" options={options} value={value} onValueChange={setValue}{invalid ? \" invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "supersedes": "<SearchSelect label=\"Time zone\" options={options} value={value} onValueChange={setValue}{invalid ? \" invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "template": "<SearchSelect options={options} value={value} onValueChange={setValue}{invalid ? \" invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "SearchSelectContent",

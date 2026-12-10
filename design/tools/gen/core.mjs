@@ -2489,10 +2489,12 @@ function buildPart(ctx, n, el, parentLayout) {
       fieldKey(doc, n) ??
       (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
     if (root !== link.name) el.pressOn = root;
+    // A chooser that cannot draw without its options and value (SearchSelect) takes all of them.
+    const whole = GIVEN_WHOLE.test(root);
     el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
       unique: true,
-      type: `Partial<ComponentProps<typeof ${root}>>`,
-      optional: true,
+      type: whole ? `ComponentProps<typeof ${root}>` : `Partial<ComponentProps<typeof ${root}>>`,
+      optional: !whole,
       design: "the value, its change and its name, from the hand-written export",
     });
     addImport(ctx, "react", "ComponentProps", true);
@@ -2751,7 +2753,9 @@ function mirrorChain(doc, k) {
 
 /** The parts a person types in or chooses with: a screen gives each its value and its change. */
 const INPUT =
-  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
+  /^(Input|Textarea|Select|SelectTrigger|SearchSelect|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
+/** Of those, the ones that cannot draw without what the code gives (options, a value, a change). */
+const GIVEN_WHOLE = /^(SearchSelect)$/;
 
 /**
  * What an input holds, for its prop's name: the last word of its Field's label key, else of its
