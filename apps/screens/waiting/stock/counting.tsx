@@ -383,6 +383,7 @@ export function CountingView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Button
                     label={"Count 3 more parts" /* TODO-words */}
+                    disabled
                     size="large"
                     onPress={reviewPress}
                   />

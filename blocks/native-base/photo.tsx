@@ -69,9 +69,10 @@ export function PhotoFigure({
 }
 
 /**
- * A picture of a position or of a member's body, three wide to four high: the picture at `uri`
- * (the host's address for it, read each time and not kept on the phone), or the subject's figure
- * while there is none. `label` says what it is of to a screen reader.
+ * A picture of a position or of a member's body. It fills its container (the container gives its
+ * size), the picture at `uri` cropped to cover it (the host's address for it, read each time and
+ * not kept on the phone), or the subject's figure, whole and centred, while there is none. `label`
+ * says what it is of to a screen reader.
  */
 export function Photo({
   subject = "position",
@@ -82,11 +83,18 @@ export function Photo({
   uri?: string | null;
   label?: string;
 }) {
-  const [width, setWidth] = useState<number>(FRAME.width);
+  const [size, setSize] = useState<{ width: number; height: number }>(FRAME);
+  // The figure keeps its own shape: as wide as the photo, unless that makes it taller.
+  const width = Math.min(size.width, (size.height * FRAME.width) / FRAME.height);
   return (
     <View
       style={styles.photo}
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onLayout={(event) =>
+        setSize({
+          width: event.nativeEvent.layout.width,
+          height: event.nativeEvent.layout.height,
+        })
+      }
       {...(label
         ? { accessible: true, accessibilityRole: "image" as const, accessibilityLabel: label }
         : {})}
@@ -102,7 +110,10 @@ export function Photo({
 
 const styles = StyleSheet.create({
   photo: {
-    aspectRatio: FRAME.width / FRAME.height,
+    flex: 1,
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
     overflow: "hidden",
     backgroundColor: theme.color.surface,
     borderRadius: 12,

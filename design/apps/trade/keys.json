@@ -7800,18 +7800,12 @@
       "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
     "Scheduling / On the way to a visit · Dark": {
-      "8 min away": "trade.myDay.minAway: {minutes} min away",
-      "88 Marion Street, Leichhardt": "{address}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Arriving 8:00 am": "trade.myDay.arriving: Arriving {time}",
-      "Blocked kitchen sink · Chloe Davies, tenant": "{job}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
       "Send text to Chloe": "trade.myDay.text.send",
-      "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}",
-      "Visit 2 of 5": "trade.myDay.visitOf: Visit {n} of {total}",
-      "Window 8 to 10 am": "{window}"
+      "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
     "Scheduling / One visit fits no run": {
       "1 visit fits no run": "trade.planDay.alert.title",
