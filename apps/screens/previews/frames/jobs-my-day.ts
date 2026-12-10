@@ -6,6 +6,7 @@ import type { MyDayViewProps } from "../../../../packs/jobs/blocks/jobs-native-p
 export const fixture = {
   /** Frame 88827. */
   main: {
+    timeZone: "Australia/Sydney",
     startPress: () => {},
     name: "Chloe Davies",
     time: "2026-12-09T13:43:00+11:00",
@@ -63,6 +64,7 @@ export const fixture = {
   },
   /** Frame 88975. */
   onTheWay: {
+    timeZone: "Australia/Sydney",
     name: "Chloe Davies",
     time: "2026-12-09T13:43:00+11:00",
     time2: "2026-12-09T06:27:00+11:00",
@@ -120,6 +122,7 @@ export const fixture = {
   },
   /** Frame 89279. */
   arrived: {
+    timeZone: "Australia/Sydney",
     startPress: () => {},
     name: "Chloe Davies",
     time: "2026-12-09T07:59:00+11:00",
@@ -178,6 +181,7 @@ export const fixture = {
   },
   /** Frame 89599. */
   done: {
+    timeZone: "Australia/Sydney",
     name: "Chloe Davies",
     time: "2026-12-09T13:43:00+11:00",
     time2: "2026-12-09T06:27:00+11:00",
@@ -235,6 +239,7 @@ export const fixture = {
   },
   /** Frame 89749. */
   none: {
+    timeZone: "Australia/Sydney",
     name: "Chloe Davies",
     time: "2026-12-09T13:43:00+11:00",
     time2: "2026-12-09T06:27:00+11:00",
@@ -292,6 +297,7 @@ export const fixture = {
   },
   /** Frame 89867. */
   noSignal: {
+    timeZone: "Australia/Sydney",
     name: "Chloe Davies",
     time: "2026-12-09T07:41:00+11:00",
     time2: "2026-12-09T06:27:00+11:00",
@@ -349,6 +355,7 @@ export const fixture = {
   },
   /** Frame 90023. */
   pulledUp: {
+    timeZone: "Australia/Sydney",
     name: "Chloe Davies",
     time: "2026-12-09T07:24:00+11:00",
     time2: "2026-12-09T06:27:00+11:00",
@@ -406,6 +413,7 @@ export const fixture = {
   },
   /** Frame 90225. */
   added: {
+    timeZone: "Australia/Sydney",
     date: "2026-12-09",
     count: 5,
     done2: 1,

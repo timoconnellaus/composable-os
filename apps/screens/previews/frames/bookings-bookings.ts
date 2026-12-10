@@ -10,6 +10,7 @@ export const fixture = {
       {
         id: "1",
         reason: "Tess is unwell and no coach can cover",
+        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
         lengthAndCoach: "60 min · Tess Walker",
         status: "You were 2nd on the waitlist",
         title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -35,6 +36,7 @@ export const fixture = {
     count: "2",
     day: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -64,6 +66,7 @@ export const fixture = {
       {
         id: "1",
         reason: "Tess is unwell and no coach can cover",
+        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
         lengthAndCoach: "60 min · Tess Walker",
         status: "You were 2nd on the waitlist",
         title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -89,6 +92,7 @@ export const fixture = {
     count: "2",
     day: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -119,6 +123,7 @@ export const fixture = {
       {
         id: "1",
         reason: "Tess is unwell and no coach can cover",
+        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
         lengthAndCoach: "60 min · Tess Walker",
         status: "You were 2nd on the waitlist",
         title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -160,6 +165,7 @@ export const fixture = {
       },
     ],
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -174,6 +180,7 @@ export const fixture = {
       {
         id: "1",
         reason: "Tess is unwell and no coach can cover",
+        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
         lengthAndCoach: "60 min · Tess Walker",
         status: "You were 2nd on the waitlist",
         title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -199,6 +206,7 @@ export const fixture = {
     count: "2",
     day: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",

@@ -31,6 +31,7 @@ export interface MyDayViewProps {
   count: number;
   depot?: string;
   time: string;
+  timeZone: string | null;
   time2: string;
   address: string;
   job: string;
@@ -101,6 +102,7 @@ export function MyDayView({
   count,
   depot,
   time,
+  timeZone,
   time2,
   address,
   job,
@@ -180,7 +182,7 @@ export function MyDayView({
                     {depot !== undefined && (
                       <View style={{ alignSelf: "stretch" }}>
                         <Text size="body" tone="muted" weight="regular">{
-                          `Back at the ${depot} about ${formatClock(time)}` /* TODO-words */
+                          `Back at the ${depot} about ${formatClock(time, timeZone)}` /* TODO-words */
                         }</Text>
                       </View>
                     )}
@@ -188,7 +190,7 @@ export function MyDayView({
                   <View style={styles.visit}>
                     <View style={{ alignSelf: "stretch" }}>
                       <Text size="small" tone="muted" weight="regular">{
-                        `First visit · arrive by ${formatClock(time2)}` /* TODO-words */
+                        `First visit · arrive by ${formatClock(time2, timeZone)}` /* TODO-words */
                       }</Text>
                     </View>
                     <View style={{ alignSelf: "stretch" }}>
@@ -260,7 +262,7 @@ export function MyDayView({
                   <View style={styles.visit2}>
                     <View style={{ alignSelf: "stretch" }}>
                       <Text size="small" tone="muted" weight="regular">{
-                        `Visit ${n} of ${total} · arrived ${formatClock(time)}` /* TODO-words */
+                        `Visit ${n} of ${total} · arrived ${formatClock(time, timeZone)}` /* TODO-words */
                       }</Text>
                     </View>
                     <View style={{ alignSelf: "stretch" }}>
@@ -335,7 +337,7 @@ export function MyDayView({
                     {depot !== undefined && (
                       <View style={{ alignSelf: "stretch" }}>
                         <Text size="body" tone="muted" weight="regular">{
-                          `Back at the ${depot} ${formatClock(time)}` /* TODO-words */
+                          `Back at the ${depot} ${formatClock(time, timeZone)}` /* TODO-words */
                         }</Text>
                       </View>
                     )}
@@ -395,7 +397,7 @@ export function MyDayView({
                     <Banner
                       tone="quiet"
                       message={
-                        `No signal. The run as it was at ${formatClock(time)}.` /* TODO-words */
+                        `No signal. The run as it was at ${formatClock(time, timeZone)}.` /* TODO-words */
                       }
                     />
                   </View>
@@ -454,9 +456,9 @@ export function MyDayView({
                       <RunStop
                         state="done"
                         place={place}
-                        time={formatClock(time2)}
+                        time={formatClock(time2, timeZone)}
                         detail={detail}
-                        status={`Visit done ${formatClock(time)}` /* TODO-words */}
+                        status={`Visit done ${formatClock(time, timeZone)}` /* TODO-words */}
                         onPress={donePress}
                       />
                     </View>
@@ -468,7 +470,7 @@ export function MyDayView({
                         state="next"
                         number="2"
                         place={place2}
-                        time={formatClock(time3)}
+                        time={formatClock(time3, timeZone)}
                         detail={detail2}
                         status={status}
                         onPress={nativeRunStopPress}
@@ -482,7 +484,7 @@ export function MyDayView({
                         state="later"
                         number="3"
                         place={place3}
-                        time={formatClock(time4)}
+                        time={formatClock(time4, timeZone)}
                         detail={detail3}
                         status={window}
                         onPress={nativeRunStopPress2}
@@ -496,7 +498,7 @@ export function MyDayView({
                         state="later"
                         number={number}
                         place={place4}
-                        time={formatClock(time5)}
+                        time={formatClock(time5, timeZone)}
                         detail={detail4}
                         status={window2}
                         onPress={nativeRunStopPress3}
@@ -510,7 +512,7 @@ export function MyDayView({
                         state="later"
                         number={number2}
                         place={place5}
-                        time={formatClock(time6)}
+                        time={formatClock(time6, timeZone)}
                         detail={detail5}
                         status={window3}
                         onPress={nativeRunStopPress4}
@@ -534,12 +536,12 @@ export function MyDayView({
                   <View style={styles.change}>
                     <View style={{ alignSelf: "stretch" }}>
                       <Text size="small" tone="muted" weight="regular">{
-                        `Run changed by ${name} at ${formatClock(time)}` /* TODO-words */
+                        `Run changed by ${name} at ${formatClock(time, timeZone)}` /* TODO-words */
                       }</Text>
                     </View>
                     <View style={{ alignSelf: "stretch" }}>
                       <Text size="title" tone="default" weight="semibold">{
-                        `Visit added at ${formatClock(time2)}` /* TODO-words */
+                        `Visit added at ${formatClock(time2, timeZone)}` /* TODO-words */
                       }</Text>
                     </View>
                   </View>

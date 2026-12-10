@@ -77,6 +77,7 @@ const NOT_YET = {
   nativeRunStopPress3: idle,
   nativeRunStopPress4: idle,
   showPress: idle,
+  timeZone: null,
 } satisfies Omit<MyDayViewProps, "date" | "count">;
 
 /** The crew's day, from their visits. */
@@ -110,6 +111,8 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
     date: today,
     count: day.visits.length,
     day: today,
+    // The day's clock is read in its visits' zone, never the phone's.
+    timeZone: zone,
     done2: day.done,
   };
   if (!current) {
