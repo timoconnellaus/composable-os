@@ -69,30 +69,36 @@ export function ClassListView({
         <div className="flex flex-col gap-2 px-4 pt-3 pb-6 items-start self-stretch">
           {checkIn && (
             <QueueGroup
-              className="self-stretch px-4 py-3"
+              className="self-stretch"
               tone="plain"
               hasNote={false}
               label={"Booked" /* TODO-words */}
-              rows={fields.map((field) => (
-                <Field key={field.id} className="self-stretch" orientation="horizontal">
-                  {
-                    <>
-                      <div className="flex pt-0.5 items-start shrink-0 overflow-hidden">
-                        <Checkbox
-                          className="w-11 shrink-0 h-11"
-                          size="touch"
-                          defaultChecked={field.checked}
-                          {...field.checkboxCheckbox}
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
-                        <FieldLabel>{field.name}</FieldLabel>
-                        <FieldDescription className="self-stretch">{field.line}</FieldDescription>
-                      </div>
-                    </>
-                  }
-                </Field>
-              ))}
+              rows={
+                <div className="flex flex-col gap-2 px-4 py-3 self-stretch">
+                  {fields.map((field) => (
+                    <Field key={field.id} className="self-stretch" orientation="horizontal">
+                      {
+                        <>
+                          <div className="flex pt-0.5 items-start shrink-0 overflow-hidden">
+                            <Checkbox
+                              className="w-11 shrink-0 h-11"
+                              size="touch"
+                              defaultChecked={field.checked}
+                              {...field.checkboxCheckbox}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
+                            <FieldLabel>{field.name}</FieldLabel>
+                            <FieldDescription className="self-stretch">
+                              {field.line}
+                            </FieldDescription>
+                          </div>
+                        </>
+                      }
+                    </Field>
+                  ))}
+                </div>
+              }
               count={count}
             />
           )}
