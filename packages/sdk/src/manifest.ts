@@ -205,6 +205,9 @@ export const fieldManifestSchema = z.object({
   refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
   // A `region` or `postcode` format: the `country` field of the same object it is of.
   countryField: z.string().max(40).optional(),
+  // A datetime field: the `timezone` field of the same object its times are in (ADR 0460, amended
+  // 2026-12-08), for an object with two or more. With one, its datetimes are in it.
+  zoneField: z.string().max(40).optional(),
   // A text field that keeps a user's or a related record's name as it was then (ADR 0023,
   // amended 2026-11-30): the generic pages show it only in place of that field's value once the
   // user or record is gone, never beside it as a second row ("Marked by (name)").
@@ -2368,6 +2371,20 @@ function validateWhole(
           contract(
             `${path}.countryField`,
             `"${field.countryField}" is not a country field of this object`,
+          );
+        }
+      }
+      if (field.zoneField !== undefined) {
+        const zone = Object.hasOwn(fields, field.zoneField) ? fields[field.zoneField] : undefined;
+        if (field.type !== "datetime") {
+          contract(
+            `${path}.zoneField`,
+            "Only a datetime field names the time zone it is in (zoneField)",
+          );
+        } else if (zone?.type !== "timezone") {
+          contract(
+            `${path}.zoneField`,
+            `"${field.zoneField}" is not a timezone field of this object`,
           );
         }
       }

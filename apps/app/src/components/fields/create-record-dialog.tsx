@@ -18,7 +18,9 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { OperationCallError } from "#/lib/operations";
 import { invalidateOps, useOpMutation } from "#/lib/query";
+import { keepClockTimes } from "#/lib/record-zone";
 import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
+import { useRecordZones } from "#/lib/use-record-zones";
 import { callOperation } from "#/server/call-operation";
 import { FieldEditor } from "./field-widgets.tsx";
 
@@ -63,6 +65,9 @@ export function CreateRecordDialog({
   const create = useOpMutation("record.create", { invalidates: ["record."] });
   const client = useQueryClient();
   const [calling, setCalling] = useState(false);
+  // A date-and-time is entered in the new record's zone as the form has it, else its location's
+  // or the business's, never the device's (COS-59).
+  const zones = useRecordZones(object, values);
 
   /** Makes it with the form's tool: the new record's id, or null when the tool refused it. */
   async function byTool(tool: NonNullable<NonNullable<typeof form>["tool"]>) {
@@ -152,7 +157,17 @@ export function CreateRecordDialog({
                     const cleared = Object.entries(narrow)
                       .filter(([, by]) => Object.values(by).includes(field.name))
                       .map(([dependent]) => [dependent, null]);
-                    return { ...v, ...Object.fromEntries(cleared), [field.name]: value };
+                    // A changed zone keeps the clock time of each time it governs (COS-59).
+                    const kept =
+                      field.fieldType === "timezone"
+                        ? keepClockTimes(object.fields, v, field.name, value, zones.fallback)
+                        : {};
+                    return {
+                      ...v,
+                      ...Object.fromEntries(cleared),
+                      ...kept,
+                      [field.name]: value,
+                    };
                   })
                 }
                 where={
@@ -165,6 +180,7 @@ export function CreateRecordDialog({
                       )
                     : undefined
                 }
+                {...(field.type === "datetime" ? { zone: zones.zoneOf(field) } : {})}
               />
               {namedFrom && field.name === object.titleField && (
                 <p className="text-xs text-muted-foreground">

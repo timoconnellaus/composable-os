@@ -99,7 +99,13 @@ const fixture = (id: string) =>
           room: { type: "relation", label: "Room", to: `${id}.room` },
           location: where,
           startsAt: { type: "datetime", label: "Starts at", required: true },
-          endsAt: { type: "datetime", label: "Ends at", required: true },
+          endsAt: {
+            type: "datetime",
+            label: "Ends at",
+            required: true,
+            // The zone its times are in, named (COS-59): with one zone field it is that one anyway.
+            zoneField: "timezone",
+          },
           timezone: { type: "timezone", label: "Time zone" },
           changed: { type: "boolean", label: "Changed", readOnly: true },
           state: { type: "select", label: "State", options: STATES },
@@ -916,5 +922,25 @@ describe("a closed location", () => {
     await update(SERIES, series.id, { name: "After reopening" });
     await tick("2031-06-01T00:00:00.000Z");
     expect(await classesOf("series", series.id)).toHaveLength(4);
+  });
+});
+
+// COS-59: the record form enters a located record's times in its location's zone when its own is
+// empty, so schema.objects says where each object's location is, and which zone a datetime names.
+describe("what the record form reads", () => {
+  it("says where a located object's location is, and a datetime's zone field", async () => {
+    const { objects } = (await invoke("schema.objects", {}, as())) as {
+      objects: {
+        name: string;
+        located: unknown;
+        fields: { name: string; options: Record<string, unknown> | null }[];
+      }[];
+    };
+    const of = (name: string) => objects.find((o) => o.name === name);
+    expect(of(KLASS)?.located).toEqual({ field: "location", via: null, viaObject: null });
+    expect(of(BOOKING)?.located).toEqual({ field: "location", via: "klass", viaObject: KLASS });
+    expect(of("person")?.located).toBeNull();
+    const ends = of(KLASS)?.fields.find((f) => f.name === "endsAt");
+    expect(ends?.options?.zoneField).toBe("timezone");
   });
 });

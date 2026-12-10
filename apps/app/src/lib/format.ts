@@ -34,9 +34,12 @@ export function localDateTimeInput(date: Date): string {
   return `${localDay(date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-/** A moment on this device (`3 Dec 2026, 9:30 am`); what does not parse as itself. */
-export function formatDateTime(value: string | null | undefined): string {
-  return formatDayTime(value) || (value ?? "");
+/**
+ * A moment (`3 Dec 2026, 9:30 am`) in `zone`, or on this device when none is named; what does not
+ * parse as itself.
+ */
+export function formatDateTime(value: string | null | undefined, zone?: string | null): string {
+  return formatDayTime(value, zone ? { zone } : {}) || (value ?? "");
 }
 
 /** A date, or an instant's local day. A date-only value (YYYY-MM-DD) is that calendar day. */

@@ -19,7 +19,7 @@ import {
 } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { FieldLabel } from "@composable-os/ui/components/field";
+import { FieldDescription, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   CountryPicker,
@@ -53,6 +53,7 @@ import {
   WEEKDAY_NAMES,
 } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { inputIn, momentFromInput, zoneWords } from "#/lib/record-zone";
 import { richTextSummary } from "#/lib/rich-text-map";
 import type { FieldInfo } from "#/lib/schema";
 import { recordHref } from "#/lib/schema";
@@ -255,11 +256,17 @@ export function FieldDisplay({
   field,
   value,
   kept,
+  zone,
 }: {
   field: FieldInfo;
   value: unknown;
   /** The name a `snapshotOf` field kept for this one, shown once its user or record is gone. */
   kept?: string;
+  /**
+   * A datetime's zone on a record's page: the record's (COS-59), said when not the business's.
+   * Left out (a list's cell), the moment is shown on this device.
+   */
+  zone?: string | null | undefined;
 }) {
   const kind = widgetOf(field).display;
   if (kind === "formula") return <FormulaValue field={field} value={value} />;
@@ -284,7 +291,11 @@ export function FieldDisplay({
     case "date":
       return <time dateTime={String(value)}>{formatDate(String(value))}</time>;
     case "datetime":
-      return <time dateTime={String(value)}>{formatDateTime(String(value))}</time>;
+      return zone === undefined ? (
+        <time dateTime={String(value)}>{formatDateTime(String(value))}</time>
+      ) : (
+        <ZonedDateTime value={String(value)} zone={zone} />
+      );
     case "checkbox":
       return <>{value ? "Yes" : "No"}</>;
     case "select": {
@@ -684,12 +695,60 @@ function ChoicePicker({
   );
 }
 
-function toLocalInput(value: unknown): string {
-  if (typeof value !== "string" || !value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+/**
+ * A moment on a record's page in the record's zone (COS-59), with the zone said when it is not the
+ * business's: `2 Mar 2027, 6:30 am (Bangkok time)`. The business's zone while the record's is not
+ * yet known.
+ */
+function ZonedDateTime({ value, zone }: { value: string; zone: string | null }) {
+  const business = useBusinessPlace().zone;
+  const shown = zone ?? business;
+  return (
+    <time dateTime={value}>
+      {formatDateTime(value, shown)}
+      {shown && business && shown !== business && (
+        <span className="text-muted-foreground"> ({zoneWords(shown)})</span>
+      )}
+    </time>
+  );
+}
+
+/**
+ * A date and time entered on the clock of `zone` (the record's, COS-59), never the device's: the
+ * business's when none is given. A quiet line names the zone when it is not the business's.
+ */
+function DateTimeEditor({
+  id,
+  value,
+  onChange,
+  zone,
+}: {
+  id?: string | undefined;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  zone: string | null | undefined;
+}) {
+  const business = useBusinessPlace().zone;
+  const shown = zone ?? business;
+  return (
+    <>
+      <Input
+        id={id}
+        type="datetime-local"
+        disabled={!shown}
+        value={shown ? inputIn(value, shown) : ""}
+        onChange={(e) => {
+          if (!shown) return;
+          onChange(e.target.value ? momentFromInput(e.target.value, shown) : null);
+        }}
+      />
+      {shown && business && shown !== business && (
+        <FieldDescription data-testid={id ? `${id}-zone` : undefined}>
+          {zoneWords(shown)}
+        </FieldDescription>
+      )}
+    </>
+  );
 }
 
 /**
@@ -706,6 +765,7 @@ export function FieldEditor({
   values,
   where,
   only,
+  zone,
 }: {
   field: FieldInfo;
   value: unknown;
@@ -718,6 +778,11 @@ export function FieldEditor({
   where?: Record<string, unknown> | undefined;
   /** A select's only values offered (the states a record may move to, ADR 1050). */
   only?: readonly string[] | undefined;
+  /**
+   * A datetime's zone: the record's (COS-59, `useRecordZones`). Null while it is read; left out,
+   * the business's.
+   */
+  zone?: string | null | undefined;
 }) {
   const kind = widgetOf(field).edit;
   const text = (v: string) => onChange(v === "" ? null : v);
@@ -841,14 +906,7 @@ export function FieldEditor({
         />
       );
     case "datetime":
-      return (
-        <Input
-          id={id}
-          type="datetime-local"
-          value={toLocalInput(value)}
-          onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)}
-        />
-      );
+      return <DateTimeEditor id={id} value={value} onChange={onChange} zone={zone} />;
     case "checkbox":
       return (
         <Checkbox

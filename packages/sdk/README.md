@@ -178,6 +178,11 @@ the country is written; the admin picks them from the same lists. A country or a
 by its name ("Australia", "Otago", "nsw") is stored as its code; only what names nothing is
 refused.
 
+A `datetime` field is entered and shown on the admin's record form and page in its record's time
+zone (ADR 0460, note of 2026-12-08): the object's only `timezone` field, else the business's zone.
+An object with two or more `timezone` fields names a datetime's with `zoneField: "<the timezone
+field>"`; without it, that datetime is in the business's zone.
+
 A `number`, `currency` or `percent` field may declare `min`, `max` and `step` (a multiple of
 `step` from `min`, or from 0): a value outside them is refused with `invalid_input`, the message
 naming the bound (`rpe: At most 10`), for every actor, in imports and in the dry run.

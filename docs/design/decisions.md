@@ -39,3 +39,8 @@ changed, and their reason in their own words. A reason that comes up twice becom
   calm, and the date appears only where two names collide." The merge dialog's line under each
   record is its subtitle, else "Added 3 Dec · last changed today", because merging is choosing
   between near-duplicates and "last changed" hints which one people use.
+- 2026-12-07, a date and time on the generic record form and record page (COS-59): **A, a quiet
+  "Bangkok time" line** under the input, and the same words beside the time on the record page,
+  only when the record's zone is not the business's (`.kim/mockups/cos-59-mockup-a.html`), over B
+  (nothing added): "here the zone is the point", ADR 0460 already names it this way for events,
+  and shown only when it differs most forms are unchanged.

@@ -133,6 +133,12 @@ interface FieldBase {
   refersTo?: readonly string[];
   /** With a `region` or `postcode` format: this object's `country` field. */
   countryField?: string;
+  /**
+   * A datetime field: the `timezone` field of this object its times are entered and shown in
+   * (ADR 0460, amended 2026-12-08). Needed only when the object has two or more; with one, its
+   * datetimes are in it.
+   */
+  zoneField?: string;
   /** A text that keeps a user's or a related record's name as it was then (ADR 0023). */
   snapshotOf?: string;
   /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */

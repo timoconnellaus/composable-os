@@ -12819,6 +12819,7 @@
     "byHand": {
       "fields": [
         "name",
+        "timezone",
         "startsAt",
         "endsAt",
         "venue"
