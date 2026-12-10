@@ -2796,7 +2796,7 @@ export const fixture = {
                 time: "2026-12-09T17:30:00+11:00",
                 what: "Bodyweight",
                 where: "Full · 2 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "30",
@@ -3421,7 +3421,7 @@ export const fixture = {
                 time: "2026-12-09T17:30:00+11:00",
                 what: "Bodyweight",
                 where: "Full · 1 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "30",
@@ -4016,7 +4016,7 @@ export const fixture = {
                 time: "2026-12-08T17:30:00+11:00",
                 what: "Handstands",
                 where: "Full · 1 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "26",
@@ -4622,7 +4622,7 @@ export const fixture = {
                 time: "2026-12-09T17:30:00+11:00",
                 what: "Bodyweight",
                 where: "Full · 2 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "30",
@@ -5246,7 +5246,7 @@ export const fixture = {
                 time: "2026-12-09T17:30:00+11:00",
                 what: "Bodyweight",
                 where: "Full · 2 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "30",
@@ -5871,7 +5871,7 @@ export const fixture = {
                 time: "2026-12-09T17:30:00+11:00",
                 what: "Bodyweight",
                 where: "Full · 2 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "30",
@@ -6501,7 +6501,7 @@ export const fixture = {
                 time: "2026-12-09T17:30:00+11:00",
                 what: "Bodyweight",
                 where: "Full · 2 waiting",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "30",

@@ -914,93 +914,6 @@ export function StaffTimetableView({
           )}
         </>
       )}
-      {((!empty &&
-        !open &&
-        !freed &&
-        cancelLate &&
-        !cancelInTime &&
-        !cancelClass &&
-        !bookFull &&
-        !move) ||
-        (!empty &&
-          !open &&
-          !freed &&
-          !cancelLate &&
-          cancelInTime &&
-          !cancelClass &&
-          !bookFull &&
-          !move)) && (
-        <>
-          {cancelLate && (
-            <AtWidth phone={false}>
-              <AlertDialog open onOpenChange={alertDialogOnOpenChange}>
-                <AlertDialogContent size="default">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{title2}</AlertDialogTitle>
-                    <AlertDialogDescription>{summary}</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    {
-                      <>
-                        <Button
-                          className="h-9"
-                          variant="outline"
-                          size="default"
-                          {...keepPlacePress}
-                        >
-                          {"Keep place" /* TODO-words */}
-                        </Button>
-                        <Button
-                          className="h-9"
-                          variant="destructive"
-                          size="default"
-                          {...cancelPlaceLatePress}
-                        >
-                          {"Cancel place late" /* TODO-words */}
-                        </Button>
-                      </>
-                    }
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </AtWidth>
-          )}
-          {!cancelLate && (
-            <AtWidth phone={false}>
-              <AlertDialog open onOpenChange={alertDialogOnOpenChange}>
-                <AlertDialogContent size="default">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{title2}</AlertDialogTitle>
-                    <AlertDialogDescription>{summary}</AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    {
-                      <>
-                        <Button
-                          className="h-9"
-                          variant="outline"
-                          size="default"
-                          {...keepPlacePress}
-                        >
-                          {"Keep place" /* TODO-words */}
-                        </Button>
-                        <Button
-                          className="h-9"
-                          variant="destructive"
-                          size="default"
-                          {...cancelPlacePress}
-                        >
-                          {"Cancel place" /* TODO-words */}
-                        </Button>
-                      </>
-                    }
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </AtWidth>
-          )}
-        </>
-      )}
       {freed && (
         <div className="contents max-md:hidden">
           {/* On the action that raises it: toast.success("{`${name3}'s place is cancelled` /* TODO-words * /}", { description: "Priya Raman has the place and is told by email." /* TODO-words * /, action: undoAction }) */}
@@ -1115,6 +1028,93 @@ export function StaffTimetableView({
             }
           </ItemSheet>
         </AtWidth>
+      )}
+      {((!empty &&
+        !open &&
+        !freed &&
+        cancelLate &&
+        !cancelInTime &&
+        !cancelClass &&
+        !bookFull &&
+        !move) ||
+        (!empty &&
+          !open &&
+          !freed &&
+          !cancelLate &&
+          cancelInTime &&
+          !cancelClass &&
+          !bookFull &&
+          !move)) && (
+        <>
+          {cancelLate && (
+            <AtWidth phone={false}>
+              <AlertDialog open onOpenChange={alertDialogOnOpenChange}>
+                <AlertDialogContent size="default">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{title2}</AlertDialogTitle>
+                    <AlertDialogDescription>{summary}</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    {
+                      <>
+                        <Button
+                          className="h-9"
+                          variant="outline"
+                          size="default"
+                          {...keepPlacePress}
+                        >
+                          {"Keep place" /* TODO-words */}
+                        </Button>
+                        <Button
+                          className="h-9"
+                          variant="destructive"
+                          size="default"
+                          {...cancelPlaceLatePress}
+                        >
+                          {"Cancel place late" /* TODO-words */}
+                        </Button>
+                      </>
+                    }
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </AtWidth>
+          )}
+          {!cancelLate && (
+            <AtWidth phone={false}>
+              <AlertDialog open onOpenChange={alertDialogOnOpenChange}>
+                <AlertDialogContent size="default">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{title2}</AlertDialogTitle>
+                    <AlertDialogDescription>{summary}</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    {
+                      <>
+                        <Button
+                          className="h-9"
+                          variant="outline"
+                          size="default"
+                          {...keepPlacePress}
+                        >
+                          {"Keep place" /* TODO-words */}
+                        </Button>
+                        <Button
+                          className="h-9"
+                          variant="destructive"
+                          size="default"
+                          {...cancelPlacePress}
+                        >
+                          {"Cancel place" /* TODO-words */}
+                        </Button>
+                      </>
+                    }
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </AtWidth>
+          )}
+        </>
       )}
       {((!empty &&
         !open &&
