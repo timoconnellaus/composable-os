@@ -15,6 +15,7 @@ export const fixture = {
     line: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
     className: "Handstands",
     exerciseName: "Wrists and shoulders",
+    nativeRowDetail: "5 min",
     label: "A",
     itemRows: [
       {

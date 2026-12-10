@@ -875,7 +875,7 @@ export function InvoicesView({
                     </AlertTitle>
                     <AlertDescription>
                       {
-                        "Cooks River Realty gets the job report before the invoice. Dale finished the work on Mon 7 Dec and his photos and notes are in." /* TODO-words */
+                        "Cooks River Realty gets the job report before the invoice. Dale finished the work on Mon 7 Dec, and the photos and notes are in." /* TODO-words */
                       }
                     </AlertDescription>
                   </Alert>

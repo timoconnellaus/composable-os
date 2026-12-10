@@ -476,9 +476,9 @@ export function CoverageView({
                             />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value5}
-                              shaded={false}
                             />
                           </>
                         }
@@ -502,9 +502,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value11}
-                              shaded={false}
                             />
                           </>
                         }
@@ -544,9 +544,9 @@ export function CoverageView({
                             />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value16}
-                              shaded={false}
                             />
                           </>
                         }
@@ -570,9 +570,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value22}
-                              shaded={false}
                             />
                           </>
                         }
@@ -612,9 +612,9 @@ export function CoverageView({
                             />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value27}
-                              shaded={false}
                             />
                           </>
                         }
@@ -638,9 +638,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value33}
-                              shaded={false}
                             />
                           </>
                         }
@@ -675,9 +675,9 @@ export function CoverageView({
                             />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value37}
-                              shaded={false}
                             />
                           </>
                         }
@@ -712,9 +712,9 @@ export function CoverageView({
                             />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value41}
-                              shaded={false}
                             />
                           </>
                         }
@@ -744,9 +744,9 @@ export function CoverageView({
                             />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value44}
-                              shaded={false}
                             />
                           </>
                         }
@@ -766,9 +766,9 @@ export function CoverageView({
                             <BarCell value={value45} />
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value46}
-                              shaded={false}
                             />
                           </>
                         }
@@ -826,9 +826,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value52}
-                              shaded={false}
                             />
                           </>
                         }
@@ -852,9 +852,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value58}
-                              shaded={false}
                             />
                           </>
                         }
@@ -878,9 +878,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value64}
-                              shaded={false}
                             />
                           </>
                         }
@@ -904,9 +904,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value70}
-                              shaded={false}
                             />
                           </>
                         }
@@ -930,9 +930,9 @@ export function CoverageView({
                             ))}
                             <PlanCell
                               state="none"
+                              shaded={false}
                               hasSecond={false}
                               value={value76}
-                              shaded={false}
                             />
                           </>
                         }

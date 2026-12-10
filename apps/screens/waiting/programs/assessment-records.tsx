@@ -4,6 +4,7 @@ import { ContentsGroup, ContentsRow } from "@composable-os/ui/components/content
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from "@composable-os/ui/components/dropdown-menu";
 import { InsertPoint, StatusText } from "@composable-os/ui/components/inline-edit";
@@ -719,32 +720,39 @@ export function AssessmentRecordsView({
       <DropdownMenu open onOpenChange={dropdownMenuOnOpenChange}>
         <DropdownMenuContent>
           {
-            <>
-              <DropdownMenuRadioItem className="self-stretch" value={"Reps" /* TODO-words */}>
-                {"Reps" /* TODO-words */}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem className="self-stretch" value={"Time" /* TODO-words */}>
-                {"Time" /* TODO-words */}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem className="self-stretch" value={"Weight" /* TODO-words */}>
-                {"Weight" /* TODO-words */}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem
-                className="self-stretch"
-                value={"Step reached" /* TODO-words */}
-              >
-                {"Step reached" /* TODO-words */}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem
-                className="self-stretch"
-                value={"Distance in cm" /* TODO-words */}
-              >
-                {"Distance in cm" /* TODO-words */}
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem className="self-stretch" value={"Photo" /* TODO-words */}>
-                {"Photo" /* TODO-words */}
-              </DropdownMenuRadioItem>
-            </>
+            <DropdownMenuRadioGroup
+              className="self-stretch"
+              value={"Step reached" /* TODO-words */}
+            >
+              {
+                <>
+                  <DropdownMenuRadioItem className="self-stretch" value={"Reps" /* TODO-words */}>
+                    {"Reps" /* TODO-words */}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem className="self-stretch" value={"Time" /* TODO-words */}>
+                    {"Time" /* TODO-words */}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem className="self-stretch" value={"Weight" /* TODO-words */}>
+                    {"Weight" /* TODO-words */}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    className="self-stretch"
+                    value={"Step reached" /* TODO-words */}
+                  >
+                    {"Step reached" /* TODO-words */}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem
+                    className="self-stretch"
+                    value={"Distance in cm" /* TODO-words */}
+                  >
+                    {"Distance in cm" /* TODO-words */}
+                  </DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem className="self-stretch" value={"Photo" /* TODO-words */}>
+                    {"Photo" /* TODO-words */}
+                  </DropdownMenuRadioItem>
+                </>
+              }
+            </DropdownMenuRadioGroup>
           }
         </DropdownMenuContent>
       </DropdownMenu>

@@ -317,7 +317,13 @@ export function nativeFont(_doc, f) {
   // A text with no line height of its own takes Inter's (1.21 of its size, as the design draws it),
   // written out: a phone would else take its own font's, and two lines would not add up to the
   // design's height.
-  style.lineHeight = String(f.leading || Math.round(f.size * 1.21));
+  // A size bound to the brand's heading size grows with that size: its height follows the brand's
+  // (Impact at 20 draws 24 high, Inter at 16 draws 19), as the design's auto line height does.
+  style.lineHeight = f.leading
+    ? String(f.leading)
+    : f.brand?.size
+      ? "Math.round(theme.font.sectionHead * 1.21)"
+      : String(Math.round(f.size * 1.21));
   if (f.brand?.weight) style.fontWeight = "theme.font.headingWeight";
   else if (f.weight && f.weight !== 400) style.fontWeight = JSON.stringify(String(f.weight));
   if (f.tracking) style.letterSpacing = String(Math.round(f.size * f.tracking) / 100);
