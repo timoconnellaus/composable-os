@@ -132,7 +132,6 @@ interface PlanCellLookProps {
   state?: "changed" | "same" | "none" | "selected" | "check";
   shaded?: boolean;
   rootPress?: PressProps;
-  shaded?: boolean;
   value: string;
   hasSecond?: boolean;
   second?: string;
@@ -143,7 +142,6 @@ function PlanCellLook({
   state = "changed",
   shaded = false,
   rootPress,
-  shaded = false,
   value,
   hasSecond = false,
   second,
@@ -152,7 +150,7 @@ function PlanCellLook({
   return (
     <Pressable
       className={cn(
-        "flex flex-col px-2.5 py-1.5 justify-center items-start h-11 relative isolate",
+        "flex flex-col px-2.5 py-1.5 justify-center items-start h-11",
         state !== "selected" && "border-l border-border",
         shaded && "bg-muted",
         ((state === "none" && !shaded) || (state === "check" && !shaded)) && "bg-muted/30",
@@ -162,7 +160,6 @@ function PlanCellLook({
       )}
       press={rootPress}
     >
-      {shaded && <span className="absolute inset-0 -z-10 bg-muted" />}
       <span
         className={cn(
           "text-[13px] leading-4.5 tabular-nums",

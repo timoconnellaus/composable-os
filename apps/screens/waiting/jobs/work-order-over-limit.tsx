@@ -248,6 +248,7 @@ export function WorkOrderOverLimitView({
                   </Button>
                 }
                 attached={"With Sam's 4 photos" /* TODO-words */}
+                hasActions
                 hasAttached
                 hasSubject
                 subject={"WO‑48177: $1,840.00 to approve at 6/30 Stanmore Road" /* TODO-words */}
@@ -504,6 +505,7 @@ export function WorkOrderOverLimitView({
                       </Button>
                     }
                     attached={"With Sam's 4 photos" /* TODO-words */}
+                    hasActions
                     hasAttached
                     hasSubject
                     subject={

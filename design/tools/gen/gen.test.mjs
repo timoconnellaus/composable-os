@@ -2668,16 +2668,20 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<div className="flex flex-col gap-3 self-stretch">\s*<Field/);
   });
 
-  it("draws a fill pinned to every side of its box as a layer under what the box holds (PlanCell's shade)", () => {
-    const r = generate({
-      file: "design/library.figcraft",
-      id: "PlanCell",
-      name: "PlanCellLook",
-      local: true,
-      press: "root",
-      out: "packages/ui/src/components/plan-grid.tsx",
-    });
-    expect(r.code).toMatch(/\{shaded && <(div|span) className="absolute inset-0 -z-10 bg-[\w/-]+"/);
+  it("draws a fill pinned to every side of its box as a layer under what the box holds (a cell's shade)", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        frame(3, 2, {
+          fills: solid(),
+          bound: { fill: "V:muted50" },
+          constraints: { horizontal: "leftRight", vertical: "topBottom" },
+          child_layout: { ...fixed, absolute: true },
+        }),
+      ],
+      2,
+    );
+    expect(r.code).toMatch(/<(div|span) className="absolute inset-0 -z-10 bg-[\w/-]+"/);
     expect(r.code).toMatch(/relative isolate/);
   });
 

@@ -142,6 +142,8 @@ export interface WorkOrdersViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
   offerSelect?: Partial<ComponentProps<typeof Select>>;
   offerSecondSelect?: Partial<ComponentProps<typeof Select>>;
+  secondaryPress?: Partial<ComponentProps<typeof Button>>;
+  primaryPress?: Partial<ComponentProps<typeof Button>>;
   sendEmailPress?: Partial<ComponentProps<typeof Button>>;
   addPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -179,6 +181,8 @@ export function WorkOrdersView({
   callPress,
   offerSelect,
   offerSecondSelect,
+  secondaryPress,
+  primaryPress,
   sendEmailPress,
   addPress,
   cancelPress,
@@ -541,6 +545,27 @@ export function WorkOrdersView({
                     </div>
                     <MessageDraft
                       className="self-stretch"
+                      actions={
+                        <>
+                          <Button
+                            className="h-9"
+                            variant="outline"
+                            size="default"
+                            {...secondaryPress}
+                          >
+                            {"Offer other times" /* TODO-words */}
+                          </Button>
+                          <Button
+                            className="h-9"
+                            variant="default"
+                            size="default"
+                            {...primaryPress}
+                          >
+                            {"Send text to Amy Tran" /* TODO-words */}
+                          </Button>
+                        </>
+                      }
+                      hasActions
                       hasAttached={false}
                       hasSubject={false}
                       text={
@@ -662,6 +687,27 @@ export function WorkOrdersView({
                     </div>
                     <MessageDraft
                       className="self-stretch"
+                      actions={
+                        <>
+                          <Button
+                            className="h-11 self-stretch min-w-11 w-auto"
+                            variant="default"
+                            size="touch"
+                            {...primaryPress}
+                          >
+                            {"Send text to Amy Tran" /* TODO-words */}
+                          </Button>
+                          <Button
+                            className="h-11 self-stretch min-w-11 w-auto"
+                            variant="outline"
+                            size="touch"
+                            {...secondaryPress}
+                          >
+                            {"Offer other times" /* TODO-words */}
+                          </Button>
+                        </>
+                      }
+                      hasActions
                       hasAttached={false}
                       hasSubject={false}
                       text={
@@ -731,7 +777,28 @@ export function WorkOrdersView({
                     />
                     <MessageDraft
                       className="self-stretch"
+                      actions={
+                        <>
+                          <Button
+                            className="h-9"
+                            variant="outline"
+                            size="default"
+                            {...secondaryPress}
+                          >
+                            {"Offer other times" /* TODO-words */}
+                          </Button>
+                          <Button
+                            className="h-9"
+                            variant="default"
+                            size="default"
+                            {...primaryPress}
+                          >
+                            {"Send text to Amy Tran" /* TODO-words */}
+                          </Button>
+                        </>
+                      }
                       attached={"With Dale's 3 photos" /* TODO-words */}
+                      hasActions
                       hasAttached
                       hasSubject
                       subject={
@@ -807,6 +874,7 @@ export function WorkOrdersView({
                     <MessageDraft
                       className="self-stretch"
                       attached={"With Dale's 3 photos" /* TODO-words */}
+                      hasActions={false}
                       hasAttached
                       hasSubject
                       subject={

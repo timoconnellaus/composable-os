@@ -336,6 +336,7 @@ export function UnpaidInvoicesView({
               </>
             }
             attached={"With invoice INV‑1019" /* TODO-words */}
+            hasActions
             hasAttached
             hasSubject
             subject={
@@ -496,6 +497,7 @@ export function UnpaidInvoicesView({
                       </>
                     }
                     attached={"With invoice INV‑1019" /* TODO-words */}
+                    hasActions
                     hasAttached
                     hasSubject
                     subject={

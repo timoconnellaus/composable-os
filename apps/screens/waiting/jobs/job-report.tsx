@@ -269,6 +269,7 @@ export function JobReportView({
                       {"Send text to Dale Nguyen" /* TODO-words */}
                     </Button>
                   }
+                  hasActions
                   hasAttached={false}
                   hasSubject={false}
                   text={
@@ -288,6 +289,7 @@ export function JobReportView({
                       {"Send text to Dale Nguyen" /* TODO-words */}
                     </Button>
                   }
+                  hasActions
                   hasAttached={false}
                   hasSubject={false}
                   text={

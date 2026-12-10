@@ -358,6 +358,7 @@ export function WorkOrderView({
                       </Button>
                     }
                     attached={"With Sam's 4 photos" /* TODO-words */}
+                    hasActions
                     hasAttached
                     hasSubject
                     subject={
@@ -782,6 +783,7 @@ export function WorkOrderView({
                           </Button>
                         }
                         attached={"With Sam's 4 photos" /* TODO-words */}
+                        hasActions
                         hasAttached
                         hasSubject
                         subject={
