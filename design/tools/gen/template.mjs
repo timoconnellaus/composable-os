@@ -79,26 +79,6 @@ export function placements(pieces) {
   return out;
 }
 
-/**
- * The template with each condition's text chosen (`{hasLine ? " line={line}" : ""}`), so the
- * placeholders in what it puts in are filled as the template's own.
- */
-function chooseConditions(template, values) {
-  const pieces = parseTemplate(template);
-  if (!pieces.some((p) => p.yes !== undefined && /\{/.test(p.yes + p.no))) return template;
-  return pieces
-    .map((p) =>
-      p.text !== undefined
-        ? p.text
-        : p.yes !== undefined
-          ? values[p.prop]?.bool
-            ? p.yes
-            : p.no
-          : `{${p.prop}}`,
-    )
-    .join("");
-}
-
 const SAFE_ATTR = /^[^"\\{}<>\n]*$/;
 const SAFE_TEXT = /^[^{}<>\n\\]*\S[^{}<>\n\\]*$/;
 
@@ -108,9 +88,7 @@ const SAFE_TEXT = /^[^{}<>\n\\]*\S[^{}<>\n\\]*$/;
  * holes ("…") as {at, element, attr | children}.
  */
 export function fill(template, values, { deep = false } = {}) {
-  const pieces = parseTemplate(chooseConditions(withoutOffElements(template, values), values), {
-    deep,
-  });
+  const pieces = parseTemplate(withoutOffElements(template, values), { deep });
   let out = "";
   for (const p of pieces) {
     if (p.text !== undefined) {
