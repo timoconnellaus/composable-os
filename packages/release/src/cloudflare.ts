@@ -200,13 +200,12 @@ export interface ContainerApplication {
 export interface ContainerApplicationRequest {
   name: string;
   configuration: { image: string; instance_type: string };
-  max_instances: number;
-  /** Deprecated by the API in favour of `max_instances`; wrangler still sends 0. */
-  instances: 0;
   durable_objects: { namespace_id: string };
   /**
    * How its containers are placed: by the Durable Object that runs each. The API requires it on a
-   * new application ("expected \"durable_object\"", fleet staging check 48434224569, 2026-12-10).
+   * new application ("expected \"durable_object\"", fleet staging check 48434224569, 2026-12-10),
+   * and then refuses `instances` and `max_instances` ("not supported for durable_object
+   * scheduling", check 48451961791): how many run is the Durable Objects' business.
    */
   scheduling_policy: "durable_object";
 }
@@ -1032,7 +1031,7 @@ export class CloudflareClient {
   async modifyContainerApplication(
     accountId: string,
     id: string,
-    changes: Pick<ContainerApplicationRequest, "configuration" | "max_instances">,
+    changes: Pick<ContainerApplicationRequest, "configuration">,
   ) {
     await this.request("PATCH", `/accounts/${accountId}/containers/applications/${id}`, changes);
   }
