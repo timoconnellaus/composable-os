@@ -103,8 +103,11 @@ export function framesToCheck(filter = []) {
     // pictured whole, in a window its size, with the page at its offset and only the page and
     // what is drawn over the shell compared (the shell is the app's). A toast is a call, said in
     // the screen as a note, and is not drawn by it.
-    const over =
-      page === frame ? [] : overlaysOfFrame(doc, frame).filter((o) => DRAWN.test(o.name));
+    const overlays = page === frame ? [] : overlaysOfFrame(doc, frame);
+    const over = overlays.filter((o) => DRAWN.test(o.name));
+    // An open menu over the page (a row's menu) is pictured with the page; its content is the
+    // structure check's to compare as the menu's own (structure.mjs).
+    const menus = overlays.filter((o) => !DRAWN.test(o.name) && MENUS.test(o.name));
     const at = offsetIn(doc, page, frame);
     const windowed = over.length > 0;
     out.push({
@@ -118,6 +121,7 @@ export function framesToCheck(filter = []) {
       shot: windowed ? frame.id : page.id,
       // The parts drawn over the shell, which the structure check expects after the page's.
       over: over.map((o) => o.id),
+      menus: menus.map((o) => o.id),
       name: frame.name,
       width: Math.round(windowed ? frame.width : page.width),
       height: Math.round(windowed ? frame.height : page.height),
@@ -153,6 +157,8 @@ export function framesToCheck(filter = []) {
 
 /** The parts drawn over a shell that the screen draws itself (open): not a toast, which is a call. */
 const DRAWN = /sheet|dialog|drawer|popover|side ?panel/i;
+/** A menu a frame draws open over its page. */
+const MENUS = /^(DropdownMenu|ContextMenu|Menubar)$/;
 
 /** Where a layer sits in a frame: its offsets from the layers between, added up. */
 function offsetIn(doc, layer, frame) {
@@ -502,6 +508,10 @@ async function check() {
     const wants = [f.box, ...(f.over ?? [])].map((id, i) =>
       expected(doc, node(doc, Number(id)), { placed: i > 0, unwrap: unwraps(f.view), drawn }),
     );
+    for (const id of f.menus ?? []) {
+      const menu = expected(doc, node(doc, Number(id)), { placed: true, drawn });
+      wants.push({ parts: menu.parts.map((p) => ({ ...p, menu: true })), texts: menu.texts });
+    }
     const want = { parts: wants.flatMap((w) => w.parts), texts: wants.flatMap((w) => w.texts) };
     const found = structures.get(f.id);
     // What each side holds, beside the pictures, for reading a failure.

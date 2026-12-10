@@ -17,6 +17,9 @@ let connect = null;
 /** Parts the code wraps others in for their context (a Tabs root and its list). */
 const CONTEXT_ROOTS = new Set(["Tabs", "TabsList"]);
 
+/** The content of a menu opened over the page: what it holds is compared as the menu's own. */
+const MENU = /^(DropdownMenu|ContextMenu|Menubar|Popover)Content$/;
+
 /** A component's name as the check compares it: an icon's without its "Icon". */
 const bare = (name) => String(name ?? "").replace(/Icon$/, "");
 
@@ -139,6 +142,11 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
   // own layers with --unwrap) holds the page's parts: they are walked, not the part.
   if (page.type === "instance" && placed) walk(page, false);
   else for (const k of children(doc, page)) walk(k, false);
+  // An open menu's content (a row's menu) is the menu's own: the code opens it over the page,
+  // wherever its trigger is, so it is compared on its own, in its own order.
+  const menus = parts.filter((p) => MENU.test(p.name)).map((p) => p.path);
+  for (const p of parts)
+    if (menus.some((m) => p.path === m || p.path.startsWith(`${m} / `))) p.menu = true;
   return { parts, texts };
 }
 
@@ -213,6 +221,8 @@ export function collect() {
             name,
             host,
             own: Boolean(view && owner && owner.type === view.type),
+            // drawn in an open menu's content, over the page (Radix's popper)
+            menu: Boolean(host?.closest?.("[data-radix-popper-content-wrapper]")),
             svg: host?.tagName?.toLowerCase() === "svg",
             shown: shows(host),
             chosen: Boolean(
@@ -282,30 +292,37 @@ export function compare(want, found, names = linkedNames()) {
   // A context root the code adds for its parts (tab triggers' Tabs and list) is no part of the
   // design's, unless the design draws one.
   const wanted = new Set(want.parts.map((p) => p.name));
-  const drawn = found.parts
+  const shown = found.parts
     .filter((p) => p.shown && !(CONTEXT_ROOTS.has(p.name) && !wanted.has(p.name)))
-    .map((p) =>
-      p.svg && p.name !== "Icon" && !names.has(p.name)
-        ? `icon ${bare(p.name)}`
-        : p.own && names.has(p.name)
-          ? p.name + (p.chosen ? " (chosen)" : "")
-          : null,
-    )
-    .filter(Boolean);
-  const pairs = common(
-    want.parts.map((p) => p.name),
-    drawn,
-  );
-  const hitA = new Set(pairs.map((p) => p[0]));
-  const hitB = new Set(pairs.map((p) => p[1]));
-  want.parts.forEach((p, i) => {
-    if (!hitA.has(i)) lines.push(`missing ${p.name}: ${p.path}`);
-  });
-  drawn.forEach((name, j) => {
-    if (hitB.has(j)) return;
-    const before = pairs.filter((p) => p[1] < j).at(-1);
-    lines.push(`extra ${name}${before ? ` after ${want.parts[before[0]].path}` : " first"}`);
-  });
+    .map((p) => ({
+      menu: Boolean(p.menu),
+      name:
+        p.svg && p.name !== "Icon" && !names.has(p.name)
+          ? `icon ${bare(p.name)}`
+          : p.own && names.has(p.name)
+            ? p.name + (p.chosen ? " (chosen)" : "")
+            : null,
+    }))
+    .filter((p) => p.name);
+  // The page, and an open menu's content on its own (it is drawn over the page, not in its flow).
+  for (const menu of [false, true]) {
+    const wants = want.parts.filter((p) => Boolean(p.menu) === menu);
+    const drawn = shown.filter((p) => p.menu === menu).map((p) => p.name);
+    const pairs = common(
+      wants.map((p) => p.name),
+      drawn,
+    );
+    const hitA = new Set(pairs.map((p) => p[0]));
+    const hitB = new Set(pairs.map((p) => p[1]));
+    wants.forEach((p, i) => {
+      if (!hitA.has(i)) lines.push(`missing ${p.name}: ${p.path}`);
+    });
+    drawn.forEach((name, j) => {
+      if (hitB.has(j)) return;
+      const before = pairs.filter((p) => p[1] < j).at(-1);
+      lines.push(`extra ${name}${before ? ` after ${wants[before[0]].path}` : " first"}`);
+    });
+  }
   // Words: in each container, in order, each within one element's words.
   const words = found.texts.map(norm);
   const byContainer = new Map();

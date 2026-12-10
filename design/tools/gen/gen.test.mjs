@@ -2715,4 +2715,33 @@ describe("the frames check's structure check", () => {
       'out of order "tue 8": toggles / {day}',
     ]);
   });
+
+  it("compares an open menu's content as the menu's own, wherever the code opens it", () => {
+    const menuNames = new Set(["OutlineRow", "DropdownMenuContent", "DropdownMenuItem"]);
+    // The design draws the menu over the page, after the rows; the code opens it from the first.
+    const menuWant = {
+      parts: [
+        { name: "OutlineRow", path: "rows / OutlineRow" },
+        { name: "OutlineRow", path: "rows / OutlineRow" },
+        { name: "DropdownMenuContent", path: "DropdownMenu", menu: true },
+        { name: "DropdownMenuItem", path: "DropdownMenu / items / DropdownMenuItem", menu: true },
+      ],
+      texts: [],
+    };
+    const part = (name, menu = false) => ({ name, own: true, svg: false, shown: true, menu });
+    const found = {
+      parts: [
+        part("OutlineRow"),
+        part("DropdownMenuContent", true),
+        part("DropdownMenuItem", true),
+        part("OutlineRow"),
+      ],
+      texts: [],
+    };
+    expect(compare(menuWant, found, menuNames)).toEqual([]);
+    found.parts.splice(2, 1);
+    expect(compare(menuWant, found, menuNames)).toEqual([
+      "missing DropdownMenuItem: DropdownMenu / items / DropdownMenuItem",
+    ]);
+  });
 });
