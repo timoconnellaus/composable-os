@@ -1362,7 +1362,8 @@ export const classList = defineTool({
   description:
     "A class's list for staff and coaches: the class (as on the day view) and every booking of " +
     "it with the person's name, its state (booked, waiting, cancelled, cancelled late…), " +
-    "whether they paid at the desk, the membership or pass it spent from, who booked it, and " +
+    "whether they paid at the desk, the membership or pass it spent from, who booked it, until " +
+    "when a booked one's cancel is in time (cancelBy, as mine gives it), and " +
     "for the waitlist when they were moved in or why they were passed over. Waiters are in " +
     "the order they joined. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
@@ -1377,6 +1378,13 @@ export const classList = defineTool({
         holderId: z.string().nullable(),
         bookedBy: z.string().nullable(),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
+        cancelBy: z
+          .string()
+          .nullable()
+          .describe(
+            "While booked: until when a cancel is in time and gives the use back (ISO 8601), as " +
+              "the host says (as on mine); null once a cancel would be late, or when not booked",
+          ),
         healthNote,
         passedOver: z
           .string()
@@ -1390,7 +1398,13 @@ export const classList = defineTool({
   permission: "bookings:desk",
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
-    const notes = await healthNotesOf(ctx, klass.id, names);
+    const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
+    const [notes, inTimeUntil] = await Promise.all([
+      healthNotesOf(ctx, klass.id, names),
+      // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
+      Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
+    ]);
+    const cancelBy = new Map(booked.map((id, i) => [id, inTimeUntil[i] ?? null]));
     return {
       class: klass,
       bookings: bookings.map((booking) => {
@@ -1404,6 +1418,7 @@ export const classList = defineTool({
           holderId: text(booking.values.holder),
           bookedBy: text(booking.values.bookedBy),
           promotedAt: text(booking.values.promotedAt),
+          cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
         };
       }),
