@@ -23,6 +23,7 @@ import { programsDashboards } from "./dashboards.ts";
 import { LAYOUT_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
 import {
   assign,
+  bankUsage,
   classToday,
   draft,
   history,
@@ -778,6 +779,7 @@ export default defineExtension({
     sessionComplete,
     history,
     progress,
+    bankUsage,
     draft,
     importText,
     screenClass,

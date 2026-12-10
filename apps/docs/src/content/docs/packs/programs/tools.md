@@ -461,6 +461,30 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `assignments[].planned` | number | yes |   |   |
 | `capped` | boolean | yes |   |   |
 
+### bankUsage
+
+How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exerciseIds` | array of string |   | at most 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `usage` | array of object | yes |   |   |
+| `usage[].exerciseId` | string | yes |   |   |
+| `usage[].programs` | number | yes |   |   |
+| `capped` | boolean | yes |   | More programs than were read: the counts may be low |
+
 ### draft
 
 Draft a program from a brief ("12 weeks of handstand strength, 3 sessions a week") as a working copy for a coach to edit: weeks of sessions of blocks of exercises taken only from the bank, with default sets. The assistant reads the brief with the extract model role when the deployment has AI, and the numbers and words in it otherwise. It never publishes: a person with the publish permission does, after editing. Returns the new program.

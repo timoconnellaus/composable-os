@@ -23,6 +23,7 @@ import type {
 } from "../layout.ts";
 import type {
   assign,
+  bankUsage,
   classToday,
   draft,
   history,
@@ -92,6 +93,7 @@ export type ProgramsOperations = {
   "x.programs.sessionComplete": { kind: "mutation" } & Io<typeof sessionComplete>;
   "x.programs.history": { kind: "query" } & Io<typeof history>;
   "x.programs.progress": { kind: "query" } & Io<typeof progress>;
+  "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
   "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
   "x.programs.importText": { kind: "mutation" } & Io<typeof importText>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
@@ -1121,6 +1123,7 @@ export const PROGRAMS_HOOKS_CALL = {
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
   useBank: ["record.list"],
+  useBankUsage: ["x.programs.bankUsage"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1313,6 +1316,11 @@ function allProgramsHooks(
           limit: 200,
         }),
       );
+    },
+    /** How many programs use each of these exercises (`x.programs.bankUsage`), by id. */
+    useBankUsage(ids: readonly string[]) {
+      const usage = useQuery(api.query("x.programs.bankUsage", { exerciseIds: [...ids] }));
+      return new Map((usage.data?.usage ?? []).map((u) => [u.exerciseId, u.programs]));
     },
     /** The bank's exercises with these ids (a program's own, whatever the size of the bank). */
     useExercises(ids: readonly string[]) {
