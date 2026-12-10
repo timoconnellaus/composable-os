@@ -17,7 +17,7 @@ import {
   takenLabel,
   viewerTimeZone,
 } from "@composable-os/pack-bookings/client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -384,6 +384,7 @@ function WeekWithSheet({
   classId,
   onClose,
   onDesk,
+  onRefused,
   classesThisWeek,
 }: {
   bookings: SheetHooks;
@@ -391,6 +392,8 @@ function WeekWithSheet({
   classId: string;
   onClose: () => void;
   onDesk?: () => void;
+  /** Where a class goes when its sheet is not this person's to read (a coach: its class list). */
+  onRefused?: () => void;
   classesThisWeek: Klass[];
 }) {
   const list = bookings.useClassList({ classId });
@@ -406,7 +409,11 @@ function WeekWithSheet({
   const [moveTo, setMoveTo] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const found = bookings.useFindPeople({ query });
-  if (list.isPending) return <StaffTimetableView {...week} />;
+  const refused = Boolean(list.error) && Boolean(onRefused);
+  useEffect(() => {
+    if (refused) onRefused?.();
+  }, [refused, onRefused]);
+  if (list.isPending || refused) return <StaffTimetableView {...week} />;
   if (list.error || !list.data) {
     return (
       <>
@@ -515,9 +522,12 @@ function WeekWithSheet({
 export function StaffTimetable({
   bookings,
   links,
+  viewer,
 }: {
   bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks>;
   links?: ScreenLinks;
+  /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
+  viewer?: "owner" | "coach" | "staff";
 }) {
   const timeZone = viewerTimeZone();
   const today = todayIn(timeZone);
@@ -543,7 +553,8 @@ export function StaffTimetable({
     setChosen(next <= today && today < addDays(next, 7) ? today : next);
   };
   const sheets = Boolean(
-    bookings.useClassList &&
+    viewer !== "coach" &&
+      bookings.useClassList &&
       bookings.useCancelFor &&
       bookings.useMove &&
       bookings.useBookFor &&
@@ -581,6 +592,7 @@ export function StaffTimetable({
           classId={opened}
           onClose={() => setOpened(null)}
           {...(desk ? { onDesk: desk } : {})}
+          {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
           classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}
         />
       ) : (

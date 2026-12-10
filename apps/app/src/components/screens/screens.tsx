@@ -180,6 +180,12 @@ export function ScreenView({
  */
 export type ScreenViewer = "owner" | "coach" | "staff";
 
+/** Whose screen it is, from the signed-in account: its fixed pack role, else whether an admin. */
+export function viewerOf(packRole: string | null, isAdmin: boolean): ScreenViewer {
+  if (packRole) return packRole.endsWith(".staffmember") ? "coach" : "staff";
+  return isAdmin ? "owner" : "staff";
+}
+
 function PackScreenView({
   screen,
   recordId,
@@ -190,6 +196,9 @@ function PackScreenView({
   viewer?: ScreenViewer;
 }) {
   const scope = `${screen.pack}/${screen.key}`;
+  // Wherever it is shown (its own page, a place's part), a screen drawn for its reader is told who.
+  const context = useRouteContext({ from: "/_app" });
+  const reader = viewer ?? viewerOf(context.packRole?.name ?? null, context.isAdmin);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
@@ -270,7 +279,7 @@ function PackScreenView({
   const Screen = loaded.Component;
   const props: Record<string, unknown> = { [screen.pack]: hooks };
   if (screen.record && recordId) props[screen.record.as] = recordId;
-  if (viewer) props.viewer = viewer;
+  props.viewer = reader;
   props.links = links;
   return (
     <ScreenBoundary label={screen.label}>
