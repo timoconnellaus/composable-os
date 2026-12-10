@@ -162,7 +162,7 @@ export function DoorView({
           {someone && (
             <AtWidth phone={false}>
               <Sheet open onOpenChange={sheetOnOpenChange}>
-                <SheetContent side="right" showCloseButton>
+                <SheetContent side="right" size="default" showCloseButton>
                   <SheetHeader>
                     <SheetTitle>{personName}</SheetTitle>
                     <SheetDescription>{summary}</SheetDescription>
@@ -215,7 +215,7 @@ export function DoorView({
           {!someone && (
             <AtWidth phone={false}>
               <Sheet open onOpenChange={sheetOnOpenChange}>
-                <SheetContent side="right" showCloseButton>
+                <SheetContent side="right" size="default" showCloseButton>
                   <SheetHeader>
                     <SheetTitle>{"Check someone in" /* TODO-words */}</SheetTitle>
                     <SheetDescription>{"Tue 8 Dec, 5:21 pm" /* TODO-words */}</SheetDescription>

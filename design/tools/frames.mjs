@@ -57,6 +57,18 @@ const SIZE_SLACK = 2; // pixels each way, as for the parts
 // in a frame taller than this is centred on a window this high, the page below it as drawn.
 const DIALOG_WINDOW = 648;
 const CHANNEL = 24; // out of 255: inspect.compare's own default
+// A picture that draws little (a tablet's few words on its background) is measured against what it
+// draws: below this share of the picture inked, the changes count as a share of the ink.
+export const SPARSE = 20; // percent of the picture
+
+/**
+ * The share that differs, as the check counts it: of the picture, or, when the pictures draw less
+ * than SPARSE of it, of what they draw (so moving a sparse screen's few parts is not lost in its
+ * empty space).
+ */
+export function weighted(changed, ink) {
+  return ink >= SPARSE ? changed : (changed * SPARSE) / Math.max(ink, 0.5);
+}
 const FRAMES = join(ROOT, "design/frames.json");
 const CHECKS = join(ROOT, "design/frames-checks.json");
 const INVENTORY = join(ROOT, "docs/stages/assets/96/screens.md");
@@ -291,8 +303,9 @@ async function openHarness() {
 }
 
 /**
- * The share of the picture that differs by more than CHANNEL once worn down by a pixel. With
- * areas (a frame pictured whole), only they are measured: the share of their pixels.
+ * The share of the picture that differs by more than CHANNEL once worn down by a pixel, weighted
+ * by what the pictures draw (weighted). With areas (a frame pictured whole), only they are
+ * measured: the share of their pixels.
  */
 function changedPercent(design, photograph, background = "white", areas = null) {
   if (areas) {
@@ -316,7 +329,43 @@ function changedPercent(design, photograph, background = "white", areas = null) 
     const changed = measured(design, photograph, background, mask);
     return share > 0 ? changed / share : changed;
   }
-  return measured(design, photograph, background, null);
+  return weighted(
+    measured(design, photograph, background, null),
+    Math.max(inked(design, background, true), inked(photograph, background, false)),
+  );
+}
+
+/** The share of a picture that differs from its background by more than CHANNEL. */
+function inked(path, background, laid) {
+  const { width, height } = sizeOf(path);
+  const out = execFileSync(
+    "magick",
+    [
+      "(",
+      path,
+      ...(laid ? ["-background", background, "-alpha", "remove"] : []),
+      "-alpha",
+      "off",
+      ")",
+      "(",
+      "-size",
+      `${width * 2}x${height * 2}`,
+      `xc:${background}`,
+      ")",
+      "-compose",
+      "difference",
+      "-composite",
+      "-colorspace",
+      "Gray",
+      "-threshold",
+      `${((CHANNEL / 255) * 100).toFixed(2)}%`,
+      "-format",
+      "%[fx:mean*100]",
+      "info:",
+    ],
+    { encoding: "utf8" },
+  );
+  return Number(out.trim());
 }
 
 function measured(design, photograph, background, mask) {

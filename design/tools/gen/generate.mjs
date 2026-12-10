@@ -116,6 +116,7 @@ export function generateFrom(
     edit: spec.edit,
     draw: spec.draw,
     needs: spec.needs,
+    optional: spec.optional,
     unwrap: spec.unwrap,
     // Where a frame's words differ from row to row, the layers to name {field} (fields.mjs).
     suggest: spec.suggest,
@@ -156,6 +157,9 @@ export function generateFrom(
     ctx.ownProps = {};
     ctx.screenName = name;
     const frames = screenFrames(doc, root, spec);
+    // A state's name is its prop: data of the same name (a count of what is done, in the done
+    // state) takes another.
+    ctx.stateNames = new Set(frames.flatMap((f) => f.state ?? []));
     // A slot that holds a list of a part in one frame holds a list of one where it holds one.
     ctx.listSlots = listSlotsIn(
       doc,

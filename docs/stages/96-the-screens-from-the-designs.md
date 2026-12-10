@@ -355,16 +355,81 @@ parallel).
   link draws no icon for `icon-touch`.
 
 - **Step 2** — in progress — branch `stage/screens-2` — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
-  (built locally to da0bc8da6; generator fixes on `stage/screens-2-gen`). Generated views: work orders,
-  a work order, properties, agencies, Jobs settings (`packs/jobs/blocks/jobs-*`); 75 of 95 frames match
-  (worst 46.0%, the job report's old design). Wired: Work orders (`WorkOrders`, the pack's
-  `workOrders` screen gated by `jobSummary`) over the Jobs client's `record.list` reads (open jobs
-  by stage, `workOrderGroups`); its new-order sheet waits on agency and property choices. Waiting
-  (`apps/screens/waiting/jobs`, no operation yet): agency-statement, approval-email-again, invoice-over, invoices, job-report-email, job-report, no-invoices, paid-invoices, tenant-texted, unpaid-invoices, visits-agreed, visits-emailed, visits-no-answer, visits-not-contacted, visits-texted, visits-to-arrange, work-order-from-email, work-order-over-limit. TODO-words: 1028. Found: step 3's
-  `JobsHooks` named no hook (fixed, 914e998b9); design fixes sent (TodayTile on the agency phone, the
-  job report's edit fields, PageHeader back on invoices, dark invoices on the old layout).
+  Built: the work orders list, generated (`packs/jobs/blocks/jobs-work-orders`) and wired as Work orders
+  (`WorkOrders`, the pack's `workOrders` screen gated by `jobSummary`) over the Jobs client's
+  `record.list` reads (open jobs by stage, `workOrderGroups`). Its new-order and approval sheets do
+  not open: no sheet takes what a user types until the trade product's fields exist. 74 of 94 jobs
+  frames match (worst 46.3%, the job report). Waiting in `apps/screens/waiting/jobs`, each with its
+  fixture, until the trade product's own fields exist (agency number and terms, spending limit,
+  property manager, landlord, tenant, access notes; Questions, 2): the work order, property, new
+  property, no properties, agencies, agency and Jobs settings views. Waiting until there is an
+  operation: agency statement, approval email again, invoice over, invoices, job report and its
+  email, no invoices, paid and unpaid invoices, tenant texted, the visits to arrange and their
+  states, the work order from an email and over its limit. TODO-words: 1030. Code fixes:
+  1c557f325 (structure check: a part's nested slots), 49b131460 (a Field's padding), 899ad023e (the
+  chosen record tab), 39f2dd997 (the email in one layout), 67a78b1d3 (a pinned shade; a changed gap
+  on an instance or a slot frame, which fixed the jobs phone sheets), `SheetContent`'s `size`,
+  00382ea17 (a part that pins its theme: Paper stays light in the dark, so both dark invoice
+  frames match), the job report email's phone frame back as 305356 (redrawn, not dropped) and the
+  visits fixture following its view (the tenant line and the send button's name). Design faults
+  sent: MessageDraft hides its actions by an override, not `hasActions` (the approval sheet on a
+  phone) and its text sample has no line break, so the part drops the email's (the agency
+  statement); Letterhead has no title, so the job report says Tax invoice; Report photos has one
+  caption for both photos; Photo has no picture; the dark job report's Textarea is light; the
+  agency statement's Dialog is resized to 680 with no size of its own; the email frame is 760 wide
+  with desktop parts.
 
-- **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
+- **Step 3** — in progress — branch `stage/screens-3` — Tradies: scheduling.
+  - Built:
+    - The day by van (7117a9a91, b65636eba, bc86ddad2, fd668c5f4): a Jobs block `jobs-schedule`
+      (`ScheduleDay`, generated `--page --phone 65955 --draw run` from #64881) on Rostering's
+      week, its runs from the day's crew places (`runsOfDay`).
+    - Book a visit and Move a visit (224ab301c): `BookVisit` and `MoveVisit`, generated
+      `--page --unwrap --draw PageHeader,body --press OptionCard` from #72007 and #78124 with every
+      state, on `x.jobs.bookVisit`, `moveVisit` and `cancelVisit` (undo); the day by van opens
+      Move for a visit pressed.
+    - The Jobs client adds the visit types, the booking windows and lengths, and `visitAt`.
+  - Generator and check (441bd8575, 11454e99b, 6cec3e4c4, f432386ef):
+    - `--draw` may name a part, the page a sheet opens over, marked `data-callers` and left out of
+      the structure check.
+    - Each Select a person chooses lists its own choices.
+    - A sheet says onOpenChange once.
+    - `option-card` is in the web base layer (8fe826748).
+  - Deviations:
+    - A run is a crew, not a van (no van in the data). Drives, breaks, windows and notes are not
+      drawn, and "Plan tomorrow's runs" is disabled; 64881 and 65955 are in `frames-checks.json`.
+    - Who is told (and the words told) waits for texts (stage 36 step 4): `names` is empty.
+    - A crew card's line ("free from …") needs who is free at a time, which no operation answers
+      yet.
+    - A refusal is said in the sheet's description until the refused alert's layers are fields.
+    - Book picks one crew member (the design's radios).
+  - Frames: the 15 that draw OptionCards fail until the library's OptionCard radio takes its value
+    and the designs group each set in a RadioGroup (sent to the coordinator; the blocks wrap one by
+    hand); the rest pass.
+  - Waits: The text did not send (#75941, `apps/screens/waiting/jobs/`). Off sick (79705, 80244, 80723) is the Visits
+    to arrange page, which waits for texts; its Move sheet is Move's `crewSick` state.
+  - Day by person (5dd2bfec0, the owner's decision): one column a person, a visit with several
+    people in each of their columns; 64881 and 65955 are being redrawn so.
+  - Generator (977e64571): keyed words some rows show and others do not are an optional row field.
+  - Plan the day: generated with every state into `apps/screens/waiting/jobs/plan-day.tsx` (no
+    operation plans runs yet); its day is drawn by hand by person (`DayDrawing`, `RunList`), 9 of
+    12 frames match, 85520, 86558 and 213191 are in `frames-checks.json` (drawn by person).
+    Waiting on equipment: a van's run, and the van in the day's head.
+  - Week by person (after design/figcraft 9c90de6db): `ScheduleWeek` in `jobs-schedule`
+    (`WeekByPersonView`, generated `--page --phone 66829 --press VisitChip,PersonBand` from #66282
+    with open, choosing, sick and none), on Rostering's week: Monday to Friday, one row a person,
+    each day's visits from `runsOfDay`; on a phone one day at a time. A visit pressed opens beside
+    the week (its time, crew, length and kind, the job's customer; Move a visit and the work order
+    from there); a visit with a time agreed is given its crew by pressing a person (assignCrew).
+    5 of 11 frames match; the phone's title ("Week of 7 Dec") is other words than the desk's, and
+    the open visit's chosen chip is drawn in another place. Waiting: removeCrew (no frame draws
+    it), the client's phone (texting and calling) and the visit's history, someone off sick (the
+    Move sheet's); with the fixer: "Booking a visit for Corner Bakehouse", the phone's chosen day
+    and "Tenant" are fixed words. Generator: 840df7b0f (a link's hole naming a property no layer
+    draws passes through, OptionCard's value), 61824311c (-11's 34a0c1ca2: a screen presses an
+    instance by its part's name) and the commit naming this line (such a press is named for the
+    part, so every row of a list takes the same).
+  - e2e: `jobs-acceptance.spec.ts` passes. TODO-words: 162.
 
 - **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).
   Built (f7a89c86e, ba2918619, 598ea295c): Team home, a block `rostering-home` (`TeamHome` over
@@ -381,9 +446,59 @@ parallel).
   frames (EmptyState's action slot). TODO-words: 4 files (home-view, time-view, away-view,
   week-view). e2e: rostering-blocks.spec.ts passes.
 
-- **Step 5** — not built — needs: step 1 — Tradies: stock in the office
+- **Step 5** — in progress — branch `stage/screens-5` — Tradies: stock in the office.
+  Generated into `apps/screens/waiting/stock` (the Stock pack is not the host's: stage 78 step 14),
+  each with its desk and phone frames: Stock (`office-stock`, 93963), the Stock home
+  (`office-stock-home`, 98915), Transfers (`office-transfers`, 101865), Stocktakes
+  (`office-stocktakes`, 109861) and Stock settings (`office-stock-settings`, 221347). None is wired:
+  the host's stock.get and stock.movements read one record of an object that declares stock, and
+  there is no part object yet; Stock settings' places would be location.list and location.create,
+  but the rest of that screen (minimums, load lists, stocktakes, parts on jobs) is the Stock pack's.
+  26 of 58 frames match. Most of the rest fail because DataTableRow's link gives its cells as
+  children, which the generated row does not draw (its cells are a prop; a link fix, sent). Left
+  out, refused for keys that show two texts: 98213 and 98443 (no part matches), 104638 and 105146
+  (a transfer not received yet), 112007-112904 (written off) and 113810 and 114273 (a stocktake not
+  finished). TODO-words: 5 files. e2e: not run (no screen a user reaches).
 
-- **Step 6** — not built — needs: step 1 — Tradies: the crew and storeperson phone app
+- **Step 6** — in progress — branch `stage/screens-6` — Tradies: the crew and storeperson phone app.
+  The coordinator changed My day from waiting to built (wired on myVisits, myJob and the marks).
+  - Jobs client (03538aff1): the crew's hooks `useMyVisits`, `useMyJob`, `useMarkOnTheWay`,
+    `useMarkOnSite`, `useMarkDone`, `useAddMaterial` (a part used, a line only), and `myDayOf`
+    (today's open visits, the current one, those done).
+  - My day: `MyDayView` (1551fb368), generated from 88827 with seven states into
+    `jobs-native-parts`; 6 of 9 frames match. Not wired yet: the visit's facts and sentences are
+    drawn as fixed words (design fixes 16 and 17), so wiring would show a crew the design's sample
+    data. 89127 (dark), 89599 and 90023 fail on those. The late state (89443) waits on
+    `trade.myDay.text.send`'s value. Waiting: the map, the run (a stage for runs) and texting the
+    client.
+  - My day wired, in part (the commit naming this line): `MyDayScreen` in the new
+    `jobs-native-my-day` block (screen `myDay`) on myVisits and `myDayOf`: the date, today's count,
+    the visit next (address, job, window); Start driving marks it on the way (markOnTheWay); on the
+    way, the arrived state's Start visit marks it on site (markOnSite). No visits today is the empty
+    state, every visit done is the done state. Generator (28781bfd2): `--optional` draws keyed words
+    only when their first value is given, so "Back at the {depot} …" is left out until runs give it.
+    Left out: the spending limit (the crew sees no prices); the Tenant and Work order facts (with the
+    trade fields). Waiting: runs (the time back at the depot, the stops, the day done's driving and
+    on-site totals, the pulled-up run); when they arrived is not kept (the visit's start stands in).
+    No silent buttons: `--optional startPress` draws Start driving / Start visit only when given,
+    so a visit on site has no button until Finish visit lands; the run's handle is disabled.
+    8 of 9 frames match (89127, dark, is drawn differently);
+    the fixer: Finish visit (markDone) on a visit on site, the late state's two texts. Owner
+    question: the client's name and phone are not in the crew's reach (myVisits has neither), so the
+    text on the way is not drawn; visibility is not widened.
+  - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
+    adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
+    the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps
+    14 and 16; the rest wait on design fixes: the Sheet link, NoticeBar and SearchField have no
+    properties for their words, a Field's `{docketNumber}`; 119974 is left out
+    (`trade.usePart.number.inVan` shows two texts); 124944, 125379 and 126773 are refused (keyed
+    sentences without values).
+  - Native links (gen test): Native / Stepper takes its caption. Native / Sheet stays the library's
+    SheetPanel link, so an open sheet is drawn under the screen with no scrim (10 frames; a design
+    fix). Generator: -8's 183a19a9c (a hole named by its prop inside a switched piece).
+  - e2e: `jobs-crew-day.spec.ts` (new: a crew account sees today's visit and marks it on the way,
+    on site and done, on the operations the app calls) passes. The native app has no e2e harness:
+    its views are covered by the frames check and typecheck. TODO-words: 15 files.
 
 - **Step 7** — in progress — branch `stage/screens-7` — Gym: the staff timetable, a class and Today.
   Built (e3a9ca43f, 33ca20cf7, then the owner's view): Today's classes, a Bookings block

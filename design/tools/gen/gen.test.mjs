@@ -2,11 +2,12 @@
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { compare, isField, propsOf } from "../structure.mjs";
+import { SPARSE, weighted } from "../frames.mjs";
+import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
-import { node, openDocument } from "./read.mjs";
+import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
@@ -1157,6 +1158,81 @@ describe("layers placed by position", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("a stepper's caption is its words", () => {
+    const t = generate({
+      file: "design/apps/trade.figcraft",
+      id: "121035",
+      name: "SetArrivedView",
+      native: true,
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/stock/transfer.tsx",
+    });
+    expect(t.code).toMatch(/caption=\{"arrived of 3 sent"/);
+  });
+
+  it("draws words --optional names only when their data is given (My day's back at the depot)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout",
+    });
+    expect(r.code).toMatch(/depot\?: string;/);
+    expect(r.code).toMatch(/\{depot !== undefined && \(/);
+  });
+
+  it("draws a phone control whose press --optional names only when the press is given", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "startPress",
+    });
+    // Never a button that does nothing: no press, no button.
+    expect(r.code).toMatch(/startPress\?: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toMatch(/\{startPress !== undefined && \(/);
+  });
+
+  it("data named as a state takes another name: the state is its prop (My day's done count)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      page: true,
+      literal: true,
+      draw: "map",
+      states: "done=89599,pulledUp=90023",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.code).toContain("done?: boolean;");
+    expect(r.code).toMatch(/done2: number;/);
+  });
+
+  it("keyed words some rows show and others do not are an optional field of each row", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "ScheduleWeekView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-schedule/week-view.tsx",
+    });
+    // A visit's "Window ends 12 pm" (trade.schedule.chip.windowEnds) on one visit of a day.
+    expect(r.code).toMatch(/note\?: NonNullable<ComponentProps<typeof VisitChip>\["note"\]>;/);
+    expect(r.code).toMatch(/note=\{visitChip\.note\}/);
+    expect(r.code).not.toContain('note={"Window ends');
+  });
+
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
     const block = (id, x, y, h) => ({
       id,
@@ -2247,6 +2323,25 @@ describe("a slot's rows", () => {
   });
 });
 
+describe("a phone or tablet page that fills its place and centres what it holds", () => {
+  it("fills its place, so what it holds sits in the middle at the width it is drawn", () => {
+    // The kiosk's page (gym 89971) fills the tablet's screen slot and centres its PIN pad.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "89971",
+      name: "KioskView",
+      page: true,
+      literal: true,
+      states: "notFound=89972,off=89973",
+      out: "apps/screens/waiting/bookings/kiosk.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/root: \{[^}]*flex: 1/);
+    // Its keypad keeps the width it is drawn at: the page centres it, and does not stretch it.
+    expect(r.code).toContain("<View style={{ width: 420 }}>");
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
@@ -2315,7 +2410,7 @@ describe("a screen from its frame", () => {
       name: "NewPropertyView",
       page: true,
       literal: true,
-      out: "packs/jobs/blocks/jobs-properties/new-property-view.tsx",
+      out: "apps/screens/waiting/jobs/new-property.tsx",
     });
     expect(r.code).toContain("addressInput?: Partial<ComponentProps<typeof Input>>;");
     expect(r.code).toContain("gettingInTextarea?: Partial<ComponentProps<typeof Textarea>>;");
@@ -2475,6 +2570,22 @@ describe("a screen from its frame", () => {
     for (const f of used)
       expect(types.some((t) => new RegExp(`\\b${f}\\??:`).test(t[2]))).toBe(true);
     expect(used.has("note")).toBe(true);
+  });
+
+  it("names a press by its part when --press names the part: every row of a list takes the same", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "WeekByPersonView",
+      page: true,
+      literal: true,
+      phone: "66829",
+      press: "VisitChip,PersonBand",
+    });
+    // A chip with a note (its layer keyed for the note) is pressed as every other chip.
+    expect(r.code).not.toMatch(/windowEndsPress/);
+    expect(r.code).toMatch(/\{\.\.\.visitChip\.visitChipPress\}/);
+    expect(r.code).toMatch(/\{\.\.\.crewWeek\.personBandPress\}/);
   });
 
   it("presses an instance on a screen by its part's name (a layer named 'ProgramLine / phone')", () => {
@@ -2697,7 +2808,7 @@ describe("a screen from its frame", () => {
       page: true,
       literal: true,
       states: "askOver=30232,askOver@phone=30785",
-      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+      out: "apps/screens/waiting/jobs/work-order.tsx",
     });
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Dialog\s+open/);
     expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s/);
@@ -2715,6 +2826,46 @@ describe("a screen from its frame", () => {
     const r = generate({ file: "design/library.figcraft", id: "PartyCard" });
     expect(r.code).toContain("partyRole: string;");
     expect(r.code).not.toMatch(/\brole\d*: string;/);
+  });
+
+  it("gives a part the gap its instance changes, and a slot whose gap it changes a box with it (a sheet's fields)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "45652",
+      name: "NewPropertyView",
+      literal: true,
+      page: true,
+      out: "apps/screens/waiting/jobs/new-property.tsx",
+    });
+    expect(r.code).toMatch(/<Field className="self-stretch gap-1\.5"/);
+    expect(r.code).toMatch(/<div className="flex flex-col gap-3 self-stretch">\s*<Field/);
+  });
+
+  it("draws a fill pinned to every side of its box as a layer under what the box holds (a cell's shade)", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        frame(3, 2, {
+          fills: solid(),
+          bound: { fill: "V:muted50" },
+          constraints: { horizontal: "leftRight", vertical: "topBottom" },
+          child_layout: { ...fixed, absolute: true },
+        }),
+      ],
+      2,
+    );
+    expect(r.code).toMatch(/<(div|span) className="absolute inset-0 -z-10 bg-[\w/-]+"/);
+    expect(r.code).toMatch(/relative isolate/);
+  });
+
+  it("draws a part that pins its own theme in that theme whatever the page's (Paper stays light)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "Paper",
+      name: "Paper",
+      out: "packages/ui/src/components/paper.tsx",
+    });
+    expect(r.code).toMatch(/className=\{cn\(\s*"[^"]*\blight\b/);
   });
 
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
@@ -2766,10 +2917,10 @@ describe("a screen from its frame", () => {
       name: "WorkOrderView",
       page: true,
       literal: true,
-      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+      out: "apps/screens/waiting/jobs/work-order.tsx",
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
+    expect(r.code).toContain('import { Tabs, TabsList } from "@composable-os/ui/components/tabs";');
     expect(r.code).toMatch(
       /<Tabs\s+className="contents"\s+value=\{recordTabs\.find\(\(tab\) => tab\.active\)\?\.id\}\s*>\s*<TabsList variant="line" className="contents">/,
     );
@@ -2808,6 +2959,19 @@ describe("the frames check's structure check", () => {
 
   it("passes what the design holds", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
+  });
+
+  it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // The Book a visit sheet over the page (frame 72007), as the frames check places it.
+    const find = (n) =>
+      n.type === "instance" && n.name === "Sheet"
+        ? n
+        : children(doc, n).reduce((hit, k) => hit ?? find(k), null);
+    const sheet = find(node(doc, 72007));
+    const { parts } = expected(doc, sheet, { placed: true });
+    expect(parts.some((p) => p.name.startsWith("OptionCard"))).toBe(true);
+    expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
 
   it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {
@@ -3005,5 +3169,17 @@ describe("a variant that counts what is entered (stage 96 step 9)", () => {
       out: "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx",
     });
     expect(r.code).toContain("<PinDots entered={pinDotsEntered} />");
+  });
+});
+
+describe("the frames check's measure of a sparse picture", () => {
+  it("counts a sparse picture's changes against what it draws, a full one's against the picture", () => {
+    // The kiosk (89971): its words and keypad ink 0.65% of the tablet; drawn elsewhere, 0.94% differs.
+    expect(weighted(0.94, 0.65)).toBeGreaterThan(5);
+    // A screen that fills its picture is measured as before.
+    expect(weighted(1.2, 40)).toBe(1.2);
+    expect(weighted(1.2, SPARSE)).toBe(1.2);
+    // A blank picture is not divided by nothing.
+    expect(Number.isFinite(weighted(0, 0))).toBe(true);
   });
 });

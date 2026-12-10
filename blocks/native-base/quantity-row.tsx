@@ -13,7 +13,6 @@ export interface QuantityRowProps {
   detail?: string;
   value: number;
   stepperOnChange: ComponentProps<typeof Stepper>["onChange"];
-  stepperCaption?: ComponentProps<typeof Stepper>["caption"];
   stepperLabel: ComponentProps<typeof Stepper>["label"];
 }
 
@@ -26,7 +25,6 @@ export function QuantityRow({
   detail,
   value,
   stepperOnChange,
-  stepperCaption,
   stepperLabel,
 }: QuantityRowProps) {
   return (
@@ -38,12 +36,7 @@ export function QuantityRow({
           {hasMark && <Text style={styles.mark}>{mark}</Text>}
           {hasDetail && <Text style={styles.detail}>{detail}</Text>}
         </View>
-        <Stepper
-          label={stepperLabel}
-          value={value}
-          caption={stepperCaption}
-          onChange={stepperOnChange}
-        />
+        <Stepper label={stepperLabel} value={value} onChange={stepperOnChange} />
       </View>
     </View>
   );
@@ -86,4 +79,5 @@ const styles = StyleSheet.create({
     color: theme.color.muted,
   },
 });
+
 // @end generated

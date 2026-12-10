@@ -101,6 +101,7 @@ export function InvoiceOverView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -125,6 +126,7 @@ export function InvoiceOverView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -269,6 +271,7 @@ export function InvoiceOverView({
                   </Button>
                 }
                 attached={"With Sam's photo of the old valve" /* TODO-words */}
+                hasActions
                 hasAttached
                 hasSubject
                 subject={"WO‑48177: $66.00 more to approve at 6/30 Stanmore Road" /* TODO-words */}

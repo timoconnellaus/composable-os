@@ -98,7 +98,7 @@ export function Paper({ content, className, ...props }: PaperProps) {
   return (
     <div
       className={cn(
-        "flex flex-col md:px-10 md:pt-10 md:pb-11 items-start bg-card border border-border rounded-[4px] shadow-sm overflow-hidden max-md:px-5 max-md:pt-5 max-md:pb-6",
+        "flex flex-col md:px-10 md:pt-10 md:pb-11 items-start bg-card border border-border rounded-[4px] shadow-sm overflow-hidden light max-md:px-5 max-md:pt-5 max-md:pb-6",
         className,
       )}
       {...props}

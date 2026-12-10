@@ -16,6 +16,8 @@ const modules: Record<string, Loader> = {
   ...import.meta.glob("../waiting/**/*.tsx"),
   ...import.meta.glob("../waiting/**/*.ts"),
   ...import.meta.glob("../previews/frames/*.ts"),
+  // A fixture for a screen with a place drawn by hand (a day by the clock) holds that drawing.
+  ...import.meta.glob("../previews/frames/*.tsx"),
 };
 
 /** A glob's key (relative to apps/screens/src) as a path from the repository's root. */

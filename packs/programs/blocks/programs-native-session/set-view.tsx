@@ -9,44 +9,36 @@ import { Stepper } from "../native-base/stepper.tsx";
 
 export interface SetViewProps {
   exerciseName: string;
-  reps: number;
-  load: string;
   setTitle: string;
-  reps2: ComponentProps<typeof Stepper>["value"];
+  reps: ComponentProps<typeof Stepper>["value"];
   weight: ComponentProps<typeof Stepper>["value"];
   effort: ComponentProps<typeof Stepper>["value"];
   n: number;
+  plannedLine: ComponentProps<typeof BackHeader>["line"];
   plannedBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
   nativeStepperChange2: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption2: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel2: ComponentProps<typeof Stepper>["label"];
   nativeStepperChange3: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption3: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel3: ComponentProps<typeof Stepper>["label"];
   saveSetPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function SetView({
   exerciseName,
-  reps,
-  load,
   setTitle,
-  reps2,
+  reps,
   weight,
   effort,
   n,
+  plannedLine,
   plannedBack,
   nativeStepperChange,
-  nativeStepperCaption,
   nativeStepperLabel,
   nativeStepperChange2,
-  nativeStepperCaption2,
   nativeStepperLabel2,
   nativeStepperChange3,
-  nativeStepperCaption3,
   nativeStepperLabel3,
   saveSetPress,
 }: SetViewProps) {
@@ -61,14 +53,15 @@ export function SetView({
                   back={exerciseName}
                   onBack={plannedBack}
                   title={setTitle}
-                  line={`Planned ${reps} reps @ ${load} kg` /* TODO-words */}
+                  line={plannedLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
                   label={nativeStepperLabel}
-                  value={reps2}
-                  caption={nativeStepperCaption}
+                  value={reps}
+                  size="large"
+                  caption={"reps" /* TODO-words */}
                   onChange={nativeStepperChange}
                 />
               </View>
@@ -76,7 +69,8 @@ export function SetView({
                 <Stepper
                   label={nativeStepperLabel2}
                   value={weight}
-                  caption={nativeStepperCaption2}
+                  size="large"
+                  caption={"kg" /* TODO-words */}
                   onChange={nativeStepperChange2}
                 />
               </View>
@@ -84,7 +78,8 @@ export function SetView({
                 <Stepper
                   label={nativeStepperLabel3}
                   value={effort}
-                  caption={nativeStepperCaption3}
+                  size="large"
+                  caption={"RPE" /* TODO-words */}
                   onChange={nativeStepperChange3}
                 />
               </View>

@@ -30,16 +30,16 @@ export interface PastSessionViewGroupHeading {
 }
 
 export interface PastSessionViewProps {
-  line: string;
   sessionName: string;
   groupHeadings: PastSessionViewGroupHeading[];
+  historyLine: ComponentProps<typeof BackHeader>["line"];
   historyBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
 export function PastSessionView({
-  line,
   sessionName,
   groupHeadings,
+  historyLine,
   historyBack,
 }: PastSessionViewProps) {
   return (
@@ -53,7 +53,7 @@ export function PastSessionView({
                   back={"History" /* TODO-words */}
                   onBack={historyBack}
                   title={sessionName}
-                  line={line}
+                  line={historyLine}
                 />
               </View>
               {groupHeadings.map((groupHeading) => (
