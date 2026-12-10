@@ -583,13 +583,13 @@ parallel).
   frames 394 of 470 after. 28461's dialog still sits 27 px lower than drawn: the design places it
   off-centre (top 200 in the 760 frame; centred would be 283, the harness's 648 window gives 227),
   raised. parts-links (a012eacfb): a width prop (`breakpoint`) is not a design variant.
-  **A customer-facing field change, for the owner's review:** `capacity.get` now tells everyone
+  **A customer-facing field change, agreed by the owner on 2026-12-11:** `capacity.get` now tells everyone
   who may ask about a class's places how many wait (never who) and when its waitlist stops moving
   people in (`waitlist: { waiting, closesAt }`, worked out in the host's seam,
   `visibility/capacity.ts`; ADR 0433 amended). `x.bookings.timetable` and `classGet` pass it
   on (`waitlist`); the website's full class reads "Full · 1 waiting" and its dialog says how many
   wait and "a place that comes free before <the cut-off>". The room was already given and said.
-  Also for the owner's review: with `show: "exact"` an outsider is told how many places the
+  Also agreed on 2026-12-11: with `show: "exact"` an outsider is told how many places the
   record has (`places`), and `requests: { cancel }`, until when a place booked now is cancelled in
   time; the timetable passes them on (`places.places`, `cancelBy`) and the open class's dialog
   says "5 of 14 places left. Cancel for free until 2:30 pm today." (ADR 0433 amended).
