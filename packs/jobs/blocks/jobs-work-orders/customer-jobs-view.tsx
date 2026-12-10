@@ -2,6 +2,7 @@
 import { PlusIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { Queue, QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
@@ -33,18 +34,24 @@ export interface CustomerJobsViewQueueGroup {
 
 export interface CustomerJobsViewProps {
   newPress?: Partial<ComponentProps<typeof Button>>;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   queueGroups: CustomerJobsViewQueueGroup[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
 }
 
-export function CustomerJobsView({ newPress, queueGroups, buttonPress }: CustomerJobsViewProps) {
+export function CustomerJobsView({
+  newPress,
+  pageCount,
+  queueGroups,
+  buttonPress,
+}: CustomerJobsViewProps) {
   return (
     <div className="flex flex-col items-start">
       <>
         <PageHeader
           className="self-stretch max-md:hidden"
           title={"Customer jobs" /* TODO-words */}
-          count
+          count={<PageCount value={pageCount} />}
           actions={
             <Button className="h-9" variant="default" size="default" {...newPress}>
               <PlusIcon />
@@ -55,7 +62,7 @@ export function CustomerJobsView({ newPress, queueGroups, buttonPress }: Custome
         <PageHeader
           className="self-stretch md:hidden"
           title={"Customer jobs" /* TODO-words */}
-          count
+          count={<PageCount value={pageCount} />}
           actions={
             <Button
               className="w-11 shrink-0 h-11"

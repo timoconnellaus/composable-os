@@ -78,7 +78,8 @@ async function mine(
   return out.screens.map((s) => `${s.pack}/${s.key}`).sort();
 }
 
-const BOOKINGS = ["bookings/classList", "bookings/desk"];
+// Today's classes (stage 96 step 7) is for whoever reads the day.
+const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/today"];
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -88,6 +89,8 @@ const TEAM = [
 ];
 const ROSTERERS = [
   "rostering/checklists",
+  // Team home (stage 96 step 4): what waits on whoever approves.
+  "rostering/home",
   "rostering/patterns",
   "rostering/qualifications",
   "rostering/timeOff",
@@ -95,6 +98,8 @@ const ROSTERERS = [
 const MEMBER_ELSE = [
   "courses/builder",
   "memberships/holdings",
+  // The memberships queue (stage 96).
+  "memberships/queue",
   "programs/bank",
   "programs/builder",
   "programs/client",
@@ -159,7 +164,8 @@ describe("screens.mine (ADR 0660)", () => {
 
   it("a viewer sees only what reads: no desk, no ticking, no pass given", async () => {
     const viewer = await createUser("viewer");
-    expect(await mine(viewer)).toEqual(["rostering/roster"]);
+    // What reads: the day's classes, the memberships queue and the roster.
+    expect(await mine(viewer)).toEqual(["bookings/today", "memberships/queue", "rostering/roster"]);
   });
 
   it("a granted rosterer sees the rosterers' screens; only a pay holder sees Pay", async () => {

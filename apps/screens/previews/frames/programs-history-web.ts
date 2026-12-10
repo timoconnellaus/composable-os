@@ -72,9 +72,10 @@ export const fixture = {
         name: "Fri C1 · Chest-to-wall handstand",
       },
     ],
-    summary2: "From Mon 14 Dec, week 7. Sets she has logged stay as they are.",
+    summary2: "From Mon 14 Dec, week 7. Sets already logged stay as they are.",
     label3: "Nina sees them",
     summary3: "Lower strength, 12 weeks · Nina Kowalski is in week 6",
+    count: 2,
   },
   /** Frame 163459. */
   publishChanges: {
@@ -144,9 +145,10 @@ export const fixture = {
         name: "Fri C1 · Chest-to-wall handstand",
       },
     ],
-    summary2: "From Mon 14 Dec, week 7. Sets she has logged stay as they are.",
+    summary2: "From Mon 14 Dec, week 7. Sets already logged stay as they are.",
     label3: "Nina sees them",
     summary3: "Lower strength, 12 weeks · Nina Kowalski is in week 6",
+    count: 2,
     publishChanges: true,
   },
 } satisfies Record<string, Partial<HistoryViewProps>>;

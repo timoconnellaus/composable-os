@@ -14,6 +14,7 @@ import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft } from "@composable-os/ui/components/messages";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -74,10 +75,12 @@ export interface UnpaidInvoicesViewWorkRow4 {
 export interface UnpaidInvoicesViewProps {
   recordPayment?: boolean;
   recorded?: boolean;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   invoiceTo: string;
   from: string;
   fromLines: string;
   number: string;
+  title: string;
   billTo: string;
   agencysWorkOrder: string;
   property: string;
@@ -98,7 +101,7 @@ export interface UnpaidInvoicesViewProps {
   recordPaymentPress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
   timelineEntries: UnpaidInvoicesViewTimelineEntry[];
-  title: string;
+  title2: string;
   workRows: UnpaidInvoicesViewWorkRow[];
   count: number;
   workRows2: UnpaidInvoicesViewWorkRow2[];
@@ -124,10 +127,12 @@ export interface UnpaidInvoicesViewProps {
 export function UnpaidInvoicesView({
   recordPayment = false,
   recorded = false,
+  pageCount,
   invoiceTo,
   from,
   fromLines,
   number,
+  title,
   billTo,
   agencysWorkOrder,
   property,
@@ -148,7 +153,7 @@ export function UnpaidInvoicesView({
   recordPaymentPress,
   sendPress,
   timelineEntries,
-  title,
+  title2,
   workRows,
   count,
   workRows2,
@@ -176,7 +181,7 @@ export function UnpaidInvoicesView({
         <PageHeader
           className="self-stretch max-md:hidden"
           title={"Unpaid invoices" /* TODO-words */}
-          count
+          count={<PageCount value={pageCount} />}
         />
         <PageHeader
           className="self-stretch md:hidden"
@@ -217,6 +222,7 @@ export function UnpaidInvoicesView({
                   from={from}
                   fromLines={fromLines}
                   number={number}
+                  title={title2}
                 />
                 <InvoicePartyPhone
                   className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -383,6 +389,7 @@ export function UnpaidInvoicesView({
                           from={from}
                           fromLines={fromLines}
                           number={number}
+                          title={title}
                         />
                         <InvoiceParty
                           className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -601,6 +608,7 @@ export function UnpaidInvoicesView({
                           from={from}
                           fromLines={fromLines}
                           number={number}
+                          title={title}
                         />
                         <InvoiceParty
                           className="md:h-auto self-stretch *:self-stretch w-auto"

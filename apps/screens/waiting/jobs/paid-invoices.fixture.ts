@@ -6,6 +6,7 @@ import type { PaidInvoicesViewProps } from "./paid-invoices.tsx";
 export const fixture = {
   /** Frame 218772. */
   main: {
+    pageCount: 6,
     workRows2: [
       {
         id: "1",
@@ -59,6 +60,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1031 · 13 November 2026",
+    title: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48108\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -122,11 +124,13 @@ export const fixture = {
   },
   /** Frame 219323. */
   mainPhone: {
+    pageCount: 6,
     invoiceTo: "$251.90 · WO‑48108 · leaking basin tap replaced at 17 Albermarle Street, Newtown",
     from: "Marsh Plumbing & Gas",
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1031 · 13 November 2026",
+    title: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48108\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",

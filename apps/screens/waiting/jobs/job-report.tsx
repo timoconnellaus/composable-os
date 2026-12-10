@@ -46,12 +46,17 @@ export interface JobReportViewPaperText {
   kind: NonNullable<ComponentProps<typeof PaperText>["kind"]>;
 }
 
+export interface JobReportViewPhoto2 {
+  id: string;
+  caption: string;
+}
+
 export interface JobReportViewReportSection {
   id: string;
   paperTexts: JobReportViewPaperText[];
 }
 
-export interface JobReportViewPhoto2 {
+export interface JobReportViewPhoto3 {
   id: string;
   caption: NonNullable<ComponentProps<typeof Photo>["caption"]>;
 }
@@ -71,15 +76,16 @@ export interface JobReportViewProps {
   from: string;
   fromLines: string;
   number: string;
+  title2: string;
   property: string;
   yourWorkOrder: string;
   visit: string;
   paperTexts: JobReportViewPaperText[];
-  caption: string;
-  reportSections: JobReportViewReportSection[];
   photos2: JobReportViewPhoto2[];
+  reportSections: JobReportViewReportSection[];
+  photos3: JobReportViewPhoto3[];
   sendPress2?: Partial<ComponentProps<typeof Button>>;
-  photos3: JobReportViewPhoto2[];
+  photos4: JobReportViewPhoto3[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
@@ -98,15 +104,16 @@ export function JobReportView({
   from,
   fromLines,
   number,
+  title2,
   property,
   yourWorkOrder,
   visit,
   paperTexts,
-  caption,
-  reportSections,
   photos2,
-  sendPress2,
+  reportSections,
   photos3,
+  sendPress2,
+  photos4,
   recordHeaderBackHref,
 }: JobReportViewProps) {
   return (
@@ -211,7 +218,7 @@ export function JobReportView({
                 <AlertTitle>{"No photo of the finished work" /* TODO-words */}</AlertTitle>
                 <AlertDescription>
                   {
-                    "Cooks River Realty asks for a photo before and a photo after. Dale took 1 photo, before he started." /* TODO-words */
+                    "Cooks River Realty asks for a photo before and a photo after. Dale took 1 photo, before starting." /* TODO-words */
                   }
                 </AlertDescription>
               </Alert>
@@ -245,7 +252,7 @@ export function JobReportView({
                   content={
                     <VisitPhotos
                       className="self-stretch *:self-stretch w-auto"
-                      content={photos2.map((photo) => (
+                      content={photos3.map((photo) => (
                         <Photo
                           key={photo.id}
                           className="w-42 shrink-0"
@@ -310,7 +317,7 @@ export function JobReportView({
                         <Textarea
                           className="self-stretch px-3 py-2"
                           defaultValue={
-                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak." /* TODO-words */
+                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
                           }
                           {...foundTextarea}
                         />
@@ -402,6 +409,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFacts
                         className="h-19.5 self-stretch"
@@ -420,7 +428,19 @@ export function JobReportView({
                           />
                         ))}
                       />
-                      <ReportPhotos className="h-55 self-stretch" caption={caption} />
+                      <ReportPhotos
+                        className="md:h-auto self-stretch"
+                        photos={photos2.map((photo) => (
+                          <Photo
+                            key={photo.id}
+                            className="min-w-0 flex-1"
+                            size="lg"
+                            pick="none"
+                            caption={photo.caption}
+                            hasCaption
+                          />
+                        ))}
+                      />
                       {reportSections.map((reportSection) => (
                         <ReportSection
                           key={reportSection.id}
@@ -449,6 +469,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFactsPhone
                         className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -485,7 +506,7 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos2.map((photo) => (
+                        content={photos3.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"
@@ -524,6 +545,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFacts
                         className="h-19.5 self-stretch"
@@ -579,6 +601,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFactsPhone
                         className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -615,7 +638,7 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos3.map((photo) => (
+                        content={photos4.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"

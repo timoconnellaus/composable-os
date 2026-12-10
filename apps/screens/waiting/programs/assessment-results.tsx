@@ -52,6 +52,16 @@ export interface AssessmentResultsViewMeasureRow2
   value: string;
 }
 
+export interface AssessmentResultsViewBarColumn
+  extends Pick<ComponentProps<typeof BarColumn>, "share"> {
+  id: string;
+  week: string;
+  tone: NonNullable<ComponentProps<typeof BarColumn>["tone"]>;
+  hasMark: boolean;
+  mark?: NonNullable<ComponentProps<typeof BarColumn>["mark"]>;
+  value: NonNullable<ComponentProps<typeof BarColumn>["value"]>;
+}
+
 export interface AssessmentResultsViewPanelRow {
   id: string;
   personName: string;
@@ -79,14 +89,7 @@ export interface AssessmentResultsViewProps {
   name2: string;
   measureRows2: AssessmentResultsViewMeasureRow2[];
   note2: string;
-  week3: string;
-  week4: string;
-  week5: string;
-  week6: string;
-  week7: string;
-  week8: string;
-  week9: string;
-  week10: string;
+  barColumns: AssessmentResultsViewBarColumn[];
   enterOrCorrectResultsPress?: Partial<ComponentProps<typeof Button>>;
   personName8: string;
   selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
@@ -95,11 +98,6 @@ export interface AssessmentResultsViewProps {
   actionPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   chartTitle: string;
-  barColumnShare?: ComponentProps<typeof BarColumn>["share"];
-  barColumnShare2?: ComponentProps<typeof BarColumn>["share"];
-  barColumnShare3?: ComponentProps<typeof BarColumn>["share"];
-  barColumnShare4?: ComponentProps<typeof BarColumn>["share"];
-  barColumnShare5?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel?: ComponentProps<typeof BarChart>["label"];
   selectTriggerOptions?: ReactNode;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
@@ -126,14 +124,7 @@ export function AssessmentResultsView({
   name2,
   measureRows2,
   note2,
-  week3,
-  week4,
-  week5,
-  week6,
-  week7,
-  week8,
-  week9,
-  week10,
+  barColumns,
   enterOrCorrectResultsPress,
   personName8,
   selectTriggerSelect,
@@ -142,11 +133,6 @@ export function AssessmentResultsView({
   actionPress,
   cancelPress,
   chartTitle,
-  barColumnShare,
-  barColumnShare2,
-  barColumnShare3,
-  barColumnShare4,
-  barColumnShare5,
   barChartLabel,
   selectTriggerOptions,
   sheetOnOpenChange,
@@ -305,74 +291,18 @@ export function AssessmentResultsView({
                           <BarChart
                             className="self-stretch"
                             label={barChartLabel}
-                            columns={
-                              <>
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-33"
-                                  tone="main"
-                                  value="40"
-                                  label={week3}
-                                  mark={"Assessment" /* TODO-words */}
-                                  hasMark
-                                  share={barColumnShare}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-34"
-                                  tone="main"
-                                  value="42"
-                                  label={week4}
-                                  share={barColumnShare2}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-35.25"
-                                  tone="main"
-                                  value="44"
-                                  label={week5}
-                                  share={barColumnShare3}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-30.75"
-                                  tone="main"
-                                  value="36"
-                                  label={week6}
-                                  mark={"Assessment" /* TODO-words */}
-                                  hasMark
-                                  share={barColumnShare}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-36.25"
-                                  tone="main"
-                                  value="46"
-                                  label={week7}
-                                  share={barColumnShare4}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-37.5"
-                                  tone="strong"
-                                  value="48"
-                                  label={week8}
-                                  mark={"Assessment" /* TODO-words */}
-                                  hasMark
-                                  share={barColumnShare}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-33"
-                                  tone="main"
-                                  value="40"
-                                  label={week9}
-                                  share={barColumnShare5}
-                                />
-                                <BarColumn
-                                  className="min-w-0 flex-1 h-24.25"
-                                  tone="main"
-                                  value="24"
-                                  label={week10}
-                                  mark={"Assessment" /* TODO-words */}
-                                  hasMark
-                                  share={barColumnShare}
-                                />
-                              </>
-                            }
+                            columns={barColumns.map((barColumn) => (
+                              <BarColumn
+                                key={barColumn.id}
+                                className="min-w-0 flex-1"
+                                tone={barColumn.tone}
+                                value={barColumn.value}
+                                label={barColumn.week}
+                                mark={barColumn.mark}
+                                hasMark={barColumn.hasMark}
+                                share={barColumn.share}
+                              />
+                            ))}
                           />
                         }
                       />

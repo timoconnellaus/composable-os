@@ -6,19 +6,23 @@ import type { JobsSettingsViewProps } from "./settings.tsx";
 export const fixture = {
   /** Frame 219525. */
   main: {
+    currency: "AUD",
     settingSentences: [
       {
         id: "1",
+        value: "$300",
         after: "where the agency has none.",
         before: "A work order with no limit of its own uses its agency's limit, or",
       },
       {
         id: "2",
+        value: "2 tries",
         after: "to reach them.",
         before: "A tenant is marked as not answering after",
       },
       {
         id: "3",
+        value: "3 days",
         after: "after the agency was asked.",
         before: "An approval is marked late",
       },
@@ -26,6 +30,7 @@ export const fixture = {
     settingSentences2: [
       {
         id: "1",
+        value: "2 hours",
         control: "pick",
         after: "long.",
         before: "A visit's window is",
@@ -39,6 +44,7 @@ export const fixture = {
         hasAfter: false,
         hasSays: true,
         says: "The text gives the day, the window and the plumber's name.",
+        checked: true,
       },
       {
         id: "3",
@@ -46,6 +52,7 @@ export const fixture = {
         before: "Text them again when the plumber is on the way.",
         hasAfter: false,
         hasSays: false,
+        checked: true,
       },
     ],
     settingSentences3: [
@@ -55,9 +62,11 @@ export const fixture = {
         before: "An agency's invoice waits until its job report is sent.",
         hasAfter: false,
         hasSays: false,
+        checked: true,
       },
       {
         id: "2",
+        value: "14 days",
         control: "pick",
         before: "An invoice is due",
         hasAfter: true,
@@ -67,6 +76,7 @@ export const fixture = {
       },
       {
         id: "3",
+        value: "7 days",
         control: "pick",
         before: "Email a reminder",
         hasAfter: true,
@@ -75,6 +85,7 @@ export const fixture = {
       },
       {
         id: "4",
+        value: "14 days",
         control: "pick",
         before: "Then remind again every",
         hasAfter: true,
@@ -85,6 +96,7 @@ export const fixture = {
     settingSentences4: [
       {
         id: "1",
+        value: 9500,
         before: "The call-out, with the first half hour, costs",
         hasAfter: false,
         hasSays: true,
@@ -92,6 +104,7 @@ export const fixture = {
       },
       {
         id: "2",
+        value: 11000,
         before: "A plumber's labour costs",
         hasAfter: true,
         hasSays: false,
@@ -99,6 +112,7 @@ export const fixture = {
       },
       {
         id: "3",
+        value: 15000,
         before: "A plumber with an apprentice costs",
         hasAfter: true,
         hasSays: false,
@@ -165,19 +179,23 @@ export const fixture = {
   },
   /** Frame 220037. */
   mainPhone: {
+    currency: "AUD",
     settingSentences: [
       {
         id: "1",
+        value: "$300",
         after: "where the agency has none.",
         before: "A work order with no limit of its own uses its agency's limit, or",
       },
       {
         id: "2",
+        value: "2 tries",
         after: "to reach them.",
         before: "A tenant is marked as not answering after",
       },
       {
         id: "3",
+        value: "3 days",
         after: "after the agency was asked.",
         before: "An approval is marked late",
       },
@@ -185,6 +203,7 @@ export const fixture = {
     settingSentences2: [
       {
         id: "1",
+        value: "2 hours",
         control: "pick",
         after: "long.",
         before: "A visit's window is",
@@ -198,6 +217,7 @@ export const fixture = {
         hasAfter: false,
         hasSays: true,
         says: "The text gives the day, the window and the plumber's name.",
+        checked: true,
       },
       {
         id: "3",
@@ -205,6 +225,7 @@ export const fixture = {
         before: "Text them again when the plumber is on the way.",
         hasAfter: false,
         hasSays: false,
+        checked: true,
       },
     ],
     settingSentences3: [
@@ -214,9 +235,11 @@ export const fixture = {
         before: "An agency's invoice waits until its job report is sent.",
         hasAfter: false,
         hasSays: false,
+        checked: true,
       },
       {
         id: "2",
+        value: "14 days",
         control: "pick",
         before: "An invoice is due",
         hasAfter: true,
@@ -226,6 +249,7 @@ export const fixture = {
       },
       {
         id: "3",
+        value: "7 days",
         control: "pick",
         before: "Email a reminder",
         hasAfter: true,
@@ -234,6 +258,7 @@ export const fixture = {
       },
       {
         id: "4",
+        value: "14 days",
         control: "pick",
         before: "Then remind again every",
         hasAfter: true,
@@ -244,6 +269,7 @@ export const fixture = {
     settingSentences4: [
       {
         id: "1",
+        value: 9500,
         before: "The call-out, with the first half hour, costs",
         hasAfter: false,
         hasSays: true,
@@ -251,6 +277,7 @@ export const fixture = {
       },
       {
         id: "2",
+        value: 11000,
         before: "A plumber's labour costs",
         hasAfter: true,
         hasSays: false,
@@ -258,6 +285,7 @@ export const fixture = {
       },
       {
         id: "3",
+        value: 15000,
         before: "A plumber with an apprentice costs",
         hasAfter: true,
         hasSays: false,

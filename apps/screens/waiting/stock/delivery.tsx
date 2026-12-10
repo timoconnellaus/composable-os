@@ -228,6 +228,7 @@ export function DeliveryView({
               <View style={{ alignSelf: "stretch" }}>
                 <Button
                   label={"Check 5 more parts" /* TODO-words */}
+                  disabled
                   size="large"
                   onPress={receivePress}
                 />

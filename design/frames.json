@@ -109,7 +109,8 @@
     "programs-builder": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
-      "fixture": "apps/screens/previews/frames/programs-builder.ts"
+      "fixture": "apps/screens/previews/frames/programs-builder.ts",
+      "pageWidth": "fluid"
     },
     "programs-class-levels": {
       "file": "design/apps/gym.figcraft",
@@ -214,7 +215,8 @@
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
-      "fixture": "apps/screens/previews/frames/programs-weeks.ts"
+      "fixture": "apps/screens/previews/frames/programs-weeks.ts",
+      "pageWidth": "fluid"
     },
     "rostering-away": {
       "file": "design/apps/trade.figcraft",
@@ -2023,22 +2025,22 @@
     },
     {
       "id": "74581",
-      "screen": "jobs-schedule-book",
+      "screen": "waiting-jobs-visits-to-arrange",
       "state": "booked"
     },
     {
       "id": "75032",
-      "screen": "jobs-schedule-book",
+      "screen": "waiting-jobs-visits-to-arrange",
       "state": "bookedPhone"
     },
     {
       "id": "75335",
-      "screen": "jobs-schedule-book",
+      "screen": "waiting-jobs-visits-to-arrange",
       "state": "bookedPhone"
     },
     {
       "id": "75638",
-      "screen": "jobs-schedule-book",
+      "screen": "waiting-jobs-visits-to-arrange",
       "state": "bookedPhone"
     },
     {
@@ -2075,7 +2077,7 @@
     },
     {
       "id": "81006",
-      "screen": "jobs-schedule-move",
+      "screen": "waiting-jobs-visits-to-arrange",
       "state": "crewSick"
     },
     {
@@ -2573,6 +2575,11 @@
       "id": "89279",
       "screen": "jobs-my-day",
       "state": "arrived"
+    },
+    {
+      "id": "307828",
+      "screen": "jobs-my-day",
+      "state": "onSite"
     },
     {
       "id": "89599",

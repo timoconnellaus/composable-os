@@ -399,7 +399,7 @@ export function BookVisitView({
                       <AlertTitle>{"Priya was booked a moment ago" /* TODO-words */}</AlertTitle>
                       <AlertDescription>
                         {
-                          "Dan Marsh booked her at 18 Gordon Street, Petersham for Thu 10 Dec, 12 to 2 pm. She no longer has 45 min more at 104 Illawarra Road. M‑2284 was not booked and nobody was told." /* TODO-words */
+                          "Dan Marsh booked Priya at 18 Gordon Street, Petersham for Thu 10 Dec, 12 to 2 pm. Priya no longer has 45 min more at 104 Illawarra Road. M‑2284 was not booked and nobody was told." /* TODO-words */
                         }
                       </AlertDescription>
                     </Alert>
@@ -543,7 +543,7 @@ export function BookVisitView({
                       <AlertTitle>{"Priya was booked a moment ago" /* TODO-words */}</AlertTitle>
                       <AlertDescription>
                         {
-                          "Dan Marsh booked her at 18 Gordon Street, Petersham for Thu 10 Dec, 12 to 2 pm. She no longer has 45 min more at 104 Illawarra Road. M‑2284 was not booked and nobody was told." /* TODO-words */
+                          "Dan Marsh booked Priya at 18 Gordon Street, Petersham for Thu 10 Dec, 12 to 2 pm. Priya no longer has 45 min more at 104 Illawarra Road. M‑2284 was not booked and nobody was told." /* TODO-words */
                         }
                       </AlertDescription>
                     </Alert>

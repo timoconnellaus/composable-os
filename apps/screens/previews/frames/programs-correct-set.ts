@@ -10,21 +10,13 @@ export const fixture = {
     reps: 3,
     load: 65,
     setTitle: "Back squat, set 4",
+    unit: "reps",
+    reps2: 4,
+    unit2: "kg",
+    weight: 65,
+    unit3: "RPE",
+    effort: 9,
     reason: "Not saved. Sets of a finished week cannot change.",
-    steppers: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "65",
-      },
-      {
-        id: "3",
-        value: "9",
-      },
-    ],
     n: 4,
   },
   /** Frame 214446. */
@@ -33,20 +25,12 @@ export const fixture = {
     reps: 3,
     load: 65,
     setTitle: "Back squat, set 4",
-    steppers: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "65",
-      },
-      {
-        id: "3",
-        value: "9",
-      },
-    ],
+    unit: "reps",
+    reps2: 4,
+    unit2: "kg",
+    weight: 65,
+    unit3: "RPE",
+    effort: 9,
     n: 4,
     reason: "Not saved. Sets of a finished week cannot change.",
     refused: true,

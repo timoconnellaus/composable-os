@@ -34,6 +34,7 @@ export interface ProgramsViewPhone {
 
 export interface ProgramsViewButton {
   id: string;
+  program: string;
   openProgramPress?: Partial<ComponentProps<typeof Button>>;
 }
 
@@ -207,9 +208,7 @@ export function ProgramsView({
                       variant="outline"
                       size="sm"
                       {...button.openProgramPress}
-                    >
-                      {"Open Bodyweight, term 1" /* TODO-words */}
-                    </Button>
+                    >{`Open ${button.program}` /* TODO-words */}</Button>
                   ))}
                 />
               ))}

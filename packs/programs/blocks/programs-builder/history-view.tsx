@@ -54,6 +54,7 @@ export interface HistoryViewProps {
   summary3: string;
   publishChangesPress2?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
+  count: number;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
@@ -76,6 +77,7 @@ export function HistoryView({
   summary3,
   publishChangesPress2,
   cancelPress,
+  count,
   sheetOnOpenChange,
 }: HistoryViewProps) {
   return (
@@ -159,7 +161,7 @@ export function HistoryView({
         <Sheet open onOpenChange={sheetOnOpenChange}>
           <SheetContent side="right" size="wide" showCloseButton>
             <SheetHeader>
-              <SheetTitle>{"Publish 2 changes" /* TODO-words */}</SheetTitle>
+              <SheetTitle>{`Publish ${count} changes` /* TODO-words */}</SheetTitle>
               <SheetDescription>{summary3}</SheetDescription>
             </SheetHeader>
             <SheetBody>

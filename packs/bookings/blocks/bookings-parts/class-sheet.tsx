@@ -9,6 +9,8 @@ import { cn } from "../ui-utils/utils.ts";
 export interface ClassSheetProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   title: string;
   description: string;
+  label: string;
+  label2: string;
   count: number;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
   itemSheetOpen?: ComponentProps<typeof ItemSheet>["open"];
@@ -18,6 +20,8 @@ export interface ClassSheetProps extends Omit<ComponentProps<"div">, "children" 
 export function ClassSheet({
   title,
   description,
+  label,
+  label2,
   count,
   itemSheetOnOpenChange,
   itemSheetOpen,
@@ -35,10 +39,10 @@ export function ClassSheet({
         footer={
           <>
             <Button className="h-9 self-stretch" variant="default" size="default">
-              {"Book someone in" /* TODO-words */}
+              {label}
             </Button>
             <Button className="h-9 self-stretch" variant="outline" size="default">
-              {"Cancel class" /* TODO-words */}
+              {label2}
             </Button>
           </>
         }

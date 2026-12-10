@@ -9,6 +9,7 @@ import { Screen } from "../native-base/screen.tsx";
 
 export interface CheckInPinViewProps {
   turnedOff?: boolean;
+  count: number;
   accountBack: ComponentProps<typeof BackHeader>["onBack"];
   pinDotsEntered: ComponentProps<typeof PinDots>["entered"];
   nativeKeypadDeleteLabel: ComponentProps<typeof Keypad>["deleteLabel"];
@@ -17,6 +18,7 @@ export interface CheckInPinViewProps {
 
 export function CheckInPinView({
   turnedOff = false,
+  count,
   accountBack,
   pinDotsEntered,
   nativeKeypadDeleteLabel,
@@ -62,7 +64,7 @@ export function CheckInPinView({
                   <Banner
                     tone="attention"
                     message={
-                      "Your PIN was turned off after 10 wrong tries today. Choose a new one." /* TODO-words */
+                      `Your PIN was turned off after ${count} wrong tries today. Choose a new one.` /* TODO-words */
                     }
                   />
                 </View>
@@ -134,6 +136,10 @@ export function CheckInPinScreen({
   return (
     <CheckInPinView
       accountBack={onBack}
+      // The wrong tries that turned a PIN off are not the host's to say (it locks a device's name
+      // entry, ADR 0782, not a member's PIN), so the turned-off state is not drawn and its count is
+      // never shown (the Status).
+      count={0}
       // The design draws none, two or four dots entered (the Status).
       pinDotsEntered={String(digits.length) as NonNullable<CheckInPinViewProps["pinDotsEntered"]>}
       nativeKeypadDeleteLabel={"Delete" /* TODO-words */}

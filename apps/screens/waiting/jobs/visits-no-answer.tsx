@@ -2,6 +2,7 @@
 import { Button } from "@composable-os/ui/components/button";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft, TextMessage } from "@composable-os/ui/components/messages";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { PartyCard } from "@composable-os/ui/components/party-card";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -25,6 +26,7 @@ export interface VisitsNoAnswerViewWorkRow2 {
 }
 
 export interface VisitsNoAnswerViewProps {
+  pageCount: ComponentProps<typeof PageCount>["value"];
   callPress?: Partial<ComponentProps<typeof Button>>;
   workOrderNumber: string;
   sendPress?: Partial<ComponentProps<typeof Button>>;
@@ -39,6 +41,7 @@ export interface VisitsNoAnswerViewProps {
 }
 
 export function VisitsNoAnswerView({
+  pageCount,
   callPress,
   workOrderNumber,
   sendPress,
@@ -53,7 +56,11 @@ export function VisitsNoAnswerView({
 }: VisitsNoAnswerViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
+      <PageHeader
+        className="self-stretch"
+        title={"Visits to arrange" /* TODO-words */}
+        count={<PageCount value={pageCount} />}
+      />
       <div className="flex gap-6 px-6 pt-5 pb-8 items-start self-stretch">
         <ListAndItem
           className="min-w-0 flex-1"
@@ -107,7 +114,7 @@ export function VisitsNoAnswerView({
                   "BH‑11893: tenant at 2/9 Livingstone Road is not answering" /* TODO-words */
                 }
                 text={
-                  "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted him on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, and he has not answered. Could you ask him to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you." /* TODO-words */
+                  "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted Mohammed on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, with no answer. Could you ask Mohammed to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you." /* TODO-words */
                 }
                 to={
                   "Email to Tom Petrakis, property manager at Belle & Hart Real Estate" /* TODO-words */
