@@ -241,9 +241,9 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3).
     expect(labels(answer)).toEqual(["Today", "People", "Bookings"]);
-    // The desk's day view is the whole timetable and booking someone in; a small shell has no
-    // record lists (ADR 0660).
-    expect(tabsOf(answer, "bookings")).toEqual(["Class list", "Book someone in"]);
+    // The week's timetable (a screen over the day view, stage 96 step 7), a class's list and
+    // booking someone in; a small shell has no record lists (ADR 0660).
+    expect(tabsOf(answer, "bookings")).toEqual(["Timetable", "Class list", "Book someone in"]);
     // People: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);

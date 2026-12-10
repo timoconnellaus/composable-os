@@ -388,12 +388,15 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
 
     // Today's class: tick who came.
-    const classList = at("/s/bookings/classList");
-    await openScreen(coach.page, classList.place, classList.tab);
+    // From the week's timetable: its chip opens the class's list (stage 96 step 7).
+    const timetable = at("/s/bookings/timetable");
+    await openScreen(coach.page, timetable.place, timetable.tab);
     await coach.page
-      .getByRole("list", { name: "Today's classes" })
-      .getByRole("button", { name: new RegExp(klass.name) })
+      .getByRole("region", { name: "Timetable" })
+      .getByRole("button", { name: `Open ${klass.name}` })
+      .first()
       .click();
+    await expect(coach.page).toHaveURL(new RegExp(`/s/bookings/classList\\?record=${klass.id}$`));
     const list = coach.page.getByRole("region", { name: "Class list" });
     // Its own day: the check-in, a box to tick each name (stage 96 step 7, frame 16631).
     const came = list.getByRole("checkbox", { name: `Came: ${name}` });
