@@ -717,6 +717,19 @@ describe("code connect templates", () => {
       "<Button onClick={() => {}}>Go</Button>",
     );
   });
+
+  it("fills a placeholder in a condition's words, and leaves it to the caller with no value", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    const on = { title: { literal: "My code" }, hasLine: { bool: true } };
+    expect(fill(t, { ...on, line: { expr: "line" } })).toBe(
+      '<BackHeader title="My code" line={line} />',
+    );
+    expect(fill(t, { ...on, line: { literal: "5:30 pm" } })).toBe(
+      '<BackHeader title="My code" line="5:30 pm" />',
+    );
+    expect(fill(t, on)).toBe('<BackHeader title="My code" line=… />');
+    expect(fill(t, { ...on, hasLine: { bool: false } })).toBe('<BackHeader title="My code" />');
+  });
 });
 
 describe("parts and overlays", () => {
@@ -2262,7 +2275,9 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("groupHeadings: ClassesViewGroupHeading[];");
-    expect(r.code).toContain('count: ComponentProps<typeof GroupHeading>["count"];');
+    expect(r.code).toMatch(
+      /count: (NonNullable<)?ComponentProps<typeof GroupHeading>\["count"\]>?;/,
+    );
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
@@ -2698,5 +2713,123 @@ describe("the frames check's structure check", () => {
       comp: { props: { hasUndo: { type: "boolean", default: true } } },
     };
     expect(propsOf({ kind: { props: {} } }, info, link)).toEqual({ touch: "true", state: "done" });
+  });
+});
+
+describe("a queue's groups (stage 96 step 9)", () => {
+  const queue = (states) =>
+    generate({
+      file: "design/apps/gym.figcraft",
+      id: "93947",
+      name: "MembershipsQueueView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "97125",
+      states,
+      out: "packs/memberships/blocks/memberships-queue/queue-view.tsx",
+    });
+
+  it("takes a group of one row's words as its data, as a group of two", () => {
+    const r = queue(undefined);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("rows={workRows2.map((workRow) =>");
+    expect(r.code).not.toContain("Nora Lindqvist");
+    expect(r.code).toMatch(/workRows4: MembershipsQueueViewWorkRow2\[\]/);
+  });
+
+  it("keeps a state drawn on the desk only under one condition at both widths", () => {
+    const r = queue("empty=96671");
+    expect(r.faults).toEqual([]);
+    // The groups are drawn at both widths, and hidden when nothing needs anyone.
+    expect(r.code).toMatch(/\{!empty && \(\s*<QueueGroup\s+className="self-stretch"/);
+  });
+
+  it("gives a sheet drawn at one width in AtWidth no class to hide it as well", () => {
+    const r = queue("empty=96671,pause=95309,pauseTooLong=95763");
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open( onOpenChange=\{\w+\})?>/);
+    expect(r.code).not.toMatch(/<AtWidth className=/);
+  });
+});
+
+describe("a part whose link's values name its variants", () => {
+  it("takes the hole the values fill as the part's variant, not a place the caller fills", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82014",
+      name: "PinDots",
+      literal: true,
+      out: "blocks/native-base/pin-dots.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/entered\?: "0" \| "2" \| "4" \| "1" \| "3";/);
+  });
+});
+
+describe("a shape the command names (--draw)", () => {
+  it("draws a code's pattern as a place the caller fills, where a shape would be refused", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82871",
+      name: "MyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "pattern",
+      out: "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}pattern: ReactNode;/);
+    expect(r.code).toContain("{pattern}");
+  });
+});
+
+describe("a website's drawn code (--draw qr)", () => {
+  it("draws the Check-in code's QR frame as a place the caller fills, not a refused shape", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "90146",
+      name: "WebsiteMyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "90147",
+      draw: "qr",
+      out: "packs/bookings/blocks/bookings-check-in-code/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}qr: ReactNode;/);
+    expect(r.code).toContain("{qr}");
+  });
+});
+
+describe("an icon a part's property shows in a slot frame (stage 96 step 9)", () => {
+  it("draws the icon the instance swapped in, not the part's default", () => {
+    // gym.figcraft 86724: the Alert's icon-slot frame (visible: icon) holds icon/circle-check.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "86724",
+      name: "ScanCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "87336",
+      out: "apps/screens/waiting/bookings/scan.tsx",
+    });
+    expect(r.code).toContain("<CircleCheckIcon />");
+  });
+});
+
+describe("a variant that counts what is entered (stage 96 step 9)", () => {
+  it("is the screen's data when the link maps it by number: PinDots' entered", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82875",
+      name: "CheckInPinView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx",
+    });
+    expect(r.code).toContain("<PinDots entered={pinDotsEntered} />");
   });
 });

@@ -229,6 +229,9 @@ async function openHarness() {
     viewport: { width: 1440, height: 1000 },
     deviceScaleFactor: 2,
     locale: "en-AU",
+    // The stories' gyms and trades are in Sydney: a fixture's times (ISO, as an operation gives
+    // them) are drawn in its zone, whatever the machine's.
+    timezoneId: "Australia/Sydney",
     reducedMotion: "reduce",
   });
   const page = await context.newPage();

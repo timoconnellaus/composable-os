@@ -91,6 +91,19 @@ export type BookingsOperations = {
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
+  // The member's own check-in code and PIN (stage 51 step 3, ADR 0783): the platform's, in the
+  // shapes packages/core gives them. me.code is a write (it makes the sign-in's code the first
+  // time), so the client calls it as a mutation; useMyCode reads it as a query.
+  "me.code": {
+    kind: "mutation";
+    input: Record<string, never>;
+    output: {
+      codes: { givenName: string | null; own: boolean; payload: string; secret: string | null }[];
+      refreshAt: string;
+      algorithm: { kind: "totp"; hash: "SHA-1"; periodSeconds: number; digits: number };
+    };
+  };
+  "me.pin.set": { kind: "mutation"; input: { pin: string }; output: { set: true } };
 };
 
 type Name = keyof BookingsOperations & string;
@@ -112,6 +125,22 @@ export type MarkResult = Out<"x.bookings.markAttended">;
 export type BookForResult = Out<"x.bookings.bookFor">;
 export type BuyResult = Out<"x.bookings.buy">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
+export type MyCode = Out<"me.code">;
+
+/**
+ * The digits of a check-in code's payload (`<code id>.<digits>`), as a member reads them out at
+ * a desk without a scanner: in two groups ("4829 1573").
+ */
+export function codeDigits(payload: string): string {
+  const digits = payload.slice(payload.lastIndexOf(".") + 1);
+  const half = Math.ceil(digits.length / 2);
+  return `${digits.slice(0, half)} ${digits.slice(half)}`.trim();
+}
+
+/** The whole seconds from `now` until `at` (an ISO time), never below 0. */
+export function secondsUntil(at: string, now: number): number {
+  return Math.max(0, Math.ceil((Date.parse(at) - now) / 1000));
+}
 
 /** The client of every operation this entry calls (ADR 0453). */
 export type BookingsClient = PackClient<BookingsOperations>;
@@ -305,6 +334,8 @@ export const BOOKINGS_HOOKS_CALL = {
   useMarkAll: ["x.bookings.markAll"],
   useMove: ["x.bookings.move"],
   useCancelClass: ["x.bookings.cancelClass"],
+  useMyCode: ["me.code"],
+  useSetPin: ["me.pin.set"],
 } as const;
 
 /**
@@ -437,6 +468,23 @@ function allBookingsHooks(
     /** A person on the staff: cancel a class and its bookings (an AI's call waits for one). */
     useCancelClass() {
       return useMutation(api.mutation("x.bookings.cancelClass"));
+    },
+    /**
+     * The signed-in member's check-in code (and a code for each child linked to them), read again
+     * when the screen asks (at `refreshAt`). Not kept in the cache once the screen is gone: it
+     * lets anyone holding it in.
+     */
+    useMyCode() {
+      const call = api.mutation("me.code");
+      return useQuery({
+        queryKey: [...call.mutationKey, "read"],
+        queryFn: () => call.mutationFn({}),
+        gcTime: 0,
+      });
+    },
+    /** Chooses the member's 4-digit PIN for the tablet at the door; the host refuses a common one. */
+    useSetPin() {
+      return useMutation({ ...api.mutation("me.pin.set"), gcTime: 0 });
     },
   };
 }

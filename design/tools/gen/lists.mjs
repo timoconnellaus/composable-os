@@ -261,9 +261,10 @@ function abstractRows(ctx, units, name) {
     }
     // Words no key names, the same in every row the frame draws, are still each row's data (a
     // set's "Not done", a day's "8 h"): the sample happens to agree. A control's words are not.
+    // A list of one row (a queue's group holding one person) is the same: its words are its data.
     const sampled =
       keys.size === 1 &&
-      vs.length > 1 &&
+      (vs.length > 1 || units.length === 1) &&
       vs[0].kind === "words" &&
       (vs[0].todo || vs[0].field) &&
       !CONTROL.test(layers?.part ?? "") &&

@@ -11,6 +11,11 @@
       "view": "packs/bookings/blocks/bookings-native-timetable/bookings-view.tsx#BookingsView",
       "fixture": "apps/screens/previews/frames/bookings-bookings.ts"
     },
+    "bookings-check-in-pin": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx#CheckInPinView",
+      "fixture": "apps/screens/previews/frames/bookings-check-in-pin.ts"
+    },
     "bookings-class": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-timetable/class-view.tsx#ClassView",
@@ -26,6 +31,11 @@
       "view": "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx#MyBookingsView",
       "fixture": "apps/screens/previews/frames/bookings-my-bookings.ts"
     },
+    "bookings-my-code": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
+      "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
+    },
     "bookings-timetable": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
@@ -35,6 +45,11 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-today/today-classes.tsx#TodayClassesView",
       "fixture": "apps/screens/previews/frames/bookings-today.ts"
+    },
+    "bookings-website-my-code": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-check-in-code/my-code-view.tsx#WebsiteMyCodeView",
+      "fixture": "apps/screens/previews/frames/bookings-website-my-code.ts"
     },
     "jobs-agencies": {
       "file": "design/apps/trade.figcraft",
@@ -81,6 +96,11 @@
       "view": "packs/jobs/blocks/jobs-work-orders/view.tsx#WorkOrdersView",
       "fixture": "apps/screens/previews/frames/jobs-work-orders.ts"
     },
+    "memberships-queue": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/memberships/blocks/memberships-queue/queue-view.tsx#MembershipsQueueView",
+      "fixture": "apps/screens/previews/frames/memberships-queue.ts"
+    },
     "programs-bank": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-bank/bank-view.tsx#BankView",
@@ -125,6 +145,26 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
       "fixture": "apps/screens/previews/frames/rostering-week.ts"
+    },
+    "waiting-bookings-check-in-open": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/check-in-open.tsx#CheckInOpenView",
+      "fixture": "apps/screens/waiting/bookings/check-in-open.fixture.ts"
+    },
+    "waiting-bookings-door": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/door.tsx#DoorView",
+      "fixture": "apps/screens/waiting/bookings/door.fixture.ts"
+    },
+    "waiting-bookings-kiosk": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/kiosk.tsx#KioskView",
+      "fixture": "apps/screens/waiting/bookings/kiosk.fixture.ts"
+    },
+    "waiting-bookings-scan": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/scan.tsx#ScanCodeView",
+      "fixture": "apps/screens/waiting/bookings/scan.fixture.ts"
     },
     "waiting-jobs-agency-statement": {
       "file": "design/apps/trade.figcraft",
@@ -215,6 +255,26 @@
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
       "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
+    },
+    "waiting-memberships-cancel-membership-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/cancel-membership-web.tsx#CancelMembershipWebView",
+      "fixture": "apps/screens/waiting/memberships/cancel-membership-web.fixture.ts"
+    },
+    "waiting-memberships-failed-payment": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/failed-payment.tsx#FailedPaymentView",
+      "fixture": "apps/screens/waiting/memberships/failed-payment.fixture.ts"
+    },
+    "waiting-memberships-my-membership-app": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/my-membership-app.tsx#MyMembershipAppView",
+      "fixture": "apps/screens/waiting/memberships/my-membership-app.fixture.ts"
+    },
+    "waiting-memberships-my-membership-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/my-membership-web.tsx#MyMembershipWebView",
+      "fixture": "apps/screens/waiting/memberships/my-membership-web.fixture.ts"
     },
     "waiting-programs-add-goal-app": {
       "file": "design/apps/gym.figcraft",
@@ -319,6 +379,16 @@
       "state": "empty"
     },
     {
+      "id": "82875",
+      "screen": "bookings-check-in-pin",
+      "state": "main"
+    },
+    {
+      "id": "82876",
+      "screen": "bookings-check-in-pin",
+      "state": "turnedOff"
+    },
+    {
       "id": "24991",
       "screen": "bookings-class",
       "state": "main"
@@ -349,6 +419,26 @@
       "state": "mainPhone"
     },
     {
+      "id": "82871",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "82873",
+      "screen": "bookings-my-code",
+      "state": "noSignal"
+    },
+    {
+      "id": "82877",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "82878",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
       "id": "26351",
       "screen": "bookings-timetable",
       "state": "main"
@@ -375,6 +465,16 @@
       "screen": "bookings-today",
       "state": "owner",
       "box": "117224"
+    },
+    {
+      "id": "90146",
+      "screen": "bookings-website-my-code",
+      "state": "main"
+    },
+    {
+      "id": "90147",
+      "screen": "bookings-website-my-code",
+      "state": "mainPhone"
     },
     {
       "id": "49242",
@@ -617,6 +717,226 @@
       "theme": "dark"
     },
     {
+      "id": "93947",
+      "screen": "memberships-queue",
+      "state": "main"
+    },
+    {
+      "id": "95309",
+      "screen": "memberships-queue",
+      "state": "pause"
+    },
+    {
+      "id": "95763",
+      "screen": "memberships-queue",
+      "state": "pauseTooLong"
+    },
+    {
+      "id": "96671",
+      "screen": "memberships-queue",
+      "state": "empty"
+    },
+    {
+      "id": "97125",
+      "screen": "memberships-queue",
+      "state": "mainPhone"
+    },
+    {
+      "id": "103803",
+      "screen": "memberships-queue",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "104196",
+      "screen": "memberships-queue",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "182997",
+      "screen": "programs-bank",
+      "state": "empty"
+    },
+    {
+      "id": "183619",
+      "screen": "programs-bank",
+      "state": "main"
+    },
+    {
+      "id": "183845",
+      "screen": "programs-bank",
+      "state": "open"
+    },
+    {
+      "id": "152300",
+      "screen": "programs-builder",
+      "state": "main"
+    },
+    {
+      "id": "152526",
+      "screen": "programs-builder",
+      "state": "main"
+    },
+    {
+      "id": "152752",
+      "screen": "programs-builder",
+      "state": "selected"
+    },
+    {
+      "id": "152978",
+      "screen": "programs-builder",
+      "state": "eachSet"
+    },
+    {
+      "id": "153656",
+      "screen": "programs-builder",
+      "state": "noSets"
+    },
+    {
+      "id": "153882",
+      "screen": "programs-builder",
+      "state": "notInBank"
+    },
+    {
+      "id": "157709",
+      "screen": "programs-builder",
+      "state": "phaseBegins"
+    },
+    {
+      "id": "157935",
+      "screen": "programs-builder",
+      "state": "adding"
+    },
+    {
+      "id": "158161",
+      "screen": "programs-builder",
+      "state": "rowMenu"
+    },
+    {
+      "id": "158387",
+      "screen": "programs-builder",
+      "state": "nothingToCheck"
+    },
+    {
+      "id": "162555",
+      "screen": "programs-builder",
+      "state": "publishCheck"
+    },
+    {
+      "id": "162781",
+      "screen": "programs-builder",
+      "state": "published"
+    },
+    {
+      "id": "163007",
+      "screen": "programs-builder",
+      "state": "assign"
+    },
+    {
+      "id": "165818",
+      "screen": "programs-builder",
+      "state": "newProgram"
+    },
+    {
+      "id": "166044",
+      "screen": "programs-builder",
+      "state": "notSaved"
+    },
+    {
+      "id": "166270",
+      "screen": "programs-builder",
+      "state": "unreadable"
+    },
+    {
+      "id": "166496",
+      "screen": "programs-builder",
+      "state": "longNames"
+    },
+    {
+      "id": "166722",
+      "screen": "programs-builder",
+      "state": "selected",
+      "theme": "dark"
+    },
+    {
+      "id": "177074",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "177075",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "177076",
+      "screen": "programs-builder",
+      "state": "selectedPhone"
+    },
+    {
+      "id": "195876",
+      "screen": "programs-builder",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "163233",
+      "screen": "programs-history-web",
+      "state": "main"
+    },
+    {
+      "id": "163459",
+      "screen": "programs-history-web",
+      "state": "publishChanges"
+    },
+    {
+      "id": "162329",
+      "screen": "programs-list",
+      "state": "main"
+    },
+    {
+      "id": "163685",
+      "screen": "programs-list",
+      "state": "empty"
+    },
+    {
+      "id": "163911",
+      "screen": "programs-list",
+      "state": "longName"
+    },
+    {
+      "id": "171586",
+      "screen": "programs-list",
+      "state": "assistant"
+    },
+    {
+      "id": "177073",
+      "screen": "programs-list",
+      "state": "mainPhone"
+    },
+    {
+      "id": "160450",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "160676",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "160902",
+      "screen": "programs-weeks",
+      "state": "cellOpen"
+    },
+    {
+      "id": "166948",
+      "screen": "programs-weeks",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
       "id": "242757",
       "screen": "rostering-away",
       "state": "main"
@@ -625,6 +945,16 @@
       "id": "243183",
       "screen": "rostering-away",
       "state": "mainPhone"
+    },
+    {
+      "id": "244998",
+      "screen": "rostering-away",
+      "state": "empty"
+    },
+    {
+      "id": "245424",
+      "screen": "rostering-away",
+      "state": "emptyPhone"
     },
     {
       "id": "246797",
@@ -723,6 +1053,98 @@
       "id": "255995",
       "screen": "rostering-week",
       "state": "addedPhone"
+    },
+    {
+      "id": "82870",
+      "screen": "waiting-bookings-check-in-open",
+      "state": "main"
+    },
+    {
+      "id": "82872",
+      "screen": "waiting-bookings-check-in-open",
+      "state": "checkedIn"
+    },
+    {
+      "id": "83673",
+      "screen": "waiting-bookings-door",
+      "state": "main"
+    },
+    {
+      "id": "84127",
+      "screen": "waiting-bookings-door",
+      "state": "someone"
+    },
+    {
+      "id": "84581",
+      "screen": "waiting-bookings-door",
+      "state": "nobody"
+    },
+    {
+      "id": "85035",
+      "screen": "waiting-bookings-door",
+      "state": "mainPhone"
+    },
+    {
+      "id": "86270",
+      "screen": "waiting-bookings-door",
+      "state": "checkIn"
+    },
+    {
+      "id": "90266",
+      "screen": "waiting-bookings-door",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "90694",
+      "screen": "waiting-bookings-door",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "89971",
+      "screen": "waiting-bookings-kiosk",
+      "state": "main"
+    },
+    {
+      "id": "89972",
+      "screen": "waiting-bookings-kiosk",
+      "state": "notFound"
+    },
+    {
+      "id": "86724",
+      "screen": "waiting-bookings-scan",
+      "state": "main"
+    },
+    {
+      "id": "87178",
+      "screen": "waiting-bookings-scan",
+      "state": "scanningPhone"
+    },
+    {
+      "id": "87336",
+      "screen": "waiting-bookings-scan",
+      "state": "mainPhone"
+    },
+    {
+      "id": "87494",
+      "screen": "waiting-bookings-scan",
+      "state": "notInPhone"
+    },
+    {
+      "id": "87652",
+      "screen": "waiting-bookings-scan",
+      "state": "notFoundPhone"
+    },
+    {
+      "id": "87810",
+      "screen": "waiting-bookings-scan",
+      "state": "cameraOffPhone"
+    },
+    {
+      "id": "87968",
+      "screen": "waiting-bookings-scan",
+      "state": "noSignalPhone"
     },
     {
       "id": "50699",
@@ -978,197 +1400,64 @@
       "state": "main"
     },
     {
-      "id": "244998",
-      "screen": "rostering-away",
-      "state": "empty"
-    },
-    {
-      "id": "245424",
-      "screen": "rostering-away",
-      "state": "emptyPhone"
-    },
-    {
-      "id": "182997",
-      "screen": "programs-bank",
-      "state": "empty"
-    },
-    {
-      "id": "183619",
-      "screen": "programs-bank",
+      "id": "103050",
+      "screen": "waiting-memberships-cancel-membership-web",
       "state": "main"
     },
     {
-      "id": "183845",
-      "screen": "programs-bank",
-      "state": "open"
-    },
-    {
-      "id": "152300",
-      "screen": "programs-builder",
-      "state": "main"
-    },
-    {
-      "id": "152526",
-      "screen": "programs-builder",
-      "state": "main"
-    },
-    {
-      "id": "152752",
-      "screen": "programs-builder",
-      "state": "selected"
-    },
-    {
-      "id": "152978",
-      "screen": "programs-builder",
-      "state": "eachSet"
-    },
-    {
-      "id": "153656",
-      "screen": "programs-builder",
-      "state": "noSets"
-    },
-    {
-      "id": "153882",
-      "screen": "programs-builder",
-      "state": "notInBank"
-    },
-    {
-      "id": "157709",
-      "screen": "programs-builder",
-      "state": "phaseBegins"
-    },
-    {
-      "id": "157935",
-      "screen": "programs-builder",
-      "state": "adding"
-    },
-    {
-      "id": "158161",
-      "screen": "programs-builder",
-      "state": "rowMenu"
-    },
-    {
-      "id": "158387",
-      "screen": "programs-builder",
-      "state": "nothingToCheck"
-    },
-    {
-      "id": "162555",
-      "screen": "programs-builder",
-      "state": "publishCheck"
-    },
-    {
-      "id": "162781",
-      "screen": "programs-builder",
-      "state": "published"
-    },
-    {
-      "id": "163007",
-      "screen": "programs-builder",
-      "state": "assign"
-    },
-    {
-      "id": "165818",
-      "screen": "programs-builder",
-      "state": "newProgram"
-    },
-    {
-      "id": "166044",
-      "screen": "programs-builder",
-      "state": "notSaved"
-    },
-    {
-      "id": "166270",
-      "screen": "programs-builder",
-      "state": "unreadable"
-    },
-    {
-      "id": "166496",
-      "screen": "programs-builder",
-      "state": "longNames"
-    },
-    {
-      "id": "166722",
-      "screen": "programs-builder",
-      "state": "selected",
-      "theme": "dark"
-    },
-    {
-      "id": "177074",
-      "screen": "programs-builder",
+      "id": "103052",
+      "screen": "waiting-memberships-cancel-membership-web",
       "state": "mainPhone"
     },
     {
-      "id": "177075",
-      "screen": "programs-builder",
+      "id": "94401",
+      "screen": "waiting-memberships-failed-payment",
+      "state": "main"
+    },
+    {
+      "id": "100408",
+      "screen": "waiting-memberships-failed-payment",
       "state": "mainPhone"
     },
     {
-      "id": "177076",
-      "screen": "programs-builder",
-      "state": "selectedPhone"
-    },
-    {
-      "id": "195876",
-      "screen": "programs-builder",
-      "state": "mainPhone",
-      "theme": "dark"
-    },
-    {
-      "id": "163233",
-      "screen": "programs-history-web",
+      "id": "101944",
+      "screen": "waiting-memberships-my-membership-app",
       "state": "main"
     },
     {
-      "id": "163459",
-      "screen": "programs-history-web",
-      "state": "publishChanges"
+      "id": "101948",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "cancel"
     },
     {
-      "id": "162329",
-      "screen": "programs-list",
+      "id": "101950",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "none"
+    },
+    {
+      "id": "101951",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "noSignal"
+    },
+    {
+      "id": "101952",
+      "screen": "waiting-memberships-my-membership-app",
       "state": "main"
     },
     {
-      "id": "163685",
-      "screen": "programs-list",
-      "state": "empty"
+      "id": "101953",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "cancel"
     },
     {
-      "id": "163911",
-      "screen": "programs-list",
-      "state": "longName"
+      "id": "103049",
+      "screen": "waiting-memberships-my-membership-web",
+      "state": "main"
     },
     {
-      "id": "171586",
-      "screen": "programs-list",
-      "state": "assistant"
-    },
-    {
-      "id": "177073",
-      "screen": "programs-list",
+      "id": "103051",
+      "screen": "waiting-memberships-my-membership-web",
       "state": "mainPhone"
-    },
-    {
-      "id": "160450",
-      "screen": "programs-weeks",
-      "state": "main"
-    },
-    {
-      "id": "160676",
-      "screen": "programs-weeks",
-      "state": "main"
-    },
-    {
-      "id": "160902",
-      "screen": "programs-weeks",
-      "state": "cellOpen"
-    },
-    {
-      "id": "166948",
-      "screen": "programs-weeks",
-      "state": "main",
-      "theme": "dark"
     },
     {
       "id": "176229",

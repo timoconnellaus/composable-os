@@ -93,7 +93,13 @@ export function fill(template, values, { deep = false } = {}) {
     // would read as octal.
     if (v?.expr !== undefined && /^0\d+$/.test(v.expr)) v = { literal: v.expr };
     if (p.yes !== undefined) {
-      out += v?.bool ? p.yes : p.no;
+      // A placeholder in the words the condition gives (" line={line}") is filled as one outside
+      // it; with no value for it, it is a hole the caller names, as " line=…" is.
+      out += (v?.bool ? p.yes : p.no).replace(/=\{([A-Za-z_]\w*)\}/g, (m, name) => {
+        const inner = values[name];
+        if (inner?.expr === undefined && inner?.literal === undefined) return "=…";
+        return fill(` a${m}`, { [name]: inner }).slice(2);
+      });
       continue;
     }
     const attr = out.match(/\s([A-Za-z_][\w-]*)=\s*$/);

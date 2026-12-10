@@ -56,10 +56,6 @@ export interface JobReportViewPhoto2 {
   caption: NonNullable<ComponentProps<typeof Photo>["caption"]>;
 }
 
-export interface JobReportViewPhoto3 {
-  id: string;
-}
-
 export interface JobReportViewProps {
   noPhoto?: boolean;
   morePress?: Partial<ComponentProps<typeof Button>>;
@@ -82,9 +78,8 @@ export interface JobReportViewProps {
   caption: string;
   reportSections: JobReportViewReportSection[];
   photos2: JobReportViewPhoto2[];
-  photos3: JobReportViewPhoto3[];
   sendPress2?: Partial<ComponentProps<typeof Button>>;
-  photos4: JobReportViewPhoto3[];
+  photos3: JobReportViewPhoto2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
@@ -110,9 +105,8 @@ export function JobReportView({
   caption,
   reportSections,
   photos2,
-  photos3,
   sendPress2,
-  photos4,
+  photos3,
   recordHeaderBackHref,
 }: JobReportViewProps) {
   return (
@@ -249,13 +243,13 @@ export function JobReportView({
                   content={
                     <VisitPhotos
                       className="self-stretch *:self-stretch w-auto"
-                      content={photos3.map((photo) => (
+                      content={photos2.map((photo) => (
                         <Photo
                           key={photo.id}
                           className="w-42 shrink-0"
                           size="md"
                           pick="picked"
-                          caption="Before: tap dripping at the spindle"
+                          caption={photo.caption}
                           hasCaption
                         />
                       ))}
@@ -617,13 +611,13 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos4.map((photo) => (
+                        content={photos3.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"
                             size="md"
                             pick="none"
-                            caption="Before: tap dripping at the spindle"
+                            caption={photo.caption}
                             hasCaption
                           />
                         ))}

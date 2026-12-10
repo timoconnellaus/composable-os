@@ -675,8 +675,17 @@
       "importPath": "./native-base/pin-dots.tsx",
       "name": "PinDots",
       "notes": "The dots of a PIN entry (the gym's kiosk): how many of four are entered.",
-      "template": "<PinDots entered={entered} />",
-      "source": "blocks/native-base/pin-dots.tsx"
+      "template": "<PinDots entered={…} />",
+      "source": "blocks/native-base/pin-dots.tsx",
+      "values": {
+        "entered": {
+          "0": "0",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4"
+        }
+      }
     },
     {
       "component": "Native / VanMarker",
