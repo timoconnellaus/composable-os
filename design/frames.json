@@ -315,6 +315,76 @@
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView",
       "fixture": "apps/screens/waiting/jobs/plan-day-page.tsx"
+    },
+    "waiting-stock-van-stock": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/van-stock.tsx#VanStockView",
+      "fixture": "apps/screens/waiting/stock/van-stock.fixture.ts"
+    },
+    "waiting-stock-parts-used": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/parts-used.tsx#PartsUsedView",
+      "fixture": "apps/screens/waiting/stock/parts-used.fixture.ts"
+    },
+    "waiting-stock-add-part": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/add-part.tsx#AddPartView",
+      "fixture": "apps/screens/waiting/stock/add-part.fixture.ts"
+    },
+    "waiting-stock-transfers": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/transfers.tsx#TransfersView",
+      "fixture": "apps/screens/waiting/stock/transfers.fixture.ts"
+    },
+    "waiting-stock-transfer": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/transfer.tsx#TransferView",
+      "fixture": "apps/screens/waiting/stock/transfer.fixture.ts"
+    },
+    "waiting-stock-new-transfer": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/new-transfer.tsx#NewTransferView",
+      "fixture": "apps/screens/waiting/stock/new-transfer.fixture.ts"
+    },
+    "waiting-stock-sent-transfer": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/sent-transfer.tsx#SentTransferView",
+      "fixture": "apps/screens/waiting/stock/sent-transfer.fixture.ts"
+    },
+    "waiting-stock-ask-warehouse": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/ask-warehouse.tsx#AskWarehouseView",
+      "fixture": "apps/screens/waiting/stock/ask-warehouse.fixture.ts"
+    },
+    "waiting-stock-load-list": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/load-list.tsx#LoadListView",
+      "fixture": "apps/screens/waiting/stock/load-list.fixture.ts"
+    },
+    "waiting-stock-store-stock": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/store-stock.tsx#StoreStockView",
+      "fixture": "apps/screens/waiting/stock/store-stock.fixture.ts"
+    },
+    "waiting-stock-deliveries": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/deliveries.tsx#DeliveriesView",
+      "fixture": "apps/screens/waiting/stock/deliveries.fixture.ts"
+    },
+    "waiting-stock-delivery": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/delivery.tsx#DeliveryView",
+      "fixture": "apps/screens/waiting/stock/delivery.fixture.ts"
+    },
+    "waiting-stock-stocktakes": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/stocktakes.tsx#StocktakesView",
+      "fixture": "apps/screens/waiting/stock/stocktakes.fixture.ts"
+    },
+    "waiting-stock-counting": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/stock/counting.tsx#CountingView",
+      "fixture": "apps/screens/waiting/stock/counting.fixture.ts"
     }
   },
   "frames": [
@@ -1470,6 +1540,336 @@
       "screen": "waiting-jobs-plan-day",
       "state": "mainPhone",
       "theme": "dark"
+    },
+    {
+      "id": "117385",
+      "screen": "waiting-stock-van-stock",
+      "state": "main"
+    },
+    {
+      "id": "117845",
+      "screen": "waiting-stock-van-stock",
+      "state": "nothingBelow"
+    },
+    {
+      "id": "118044",
+      "screen": "waiting-stock-van-stock",
+      "state": "searchVan"
+    },
+    {
+      "id": "118104",
+      "screen": "waiting-stock-van-stock",
+      "state": "searchElsewhere"
+    },
+    {
+      "id": "118156",
+      "screen": "waiting-stock-van-stock",
+      "state": "noSignal"
+    },
+    {
+      "id": "118372",
+      "screen": "waiting-stock-van-stock",
+      "state": "empty"
+    },
+    {
+      "id": "119080",
+      "screen": "waiting-stock-parts-used",
+      "state": "main"
+    },
+    {
+      "id": "119144",
+      "screen": "waiting-stock-parts-used",
+      "state": "none"
+    },
+    {
+      "id": "119684",
+      "screen": "waiting-stock-parts-used",
+      "state": "used"
+    },
+    {
+      "id": "120203",
+      "screen": "waiting-stock-parts-used",
+      "state": "noSignal"
+    },
+    {
+      "id": "119753",
+      "screen": "waiting-stock-parts-used",
+      "state": "used"
+    },
+    {
+      "id": "119822",
+      "screen": "waiting-stock-parts-used",
+      "state": "used"
+    },
+    {
+      "id": "120274",
+      "screen": "waiting-stock-parts-used",
+      "state": "noSignal"
+    },
+    {
+      "id": "120345",
+      "screen": "waiting-stock-parts-used",
+      "state": "noSignal"
+    },
+    {
+      "id": "119189",
+      "screen": "waiting-stock-add-part",
+      "state": "main"
+    },
+    {
+      "id": "119399",
+      "screen": "waiting-stock-add-part",
+      "state": "search"
+    },
+    {
+      "id": "120887",
+      "screen": "waiting-stock-transfers",
+      "state": "main"
+    },
+    {
+      "id": "122863",
+      "screen": "waiting-stock-transfers",
+      "state": "none"
+    },
+    {
+      "id": "122268",
+      "screen": "waiting-stock-transfers",
+      "state": "warehouse"
+    },
+    {
+      "id": "120964",
+      "screen": "waiting-stock-transfer",
+      "state": "main"
+    },
+    {
+      "id": "121123",
+      "screen": "waiting-stock-transfer",
+      "state": "short"
+    },
+    {
+      "id": "121201",
+      "screen": "waiting-stock-transfer",
+      "state": "received"
+    },
+    {
+      "id": "121283",
+      "screen": "waiting-stock-transfer",
+      "state": "received"
+    },
+    {
+      "id": "121365",
+      "screen": "waiting-stock-transfer",
+      "state": "received"
+    },
+    {
+      "id": "121447",
+      "screen": "waiting-stock-new-transfer",
+      "state": "main"
+    },
+    {
+      "id": "121683",
+      "screen": "waiting-stock-new-transfer",
+      "state": "more"
+    },
+    {
+      "id": "121788",
+      "screen": "waiting-stock-new-transfer",
+      "state": "sent"
+    },
+    {
+      "id": "121886",
+      "screen": "waiting-stock-new-transfer",
+      "state": "sent"
+    },
+    {
+      "id": "121984",
+      "screen": "waiting-stock-new-transfer",
+      "state": "sent"
+    },
+    {
+      "id": "122082",
+      "screen": "waiting-stock-sent-transfer",
+      "state": "main"
+    },
+    {
+      "id": "122146",
+      "screen": "waiting-stock-ask-warehouse",
+      "state": "main"
+    },
+    {
+      "id": "122380",
+      "screen": "waiting-stock-load-list",
+      "state": "main"
+    },
+    {
+      "id": "122497",
+      "screen": "waiting-stock-load-list",
+      "state": "sent"
+    },
+    {
+      "id": "122619",
+      "screen": "waiting-stock-load-list",
+      "state": "sent"
+    },
+    {
+      "id": "122741",
+      "screen": "waiting-stock-load-list",
+      "state": "sent"
+    },
+    {
+      "id": "122965",
+      "screen": "waiting-stock-store-stock",
+      "state": "main"
+    },
+    {
+      "id": "123469",
+      "screen": "waiting-stock-store-stock",
+      "state": "nothingBelow"
+    },
+    {
+      "id": "123680",
+      "screen": "waiting-stock-store-stock",
+      "state": "search"
+    },
+    {
+      "id": "123742",
+      "screen": "waiting-stock-store-stock",
+      "state": "noMatch"
+    },
+    {
+      "id": "123781",
+      "screen": "waiting-stock-store-stock",
+      "state": "noSignal"
+    },
+    {
+      "id": "124019",
+      "screen": "waiting-stock-store-stock",
+      "state": "empty"
+    },
+    {
+      "id": "124538",
+      "screen": "waiting-stock-deliveries",
+      "state": "main"
+    },
+    {
+      "id": "125632",
+      "screen": "waiting-stock-deliveries",
+      "state": "none"
+    },
+    {
+      "id": "125531",
+      "screen": "waiting-stock-deliveries",
+      "state": "notListed"
+    },
+    {
+      "id": "124628",
+      "screen": "waiting-stock-delivery",
+      "state": "main"
+    },
+    {
+      "id": "125094",
+      "screen": "waiting-stock-delivery",
+      "state": "received"
+    },
+    {
+      "id": "125189",
+      "screen": "waiting-stock-delivery",
+      "state": "received"
+    },
+    {
+      "id": "125284",
+      "screen": "waiting-stock-delivery",
+      "state": "received"
+    },
+    {
+      "id": "126163",
+      "screen": "waiting-stock-stocktakes",
+      "state": "main"
+    },
+    {
+      "id": "127329",
+      "screen": "waiting-stock-stocktakes",
+      "state": "none"
+    },
+    {
+      "id": "126379",
+      "screen": "waiting-stock-counting",
+      "state": "main"
+    },
+    {
+      "id": "126949",
+      "screen": "waiting-stock-counting",
+      "state": "differences"
+    },
+    {
+      "id": "127027",
+      "screen": "waiting-stock-counting",
+      "state": "usedAfter"
+    },
+    {
+      "id": "127107",
+      "screen": "waiting-stock-counting",
+      "state": "finished"
+    },
+    {
+      "id": "127181",
+      "screen": "waiting-stock-counting",
+      "state": "finished"
+    },
+    {
+      "id": "127255",
+      "screen": "waiting-stock-counting",
+      "state": "finished"
+    },
+    {
+      "id": "117599",
+      "screen": "waiting-stock-van-stock",
+      "state": "partOpen"
+    },
+    {
+      "id": "119891",
+      "screen": "waiting-stock-parts-used",
+      "state": "change"
+    },
+    {
+      "id": "119457",
+      "screen": "waiting-stock-add-part",
+      "state": "setNumber"
+    },
+    {
+      "id": "119974",
+      "screen": "waiting-stock-add-part",
+      "state": "more"
+    },
+    {
+      "id": "121035",
+      "screen": "waiting-stock-transfer",
+      "state": "setArrived"
+    },
+    {
+      "id": "121552",
+      "screen": "waiting-stock-new-transfer",
+      "state": "chooseWhere"
+    },
+    {
+      "id": "123201",
+      "screen": "waiting-stock-store-stock",
+      "state": "partOpen"
+    },
+    {
+      "id": "124768",
+      "screen": "waiting-stock-delivery",
+      "state": "line"
+    },
+    {
+      "id": "126253",
+      "screen": "waiting-stock-stocktakes",
+      "state": "newStocktake"
+    },
+    {
+      "id": "126552",
+      "screen": "waiting-stock-counting",
+      "state": "enterCount"
     }
   ]
 }
