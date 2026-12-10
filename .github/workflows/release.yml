@@ -156,6 +156,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # No pnpm in this job: setup-node would look for it to cache (release run 48461132034).
+          package-manager-cache: false
       - name: Build and test the image
         env:
           CHECKS_IMAGE: cos-checks:${{ github.ref_name }}
