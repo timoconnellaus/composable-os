@@ -263,48 +263,50 @@ export function OfficeStockView({
             className="self-stretch md:hidden"
             label={"On hand in each place" /* TODO-words */}
             content={
-              <DataTable
-                className="self-stretch"
-                selectable={false}
-                heads={
-                  <>
-                    <DataTableHead sort="off" label={"Place" /* TODO-words */} />
-                    <DataTableHead sort="off" label={"On hand" /* TODO-words */} />
-                    <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
-                  </>
-                }
-                rows={dataTableRows2.map((dataTableRow) => (
-                  <DataTableRow
-                    key={dataTableRow.id}
-                    className="self-stretch min-h-10"
-                    state="default"
-                    selectable={false}
-                    cells={
-                      <>
-                        <DataTableCell
-                          className="w-27 shrink-0 min-h-10"
-                          content="strong"
-                          lines="one"
-                          value={dataTableRow.value}
-                        />
-                        <DataTableCell
-                          className="w-37.5 shrink-0 min-h-10"
-                          content={dataTableRow.content}
-                          lines="one"
-                          value={dataTableRow.value2}
-                        />
-                        <DataTableCell
-                          className="w-25 shrink-0 min-h-10"
-                          content="text"
-                          lines="one"
-                          value={dataTableRow.value3}
-                        />
-                      </>
-                    }
-                  />
-                ))}
-                selectionBar={dataTableSelectionBar}
-              />
+              <div className="flex flex-col gap-3 self-stretch">
+                <DataTable
+                  className="self-stretch"
+                  selectable={false}
+                  heads={
+                    <>
+                      <DataTableHead sort="off" label={"Place" /* TODO-words */} />
+                      <DataTableHead sort="off" label={"On hand" /* TODO-words */} />
+                      <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
+                    </>
+                  }
+                  rows={dataTableRows2.map((dataTableRow) => (
+                    <DataTableRow
+                      key={dataTableRow.id}
+                      className="self-stretch min-h-10"
+                      state="default"
+                      selectable={false}
+                      cells={
+                        <>
+                          <DataTableCell
+                            className="w-27 shrink-0 min-h-10"
+                            content="strong"
+                            lines="one"
+                            value={dataTableRow.value}
+                          />
+                          <DataTableCell
+                            className="w-37.5 shrink-0 min-h-10"
+                            content={dataTableRow.content}
+                            lines="one"
+                            value={dataTableRow.value2}
+                          />
+                          <DataTableCell
+                            className="w-25 shrink-0 min-h-10"
+                            content="text"
+                            lines="one"
+                            value={dataTableRow.value3}
+                          />
+                        </>
+                      }
+                    />
+                  ))}
+                  selectionBar={dataTableSelectionBar}
+                />
+              </div>
             }
           />
         )}
@@ -447,19 +449,21 @@ export function OfficeStockView({
             className="self-stretch md:hidden"
             label={"Stock movements, last 14 days" /* TODO-words */}
             content={
-              <History
-                className="self-stretch *:self-stretch w-auto"
-                content={timelineEntries2.map((timelineEntry) => (
-                  <TimelineEntry
-                    key={timelineEntry.id}
-                    className="self-stretch"
-                    kind="default"
-                    hasBody={false}
-                    meta={timelineEntry.meta}
-                    what={timelineEntry.what}
-                  />
-                ))}
-              />
+              <div className="flex flex-col gap-3 self-stretch">
+                <History
+                  className="self-stretch *:self-stretch w-auto"
+                  content={timelineEntries2.map((timelineEntry) => (
+                    <TimelineEntry
+                      key={timelineEntry.id}
+                      className="self-stretch"
+                      kind="default"
+                      hasBody={false}
+                      meta={timelineEntry.meta}
+                      what={timelineEntry.what}
+                    />
+                  ))}
+                />
+              </div>
             }
           />
         )}
@@ -1308,130 +1312,132 @@ export function OfficeStockView({
                       className="self-stretch"
                       label={"On hand in each place" /* TODO-words */}
                       content={
-                        <DataTable
-                          className="self-stretch"
-                          selectable={false}
-                          heads={
-                            <>
-                              <DataTableHead sort="off" label={"Place" /* TODO-words */} />
-                              <DataTableHead sort="off" label={"On hand" /* TODO-words */} />
-                              <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
-                            </>
-                          }
-                          rows={
-                            <>
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Warehouse" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="16"
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="8"
-                                    />
-                                  </>
-                                }
-                              />
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Van 1" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value={"None" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                  </>
-                                }
-                              />
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Van 2" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="3"
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                  </>
-                                }
-                              />
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Van 3" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                  </>
-                                }
-                              />
-                            </>
-                          }
-                          selectionBar={dataTableSelectionBar3}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <DataTable
+                            className="self-stretch"
+                            selectable={false}
+                            heads={
+                              <>
+                                <DataTableHead sort="off" label={"Place" /* TODO-words */} />
+                                <DataTableHead sort="off" label={"On hand" /* TODO-words */} />
+                                <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
+                              </>
+                            }
+                            rows={
+                              <>
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Warehouse" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="16"
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="8"
+                                      />
+                                    </>
+                                  }
+                                />
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Van 1" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value={"None" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                    </>
+                                  }
+                                />
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Van 2" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="3"
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                    </>
+                                  }
+                                />
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Van 3" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                    </>
+                                  }
+                                />
+                              </>
+                            }
+                            selectionBar={dataTableSelectionBar3}
+                          />
+                        </div>
                       }
                     />
                     <QueueGroup
@@ -1443,6 +1449,7 @@ export function OfficeStockView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1466,19 +1473,21 @@ export function OfficeStockView({
                       className="self-stretch"
                       label={"Stock movements, last 14 days" /* TODO-words */}
                       content={
-                        <History
-                          className="self-stretch *:self-stretch w-auto"
-                          content={timelineEntries.map((timelineEntry) => (
-                            <TimelineEntry
-                              key={timelineEntry.id}
-                              className="self-stretch"
-                              kind="default"
-                              hasBody={false}
-                              meta={timelineEntry.meta}
-                              what={timelineEntry.what}
-                            />
-                          ))}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <History
+                            className="self-stretch *:self-stretch w-auto"
+                            content={timelineEntries.map((timelineEntry) => (
+                              <TimelineEntry
+                                key={timelineEntry.id}
+                                className="self-stretch"
+                                kind="default"
+                                hasBody={false}
+                                meta={timelineEntry.meta}
+                                what={timelineEntry.what}
+                              />
+                            ))}
+                          />
+                        </div>
                       }
                     />
                   </div>
@@ -1500,130 +1509,132 @@ export function OfficeStockView({
                       className="self-stretch"
                       label={"On hand in each place" /* TODO-words */}
                       content={
-                        <DataTable
-                          className="self-stretch"
-                          selectable={false}
-                          heads={
-                            <>
-                              <DataTableHead sort="off" label={"Place" /* TODO-words */} />
-                              <DataTableHead sort="off" label={"On hand" /* TODO-words */} />
-                              <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
-                            </>
-                          }
-                          rows={
-                            <>
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Warehouse" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value={"16 · 2 asked" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="8"
-                                    />
-                                  </>
-                                }
-                              />
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Van 1" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value={"None · 2 asked" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                  </>
-                                }
-                              />
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Van 2" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="3"
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                  </>
-                                }
-                              />
-                              <DataTableRow
-                                className="self-stretch min-h-10"
-                                state="default"
-                                selectable={false}
-                                cells={
-                                  <>
-                                    <DataTableCell
-                                      className="w-26.25 shrink-0 min-h-10"
-                                      content="strong"
-                                      lines="one"
-                                      value={"Van 3" /* TODO-words */}
-                                    />
-                                    <DataTableCell
-                                      className="w-37.5 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                    <DataTableCell
-                                      className="w-24 shrink-0 min-h-10"
-                                      content="text"
-                                      lines="one"
-                                      value="2"
-                                    />
-                                  </>
-                                }
-                              />
-                            </>
-                          }
-                          selectionBar={dataTableSelectionBar3}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <DataTable
+                            className="self-stretch"
+                            selectable={false}
+                            heads={
+                              <>
+                                <DataTableHead sort="off" label={"Place" /* TODO-words */} />
+                                <DataTableHead sort="off" label={"On hand" /* TODO-words */} />
+                                <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
+                              </>
+                            }
+                            rows={
+                              <>
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Warehouse" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value={"16 · 2 asked" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="8"
+                                      />
+                                    </>
+                                  }
+                                />
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Van 1" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value={"None · 2 asked" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                    </>
+                                  }
+                                />
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Van 2" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="3"
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                    </>
+                                  }
+                                />
+                                <DataTableRow
+                                  className="self-stretch min-h-10"
+                                  state="default"
+                                  selectable={false}
+                                  cells={
+                                    <>
+                                      <DataTableCell
+                                        className="w-26.25 shrink-0 min-h-10"
+                                        content="strong"
+                                        lines="one"
+                                        value={"Van 3" /* TODO-words */}
+                                      />
+                                      <DataTableCell
+                                        className="w-37.5 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                      <DataTableCell
+                                        className="w-24 shrink-0 min-h-10"
+                                        content="text"
+                                        lines="one"
+                                        value="2"
+                                      />
+                                    </>
+                                  }
+                                />
+                              </>
+                            }
+                            selectionBar={dataTableSelectionBar3}
+                          />
+                        </div>
                       }
                     />
                     <QueueGroup
@@ -1635,6 +1646,7 @@ export function OfficeStockView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1658,19 +1670,21 @@ export function OfficeStockView({
                       className="self-stretch"
                       label={"Stock movements, last 14 days" /* TODO-words */}
                       content={
-                        <History
-                          className="self-stretch *:self-stretch w-auto"
-                          content={timelineEntries.map((timelineEntry) => (
-                            <TimelineEntry
-                              key={timelineEntry.id}
-                              className="self-stretch"
-                              kind="default"
-                              hasBody={false}
-                              meta={timelineEntry.meta}
-                              what={timelineEntry.what}
-                            />
-                          ))}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <History
+                            className="self-stretch *:self-stretch w-auto"
+                            content={timelineEntries.map((timelineEntry) => (
+                              <TimelineEntry
+                                key={timelineEntry.id}
+                                className="self-stretch"
+                                kind="default"
+                                hasBody={false}
+                                meta={timelineEntry.meta}
+                                what={timelineEntry.what}
+                              />
+                            ))}
+                          />
+                        </div>
                       }
                     />
                   </div>
