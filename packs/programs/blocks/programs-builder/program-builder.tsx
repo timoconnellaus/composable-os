@@ -28,7 +28,7 @@ import {
   type RecordOut,
   type SetTarget,
 } from "@composable-os/pack-programs/client";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
@@ -137,7 +137,13 @@ export function ProgramBuilder({
   const missing = ownQuery.isPending ? [] : exercisesIn(layout).filter((id) => !bank.byId.has(id));
 
   return (
-    <div className="grid gap-6" data-testid="program-builder">
+    // A wide working surface: its page header runs the page's whole width, as PageLayout's
+    // fluid width does (--page-max), not centred to 80rem over a full-width grid.
+    <div
+      className="grid gap-6"
+      style={{ "--page-max": "100%" } as CSSProperties}
+      data-testid="program-builder"
+    >
       <header className="grid gap-2">
         <Field className="gap-2">
           <FieldLabel htmlFor="program-title">Title</FieldLabel>
