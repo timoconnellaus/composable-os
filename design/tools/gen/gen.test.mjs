@@ -7,7 +7,7 @@ import { framesToCheck, SPARSE, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
+import { classifyText, headingLevel, sampleDay, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -3273,4 +3273,20 @@ describe("a part a link's hole holds, shown by a boolean of its name", () => {
     });
     expect(r.code).not.toContain("PageCount");
   }, 60_000);
+});
+
+describe("a sample day in a fixture, from the words the design draws", () => {
+  it("is in the year its weekday falls on, the nearest to the story's", () => {
+    // Tue 5 Jan is 2027 (5 Jan 2026 is a Monday).
+    expect(sampleDay("Bookings after Tue 5 Jan")).toBe("2027-01-05");
+    expect(sampleDay("Tue 8 Dec")).toBe("2026-12-08");
+    expect(sampleDay("Mon 21 Dec")).toBe("2026-12-21");
+    expect(sampleDay("Thursday 10 December")).toBe("2026-12-10");
+  });
+  it("keeps a year the words name, and the story's year without a weekday", () => {
+    expect(sampleDay("Tue 5 Jan 2027")).toBe("2027-01-05");
+    expect(sampleDay("5 Jan")).toBe("2026-01-05");
+    expect(sampleDay("Due 4 Nov")).toBe("2026-11-04");
+    expect(sampleDay("no date here")).toBeNull();
+  });
 });

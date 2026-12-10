@@ -1932,6 +1932,35 @@ const MONTHS3 = [
   "dec",
 ];
 
+const WEEKDAYS3 = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/**
+ * A day as the operation gives it, a calendar date, from the words a design draws ("Tue 5 Jan",
+ * "5 January 2027"): in the year it names, else the story's (the designs are drawn in 2026), or,
+ * when the words name the weekday, the year nearest the story's on which the day falls on it
+ * (Tue 5 Jan is 2027). Null when the words are no date.
+ */
+export function sampleDay(words) {
+  const m = String(words ?? "").match(
+    /(?:\b([A-Za-z]{3})[a-z]*,? )?(\d{1,2}) ([A-Za-z]{3})[a-z]*(?: (\d{4}))?/,
+  );
+  const month = m ? MONTHS3.indexOf(m[3].toLowerCase()) : -1;
+  if (!m || month < 0) return null;
+  const date = Number(m[2]);
+  const weekday = m[1] ? WEEKDAYS3.indexOf(m[1].toLowerCase()) : -1;
+  let year = m[4] ? Number(m[4]) : 2026;
+  if (!m[4] && weekday >= 0) {
+    // 2026, then 2027, 2025, 2028, 2024 … until the weekday matches (it does within 11 years).
+    for (const step of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+      if (new Date(Date.UTC(2026 + step, month, date)).getUTCDay() === weekday) {
+        year = 2026 + step;
+        break;
+      }
+    }
+  }
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(date).padStart(2, "0")}`;
+}
+
 /**
  * A part's text prop from its words: a TODO literal marked, and a sample count drawn as a string,
  * since a part's text prop takes words (a count shown as-is is "6", not 6).
@@ -1946,12 +1975,9 @@ function textProp(w) {
 function sampleOf(d, sample) {
   const s = String(sample ?? "");
   if (d?.kind === "count" && /^\d+$/.test(s)) return Number(s);
-  // A day as the operation gives it, a calendar date, in the story's year (the design's are 2026).
   if (d?.kind === "date") {
-    const m = s.match(/(\d{1,2}) ([A-Za-z]{3})[a-z]*(?: (\d{4}))?/);
-    const month = m ? MONTHS3.indexOf(m[2].toLowerCase()) : -1;
-    if (m && month >= 0)
-      return `${m[3] ?? "2026"}-${String(month + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    const day = sampleDay(s);
+    if (day) return day;
   }
   if (d?.kind === "money") return Math.round(Number(s.replace(/[^\d.-]/g, "")) * 100);
   if (d?.shape) return { start: s.split(/\s?[–-]\s?/)[0], end: s.split(/\s?[–-]\s?/)[1] };
