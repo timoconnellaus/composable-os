@@ -698,12 +698,14 @@
     "ScanCamera": "the camera's view, which the app gives the door's scanner (ticketing-native-scanner's CodeScanner)",
     "Native / StatusBar": "the phone's own status bar, drawn by the system",
     "Native / HomeIndicator": "the phone's own home indicator, drawn by the system",
+    "Native / Scrim": "drawn by Sheet, under its panel: Native / Sheet's link draws it",
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
     "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
     "blocks/native-base/pin-dots.tsx#PinDots": "the gym file's part (design/apps/gym.figcraft), not the library's",
-    "blocks/native-base/sheet.tsx#Sheet": "a SheetPanel over a Scrim in a Modal: its look is those two parts'",
+    "blocks/native-base/sheet.tsx#Scrim": "drawn inside Sheet (Native / Sheet's link)",
+    "blocks/native-base/sheet.tsx#SheetPanel": "drawn inside Sheet (Native / Sheet's link)",
     "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)",
     "blocks/native-base/trend-line.tsx#TrendLine": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialog": "no look of its own",
