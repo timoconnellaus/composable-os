@@ -1470,6 +1470,50 @@ describe("what a part's link leaves to the caller", () => {
   });
 });
 
+describe("words a part's link leaves to the caller with no layer", () => {
+  it("pass through to the part it holds that leaves the same attribute (OptionCard's value)", () => {
+    const connect = [
+      {
+        component: "OptionCard",
+        importPath: "@composable-os/ui/components/option-card",
+        name: "OptionCard",
+        template: "<OptionCard title={title} value={…} />",
+      },
+      {
+        component: "RadioGroupItem",
+        importPath: "@composable-os/ui/components/radio-group",
+        name: "RadioGroupItem",
+        template: '<RadioGroupItem value="…" />',
+      },
+    ];
+    const layers = [
+      { id: 40, parent: 1, type: "component", name: "RadioGroupItem", width: 16, height: 16 },
+      frame(2, 1, {
+        type: "component",
+        name: "OptionCard",
+        layout: row(),
+        props: {
+          title: { type: "text", default: "Dale" },
+          value: { type: "text", default: "usr_dale" },
+        },
+      }),
+      {
+        id: 3,
+        parent: 2,
+        kind: { type: "instance", component: 40, props: {} },
+        source: 40,
+        name: "RadioGroupItem",
+      },
+      text(4, 2, "title", "Dale", { prop_refs: { characters: "title" } }),
+    ];
+    const r = gen(layers, 2, {}, { connect });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("value: string;");
+    expect(r.code).toMatch(/<RadioGroupItem[^>]*value=\{value\}/);
+    expect(r.code).not.toContain('value="…"');
+  });
+});
+
 describe("a part written into a block", () => {
   const parts = [
     { id: 40, parent: 1, type: "component", name: "Field", layout: row() },
