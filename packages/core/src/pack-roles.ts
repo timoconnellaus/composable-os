@@ -102,6 +102,13 @@ export interface HeldPackRole {
 export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
 
 /**
+ * The People a record names, by name and primary phone (`record.contacts`, the owner's decision
+ * of 2026-12-10): reached by a pack role only on an object whose "mine" reach (ADR 0755) declares
+ * its `contacts` (Jobs' crew: a job's customer and tenant), for a record it reaches.
+ */
+export const PACK_ROLE_CONTACTS = "record.contacts";
+
+/**
  * The record operations a pack role reaches on an object it makes or changes itself (`writes`,
  * ADR 1001), held there by `holdRoleWrites`: never a delete, a batch or an import.
  */
@@ -235,6 +242,18 @@ function mineOf(
               }
             : {}),
           ...(spec.within ? { within: Object.freeze({ ...spec.within }) } : {}),
+          ...(spec.contacts
+            ? {
+                contacts: Object.freeze({
+                  ...(spec.contacts.fields
+                    ? { fields: Object.freeze([...spec.contacts.fields]) }
+                    : {}),
+                  ...(spec.contacts.parties
+                    ? { parties: Object.freeze([...spec.contacts.parties]) }
+                    : {}),
+                }),
+              }
+            : {}),
         }),
       ];
     }),
@@ -632,6 +651,7 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   const writes = Object.keys(role.writes ?? {}).length > 0;
   if (writes && PACK_ROLE_WRITES.includes(op.name)) return true;
   return (role.read.length > 0 || writes) && PACK_ROLE_READS.includes(op.name);
@@ -840,6 +860,12 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   // Anyone's basics, for a role a part of which declares it (stage 79).
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  // The People a reached record names (record.contacts): only of an object whose reach declares
+  // its contacts; the record itself is held by the reach (holdRoleMine), as record.get is.
+  if (op.name === PACK_ROLE_CONTACTS) {
+    const object = (input as { object?: unknown } | null)?.object;
+    return typeof object === "string" && Boolean(role.mine?.[object]?.contacts);
+  }
   // A published version every staff account reads (ADR 0701): only of a staff-read object.
   if (PACK_ROLE_STAFF_READS.includes(op.name)) return namesStaffRead(input);
   // record.get and record.list name their object in the input.

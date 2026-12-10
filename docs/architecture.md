@@ -2741,7 +2741,9 @@ visit); lines (estimate, variation, material, labour) whose words and numbers ar
 written only when a line is made (`editLine` replaces a draft), approved, voided and billed only by
 tools or the host, a variation's lines following it; variations decided by the office on the
 customer's word (`humanOnly`); rates. The `jobs.crew` role reaches jobs, visits and crew places
-through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`. Booking and crewing
+through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`; of a reached job's
+People, the customer's and the tenant's name and primary phone only (`contacts`, `record.contacts`;
+the owner, 2026-12-10). Booking and crewing
 are `jobs:schedule` and `personApproves`; prices are `jobs:prices`, restricted. `unbilled` and
 `exportUnbilled` read what is owed in one statement, in integer minor units; the CSV is audited on
 every call (`auditReads` on a read tool). It adds no rule. Its lines are `billable` (step 8, ADR
