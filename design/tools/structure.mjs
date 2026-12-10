@@ -360,7 +360,9 @@ export function compare(want, found, names = linkedNames()) {
         p.svg && p.name !== "Icon" && !names.has(p.name)
           ? `icon ${bare(p.name)}`
           : p.own && names.has(p.name)
-            ? p.name + (p.chosen ? " (chosen)" : "")
+            ? // chosen as its element says (aria-pressed, data-state) or as its props draw it
+              // (VisitChip's state="selected"), as the design's variant is read
+              p.name + (p.chosen || chosen(p.props) ? " (chosen)" : "")
             : null,
     }))
     .filter((x) => x.name);

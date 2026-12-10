@@ -3019,6 +3019,26 @@ describe("the frames check's structure check", () => {
     ]);
   });
 
+  it("takes a part as chosen when its props draw it so (a VisitChip's state), as the design's", () => {
+    const chips = new Set(["VisitChip"]);
+    const chipWant = {
+      parts: [
+        { name: "VisitChip", path: "cell / VisitChip" },
+        { name: "VisitChip (chosen)", path: "cell / VisitChip", props: { state: "selected" } },
+      ],
+      texts: [],
+    };
+    const part = (state) => ({
+      name: "VisitChip",
+      own: true,
+      shown: true,
+      chosen: false,
+      props: { state },
+    });
+    const found = { parts: [part("default"), part("selected")], texts: [] };
+    expect(compare(chipWant, found, chips)).toEqual([]);
+  });
+
   it("compares an open menu's content as the menu's own, wherever the code opens it", () => {
     const menuNames = new Set(["OutlineRow", "DropdownMenuContent", "DropdownMenuItem"]);
     // The design draws the menu over the page, after the rows; the code opens it from the first.
