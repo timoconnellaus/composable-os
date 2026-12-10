@@ -12,8 +12,11 @@ export interface SetViewProps {
   reps: number;
   load: string;
   setTitle: string;
+  unit: string;
   reps2: ComponentProps<typeof Stepper>["value"];
+  unit2: string;
   weight: ComponentProps<typeof Stepper>["value"];
+  unit3: string;
   effort: ComponentProps<typeof Stepper>["value"];
   n: number;
   plannedBack: ComponentProps<typeof BackHeader>["onBack"];
@@ -31,8 +34,11 @@ export function SetView({
   reps,
   load,
   setTitle,
+  unit,
   reps2,
+  unit2,
   weight,
+  unit3,
   effort,
   n,
   plannedBack,
@@ -63,7 +69,7 @@ export function SetView({
                   label={nativeStepperLabel}
                   value={reps2}
                   size="large"
-                  caption={"reps" /* TODO-words */}
+                  caption={unit}
                   onChange={nativeStepperChange}
                 />
               </View>
@@ -72,7 +78,7 @@ export function SetView({
                   label={nativeStepperLabel2}
                   value={weight}
                   size="large"
-                  caption={"kg" /* TODO-words */}
+                  caption={unit2}
                   onChange={nativeStepperChange2}
                 />
               </View>
@@ -81,7 +87,7 @@ export function SetView({
                   label={nativeStepperLabel3}
                   value={effort}
                   size="large"
-                  caption={"RPE" /* TODO-words */}
+                  caption={unit3}
                   onChange={nativeStepperChange3}
                 />
               </View>
