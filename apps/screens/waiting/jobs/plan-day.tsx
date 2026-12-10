@@ -672,7 +672,7 @@ export function PlanDayView({
             }
           >
             {
-              <div className="flex flex-col gap-2 self-stretch">
+              <div className="flex flex-col gap-2 px-4 items-start h-122.5 self-stretch">
                 {toldCards2.map((toldCard) => (
                   <ToldCard
                     key={toldCard.id}

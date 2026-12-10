@@ -101,7 +101,6 @@ export interface WorkOrderViewProps {
   description: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
-  description2: string;
   detail8: string;
   bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   body: string;
@@ -164,7 +163,6 @@ export function WorkOrderView({
   description,
   cancelPress,
   sendPress,
-  description2,
   detail8,
   bookVisitPress,
   body,
@@ -648,7 +646,7 @@ export function WorkOrderView({
             open
             onOpenChange={itemSheetOnOpenChange}
             title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
-            description={description2}
+            description={description}
             footer={
               <>
                 <Button

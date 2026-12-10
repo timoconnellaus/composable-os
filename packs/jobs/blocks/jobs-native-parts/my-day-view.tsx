@@ -297,6 +297,7 @@ export function MyDayView({
                             label={"Phone" /* TODO-words */}
                             value={clientPhone}
                             divider
+                            pressable
                             {...phonePress}
                           />
                           <View style={{ alignSelf: "stretch" }}>
@@ -360,6 +361,7 @@ export function MyDayView({
                             label={"Phone" /* TODO-words */}
                             value={clientPhone}
                             divider
+                            pressable
                             {...phonePress}
                           />
                           <View style={{ alignSelf: "stretch" }}>
