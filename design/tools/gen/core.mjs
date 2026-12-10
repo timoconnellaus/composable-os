@@ -2358,6 +2358,9 @@ function buildPart(ctx, n, el, parentLayout) {
   if (
     ctx.mode === "screen" &&
     (ctx.press.has(n.name ?? "") ||
+      // or by its part's name, the one a layer named "ProgramLine / phone" (a slash and spaces
+      // a marker line cannot hold) is drawn with
+      (link.name && ctx.press.has(link.name)) ||
       (said && ctx.press.has(said)) ||
       // A control (a button, a tab, a toggle) is pressed wherever a screen draws it, unless its
       // link leaves its handler to the code already (onPress={…}).
