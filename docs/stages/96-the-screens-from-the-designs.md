@@ -485,7 +485,10 @@ parallel).
     8 of 9 frames match (89127, dark, is drawn differently);
     the fixer: Finish visit (markDone) on a visit on site, the late state's two texts. Owner
     question: the client's name and phone are not in the crew's reach (myVisits has neither), so the
-    text on the way is not drawn; visibility is not widened.
+    text on the way is not drawn; visibility is not widened. Answered 2026-12-10: the crew see the
+    client's name and phone for their own visits (ADR 0755 and 0756 amended: a reach's `contacts`,
+    `record.contacts`); `myVisits` gives each visit's `client` (the tenant, else the customer)
+    and My day fills the Tenant fact with it. The text on the way still waits on texting.
   - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
     adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
     the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps

@@ -90,6 +90,7 @@ import { outsideOperations } from "./outside.ts";
 import { partyOperations } from "./party.ts";
 import { personOperations } from "./person.ts";
 import { personBasicsOperations } from "./person-basics.ts";
+import { recordContactsOperations } from "./record-contacts.ts";
 import { personCodeOperations } from "./person-code.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
@@ -265,6 +266,7 @@ export const coreOperations = [
   ...screenOperations,
   ...placeOperations,
   ...personBasicsOperations,
+  ...recordContactsOperations,
   ...accessMineOperations,
   ...screenVersionOperations,
   ...todayOperations,
