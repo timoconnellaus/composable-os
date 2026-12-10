@@ -155,7 +155,6 @@ export interface StaffTimetableViewProps {
   crewWeeks: StaffTimetableViewCrewWeek[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   toggleGroupItems: StaffTimetableViewToggleGroupItem[];
-  toggleGroupValue: string;
   crewWeeks2: StaffTimetableViewCrewWeek2[];
   actionPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
@@ -222,7 +221,6 @@ export function StaffTimetableView({
   crewWeeks,
   buttonPress,
   toggleGroupItems,
-  toggleGroupValue,
   crewWeeks2,
   actionPress,
   title,
@@ -365,7 +363,7 @@ export function StaffTimetableView({
           <div className="flex flex-col gap-2 px-4 pt-3 pb-6 items-start self-stretch">
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto"
-              defaultValue={toggleGroupValue}
+              defaultValue={"Tue 8"}
               type="single"
               variant="outline"
               size="default"

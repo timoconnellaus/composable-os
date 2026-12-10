@@ -95,7 +95,6 @@ export interface PlanDayViewProps {
   detail2: string;
   detail3: string;
   toggleGroupItems: PlanDayViewToggleGroupItem[];
-  togglesValue: string;
   run: ReactNode;
   planPress?: Partial<ComponentProps<typeof Button>>;
   workRows: PlanDayViewWorkRow[];
@@ -147,7 +146,6 @@ export function PlanDayView({
   detail2,
   detail3,
   toggleGroupItems,
-  togglesValue,
   run,
   planPress,
   workRows,
@@ -523,7 +521,7 @@ export function PlanDayView({
         )}
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
-          defaultValue={togglesValue}
+          defaultValue={"Van 1"}
           type="single"
           variant="outline"
           size="default"

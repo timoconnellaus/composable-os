@@ -236,7 +236,6 @@ export interface WeekByPersonViewProps {
   crewWeeks: WeekByPersonViewCrewWeek[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   toggleGroupItems: WeekByPersonViewToggleGroupItem[];
-  togglesValue: string;
   crewWeeks2: WeekByPersonViewCrewWeek2[];
   title2: string;
   description: string;
@@ -283,7 +282,6 @@ export function WeekByPersonView({
   crewWeeks,
   buttonPress,
   toggleGroupItems,
-  togglesValue,
   crewWeeks2,
   title2,
   description,
@@ -423,10 +421,10 @@ export function WeekByPersonView({
         )}
         {!none && (
           <>
-            {!open && (
+            {!open && !choosing && !sick && !none && (
               <ToggleGroup
                 className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-                defaultValue={togglesValue}
+                defaultValue={"Tue 8"}
                 type="single"
                 variant="outline"
                 size="default"
@@ -447,7 +445,7 @@ export function WeekByPersonView({
             {open && (
               <ToggleGroup
                 className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-                defaultValue={togglesValue}
+                defaultValue={"Wed 9"}
                 type="single"
                 variant="outline"
                 size="default"
@@ -461,6 +459,27 @@ export function WeekByPersonView({
                     {...toggleGroupItem.toggleGroupItemPress}
                   >
                     {toggleGroupItem.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+            {choosing && (
+              <ToggleGroup
+                className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
+                defaultValue={"Wed 9"}
+                type="single"
+                variant="outline"
+                size="default"
+                spacing={1}
+              >
+                {toggleGroupItems.map((toggleGroupItem) => (
+                  <ToggleGroupItem
+                    key={toggleGroupItem.id}
+                    className="h-11 min-w-11"
+                    value={toggleGroupItem.day}
+                    {...toggleGroupItem.toggleGroupItemPress}
+                  >
+                    {toggleGroupItem.day}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>

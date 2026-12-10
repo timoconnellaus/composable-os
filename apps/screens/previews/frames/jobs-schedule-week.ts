@@ -6,7 +6,6 @@ import type { WeekByPersonViewProps } from "../../../../packs/jobs/blocks/jobs-s
 export const fixture = {
   /** Frame 66282. */
   main: {
-    togglesValue: "Tue 8",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -1609,7 +1608,6 @@ export const fixture = {
   },
   /** Frame 66829. */
   mainPhone: {
-    togglesValue: "Tue 8",
     title: "Week of 7 Dec",
     dayHeads: [
       {
@@ -3212,7 +3210,6 @@ export const fixture = {
   },
   /** Frame 67030. */
   open: {
-    togglesValue: "Wed 9",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -4816,7 +4813,6 @@ export const fixture = {
   },
   /** Frame 67649. */
   openPhone: {
-    togglesValue: "Wed 9",
     title: "Week of 7 Dec",
     dayHeads: [
       {
@@ -6420,7 +6416,6 @@ export const fixture = {
   },
   /** Frame 67927. */
   choosing: {
-    togglesValue: "Wed 9",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -8025,7 +8020,6 @@ export const fixture = {
   },
   /** Frame 68501. */
   choosingPhone: {
-    togglesValue: "Wed 9",
     title: "Week of 7 Dec",
     dayHeads: [
       {
@@ -9630,7 +9624,6 @@ export const fixture = {
   },
   /** Frame 68733. */
   sick: {
-    togglesValue: "Tue 8",
     title: "Week of Monday 7 December",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
     toggleGroupItems: [
@@ -11242,7 +11235,6 @@ export const fixture = {
   },
   /** Frame 69284. */
   none: {
-    togglesValue: "Tue 8",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -12846,7 +12838,6 @@ export const fixture = {
   },
   /** Frame 69510. */
   nonePhone: {
-    togglesValue: "Tue 8",
     title: "Week of 7 Dec",
     dayHeads: [
       {

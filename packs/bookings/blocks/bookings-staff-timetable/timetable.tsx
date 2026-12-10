@@ -124,7 +124,6 @@ export function timetableProps(
         };
       }),
     })),
-    toggleGroupValue: formatDay(chosen, { weekday: "short", month: false, year: false }),
     toggleGroupItems: shown.map((d) => ({
       id: d.date,
       day: formatDay(d.date, { weekday: "short", month: false, year: false }),

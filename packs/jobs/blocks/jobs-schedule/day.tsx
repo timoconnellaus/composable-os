@@ -264,7 +264,6 @@ export function ScheduleDay({
           licence: kindsOf(run),
           start: startOf(run, zone),
         }))}
-        togglesValue={shown ? crewNames(shown) : ""}
         toggleGroupItems={runs.map((run) => ({
           id: run.key,
           van: crewNames(run),

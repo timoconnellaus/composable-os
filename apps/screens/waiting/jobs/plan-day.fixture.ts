@@ -6,7 +6,6 @@ import type { PlanDayViewProps } from "./plan-day.tsx";
 export const fixture = {
   /** Frame 85115. */
   main: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -238,7 +237,6 @@ export const fixture = {
   },
   /** Frame 85520. */
   mainPhone: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -470,7 +468,6 @@ export const fixture = {
   },
   /** Frame 84557. */
   before: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -703,7 +700,6 @@ export const fixture = {
   },
   /** Frame 85725. */
   moved: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -936,7 +932,6 @@ export const fixture = {
   },
   /** Frame 86144. */
   refused: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -1169,7 +1164,6 @@ export const fixture = {
   },
   /** Frame 86558. */
   send: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -1402,7 +1396,6 @@ export const fixture = {
   },
   /** Frame 87005. */
   sendPhone: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -1635,7 +1628,6 @@ export const fixture = {
   },
   /** Frame 87253. */
   sent: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
@@ -1868,7 +1860,6 @@ export const fixture = {
   },
   /** Frame 87667. */
   unfitted: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     attentionLabel: "Needs attention",
     attentionLabel2: "Needs attention",
@@ -2101,7 +2092,6 @@ export const fixture = {
   },
   /** Frame 88088. */
   none: {
-    togglesValue: "Van 1",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
