@@ -237,7 +237,12 @@ describe("a session's parts", () => {
         }
       />,
     );
-    expect(host.querySelectorAll("rn-view rn-view rn-view rn-view").length).toBe(3);
+    // The track's row of steps holds one cell a step (each cell a Step round its look).
+    const row = host.querySelector("rn-view > rn-view");
+    expect(row?.children.length).toBe(3);
+    expect(
+      [...host.querySelectorAll("[data-selected]")].map((s) => s.getAttribute("data-selected")),
+    ).toEqual(["false", "true", "false"]);
   });
 });
 
