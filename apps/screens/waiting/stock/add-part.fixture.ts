@@ -6,6 +6,7 @@ import type { AddPartViewProps } from "./add-part.tsx";
 export const fixture = {
   /** Frame 119189. */
   main: {
+    partsUsedLine: "Replace toilet inlet valve · from Van 1",
     groupHeadings: [
       {
         id: "1",
@@ -165,6 +166,7 @@ export const fixture = {
   },
   /** Frame 119399. */
   search: {
+    partsUsedLine: "Replace toilet inlet valve · from Van 1",
     groupHeadings: [
       {
         id: "1",
@@ -325,6 +327,7 @@ export const fixture = {
   },
   /** Frame 119457. */
   setNumber: {
+    partsUsedLine: "Replace toilet inlet valve · from Van 1",
     count: 2,
     van: "Van 1",
     query: "inlet",
