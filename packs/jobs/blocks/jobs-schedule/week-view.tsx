@@ -138,6 +138,13 @@ export interface WeekByPersonViewTimelineEntry {
   hasBody: boolean;
 }
 
+export interface WeekByPersonViewPartyCard {
+  id: string;
+  removeCrewPress?: Partial<ComponentProps<typeof Button>>;
+  crewName: string;
+  van: string;
+}
+
 export interface WeekByPersonViewCrewWeek3 {
   id: string;
   line: string;
@@ -216,10 +223,10 @@ export interface WeekByPersonViewProps {
   bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
   dayHeads: WeekByPersonViewDayHead[];
+  visitChips15: WeekByPersonViewVisitChip[];
   line4: string;
   name4: string;
   personBandPress4?: Partial<ComponentProps<typeof PersonBand>>;
-  visitChips16: WeekByPersonViewVisitChip[];
   visitChips17: WeekByPersonViewVisitChip3[];
   crewWeeks: WeekByPersonViewCrewWeek[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -229,11 +236,8 @@ export interface WeekByPersonViewProps {
   visitChips22: WeekByPersonViewVisitChip3[];
   description: string;
   movePress?: Partial<ComponentProps<typeof Button>>;
-  openWorkOrderPress?: Partial<ComponentProps<typeof Button>>;
+  openJobPress?: Partial<ComponentProps<typeof Button>>;
   window: string;
-  removeCrewPress?: Partial<ComponentProps<typeof Button>>;
-  crewName: string;
-  van: string;
   lengthAndLicence: string;
   textPress?: Partial<ComponentProps<typeof Button>>;
   callPress?: Partial<ComponentProps<typeof Button>>;
@@ -241,6 +245,7 @@ export interface WeekByPersonViewProps {
   name5: string;
   partyRole: string;
   timelineEntries: WeekByPersonViewTimelineEntry[];
+  partyCards: WeekByPersonViewPartyCard[];
   title3: string;
   crewWeeks3: WeekByPersonViewCrewWeek3[];
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -262,10 +267,10 @@ export function WeekByPersonView({
   bookVisitPress,
   title,
   dayHeads,
+  visitChips15,
   line4,
   name4,
   personBandPress4,
-  visitChips16,
   visitChips17,
   crewWeeks,
   buttonPress,
@@ -275,11 +280,8 @@ export function WeekByPersonView({
   visitChips22,
   description,
   movePress,
-  openWorkOrderPress,
+  openJobPress,
   window,
-  removeCrewPress,
-  crewName,
-  van,
   lengthAndLicence,
   textPress,
   callPress,
@@ -287,6 +289,7 @@ export function WeekByPersonView({
   name5,
   partyRole,
   timelineEntries,
+  partyCards,
   title3,
   crewWeeks3,
   cancelPress,
@@ -610,7 +613,7 @@ export function WeekByPersonView({
                       />
                       <WeekDay
                         className="self-stretch *:self-stretch w-auto"
-                        content={visitChips16.map((visitChip) => (
+                        content={visitChips15.map((visitChip) => (
                           <VisitChip
                             key={visitChip.id}
                             className="self-stretch"
@@ -785,9 +788,9 @@ export function WeekByPersonView({
                     className="h-9 self-stretch w-auto"
                     variant="outline"
                     size="default"
-                    {...openWorkOrderPress}
+                    {...openJobPress}
                   >
-                    {"Open work order" /* TODO-words */}
+                    {"Open job" /* TODO-words */}
                   </Button>
                 </>
               }
@@ -799,20 +802,28 @@ export function WeekByPersonView({
                     label={"Window" /* TODO-words */}
                     value={window}
                   />
-                  <PartyCard
-                    className="self-stretch"
-                    frame="card"
-                    actions={
-                      <Button className="h-8" variant="outline" size="sm" {...removeCrewPress}>
-                        {"Remove" /* TODO-words */}
-                      </Button>
-                    }
-                    hasActions
-                    hasDetail={false}
-                    hasNote={false}
-                    name={crewName}
-                    partyRole={`Crew · ${van}` /* TODO-words */}
-                  />
+                  {partyCards.map((partyCard) => (
+                    <PartyCard
+                      key={partyCard.id}
+                      className="self-stretch"
+                      frame="card"
+                      actions={
+                        <Button
+                          className="h-8"
+                          variant="outline"
+                          size="sm"
+                          {...partyCard.removeCrewPress}
+                        >
+                          {"Remove" /* TODO-words */}
+                        </Button>
+                      }
+                      hasActions
+                      hasDetail={false}
+                      hasNote={false}
+                      name={partyCard.crewName}
+                      partyRole={`Crew · ${partyCard.van}` /* TODO-words */}
+                    />
+                  ))}
                   <DetailItem
                     className="self-stretch"
                     label={"Length and licence" /* TODO-words */}
@@ -876,9 +887,9 @@ export function WeekByPersonView({
                     className="h-11 self-stretch w-auto"
                     variant="outline"
                     size="touch"
-                    {...openWorkOrderPress}
+                    {...openJobPress}
                   >
-                    {"Open work order" /* TODO-words */}
+                    {"Open job" /* TODO-words */}
                   </Button>
                 </>
               }
@@ -890,25 +901,28 @@ export function WeekByPersonView({
                     label={"Window" /* TODO-words */}
                     value={window}
                   />
-                  <PartyCard
-                    className="self-stretch"
-                    frame="card"
-                    actions={
-                      <Button
-                        className="h-11 min-w-11"
-                        variant="outline"
-                        size="touch"
-                        {...removeCrewPress}
-                      >
-                        {"Remove" /* TODO-words */}
-                      </Button>
-                    }
-                    hasActions
-                    hasDetail={false}
-                    hasNote={false}
-                    name={crewName}
-                    partyRole={`Crew · ${van}` /* TODO-words */}
-                  />
+                  {partyCards.map((partyCard) => (
+                    <PartyCard
+                      key={partyCard.id}
+                      className="self-stretch"
+                      frame="card"
+                      actions={
+                        <Button
+                          className="h-11 min-w-11"
+                          variant="outline"
+                          size="touch"
+                          {...partyCard.removeCrewPress}
+                        >
+                          {"Remove" /* TODO-words */}
+                        </Button>
+                      }
+                      hasActions
+                      hasDetail={false}
+                      hasNote={false}
+                      name={partyCard.crewName}
+                      partyRole={`Crew · ${partyCard.van}` /* TODO-words */}
+                    />
+                  ))}
                   <DetailItem
                     className="self-stretch"
                     label={"Length and licence" /* TODO-words */}

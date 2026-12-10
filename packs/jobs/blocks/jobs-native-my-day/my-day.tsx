@@ -132,7 +132,6 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
     ...NOT_YET,
     date: today,
     count: day.visits.length,
-    day: today,
     day2: today,
     // The day's clock is read in its visits' zone, never the phone's.
     timeZone: zone,

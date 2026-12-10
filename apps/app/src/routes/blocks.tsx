@@ -6,6 +6,8 @@
 // with a customer's cookie, that customer; with neither, the public. A prop given as
 // `"signIn": "customer"` is the host's own customer sign-in by code (the two calls a client app's
 // sign-in block makes through its own routes), for a block that signs a guest in on the spot.
+// `"packs": ["rostering"]` gives the block other packs' hooks too, each as the prop named for it
+// (Jobs' schedule reads the roster through Rostering's).
 // `"Turnstile": "test"` is a stand-in for the app's Turnstile widget (Forms' blocks, stage 29)
 // that gives Cloudflare's test token at once, which the local runner's test secret accepts.
 //
@@ -143,6 +145,44 @@ function usePackHooks(pack: string, onFail: (message: string) => void): AnyHooks
   return hooks?.pack === pack ? hooks.hooks : null;
 }
 
+/**
+ * Other packs' hooks a block takes beside its own, named in its props (`"packs": ["rostering"]`):
+ * Jobs' schedule reads who goes where through Rostering's. Null until every one has loaded.
+ */
+function useMorePackHooks(
+  packs: readonly string[],
+  onFail: (message: string) => void,
+): Record<string, AnyHooks> | null {
+  const key = packs.join(",");
+  const [loaded, setLoaded] = useState<{ key: string; hooks: Record<string, AnyHooks> } | null>(
+    null,
+  );
+  useEffect(() => {
+    let live = true;
+    const names = key ? key.split(",") : [];
+    Promise.all(
+      names.map(async (name) => {
+        const load = PACK_HOOKS[name];
+        if (!load) throw new Error(`No pack ${name}`);
+        const { createHooks, calls } = await load();
+        const make = createHooks as (react: unknown, client: unknown) => AnyHooks;
+        const react = { useQuery, useMutation, useState, useEffect };
+        return [name, make(react, browserClient(calls as Record<string, HookCalls>))] as const;
+      }),
+    )
+      .then((pairs) => {
+        if (live) setLoaded({ key, hooks: Object.fromEntries(pairs) });
+      })
+      .catch((error: unknown) => {
+        if (live) onFail(String(error));
+      });
+    return () => {
+      live = false;
+    };
+  }, [key, onFail]);
+  return loaded?.key === key ? loaded.hooks : null;
+}
+
 /** Cloudflare's test widget's token, at once: what its always-passing test site key gives. */
 function TestTurnstile({ onToken }: { onToken: (token: string | null) => void }) {
   useEffect(() => onToken("XXXX.DUMMY.TOKEN.XXXX"), [onToken]);
@@ -248,6 +288,17 @@ function WithPackSections({
   return children(usePortalSections(account, `${window.location.origin}/blocks`));
 }
 
+/** The other packs a block's props name for their hooks (`"packs": […]`). */
+function morePacks(props: string | undefined): string[] {
+  if (!props) return [];
+  try {
+    const { packs } = JSON.parse(props) as { packs?: unknown };
+    return Array.isArray(packs) ? packs.filter((p): p is string => typeof p === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 function BlocksPage() {
   const { block, component, props } = Route.useSearch();
   const [Component, setComponent] = useState<ComponentType<Record<string, unknown>> | null>(null);
@@ -256,6 +307,7 @@ function BlocksPage() {
   const base = block?.startsWith("web-") ?? false;
   const pack = base ? "" : (block?.split("-")[0] ?? "");
   const hooks = usePackHooks(pack, setFailed);
+  const more = useMorePackHooks(morePacks(props), setFailed);
   const [agreements] = useState(() =>
     createAgreementsHooks(
       { useQuery, useMutation } as never,
@@ -297,12 +349,13 @@ function BlocksPage() {
   if (!import.meta.env.DEV) return <p>Blocks are mounted here in development only.</p>;
   if (!block || !component) return <p>Name a block and its export: /blocks?block=…&component=…</p>;
   if (failed) return <FieldError>{failed}</FieldError>;
-  if (!Component || (!hooks && !base)) return <p aria-busy="true">Loading {block}…</p>;
-  const extra = props ? (JSON.parse(props) as Record<string, unknown>) : {};
+  if (!Component || (!hooks && !base) || !more) return <p aria-busy="true">Loading {block}…</p>;
+  const { packs: _packs, ...extra } = props ? (JSON.parse(props) as Record<string, unknown>) : {};
   if (extra.signIn === "customer") extra.signIn = customerSignIn;
   if (extra.Turnstile === "test") extra.Turnstile = TestTurnstile;
   const given = {
     ...(base ? { account } : { [pack]: hooks }),
+    ...more,
     agreements,
     notes,
     // What a client app gives My account: leaving after sign-out or deleting the account.

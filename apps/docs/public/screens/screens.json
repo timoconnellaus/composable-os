@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "2e8c63cd441acaeb"
+    "fingerprint": "2d50fad01820895b"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -213,13 +213,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "79795abb65399875"
+    "fingerprint": "c7c82e061aca3256"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "26f72e90d6ef2f6c"
+    "fingerprint": "159f93876b09f1a2"
   },
   "jobs-parts": {
     "skin": "web",
@@ -231,7 +231,7 @@
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "c0525ee379eb73fd"
+    "fingerprint": "1ef3370197c59c2e"
   },
   "jobs-work-orders": {
     "skin": "web",
@@ -639,7 +639,7 @@
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "7a4b16d35cd87ef4"
+    "fingerprint": "d295280890bab0b4"
   },
   "shop-basket": {
     "skin": "web",
@@ -650,7 +650,7 @@
   "shop-checkout": {
     "skin": "web",
     "width": 640,
-    "height": 966,
+    "height": 1098,
     "fingerprint": "bcd5e3fcfb7eb4c9"
   },
   "shop-item": {
@@ -950,8 +950,8 @@
   "ui-schedule": {
     "skin": "web",
     "width": 640,
-    "height": 185,
-    "fingerprint": "f8f9d9081ea779b3"
+    "height": 186,
+    "fingerprint": "2a1dac965a0e3f5a"
   },
   "ui-search-select": {
     "skin": "web",
@@ -1101,7 +1101,7 @@
     "skin": "web",
     "width": 640,
     "height": 188,
-    "fingerprint": "8d9c49fb9807c218"
+    "fingerprint": "421681cbb66713c1"
   },
   "web-account": {
     "skin": "web",

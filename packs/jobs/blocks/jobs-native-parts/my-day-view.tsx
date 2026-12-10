@@ -37,6 +37,10 @@ export interface MyDayViewProps {
   address: string;
   job: string;
   window: string;
+  role: string;
+  clientName: string;
+  clientPhone: string;
+  phonePress?: Partial<ComponentProps<typeof Fact>>;
   address2: string;
   summary: string;
   message: string;
@@ -44,10 +48,6 @@ export interface MyDayViewProps {
   phone: string;
   n: number;
   total: number;
-  role: string;
-  clientName: string;
-  clientPhone: string;
-  phonePress?: Partial<ComponentProps<typeof Fact>>;
   value: string;
   value2: string;
   crewNotes: string;
@@ -113,6 +113,10 @@ export function MyDayView({
   address,
   job,
   window,
+  role,
+  clientName,
+  clientPhone,
+  phonePress,
   address2,
   summary,
   message,
@@ -120,10 +124,6 @@ export function MyDayView({
   phone,
   n,
   total,
-  role,
-  clientName,
-  clientPhone,
-  phonePress,
   value,
   value2,
   crewNotes,
@@ -219,6 +219,24 @@ export function MyDayView({
                       </Text>
                     </View>
                   </View>
+                  <View style={{ alignSelf: "stretch" }}>
+                    <List>
+                      {
+                        <>
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            pressable
+                            {...phonePress}
+                          />
+                        </>
+                      }
+                    </List>
+                  </View>
                   {startPress !== undefined && (
                     <View style={{ alignSelf: "stretch" }}>
                       <Button
@@ -244,6 +262,24 @@ export function MyDayView({
                   </View>
                   <View style={{ alignSelf: "stretch" }}>
                     <VisitHeading address={address} summary={summary} />
+                  </View>
+                  <View style={{ alignSelf: "stretch" }}>
+                    <List>
+                      {
+                        <>
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            pressable
+                            {...phonePress}
+                          />
+                        </>
+                      }
+                    </List>
                   </View>
                   <View style={{ alignSelf: "stretch" }}>
                     <MessageDraft
@@ -482,6 +518,24 @@ export function MyDayView({
                     <VisitHeading address={address} summary={summary} />
                   </View>
                   <View style={{ alignSelf: "stretch" }}>
+                    <List>
+                      {
+                        <>
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            pressable
+                            {...phonePress}
+                          />
+                        </>
+                      }
+                    </List>
+                  </View>
+                  <View style={{ alignSelf: "stretch" }}>
                     <MessageDraft
                       to={`Text to ${name} · ${phone}` /* TODO-words */}
                       message={message}
@@ -635,6 +689,24 @@ export function MyDayView({
                         {window}
                       </Text>
                     </View>
+                  </View>
+                  <View style={{ alignSelf: "stretch" }}>
+                    <List>
+                      {
+                        <>
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            pressable
+                            {...phonePress}
+                          />
+                        </>
+                      }
+                    </List>
                   </View>
                   <View style={styles.effects}>
                     {texts.map((text) => (

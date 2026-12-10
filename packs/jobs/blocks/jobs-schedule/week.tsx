@@ -188,9 +188,8 @@ export function ScheduleWeek({
       setRefusal(rosterRefusal(error).message);
     }
   };
-  // The sheet's crew card is one person's: Remove takes them off the visit (their crew place is
-  // cancelled), and the sheet closes, the visit then being nobody's on the week.
-  const onlyCrew = opened?.crew.length === 1 ? opened.crew[0] : undefined;
+  // The sheet has a crew card for each person on the visit: Remove takes that person off it (their
+  // crew place is cancelled), and the sheet closes, the week drawn again without them.
   const takeOff = async (placeId: string) => {
     if (!remove) return;
     setRefusal(null);
@@ -220,7 +219,6 @@ export function ScheduleWeek({
   const lastRow = phone[phone.length - 1];
   const book = onBook ? { onClick: onBook } : { disabled: true };
   const open = opened !== null && jobs !== undefined;
-  const crewOf = (visit: DayVisit) => visit.crew.map((c) => c.name).join(", ");
   const minutes =
     opened?.endsAt && opened.startsAt
       ? Math.round((Date.parse(opened.endsAt) - Date.parse(opened.startsAt)) / 60_000)
@@ -279,7 +277,7 @@ export function ScheduleWeek({
         line4={lastRow?.line ?? ""}
         name4={lastRow?.name ?? ""}
         personBandPress4={lastRow?.personBandPress}
-        visitChips16={lastRow?.visitChips ?? []}
+        visitChips15={lastRow?.visitChips ?? []}
         visitChips22={lastRow?.visitChips ?? []}
         visitChips17={lastRow?.visitChips ?? []}
         title2={opened?.title ?? ""}
@@ -289,15 +287,15 @@ export function ScheduleWeek({
             ? `${formatDay(opened.startsAt, { zone, weekday: "short", year: false })}, ${formatClockRange(opened.startsAt, opened.endsAt, zone)}`
             : "")
         }
-        crewName={opened ? crewOf(opened) : ""}
-        // A van is not in the roster yet. The card is one person's: with several on the visit,
-        // whom Remove takes off is not drawn, so it waits for a card each.
-        van=""
-        removeCrewPress={
-          onlyCrew && remove
-            ? { onClick: () => void takeOff(onlyCrew.placeId), disabled: remove.isPending }
-            : { disabled: true }
-        }
+        partyCards={(opened?.crew ?? []).map((c) => ({
+          id: c.placeId,
+          crewName: c.name,
+          // A van is not in the roster yet.
+          van: "",
+          removeCrewPress: remove
+            ? { onClick: () => void takeOff(c.placeId), disabled: remove.isPending }
+            : { disabled: true },
+        }))}
         lengthAndLicence={[minutes !== null ? plural(minutes, "min") : "", opened?.kind]
           .filter(Boolean)
           .join(" · ")}
@@ -323,7 +321,7 @@ export function ScheduleWeek({
               }
             : { disabled: true }
         }
-        openWorkOrderPress={
+        openJobPress={
           openVisit?.job && onOpenJob
             ? { onClick: () => onOpenJob(openVisit.job as string) }
             : { disabled: true }
