@@ -32,5 +32,6 @@ Through its hooks; the host decides what each caller may do.
 - [`x.jobs.moveVisit`](/packs/jobs/tools/#movevisit)
 - [`x.jobs.cancelVisit`](/packs/jobs/tools/#cancelvisit)
 - [`x.jobs.assignCrew`](/packs/jobs/tools/#assigncrew)
+- [`x.jobs.removeCrew`](/packs/jobs/tools/#removecrew)
 
 Source: [packs/jobs/blocks/jobs-schedule](https://github.com/timoconnellaus/composable-os/tree/main/packs/jobs/blocks/jobs-schedule).
