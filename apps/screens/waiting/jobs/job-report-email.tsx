@@ -17,6 +17,7 @@ export interface JobReportEmailViewProps {
   from2: string;
   fromLines: string;
   number: string;
+  title: string;
   property: string;
   yourWorkOrder: string;
   visit: string;
@@ -33,6 +34,7 @@ export function JobReportEmailView({
   from2,
   fromLines,
   number,
+  title,
   property,
   yourWorkOrder,
   visit,
@@ -57,6 +59,7 @@ export function JobReportEmailView({
               from={from2}
               fromLines={fromLines}
               number={number}
+              title={title}
             />
             <div className="flex flex-wrap gap-x-6 gap-y-4 items-start self-stretch">
               <DetailItem

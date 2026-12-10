@@ -219,13 +219,13 @@
     "skin": "web",
     "width": 640,
     "height": 350,
-    "fingerprint": "d73ff4559b3a1968"
+    "fingerprint": "63951eab6a8817ed"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "128de3d2f8605245"
+    "fingerprint": "7797be8d805fa099"
   },
   "jobs-work-orders": {
     "skin": "web",
@@ -429,7 +429,7 @@
     "skin": "web",
     "width": 1024,
     "height": 2927,
-    "fingerprint": "5351b44fc656c8cb"
+    "fingerprint": "58d084fd3beb232d"
   },
   "programs-class-today": {
     "skin": "web",
@@ -957,7 +957,7 @@
     "skin": "web",
     "width": 480,
     "height": 166,
-    "fingerprint": "c837501715727169"
+    "fingerprint": "e6aa051248fa60bd"
   },
   "ui-sheet": {
     "skin": "web",
