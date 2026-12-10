@@ -373,8 +373,16 @@ describe("the waitlist (step 5)", () => {
       as(a),
     );
     expect(await counter(k)).toEqual({ places: 1, held: 1, taken: 0 });
-    const shown = await run<{ status: string }>("capacity.get", { object: CLASS, id: k }, guest);
+    const shown = await run<{ status: string; waitlist?: unknown }>(
+      "capacity.get",
+      { object: CLASS, id: k },
+      guest,
+    );
     expect(shown.status).toBe("sold_out");
+    // The public is told how many wait, never who, and when the waitlist stops (stage 96 step 7).
+    expect(shown.waitlist).toEqual({ waiting: 2, closesAt: expect.any(String) });
+    // Of how many (show: exact), and until when a place taken now is cancelled in time.
+    expect(shown).toMatchObject({ places: 1, requests: { cancel: expect.any(String) } });
     // Someone booking now joins the waitlist behind them.
     expect(await book(d, k)).toMatchObject({ result: "waiting", position: 3 });
 

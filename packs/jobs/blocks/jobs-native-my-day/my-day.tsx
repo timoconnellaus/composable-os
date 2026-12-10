@@ -51,8 +51,6 @@ const NOT_YET = {
   place2: "",
   status: "",
   time3: "",
-  // The time back at the depot, as words, waits on runs.
-  time7: "",
   drive2: "",
   detail3: "",
   place3: "",

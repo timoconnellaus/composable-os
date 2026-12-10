@@ -18,6 +18,7 @@ import {
   valuesIn,
 } from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
+import { linkOf } from "./links.mjs";
 import { openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -3087,6 +3088,56 @@ describe("a screen from its frame", () => {
     expect(toCheck).toBeTruthy();
     expect(finished).toBeTruthy();
     expect(toCheck).not.toBe(finished);
+  });
+
+  it("takes a set's own link over a variant's stale copy, its file from the variant when the set's gives none", () => {
+    const doc = { file: "x.figcraft", fromLibrary: new Map(), libraries: new Map() };
+    const connect = { get: () => undefined, regions: new Map() };
+    const link = (name, template, extra = {}) => ({ language: "react", name, template, ...extra });
+    // Dialog: the same code part, the variant's template without size={size} (trade 307737).
+    const dialogSet = {
+      id: 1,
+      name: "Dialog",
+      code_links: [
+        link("DialogContent", "<DialogContent size={size} />", {
+          source: "packages/ui/src/components/dialog.tsx",
+        }),
+      ],
+    };
+    const wide = {
+      id: 2,
+      name: "size=wide",
+      code_links: [
+        link("DialogContent", "<DialogContent />", {
+          source: "packages/ui/src/components/dialog.tsx",
+        }),
+      ],
+    };
+    expect(linkOf(doc, wide, dialogSet, connect).template).toBe("<DialogContent size={size} />");
+    // Native / Fact: the set's link names NativeFact and no file; the variant's, Fact in its file
+    // without pressable={pressable} (trade 310873).
+    const factSet = {
+      id: 3,
+      name: "Native / Fact",
+      code_links: [link("NativeFact", "<Fact value={value} pressable={pressable} />")],
+    };
+    const pressable = {
+      id: 4,
+      name: "pressable=true",
+      code_links: [
+        link("Fact", "<Fact value={value} />", {
+          source: "blocks/native-base/fact.tsx",
+          import_path: "./native-base/fact.tsx",
+        }),
+      ],
+    };
+    const fact = linkOf(doc, pressable, factSet, connect);
+    expect(fact.template).toBe("<Fact value={value} pressable={pressable} />");
+    expect(fact.source).toBe("blocks/native-base/fact.tsx");
+    // A variant with no set link keeps its own.
+    expect(linkOf(doc, pressable, { id: 5, name: "Bare" }, connect).template).toBe(
+      "<Fact value={value} />",
+    );
   });
 
   it("has a group that chooses one over rows take the pressed row's value (a chosen day)", () => {

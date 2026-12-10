@@ -69,18 +69,21 @@ export function linkOf(doc, comp, set, connect) {
     (holder?.code_links ?? []).find(
       (l) => !l.language || l.language === "react" || l.language === "raw",
     );
-  // A variant's own link for the same code part as its set's is a stale copy (FigCraft cannot
-  // remove one variant's link): the set's link is the current one (Dialog size=wide, 307737).
+  // A set's own link is its variants' link: a variant's own is a stale copy FigCraft cannot remove
+  // (Dialog size=wide 307737 without size={size}; Native / Fact pressable=true 310873 without
+  // pressable={pressable}, named Fact where the set's is NativeFact). None in the files means
+  // anything else (each is the set's template less a prop added since).
   const setLink = set && set !== comp ? reactLink(set) : null;
   for (const holder of [comp, set]) {
-    let own = reactLink(holder);
-    if (
-      holder === comp &&
-      own?.name &&
-      setLink?.name === own.name &&
-      (setLink.source ?? "") === (own.source ?? "")
-    )
-      own = setLink;
+    const mine = reactLink(holder);
+    // The set's template; its code part's name and file from the variant's when the set's link
+    // gives no file (NativeFact, no source; the variant's Fact in blocks/native-base/fact.tsx).
+    const own =
+      holder === comp && setLink?.name
+        ? setLink.source || !mine?.source
+          ? setLink
+          : { ...setLink, name: mine.name, source: mine.source, import_path: mine.import_path }
+        : mine;
     // A part that has moved out of the app: the library still names it in apps/ until the
     // repository's links are loaded into it (stage 95 step 9), and the repository's link is right.
     if (

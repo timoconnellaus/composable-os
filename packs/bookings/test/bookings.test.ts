@@ -70,6 +70,9 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         id: "cls_1",
         status: "available",
         available: 9,
+        places: 14,
+        waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
+        requests: { cancel: "2026-12-02T03:00:00.000Z" },
       }),
       "person.get": (input) =>
         input.id === "per_ann" ? { id: "per_ann", displayName: "Ann" } : null,
@@ -535,7 +538,9 @@ describe("bookings pack (test host)", () => {
         room: { id: "room_1", name: "Main room" },
         staffMember: { id: "coach_1", name: "Robin", photo: null },
         notes: "Bring a towel",
-        places: { status: "available", available: 9 },
+        places: { status: "available", available: 9, places: 14 },
+        waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
+        cancelBy: "2026-12-02T03:00:00.000Z",
       },
     ]);
     const asked = h.calls.find((c) => c.operation === "public.list");

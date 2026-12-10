@@ -176,6 +176,51 @@ export function placesLabel(places: TimetableClass["places"]): string {
   return places.available === 1 ? "1 place left" : `${places.available} places left`;
 }
 
+/** "5 of 14 places left": a class's places left of how many, as the host told them ("Full"). */
+export function placesOfLabel(places: TimetableClass["places"]): string {
+  const left = places.available;
+  if (places.status === "sold_out" || left == null || places.places == null) {
+    return placesLabel(places);
+  }
+  return `${left} of ${places.places} ${left === 1 && places.places === 1 ? "place" : "places"} left`;
+}
+
+/**
+ * Until when a place booked now is cancelled in time, as the host said (`cancelBy`): "Cancel for
+ * free until 2:30 pm today", "… until Thu 10 Dec, 2:00 am"; "A cancel now is late" once it has
+ * passed; empty when the host did not say.
+ */
+export function cancelFreeLabel(
+  klass: Pick<TimetableClass, "cancelBy" | "timeZone">,
+  locale?: string,
+  now: Date = new Date(),
+): string {
+  if (!klass.cancelBy) return "";
+  if (Date.parse(klass.cancelBy) <= now.getTime()) return "A cancel now is late";
+  const until = cancelByLabel({ state: "booked", ...klass }, locale);
+  return `Cancel for free ${until.charAt(0).toLowerCase()}${until.slice(1)}`;
+}
+
+/** "Full · 1 waiting": a class's places and, once it is full, how many wait (the host's count). */
+export function placesAndWaiting(klass: Pick<TimetableClass, "places" | "waitlist">): string {
+  const waiting = klass.waitlist?.waiting ?? 0;
+  const places = placesLabel(klass.places);
+  return klass.places.status === "sold_out" && waiting > 0
+    ? `${places} · ${waiting} waiting`
+    : places;
+}
+
+/** "Wed 9 Dec, 3:30 pm": until when a class's waitlist moves people in, in its own zone. */
+export function waitlistCloses(
+  klass: Pick<TimetableClass, "waitlist" | "timeZone">,
+  locale?: string,
+): string {
+  const at = klass.waitlist?.closesAt;
+  if (!at) return "";
+  const zone = klass.timeZone;
+  return `${formatDay(at, { zone, weekday: "short", year: false, locale })}, ${formatClock(at, zone)}`;
+}
+
 /** The message to show for a refusal the host gave (with when booking opens, if it said). */
 export function refusalMessage(
   result: { message: string; opensAt: string | null; reason: string },

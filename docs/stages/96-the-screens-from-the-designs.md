@@ -575,8 +575,26 @@ parallel).
   My bookings asks the in-time cancel (27610) or the late one (27290) as the host answers. Frames:
   staff timetable 13 of 13, website timetable and My bookings 10 of 11 (28461: the phone dialog's
   footer stacks, the design draws it in a row). `bookings.spec.ts` 9 of 9.
-  Not designed yet: the timetable's own waiting count, room and the waitlist's cut-off in the
-  dialogs (the timetable operation does not give a member them; the dialog says what it has).
+  Built (c346affc2 and after): the shared dialog and alert dialog footers are a row at every width
+  that wraps, their headers left-aligned, as the library draws them (web base regenerated; the
+  full frames check moves no other dialog: 387 of 470, no phone dialog newly failing). 28461's
+  footer now matches. Corners (6ac717bf8): `rounded-sm` to `xl` follow the brand's radius tokens
+  (the library's radius-* roles) where they are set, so a Ghetto dialog is 4 px as drawn; full
+  frames 394 of 470 after. 28461's dialog still sits 27 px lower than drawn: the design places it
+  off-centre (top 200 in the 760 frame; centred would be 283, the harness's 648 window gives 227),
+  raised. parts-links (a012eacfb): a width prop (`breakpoint`) is not a design variant.
+  **A customer-facing field change, for the owner's review:** `capacity.get` now tells everyone
+  who may ask about a class's places how many wait (never who) and when its waitlist stops moving
+  people in (`waitlist: { waiting, closesAt }`, worked out in the host's seam,
+  `visibility/capacity.ts`; ADR 0433 amended). `x.bookings.timetable` and `classGet` pass it
+  on (`waitlist`); the website's full class reads "Full · 1 waiting" and its dialog says how many
+  wait and "a place that comes free before <the cut-off>". The room was already given and said.
+  Also for the owner's review: with `show: "exact"` an outsider is told how many places the
+  record has (`places`), and `requests: { cancel }`, until when a place booked now is cancelled in
+  time; the timetable passes them on (`places.places`, `cancelBy`) and the open class's dialog
+  says "5 of 14 places left. Cancel for free until 2:30 pm today." (ADR 0433 amended).
+  Tests: core `waitlist.test.ts` 20 of 20, `capacity-behaviour.test.ts` 26 of 26, the pack's 37
+  of 37, the runner's `bookings-waitlist.test.ts` 11 of 11 (under load, with a longer timeout).
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
