@@ -2,11 +2,11 @@
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { compare, isField, propsOf } from "../structure.mjs";
+import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
-import { node, openDocument } from "./read.mjs";
+import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
@@ -2792,6 +2792,19 @@ describe("the frames check's structure check", () => {
 
   it("passes what the design holds", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
+  });
+
+  it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // The Book a visit sheet over the page (frame 72007), as the frames check places it.
+    const find = (n) =>
+      n.type === "instance" && n.name === "Sheet"
+        ? n
+        : children(doc, n).reduce((hit, k) => hit ?? find(k), null);
+    const sheet = find(node(doc, 72007));
+    const { parts } = expected(doc, sheet, { placed: true });
+    expect(parts.some((p) => p.name.startsWith("OptionCard"))).toBe(true);
+    expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
 
   it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {
