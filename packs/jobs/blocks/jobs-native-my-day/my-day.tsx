@@ -68,6 +68,7 @@ const NOT_YET = {
   window3: "",
   time6: "",
   drive5: "",
+  time7: "",
   texts: [],
   minutes: 0,
   startPress: undefined,

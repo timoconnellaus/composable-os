@@ -219,17 +219,18 @@ export function MyDayView({
                       </Text>
                     </View>
                   </View>
-                  <View style={{ width: 358 }}>
+                  <View style={{ alignSelf: "stretch" }}>
                     <List>
                       {
                         <>
-                          <View style={{ width: 342 }}>
+                          <View style={{ alignSelf: "stretch" }}>
                             <Fact label={role} value={clientName} divider={false} />
                           </View>
                           <Fact
                             label={"Phone" /* TODO-words */}
                             value={clientPhone}
                             divider
+                            pressable
                             {...phonePress}
                           />
                         </>
@@ -262,17 +263,18 @@ export function MyDayView({
                   <View style={{ alignSelf: "stretch" }}>
                     <VisitHeading address={address} summary={summary} />
                   </View>
-                  <View style={{ width: 358 }}>
+                  <View style={{ alignSelf: "stretch" }}>
                     <List>
                       {
                         <>
-                          <View style={{ width: 342 }}>
+                          <View style={{ alignSelf: "stretch" }}>
                             <Fact label={role} value={clientName} divider={false} />
                           </View>
                           <Fact
                             label={"Phone" /* TODO-words */}
                             value={clientPhone}
                             divider
+                            pressable
                             {...phonePress}
                           />
                         </>
@@ -515,17 +517,18 @@ export function MyDayView({
                   <View style={{ alignSelf: "stretch" }}>
                     <VisitHeading address={address} summary={summary} />
                   </View>
-                  <View style={{ width: 358 }}>
+                  <View style={{ alignSelf: "stretch" }}>
                     <List>
                       {
                         <>
-                          <View style={{ width: 342 }}>
+                          <View style={{ alignSelf: "stretch" }}>
                             <Fact label={role} value={clientName} divider={false} />
                           </View>
                           <Fact
                             label={"Phone" /* TODO-words */}
                             value={clientPhone}
                             divider
+                            pressable
                             {...phonePress}
                           />
                         </>
@@ -687,17 +690,18 @@ export function MyDayView({
                       </Text>
                     </View>
                   </View>
-                  <View style={{ width: 358 }}>
+                  <View style={{ alignSelf: "stretch" }}>
                     <List>
                       {
                         <>
-                          <View style={{ width: 342 }}>
+                          <View style={{ alignSelf: "stretch" }}>
                             <Fact label={role} value={clientName} divider={false} />
                           </View>
                           <Fact
                             label={"Phone" /* TODO-words */}
                             value={clientPhone}
                             divider
+                            pressable
                             {...phonePress}
                           />
                         </>

@@ -610,7 +610,7 @@ export const fixture = {
         ],
       },
     ],
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -1308,26 +1308,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -1346,7 +1326,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -1395,7 +1375,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -1430,7 +1410,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -1442,25 +1422,23 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -1586,6 +1564,38 @@ export const fixture = {
             state: "default",
           },
         ],
+      },
+    ],
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
       },
     ],
   },
@@ -2195,7 +2205,7 @@ export const fixture = {
         ],
       },
     ],
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -2893,26 +2903,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -2931,7 +2921,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -2980,7 +2970,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -3015,7 +3005,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -3027,25 +3017,23 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -3171,11 +3159,43 @@ export const fixture = {
             state: "default",
           },
         ],
+      },
+    ],
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
       },
     ],
   },
   open: {
-    title2: "Blocked kitchen sink",
+    title2: "Replace tempering valve",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -3297,7 +3317,7 @@ export const fixture = {
                 time: "8 to 10 am",
                 what: "Blocked kitchen sink",
                 where: "Leichhardt",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "11",
@@ -3448,7 +3468,7 @@ export const fixture = {
                 time: "10 am to 12 pm",
                 what: "Replace tempering valve",
                 where: "Stanmore",
-                state: "default",
+                state: "selected",
               },
               {
                 id: "28",
@@ -3585,7 +3605,7 @@ export const fixture = {
                 time: "10 am to 12 pm",
                 what: "Replace tempering valve",
                 where: "Stanmore",
-                state: "default",
+                state: "selected",
               },
               {
                 id: "43",
@@ -3780,7 +3800,7 @@ export const fixture = {
         ],
       },
     ],
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -4602,26 +4622,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -4640,7 +4640,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -4689,7 +4689,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -4724,7 +4724,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -4736,32 +4736,62 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
     open: true,
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
   },
   openPhone: {
-    title2: "Blocked kitchen sink",
+    title2: "Replace tempering valve",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -4883,7 +4913,7 @@ export const fixture = {
                 time: "8 to 10 am",
                 what: "Blocked kitchen sink",
                 where: "Leichhardt",
-                state: "selected",
+                state: "default",
               },
               {
                 id: "11",
@@ -5034,7 +5064,7 @@ export const fixture = {
                 time: "10 am to 12 pm",
                 what: "Replace tempering valve",
                 where: "Stanmore",
-                state: "default",
+                state: "selected",
               },
               {
                 id: "28",
@@ -5171,7 +5201,7 @@ export const fixture = {
                 time: "10 am to 12 pm",
                 what: "Replace tempering valve",
                 where: "Stanmore",
-                state: "default",
+                state: "selected",
               },
               {
                 id: "43",
@@ -5366,7 +5396,7 @@ export const fixture = {
         ],
       },
     ],
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -6187,49 +6217,27 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -6248,7 +6256,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -6297,7 +6305,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -6332,7 +6340,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -6345,6 +6353,38 @@ export const fixture = {
       },
     ],
     open: true,
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
   },
   choosing: {
     title2: "Week of 7 Dec",
@@ -6982,26 +7022,6 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -7020,7 +7040,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -7069,7 +7089,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -7104,7 +7124,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -7118,25 +7138,23 @@ export const fixture = {
     ],
     description:
       "No hot water at the kitchen sink · 301 King Street, Newtown · Leo Marchetti agreed Wed 9 Dec, before 7 am · 1 h · needs a gasfitter",
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -7932,6 +7950,38 @@ export const fixture = {
       },
     ],
     choosing: true,
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
   },
   choosingPhone: {
     title2: "Week of 7 Dec",
@@ -8569,26 +8619,6 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -8607,7 +8637,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -8656,7 +8686,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -8691,7 +8721,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -8705,25 +8735,23 @@ export const fixture = {
     ],
     description:
       "No hot water at the kitchen sink · 301 King Street, Newtown · Leo Marchetti agreed Wed 9 Dec, before 7 am · 1 h · needs a gasfitter",
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -9519,11 +9547,43 @@ export const fixture = {
       },
     ],
     choosing: true,
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
   },
   sick: {
     title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -10253,26 +10313,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -10291,7 +10331,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -10340,7 +10380,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -10375,7 +10415,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -10387,25 +10427,23 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -11113,6 +11151,38 @@ export const fixture = {
       },
     ],
     sick: true,
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
   },
   none: {
     title: "Week of Monday 7 December",
@@ -11720,7 +11790,7 @@ export const fixture = {
       },
     ],
     title2: "Week of 7 Dec",
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -12418,26 +12488,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -12456,7 +12506,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -12505,7 +12555,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -12540,7 +12590,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -12552,25 +12602,23 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -12700,6 +12748,38 @@ export const fixture = {
     ],
     none: true,
     emptyStateDescription: "8 visits to arrange.",
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
   },
   nonePhone: {
     title: "Week of Monday 7 December",
@@ -13307,7 +13387,7 @@ export const fixture = {
       },
     ],
     title2: "Week of 7 Dec",
-    description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    description: "27 Cavendish Street, Stanmore",
     customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
@@ -14005,26 +14085,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    visitChips16: [
-      {
-        id: "1",
-        time: "8 to 10 am",
-        what: "Gas hot water service",
-        where: "Marrickville",
-      },
-      {
-        id: "2",
-        time: "10 am to 12 pm",
-        what: "Gas bayonet for a heater",
-        where: "Erskineville",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Leaking kitchen tap",
-        where: "Summer Hill",
-      },
-    ],
     crewWeeks3: [
       {
         id: "1",
@@ -14043,7 +14103,7 @@ export const fixture = {
             time: "8 to 10 am",
             what: "Blocked kitchen sink",
             where: "Leichhardt",
-            state: "selected",
+            state: "default",
           },
           {
             id: "3",
@@ -14092,7 +14152,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "9",
@@ -14127,7 +14187,7 @@ export const fixture = {
             time: "10 am to 12 pm",
             what: "Replace tempering valve",
             where: "Stanmore",
-            state: "default",
+            state: "selected",
           },
           {
             id: "13",
@@ -14139,25 +14199,23 @@ export const fixture = {
         ],
       },
     ],
-    window: "Wed 9 Dec, 8 to 10 am",
-    crewName: "Sam Okafor",
-    van: "Van 1",
+    window: "Wed 9 Dec, 10 am to 12 pm",
     lengthAndLicence: "1 h · Plumber",
-    phone: "0405 555 334",
-    name5: "Chloe Davies",
-    partyRole: "Tenant",
+    phone: "0431 555 862",
+    name5: "Arjun Mehta",
+    partyRole: "Customer",
     timelineEntries: [
       {
         id: "1",
-        body: "Hi Chloe, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 8 and 10 am for the blocked kitchen sink. Your plumber will text when they are on the way. Reply here if you need to change it.",
-        meta: "Jo Marsh · Mon 7 Dec, 4:52 pm",
-        what: "Visit booked, Chloe Davies texted",
+        body: "Hi Arjun, you're booked: Marsh Plumbing & Gas will come Wed 9 Dec between 10 am and 12 pm to replace the tempering valve. Your plumber will text when they are on the way. Reply here if you need to change it.",
+        meta: "Jo Marsh · Mon 7 Dec, 11:24 am",
+        what: "Visit booked, Arjun Mehta texted",
         hasBody: true,
       },
       {
         id: "2",
-        meta: "By text · Mon 7 Dec, 4:47 pm",
-        what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
+        meta: "By phone · Mon 7 Dec, 11:20 am",
+        what: "Arjun Mehta agreed Wed 9 Dec, 10 am to 12 pm",
         hasBody: false,
       },
     ],
@@ -14287,5 +14345,37 @@ export const fixture = {
     ],
     none: true,
     emptyStateDescription: "8 visits to arrange.",
+    visitChips15: [
+      {
+        id: "1",
+        time: "8 to 10 am",
+        what: "Gas hot water service",
+        where: "Marrickville",
+      },
+      {
+        id: "2",
+        time: "10 am to 12 pm",
+        what: "Gas bayonet for a heater",
+        where: "Erskineville",
+      },
+      {
+        id: "3",
+        time: "10 am to 12 pm",
+        what: "Leaking kitchen tap",
+        where: "Summer Hill",
+      },
+    ],
+    partyCards: [
+      {
+        id: "1",
+        crewName: "Dale Nguyen",
+        van: "Van 2",
+      },
+      {
+        id: "2",
+        crewName: "Liam Kelly",
+        van: "Van 2",
+      },
+    ],
   },
 } satisfies Record<string, Partial<WeekByPersonViewProps>>;
