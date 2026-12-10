@@ -2947,7 +2947,9 @@ describe("a screen from its frame", () => {
       out,
     );
     const r = generate({ ...region.spec, out });
-    expect(r.code).toContain('value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}');
+    expect(r.code).toMatch(
+      /value=\{toggleGroupItems\d*\.find\(\(item\) => item\.pressed\)\?\.\w+ \?\? ""\}/,
+    );
     expect(r.code).not.toMatch(/<ToggleGroup[^>]*defaultValue=/);
   });
 

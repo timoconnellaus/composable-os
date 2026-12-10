@@ -32,6 +32,7 @@ const visit = (
   crewNotes: null,
   job: { id: `j${id}`, title },
   site: { id: `s${id}`, name: null, address, hazards: null },
+  client: null,
 });
 
 const jobs = createJobsHooks(
