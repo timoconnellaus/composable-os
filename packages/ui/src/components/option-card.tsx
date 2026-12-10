@@ -2,14 +2,13 @@
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { cn } from "@composable-os/ui/lib/utils";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 export interface OptionCardProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   control?: "radio" | "check";
   kind?: "open" | "chosen" | "blocked";
   title: string;
   line: string;
-  value?: ReactNode;
   className?: string;
 }
 
@@ -18,7 +17,6 @@ export function OptionCard({
   kind = "open",
   title,
   line,
-  value,
   className,
   ...props
 }: OptionCardProps) {
@@ -57,7 +55,6 @@ export function OptionCard({
         </span>
         <span className="self-stretch text-xs text-muted-foreground">{line}</span>
       </div>
-      {value && <div className="grid shrink-0">{value}</div>}
     </div>
   );
 }

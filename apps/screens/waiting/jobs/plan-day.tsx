@@ -356,166 +356,169 @@ export function PlanDayView({
             />
           </div>
         )}
-        <>
-          {((!before && !moved && !refused && !send && !sent && !unfitted && !none) ||
-            (!before && !moved && refused && !send && !sent && !unfitted && !none) ||
-            (!before && !moved && !refused && send && !sent && !unfitted && !none) ||
-            (!before && !moved && !refused && !send && sent && !unfitted && !none) ||
-            (!before && !moved && !refused && !send && !sent && unfitted && !none)) && (
+        {((!before && !moved && !refused && !send && !sent && !unfitted && !none) ||
+          (!before && moved && !refused && !send && !sent && !unfitted && !none) ||
+          (!before && !moved && refused && !send && !sent && !unfitted && !none) ||
+          (!before && !moved && !refused && send && !sent && !unfitted && !none) ||
+          (!before && !moved && !refused && !send && sent && !unfitted && !none) ||
+          (!before && !moved && !refused && !send && !sent && unfitted && !none)) && (
+          <>
+            {!moved && (
+              <TileRow
+                className="self-stretch max-md:hidden"
+                tiles={
+                  <>
+                    <TodayTile
+                      className="min-w-0 flex-1 h-28.5 min-w-35"
+                      label={"Driving time" /* TODO-words */}
+                      value={"3 h 15 min" /* TODO-words */}
+                      detail={"21 min less than as booked" /* TODO-words */}
+                      hasDetail
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel}
+                    />
+                    <TodayTile
+                      className="min-w-0 flex-1 h-28.5 min-w-35"
+                      label={"Visits inside their window" /* TODO-words */}
+                      value={"13 of 13" /* TODO-words */}
+                      hasDetail={false}
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel2}
+                    />
+                    <TodayTile
+                      className="min-w-0 flex-1 min-w-35"
+                      label={"Visits that changed van" /* TODO-words */}
+                      value="4"
+                      detail={"Stanmore, Summer Hill, Tempe and Newtown" /* TODO-words */}
+                      hasDetail
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel3}
+                    />
+                    <TodayTile
+                      className="min-w-0 flex-1 h-28.5 min-w-35"
+                      label={"Last van back" /* TODO-words */}
+                      value={"1:43 pm" /* TODO-words */}
+                      detail={"Van 1, at the Warehouse" /* TODO-words */}
+                      hasDetail
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel4}
+                    />
+                  </>
+                }
+              />
+            )}
             <TileRow
-              className="self-stretch max-md:hidden"
+              className="self-stretch md:hidden"
               tiles={
                 <>
                   <TodayTile
-                    className="min-w-0 flex-1 h-28.5 min-w-35"
+                    className="min-w-0 flex-1 min-w-35"
                     label={"Driving time" /* TODO-words */}
                     value={"3 h 15 min" /* TODO-words */}
-                    detail={"21 min less than as booked" /* TODO-words */}
+                    detail={detail}
                     hasDetail
                     hasCompare={false}
                     attention={false}
-                    twoLineLabel={false}
+                    twoLineLabel
                     attentionLabel={attentionLabel}
                   />
                   <TodayTile
-                    className="min-w-0 flex-1 h-28.5 min-w-35"
+                    className="min-w-0 flex-1 h-33.5 min-w-35"
                     label={"Visits inside their window" /* TODO-words */}
                     value={"13 of 13" /* TODO-words */}
                     hasDetail={false}
                     hasCompare={false}
                     attention={false}
-                    twoLineLabel={false}
+                    twoLineLabel
                     attentionLabel={attentionLabel2}
                   />
                   <TodayTile
                     className="min-w-0 flex-1 min-w-35"
                     label={"Visits that changed van" /* TODO-words */}
                     value="4"
-                    detail={"Stanmore, Summer Hill, Tempe and Newtown" /* TODO-words */}
-                    hasDetail
-                    hasCompare={false}
-                    attention={false}
-                    twoLineLabel={false}
-                    attentionLabel={attentionLabel3}
-                  />
-                  <TodayTile
-                    className="min-w-0 flex-1 h-28.5 min-w-35"
-                    label={"Last van back" /* TODO-words */}
-                    value={"1:43 pm" /* TODO-words */}
-                    detail={"Van 1, at the Warehouse" /* TODO-words */}
-                    hasDetail
-                    hasCompare={false}
-                    attention={false}
-                    twoLineLabel={false}
-                    attentionLabel={attentionLabel4}
-                  />
-                </>
-              }
-            />
-          )}
-          <TileRow
-            className="self-stretch md:hidden"
-            tiles={
-              <>
-                <TodayTile
-                  className="min-w-0 flex-1 min-w-35"
-                  label={"Driving time" /* TODO-words */}
-                  value={"3 h 15 min" /* TODO-words */}
-                  detail={detail}
-                  hasDetail
-                  hasCompare={false}
-                  attention={false}
-                  twoLineLabel
-                  attentionLabel={attentionLabel}
-                />
-                <TodayTile
-                  className="min-w-0 flex-1 h-33.5 min-w-35"
-                  label={"Visits inside their window" /* TODO-words */}
-                  value={"13 of 13" /* TODO-words */}
-                  hasDetail={false}
-                  hasCompare={false}
-                  attention={false}
-                  twoLineLabel
-                  attentionLabel={attentionLabel2}
-                />
-                <TodayTile
-                  className="min-w-0 flex-1 min-w-35"
-                  label={"Visits that changed van" /* TODO-words */}
-                  value="4"
-                  detail={detail2}
-                  hasDetail
-                  hasCompare={false}
-                  attention={false}
-                  twoLineLabel
-                  attentionLabel={attentionLabel3}
-                />
-                <TodayTile
-                  className="min-w-0 flex-1 h-33.5 min-w-35"
-                  label={"Last van back" /* TODO-words */}
-                  value={"1:43 pm" /* TODO-words */}
-                  detail={detail3}
-                  hasDetail
-                  hasCompare={false}
-                  attention={false}
-                  twoLineLabel
-                  attentionLabel={attentionLabel4}
-                />
-              </>
-            }
-          />
-          {moved && (
-            <TileRow
-              className="self-stretch max-md:hidden"
-              tiles={
-                <>
-                  <TodayTile
-                    className="min-w-0 flex-1 min-w-35"
-                    label={"Driving time" /* TODO-words */}
-                    value={"3 h 17 min" /* TODO-words */}
-                    detail={"2 min more than the plan" /* TODO-words */}
-                    hasDetail
-                    hasCompare={false}
-                    attention={false}
-                    twoLineLabel={false}
-                    attentionLabel={attentionLabel}
-                  />
-                  <TodayTile
-                    className="min-w-0 flex-1 h-24.5 min-w-35"
-                    label={"Visits inside their window" /* TODO-words */}
-                    value={"13 of 13" /* TODO-words */}
-                    hasDetail={false}
-                    hasCompare={false}
-                    attention={false}
-                    twoLineLabel={false}
-                    attentionLabel={attentionLabel2}
-                  />
-                  <TodayTile
-                    className="min-w-0 flex-1 min-w-35"
-                    label={"Visits that changed van" /* TODO-words */}
-                    value="3"
-                    detail={detail}
-                    hasDetail
-                    hasCompare={false}
-                    attention={false}
-                    twoLineLabel={false}
-                    attentionLabel={attentionLabel3}
-                  />
-                  <TodayTile
-                    className="min-w-0 flex-1 min-w-35"
-                    label={"Last van back" /* TODO-words */}
-                    value={"2:26 pm" /* TODO-words */}
                     detail={detail2}
                     hasDetail
                     hasCompare={false}
                     attention={false}
-                    twoLineLabel={false}
+                    twoLineLabel
+                    attentionLabel={attentionLabel3}
+                  />
+                  <TodayTile
+                    className="min-w-0 flex-1 h-33.5 min-w-35"
+                    label={"Last van back" /* TODO-words */}
+                    value={"1:43 pm" /* TODO-words */}
+                    detail={detail3}
+                    hasDetail
+                    hasCompare={false}
+                    attention={false}
+                    twoLineLabel
                     attentionLabel={attentionLabel4}
                   />
                 </>
               }
             />
-          )}
-        </>
+            {moved && (
+              <TileRow
+                className="self-stretch max-md:hidden"
+                tiles={
+                  <>
+                    <TodayTile
+                      className="min-w-0 flex-1 min-w-35"
+                      label={"Driving time" /* TODO-words */}
+                      value={"3 h 17 min" /* TODO-words */}
+                      detail={"2 min more than the plan" /* TODO-words */}
+                      hasDetail
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel}
+                    />
+                    <TodayTile
+                      className="min-w-0 flex-1 h-24.5 min-w-35"
+                      label={"Visits inside their window" /* TODO-words */}
+                      value={"13 of 13" /* TODO-words */}
+                      hasDetail={false}
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel2}
+                    />
+                    <TodayTile
+                      className="min-w-0 flex-1 min-w-35"
+                      label={"Visits that changed van" /* TODO-words */}
+                      value="3"
+                      detail={detail}
+                      hasDetail
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel3}
+                    />
+                    <TodayTile
+                      className="min-w-0 flex-1 min-w-35"
+                      label={"Last van back" /* TODO-words */}
+                      value={"2:26 pm" /* TODO-words */}
+                      detail={detail2}
+                      hasDetail
+                      hasCompare={false}
+                      attention={false}
+                      twoLineLabel={false}
+                      attentionLabel={attentionLabel4}
+                    />
+                  </>
+                }
+              />
+            )}
+          </>
+        )}
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
           defaultValue={"Van 1"}
