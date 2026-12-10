@@ -239,11 +239,11 @@ export function RosterWeekView({
             }
           />
           <WeekHead
-            className="self-stretch *:self-stretch w-auto max-md:hidden"
+            className="self-stretch max-md:hidden"
             content={dayHeads.map((dayHead) => (
               <DayHead
                 key={dayHead.id}
-                className="w-[188.8px] shrink-0"
+                className="min-w-0 flex-1"
                 today={dayHead.today}
                 day={dayHead.day}
                 load={dayHead.dayLoad}
@@ -264,11 +264,11 @@ export function RosterWeekView({
                         name={crewWeek.name}
                       />
                       <WeekDays
-                        className="self-stretch *:self-stretch w-auto"
+                        className="self-stretch"
                         content={crewWeek.weekDays.map((weekDay) => (
                           <WeekDay
                             key={weekDay.id}
-                            className="w-[188.8px] shrink-0 *:self-stretch"
+                            className="min-w-0 flex-1 *:self-stretch"
                             content={
                               <VisitChip
                                 className="self-stretch"
