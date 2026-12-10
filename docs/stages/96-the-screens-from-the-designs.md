@@ -561,6 +561,19 @@ parallel).
   14695 and 15580 differ in the harness's dialog place and the page under the overlay, and 13816
   lacks its title's words. `bookings.spec.ts` 9 of 9, with the desk's sheet: cancel a place (the
   minute cron moves the first waiter in) and book someone onto the waitlist.
+  Built (gym 1032e6315 merged; 323091cb3, 39a66f67d, 17609b717, 1ac63db7d, 8e1fcc865, 37fdcb7c9,
+  2220aeabf, c2f04ffc9): the frames check lays the design's own shell under a frame pictured whole
+  (page and what is over it unseen), and an AlertDialog centres on the 648 window as a Dialog does;
+  a sheet's scrim gives way to a dialog's over it (one scrim, as the gym draws 12271-15580).
+  Generator: a day and time takes its sample's weekday and no year; a field drawn as words in one
+  state and through a display helper in another is two props (the work orders' details too); a
+  pressed part's handler goes past an arrow in its props. The member website: a timetable row
+  opens its class (26969, Book) or a full class's waitlist question (26648, `x.bookings.book`);
+  My bookings asks the in-time cancel (27610) or the late one (27290) as the host answers. Frames:
+  staff timetable 13 of 13, website timetable and My bookings 10 of 11 (28461: the phone dialog's
+  footer stacks, the design draws it in a row). `bookings.spec.ts` 9 of 9.
+  Not designed yet: the timetable's own waiting count, room and the waitlist's cut-off in the
+  dialogs (the timetable operation does not give a member them; the dialog says what it has).
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
