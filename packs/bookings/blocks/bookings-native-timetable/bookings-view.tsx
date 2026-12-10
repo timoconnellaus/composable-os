@@ -20,6 +20,10 @@ export interface BookingsViewProps {
   placeFree?: boolean;
   cancelledByGym?: boolean;
   empty?: boolean;
+  when: string;
+  line: string;
+  className: string;
+  count: ComponentProps<typeof GroupHeading>["count"];
   day: string;
   lengthAndCoach: string;
   status: string;
@@ -28,8 +32,9 @@ export interface BookingsViewProps {
   status2: string;
   title2: string;
   itemRows: BookingsViewItemRow[];
+  reason: string;
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
-  noticePress: ComponentProps<typeof ItemRow>["onPress"];
+  cancelledByGymPress: ComponentProps<typeof ItemRow>["onPress"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nothingBookedAction: ComponentProps<typeof EmptyState>["action"];
 }
@@ -38,6 +43,10 @@ export function BookingsView({
   placeFree = false,
   cancelledByGym = false,
   empty = false,
+  when,
+  line,
+  className,
+  count,
   day,
   lengthAndCoach,
   status,
@@ -46,8 +55,9 @@ export function BookingsView({
   status2,
   title2,
   itemRows,
+  reason,
   nativeHeroPress,
-  noticePress,
+  cancelledByGymPress,
   nativeItemRowPress,
   nothingBookedAction,
 }: BookingsViewProps) {
@@ -61,14 +71,14 @@ export function BookingsView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Today" /* TODO-words */}
-                    title={"Handstands" /* TODO-words */}
-                    line={"5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                    kicker={when}
+                    title={className}
+                    line={line}
                     onPress={nativeHeroPress}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <GroupHeading tone="default" label={day} hasCount count="2" />
+                  <GroupHeading tone="default" label={day} hasCount count={count} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
@@ -101,14 +111,14 @@ export function BookingsView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Today" /* TODO-words */}
-                    title={"Handstands" /* TODO-words */}
-                    line={"5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                    kicker={when}
+                    title={className}
+                    line={line}
                     onPress={nativeHeroPress}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <GroupHeading tone="default" label={day} hasCount count="2" />
+                  <GroupHeading tone="default" label={day} hasCount count={count} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
@@ -118,16 +128,14 @@ export function BookingsView({
                           <ItemRow
                             title={title}
                             hasAttention
-                            attention={
-                              "Cancelled by the gym: Tess is unwell and no coach can cover" /* TODO-words */
-                            }
+                            attention={`Cancelled by the gym: ${reason}` /* TODO-words */}
                             hasDetail
                             detail={lengthAndCoach}
                             hasStatus
                             strongStatus={false}
                             status={status}
                             divider={false}
-                            onPress={noticePress}
+                            onPress={cancelledByGymPress}
                           />
                         </View>
                         <View style={{ alignSelf: "stretch" }}>

@@ -5,6 +5,9 @@
 // - Every part instance and every icon in the page (its code link's component) has its rendered
 //   component, found by the part's root in React's tree (its function's name; a lucide icon's name
 //   without "Icon"), in the same order. What is missing or extra is named by layer path.
+// - Every part drawn in both is drawn in the design's variant: each prop the instance's variant and
+//   its true or false properties give the part through its link (WorkRow's state, hasAction)
+//   against the prop the code passed.
 // - Every {field} and word key the page shows is drawn, in the same order within each container
 //   (the layer that holds them).
 
@@ -108,7 +111,11 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
       else if (link?.name && /Icon$/.test(link.name))
         parts.push({ name: `icon ${bare(link.name)}`, path: trail(n) });
       else if (link?.name && !inside)
-        parts.push({ name: link.name + (chosen(info.variant) ? " (chosen)" : ""), path: trail(n) });
+        parts.push({
+          name: link.name + (chosen(info.variant) ? " (chosen)" : ""),
+          path: trail(n),
+          props: propsOf(n, info, link),
+        });
       if (link?.name) inside = true;
     }
     if (n.type === "text" && isField(n.name) && String(n.characters ?? "").trim())
@@ -148,6 +155,35 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
   for (const p of parts)
     if (menus.some((m) => p.path === m || p.path.startsWith(`${m} / `))) p.menu = true;
   return { parts, texts };
+}
+
+/**
+ * The props an instance's variant and its true or false properties give its part, as its link
+ * passes them (`layout={layout}`, through the link's values): what the code must draw it with. A
+ * property the link does not pass (a breakpoint the part draws by the window's width) is the
+ * part's own; a template that switches on it ({checked ? " defaultChecked" : ""}) says its own way.
+ */
+export function propsOf(n, info, link) {
+  const tpl = String(link?.template ?? "");
+  const passed = new Map(
+    [...tpl.matchAll(/\s([A-Za-z][\w-]*)=\{(\w+)\}/g)].map((m) => [m[2], m[1]]),
+  );
+  const out = {};
+  const give = (key, value) => {
+    const prop = passed.get(key);
+    if (!prop) return;
+    const mapped = link.values?.[key]?.[String(value)];
+    out[prop] = String(mapped === undefined ? value : mapped);
+  };
+  for (const [k, v] of Object.entries(info?.variant ?? {})) give(k, v);
+  // The instance's own values (kind.props) over its component's defaults, as the generator reads them.
+  const given = n.kind?.props ?? {};
+  for (const [k, d] of Object.entries(info?.comp?.props ?? {}))
+    if (d?.type === "boolean") {
+      const v = given[k] ?? d.default;
+      give(k, v === true || v === "true");
+    }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A layer's name as a prop's: "RecordHeader" -> "recordHeader". */
@@ -217,8 +253,12 @@ export function collect() {
             continue;
           }
           const owner = c._debugOwner;
+          const props = {};
+          for (const [k, v] of Object.entries(c.memoizedProps ?? {}))
+            if (["string", "number", "boolean"].includes(typeof v)) props[k] = String(v);
           parts.push({
             name,
+            props,
             host,
             own: Boolean(view && owner && owner.type === view.type),
             // drawn in an open menu's content, over the page (Radix's popper)
@@ -292,9 +332,10 @@ export function compare(want, found, names = linkedNames()) {
   // A context root the code adds for its parts (tab triggers' Tabs and list) is no part of the
   // design's, unless the design draws one.
   const wanted = new Set(want.parts.map((p) => p.name));
-  const shown = found.parts
+  const placed = found.parts
     .filter((p) => p.shown && !(CONTEXT_ROOTS.has(p.name) && !wanted.has(p.name)))
     .map((p) => ({
+      p,
       menu: Boolean(p.menu),
       name:
         p.svg && p.name !== "Icon" && !names.has(p.name)
@@ -303,11 +344,12 @@ export function compare(want, found, names = linkedNames()) {
             ? p.name + (p.chosen ? " (chosen)" : "")
             : null,
     }))
-    .filter((p) => p.name);
+    .filter((x) => x.name);
   // The page, and an open menu's content on its own (it is drawn over the page, not in its flow).
   for (const menu of [false, true]) {
     const wants = want.parts.filter((p) => Boolean(p.menu) === menu);
-    const drawn = shown.filter((p) => p.menu === menu).map((p) => p.name);
+    const here = placed.filter((x) => x.menu === menu);
+    const drawn = here.map((x) => x.name);
     const pairs = common(
       wants.map((p) => p.name),
       drawn,
@@ -322,6 +364,17 @@ export function compare(want, found, names = linkedNames()) {
       const before = pairs.filter((p) => p[1] < j).at(-1);
       lines.push(`extra ${name}${before ? ` after ${wants[before[0]].path}` : " first"}`);
     });
+    // A part drawn in another variant (a row's layout, a button's size, a slot shown or not): each
+    // prop the design's variant gives it, against the one the code passed. One the code leaves out
+    // takes the part's default, which the part's own checks hold to the design's default.
+    for (const [i, j] of pairs) {
+      const w = wants[i].props ?? {};
+      const got = here[j].p.props;
+      if (!got) continue;
+      for (const [k, v] of Object.entries(w))
+        if (k in got && got[k] !== v)
+          lines.push(`variant ${wants[i].name} ${k}: design ${v}, code ${got[k]}: ${wants[i].path}`);
+    }
   }
   // Words: in each container, in order, each within one element's words.
   const words = found.texts.map(norm);

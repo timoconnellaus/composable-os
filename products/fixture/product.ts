@@ -98,7 +98,11 @@ export const fixture = defineProduct({
         key: "members",
         label: "Members",
         icon: "contact",
-        holds: [{ list: "memberships.membership" }, { list: "memberships.pass" }],
+        holds: [
+          { screen: "memberships/queue" },
+          { list: "memberships.membership" },
+          { list: "memberships.pass" },
+        ],
       },
       {
         key: "payments",

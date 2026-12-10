@@ -483,11 +483,14 @@ export const today = defineTool({
     "A person's own sessions on a date (default today, UTC: pass the person's local date), " +
     "each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
-    "person. A class type's sessions are programs.classToday. Read-only.",
+    "person. A class type's sessions are programs.classToday. coachName is who assigned the " +
+    "person's latest active program, when someone did, so an empty day can name who programs " +
+    "them. Read-only.",
   input: z.object({ date: date.optional(), personId: personInput }),
   output: z.object({
     date: z.string(),
     sessions: z.array(sessionOut.extend({ exercises: z.array(exerciseOut) })),
+    coachName: z.string().optional(),
   }),
   risk: "read",
   audiences: ["staff", "customer"],
@@ -509,7 +512,18 @@ export const today = defineTool({
       const session = sessionOf(record);
       sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
     }
-    return { date: day, sessions };
+    // Who programs the person: the one who assigned their latest active program.
+    const latest = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "kind", op: "eq", value: "personal" },
+        { field: "state", op: "eq", value: "active" },
+        person,
+      ),
+      sort: { field: "startDate", direction: "desc" },
+      limit: 1,
+    });
+    const coachName = text(latest.items[0]?.values.assignedByName);
+    return { date: day, sessions, ...(coachName ? { coachName } : {}) };
   },
 });
 
