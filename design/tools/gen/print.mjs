@@ -71,6 +71,9 @@ const isData = (e) => Boolean(e?.link?.entry || e?.list);
 /** One part's JSX for one variant. */
 function partJsx(ctx, set, el) {
   const values = {};
+  // A group that chooses one over a list whose rows say which is pressed (a chosen day): its value
+  // is the pressed row's, not the toggle the design happens to draw pressed.
+  let chosenOf = null;
   for (const [k, v] of Object.entries(el.values ?? {})) {
     // A prop that takes a list of entries (a tab bar's tabs): an array of their objects, or the
     // list part that holds them.
@@ -110,6 +113,14 @@ function partJsx(ctx, set, el) {
         }
         inner = `<Tabs className="contents"${value}><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
       }
+      const chooses = inner.match(
+        /^\{(\w+)\.map\(\((\w+)\)\s*=>\s*\(?\s*<\w+\b[^>]*?\svalue=\{\2\.(\w+)\}/,
+      );
+      if (chooses) {
+        const row = String(ctx.props.get(chooses[1])?.type ?? "").replace(/\[\]$/, "");
+        if (/\bpressed\??:/.test(ctx.rowTypes?.get(row) ?? ""))
+          chosenOf = `${chooses[1]}.find((item) => item.pressed)?.${chooses[3]} ?? ""`;
+      }
       // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
         expr:
@@ -132,6 +143,7 @@ function partJsx(ctx, set, el) {
     return `{/* On the action that raises it: ${call} */}`;
   }
   let jsx = fill(el.template ?? el.link.template, values);
+  if (chosenOf) jsx = jsx.replace(/\sdefaultValue=\{"[^"]*"\}/, ` value={${chosenOf}}`);
   // A chooser a person uses (a Select the screen gives its value) lists its own choices, named for
   // what it holds (workSelect's are workOptions), and shows the chosen one's words once it has a
   // value; until then, the design's.

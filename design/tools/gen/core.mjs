@@ -296,11 +296,31 @@ function addScreenProp(ctx, wanted, def) {
   if (!ctx.usedIn.has(at)) ctx.usedIn.set(at, new Set());
   const used = ctx.usedIn.get(at);
   const base = camel(wanted);
+  // The same state at the other width (a phone frame's desk frame), drawn at once with this one
+  // (each hidden at the other's width): a name it gave other data is another layer's, which this
+  // one cannot share (the desk's finished stocktakes and the phone's differences to check).
+  const frames = ctx.screenFrames ?? [];
+  const here = frames[at];
+  const twin = here?.values.breakpoint
+    ? frames.findIndex(
+        (f, j) =>
+          j < at &&
+          (f.state ?? null) === (here.state ?? null) &&
+          f.values.breakpoint &&
+          f.values.breakpoint !== here.values.breakpoint,
+      )
+    : -1;
+  const elsewhere = (n) =>
+    twin >= 0 &&
+    def.sample !== undefined &&
+    ctx.samples?.get(twin)?.has(n) &&
+    JSON.stringify(ctx.samples.get(twin).get(n)) !== JSON.stringify(def.sample);
   let name = base;
   for (let i = 2; ; i++) {
     const known = ctx.props.get(name);
     const free =
       !used.has(name) &&
+      !elsewhere(name) &&
       !RESERVED.has(name) &&
       !ctx.stateNames?.has(name) &&
       (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));

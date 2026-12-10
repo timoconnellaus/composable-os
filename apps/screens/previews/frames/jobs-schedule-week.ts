@@ -6,6 +6,7 @@ import type { WeekByPersonViewProps } from "../../../../packs/jobs/blocks/jobs-s
 export const fixture = {
   /** Frame 66282. */
   main: {
+    title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -640,7 +641,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -1306,6 +1307,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -1335,7 +1337,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -1361,7 +1363,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -1460,7 +1462,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",
@@ -1608,7 +1609,8 @@ export const fixture = {
   },
   /** Frame 66829. */
   mainPhone: {
-    title: "Week of 7 Dec",
+    title2: "Week of 7 Dec",
+    title: "Week of Monday 7 December",
     dayHeads: [
       {
         id: "1",
@@ -2242,7 +2244,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -2908,6 +2910,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -2937,7 +2940,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -2963,7 +2966,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -3062,7 +3065,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",
@@ -3210,6 +3212,7 @@ export const fixture = {
   },
   /** Frame 67030. */
   open: {
+    title2: "Blocked kitchen sink",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -3844,7 +3847,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -4634,6 +4637,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -4663,7 +4667,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -4689,7 +4693,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -4788,7 +4792,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",
@@ -4813,7 +4816,8 @@ export const fixture = {
   },
   /** Frame 67649. */
   openPhone: {
-    title: "Week of 7 Dec",
+    title2: "Blocked kitchen sink",
+    title: "Week of Monday 7 December",
     dayHeads: [
       {
         id: "1",
@@ -5447,7 +5451,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -6237,7 +6241,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",
@@ -6258,6 +6261,7 @@ export const fixture = {
         hasBody: false,
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -6287,7 +6291,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -6313,7 +6317,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -6416,6 +6420,7 @@ export const fixture = {
   },
   /** Frame 67927. */
   choosing: {
+    title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -7020,6 +7025,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -7049,7 +7055,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -7077,7 +7083,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -7176,7 +7182,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     description:
       "No hot water at the kitchen sink · 301 King Street, Newtown · Leo Marchetti agreed Wed 9 Dec, before 7 am · 1 h · needs a gasfitter",
     window: "Wed 9 Dec, 8 to 10 am",
@@ -7350,7 +7355,7 @@ export const fixture = {
         ],
       },
     ],
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -8020,7 +8025,8 @@ export const fixture = {
   },
   /** Frame 68501. */
   choosingPhone: {
-    title: "Week of 7 Dec",
+    title2: "Week of 7 Dec",
+    title: "Week of Monday 7 December",
     dayHeads: [
       {
         id: "1",
@@ -8624,6 +8630,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -8653,7 +8660,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -8681,7 +8688,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -8780,7 +8787,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     description:
       "No hot water at the kitchen sink · 301 King Street, Newtown · Leo Marchetti agreed Wed 9 Dec, before 7 am · 1 h · needs a gasfitter",
     window: "Wed 9 Dec, 8 to 10 am",
@@ -9485,7 +9491,7 @@ export const fixture = {
         ],
       },
     ],
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -9624,6 +9630,7 @@ export const fixture = {
   },
   /** Frame 68733. */
   sick: {
+    title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
     toggleGroupItems: [
@@ -9655,7 +9662,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -10353,6 +10360,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -10382,7 +10390,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -10408,7 +10416,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -10507,7 +10515,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",
@@ -11840,6 +11847,7 @@ export const fixture = {
         ],
       },
     ],
+    title2: "Week of 7 Dec",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
     toggleGroupItems: [
       {
@@ -11870,7 +11878,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -12536,6 +12544,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -12565,7 +12574,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -12591,7 +12600,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -12690,7 +12699,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",
@@ -12839,7 +12847,8 @@ export const fixture = {
   },
   /** Frame 69510. */
   nonePhone: {
-    title: "Week of 7 Dec",
+    emptyStateDescription: "8 visits to arrange.",
+    title: "Week of Monday 7 December",
     dayHeads: [
       {
         id: "1",
@@ -13443,6 +13452,7 @@ export const fixture = {
         ],
       },
     ],
+    title2: "Week of 7 Dec",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
     toggleGroupItems: [
       {
@@ -13473,7 +13483,7 @@ export const fixture = {
     ],
     line4: "Plumber, gasfitter · Van 3",
     name4: "Priya Shah",
-    visitChips12: [
+    visitChips22: [
       {
         id: "1",
         time: "Free before 7 am",
@@ -14139,6 +14149,7 @@ export const fixture = {
         ],
       },
     ],
+    title3: "Week of 7 Dec",
     toggleGroupItems2: [
       {
         id: "1",
@@ -14168,7 +14179,7 @@ export const fixture = {
     ],
     line3: "Apprentice · Van 2",
     name3: "Liam Kelly",
-    visitChips3: [
+    visitChips11: [
       {
         id: "1",
         time: "7 to 9 am",
@@ -14194,7 +14205,7 @@ export const fixture = {
         where: "Ashfield",
       },
     ],
-    visitChips4: [
+    visitChips16: [
       {
         id: "1",
         time: "8 to 10 am",
@@ -14293,7 +14304,6 @@ export const fixture = {
         ],
       },
     ],
-    title2: "Blocked kitchen sink",
     window: "Wed 9 Dec, 8 to 10 am",
     crew: "Sam Okafor, Van 1",
     lengthAndLicence: "1 h · Plumber",

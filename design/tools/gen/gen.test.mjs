@@ -8,7 +8,7 @@ import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
-import { fixtureModule, generate, generateFrom } from "./generate.mjs";
+import { fixtureModule, generate, generateFrom, screenFrames } from "./generate.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -2878,6 +2878,47 @@ describe("a screen from its frame", () => {
       out: "packages/ui/src/components/schedule.tsx",
     });
     expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
+  });
+
+  it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    const frames = screenFrames(doc, node(doc, 101865), {
+      phone: "102809",
+      states: "noLoadList=102397,loadList=103122",
+    });
+    expect(frames.find((f) => f.state === "noLoadList").values.breakpoint).toBe("desktop");
+    expect(frames.find((f) => f.state === "loadList").values.breakpoint).toBe("phone");
+  });
+
+  it("names data apart when a state's desk and phone frames draw it differently (one render holds both)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "109861",
+      name: "OfficeStocktakesView",
+      literal: true,
+      phone: "110670",
+      page: true,
+      states: "noDifferences=115995",
+      out: "apps/screens/waiting/stock/office-stocktakes.tsx",
+    });
+    const rowsOf = (label) =>
+      r.code.match(new RegExp(`label=\\{"${label}"[^}]*\\}\\s*rows=\\{(\\w+)\\.map`))?.[1];
+    const toCheck = rowsOf("Stocktake differences to check");
+    const finished = rowsOf("Stocktakes finished");
+    expect(toCheck).toBeTruthy();
+    expect(finished).toBeTruthy();
+    expect(toCheck).not.toBe(finished);
+  });
+
+  it("has a group that chooses one over rows take the pressed row's value (a chosen day)", () => {
+    const out = "packs/jobs/blocks/jobs-schedule/week-view.tsx";
+    const [region] = regionsIn(
+      readFileSync(new URL(`../../../${out}`, import.meta.url), "utf8"),
+      out,
+    );
+    const r = generate({ ...region.spec, out });
+    expect(r.code).toContain('value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}');
+    expect(r.code).not.toMatch(/<ToggleGroup[^>]*defaultValue=/);
   });
 
   it("gives an open sheet one close, when its link leaves it to the code too", () => {

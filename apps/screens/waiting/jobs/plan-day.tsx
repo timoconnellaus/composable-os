@@ -521,7 +521,7 @@ export function PlanDayView({
         )}
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
-          defaultValue={"Van 1"}
+          value={toggleGroupItems.find((item) => item.pressed)?.van ?? ""}
           type="single"
           variant="outline"
           size="default"

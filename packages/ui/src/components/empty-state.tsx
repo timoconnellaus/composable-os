@@ -29,7 +29,11 @@ function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <Empty data-slot="empty-state" className={cn("gap-3 border p-10", className)} {...props}>
+    <Empty
+      data-slot="empty-state"
+      className={cn("gap-3 border p-10 md:p-10", className)}
+      {...props}
+    >
       <EmptyHeader>
         {Icon ? (
           <EmptyMedia variant="icon" className="mb-0">
