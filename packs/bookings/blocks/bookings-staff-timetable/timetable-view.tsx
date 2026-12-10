@@ -149,7 +149,7 @@ export interface StaffTimetableViewProps {
   nextWeekPress?: Partial<ComponentProps<typeof Button>>;
   bookSomeoneInPress?: Partial<ComponentProps<typeof Button>>;
   weekStart: string;
-  day: string;
+  day2: string;
   dayHeads: StaffTimetableViewDayHead[];
   timeZone: string | null;
   crewWeeks: StaffTimetableViewCrewWeek[];
@@ -215,7 +215,7 @@ export function StaffTimetableView({
   nextWeekPress,
   bookSomeoneInPress,
   weekStart,
-  day,
+  day2,
   dayHeads,
   timeZone,
   crewWeeks,
@@ -301,7 +301,7 @@ export function StaffTimetableView({
         {!empty && (
           <PageHeader
             className="self-stretch md:hidden"
-            title={formatDay(day, { weekday: "short", year: false })}
+            title={formatDay(day2, { weekday: "short", year: false })}
             count={false}
             actions={
               <Button
@@ -363,7 +363,7 @@ export function StaffTimetableView({
           <div className="flex flex-col gap-2 px-4 pt-3 pb-6 items-start self-stretch">
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto"
-              defaultValue={"Tue 8"}
+              value={toggleGroupItems.find((item) => item.pressed)?.day ?? ""}
               type="single"
               variant="outline"
               size="default"

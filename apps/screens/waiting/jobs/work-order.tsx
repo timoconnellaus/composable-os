@@ -1770,7 +1770,7 @@ export function WorkOrderView({
       {askOver && (
         <AtWidth phone={false}>
           <Dialog open onOpenChange={dialogOnOpenChange}>
-            <DialogContent showCloseButton>
+            <DialogContent size="default" showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>

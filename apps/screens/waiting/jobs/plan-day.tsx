@@ -678,7 +678,7 @@ export function PlanDayView({
       {send && (
         <AtWidth phone={false}>
           <Dialog open onOpenChange={dialogOnOpenChange}>
-            <DialogContent showCloseButton>
+            <DialogContent size="default" showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Send tomorrow's runs to the crews?" /* TODO-words */}</DialogTitle>
                 <DialogDescription>
