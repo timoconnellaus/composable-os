@@ -215,14 +215,13 @@ test("a coach builds a program for their client, publishes and assigns it, and a
 
     // The builder: their client's program is listed, a class program is not; no draft or import.
     await openPlace(coach.page, "programs", "Program builder");
-    const programs = coach.page.getByRole("list", { name: "Programs" });
+    const programs = coach.page.getByTestId("program-list");
     await expect(programs).toContainText("Starter");
     await expect(programs).not.toContainText(classTitle);
     await expect(coach.page.getByRole("button", { name: "Draft from the bank" })).toHaveCount(0);
     await expect(coach.page.getByRole("button", { name: "Import" })).toHaveCount(0);
-    // A new client program, built, published and assigned to their client.
-    await coach.page.getByLabel("New program title").fill(unique("Coach block "));
-    await coach.page.getByRole("button", { name: "Start a program" }).click();
+    // A new client program, started untitled, built, published and assigned to their client.
+    await programs.getByRole("button", { name: "New program" }).first().click();
     const builder = coach.page.getByTestId("program-builder");
     await expect(builder).toBeVisible();
     await builder.getByRole("button", { name: "Add session" }).click();
