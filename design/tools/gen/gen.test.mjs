@@ -12,7 +12,7 @@ import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
-import { corner, webFont } from "./tokens.mjs";
+import { corner, nativeFont, webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
 const BASE = "C:base";
@@ -368,6 +368,14 @@ describe("a heading in the brand's face", () => {
     expect(classes).toContain("font-heading");
     expect(classes).not.toContain("font-semibold");
     expect(classes).not.toContain("uppercase");
+  });
+  it("on the phone, takes a line height that grows with the brand's section size (Impact 20 draws 24)", () => {
+    const brand = { family: true, weight: true, upper: true, size: true };
+    const { style } = nativeFont({}, { family: "Inter", size: 16, leading: 0, brand });
+    expect(style.fontSize).toBe("theme.font.sectionHead");
+    expect(style.lineHeight).toBe("Math.round(theme.font.sectionHead * 1.21)");
+    const plain = nativeFont({}, { family: "Inter", size: 16, leading: 0, brand: {} }).style;
+    expect(plain.lineHeight).toBe("19");
   });
 });
 
