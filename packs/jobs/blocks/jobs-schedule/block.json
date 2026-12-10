@@ -19,23 +19,32 @@
     "book-view.tsx",
     "move.tsx",
     "move-view.tsx",
+    "week.tsx",
+    "week-view.tsx",
     "LICENSE"
   ],
   "dependsOn": [
+    "jobs-parts",
     "ui-alert",
     "ui-at-width",
     "ui-button",
+    "ui-empty-state",
     "ui-field",
     "ui-item-sheet",
     "ui-messages",
     "ui-option-card",
     "ui-page-layout",
+    "ui-party-card",
     "ui-radio-group",
+    "ui-record",
     "ui-schedule",
     "ui-select",
+    "ui-separator",
+    "ui-timeline",
     "ui-toggle-group",
     "ui-told-card",
-    "ui-utils"
+    "ui-utils",
+    "ui-week"
   ],
   "packages": {
     "@composable-os/client": "*",

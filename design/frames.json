@@ -465,6 +465,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView",
       "fixture": "apps/screens/waiting/jobs/plan-day-page.tsx"
+    },
+    "jobs-schedule-week": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-schedule/week-view.tsx#WeekByPersonView",
+      "fixture": "apps/screens/previews/frames/jobs-schedule-week.ts"
     }
   },
   "frames": [
@@ -2020,6 +2025,63 @@
       "id": "213191",
       "screen": "waiting-jobs-plan-day",
       "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "66282",
+      "screen": "jobs-schedule-week",
+      "state": "main"
+    },
+    {
+      "id": "66829",
+      "screen": "jobs-schedule-week",
+      "state": "main"
+    },
+    {
+      "id": "67030",
+      "screen": "jobs-schedule-week",
+      "state": "open"
+    },
+    {
+      "id": "67649",
+      "screen": "jobs-schedule-week",
+      "state": "open"
+    },
+    {
+      "id": "67927",
+      "screen": "jobs-schedule-week",
+      "state": "choosing"
+    },
+    {
+      "id": "68501",
+      "screen": "jobs-schedule-week",
+      "state": "choosing"
+    },
+    {
+      "id": "68733",
+      "screen": "jobs-schedule-week",
+      "state": "sick"
+    },
+    {
+      "id": "69284",
+      "screen": "jobs-schedule-week",
+      "state": "none"
+    },
+    {
+      "id": "69510",
+      "screen": "jobs-schedule-week",
+      "state": "none"
+    },
+    {
+      "id": "210210",
+      "screen": "jobs-schedule-week",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "210786",
+      "screen": "jobs-schedule-week",
+      "state": "main",
       "theme": "dark"
     }
   ]

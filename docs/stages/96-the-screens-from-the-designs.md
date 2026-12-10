@@ -400,8 +400,15 @@ parallel).
     operation plans runs yet); its day is drawn by hand by person (`DayDrawing`, `RunList`), 9 of
     12 frames match, 85520, 86558 and 213191 are in `frames-checks.json` (drawn by person).
     Waiting on equipment: a van's run, and the van in the day's head.
-  - Not built yet: the week by person and its assignCrew/removeCrew sheets (design faults sent: its
-    cells' sizing, and an apprentice's per-row keyed chips).
+  - Week by person (after design/figcraft 9c90de6db): `ScheduleWeek` in `jobs-schedule`
+    (`WeekByPersonView`, generated `--page --phone 66829` from #66282 with open, choosing, sick and
+    none), on Rostering's week: Monday to Friday, one row a person, each day's visits from
+    `runsOfDay`; on a phone one day at a time. 5 of 11 frames match; the phone's title and the
+    open visit's chosen chip differ. Not wired yet, waiting on the design: a chip has no press (a
+    visit open), the choosing rows have no press (assignCrew; removeCrew has no place in the frames),
+    "Booking a visit for Corner Bakehouse" and the phone's chosen day are fixed words; someone off
+    sick (68733) is the Move sheet's. Generator (840df7b0f): a link's hole naming a property no
+    layer draws passes through (OptionCard's value).
   - e2e: `jobs-acceptance.spec.ts` passes. TODO-words: 162.
 
 - **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).
