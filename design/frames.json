@@ -465,7 +465,7 @@
     },
     "jobs-schedule-day": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-schedule/day-view.tsx#DayByVanView",
+      "view": "packs/jobs/blocks/jobs-schedule/day-view.tsx#DayByPersonView",
       "fixture": "apps/screens/previews/frames/jobs-schedule-day.tsx"
     },
     "waiting-jobs-text-not-sent": {

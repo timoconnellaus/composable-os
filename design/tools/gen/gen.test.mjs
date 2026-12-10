@@ -1116,7 +1116,7 @@ describe("layers placed by position", () => {
       file: "design/apps/trade.figcraft",
       id: "64881",
       phone: "65955",
-      name: "DayByVanView",
+      name: "DayByPersonView",
       page: true,
       literal: true,
       draw: "run",
