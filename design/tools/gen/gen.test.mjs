@@ -318,7 +318,9 @@ describe("text", () => {
     expect(r.code).toContain("{formatMinor(total, currency)}");
     // Drawn as the sample is: its weekday, no year.
     expect(r.code).toContain('{formatDay(due, { weekday: "short", year: false })}');
-    expect(r.code).toContain("{formatClock(at)}");
+    // A moment's clock in the zone the screen is given, never the device's.
+    expect(r.code).toContain("{formatClock(at, timeZone)}");
+    expect(r.code).toContain("timeZone: string | null;");
     expect(r.code).toContain(">·</span>");
     expect(r.code).toContain(
       'import { formatClock, formatDay, formatMinor } from "@composable-os/client";',
@@ -2320,6 +2322,22 @@ describe("a screen from its frame", () => {
     );
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
+  });
+
+  it("gives a clock its zone: a prop, and Sydney's in the fixture", () => {
+    const levels = {
+      file: "design/apps/gym.figcraft",
+      id: "106461",
+      name: "ClassLevelsView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-class-today/class-levels-view.tsx",
+    };
+    const r = generate(levels);
+    expect(r.code).toContain("formatClock(time, timeZone)");
+    expect(r.code).not.toMatch(/formatClock\([^,)]*\)/);
+    const fixture = fixtureModule(r, levels, "apps/screens/previews/frames/programs-class-levels.ts");
+    expect(fixture).toContain('"timeZone": "Australia/Sydney"');
   });
 
   it("gives a fixture a currency only for money, not for a day drawn through a helper", () => {

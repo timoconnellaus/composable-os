@@ -109,7 +109,8 @@ export const DATA = [
     re: new RegExp(`^${CLOCK}\\s?[–-]\\s?${CLOCK}$`, "i"),
     helper: "formatClockRange",
     type: "string",
-    call: (x) => `formatClockRange(${x}.start, ${x}.end)`,
+    call: (x) => `formatClockRange(${x}.start, ${x}.end, timeZone)`,
+    zoned: true,
     shape: "{ start: string; end: string }",
   },
   {
@@ -117,7 +118,8 @@ export const DATA = [
     re: new RegExp(`^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?,? ${CLOCK}$`, "i"),
     helper: "formatDayTime",
     type: "string",
-    call: (x) => `formatDayTime(${x})`,
+    call: (x) => `formatDayTime(${x}, { zone: timeZone })`,
+    zoned: true,
   },
   {
     kind: "date",
@@ -152,7 +154,8 @@ export const DATA = [
     re: new RegExp(`^${CLOCK}$`, "i"),
     helper: "formatClock",
     type: "string",
-    call: (x) => `formatClock(${x})`,
+    call: (x) => `formatClock(${x}, timeZone)`,
+    zoned: true,
   },
   { kind: "count", re: /^\d+$/, helper: null, type: "number", call: (x) => x },
 ];
@@ -380,6 +383,7 @@ const RESERVED = new Set([
   "t",
   "cn",
   "currency",
+  "timeZone",
   "styles",
   "theme",
   "key",
@@ -1767,13 +1771,23 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
           sig: "string",
           design: "the money's currency",
         });
-      // The frame's sample is drawn in the business's currency: the designs' businesses are
-      // Australian (en-AU), so a fixture's money is in AUD. (Only money has one: a day has not.)
-      if (ctx.mode === "screen" && d.helper === "formatMinor") {
+      // A moment's clock is read in the zone the screen is given (the place's, from the host),
+      // never the device's: a coach away from the gym sees the gym's times.
+      if (d.zoned)
+        ctx.props.set("timeZone", {
+          type: "string | null",
+          sig: "string | null",
+          design: "the zone its times are in",
+        });
+      // The frame's sample is drawn in the business's currency and zone: the designs' businesses
+      // are Australian (en-AU), so a fixture's money is in AUD and its clock in Sydney's zone. (A
+      // calendar day has neither.)
+      if (ctx.mode === "screen" && (d.helper === "formatMinor" || d.zoned)) {
         const at = ctx.variantAt ?? 0;
         ctx.samples ??= new Map();
         if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
-        ctx.samples.get(at).set("currency", "AUD");
+        if (d.helper === "formatMinor") ctx.samples.get(at).set("currency", "AUD");
+        else ctx.samples.get(at).set("timeZone", "Australia/Sydney");
       }
       return { expr: d.call(prop, sample) };
     }

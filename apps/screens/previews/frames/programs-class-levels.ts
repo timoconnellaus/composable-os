@@ -52,5 +52,6 @@ export const fixture = {
       },
     ],
     time: "2026-12-07T17:30:00+11:00",
+    timeZone: "Australia/Sydney",
   },
 } satisfies Record<string, Partial<ClassLevelsViewProps>>;
