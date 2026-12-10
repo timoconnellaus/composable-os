@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 export interface PhotoProps extends Omit<ComponentProps<"div">, "children"> {
   size?: "sm" | "md" | "lg";
   pick?: "none" | "picked" | "left out";
+  picture?: string;
   hasCaption?: boolean;
   caption?: string;
   className?: string;
@@ -14,6 +15,7 @@ export interface PhotoProps extends Omit<ComponentProps<"div">, "children"> {
 export function Photo({
   size = "sm",
   pick = "none",
+  picture,
   hasCaption = true,
   caption,
   className,
@@ -23,12 +25,13 @@ export function Photo({
     <div className={cn("flex flex-col gap-1.5 items-start", className)} {...props}>
       <div
         className={cn(
-          "shrink-0 self-stretch bg-muted rounded-sm",
+          "shrink-0 self-stretch bg-muted bg-cover bg-center rounded-sm",
           size === "sm" && "h-18",
           pick !== "none" && "flex p-2 items-start overflow-hidden",
           size === "md" && "h-31.5",
           size === "lg" && "h-49.5",
         )}
+        style={picture ? { backgroundImage: `url(${picture})` } : undefined}
       >
         {pick !== "none" &&
           (pick === "picked" ? (
