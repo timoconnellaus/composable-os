@@ -152,6 +152,8 @@ describe("the check refuses", () => {
       'places.classes.holds[8]: no pack "salon" is carried (list salon.chair)',
       "places.classes.holds[8]: names pack salon, which the product does not list",
       'places.classes.holds[9]: core has no page "home"',
+      // The gym leaves bookings.class to search (its timetable is the way in): a view of it held.
+      "leaves: bookings.class is both held and left to search",
     ]);
   });
 
