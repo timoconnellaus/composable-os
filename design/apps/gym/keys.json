@@ -7193,13 +7193,13 @@
     },
     "Bookings / A place came free, with undo": {
       " / A place came free, with undo / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nBook someone in": "gym.timetable.bookSomeoneIn",
-      " / A place came free, with undo / Gym shell / Shell / under / SidebarInset / page / body / content / Week timetable / person / cells / cell / VisitChip\nBodyweight": "{what}",
+      " / A place came free, with undo / Gym shell / Shell / under / SidebarInset / page / body / content / Week timetable / person / content / cells / content / cell / content / VisitChip\nBodyweight": "{what}",
       " / A place came free, with undo / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn",
       " / A place came free, with undo / ItemSheet / Sheet / header\nBodyweight": "{title}"
     },
     "Bookings / Cancel a place, late": {
       " / Cancel a place, late / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nBook someone in": "gym.timetable.bookSomeoneIn",
-      " / Cancel a place, late / Gym shell / Shell / under / SidebarInset / page / body / content / Week timetable / person / cells / cell / VisitChip\nHandstands": "{what}",
+      " / Cancel a place, late / Gym shell / Shell / under / SidebarInset / page / body / content / Week timetable / person / content / cells / content / cell / content / VisitChip\nHandstands": "{what}",
       " / Cancel a place, late / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn",
       " / Cancel a place, late / ItemSheet / Sheet / header\nHandstands": "{title}"
     },
