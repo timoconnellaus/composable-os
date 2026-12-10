@@ -260,7 +260,7 @@ export function MembershipsQueueView({
           {pause && (
             <AtWidth phone={false}>
               <Sheet open onOpenChange={sheetOnOpenChange}>
-                <SheetContent side="right" showCloseButton>
+                <SheetContent side="right" size="default" showCloseButton>
                   <SheetHeader>
                     <SheetTitle>{`Pause ${name}` /* TODO-words */}</SheetTitle>
                     <SheetDescription>{summary}</SheetDescription>
@@ -346,7 +346,7 @@ export function MembershipsQueueView({
           {!pause && (
             <AtWidth phone={false}>
               <Sheet open onOpenChange={sheetOnOpenChange}>
-                <SheetContent side="right" showCloseButton>
+                <SheetContent side="right" size="default" showCloseButton>
                   <SheetHeader>
                     <SheetTitle>{`Pause ${name}` /* TODO-words */}</SheetTitle>
                     <SheetDescription>{summary}</SheetDescription>

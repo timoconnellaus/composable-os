@@ -167,9 +167,15 @@ function partJsx(ctx, set, el) {
       // instance no key names is told apart by its place (nativeStepperChange2).
       if (ctx.platform === "native" && isElement && h.element === el.link.name) {
         const what = /^on[A-Z]/.test(h.attr) ? h.attr.slice(2) : pascal(h.attr);
-        return addProp(ctx, instanceName(ctx, el, what), {
+        const name = instanceName(ctx, el, what);
+        // A press --optional names (one a later stage gives) may be left out, and the control is
+        // drawn only when it is given: never a control that does nothing.
+        const later = ctx.optional?.has(name);
+        if (later)
+          el.when = el.when ? `(${el.when}) && ${name} !== undefined` : `${name} !== undefined`;
+        return addProp(ctx, name, {
           type,
-          optional: false,
+          optional: Boolean(later),
           design: `what ${el.component}'s link leaves to the code`,
         });
       }
@@ -229,8 +235,12 @@ function partJsx(ctx, set, el) {
     if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
     // A phone's part this tool wrote takes no style: one that fills its place sits in a view that
     // does (a hand-written part of the base layer places itself).
-    const fills = el.tokens.filter((t) =>
-      /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t),
+    // On a screen, a part drawn at a fixed width (a keypad whose keys share its width, in the
+    // middle of a tablet) keeps it: its place is the design's, which does not stretch it.
+    const fills = el.tokens.filter(
+      (t) =>
+        /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t) ||
+        (ctx.mode === "screen" && /^width:/.test(t)),
     );
     // On a screen this tool writes, a hand-written part that fills its place sits in such a view
     // too: the screen's own layout is the design's, which may not stretch what it holds.

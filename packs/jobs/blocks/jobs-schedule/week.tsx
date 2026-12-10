@@ -1,0 +1,315 @@
+// Week by person (stage 96 step 3): the working week, Monday to Friday, one row a person on the
+// roster's crew places, each day their visits in time order; on a phone, one day at a time, chosen
+// above. The page is generated from the design (week-view.tsx).
+//
+// Who goes where is the roster's: each visit is its crew's places on it (shifts of jobs.assignment,
+// ADR 0621), read through Rostering's week. A visit pressed opens beside the week, with its time,
+// crew and customer, and Move a visit from there. A visit with a time agreed and nobody on it yet is
+// given its crew here: the page says which visit, and a person pressed goes on it (assignCrew).
+// The client's phone, the visit's history and someone off sick (the Move sheet's) are not drawn.
+
+import { addDays, formatClockRange, formatDay, plural, weekOf } from "@composable-os/client";
+import {
+  type DayVisit,
+  type JobsHooks,
+  type Run,
+  runsOfDay,
+  type ScheduleShift,
+  visitAt,
+  visitOf,
+} from "@composable-os/pack-jobs/client";
+import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
+import { useState } from "react";
+import { FieldError } from "../ui-field/field.tsx";
+import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
+import { WeekByPersonView } from "./week-view.tsx";
+
+type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
+type Jobs = Pick<JobsHooks, "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew">;
+type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
+type Press = { onClick: () => void; role: "button"; tabIndex: 0 };
+type Chip = {
+  id: string;
+  time: string;
+  what: string;
+  where: string;
+  state: "default" | "done" | "selected";
+  visitChipPress?: Press;
+};
+
+/** A press on a part drawn as a box: a button to a screen reader and the keyboard. */
+const press = (onClick: () => void): Press => ({ onClick, role: "button", tabIndex: 0 });
+
+/** The working days of the week a date is in: Monday to Friday. */
+export function workingDays(date: string): string[] {
+  const monday = weekOf(date);
+  return [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
+}
+
+/** A person on the week: their name, the kinds of work they go to, and each day's visits. */
+export interface PersonWeek {
+  account: string;
+  name: string;
+  kinds: string;
+  days: DayVisit[][];
+}
+
+/** The week by person, from each day's runs (one a person), people in order of first seen. */
+export function peopleOfWeek(runsByDay: Run[][]): PersonWeek[] {
+  const people = new Map<string, PersonWeek & { kindSet: Set<string> }>();
+  runsByDay.forEach((runs, day) => {
+    for (const run of runs) {
+      const person = run.crew[0];
+      if (!person) continue;
+      let week = people.get(person.account);
+      if (!week) {
+        week = {
+          account: person.account,
+          name: person.name,
+          kinds: "",
+          kindSet: new Set(),
+          days: runsByDay.map(() => []),
+        };
+        people.set(person.account, week);
+      }
+      for (const visit of run.visits) {
+        if (visit.kind) week.kindSet.add(visit.kind);
+        week.days[day]?.push(visit);
+      }
+    }
+  });
+  return [...people.values()].map(({ kindSet, ...week }) => ({
+    ...week,
+    kinds: [...kindSet].join(", "),
+  }));
+}
+
+/** A visit with a time agreed and nobody on it yet, to give its crew. */
+export interface Choosing {
+  visitId: string;
+  /** Where and for whom, under the page's note. */
+  line: string;
+}
+
+/** The week by person, from the roster. */
+export function ScheduleWeek({
+  rostering,
+  jobs,
+  from,
+  choosing,
+  onBook,
+  onArrange,
+  onOpenJob,
+  onMoved,
+  onChosen,
+  onCancelChoosing,
+}: {
+  rostering: Hooks;
+  /** With the Jobs hooks, a visit pressed opens beside the week, and a person can be put on one. */
+  jobs?: Jobs;
+  /** A date in the week to open on; this week in the business's zone by default. */
+  from?: string;
+  /** A visit to give its crew: a person pressed goes on it. */
+  choosing?: Choosing | null;
+  /** Book a visit (the Book a visit sheet). */
+  onBook?: () => void;
+  /** No visits this week: open the visits to arrange. */
+  onArrange?: () => void;
+  /** Open a visit's job (its work order). */
+  onOpenJob?: (jobId: string) => void;
+  /** A visit moved in the sheet: the page says so, with its undo. */
+  onMoved?: (moved: Moved) => void;
+  /** Someone was put on the visit being given its crew. */
+  onChosen?: (visitId: string, staffId: string) => void;
+  /** Stop giving a visit its crew. */
+  onCancelChoosing?: () => void;
+}) {
+  const me = rostering.useMe();
+  const [picked, setPicked] = useState<string | null>(from ?? null);
+  const [chosenDay, setChosenDay] = useState<string | null>(null);
+  const [opened, setOpened] = useState<DayVisit | null>(null);
+  const [moving, setMoving] = useState<MovingVisit | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const date = picked ?? me.data?.today ?? "";
+  const days = date ? workingDays(date) : [];
+  const first = days[0] ?? date;
+  const last = days[days.length - 1] ?? date;
+  const week = rostering.useWeek({ from: first, to: last }, date !== "");
+  const zoneNow = week.data?.zone ?? me.data?.zone ?? "UTC";
+  const visits = jobs?.useVisits(
+    { from: first, to: last ? addDays(last, 1) : last, zone: zoneNow },
+    date !== "",
+  );
+  const listed = (visits?.data?.items ?? []).map(visitOf);
+  const openVisit = opened ? visitAt(opened, listed) : null;
+  const summary = jobs?.useJobSummary(openVisit?.job ?? null);
+  const assign = jobs?.useAssignCrew();
+  if (me.isPending) return <p aria-busy="true">Loading the week…</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
+  if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
+  const zone = week.data?.zone ?? me.data.zone;
+  const today = me.data.today;
+  const now = new Date().toISOString();
+  const roster = week.data as { shifts: Shift[]; zone: string } | undefined;
+  const runsByDay = days.map((day) => (roster ? runsOfDay(roster, day) : []));
+  const people = peopleOfWeek(runsByDay);
+  const shownDay = days.includes(chosenDay ?? "")
+    ? (chosenDay as string)
+    : (days.find((d) => d === today) ?? first);
+  const shownAt = days.indexOf(shownDay);
+  const dayName = (day: string) => formatDay(day, { weekday: "short", year: false });
+  const chip = (visit: DayVisit): Chip => ({
+    id: visit.key,
+    time: formatClockRange(visit.startsAt, visit.endsAt, zone),
+    what: visit.title,
+    where: visit.place ?? "",
+    state:
+      opened?.key === visit.key
+        ? "selected"
+        : visit.endsAt !== null && visit.endsAt <= now
+          ? "done"
+          : "default",
+    ...(jobs ? { visitChipPress: press(() => setOpened(visit)) } : {}),
+  });
+  const choose = async (staffId: string) => {
+    if (!choosing || !assign) return;
+    setRefusal(null);
+    try {
+      await assign.mutateAsync({ visitId: choosing.visitId, staffId });
+      week.refetch?.();
+      onChosen?.(choosing.visitId, staffId);
+    } catch (error) {
+      setRefusal(rosterRefusal(error).message);
+    }
+  };
+  const row = (p: PersonWeek) => ({
+    id: p.account,
+    line: p.kinds,
+    name: p.name,
+    ...(choosing && assign ? { personBandPress: press(() => void choose(p.account)) } : {}),
+  });
+  const desk = people.map((p) => ({
+    ...row(p),
+    weekDays: p.days.map((visits, i) => ({
+      id: days[i] ?? String(i),
+      visitChips: visits.map(chip),
+    })),
+  }));
+  const phone = people.map((p) => ({ ...row(p), visitChips: (p.days[shownAt] ?? []).map(chip) }));
+  // On a phone the last rows are drawn apart (no line under the last): the last one, and in a
+  // visit open the one before it too.
+  const lastRow = phone[phone.length - 1];
+  const beforeLast = phone[phone.length - 2];
+  const book = onBook ? { onClick: onBook } : { disabled: true };
+  const open = opened !== null && jobs !== undefined;
+  const crewOf = (visit: DayVisit) => visit.crew.map((c) => c.name).join(", ");
+  const minutes =
+    opened?.endsAt && opened.startsAt
+      ? Math.round((Date.parse(opened.endsAt) - Date.parse(opened.startsAt)) / 60_000)
+      : null;
+  return (
+    <>
+      {jobs && (
+        <MoveVisit
+          jobs={jobs}
+          visit={moving}
+          open={moving !== null}
+          onOpenChange={(o) => !o && setMoving(null)}
+          onMoved={onMoved}
+        />
+      )}
+      {refusal && <FieldError>{refusal}</FieldError>}
+      <WeekByPersonView
+        none={people.length === 0 && !choosing}
+        open={open && !choosing}
+        choosing={Boolean(choosing)}
+        title={`Week of ${formatDay(first, { weekday: "long", month: "long", year: false })}`}
+        previousPress={{ onClick: () => setPicked(addDays(first, -7)) }}
+        nextPress={{ onClick: () => setPicked(addDays(first, 7)) }}
+        bookVisitPress={book}
+        buttonPress={{ ...book, "aria-label": "Book a visit" }}
+        actionPress={onArrange ? { onClick: onArrange } : { disabled: true }}
+        cancelPress={onCancelChoosing ? { onClick: onCancelChoosing } : { disabled: true }}
+        description={
+          choosing
+            ? choosing.line
+            : [opened?.place, summary?.data?.title].filter(Boolean).join(" · ")
+        }
+        dayHeads={days.map((day, i) => ({
+          id: day,
+          day: dayName(day),
+          dayLoad: plural(
+            new Set((runsByDay[i] ?? []).flatMap((run) => run.visits.map((v) => v.key))).size,
+            "visit",
+          ),
+          today: day === today,
+        }))}
+        crewWeeks={desk}
+        crewWeeks4={desk}
+        toggleGroupItems={days.map((day) => ({
+          id: day,
+          day: dayName(day),
+          pressed: day === shownDay,
+          toggleGroupItemPress: { onClick: () => setChosenDay(day) },
+        }))}
+        toggleGroupItems2={days.map((day) => ({
+          id: day,
+          label: dayName(day),
+          pressed: day === shownDay,
+          toggleGroupItemPress: { onClick: () => setChosenDay(day) },
+        }))}
+        crewWeeks2={phone.slice(0, -1)}
+        crewWeeks5={phone.slice(0, -1)}
+        crewWeeks3={phone.slice(0, -2)}
+        line3={beforeLast?.line ?? ""}
+        name3={beforeLast?.name ?? ""}
+        personBandPress3={beforeLast?.personBandPress}
+        visitChips3={beforeLast?.visitChips ?? []}
+        line4={lastRow?.line ?? ""}
+        name4={lastRow?.name ?? ""}
+        personBandPress4={lastRow?.personBandPress}
+        visitChips4={lastRow?.visitChips ?? []}
+        visitChips12={lastRow?.visitChips ?? []}
+        visitChips17={lastRow?.visitChips ?? []}
+        title2={opened?.title ?? ""}
+        window={
+          openVisit?.arrivalWindow ??
+          (opened
+            ? `${formatDay(opened.startsAt, { zone, weekday: "short", year: false })}, ${formatClockRange(opened.startsAt, opened.endsAt, zone)}`
+            : "")
+        }
+        crew={opened ? crewOf(opened) : ""}
+        lengthAndLicence={[minutes !== null ? plural(minutes, "min") : "", opened?.kind]
+          .filter(Boolean)
+          .join(" · ")}
+        name5={summary?.data?.customer ?? ""}
+        // The client's phone is not in the job's summary: texting and calling wait for it.
+        phone=""
+        textPress={{ disabled: true }}
+        callPress={{ disabled: true }}
+        timelineEntries={[]}
+        movePress={
+          openVisit?.starts && openVisit.ends && opened
+            ? {
+                onClick: () =>
+                  setMoving({
+                    id: openVisit.id,
+                    title: opened.title,
+                    place: opened.place,
+                    startsAt: openVisit.starts as string,
+                    endsAt: openVisit.ends as string,
+                    zone,
+                  }),
+              }
+            : { disabled: true }
+        }
+        openWorkOrderPress={
+          openVisit?.job && onOpenJob
+            ? { onClick: () => onOpenJob(openVisit.job as string) }
+            : { disabled: true }
+        }
+        itemSheetOnOpenChange={(o) => !o && setOpened(null)}
+      />
+    </>
+  );
+}

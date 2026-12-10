@@ -10169,7 +10169,7 @@
       "Add this part to a job": "trade.stockTakes.difference.addToJob",
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
-      "Copper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Difference": "trade.stockTakes.difference.head.difference",
       "Fri 27 Nov, 2:30 pm · Sent by Pat Marsh": "{meta}",
@@ -10222,7 +10222,7 @@
       "Stocktakes not finished": "trade.stockTakes.group.notFinished",
       "Van 1": "{title}",
       "Van 2": "{title}",
-      "Van 2's stocktake, Fri 27 Nov": "trade.stockTakes.stockTake.title",
+      "Van 2's stocktake, Fri 27 Nov": "trade.stockTakes.stockTake.title: {place}'s stocktake, {date}",
       "Van 3 · 1 short": "{line}",
       "Van 3 · 2 over": "{line}",
       "Warehouse": "{title}",
@@ -10248,7 +10248,7 @@
       "Recorded 9, counted 6 · 3 short": "{line}",
       "Stocktake history": "trade.stockTakes.stockTake.history",
       "Stocktakes": "trade.stockTakes.back",
-      "Van 2's stocktake, Fri 27 Nov": "trade.stockTakes.stockTake.title",
+      "Van 2's stocktake, Fri 27 Nov": "trade.stockTakes.stockTake.title: {place}'s stocktake, {date}",
       "Written off, $2.85": "{fact3}",
       "Written off, $7.40": "{fact3}"
     },
@@ -10421,7 +10421,7 @@
       "Tempering valve 15 mm": "{value}",
       "Text to Pat Marsh": "trade.stockTakes.stockTake.remindTo",
       "Van 1": "{title}",
-      "Van 1's stocktake, not finished": "trade.stockTakes.stockTake.title",
+      "Van 1's stocktake, not finished": "trade.stockTakes.stockTake.titleNotFinished: {place}'s stocktake, not finished",
       "Van 2": "{title}",
       "Van 3 · 1 short": "{line}",
       "Van 3 · 2 over": "{line}",
@@ -10441,7 +10441,7 @@
       "Tap washers 12 mm": "{value}",
       "Tempering valve 15 mm": "{value}",
       "Text to Pat Marsh": "trade.stockTakes.stockTake.remindTo",
-      "Van 1's stocktake, not finished": "trade.stockTakes.stockTake.title"
+      "Van 1's stocktake, not finished": "trade.stockTakes.stockTake.titleNotFinished: {place}'s stocktake, not finished"
     },
     "Stock / A transfer not received yet": {
       "2": "{count}",
@@ -10458,8 +10458,8 @@
       "Cancel transfer": "trade.transfers.transfer.cancel",
       "Dale Nguyen and Liam Kelly": "{line}",
       "Home": "trade.shell.menu.home",
-      "In Van 2": "trade.transfers.transfer.head.inFrom",
-      "In Van 3": "trade.transfers.transfer.head.inTo",
+      "In Van 2": "trade.transfers.transfer.head.inFrom: In {from}",
+      "In Van 3": "trade.transfers.transfer.head.inTo: In {to}",
       "New transfer": "trade.transfers.new",
       "Part": "trade.transfers.transfer.head.part",
       "Priya Shah": "{line}",
@@ -10490,7 +10490,7 @@
       "Request": "trade.transfers.step.askedFor",
       "Send": "trade.transfers.step.sent",
       "Transfers": "trade.transfers.back",
-      "Van 2 to Van 3": "trade.transfers.transfer.title"
+      "Van 2 to Van 3": "trade.transfers.transfer.title: {from} to {to}"
     },
     "Stock / A transfer to receive": {
       "@Native / Tab: My day": "trade.app.tab.myDay",
@@ -10744,6 +10744,7 @@
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
       "Cancel": "trade.common.cancel",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Counted Fri 27 Nov by Pat Marsh": "{line}",
       "Counted Fri 30 Oct by Pat Marsh and Dan Marsh": "{line}",
@@ -10783,7 +10784,7 @@
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
       "Cancel": "trade.common.cancel",
-      "Copper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Difference": "trade.stockTakes.difference.head.difference",
       "Fri 27 Nov, 2:30 pm · Sent by Pat Marsh": "{meta}",
@@ -11067,7 +11068,7 @@
       "Add this part to a job": "trade.stockTakes.difference.addToJob",
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
-      "Copper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Difference": "trade.stockTakes.difference.head.difference",
       "Home": "trade.shell.menu.home",
@@ -11083,7 +11084,7 @@
       "Add this part to a job": "trade.stockTakes.difference.addToJob",
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
-      "Copper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Difference": "trade.stockTakes.difference.head.difference",
       "Recorded": "trade.stockTakes.difference.head.recorded",
@@ -11418,8 +11419,8 @@
       "Dale Nguyen to receive": "{detail}",
       "Flexi hose 450 mm": "{value}",
       "Home": "trade.shell.menu.home",
-      "In Van 2": "trade.transfers.transfer.head.inTo",
-      "In the Warehouse": "trade.transfers.transfer.head.inFrom",
+      "In Van 2": "trade.transfers.transfer.head.inTo: In {to}",
+      "In the Warehouse": "trade.transfers.transfer.head.inFrom: In {from}",
       "Jo Marsh, today 9:14 am": "{detail}",
       "Mini cistern cock 15 mm": "{value}",
       "PTFE tape": "{value}",
@@ -11543,7 +11544,7 @@
       "Send 3": "{fact3}",
       "Transfers": "trade.transfers.back",
       "Van 2's load list sent to Pat Marsh": "trade.transfers.toast.loadListSent",
-      "Warehouse to Van 2": "trade.transfers.transfer.title"
+      "Warehouse to Van 2": "trade.transfers.transfer.title: {from} to {to}"
     },
     "Stock / More than the van has": {
       "4 lengths in Van 1": "{detail}",
@@ -11602,6 +11603,7 @@
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
       "Cancel": "trade.common.cancel",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Counted Fri 4 Dec by Pat Marsh": "{detail}",
       "Counted by": "trade.stockTakes.form.countedBy",
@@ -11789,17 +11791,17 @@
       "All places": "trade.stock.filter.place",
       "Below minimum · 5": "trade.stock.filter.belowMinimum",
       "Home": "trade.shell.menu.home",
-      "No part matches \"elbow\"": "trade.stock.noMatch.title",
+      "No part matches \"elbow\"": "trade.stock.noMatch.title: No part matches \"{query}\"",
       "No part matches \"solder\".": "trade.warehouseStock.noMatch",
-      "elbow": "trade.stock.search",
+      "elbow": "{query}",
       "solder": "{query}"
     },
     "Stock / No part matches the search · phone": {
       "Add a part in Stock settings": "trade.stock.noMatch.action",
       "Below minimum · 5": "trade.stock.filter.belowMinimum",
-      "No part matches \"elbow\"": "trade.stock.noMatch.title",
+      "No part matches \"elbow\"": "trade.stock.noMatch.title: No part matches \"{query}\"",
       "Stock": "trade.stock.title",
-      "elbow": "trade.stock.search"
+      "elbow": "{query}"
     },
     "Stock / No parts used yet": {
       "@Native / Tab: My day": "trade.app.tab.myDay",
@@ -12112,6 +12114,7 @@
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
       "Cancel": "trade.common.cancel",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Counted Fri 27 Nov by Pat Marsh": "{line}",
       "Counted Fri 30 Oct by Pat Marsh and Dan Marsh": "{line}",
@@ -12744,6 +12747,7 @@
       "Add this part to a job": "trade.stockTakes.difference.addToJob",
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Counted Fri 4 Dec by Pat Marsh": "{detail}",
       "Difference": "trade.stockTakes.difference.head.difference",
@@ -12781,6 +12785,7 @@
       "Add this part to a job": "trade.stockTakes.difference.addToJob",
       "Ask Pat to count this part again": "trade.stockTakes.difference.countAgain",
       "At cost": "trade.stockTakes.difference.head.atCost",
+      "Copper tube 15 mm, 3 m": "{title}",
       "Counted": "trade.stockTakes.difference.head.counted",
       "Counted Fri 27 Nov by Pat Marsh": "{line}",
       "Counted Fri 30 Oct by Pat Marsh and Dan Marsh": "{line}",
@@ -13323,6 +13328,7 @@
       "Fri 4 Dec, 3:35 pm · Stocktake of Van 3": "{meta}",
       "Home": "trade.shell.menu.home",
       "New stocktake": "trade.stockTakes.new",
+      "PTFE tape": "{title}",
       "Pat Marsh counted 10, recorded 8": "{what}",
       "Pat Marsh counted 7, as recorded": "{what}",
       "Priya Shah used 1": "{what}",
@@ -13350,7 +13356,7 @@
       "Fri 27 Nov, 2:30 pm · Sent by Pat Marsh": "{meta}",
       "Fri 30 Oct, 3:05 pm · Stocktake of Van 3": "{meta}",
       "Fri 4 Dec, 3:35 pm · Stocktake of Van 3": "{meta}",
-      "PTFE tape": "trade.stockTakes.difference.title",
+      "PTFE tape": "{title}",
       "Pat Marsh counted 10, recorded 8": "{what}",
       "Pat Marsh counted 7, as recorded": "{what}",
       "Priya Shah used 1": "{what}",
@@ -13371,7 +13377,7 @@
       "Fri 27 Nov, 2:30 pm · Sent by Pat Marsh": "{meta}",
       "Fri 30 Oct, 3:05 pm · Stocktake of Van 3": "{meta}",
       "Fri 4 Dec, 3:35 pm · Stocktake of Van 3": "{meta}",
-      "PTFE tape": "trade.stockTakes.difference.title",
+      "PTFE tape": "{title}",
       "Pat Marsh counted 10, recorded 8": "{what}",
       "Pat Marsh counted 7, as recorded": "{what}",
       "Priya Shah used 1": "{what}",
@@ -13392,7 +13398,7 @@
       "Fri 27 Nov, 2:30 pm · Sent by Pat Marsh": "{meta}",
       "Fri 30 Oct, 3:05 pm · Stocktake of Van 3": "{meta}",
       "Fri 4 Dec, 3:35 pm · Stocktake of Van 3": "{meta}",
-      "PTFE tape": "trade.stockTakes.difference.title",
+      "PTFE tape": "{title}",
       "Pat Marsh counted 10, recorded 8": "{what}",
       "Pat Marsh counted 7, as recorded": "{what}",
       "Priya Shah used 1": "{what}",
@@ -14196,7 +14202,7 @@
     },
     "Stock / A transfer not received yet": {
       " / A transfer not received yet / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nTransfers": "trade.transfers.title",
-      " / A transfer not received yet / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nVan 2 to Van 3": "trade.transfers.transfer.title",
+      " / A transfer not received yet / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nVan 2 to Van 3": "trade.transfers.transfer.title: {from} to {to}",
       " / A transfer not received yet / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / actions / content / Button\nMark transfer sent": "trade.transfers.transfer.markSent",
       " / A transfer not received yet / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / steps / content / StatusStep / words\nDale Nguyen to send": "{detail}",
       " / A transfer not received yet / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / action / RowAction / Button\nMark transfer sent": "{label}",
@@ -14224,10 +14230,8 @@
     },
     "Stock / Add the missing part to a job": {
       " / Add the missing part to a job / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStocktakes": "trade.stockTakes.title",
-      " / Add the missing part to a job / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nCopper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
       " / Add the missing part to a job / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n1": "{count}",
       " / Add the missing part to a job / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
-      " / Add the missing part to a job / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nCopper tube 15 mm, 3 m": "{title}",
       " / Add the missing part to a job / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock takes / content\nStocktakes": "trade.shell.menu.stocktakes"
     },
     "Stock / Add the missing part to a job · phone": {
@@ -14281,7 +14285,7 @@
       " / Load list sent, with undo / Trade app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nWarehouse to Van 2": "{title}",
       " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nTransfers": "trade.transfers.title",
       " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nNew transfer": "trade.transfers.new",
-      " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nWarehouse to Van 2": "trade.transfers.transfer.title",
+      " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nWarehouse to Van 2": "trade.transfers.transfer.title: {from} to {to}",
       " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / actions / content / Button\nMark transfer sent": "trade.transfers.transfer.markSent",
       " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / steps / content / StatusStep / words\nPat Marsh to send": "{detail}",
       " / Load list sent, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
@@ -14296,13 +14300,13 @@
     },
     "Stock / Load list sent, with undo · 320 by 568": {
       " / Load list sent, with undo · 320 by 568 / Trade app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nWarehouse to Van 2": "{title}",
-      " / Load list sent, with undo · 320 by 568 / Trade shell / Shell / page / PageHeader / title row\nWarehouse to Van 2": "trade.transfers.transfer.title",
+      " / Load list sent, with undo · 320 by 568 / Trade shell / Shell / page / PageHeader / title row\nWarehouse to Van 2": "trade.transfers.transfer.title: {from} to {to}",
       " / Load list sent, with undo · 320 by 568 / Trade shell / Shell / page / body / QueueGroup / rows / WorkRow / row / action / RowAction / Button\nMark transfer sent": "{label}",
       " / Load list sent, with undo · 320 by 568 / Trade shell / Shell / page / body / actions / content / Button\nMark transfer sent": "trade.transfers.transfer.markSent"
     },
     "Stock / Load list sent, with undo · 430 by 932": {
       " / Load list sent, with undo · 430 by 932 / Trade app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nWarehouse to Van 2": "{title}",
-      " / Load list sent, with undo · 430 by 932 / Trade shell / Shell / page / PageHeader / title row\nWarehouse to Van 2": "trade.transfers.transfer.title",
+      " / Load list sent, with undo · 430 by 932 / Trade shell / Shell / page / PageHeader / title row\nWarehouse to Van 2": "trade.transfers.transfer.title: {from} to {to}",
       " / Load list sent, with undo · 430 by 932 / Trade shell / Shell / page / body / QueueGroup / rows / WorkRow / row / action / RowAction / Button\nMark transfer sent": "{label}",
       " / Load list sent, with undo · 430 by 932 / Trade shell / Shell / page / body / actions / content / Button\nMark transfer sent": "trade.transfers.transfer.markSent"
     },
@@ -14327,11 +14331,9 @@
       " / New stocktake / Trade app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nWarehouse": "{title}",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStocktakes": "trade.stockTakes.title",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nNew stocktake": "trade.stockTakes.new",
-      " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nCopper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n1": "{count}",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / facts\n11 of 16 parts counted": "{fact1}",
-      " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nCopper tube 15 mm, 3 m": "{title}",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nWarehouse": "{title}",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words / meta\nCounted Fri 27 Nov by Pat Marsh": "{line}",
       " / New stocktake / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words / meta\nCounted Fri 30 Oct by Pat Marsh and Dan Marsh": "{line}",
@@ -14404,10 +14406,8 @@
       " / Refused, the place has a stocktake not finished / ItemSheet / Sheet / header\nNew stocktake": "trade.stockTakes.form.title",
       " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStocktakes": "trade.stockTakes.title",
       " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nNew stocktake": "trade.stockTakes.new",
-      " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nCopper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
       " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n1": "{count}",
       " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
-      " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nCopper tube 15 mm, 3 m": "{title}",
       " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nVan 1": "{title}",
       " / Refused, the place has a stocktake not finished / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock takes / content\nStocktakes": "trade.shell.menu.stocktakes"
     },
@@ -14496,21 +14496,17 @@
       " / Stocktakes / Trade app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nCounted Fri 30 Oct by Pat Marsh and Dan Marsh": "{detail}",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStocktakes": "trade.stockTakes.title",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nNew stocktake": "trade.stockTakes.new",
-      " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nCopper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n1": "{count}",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / facts\n11 of 16 parts counted": "{fact1}",
-      " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nCopper tube 15 mm, 3 m": "{title}",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words / meta\nCounted Fri 27 Nov by Pat Marsh": "{line}",
       " / Stocktakes / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words / meta\nCounted Fri 30 Oct by Pat Marsh and Dan Marsh": "{line}",
       " / Stocktakes / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock takes / content\nStocktakes": "trade.shell.menu.stocktakes"
     },
     "Stock / Stocktakes · dark": {
       " / Stocktakes · dark / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStocktakes": "trade.stockTakes.title",
-      " / Stocktakes · dark / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nCopper tube 15 mm, 3 m": "trade.stockTakes.difference.title",
       " / Stocktakes · dark / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n1": "{count}",
       " / Stocktakes · dark / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
-      " / Stocktakes · dark / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nCopper tube 15 mm, 3 m": "{title}",
       " / Stocktakes · dark / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock takes / content\nStocktakes": "trade.shell.menu.stocktakes"
     },
     "Stock / Stocktakes, nothing open": {
@@ -14542,9 +14538,7 @@
     },
     "Stock / Written off, with undo": {
       " / Written off, with undo / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStocktakes": "trade.stockTakes.title",
-      " / Written off, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / item / PaneHeading / names\nPTFE tape": "trade.stockTakes.difference.title",
       " / Written off, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / heading / Badge\n2": "{count}",
-      " / Written off, with undo / Trade shell / Shell / under / SidebarInset / page / body / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nPTFE tape": "{title}",
       " / Written off, with undo / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock takes / content\nStocktakes": "trade.shell.menu.stocktakes"
     }
   },

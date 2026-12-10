@@ -8,14 +8,16 @@ export default function Preview({ values }: { values: Record<string, string> }) 
     <OptionCard
       control={values.control as "radio" | "check"}
       kind={values.kind as "open" | "chosen" | "blocked"}
+      value="priya-shah"
       title="Priya Shah, Van 3"
       line="Free then. 12 min from home, her first visit of the day."
+      value="…"
     />
   );
   // A radio sits in its group, which holds what is chosen.
   if (values.control !== "radio") return card;
   return (
-    <RadioGroup className="contents" value={values.kind === "chosen" ? "…" : ""}>
+    <RadioGroup className="contents" value={values.kind === "chosen" ? "priya-shah" : ""}>
       {card}
     </RadioGroup>
   );

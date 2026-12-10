@@ -94,6 +94,7 @@ export function VisitsTextedView({
                     `Send text to ${name}` /* TODO-words */
                   }</Button>
                 }
+                hasActions
                 hasAttached={false}
                 hasSubject={false}
                 text={

@@ -202,11 +202,14 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await openPlace(coach.page, "programs");
     await expect(placeTabs(coach.page)).toHaveText(["Exercise bank", "Program builder"]);
 
-    // The bank: they add an exercise, and edit none (no exercise opens for editing).
+    // The bank: they open an exercise to read it but edit none, and add an exercise.
     await openPlace(coach.page, "programs", "Exercise bank");
     const bankScreen = coach.page.getByTestId("exercise-bank");
-    await expect(bankScreen.getByText(rowName)).toBeVisible();
-    await expect(bankScreen.getByRole("button", { name: rowName })).toHaveCount(0);
+    await bankScreen.getByTestId(`exercise-${bank.row}`).click();
+    const opened = coach.page.getByRole("dialog");
+    await expect(opened.getByRole("heading", { name: rowName })).toBeVisible();
+    await expect(opened.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await opened.getByRole("button", { name: "Cancel" }).click();
     await bankScreen.getByRole("button", { name: "Add exercise" }).click();
     const added = unique("Wall walk ");
     await bankScreen.getByLabel("Name").fill(added);
@@ -215,14 +218,13 @@ test("a coach builds a program for their client, publishes and assigns it, and a
 
     // The builder: their client's program is listed, a class program is not; no draft or import.
     await openPlace(coach.page, "programs", "Program builder");
-    const programs = coach.page.getByRole("list", { name: "Programs" });
+    const programs = coach.page.getByTestId("program-list");
     await expect(programs).toContainText("Starter");
     await expect(programs).not.toContainText(classTitle);
     await expect(coach.page.getByRole("button", { name: "Draft from the bank" })).toHaveCount(0);
     await expect(coach.page.getByRole("button", { name: "Import" })).toHaveCount(0);
-    // A new client program, built, published and assigned to their client.
-    await coach.page.getByLabel("New program title").fill(unique("Coach block "));
-    await coach.page.getByRole("button", { name: "Start a program" }).click();
+    // A new client program, started untitled, built, published and assigned to their client.
+    await programs.getByRole("button", { name: "New program" }).first().click();
     const builder = coach.page.getByTestId("program-builder");
     await expect(builder).toBeVisible();
     await builder.getByRole("button", { name: "Add session" }).click();
@@ -501,11 +503,20 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     await card.getByRole("button", { name: "Save" }).click();
     await expect(card).toContainText(piece);
 
-    const saved = await op<{ values: { equipment: string[] } }>(page.request, "record.get", {
-      object: "programs.exercise",
-      id: bank.row,
-    });
-    expect(saved.values.equipment).toEqual(["rings", expect.stringMatching(/^sandbag/)]);
+    // The save is done when the host holds it (the card shows the edit before then).
+    await expect
+      .poll(
+        async () =>
+          (
+            await op<{ values: { equipment: string[] | null } }>(page.request, "record.get", {
+              object: "programs.exercise",
+              id: bank.row,
+            })
+          ).values.equipment,
+      )
+      .toEqual(["rings", expect.stringMatching(/^sandbag/)]);
+    // The card names the new piece by its label, not its value.
+    await expect(card.getByText(piece, { exact: true })).toBeVisible();
 
     // A short list (body areas, seven) has an Add button for the admin.
     await card.getByRole("button", { name: "Edit Details" }).click();

@@ -292,7 +292,7 @@ export function FailedPaymentView({
       </div>
       <AtWidth phone={false}>
         <Sheet open onOpenChange={sheetOnOpenChange}>
-          <SheetContent side="right" showCloseButton>
+          <SheetContent side="right" size="default" showCloseButton>
             <SheetHeader>
               <SheetTitle>{personName2}</SheetTitle>
               <SheetDescription>{summary}</SheetDescription>
