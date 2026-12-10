@@ -27,12 +27,23 @@ export function gluedUnits(text) {
     .filter((l) => /(\d|\})(s|kg)\b/.test(l.text));
 }
 
-/** Lines that read a record's `date` without passing it through `formatDay`. */
+/**
+ * Lines that show a record's `date` as it is: in a template's `${…}`, a JSX `{…}` or a list of
+ * words joined for a title, without `formatDay` (or `shortDay`, which calls it). A date compared,
+ * looked up or given to a view's `day` (which formats it) is not shown.
+ */
 export function rawDates(text) {
   return text
     .split("\n")
     .map((line, i) => ({ line: i + 1, text: line.trim() }))
-    .filter((l) => /\.date\b/.test(l.text.replace(/formatDay\([^)]*\.date\)/g, "")));
+    .filter((l) => {
+      const shown = l.text.replace(/(formatDay|shortDay)\([^)]*\.date\)/g, "");
+      return (
+        /\$\{[^}]*\.date\b/.test(shown) ||
+        /=\{[^}]*\.date\b[^}]*\}/.test(shown) ||
+        /\[[^\]]*\.date\b[^\]]*\]\.(filter|join)/.test(shown)
+      );
+    });
 }
 
 // The samples write a template placeholder as `#{…}`, so they read as source text, not templates.
