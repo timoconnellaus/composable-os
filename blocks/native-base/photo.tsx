@@ -93,7 +93,11 @@ export function Photo({
       {uri ? (
         <Image source={{ uri, cache: "reload" }} resizeMode="cover" style={styles.picture} />
       ) : (
-        <PhotoFigure subject={subject} width={FRAME.width} colour={theme.color.muted} />
+        // Placed over the photo, not in its flow: the photo's height is its place's, never the
+        // figure's.
+        <View style={styles.figureBox} pointerEvents="none">
+          <PhotoFigure subject={subject} width={FRAME.width} colour={theme.color.muted} />
+        </View>
       )}
     </View>
   );
@@ -113,4 +117,5 @@ const styles = StyleSheet.create({
   },
   picture: { width: "100%", height: "100%" },
   figure: { position: "absolute", opacity: 0.5 },
+  figureBox: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
 });

@@ -2333,6 +2333,49 @@ describe("a slot's rows", () => {
   });
 });
 
+describe("a height the design pins on a phone", () => {
+  const screen = (id, name, states) =>
+    generate({
+      file: "design/apps/gym.figcraft",
+      id,
+      name,
+      native: true,
+      page: true,
+      literal: true,
+      states,
+      out: `apps/screens/waiting/programs/${name}.tsx`,
+    });
+  it("keeps a slot's pinned height (Compare's photo tiles, 198), its photo filling what is left", () => {
+    const r = screen("192172", "progress-compare", "body=192304");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/height: 198,/);
+  });
+  it("makes a screen's pinned body fill the screen, not its sample's height ('A photo')", () => {
+    const r = screen("192438", "progress-photo", "shared=192546,coachTook=192654,deleting=193425");
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toMatch(/height: 515/);
+    expect(r.code).toMatch(/body: \{[^}]*flex: 1,\s*minHeight: 0/);
+  });
+  it("keeps a photo's pinned height in a tile as tall as what it holds (Photos)", () => {
+    const r = screen("191486", "progress-photos", "none=191634,one=191732,deleted=195133");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/style=\{\{ alignSelf: "stretch", height: \d+ \}\}>\s*<Photo/);
+  });
+  it("keeps a part's floor height (a notice's 56, with or without its action)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "17235",
+      name: "NoticeLook",
+      native: true,
+      shared: true,
+      local: true,
+      press: "action",
+      out: "blocks/native-base/notice.tsx",
+    });
+    expect(r.code).toContain("minHeight: 56");
+  });
+});
+
 describe('a product file\'s native part, named "… / native"', () => {
   it("names a list of it by the part, not by the skin", () => {
     // The member's progress photos (gym 191486) draw rows of "Photo tile / native".

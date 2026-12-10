@@ -10,6 +10,7 @@ import { Banner } from "../../../../blocks/native-base/notice.tsx";
 import { Photo } from "../../../../blocks/native-base/photo.tsx";
 import { Row } from "../../../../blocks/native-base/row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
+import { theme } from "../../../../blocks/native-base/theme.ts";
 
 export interface ProgressPhotoItemViewProps {
   first?: boolean;
@@ -147,7 +148,7 @@ export function ProgressPhotoItemView({
                     line={takeYourPhotoLine}
                   />
                 </View>
-                <View style={{ alignSelf: "stretch" }}>
+                <View style={{ alignSelf: "stretch", height: 500 }}>
                   <Camera
                     subject="position"
                     ghost
@@ -165,7 +166,7 @@ export function ProgressPhotoItemView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <>
+              <View style={styles.body}>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={exerciseName}
@@ -179,7 +180,7 @@ export function ProgressPhotoItemView({
                 <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
                   <Photo subject="position" uri={nativePhotoUri} label={nativePhotoLabel} />
                 </View>
-              </>
+              </View>
             }
           </Screen>
         </View>
@@ -201,7 +202,7 @@ export function ProgressPhotoItemView({
                     message={"Not sent. The gym’s storage is full." /* TODO-words */}
                   />
                 </View>
-                <View style={{ alignSelf: "stretch" }}>
+                <View style={{ alignSelf: "stretch", height: 300 }}>
                   <Photo subject="position" uri={nativePhotoUri} label={nativePhotoLabel} />
                 </View>
               </>
@@ -286,6 +287,14 @@ export function ProgressPhotoItemView({
 
 const styles = StyleSheet.create({
   root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
+  body: {
+    flexDirection: "column",
+    gap: theme.space.md,
+    alignItems: "stretch",
+    flex: 1,
+    minHeight: 0,
+    alignSelf: "stretch",
+  },
 });
 
 // @end generated

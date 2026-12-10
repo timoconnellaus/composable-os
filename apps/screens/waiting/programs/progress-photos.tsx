@@ -87,7 +87,7 @@ export function ProgressPhotosView({
                           <PhotoTile
                             content={
                               <>
-                                <View style={{ alignSelf: "stretch" }}>
+                                <View style={{ alignSelf: "stretch", height: 228 }}>
                                   <Photo
                                     subject="position"
                                     uri={nativePhotoUri}
@@ -112,7 +112,7 @@ export function ProgressPhotosView({
                           <PhotoTile
                             content={
                               <>
-                                <View style={{ alignSelf: "stretch" }}>
+                                <View style={{ alignSelf: "stretch", height: 228 }}>
                                   <Photo
                                     subject="position"
                                     uri={nativePhotoUri2}
@@ -150,7 +150,7 @@ export function ProgressPhotosView({
                         <PhotoTile
                           content={
                             <>
-                              <View style={{ alignSelf: "stretch" }}>
+                              <View style={{ alignSelf: "stretch", height: 228 }}>
                                 <Photo subject="body" uri={photoTile.uri} label={photoTile.label} />
                               </View>
                               <View style={{ alignSelf: "stretch" }}>
@@ -212,7 +212,7 @@ export function ProgressPhotosView({
                   <PhotoTile
                     content={
                       <>
-                        <View style={{ alignSelf: "stretch" }}>
+                        <View style={{ alignSelf: "stretch", height: 228 }}>
                           <Photo
                             subject="position"
                             uri={nativePhotoUri3}
@@ -264,7 +264,7 @@ export function ProgressPhotosView({
                   <PhotoTile
                     content={
                       <>
-                        <View style={{ alignSelf: "stretch" }}>
+                        <View style={{ alignSelf: "stretch", height: 228 }}>
                           <Photo
                             subject="position"
                             uri={nativePhotoUri3}

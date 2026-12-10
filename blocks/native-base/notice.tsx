@@ -44,6 +44,7 @@ const noticeLookStyles = StyleSheet.create({
     paddingRight: theme.space.sm,
     paddingVertical: 10,
     alignItems: "center",
+    minHeight: 56,
     backgroundColor: theme.color.popover,
     borderRadius: 12,
     boxShadow: theme.shadow.notice,

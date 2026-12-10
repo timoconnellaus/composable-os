@@ -71,13 +71,13 @@ export function MyResultsView({
                   label={barChartLabel}
                   columns={
                     <>
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flex: 1, minWidth: 0, height: 128 }}>
                         <BarColumn tone="main" value="55" label={month} share={barColumnShare} />
                       </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flex: 1, minWidth: 0, height: 136 }}>
                         <BarColumn tone="main" value="60" label={month2} share={barColumnShare2} />
                       </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flex: 1, minWidth: 0, height: 140 }}>
                         <BarColumn
                           tone="main"
                           value={value}
@@ -85,10 +85,10 @@ export function MyResultsView({
                           share={barColumnShare3}
                         />
                       </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flex: 1, minWidth: 0, height: 144 }}>
                         <BarColumn tone="main" value="65" label={month4} share={barColumnShare4} />
                       </View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flex: 1, minWidth: 0, height: 148 }}>
                         <BarColumn
                           tone="main"
                           value={weight}

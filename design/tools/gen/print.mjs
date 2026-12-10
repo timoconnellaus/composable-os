@@ -240,7 +240,8 @@ function partJsx(ctx, set, el) {
     const fills = el.tokens.filter(
       (t) =>
         /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t) ||
-        (ctx.mode === "screen" && /^width:/.test(t)),
+        (ctx.mode === "screen" && /^width:/.test(t)) ||
+        (el.pinnedHeight && /^height:/.test(t)),
     );
     // On a screen this tool writes, a hand-written part that fills its place sits in such a view
     // too: the screen's own layout is the design's, which may not stretch what it holds.

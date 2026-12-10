@@ -533,8 +533,10 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
           (sizingOf(n).v === "fill" && ["center", "max"].includes(n.layout?.main_align))
           ? ["flex:1"]
           : [];
+      // A part that hugs its height but is never shorter than a floor (a notice's 56, whether or
+      // not it has an action) keeps the floor, as on the web.
       if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
-        return [];
+        return c.min_h != null && ctx.mode === "component" ? [`minHeight:${px(c.min_h)}`] : [];
       // A part one of whose layers fills its height (an app's frame: the screen between its bars)
       // is as tall as its place: the design can only draw that at a phone's height.
       const fills =
@@ -2626,6 +2628,21 @@ function buildPart(ctx, n, el, parentLayout) {
   )
     el.tokens.push(sizeCls("size", n.width), "shrink-0");
   el.tokens.push(...overrideTokens(ctx, n));
+  // On a phone screen, a part the instance pins to a height of its own (a photo in a tile that is
+  // as tall as what it holds) keeps that height: the part fills its place, which has none.
+  if (
+    ctx.platform === "native" &&
+    ctx.mode === "screen" &&
+    n.overrides?.includes("resizing") &&
+    sizingOf(n).v === "fixed"
+  ) {
+    const h = typeof n.height === "number" ? n.height : info.comp?.height;
+    if (typeof h === "number") {
+      el.tokens = el.tokens.filter((t) => !/^height:/.test(t));
+      el.tokens.push(`height:${px(h)}`);
+      el.pinnedHeight = true;
+    }
+  }
   // A slot frame the instance stretches across the part (a day's cell whose chips fill it) where
   // the part's own hugs: its children stretch (the slot is a child of the part's root).
   if (
@@ -2779,6 +2796,43 @@ function drawnByAnotherVariant(doc, info, prop) {
  */
 function slotHeld(ctx, frame, kids) {
   const L = frame?.layout;
+  // A slot the instance pins to a height of its own (a photo tile's, so its photo fills what its
+  // words leave): what it holds sits in a box of that height, laid out as the slot is.
+  if (
+    L &&
+    frame.overrides?.includes("resizing") &&
+    sizingOf(frame).v === "fixed" &&
+    typeof frame.height === "number" &&
+    kids.length
+  ) {
+    const native = ctx.platform === "native";
+    // In a part that fills its place's height (a screen's body), the slot's height is what is
+    // left: it fills, and what it holds may fill it in turn (a photo).
+    const owner = ctx.doc.resolved.get(frame.parent) ?? ctx.doc.nodes[frame.parent];
+    const fills = owner && sizingOf(owner).v === "fill";
+    const height = fills
+      ? native
+        ? ["flex:1", "minHeight:0"]
+        : ["flex-1", "min-h-0"]
+      : [native ? `height:${px(frame.height)}` : sizeCls("h", frame.height)];
+    return [
+      {
+        key: `${kids[0].key}#pinned`,
+        id: frame.id,
+        name: frame.name ?? "slot",
+        tag: "box",
+        tokens: [
+          ...layoutTokens(ctx, frame),
+          ...height,
+          native ? 'alignSelf:"stretch"' : "self-stretch",
+        ],
+        when: null,
+        children: kids,
+        text: null,
+        part: null,
+      },
+    ];
+  }
   if (!L || !frame.overrides?.includes("gap") || ctx.platform === "native" || kids.length < 2)
     return kids;
   const g = tokens.space(ctx.doc, L.gap, frame.bound?.gap);

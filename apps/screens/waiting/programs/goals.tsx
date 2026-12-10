@@ -69,7 +69,7 @@ export function GoalsView({
                     <View style={{ alignSelf: "stretch" }}>
                       <StepTrack
                         steps={steps.map((step) => (
-                          <View key={step.id} style={{ flex: 1, minWidth: 0 }}>
+                          <View key={step.id} style={{ flex: 1, minWidth: 0, height: 6 }}>
                             <Step state={step.state} />
                           </View>
                         ))}

@@ -8,6 +8,7 @@ import { Fact } from "../../../../blocks/native-base/fact.tsx";
 import { Photo } from "../../../../blocks/native-base/photo.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
+import { theme } from "../../../../blocks/native-base/theme.ts";
 
 export interface ProgressPhotoViewButton extends Pick<ComponentProps<typeof Button>, "onPress"> {
   id: string;
@@ -63,7 +64,7 @@ export function ProgressPhotoView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <>
+              <View style={styles.body}>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Photos" /* TODO-words */}
@@ -86,7 +87,7 @@ export function ProgressPhotoView({
                     <Button label={button.shareLabel} quiet onPress={button.onPress} />
                   </View>
                 ))}
-              </>
+              </View>
             }
           </Screen>
         </View>
@@ -94,7 +95,7 @@ export function ProgressPhotoView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <>
+              <View style={styles.body2}>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Photos" /* TODO-words */}
@@ -119,7 +120,7 @@ export function ProgressPhotoView({
                     onPress={stopSharingWithPress}
                   />
                 </View>
-              </>
+              </View>
             }
           </Screen>
         </View>
@@ -127,7 +128,7 @@ export function ProgressPhotoView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <>
+              <View style={styles.body3}>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Photos" /* TODO-words */}
@@ -152,7 +153,7 @@ export function ProgressPhotoView({
                     onPress={stopSharingWithPress}
                   />
                 </View>
-              </>
+              </View>
             }
           </Screen>
         </View>
@@ -232,6 +233,30 @@ export function ProgressPhotoView({
 
 const styles = StyleSheet.create({
   root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
+  body: {
+    flexDirection: "column",
+    gap: theme.space.md,
+    alignItems: "stretch",
+    flex: 1,
+    minHeight: 0,
+    alignSelf: "stretch",
+  },
+  body2: {
+    flexDirection: "column",
+    gap: theme.space.md,
+    alignItems: "stretch",
+    flex: 1,
+    minHeight: 0,
+    alignSelf: "stretch",
+  },
+  body3: {
+    flexDirection: "column",
+    gap: theme.space.md,
+    alignItems: "stretch",
+    flex: 1,
+    minHeight: 0,
+    alignSelf: "stretch",
+  },
 });
 
 // @end generated

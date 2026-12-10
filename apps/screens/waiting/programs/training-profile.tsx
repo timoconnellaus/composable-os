@@ -338,7 +338,11 @@ export function TrainingProfileView({
                                     label={`The ${count2} weeks before` /* TODO-words */}
                                   />
                                   <LegendKey
-                                    mark={<RadarMark shape="intended" />}
+                                    mark={
+                                      <div className="flex items-center h-2 self-stretch">
+                                        <RadarMark shape="intended" />
+                                      </div>
+                                    }
                                     label={`What ${name7}'s goals need` /* TODO-words */}
                                   />
                                 </>
