@@ -290,6 +290,7 @@ describe("a Workflow a later release adds, on a fleet (issue COS-30)", () => {
       }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
     return installed.state;
   };

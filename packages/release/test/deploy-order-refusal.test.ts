@@ -13,8 +13,7 @@ import {
   type ReleaseBundle,
   type WorkerEntry,
 } from "../src/index.ts";
-import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
+import { buildFixtureRelease, FakeCloudflare, testPostgres } from "../src/testing/index.ts";
 
 const ACCOUNT = "acc0000000000000000000000000refu";
 const secrets = { "demo-app": { BETTER_AUTH_SECRET: "s".repeat(64) } };
@@ -38,14 +37,14 @@ function state(): DeploymentState {
 async function installed(
   options: { runnerMigrations?: { tag: string; new_sqlite_classes: string[] }[] } = {},
 ) {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",
     fetch: cf.fetch,
   });
   const first = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
-  await installRelease({ api, bundle: first, state: state(), secrets });
+  await installRelease({ api, bundle: first, state: state(), secrets, postgres: testPostgres() });
   const next = await openBundle(
     (await buildFixtureRelease({ version: "1.1.0", ...options })).bundle,
   );
@@ -115,7 +114,13 @@ describe("a new Worker binding another new Worker", () => {
       { name: "demo-c", bindings: [] },
     ]);
     const before = account(cf);
-    const attempt = installRelease({ api, bundle, state: state(), secrets });
+    const attempt = installRelease({
+      api,
+      bundle,
+      state: state(),
+      secrets,
+      postgres: testPostgres(),
+    });
     await expect(attempt).rejects.toThrow(/demo-a/);
     const message = await attempt.catch((e: Error) => e.message);
     expect(message).toContain("demo-runner");
@@ -137,7 +142,7 @@ describe("a new Worker binding another new Worker", () => {
       { name: "demo-x", bindings: [service("Y", "demo-y")] },
       { name: "demo-y", bindings: [] },
     ]);
-    await installRelease({ api, bundle, state: state(), secrets });
+    await installRelease({ api, bundle, state: state(), secrets, postgres: testPostgres() });
     expect(cf.liveBinding("demo-runner", "A")).toMatchObject({ service: "demo-a" });
     expect(cf.liveBinding("demo-x", "Y")).toMatchObject({ service: "demo-y" });
   });
@@ -149,7 +154,7 @@ describe("a new Worker binding another new Worker", () => {
       { name: "demo-b", bindings: [service("C_SERVICE", "demo-c")] },
       { name: "demo-c", bindings: [] },
     ]);
-    await installRelease({ api, bundle, state: state(), secrets });
+    await installRelease({ api, bundle, state: state(), secrets, postgres: testPostgres() });
     expect(cf.liveBinding("demo-a", "B_SERVICE")).toMatchObject({ service: "demo-b" });
     expect(cf.liveBinding("demo-b", "C_SERVICE")).toMatchObject({ service: "demo-c" });
   });
@@ -166,7 +171,13 @@ describe("a Durable Object class an existing owner gains", () => {
       "demo-app": [durableObject("TALLY", "Tally", "demo-runner")],
     });
     const before = account(cf);
-    const attempt = installRelease({ api, bundle, state: state(), secrets });
+    const attempt = installRelease({
+      api,
+      bundle,
+      state: state(),
+      secrets,
+      postgres: testPostgres(),
+    });
     await expect(attempt).rejects.toThrow(/Tally/);
     const message = await attempt.catch((e: Error) => e.message);
     expect(message).toContain("demo-runner");
@@ -178,7 +189,13 @@ describe("a Durable Object class an existing owner gains", () => {
 
   it("deploys as today when no existing caller binds the new class (example 4)", async () => {
     const { cf, api, next } = await installed(tally);
-    await installRelease({ api, bundle: changed(next, owns), state: state(), secrets });
+    await installRelease({
+      api,
+      bundle: changed(next, owns),
+      state: state(),
+      secrets,
+      postgres: testPostgres(),
+    });
     expect(cf.liveBinding("demo-runner", "TALLY")).toMatchObject({ class_name: "Tally" });
     expect(cf.scripts.get("demo-runner")?.migrationTag).toBe("v2");
   });
@@ -196,7 +213,7 @@ describe("a Durable Object class an existing owner gains", () => {
         },
       ],
     );
-    await installRelease({ api, bundle, state: state(), secrets });
+    await installRelease({ api, bundle, state: state(), secrets, postgres: testPostgres() });
     expect(cf.liveBinding("demo-app", "COUNTER")).toMatchObject({ script_name: "demo-counter" });
     expect(cf.scripts.get("demo-counter")?.migrationTag).toBe("v1");
   });
@@ -204,7 +221,7 @@ describe("a Durable Object class an existing owner gains", () => {
 
 describe("the fake Cloudflare API", () => {
   it("refuses a Durable Object binding to a class its Worker does not define", async () => {
-    const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+    const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
     const api = new CloudflareClient({
       token: "t",
       apiBase: "https://cf.test/client/v4",
