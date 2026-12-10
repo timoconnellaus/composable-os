@@ -105,7 +105,7 @@ function nestedParts(part, link, links) {
   return out;
 }
 
-function checkAxes(part, link, links, c, code, say) {
+export function checkAxes(part, link, links, c, code, say) {
   const hit = new Map(); // code prop -> values a variant reaches
   const reach = (prop, value) => {
     if (!hit.has(prop)) hit.set(prop, new Set());

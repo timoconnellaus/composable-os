@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeLinkRef, linkOf, variantValues } from "./parts-lib.mjs";
+import { checkAxes } from "./parts-links.mjs";
 import { hasPreview, propsFor } from "./parts-render.mjs";
 
 test("a variant's name is its values", () => {
@@ -74,4 +75,32 @@ test("a part named like another export of its file says when it is drawn alone",
     propsFor(part, { entry, codeLink: null }, { parts: {} }, variant, { props: {} });
   assert.equal(plan({ alone: true }).alone, true);
   assert.equal(plan({}).alone, false);
+});
+
+test("a width prop (breakpoint) is not a design variant; a real variant prop is still checked", () => {
+  const part = { name: "Row", axes: { size: ["sm", "lg"] } };
+  const link = { entry: {}, codeLink: {} };
+  const c = {
+    name: "Row",
+    props: {
+      // The generator's pin for a part drawn at both widths (gen: pinnable).
+      breakpoint: { own: true, optional: true, values: ["desktop", "phone"] },
+      size: { own: true, values: ["sm", "lg", "xl"] },
+    },
+  };
+  const code = { component: () => ({ ok: false, why: "is not there" }) };
+  const problems = (links) => {
+    const said = [];
+    checkAxes(part, link, links, c, code, (_part, line) => said.push(line));
+    return said;
+  };
+  // The breakpoint axis draws by the window's width (as=width): its prop is skipped.
+  assert.deepEqual(problems({ axes: { breakpoint: { as: "width" } } }), [
+    "code size=xl has no variant in the design",
+  ]);
+  // Without that rule it is a prop like any other, and is reported.
+  assert.deepEqual(problems({}), [
+    "code breakpoint (desktop|phone) has no variant property in the design",
+    "code size=xl has no variant in the design",
+  ]);
 });
