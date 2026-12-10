@@ -2398,6 +2398,21 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("presses an instance on a screen by its part's name (a layer named 'ProgramLine / phone')", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "162329",
+      name: "ProgramsView",
+      page: true,
+      literal: true,
+      phone: "177073",
+      press: "ProgramLine,ProgramLinePhone",
+    });
+    // Each row at each width takes its own press.
+    expect(r.code).toMatch(/\{\.\.\.phone\.programLinePhonePress\}/);
+    expect(r.code).toMatch(/\{\.\.\.programLine\.programLinePress\}/);
+  });
+
   it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
