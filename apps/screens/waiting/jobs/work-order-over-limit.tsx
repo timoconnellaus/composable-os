@@ -58,6 +58,7 @@ export interface WorkOrderOverLimitViewProps {
   fromPropertyManager: string;
   label2: string;
   whatTechnicianFound: string;
+  title: string;
   workRows: WorkOrderOverLimitViewWorkRow[];
   count: number;
   workRows2: WorkOrderOverLimitViewWorkRow2[];
@@ -76,8 +77,9 @@ export interface WorkOrderOverLimitViewProps {
   morePress?: Partial<ComponentProps<typeof Button>>;
   subtitle: string;
   title4: string;
+  label6: string;
+  label7: string;
   recordTabs: WorkOrderOverLimitViewRecordTab[];
-  subtitle2: string;
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
@@ -91,6 +93,7 @@ export function WorkOrderOverLimitView({
   fromPropertyManager,
   label2,
   whatTechnicianFound,
+  title,
   workRows,
   count,
   workRows2,
@@ -109,8 +112,9 @@ export function WorkOrderOverLimitView({
   morePress,
   subtitle,
   title4,
+  label6,
+  label7,
   recordTabs,
-  subtitle2,
   recordHeaderBackHref,
 }: WorkOrderOverLimitViewProps) {
   return (
@@ -119,8 +123,8 @@ export function WorkOrderOverLimitView({
         className="self-stretch md:hidden"
         avatar="square"
         hasAvatar={false}
-        title={title4}
-        subtitle={subtitle2}
+        title={title}
+        subtitle={subtitle}
         backLabel={"Work orders" /* TODO-words */}
         back
         backHref={recordHeaderBackHref}
@@ -263,8 +267,8 @@ export function WorkOrderOverLimitView({
           label={"What is wrong" /* TODO-words */}
           content={
             <div className="flex flex-col gap-3 self-stretch">
-              <DetailItem className="self-stretch" label={label} value={fromPropertyManager} />
-              <DetailItem className="self-stretch" label={label2} value={whatTechnicianFound} />
+              <DetailItem className="self-stretch" label={label6} value={fromPropertyManager} />
+              <DetailItem className="self-stretch" label={label7} value={whatTechnicianFound} />
             </div>
           }
         />
@@ -361,7 +365,7 @@ export function WorkOrderOverLimitView({
                     {"Call" /* TODO-words */}
                   </Button>
                 }
-                detail={detail5}
+                detail={detail3}
                 hasActions
                 hasDetail
                 hasNote
@@ -372,7 +376,7 @@ export function WorkOrderOverLimitView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail6}
+                detail={detail4}
                 hasActions={false}
                 hasDetail
                 hasNote
@@ -383,7 +387,7 @@ export function WorkOrderOverLimitView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail7}
+                detail={detail5}
                 hasActions={false}
                 hasDetail
                 hasNote

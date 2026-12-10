@@ -149,7 +149,7 @@ export interface StaffTimetableViewProps {
   nextWeekPress?: Partial<ComponentProps<typeof Button>>;
   bookSomeoneInPress?: Partial<ComponentProps<typeof Button>>;
   weekStart: string;
-  day: string;
+  day2: string;
   dayHeads: StaffTimetableViewDayHead[];
   timeZone: string | null;
   crewWeeks: StaffTimetableViewCrewWeek[];
@@ -192,6 +192,7 @@ export interface StaffTimetableViewProps {
   count9: number;
   cancelAndTellPress?: Partial<ComponentProps<typeof Button>>;
   className: string;
+  when3: string;
   searchSelectSearchSelect: ComponentProps<typeof SearchSelect>;
   addToWaitlistPress?: Partial<ComponentProps<typeof Button>>;
   movePress?: Partial<ComponentProps<typeof Button>>;
@@ -215,7 +216,7 @@ export function StaffTimetableView({
   nextWeekPress,
   bookSomeoneInPress,
   weekStart,
-  day,
+  day2,
   dayHeads,
   timeZone,
   crewWeeks,
@@ -258,6 +259,7 @@ export function StaffTimetableView({
   count9,
   cancelAndTellPress,
   className,
+  when3,
   searchSelectSearchSelect,
   addToWaitlistPress,
   movePress,
@@ -301,7 +303,7 @@ export function StaffTimetableView({
         {!empty && (
           <PageHeader
             className="self-stretch md:hidden"
-            title={formatDay(day, { weekday: "short", year: false })}
+            title={formatDay(day2, { weekday: "short", year: false })}
             count={false}
             actions={
               <Button
@@ -363,7 +365,7 @@ export function StaffTimetableView({
           <div className="flex flex-col gap-2 px-4 pt-3 pb-6 items-start self-stretch">
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto"
-              defaultValue={"Tue 8"}
+              value={toggleGroupItems.find((item) => item.pressed)?.day ?? ""}
               type="single"
               variant="outline"
               size="default"
@@ -1147,7 +1149,7 @@ export function StaffTimetableView({
                 <DialogContent showCloseButton>
                   <DialogHeader>
                     <DialogTitle>{
-                      `Cancel ${className}, ${formatDayTime(when2, { zone: timeZone })}?` /* TODO-words */
+                      `Cancel ${className}, ${formatDayTime(when3, { weekday: "short", year: false, zone: timeZone })}?` /* TODO-words */
                     }</DialogTitle>
                     <DialogDescription>{summary}</DialogDescription>
                   </DialogHeader>

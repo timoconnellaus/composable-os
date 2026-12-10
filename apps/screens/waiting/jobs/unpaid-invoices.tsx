@@ -807,7 +807,7 @@ export function UnpaidInvoicesView({
       {recordPayment && (
         <AtWidth phone={false}>
           <Dialog open onOpenChange={dialogOnOpenChange}>
-            <DialogContent showCloseButton>
+            <DialogContent size="default" showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Record a payment for INV‑1019" /* TODO-words */}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>

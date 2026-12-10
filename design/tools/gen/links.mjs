@@ -65,10 +65,22 @@ export function linkOf(doc, comp, set, connect) {
   // for (a count in a nested part) is found through it.
   const repo = connect.get(name);
   const linked = repo && itsRegion && !repo.spec ? { ...repo, spec: itsRegion.spec } : repo;
-  for (const holder of [comp, set]) {
-    const own = (holder?.code_links ?? []).find(
+  const reactLink = (holder) =>
+    (holder?.code_links ?? []).find(
       (l) => !l.language || l.language === "react" || l.language === "raw",
     );
+  // A variant's own link for the same code part as its set's is a stale copy (FigCraft cannot
+  // remove one variant's link): the set's link is the current one (Dialog size=wide, 307737).
+  const setLink = set && set !== comp ? reactLink(set) : null;
+  for (const holder of [comp, set]) {
+    let own = reactLink(holder);
+    if (
+      holder === comp &&
+      own?.name &&
+      setLink?.name === own.name &&
+      (setLink.source ?? "") === (own.source ?? "")
+    )
+      own = setLink;
     // A part that has moved out of the app: the library still names it in apps/ until the
     // repository's links are loaded into it (stage 95 step 9), and the repository's link is right.
     if (

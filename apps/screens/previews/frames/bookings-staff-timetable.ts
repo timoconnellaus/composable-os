@@ -512,6 +512,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -523,7 +524,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -1136,6 +1137,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -1147,7 +1149,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -1760,6 +1762,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -1771,7 +1774,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -2386,6 +2389,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -2397,7 +2401,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -3012,6 +3016,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -3023,7 +3028,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -3637,8 +3642,9 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -4213,6 +4219,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -4224,7 +4231,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -4837,6 +4844,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Kirra Thompson's place?",
     count7: 14,
     workRows3: [
@@ -4848,7 +4856,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -5461,7 +5469,8 @@ export const fixture = {
     name4: "Kirra Thompson",
     className: "Bodyweight",
     title2: "Cancel Imogen Brandt's place?",
-    when2: "Wed 9 Dec, 5:30 pm",
+    when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     count7: 14,
     workRows3: [
       {
@@ -5472,7 +5481,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -6087,6 +6096,7 @@ export const fixture = {
     count9: 16,
     className: "Bodyweight",
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -6098,7 +6108,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -6716,6 +6726,7 @@ export const fixture = {
     className: "Bodyweight",
     count9: 16,
     when2: "today 2:12 pm",
+    when3: "2026-12-09T17:30:00+11:00",
     title2: "Cancel Imogen Brandt's place?",
     count7: 14,
     workRows3: [
@@ -6727,7 +6738,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",

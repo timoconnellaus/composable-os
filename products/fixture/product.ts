@@ -139,6 +139,8 @@ export const fixture = defineProduct({
       members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
     },
     // A contact's page opens on its timeline; each pack's tab after.
+    // The timetable screen is the way in to classes (stage 96 step 7).
+    leaves: ["bookings.class"],
     recordTabs: {
       person: [
         { key: "messages", label: "Timeline" },

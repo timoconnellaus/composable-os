@@ -319,7 +319,7 @@ export function MyDayView({
                   <View style={styles.visit3}>
                     <View style={{ alignSelf: "stretch" }}>
                       <Text size="small" tone="muted" weight="regular">{
-                        `Visit ${n} of ${total} · arrived ${formatClock(time)}` /* TODO-words */
+                        `Visit ${n} of ${total} · arrived ${formatClock(time, timeZone)}` /* TODO-words */
                       }</Text>
                     </View>
                     <View style={{ alignSelf: "stretch" }}>

@@ -937,7 +937,7 @@ export function AgencyStatementView({
       {!emailed && (
         <AtWidth phone={false}>
           <Dialog open onOpenChange={dialogOnOpenChange}>
-            <DialogContent showCloseButton>
+            <DialogContent size="wide" showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Statement for Cooks River Realty" /* TODO-words */}</DialogTitle>
                 <DialogDescription></DialogDescription>

@@ -204,17 +204,18 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
   return out;
 }
 
-/** The page and the frame's layers beside the one holding it: what a shell's picture hides. */
+/**
+ * What a shell's picture hides: the page, and the frame's layers drawn over the one holding it
+ * (what is opened over the shell, an overlay too). Those drawn under it, beside it, are the
+ * shell's (a website's SiteHeader).
+ */
 export function shellHides(doc, frame, page) {
-  const above = new Set();
+  const holding = new Set();
   for (let n = page; n && n.id !== frame.id; n = n.parent != null ? node(doc, n.parent) : null)
-    above.add(n.id);
-  return [
-    page.id,
-    ...children(doc, frame)
-      .filter((k) => !above.has(k.id))
-      .map((k) => k.id),
-  ];
+    holding.add(n.id);
+  const layers = children(doc, frame);
+  const at = layers.findIndex((k) => holding.has(k.id));
+  return [page.id, ...layers.slice(at + 1).map((k) => k.id)];
 }
 
 /** The parts drawn over a shell that the screen draws itself (open): not a toast, which is a call. */
@@ -339,7 +340,9 @@ async function openHarness() {
             tag.id = "dialog-window";
             document.head.append(tag);
           }
-          tag.textContent = top ? `[data-slot="dialog-content"]{top:${top}px}` : "";
+          tag.textContent = top
+            ? `[data-slot="dialog-content"],[data-slot="alert-dialog-content"]{top:${top}px}`
+            : "";
         },
         spec.page && !spec.native && spec.height > DIALOG_WINDOW ? DIALOG_WINDOW / 2 : 0,
       );
@@ -479,7 +482,7 @@ function shortError(error) {
 
 /**
  * The commands that picture the shell of each frame pictured whole: the frame with its page and
- * what is drawn over it hidden, then shown again. The harness lays that picture under the screen,
+ * what is drawn over it unseen, then as they were. The harness lays that picture under the screen,
  * so the app's chrome a design draws behind a dialog's overlay is under the code's overlay too
  * (the shell is the app's, not the screen's: it is the design's own on both sides).
  */
@@ -489,7 +492,8 @@ export function shellCommands(frames, out = OUT) {
     .flatMap((f) => {
       const hidden = f.hide ?? [f.box, ...(f.over ?? []), ...(f.menus ?? [])];
       return [
-        { command: "object.toggleVisible", params: { ids: hidden, visible: false } },
+        // Unseen, not hidden: a hidden layer leaves an auto layout, which would close up around it.
+        { command: "node.set", params: { ids: hidden, props: { opacity: 0 } } },
         {
           command: "file.export",
           params: {
@@ -500,7 +504,7 @@ export function shellCommands(frames, out = OUT) {
             includeBoundingBox: true,
           },
         },
-        { command: "object.toggleVisible", params: { ids: hidden, visible: true } },
+        { command: "edit.undo", params: {} },
       ];
     });
 }

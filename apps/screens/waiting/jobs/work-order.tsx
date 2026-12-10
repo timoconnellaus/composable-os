@@ -93,15 +93,15 @@ export interface WorkOrderViewProps {
   morePress?: Partial<ComponentProps<typeof Button>>;
   subtitle: string;
   title4: string;
+  label6: string;
+  label7: string;
   recordTabs: WorkOrderViewRecordTab[];
-  subtitle2: string;
   askToGoOverPress?: Partial<ComponentProps<typeof Button>>;
   amountInput?: Partial<ComponentProps<typeof Input>>;
   messageTextarea?: Partial<ComponentProps<typeof Textarea>>;
   description: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
-  description2: string;
   detail8: string;
   bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   body: string;
@@ -156,15 +156,15 @@ export function WorkOrderView({
   morePress,
   subtitle,
   title4,
+  label6,
+  label7,
   recordTabs,
-  subtitle2,
   askToGoOverPress,
   amountInput,
   messageTextarea,
   description,
   cancelPress,
   sendPress,
-  description2,
   detail8,
   bookVisitPress,
   body,
@@ -189,13 +189,13 @@ export function WorkOrderView({
   return (
     <div className="flex flex-col items-start">
       <>
-        {!askOver && !approved && !history && (
+        {!askOver && (
           <RecordHeader
             className="self-stretch md:hidden md:hidden"
             avatar="square"
             hasAvatar={false}
-            title={title4}
-            subtitle={subtitle2}
+            title={title}
+            subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
             back
             backHref={recordHeaderBackHref}
@@ -219,8 +219,8 @@ export function WorkOrderView({
             className="self-stretch md:hidden md:hidden"
             avatar="square"
             hasAvatar={false}
-            title={title4}
-            subtitle={subtitle2}
+            title={title}
+            subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
             back
             backHref={recordHeaderBackHref}
@@ -245,31 +245,6 @@ export function WorkOrderView({
                   <EllipsisIcon />
                 </Button>
               </>
-            }
-            hasBanner={false}
-          />
-        )}
-        {history && (
-          <RecordHeader
-            className="self-stretch md:hidden md:hidden"
-            avatar="square"
-            hasAvatar={false}
-            title={title}
-            subtitle={subtitle2}
-            backLabel={"Work orders" /* TODO-words */}
-            back
-            backHref={recordHeaderBackHref}
-            hasSubtitle
-            hasBadge={false}
-            actions={
-              <Button
-                className="w-11 shrink-0 h-11"
-                variant="outline"
-                size="icon-touch"
-                {...morePress}
-              >
-                <EllipsisIcon />
-              </Button>
             }
             hasBanner={false}
           />
@@ -498,8 +473,8 @@ export function WorkOrderView({
             label={"What is wrong" /* TODO-words */}
             content={
               <div className="flex flex-col gap-3 self-stretch">
-                <DetailItem className="self-stretch" label={label} value={fromPropertyManager} />
-                <DetailItem className="self-stretch" label={label2} value={whatTechnicianFound} />
+                <DetailItem className="self-stretch" label={label6} value={fromPropertyManager} />
+                <DetailItem className="self-stretch" label={label7} value={whatTechnicianFound} />
               </div>
             }
           />
@@ -607,7 +582,7 @@ export function WorkOrderView({
                       {"Call" /* TODO-words */}
                     </Button>
                   }
-                  detail={detail5}
+                  detail={detail3}
                   hasActions
                   hasDetail
                   hasNote
@@ -618,7 +593,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail6}
+                  detail={detail4}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -629,7 +604,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail7}
+                  detail={detail5}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -648,7 +623,7 @@ export function WorkOrderView({
             open
             onOpenChange={itemSheetOnOpenChange}
             title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
-            description={description2}
+            description={description}
             footer={
               <>
                 <Button
@@ -1688,7 +1663,7 @@ export function WorkOrderView({
                       {"Call" /* TODO-words */}
                     </Button>
                   }
-                  detail={detail}
+                  detail={detail3}
                   hasActions
                   hasDetail
                   hasNote
@@ -1699,7 +1674,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail2}
+                  detail={detail4}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -1710,7 +1685,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail3}
+                  detail={detail5}
                   hasActions={false}
                   hasDetail
                   hasNote

@@ -9,7 +9,7 @@
 // Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
 // does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
 import type { ScreenLinks } from "@composable-os/client";
-import { addDays, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
+import { addDays, clockIn, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
 import type { BookingsHooks } from "@composable-os/pack-bookings/client";
 import {
   classTime,
@@ -39,13 +39,7 @@ const BANDS = [
 ] as const;
 
 function hourIn(klass: Klass): number {
-  if (!klass.startsAt) return 0;
-  const hour = new Intl.DateTimeFormat("en-AU", {
-    hour: "numeric",
-    hourCycle: "h23",
-    timeZone: klass.timeZone ?? undefined,
-  }).format(new Date(klass.startsAt));
-  return Number(hour);
+  return clockIn(klass.startsAt, klass.timeZone)?.hour ?? 0;
 }
 
 /** A class's chip: its time, its name and how full it is; done once it has ended. */
@@ -103,7 +97,8 @@ export function timetableProps(
   return {
     empty: classes.length === 0,
     weekStart: monday,
-    day: chosen,
+    // The chosen day (day2: the desk's day heads each take a day of their own).
+    day2: chosen,
     timeZone: classes.find((k) => k.timeZone)?.timeZone ?? null,
     dayHeads: shown.map((d) => ({
       id: d.date,
@@ -159,6 +154,7 @@ type SheetKey =
   | "description"
   | "when"
   | "when2"
+  | "when3"
   | "className"
   | "queueGroups"
   | "workRows3"
@@ -279,7 +275,9 @@ export function sheetProps(
     description: [classTime(klass), klass.staffMember, klass.room].filter(Boolean).join(" · "),
     // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
     when: "",
-    when2: klass.startsAt ?? "",
+    // The freed row's "From the waitlist, …" (11437) is not drawn here (Not designed yet).
+    when2: "",
+    when3: klass.startsAt ?? "",
     queueGroups: [
       { id: "booked", label: "Booked", count: booked.length, workRows: bookedRows },
       ...(waiting.length
@@ -374,6 +372,7 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   description: "",
   when: "",
   when2: "",
+  when3: "",
   className: "",
   queueGroups: [],
   workRows3: [],
