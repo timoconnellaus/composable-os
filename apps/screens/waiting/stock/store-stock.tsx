@@ -8,7 +8,7 @@ import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../../blocks/native-base/search-field.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
@@ -59,10 +59,10 @@ export interface StoreStockViewProps {
   lastDelivery: string;
   title20: string;
   placeholderChangeText: ComponentProps<typeof SearchField>["onChangeText"];
-  placeholderLabel: ComponentProps<typeof SearchField>["label"];
   nativeSearchFieldChangeText: ComponentProps<typeof SearchField>["onChangeText"];
-  nativeSearchFieldLabel: ComponentProps<typeof SearchField>["label"];
   titleAction: ComponentProps<typeof EmptyState>["action"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function StoreStockView({
@@ -81,10 +81,10 @@ export function StoreStockView({
   lastDelivery,
   title20,
   placeholderChangeText,
-  placeholderLabel,
   nativeSearchFieldChangeText,
-  nativeSearchFieldLabel,
   titleAction,
+  sheetClose,
+  sheetOpenChange,
 }: StoreStockViewProps) {
   return (
     <View style={styles.root}>
@@ -122,8 +122,7 @@ export function StoreStockView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -169,8 +168,7 @@ export function StoreStockView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -210,11 +208,7 @@ export function StoreStockView({
             {
               <>
                 <View style={{ alignSelf: "stretch" }}>
-                  <SearchField
-                    label={nativeSearchFieldLabel}
-                    value={query}
-                    onChangeText={nativeSearchFieldChangeText}
-                  />
+                  <SearchField value={query} onChangeText={nativeSearchFieldChangeText} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <GroupHeading
@@ -251,11 +245,7 @@ export function StoreStockView({
             {
               <>
                 <View style={{ alignSelf: "stretch" }}>
-                  <SearchField
-                    label={nativeSearchFieldLabel}
-                    value={query}
-                    onChangeText={nativeSearchFieldChangeText}
-                  />
+                  <SearchField value={query} onChangeText={nativeSearchFieldChangeText} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <Text size="body" tone="default" weight="regular">
@@ -305,8 +295,7 @@ export function StoreStockView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -355,7 +344,7 @@ export function StoreStockView({
         </View>
       )}
       {partOpen && (
-        <SheetPanel title={title20}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title20} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -379,7 +368,7 @@ export function StoreStockView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

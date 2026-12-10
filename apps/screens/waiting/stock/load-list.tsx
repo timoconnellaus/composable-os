@@ -45,9 +45,7 @@ export interface LoadListViewProps {
   transfersLine: ComponentProps<typeof BackHeader>["line"];
   transfersBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   sendPress: ComponentProps<typeof Button>["onPress"];
   newPress: ComponentProps<typeof Button>["onPress"];
 }
@@ -66,9 +64,7 @@ export function LoadListView({
   transfersLine,
   transfersBack,
   nativeItemRowPress,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
+  nativeNoticeBarNoticeOnAction,
   sendPress,
   newPress,
 }: LoadListViewProps) {
@@ -212,9 +208,9 @@ export function LoadListView({
       {sent && (
         <View style={{ alignSelf: "stretch" }}>
           <NoticeBar
-            message={nativeNoticeBarMessage}
-            action={nativeNoticeBarAction2}
-            onAction={nativeNoticeBarAction}
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
           />
         </View>
       )}

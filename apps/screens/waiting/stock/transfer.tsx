@@ -10,7 +10,7 @@ import { ItemRow } from "../../../../blocks/native-base/item-row.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 
 export interface TransferViewCheckRow extends Pick<ComponentProps<typeof CheckRow>, "onPress"> {
@@ -55,15 +55,15 @@ export interface TransferViewProps {
   transfersLine: ComponentProps<typeof BackHeader>["line"];
   transfersBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   receiveAllPress: ComponentProps<typeof Button>["onPress"];
   receiveShortPress: ComponentProps<typeof Button>["onPress"];
   newPress: ComponentProps<typeof Button>["onPress"];
   ofChange: ComponentProps<typeof Stepper>["onChange"];
   ofLabel: ComponentProps<typeof Stepper>["label"];
   savePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function TransferView({
@@ -82,15 +82,15 @@ export function TransferView({
   transfersLine,
   transfersBack,
   nativeItemRowPress,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
+  nativeNoticeBarNoticeOnAction,
   receiveAllPress,
   receiveShortPress,
   newPress,
   ofChange,
   ofLabel,
   savePress,
+  sheetClose,
+  sheetOpenChange,
 }: TransferViewProps) {
   return (
     <View style={styles.root}>
@@ -229,9 +229,9 @@ export function TransferView({
       {received && (
         <View style={{ alignSelf: "stretch" }}>
           <NoticeBar
-            message={nativeNoticeBarMessage}
-            action={nativeNoticeBarAction2}
-            onAction={nativeNoticeBarAction}
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
           />
         </View>
       )}
@@ -279,7 +279,7 @@ export function TransferView({
         </View>
       )}
       {setArrived && (
-        <SheetPanel title={title5}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title5} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -300,7 +300,7 @@ export function TransferView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

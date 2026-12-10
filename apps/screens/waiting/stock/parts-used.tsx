@@ -8,7 +8,7 @@ import { EmptyState } from "../../../../blocks/native-base/empty-state.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner, NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 
@@ -32,15 +32,14 @@ export interface PartsUsedViewProps {
   partsUsedLine: ComponentProps<typeof BackHeader>["line"];
   partsUsedBack: ComponentProps<typeof BackHeader>["onBack"];
   titleAction: ComponentProps<typeof EmptyState>["action"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
-  nativeNoticeBarAction3: ComponentProps<typeof NoticeBar>["action"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   addPress: ComponentProps<typeof Button>["onPress"];
   onJobChange: ComponentProps<typeof Stepper>["onChange"];
   onJobLabel: ComponentProps<typeof Stepper>["label"];
   savePress: ComponentProps<typeof Button>["onPress"];
   removePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function PartsUsedView({
@@ -56,15 +55,14 @@ export function PartsUsedView({
   partsUsedLine,
   partsUsedBack,
   titleAction,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
-  nativeNoticeBarAction3,
+  nativeNoticeBarNoticeOnAction,
   addPress,
   onJobChange,
   onJobLabel,
   savePress,
   removePress,
+  sheetClose,
+  sheetOpenChange,
 }: PartsUsedViewProps) {
   return (
     <View style={styles.root}>
@@ -172,24 +170,15 @@ export function PartsUsedView({
           </Screen>
         </View>
       )}
-      {((!none && used && !noSignal && !change) || (!none && !used && noSignal && !change)) &&
-        (used ? (
-          <View style={{ alignSelf: "stretch" }}>
-            <NoticeBar
-              message={nativeNoticeBarMessage}
-              action={nativeNoticeBarAction2}
-              onAction={nativeNoticeBarAction}
-            />
-          </View>
-        ) : (
-          <View style={{ alignSelf: "stretch" }}>
-            <NoticeBar
-              message={nativeNoticeBarMessage}
-              action={nativeNoticeBarAction3}
-              onAction={nativeNoticeBarAction}
-            />
-          </View>
-        ))}
+      {((!none && used && !noSignal && !change) || (!none && !used && noSignal && !change)) && (
+        <View style={{ alignSelf: "stretch" }}>
+          <NoticeBar
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
+          />
+        </View>
+      )}
       {!none && (
         <View style={{ alignSelf: "stretch" }}>
           <ActionBar
@@ -203,7 +192,7 @@ export function PartsUsedView({
         </View>
       )}
       {change && (
-        <SheetPanel title={title3}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title3} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -232,7 +221,7 @@ export function PartsUsedView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

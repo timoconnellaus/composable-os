@@ -2,23 +2,23 @@
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 export interface OptionCardProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   control?: "radio" | "check";
   kind?: "open" | "chosen" | "blocked";
+  value: string;
   title: string;
   line: string;
-  value?: ReactNode;
   className?: string;
 }
 
 export function OptionCard({
   control = "radio",
   kind = "open",
+  value,
   title,
   line,
-  value,
   className,
   ...props
 }: OptionCardProps) {
@@ -42,7 +42,7 @@ export function OptionCard({
             ) : (
               <Checkbox className="h-4 shrink-0 w-4" defaultChecked />
             ))}
-          {control === "radio" && <RadioGroupItem className="h-4 shrink-0 w-4" value="…" />}
+          {control === "radio" && <RadioGroupItem className="h-4 shrink-0 w-4" value={value} />}
         </div>
       )}
       <div className="flex flex-col gap-px items-start min-w-0 flex-1">
@@ -57,7 +57,6 @@ export function OptionCard({
         </span>
         <span className="self-stretch text-xs text-muted-foreground">{line}</span>
       </div>
-      {value && <div className="grid shrink-0">{value}</div>}
     </div>
   );
 }
