@@ -32,6 +32,7 @@ import {
   cancelByLabel,
   classTime,
   lengthAndCoach,
+  nearDay,
   placesLabel,
   refusalMessage,
   timeAndTitle,
@@ -80,7 +81,9 @@ export function classesProps(
           .filter(Boolean)
           .join(" · ")
       : "",
-    nextPress: next ? () => open(next) : undefined,
+    // The hero's kicker: the day of the next one ("Today", "Tomorrow", "Thu 10 Dec").
+    when: next?.startsAt ? nearDay(next.startsAt, next.timeZone) : "",
+    nativeHeroPress: next ? () => open(next) : undefined,
     groupHeadings: byDay(classes).map((day) => ({
       id: day.date,
       day: day.label,
@@ -248,6 +251,9 @@ export function TimetableScreen({
         // Until when a cancel would be free: the host answers it for a booking only, not for a
         // class not yet booked (stage 96 step 8's Status, waiting data).
         value4=""
+        // What would pay for the class is not given by the host before booking (stage 96 step 8's
+        // Status, waiting data): the words name what a member holds.
+        membershipName="your membership or pass"
         bookPress={() => void bookIt(opened)}
       />
     );

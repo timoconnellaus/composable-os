@@ -6,6 +6,7 @@ import type { BookingsViewProps } from "../../../../packs/bookings/blocks/bookin
 export const fixture = {
   /** Frame 25263. */
   main: {
+    when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
     count: "2",
@@ -36,6 +37,7 @@ export const fixture = {
   },
   /** Frame 25337. */
   placeFree: {
+    when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
     count: "2",
@@ -67,6 +69,7 @@ export const fixture = {
   },
   /** Frame 25411. */
   cancelledByGym: {
+    when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
     count: "2",
@@ -98,6 +101,7 @@ export const fixture = {
   },
   /** Frame 25621. */
   empty: {
+    when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
     count: "2",

@@ -11,6 +11,7 @@ import {
   cancelByLabel,
   classTime,
   lengthAndCoach,
+  nearDay,
   refusalMessage,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
@@ -50,7 +51,9 @@ export function bookingsProps(
     line: next
       ? [classTime(next), next.staffMember, statusOf(next)].filter(Boolean).join(" · ")
       : "",
-    todayPress: next ? () => open(next) : undefined,
+    // The hero's kicker: the day of the next one ("Today", "Tomorrow", "Thu 10 Dec").
+    when: next?.startsAt ? nearDay(next.startsAt, next.timeZone) : "",
+    nativeHeroPress: next ? () => open(next) : undefined,
     day: "Coming up",
     count: String(rest.length),
     itemRows: rest.map((b, i) => ({

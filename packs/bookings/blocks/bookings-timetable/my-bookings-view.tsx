@@ -11,10 +11,12 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
-import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
+import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 
 export interface MyBookingsViewWorkRow {
   id: string;
+  label: string;
+  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
   lengthAndCoach: string;
   status: string;
   title: string;
@@ -22,6 +24,8 @@ export interface MyBookingsViewWorkRow {
 
 export interface MyBookingsViewWorkRow2 {
   id: string;
+  label: string;
+  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
   lengthAndCoach: string;
   status: string;
   title: string;
@@ -44,6 +48,8 @@ export interface MyBookingsViewProps {
   workRows: MyBookingsViewWorkRow[];
   count: number;
   day2: string;
+  label2: string;
+  rowActionPress2?: Partial<ComponentProps<typeof RowAction>>;
   lengthAndCoach2: string;
   status2: string;
   title2: string;
@@ -71,6 +77,8 @@ export function MyBookingsView({
   workRows,
   count,
   day2,
+  label2,
+  rowActionPress2,
   lengthAndCoach2,
   status2,
   title2,
@@ -107,10 +115,18 @@ export function MyBookingsView({
               key={workRow.id}
               className="self-stretch"
               state="default"
+              action={
+                <RowAction
+                  touch={false}
+                  state="ready"
+                  label={workRow.label}
+                  {...workRow.rowActionPress}
+                />
+              }
               divider={false}
               fact1={workRow.lengthAndCoach}
               fact2={workRow.status}
-              hasAction={false}
+              hasAction
               hasAttention={false}
               hasFact1
               hasFact2={false}
@@ -152,10 +168,13 @@ export function MyBookingsView({
               <WorkRow
                 className="self-stretch"
                 state="default"
+                action={
+                  <RowAction touch={false} state="ready" label={label2} {...rowActionPress2} />
+                }
                 divider
                 fact1={lengthAndCoach3}
                 fact2={status3}
-                hasAction={false}
+                hasAction
                 hasAttention={false}
                 hasFact1
                 hasFact2={false}
@@ -170,36 +189,89 @@ export function MyBookingsView({
           count={count2}
         />
       )}
-      {!cancelledByGym &&
-        queueGroups.map((queueGroup) => (
-          <QueueGroup
-            key={queueGroup.id}
-            className="self-stretch"
-            tone="plain"
-            hasNote={false}
-            label={queueGroup.day}
-            rows={queueGroup.workRows.map((workRow) => (
-              <WorkRow
-                key={workRow.id}
+      {!cancelledByGym && (
+        <>
+          <div className="contents max-md:hidden">
+            {queueGroups.map((queueGroup) => (
+              <QueueGroup
+                key={queueGroup.id}
                 className="self-stretch"
-                state="default"
-                divider={workRow.divider}
-                fact1={workRow.lengthAndCoach}
-                fact2={workRow.status}
-                hasAction={false}
-                hasAttention={false}
-                hasFact1
-                hasFact2={false}
-                hasFact3={false}
-                hasLine={false}
-                hasName={false}
-                strongFact2
-                title={workRow.title}
+                tone="plain"
+                hasNote={false}
+                label={queueGroup.day}
+                rows={queueGroup.workRows.map((workRow) => (
+                  <WorkRow
+                    key={workRow.id}
+                    className="self-stretch"
+                    state="default"
+                    action={
+                      <RowAction
+                        touch={false}
+                        state="ready"
+                        label={workRow.label}
+                        {...workRow.rowActionPress}
+                      />
+                    }
+                    divider={workRow.divider}
+                    fact1={workRow.lengthAndCoach}
+                    fact2={workRow.status}
+                    hasAction
+                    hasAttention={false}
+                    hasFact1
+                    hasFact2={false}
+                    hasFact3={false}
+                    hasLine={false}
+                    hasName={false}
+                    strongFact2
+                    title={workRow.title}
+                  />
+                ))}
+                count={queueGroup.count}
               />
             ))}
-            count={queueGroup.count}
-          />
-        ))}
+          </div>
+          <div className="contents md:hidden">
+            {queueGroups.map((queueGroup) => (
+              <QueueGroup
+                key={queueGroup.id}
+                className="self-stretch"
+                tone="plain"
+                hasNote={false}
+                label={queueGroup.day}
+                rows={queueGroup.workRows.map((workRow) => (
+                  <WorkRow
+                    key={workRow.id}
+                    className="self-stretch"
+                    state="default"
+                    action={
+                      <RowAction
+                        className="self-stretch"
+                        touch
+                        state="ready"
+                        label={workRow.label}
+                        {...workRow.rowActionPress}
+                      />
+                    }
+                    divider={workRow.divider}
+                    fact1={workRow.lengthAndCoach}
+                    fact2={workRow.status}
+                    hasAction
+                    hasAttention={false}
+                    hasFact1
+                    hasFact2={false}
+                    hasFact3={false}
+                    hasLine={false}
+                    hasName={false}
+                    strongFact2
+                    title={workRow.title}
+                  />
+                ))}
+                count={queueGroup.count}
+              />
+            ))}
+          </div>
+        </>
+      )}
       {(leave || late) && (
         <>
           {leave && (

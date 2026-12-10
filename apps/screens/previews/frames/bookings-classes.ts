@@ -6,6 +6,7 @@ import type { ClassesViewProps } from "../../../../packs/bookings/blocks/booking
 export const fixture = {
   /** Frame 24219. */
   main: {
+    when: "Next",
     line: "Today 5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
     groupHeadings: [
@@ -117,6 +118,7 @@ export const fixture = {
   },
   /** Frame 24370. */
   noSignal: {
+    when: "Next",
     line: "Today 5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
     groupHeadings: [

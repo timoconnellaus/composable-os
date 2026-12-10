@@ -11,6 +11,7 @@ export const fixture = {
     workRows: [
       {
         id: "1",
+        label: "Cancel booking",
         lengthAndCoach: "60 min · Kai Mercer",
         status: "Booked",
         title: "5:30 pm · Handstands",
@@ -22,6 +23,7 @@ export const fixture = {
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    label2: "Cancel booking",
     lengthAndCoach3: "60 min · Kai Mercer",
     status3: "Booked",
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -34,6 +36,7 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "5:30 pm · Handstands",
@@ -48,6 +51,7 @@ export const fixture = {
         workRows: [
           {
             id: "2",
+            label: "Leave the waitlist",
             lengthAndCoach: "60 min · Tess Walker",
             status: "2nd on the waitlist",
             title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -55,6 +59,7 @@ export const fixture = {
           },
           {
             id: "3",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -74,6 +79,7 @@ export const fixture = {
     workRows: [
       {
         id: "1",
+        label: "Cancel booking",
         lengthAndCoach: "60 min · Kai Mercer",
         status: "Booked",
         title: "5:30 pm · Handstands",
@@ -85,6 +91,7 @@ export const fixture = {
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    label2: "Cancel booking",
     lengthAndCoach3: "60 min · Kai Mercer",
     status3: "Booked",
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -97,6 +104,7 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "5:30 pm · Handstands",
@@ -111,6 +119,7 @@ export const fixture = {
         workRows: [
           {
             id: "2",
+            label: "Leave the waitlist",
             lengthAndCoach: "60 min · Tess Walker",
             status: "2nd on the waitlist",
             title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -118,6 +127,7 @@ export const fixture = {
           },
           {
             id: "3",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -137,6 +147,7 @@ export const fixture = {
     workRows: [
       {
         id: "1",
+        label: "Cancel booking",
         lengthAndCoach: "60 min · Kai Mercer",
         status: "Booked",
         title: "5:30 pm · Handstands",
@@ -148,6 +159,7 @@ export const fixture = {
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    label2: "Cancel booking",
     lengthAndCoach3: "60 min · Kai Mercer",
     status3: "Booked",
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -160,6 +172,7 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "5:30 pm · Handstands",
@@ -174,6 +187,7 @@ export const fixture = {
         workRows: [
           {
             id: "2",
+            label: "Leave the waitlist",
             lengthAndCoach: "60 min · Tess Walker",
             status: "2nd on the waitlist",
             title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -181,6 +195,7 @@ export const fixture = {
           },
           {
             id: "3",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -201,6 +216,7 @@ export const fixture = {
     workRows: [
       {
         id: "1",
+        label: "Cancel booking",
         lengthAndCoach: "60 min · Kai Mercer",
         status: "Booked",
         title: "5:30 pm · Handstands",
@@ -212,6 +228,7 @@ export const fixture = {
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    label2: "Cancel booking",
     lengthAndCoach3: "60 min · Kai Mercer",
     status3: "Booked",
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -224,6 +241,7 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "5:30 pm · Handstands",
@@ -238,6 +256,7 @@ export const fixture = {
         workRows: [
           {
             id: "2",
+            label: "Leave the waitlist",
             lengthAndCoach: "60 min · Tess Walker",
             status: "2nd on the waitlist",
             title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -245,6 +264,7 @@ export const fixture = {
           },
           {
             id: "3",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -266,6 +286,7 @@ export const fixture = {
     workRows: [
       {
         id: "1",
+        label: "Cancel booking",
         lengthAndCoach: "60 min · Kai Mercer",
         status: "Booked",
         title: "5:30 pm · Handstands",
@@ -277,6 +298,7 @@ export const fixture = {
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    label2: "Cancel booking",
     lengthAndCoach3: "60 min · Kai Mercer",
     status3: "Booked",
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -289,6 +311,7 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "5:30 pm · Handstands",
@@ -303,6 +326,7 @@ export const fixture = {
         workRows: [
           {
             id: "2",
+            label: "Leave the waitlist",
             lengthAndCoach: "60 min · Tess Walker",
             status: "2nd on the waitlist",
             title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -310,6 +334,7 @@ export const fixture = {
           },
           {
             id: "3",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -335,6 +360,7 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "5:30 pm · Handstands",
@@ -349,6 +375,7 @@ export const fixture = {
         workRows: [
           {
             id: "2",
+            label: "Leave the waitlist",
             lengthAndCoach: "60 min · Tess Walker",
             status: "2nd on the waitlist",
             title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -356,6 +383,7 @@ export const fixture = {
           },
           {
             id: "3",
+            label: "Cancel booking",
             lengthAndCoach: "60 min · Kai Mercer",
             status: "Booked",
             title: "Thu 10 Dec, 6:00 am · Bodyweight",
@@ -371,6 +399,7 @@ export const fixture = {
     workRows: [
       {
         id: "1",
+        label: "Cancel booking",
         lengthAndCoach: "60 min · Kai Mercer",
         status: "Booked",
         title: "5:30 pm · Handstands",
@@ -382,6 +411,7 @@ export const fixture = {
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    label2: "Cancel booking",
     lengthAndCoach3: "60 min · Kai Mercer",
     status3: "Booked",
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",

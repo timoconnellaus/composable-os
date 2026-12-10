@@ -27,18 +27,20 @@ export interface ClassesViewGroupHeading {
 
 export interface ClassesViewProps {
   noSignal?: boolean;
+  when: string;
   line: string;
   className: string;
   groupHeadings: ClassesViewGroupHeading[];
-  nextPress: ComponentProps<typeof Hero>["onPress"];
+  nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
 }
 
 export function ClassesView({
   noSignal = false,
+  when,
   line,
   className,
   groupHeadings,
-  nextPress,
+  nativeHeroPress,
 }: ClassesViewProps) {
   return (
     <View style={[styles.root, noSignal && styles.root2]}>
@@ -50,10 +52,10 @@ export function ClassesView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Next" /* TODO-words */}
+                    kicker={when}
                     title={className}
                     line={line}
-                    onPress={nextPress}
+                    onPress={nativeHeroPress}
                   />
                 </View>
                 {groupHeadings.map((groupHeading) => (
@@ -107,10 +109,10 @@ export function ClassesView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Next" /* TODO-words */}
+                    kicker={when}
                     title={className}
                     line={line}
-                    onPress={nextPress}
+                    onPress={nativeHeroPress}
                   />
                 </View>
                 {groupHeadings.map((groupHeading) => (

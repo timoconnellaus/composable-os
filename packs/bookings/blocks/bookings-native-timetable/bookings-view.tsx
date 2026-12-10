@@ -20,6 +20,7 @@ export interface BookingsViewProps {
   placeFree?: boolean;
   cancelledByGym?: boolean;
   empty?: boolean;
+  when: string;
   line: string;
   className: string;
   count: ComponentProps<typeof GroupHeading>["count"];
@@ -32,7 +33,7 @@ export interface BookingsViewProps {
   title2: string;
   itemRows: BookingsViewItemRow[];
   reason: string;
-  todayPress: ComponentProps<typeof Hero>["onPress"];
+  nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
   cancelledByGymPress: ComponentProps<typeof ItemRow>["onPress"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nothingBookedAction: ComponentProps<typeof EmptyState>["action"];
@@ -42,6 +43,7 @@ export function BookingsView({
   placeFree = false,
   cancelledByGym = false,
   empty = false,
+  when,
   line,
   className,
   count,
@@ -54,7 +56,7 @@ export function BookingsView({
   title2,
   itemRows,
   reason,
-  todayPress,
+  nativeHeroPress,
   cancelledByGymPress,
   nativeItemRowPress,
   nothingBookedAction,
@@ -69,10 +71,10 @@ export function BookingsView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Today" /* TODO-words */}
+                    kicker={when}
                     title={className}
                     line={line}
-                    onPress={todayPress}
+                    onPress={nativeHeroPress}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -109,10 +111,10 @@ export function BookingsView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Today" /* TODO-words */}
+                    kicker={when}
                     title={className}
                     line={line}
-                    onPress={todayPress}
+                    onPress={nativeHeroPress}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>

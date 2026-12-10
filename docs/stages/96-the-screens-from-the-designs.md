@@ -417,23 +417,31 @@ parallel).
   `ClassView` and `BookingView` (`classesProps`), and the new `BookingsScreen` draws
   `BookingsView` and `BookingView` (`bookingsProps`). The shared mapping (`byDay`, `dayHeading`,
   `timeAndTitle`, `lengthAndCoach`, `waitlistPlace`, `waitingFor`) is in the Bookings client.
-  The old markup is gone. Not designed yet (the old screen's way stays, shown around the views
-  until drawn): booking for a child, the agreements step before booking or paying, paying for one
-  class (Pay in a website row), the host's answer after a press, cancelling on the website (Cancel
-  in a booked row, then Confirm cancel or Keep it) and the phone's cancel question (in time or
-  late, as the host says it), what opens My bookings' cancel and leave-the-waitlist dialogs on the
-  website (they are drawn; nothing opens them), the website's My bookings with nothing booked, and
-  loading and a failed load. The views' fixed-row states (a class the gym cancelled, a place came
-  free) are not used: a cancelled class is a row with its status. Still literal in the design:
-  ClassView's line ("Booked with The Athlete.") and the Hero's kicker ("Next", "Today"). Design faults, sent to the coordinator: the Hero's
-  kicker, title and line, a group's count and the cancelled row on the phone are literal;
-  `gym.app.class.action`, `gym.app.booking.cancel` and `gym.bookings.cancelNamed` show several
-  texts; the website's dialog titles hold a class's name; `Classes list` is linked to the coach's
+  The old markup is gone. Reached (5ae5c2e8f): My account lists My bookings (`bookings.mine`:
+  `MyBookings` on the website, `BookingsScreen` in the app's Account tab) before the timetable,
+  now labelled Timetable. The host gives when a booking was made (`x.bookings.mine` `bookedAt`)
+  and, while booked and in time, until when a cancel is free (`cancelBy`, from `state.resolve`'s
+  new `until`: the class's start less its late-cancel time); `BookingView` shows both. Merged
+  stage/screens 4eb58bc9e and design/figcraft-gym e6eaaa4c6: the Hero's kicker is the next class's
+  day, My bookings' rows open the drawn Cancel booking (in time or late, as the host answers) and
+  Leave the waitlist dialogs. Generator fix 183a19a9c: a link's hole named by its prop inside a
+  quoted piece (BackHeader's `line={line}`) is the hole it was. Not designed yet (the old
+  screen's way stays, shown around the views until drawn): booking for a child, the agreements
+  step before booking or paying, paying for one class (Pay in a website row), the host's answer
+  after a press, cancelling from the website timetable (Cancel in a booked row, then Confirm
+  cancel or Keep it) and the phone's cancel question (in time or late, as the host says it), the
+  website's My bookings with nothing booked, and loading and a failed load. The views' fixed-row
+  states (a class the gym cancelled, a place came free) are not used: a cancelled class is a row
+  with its status. Design faults, sent to the coordinator: a group's count and the cancelled row
+  on the phone are literal; `gym.app.class.action`, `gym.app.booking.cancel` and
+  `gym.bookings.cancelNamed` show several texts; `Classes list` is linked to the coach's
   `ClassListScreen` (the undo frames). Waiting on those: 24523, 24679, 24835, 25059, 25127,
   25195, 25485, 26648, 26969, 27290, 27450, 27610, 28461, 28614, 28920. Waiting on data the
-  operations do not give (listed, not added): what a membership covers, the cancel-for-free time,
-  when a booking was made, why the gym cancelled a class, a class's capacity. TODO-words: 6 files
-  (the six views). e2e: `bookings.spec.ts` 8 of 8, `agreement-blocks.spec.ts` 7 of 7 (on the wired screens).
+  operations do not give (listed, not added): what a membership covers (ClassView's "Booked with
+  …" says "your membership or pass"), the cancel-for-free time of a class not yet booked
+  (`state.resolve` answers it for a booking only; ClassView's is empty), why the gym cancelled a
+  class, a class's capacity. TODO-words: 6 files (the six views). e2e: `bookings.spec.ts` 8 of 8,
+  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens).
 
 - **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
 

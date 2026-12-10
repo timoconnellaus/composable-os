@@ -184,7 +184,7 @@ export function dayHeading(date: string, zone: string | null, locale?: string): 
 }
 
 /** A moment's day near today in a zone: "Today", "Tomorrow", "Yesterday", else "Thu 10 Dec". */
-function nearDay(iso: string, zone: string | null, locale?: string): string {
+export function nearDay(iso: string, zone: string | null, locale?: string): string {
   const date = dateIn(iso, zone);
   const today = todayIn(zone);
   if (date === today) return "Today";
