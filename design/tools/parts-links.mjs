@@ -250,9 +250,6 @@ function checkAxes(part, link, links, c, code, say) {
     // A heading's level is the page's to choose, not a variant (the link's Semantics: =heading).
     const notes = [link.codeLink?.notes, links.connect?.[part.name]?.notes].join("\n");
     if (/Level$/.test(name) && /Semantics:[^\n]*=[^;\n]*\bheading\b/.test(notes)) continue;
-    // A part's breakpoint is the width it is pinned to (gen/core.mjs, pinned): the generator gives
-    // it from the frame the part is drawn in, not from a variant (stage 96 step 7).
-    if (name === "breakpoint") continue;
     if (!reached) {
       if (isBool) continue; // a true/false prop is a component property, not a variant
       // Sorted: the compiler lists a union's values in the order it met them, which another file
