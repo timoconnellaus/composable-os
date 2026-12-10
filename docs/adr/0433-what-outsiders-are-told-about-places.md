@@ -46,4 +46,8 @@ A record something can wait for (a class whose bookings declare a waitlist) also
 who may ask about its places how many wait, never who, and when its waitlist stops moving people
 in (`waitlist: { waiting, closesAt }`, worked out in the host's seam, `visibility/capacity.ts`).
 They are the class's own facts, as its places are; the member website's timetable says them in a
-full class's dialog and row ("Full · 1 waiting"). A customer-facing field: for the owner's review.
+full class's dialog and row ("Full · 1 waiting"). With `show: "exact"` an outsider is also told
+how many places the record has (`places`: "5 of 14 places left"), never held, taken or the
+pool's. And when what takes the record's places declares requests (a booking's `cancel`), until
+when each, made by one holding a place, enters its first state (`requests: { cancel }`: until
+when a place booked now is cancelled in time). Customer-facing fields: for the owner's review.

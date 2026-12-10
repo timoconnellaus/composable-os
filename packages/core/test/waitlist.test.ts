@@ -68,10 +68,18 @@ const fixture = (id: string) =>
           field: "state",
           initial: "booked",
           create: { in: { waiting: ["staff", "customer"] } },
+          requests: { cancel: ["cancelled"] },
           moves: [
             { from: "waiting", to: "booked", by: ["host"] },
             { from: "waiting", to: "left", by: ["staff", "customer"], final: true },
-            { from: "booked", to: "cancelled", by: ["staff", "customer"], final: true },
+            {
+              from: "booked",
+              to: "cancelled",
+              by: ["staff", "customer"],
+              final: true,
+              // In time until four hours before the class (a customer's; staff are not bound).
+              window: { until: { at: "klass.startsAt", minutesBefore: 240 } },
+            },
             { from: "booked", to: "attended", by: ["staff"] },
           ],
         },
@@ -229,6 +237,8 @@ describe("joining", () => {
     expect((await places()).waitlist).toEqual({ waiting: 2, closesAt });
     await move(w1, "left");
     expect((await places()).waitlist).toEqual({ waiting: 1, closesAt });
+    // And until when a place taken now is cancelled in time: four hours before the class.
+    expect((await places()).requests).toEqual({ cancel: "2026-03-10T04:00:00.000Z" });
   });
 });
 
