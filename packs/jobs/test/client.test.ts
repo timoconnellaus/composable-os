@@ -3,12 +3,18 @@
 // its hooks are only those the client holds.
 import { describe, expect, it } from "vitest";
 import {
+  ASSIGNMENT_OBJECT,
+  bookingWindows,
   createJobsHooks,
   JOBS_HOOKS_CALL,
+  runsOfDay,
   type ScheduleShift,
   VISIT_OBJECT,
+  visitAt,
+  visitLengths,
   visitOf,
   visitsBetween,
+  visitTypeOf,
   weekByPerson,
   weekDates,
 } from "../client/index.ts";
@@ -29,6 +35,78 @@ const shift = (over: Partial<ScheduleShift> = {}): ScheduleShift => ({
 });
 
 describe("the schedule's plain functions", () => {
+  it("reads a visit type, its usual length when it has one", () => {
+    expect(visitTypeOf({ id: "vt_1", values: { name: "Plumbing", defaultMinutes: 240 } })).toEqual({
+      id: "vt_1",
+      name: "Plumbing",
+      minutes: 240,
+    });
+    expect(visitTypeOf({ id: "vt_2", values: { name: "Quote" } }).minutes).toBeNull();
+  });
+
+  it("offers two-hour windows on a date in the zone, and the lengths with the type's own", () => {
+    const windows = bookingWindows("2026-12-10", ZONE);
+    expect(windows).toHaveLength(5);
+    // 7 am on Thursday 10 December 2026 in Sydney (UTC+11).
+    expect(windows[0]).toEqual({
+      key: "2026-12-10T07",
+      startsAt: "2026-12-09T20:00:00.000Z",
+      endsAt: "2026-12-09T22:00:00.000Z",
+    });
+    expect(visitLengths(75)).toEqual([30, 45, 60, 75, 90, 120, 180, 240]);
+  });
+
+  it("finds the visit a day's crew places are on by its times", () => {
+    const visit = (id: string, starts: string, title: string) =>
+      visitOf({ id, values: { title, starts, ends: "2026-12-09T22:00:00.000Z" } });
+    const visits = [
+      visit("vis_1", "2026-12-09T20:00:00.000Z", "Blocked sink"),
+      visit("vis_2", "2026-12-09T20:00:00.000Z", "Leaking tap"),
+    ];
+    const at = { startsAt: "2026-12-09T20:00:00Z", endsAt: "2026-12-09T22:00:00Z" };
+    expect(visitAt({ ...at, title: "Leaking tap" }, visits)?.id).toBe("vis_2");
+    expect(visitAt({ ...at, title: "Other" }, visits)?.id).toBe("vis_1");
+    expect(visitAt({ ...at, startsAt: "2026-12-09T21:00:00Z" }, visits)).toBeNull();
+  });
+
+  it("makes a day's runs: one visit for its crew's places, one run a person, a shared visit in each", () => {
+    const at = (over: Partial<ScheduleShift>) => ({
+      ...shift(over),
+      object: ASSIGNMENT_OBJECT,
+      kind: { name: "Plumber" },
+    });
+    const later = { startsAt: "2026-12-07T01:00:00.000Z", endsAt: "2026-12-07T02:00:00.000Z" };
+    const runs = runsOfDay(
+      {
+        zone: ZONE,
+        shifts: [
+          at({ id: "p1" }),
+          at({ id: "p2", account: "usr_liam", name: "Liam Kelly", place: "Ashfield" }),
+          at({ id: "p3", account: "usr_dale", name: "Dale Nguyen", place: "Ashfield" }),
+          at({ id: "p4", ...later }),
+          // Another day, a class, and a place nobody is on are not the day's.
+          at({ id: "p5", startsAt: "2026-12-07T20:00:00.000Z" }),
+          { ...at({ id: "p6" }), object: "bookings.class" },
+          at({ id: "p7", uncovered: true, account: null }),
+        ],
+      },
+      "2026-12-07",
+    );
+    expect(runs.map((r) => r.crew.map((c) => c.name))).toEqual([
+      ["Sam Okafor"],
+      ["Dale Nguyen"],
+      ["Liam Kelly"],
+    ]);
+    // Dale and Liam's visit is one visit, in each of their days.
+    expect(runs[1]?.visits[0]).toBe(runs[2]?.visits[0]);
+    expect(runs[1]?.visits[0]?.crew.map((c) => c.name)).toEqual(["Dale Nguyen", "Liam Kelly"]);
+    expect(runs[0]?.visits.map((v) => v.startsAt)).toEqual([
+      "2026-12-06T20:00:00.000Z",
+      later.startsAt,
+    ]);
+    expect(runs[1]?.visits[0]?.kind).toBe("Plumber");
+  });
+
   it("reads a visit record's fields, a relation by its id", () => {
     expect(
       visitOf({
@@ -153,6 +231,7 @@ describe("hooks", () => {
       "useJobStages",
       "useJobSummary",
       "useOpenJobs",
+      "useVisitTypes",
       "useVisits",
     ]);
     const all = createJobsHooks(react, clientWith(Object.values(JOBS_HOOKS_CALL).flat()));

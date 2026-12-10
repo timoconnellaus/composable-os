@@ -450,6 +450,36 @@
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/programs/training-profile.tsx#TrainingProfileView",
       "fixture": "apps/screens/waiting/programs/training-profile.fixture.ts"
+    },
+    "jobs-schedule-day": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-schedule/day-view.tsx#DayByVanView",
+      "fixture": "apps/screens/previews/frames/jobs-schedule-day.tsx"
+    },
+    "waiting-jobs-text-not-sent": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/text-not-sent.tsx#TextNotSentView",
+      "fixture": "apps/screens/waiting/jobs/text-not-sent.fixture.ts"
+    },
+    "jobs-schedule-book": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-schedule/book-view.tsx#BookVisitView",
+      "fixture": "apps/screens/previews/frames/jobs-schedule-book-page.tsx"
+    },
+    "jobs-schedule-move": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-schedule/move-view.tsx#MoveVisitView",
+      "fixture": "apps/screens/previews/frames/jobs-schedule-move-page.tsx"
+    },
+    "waiting-jobs-plan-day": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView",
+      "fixture": "apps/screens/waiting/jobs/plan-day-page.tsx"
+    },
+    "jobs-schedule-week": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-schedule/week-view.tsx#WeekByPersonView",
+      "fixture": "apps/screens/previews/frames/jobs-schedule-week.ts"
     }
   },
   "frames": [
@@ -1820,6 +1850,264 @@
       "id": "184435",
       "screen": "waiting-programs-training-profile",
       "state": "main"
+    },
+    {
+      "id": "64881",
+      "screen": "jobs-schedule-day",
+      "state": "main"
+    },
+    {
+      "id": "65955",
+      "screen": "jobs-schedule-day",
+      "state": "mainPhone"
+    },
+    {
+      "id": "75941",
+      "screen": "waiting-jobs-text-not-sent",
+      "state": "main"
+    },
+    {
+      "id": "72007",
+      "screen": "jobs-schedule-book",
+      "state": "main"
+    },
+    {
+      "id": "72577",
+      "screen": "jobs-schedule-book",
+      "state": "mainPhone"
+    },
+    {
+      "id": "72873",
+      "screen": "jobs-schedule-book",
+      "state": "refused"
+    },
+    {
+      "id": "73446",
+      "screen": "jobs-schedule-book",
+      "state": "refusedPhone"
+    },
+    {
+      "id": "73745",
+      "screen": "jobs-schedule-book",
+      "state": "gas"
+    },
+    {
+      "id": "74293",
+      "screen": "jobs-schedule-book",
+      "state": "gasPhone"
+    },
+    {
+      "id": "74581",
+      "screen": "jobs-schedule-book",
+      "state": "booked"
+    },
+    {
+      "id": "75032",
+      "screen": "jobs-schedule-book",
+      "state": "bookedPhone"
+    },
+    {
+      "id": "75335",
+      "screen": "jobs-schedule-book",
+      "state": "bookedPhone"
+    },
+    {
+      "id": "75638",
+      "screen": "jobs-schedule-book",
+      "state": "bookedPhone"
+    },
+    {
+      "id": "210980",
+      "screen": "jobs-schedule-book",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "211554",
+      "screen": "jobs-schedule-book",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "78124",
+      "screen": "jobs-schedule-move",
+      "state": "main"
+    },
+    {
+      "id": "78750",
+      "screen": "jobs-schedule-move",
+      "state": "mainPhone"
+    },
+    {
+      "id": "79035",
+      "screen": "jobs-schedule-move",
+      "state": "overran"
+    },
+    {
+      "id": "79478",
+      "screen": "jobs-schedule-move",
+      "state": "overranPhone"
+    },
+    {
+      "id": "81006",
+      "screen": "jobs-schedule-move",
+      "state": "crewSick"
+    },
+    {
+      "id": "81553",
+      "screen": "jobs-schedule-move",
+      "state": "crewSickPhone"
+    },
+    {
+      "id": "81815",
+      "screen": "jobs-schedule-move",
+      "state": "moved"
+    },
+    {
+      "id": "82368",
+      "screen": "jobs-schedule-move",
+      "state": "movedPhone"
+    },
+    {
+      "id": "82564",
+      "screen": "jobs-schedule-move",
+      "state": "movedPhone"
+    },
+    {
+      "id": "82760",
+      "screen": "jobs-schedule-move",
+      "state": "movedPhone"
+    },
+    {
+      "id": "211837",
+      "screen": "jobs-schedule-move",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "212494",
+      "screen": "jobs-schedule-move",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "85115",
+      "screen": "waiting-jobs-plan-day",
+      "state": "main"
+    },
+    {
+      "id": "85520",
+      "screen": "waiting-jobs-plan-day",
+      "state": "mainPhone"
+    },
+    {
+      "id": "84557",
+      "screen": "waiting-jobs-plan-day",
+      "state": "before"
+    },
+    {
+      "id": "85725",
+      "screen": "waiting-jobs-plan-day",
+      "state": "moved"
+    },
+    {
+      "id": "86144",
+      "screen": "waiting-jobs-plan-day",
+      "state": "refused"
+    },
+    {
+      "id": "86558",
+      "screen": "waiting-jobs-plan-day",
+      "state": "send"
+    },
+    {
+      "id": "87005",
+      "screen": "waiting-jobs-plan-day",
+      "state": "sendPhone"
+    },
+    {
+      "id": "87253",
+      "screen": "waiting-jobs-plan-day",
+      "state": "sent"
+    },
+    {
+      "id": "87667",
+      "screen": "waiting-jobs-plan-day",
+      "state": "unfitted"
+    },
+    {
+      "id": "88088",
+      "screen": "waiting-jobs-plan-day",
+      "state": "none"
+    },
+    {
+      "id": "212775",
+      "screen": "waiting-jobs-plan-day",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "213191",
+      "screen": "waiting-jobs-plan-day",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "66282",
+      "screen": "jobs-schedule-week",
+      "state": "main"
+    },
+    {
+      "id": "66829",
+      "screen": "jobs-schedule-week",
+      "state": "main"
+    },
+    {
+      "id": "67030",
+      "screen": "jobs-schedule-week",
+      "state": "open"
+    },
+    {
+      "id": "67649",
+      "screen": "jobs-schedule-week",
+      "state": "open"
+    },
+    {
+      "id": "67927",
+      "screen": "jobs-schedule-week",
+      "state": "choosing"
+    },
+    {
+      "id": "68501",
+      "screen": "jobs-schedule-week",
+      "state": "choosing"
+    },
+    {
+      "id": "68733",
+      "screen": "jobs-schedule-week",
+      "state": "sick"
+    },
+    {
+      "id": "69284",
+      "screen": "jobs-schedule-week",
+      "state": "none"
+    },
+    {
+      "id": "69510",
+      "screen": "jobs-schedule-week",
+      "state": "none"
+    },
+    {
+      "id": "210210",
+      "screen": "jobs-schedule-week",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "210786",
+      "screen": "jobs-schedule-week",
+      "state": "main",
+      "theme": "dark"
     }
   ]
 }

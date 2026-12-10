@@ -78,10 +78,10 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
     );
   };
   connect ??= readConnect();
-  const held = (n) => {
+  const linkHeld = (n) => {
     if (n.type !== "instance") return null;
     const info = componentOf(doc, n);
-    return info ? linkOf(doc, info.comp, info.set, connect)?.template : null;
+    return info ? linkOf(doc, info.comp, info.set, connect) : null;
   };
   const parts = [];
   const texts = [];
@@ -123,13 +123,20 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
     // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
     // and its RecordHeader) is the screen's to draw, as a slot's content is.
     // So is a layer the link fills by its name ({footer}: the Sheet's footer and its buttons).
-    const tpl = drawnByPart || asFrame ? "" : String(held(n) ?? "");
+    const own = drawnByPart || asFrame ? null : linkHeld(n);
+    const tpl = String(own?.template ?? "");
+    // A name the link maps by its values (OptionCard's control={control}: radio or check) is the
+    // part's own variant, not a place the screen fills: what a layer of that name holds (the
+    // OptionCard's control and its RadioGroupItem) is the part's code's.
+    const variants = new Set(Object.keys(own?.values ?? {}));
     const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
     // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
     const named = new Set([
       ...up,
       ...[...tpl.matchAll(/>\{(\w+)\}</g)].map((m) => m[1]),
-      ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)].filter((m) => m[1] === m[2]).map((m) => m[1]),
+      ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)]
+        .filter((m) => m[1] === m[2] && !variants.has(m[1]))
+        .map((m) => m[1]),
     ]);
     // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
     const kidsGiven = />\{…\}</.test(tpl);

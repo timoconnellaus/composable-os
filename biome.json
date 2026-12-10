@@ -91,6 +91,7 @@
         "packs/memberships/blocks/memberships-staff-holdings/**",
         "packs/memberships/blocks/memberships-queue/**",
         "packs/jobs/blocks/jobs-parts/**",
+        "packs/jobs/blocks/jobs-schedule/**",
         "packs/rostering/blocks/rostering-week/**",
         "packs/rostering/blocks/rostering-my-shifts/**",
         "packs/rostering/blocks/rostering-offers/**",

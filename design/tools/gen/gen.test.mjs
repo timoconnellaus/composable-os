@@ -3,11 +3,11 @@
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
 import { SPARSE, weighted } from "../frames.mjs";
-import { compare, isField, propsOf } from "../structure.mjs";
+import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
-import { node, openDocument } from "./read.mjs";
+import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
@@ -1156,6 +1156,21 @@ describe("layers placed by position", () => {
     expect(r.code).toContain("{...bookPress}");
     // A sheet whose link leaves its open and its change to the code says its change once.
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
+  it("keyed words some rows show and others do not are an optional field of each row", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "ScheduleWeekView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-schedule/week-view.tsx",
+    });
+    // A visit's "Window ends 12 pm" (trade.schedule.chip.windowEnds) on one visit of a day.
+    expect(r.code).toMatch(/note\?: NonNullable<ComponentProps<typeof VisitChip>\["note"\]>;/);
+    expect(r.code).toMatch(/note=\{visitChip\.note\}/);
+    expect(r.code).not.toContain('note={"Window ends');
   });
 
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
@@ -2495,6 +2510,20 @@ describe("a screen from its frame", () => {
     for (const f of used)
       expect(types.some((t) => new RegExp(`\\b${f}\\??:`).test(t[2]))).toBe(true);
     expect(used.has("note")).toBe(true);
+  it("names a press by its part when --press names the part: every row of a list takes the same", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "WeekByPersonView",
+      page: true,
+      literal: true,
+      phone: "66829",
+      press: "VisitChip,PersonBand",
+    });
+    // A chip with a note (its layer keyed for the note) is pressed as every other chip.
+    expect(r.code).not.toMatch(/windowEndsPress/);
+    expect(r.code).toMatch(/\{\.\.\.visitChip\.visitChipPress\}/);
+    expect(r.code).toMatch(/\{\.\.\.crewWeek\.personBandPress\}/);
   });
 
   it("presses an instance on a screen by its part's name (a layer named 'ProgramLine / phone')", () => {
@@ -2868,6 +2897,19 @@ describe("the frames check's structure check", () => {
 
   it("passes what the design holds", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
+  });
+
+  it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // The Book a visit sheet over the page (frame 72007), as the frames check places it.
+    const find = (n) =>
+      n.type === "instance" && n.name === "Sheet"
+        ? n
+        : children(doc, n).reduce((hit, k) => hit ?? find(k), null);
+    const sheet = find(node(doc, 72007));
+    const { parts } = expected(doc, sheet, { placed: true });
+    expect(parts.some((p) => p.name.startsWith("OptionCard"))).toBe(true);
+    expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
 
   it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {
