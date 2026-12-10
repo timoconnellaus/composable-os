@@ -40,3 +40,10 @@ existed. See [ADR 0438](0438-the-public-scope.md).
 Stock is told the same way, through its own operation: `stock.get` gives a customer or the public
 `in_stock`, `low` (with `available`, at or below `lowAt`) or `sold_out`, of a record they may read,
 by the object's `stock.show`. See [ADR 0680](0680-the-stock-behaviour.md).
+
+## Amendment, 2026-12-10 (stage 96 step 7, ADR 0520)
+A record something can wait for (a class whose bookings declare a waitlist) also tells everyone
+who may ask about its places how many wait, never who, and when its waitlist stops moving people
+in (`waitlist: { waiting, closesAt }`, worked out in the host's seam, `visibility/capacity.ts`).
+They are the class's own facts, as its places are; the member website's timetable says them in a
+full class's dialog and row ("Full · 1 waiting"). A customer-facing field: for the owner's review.

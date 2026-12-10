@@ -12,7 +12,7 @@ Each tool is called as `x.bookings.<tool>`. Its description is the one a model r
 
 ### timetable
 
-The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only.
+The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left, and how many wait and until when its waitlist moves people in. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -48,10 +48,13 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 | `classes[].places` | object | yes |   |   |
 | `classes[].places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
 | `classes[].places.available` | number or null |   |   | Places left; null when unlimited |
+| `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
+| `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
+| `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 
 ### classGet
 
-One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Not found once it is not scheduled. Never who is booked. Read-only.
+One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left, and how many wait and until when its waitlist moves people in. Not found once it is not scheduled. Never who is booked. Read-only.
 
 |  |  |
 | --- | --- |
@@ -83,6 +86,9 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.places` | object | yes |   |   |
 | `class.places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
 | `class.places.available` | number or null |   |   | Places left; null when unlimited |
+| `class.waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
+| `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
+| `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
 
 ### book
 

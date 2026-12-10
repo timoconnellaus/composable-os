@@ -18,6 +18,7 @@ import {
   valuesIn,
 } from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
+import { linkOf } from "./links.mjs";
 import { openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -1144,7 +1145,7 @@ describe("layers placed by position", () => {
       file: "design/apps/trade.figcraft",
       id: "64881",
       phone: "65955",
-      name: "DayByVanView",
+      name: "DayByPersonView",
       page: true,
       literal: true,
       draw: "run",
@@ -2470,6 +2471,27 @@ describe("a phone or tablet page that fills its place and centres what it holds"
   });
 });
 
+describe("a part drawn pressable", () => {
+  it("is pressed where a screen draws it, named for its label (My day's Phone)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout,trade.myDay.backAt,startPress,finishPress",
+      states:
+        "onTheWay=88975,arrived=89279,onSite=307828,done=89599,none=89749,noSignal=89867,pulledUp=90023,added=90225",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("phonePress?: Partial<ComponentProps<typeof Fact>>;");
+    expect(r.code).toMatch(/value=\{clientPhone\}[^>]*\{\.\.\.phonePress\}/);
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
@@ -3008,6 +3030,36 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
   });
 
+  it("has each state a part is drawn chosen in say so (DataTableRow's ticked row and its open one)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "DataTableRow",
+      name: "DataTableRow",
+      out: "packages/ui/src/components/data-table.tsx",
+    });
+    expect(r.code).toMatch(
+      /aria-current=\{state === "selected" \|\| state === "active" \? true : undefined\}/,
+    );
+  });
+
+  it("draws a table's open row in its state, its name the row's data where the open panel keys it (95056)", () => {
+    // The open part's name in its row is keyed as the panel's title that says it too; every other
+    // row draws its name as words, so the rows are one list and the open one's state is its own.
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "95056",
+      name: "PartOpenView",
+      literal: true,
+      page: true,
+      out: "apps/screens/waiting/stock/office-stock.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("state={dataTableRow.state}");
+    const rows = (r.fixture ?? []).flatMap((s) => s.props.dataTableRows ?? []);
+    expect(rows.map((row) => row.state)).toContain("active");
+    expect(rows.find((row) => row.state === "active")?.value).toBe("PVC trap 50 mm");
+  });
+
   it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
     const frames = screenFrames(doc, node(doc, 101865), {
@@ -3036,6 +3088,56 @@ describe("a screen from its frame", () => {
     expect(toCheck).toBeTruthy();
     expect(finished).toBeTruthy();
     expect(toCheck).not.toBe(finished);
+  });
+
+  it("takes a set's own link over a variant's stale copy, its file from the variant when the set's gives none", () => {
+    const doc = { file: "x.figcraft", fromLibrary: new Map(), libraries: new Map() };
+    const connect = { get: () => undefined, regions: new Map() };
+    const link = (name, template, extra = {}) => ({ language: "react", name, template, ...extra });
+    // Dialog: the same code part, the variant's template without size={size} (trade 307737).
+    const dialogSet = {
+      id: 1,
+      name: "Dialog",
+      code_links: [
+        link("DialogContent", "<DialogContent size={size} />", {
+          source: "packages/ui/src/components/dialog.tsx",
+        }),
+      ],
+    };
+    const wide = {
+      id: 2,
+      name: "size=wide",
+      code_links: [
+        link("DialogContent", "<DialogContent />", {
+          source: "packages/ui/src/components/dialog.tsx",
+        }),
+      ],
+    };
+    expect(linkOf(doc, wide, dialogSet, connect).template).toBe("<DialogContent size={size} />");
+    // Native / Fact: the set's link names NativeFact and no file; the variant's, Fact in its file
+    // without pressable={pressable} (trade 310873).
+    const factSet = {
+      id: 3,
+      name: "Native / Fact",
+      code_links: [link("NativeFact", "<Fact value={value} pressable={pressable} />")],
+    };
+    const pressable = {
+      id: 4,
+      name: "pressable=true",
+      code_links: [
+        link("Fact", "<Fact value={value} />", {
+          source: "blocks/native-base/fact.tsx",
+          import_path: "./native-base/fact.tsx",
+        }),
+      ],
+    };
+    const fact = linkOf(doc, pressable, factSet, connect);
+    expect(fact.template).toBe("<Fact value={value} pressable={pressable} />");
+    expect(fact.source).toBe("blocks/native-base/fact.tsx");
+    // A variant with no set link keeps its own.
+    expect(linkOf(doc, pressable, { id: 5, name: "Bare" }, connect).template).toBe(
+      "<Fact value={value} />",
+    );
   });
 
   it("has a group that chooses one over rows take the pressed row's value (a chosen day)", () => {

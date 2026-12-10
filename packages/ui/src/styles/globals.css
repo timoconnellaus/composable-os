@@ -182,10 +182,12 @@
   --font-sans:
     "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
     "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* A brand's corners where its tokens set them (the library's radius-* roles, brand-radius/*:
+     design/tokens/tokens.css), else from --radius: the default brand's are the same numbers. */
+  --radius-sm: var(--brand-radius-sm, calc(var(--radius) - 4px));
+  --radius-md: var(--brand-radius-md, calc(var(--radius) - 2px));
+  --radius-lg: var(--brand-radius-lg, var(--radius));
+  --radius-xl: var(--brand-radius-xl, calc(var(--radius) + 4px));
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

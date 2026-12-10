@@ -146,7 +146,7 @@ function asNumber(value: unknown): number | null {
 
 /** A bound's moment (ms), or null when one of the values it is worked out from is empty. */
 export async function boundMoment(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db">,
   reader: PathReader,
   bound: WindowBoundDefinition,
 ): Promise<number | null> {
@@ -164,7 +164,7 @@ export async function boundMoment(
  * every start time against one window with it, reading nothing per time (ADR 0763).
  */
 export async function boundFrom(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db">,
   reader: PathReader,
   bound: WindowBoundDefinition,
 ): Promise<((instant: number) => number) | null> {

@@ -575,8 +575,20 @@ parallel).
   My bookings asks the in-time cancel (27610) or the late one (27290) as the host answers. Frames:
   staff timetable 13 of 13, website timetable and My bookings 10 of 11 (28461: the phone dialog's
   footer stacks, the design draws it in a row). `bookings.spec.ts` 9 of 9.
-  Not designed yet: the timetable's own waiting count, room and the waitlist's cut-off in the
-  dialogs (the timetable operation does not give a member them; the dialog says what it has).
+  Built (c346affc2 and after): the shared dialog and alert dialog footers are a row at every width
+  that wraps, their headers left-aligned, as the library draws them (web base regenerated; the
+  full frames check moves no other dialog: 387 of 470, no phone dialog newly failing). 28461's
+  footer now matches; its dialog sits 27 px lower and rounder than the design draws (raised).
+  **A customer-facing field change, for the owner's review:** `capacity.get` now tells everyone
+  who may ask about a class's places how many wait (never who) and when its waitlist stops moving
+  people in (`waitlist: { waiting, closesAt }`, worked out in the host's seam,
+  `visibility/capacity.ts`; ADR 0433 amended). `x.bookings.timetable` and `classGet` pass it
+  on (`waitlist`); the website's full class reads "Full · 1 waiting" and its dialog says how many
+  wait and "a place that comes free before <the cut-off>". The room was already given and said.
+  Tests: core `waitlist.test.ts` 20 of 20, the pack's 37 of 37, the runner's waitlist journey
+  (the public's count) passes (under load, with a longer timeout).
+  Not designed yet: "5 of 14 places left" and the in-time cancel's end in the open class's dialog
+  (the timetable gives a member neither the class's places nor its late-cancel time).
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is

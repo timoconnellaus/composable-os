@@ -34,10 +34,12 @@ import {
   byDay,
   classTime,
   lengthAndCoach,
+  placesAndWaiting,
   placesLabel,
   refusalMessage,
   timeAndTitle,
   waitingFor,
+  waitlistCloses,
   waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { useId, useState } from "react";
@@ -103,6 +105,9 @@ export function timetableProps(
   const room = opened?.room?.name;
   const where = [coach ? `with ${coach}` : "", room ? `in ${room}` : ""].filter(Boolean).join(", ");
   const said = opened ? [classTime(opened), where].filter(Boolean).join(" ") : "";
+  // How many wait and the waitlist's cut-off are the host's (capacity.get), never who waits.
+  const waitingNow = opened?.waitlist?.waiting ?? 0;
+  const closes = opened ? waitlistCloses(opened) : "";
   return {
     summary: data.who,
     queueGroups: byDay(data.classes).map((day) => timetableGroup(day, data, on)),
@@ -111,7 +116,7 @@ export function timetableProps(
     className: opened?.title ?? "",
     summary2: opened
       ? full
-        ? `${said}. A place that comes free in time is booked for you, and you get an email.`
+        ? `${said}. ${waitingNow ? `${waitingNow} waiting. ` : ""}A place that comes free ${closes ? `before ${closes}` : "in time"} is booked for you, and you get an email.`
         : `${said}. ${placesLabel(opened.places)}.`
       : "",
     cancelPress: { onClick: on.close },
@@ -195,7 +200,7 @@ function timetableGroup(
         ? "Booked"
         : waiting
           ? `Full · you are ${waitlistPlace(waiting.position)}`
-          : placesLabel(klass.places),
+          : placesAndWaiting(klass),
       // A status draws quiet or strong, never both.
       hasFact2: !(booked || waiting),
       strongFact2: Boolean(booked || waiting),

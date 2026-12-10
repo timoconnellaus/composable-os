@@ -70,6 +70,15 @@ export interface OfficeStockViewWorkRow2 {
   divider: boolean;
 }
 
+export interface OfficeStockViewDataTableRow2 {
+  id: string;
+  state: NonNullable<ComponentProps<typeof DataTableRow>["state"]>;
+  value: NonNullable<ComponentProps<typeof DataTableCell>["value"]>;
+  value2: NonNullable<ComponentProps<typeof DataTableCell>["value"]>;
+  dataTableCells: OfficeStockViewDataTableCell3[];
+  value3: NonNullable<ComponentProps<typeof DataTableCell>["value"]>;
+}
+
 export interface OfficeStockViewWorkRow3 {
   id: string;
   fact1: NonNullable<ComponentProps<typeof WorkRow>["fact1"]>;
@@ -85,7 +94,7 @@ export interface OfficeStockViewTimelineEntry {
   what: NonNullable<ComponentProps<typeof TimelineEntry>["what"]>;
 }
 
-export interface OfficeStockViewDataTableRow2 {
+export interface OfficeStockViewDataTableRow3 {
   id: string;
   value: string;
   content: NonNullable<ComponentProps<typeof DataTableCell>["content"]>;
@@ -99,7 +108,7 @@ export interface OfficeStockViewTimelineEntry2 {
   what: string;
 }
 
-export interface OfficeStockViewDataTableRow3 {
+export interface OfficeStockViewDataTableRow4 {
   id: string;
   value: string;
   value2: string;
@@ -113,23 +122,6 @@ export interface OfficeStockViewProps {
   belowMinimum?: boolean;
   empty?: boolean;
   pageCount: ComponentProps<typeof PageCount>["value"];
-  dataTableCells: OfficeStockViewDataTableCell[];
-  dataTableCells2: OfficeStockViewDataTableCell[];
-  dataTableCells3: OfficeStockViewDataTableCell[];
-  dataTableCells4: OfficeStockViewDataTableCell[];
-  dataTableCells5: OfficeStockViewDataTableCell[];
-  dataTableCells6: OfficeStockViewDataTableCell2[];
-  dataTableCells7: OfficeStockViewDataTableCell2[];
-  dataTableCells8: OfficeStockViewDataTableCell2[];
-  dataTableCells9: OfficeStockViewDataTableCell3[];
-  dataTableCells10: OfficeStockViewDataTableCell2[];
-  dataTableCells11: OfficeStockViewDataTableCell3[];
-  dataTableCells12: OfficeStockViewDataTableCell2[];
-  dataTableCells13: OfficeStockViewDataTableCell2[];
-  dataTableCells14: OfficeStockViewDataTableCell2[];
-  dataTableCells15: OfficeStockViewDataTableCell2[];
-  dataTableCells16: OfficeStockViewDataTableCell3[];
-  dataTableCells17: OfficeStockViewDataTableCell2[];
   dataTableRows: OfficeStockViewDataTableRow[];
   inputInput?: Partial<ComponentProps<typeof Input>>;
   belowMinimumPress?: Partial<ComponentProps<typeof Toggle>>;
@@ -137,17 +129,18 @@ export interface OfficeStockViewProps {
   count: number;
   workRows2: OfficeStockViewWorkRow2[];
   count2: number;
+  dataTableRows2: OfficeStockViewDataTableRow2[];
   description: string;
   label: string;
   actionPress?: Partial<ComponentProps<typeof Button>>;
   transferOtherPress?: Partial<ComponentProps<typeof Button>>;
   workRows3: OfficeStockViewWorkRow3[];
   timelineEntries: OfficeStockViewTimelineEntry[];
-  dataTableRows2: OfficeStockViewDataTableRow2[];
+  dataTableRows3: OfficeStockViewDataTableRow3[];
   timelineEntries2: OfficeStockViewTimelineEntry2[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   placeSelect?: Partial<ComponentProps<typeof Select>>;
-  dataTableRows3: OfficeStockViewDataTableRow3[];
+  dataTableRows4: OfficeStockViewDataTableRow4[];
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   dataTableSelectionBar?: ComponentProps<typeof DataTable>["selectionBar"];
   placeOptions?: ReactNode;
@@ -162,23 +155,6 @@ export function OfficeStockView({
   belowMinimum = false,
   empty = false,
   pageCount,
-  dataTableCells,
-  dataTableCells2,
-  dataTableCells3,
-  dataTableCells4,
-  dataTableCells5,
-  dataTableCells6,
-  dataTableCells7,
-  dataTableCells8,
-  dataTableCells9,
-  dataTableCells10,
-  dataTableCells11,
-  dataTableCells12,
-  dataTableCells13,
-  dataTableCells14,
-  dataTableCells15,
-  dataTableCells16,
-  dataTableCells17,
   dataTableRows,
   inputInput,
   belowMinimumPress,
@@ -186,17 +162,18 @@ export function OfficeStockView({
   count,
   workRows2,
   count2,
+  dataTableRows2,
   description,
   label,
   actionPress,
   transferOtherPress,
   workRows3,
   timelineEntries,
-  dataTableRows2,
+  dataTableRows3,
   timelineEntries2,
   buttonPress,
   placeSelect,
-  dataTableRows3,
+  dataTableRows4,
   pageHeaderHref,
   dataTableSelectionBar,
   placeOptions,
@@ -274,7 +251,7 @@ export function OfficeStockView({
                       <DataTableHead sort="off" label={"Minimum" /* TODO-words */} />
                     </>
                   }
-                  rows={dataTableRows2.map((dataTableRow) => (
+                  rows={dataTableRows3.map((dataTableRow) => (
                     <DataTableRow
                       key={dataTableRow.id}
                       className="self-stretch min-h-10"
@@ -596,622 +573,45 @@ export function OfficeStockView({
                     <DataTableHead sort="off" label={"All places" /* TODO-words */} />
                   </>
                 }
-                rows={
-                  <>
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
+                rows={dataTableRows2.map((dataTableRow) => (
+                  <DataTableRow
+                    key={dataTableRow.id}
+                    className="self-stretch min-h-10"
+                    state={dataTableRow.state}
+                    selectable={false}
+                    cells={
+                      <>
+                        <DataTableCell
+                          className="w-60 shrink-0 min-h-10"
+                          content="strong"
+                          lines="one"
+                          value={dataTableRow.value}
+                        />
+                        <DataTableCell
+                          className="w-23 shrink-0 min-h-10"
+                          content="text"
+                          lines="one"
+                          value={dataTableRow.value2}
+                        />
+                        {dataTableRow.dataTableCells.map((dataTableCell) => (
                           <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
+                            key={dataTableCell.id}
+                            className="w-35 shrink-0 min-h-10"
+                            content={dataTableCell.content}
                             lines="one"
-                            value={"Ceramic disc cartridge 35 mm" /* TODO-words */}
+                            value={dataTableCell.value}
                           />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="19"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Copper tube 15 mm, 3 m" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"length" /* TODO-words */}
-                          />
-                          {dataTableCells2.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="32"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Flexi hose 450 mm" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells3.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="18"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="active"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"PVC trap 50 mm" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells4.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="21"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Tempering valve 15 mm" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells5.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="6"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Basin mixer, chrome" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells6.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="7"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Cistern inlet valve" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells7.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="26"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Cistern outlet valve" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells8.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="17"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Cooktop thermocouple" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells9.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="10"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Copper tube 20 mm, 3 m" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"length" /* TODO-words */}
-                          />
-                          {dataTableCells10.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="18"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Electric hot water unit 250 L" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells11.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="2"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Flexi hose 300 mm" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells12.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="44"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Mini cistern cock 15 mm" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells13.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="58"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Pressure limiting valve 500 kPa" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"each" /* TODO-words */}
-                          />
-                          {dataTableCells14.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="8"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"PTFE tape" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"roll" /* TODO-words */}
-                          />
-                          {dataTableCells15.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="82"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"PVC pipe 100 mm, 3 m" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"length" /* TODO-words */}
-                          />
-                          {dataTableCells16.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content={dataTableCell.content}
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="12"
-                          />
-                        </>
-                      }
-                    />
-                    <DataTableRow
-                      className="self-stretch min-h-10"
-                      state="default"
-                      selectable={false}
-                      cells={
-                        <>
-                          <DataTableCell
-                            className="w-60 shrink-0 min-h-10"
-                            content="strong"
-                            lines="one"
-                            value={"Tap washers 12 mm" /* TODO-words */}
-                          />
-                          <DataTableCell
-                            className="w-23 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value={"box of 50" /* TODO-words */}
-                          />
-                          {dataTableCells17.map((dataTableCell) => (
-                            <DataTableCell
-                              key={dataTableCell.id}
-                              className="w-35 shrink-0 min-h-10"
-                              content="text"
-                              lines="one"
-                              value={dataTableCell.value}
-                            />
-                          ))}
-                          <DataTableCell
-                            className="w-21 shrink-0 min-h-10"
-                            content="text"
-                            lines="one"
-                            value="9"
-                          />
-                        </>
-                      }
-                    />
-                  </>
-                }
+                        ))}
+                        <DataTableCell
+                          className="w-21 shrink-0 min-h-10"
+                          content="text"
+                          lines="one"
+                          value={dataTableRow.value3}
+                        />
+                      </>
+                    }
+                  />
+                ))}
                 selectionBar={dataTableSelectionBar2}
               />
             )}
@@ -1230,7 +630,7 @@ export function OfficeStockView({
                     <DataTableHead sort="off" label={"All places" /* TODO-words */} />
                   </>
                 }
-                rows={dataTableRows3.map((dataTableRow) => (
+                rows={dataTableRows4.map((dataTableRow) => (
                   <DataTableRow
                     key={dataTableRow.id}
                     className="self-stretch min-h-10"
