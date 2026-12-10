@@ -726,11 +726,11 @@ export function WeekByPersonView({
               )}
             </>
             <WeekHead
-              className="self-stretch *:self-stretch w-auto max-md:hidden"
+              className="self-stretch max-md:hidden"
               content={dayHeads.map((dayHead) => (
                 <DayHead
                   key={dayHead.id}
-                  className="w-[188.8px] shrink-0"
+                  className="min-w-0 flex-1"
                   today={dayHead.today}
                   day={dayHead.day}
                   load={dayHead.dayLoad}
@@ -738,8 +738,7 @@ export function WeekByPersonView({
               ))}
             />
             <>
-              {((!open && !choosing && !sick && !none) ||
-                (open && !choosing && !sick && !none)) && (
+              {!choosing && (
                 <div className="contents max-md:hidden max-md:hidden">
                   {crewWeeks.map((crewWeek) => (
                     <Fragment key={crewWeek.id}>
@@ -755,11 +754,11 @@ export function WeekByPersonView({
                               {...crewWeek.personBandPress}
                             />
                             <WeekDays
-                              className="self-stretch *:self-stretch w-auto"
+                              className="self-stretch"
                               content={crewWeek.weekDays.map((weekDay) => (
                                 <WeekDay
                                   key={weekDay.id}
-                                  className="w-[188.8px] shrink-0 *:self-stretch"
+                                  className="min-w-0 flex-1 *:self-stretch"
                                   content={weekDay.visitChips.map((visitChip) => (
                                     <VisitChip
                                       key={visitChip.id}
@@ -799,55 +798,11 @@ export function WeekByPersonView({
                               {...crewWeek.personBandPress}
                             />
                             <WeekDays
-                              className="self-stretch *:self-stretch w-auto"
+                              className="self-stretch"
                               content={crewWeek.weekDays.map((weekDay) => (
                                 <WeekDay
                                   key={weekDay.id}
-                                  className="*:self-stretch"
-                                  content={weekDay.visitChips.map((visitChip) => (
-                                    <VisitChip
-                                      key={visitChip.id}
-                                      className="self-stretch"
-                                      state={visitChip.state}
-                                      hasWhat
-                                      note={visitChip.note}
-                                      time={visitChip.time}
-                                      what={visitChip.what}
-                                      where={visitChip.where}
-                                      {...visitChip.visitChipPress}
-                                    />
-                                  ))}
-                                />
-                              ))}
-                            />
-                          </>
-                        }
-                      />
-                    </Fragment>
-                  ))}
-                </div>
-              )}
-              {sick && (
-                <div className="contents max-md:hidden max-md:hidden">
-                  {crewWeeks.map((crewWeek) => (
-                    <Fragment key={crewWeek.id}>
-                      <Separator className="h-px self-stretch" orientation="horizontal" />
-                      <CrewWeek
-                        className="self-stretch *:self-stretch w-auto"
-                        content={
-                          <>
-                            <PersonBand
-                              className="self-stretch w-auto"
-                              line={crewWeek.line}
-                              name={crewWeek.name}
-                              {...crewWeek.personBandPress}
-                            />
-                            <WeekDays
-                              className="self-stretch *:self-stretch w-auto"
-                              content={crewWeek.weekDays.map((weekDay) => (
-                                <WeekDay
-                                  key={weekDay.id}
-                                  className="*:self-stretch"
+                                  className="min-w-0 flex-1 *:self-stretch"
                                   content={weekDay.visitChips.map((visitChip) => (
                                     <VisitChip
                                       key={visitChip.id}
