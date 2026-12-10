@@ -397,7 +397,7 @@
       "name": "DataTableRow",
       "notes": "A row of a data table: its cells are its children, one for each of the table's columns.\nSemantics: root=tr; select=td props; Checkbox=props; cells=none",
       "source": "packages/ui/src/components/data-table.tsx",
-      "template": "<DataTableRow state={state} selectable={selectable}>{cells}</DataTableRow>",
+      "template": "<DataTableRow state={state} selectable={selectable} cells={cells} />",
       "values": {
         "state": {
           "active": "active",

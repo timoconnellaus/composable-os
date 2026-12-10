@@ -279,8 +279,7 @@ export function OfficeStockView({
                     className="self-stretch min-h-10"
                     state="default"
                     selectable={false}
-                  >
-                    {
+                    cells={
                       <>
                         <DataTableCell
                           className="w-27 shrink-0 min-h-10"
@@ -302,7 +301,7 @@ export function OfficeStockView({
                         />
                       </>
                     }
-                  </DataTableRow>
+                  />
                 ))}
                 selectionBar={dataTableSelectionBar}
               />
@@ -541,8 +540,7 @@ export function OfficeStockView({
                     className="self-stretch min-h-10"
                     state="default"
                     selectable={false}
-                  >
-                    {
+                    cells={
                       <>
                         <DataTableCell
                           className="w-60 shrink-0 min-h-10"
@@ -573,7 +571,7 @@ export function OfficeStockView({
                         />
                       </>
                     }
-                  </DataTableRow>
+                  />
                 ))}
                 selectionBar={dataTableSelectionBar2}
               />
@@ -600,8 +598,7 @@ export function OfficeStockView({
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -632,13 +629,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -669,13 +665,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -706,13 +701,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="active"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -743,13 +737,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -780,13 +773,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -817,13 +809,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -854,13 +845,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -891,13 +881,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -928,13 +917,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -965,13 +953,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1002,13 +989,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1039,13 +1025,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1076,13 +1061,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1113,13 +1097,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1150,13 +1133,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1187,13 +1169,12 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                     <DataTableRow
                       className="self-stretch min-h-10"
                       state="default"
                       selectable={false}
-                    >
-                      {
+                      cells={
                         <>
                           <DataTableCell
                             className="w-60 shrink-0 min-h-10"
@@ -1224,7 +1205,7 @@ export function OfficeStockView({
                           />
                         </>
                       }
-                    </DataTableRow>
+                    />
                   </>
                 }
                 selectionBar={dataTableSelectionBar2}
@@ -1251,8 +1232,7 @@ export function OfficeStockView({
                     className="self-stretch min-h-10"
                     state="default"
                     selectable={false}
-                  >
-                    {
+                    cells={
                       <>
                         <DataTableCell
                           className="w-60 shrink-0 min-h-10"
@@ -1283,7 +1263,7 @@ export function OfficeStockView({
                         />
                       </>
                     }
-                  </DataTableRow>
+                  />
                 ))}
                 selectionBar={dataTableSelectionBar2}
               />
@@ -1344,8 +1324,7 @@ export function OfficeStockView({
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1367,13 +1346,12 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                               <DataTableRow
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1395,13 +1373,12 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                               <DataTableRow
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1423,13 +1400,12 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                               <DataTableRow
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1451,7 +1427,7 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                             </>
                           }
                           selectionBar={dataTableSelectionBar3}
@@ -1540,8 +1516,7 @@ export function OfficeStockView({
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1563,13 +1538,12 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                               <DataTableRow
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1591,13 +1565,12 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                               <DataTableRow
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1619,13 +1592,12 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                               <DataTableRow
                                 className="self-stretch min-h-10"
                                 state="default"
                                 selectable={false}
-                              >
-                                {
+                                cells={
                                   <>
                                     <DataTableCell
                                       className="w-26.25 shrink-0 min-h-10"
@@ -1647,7 +1619,7 @@ export function OfficeStockView({
                                     />
                                   </>
                                 }
-                              </DataTableRow>
+                              />
                             </>
                           }
                           selectionBar={dataTableSelectionBar3}

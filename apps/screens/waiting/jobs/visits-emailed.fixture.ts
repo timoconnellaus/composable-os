@@ -20,7 +20,7 @@ export const fixture = {
         hasBody: true,
         meta: "Jo Marsh · Today, 11:20 am",
         what: "Emailed Tom Petrakis at Belle & Hart Real Estate",
-        body: "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted him on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, and he has not answered. Could you ask him to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you.",
+        body: "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted Mohammed on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, with no answer. Could you ask Mohammed to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you.",
       },
     ],
     workRows: [
