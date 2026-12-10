@@ -32,7 +32,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, relative } from "node:path";
 import { overlaysOfFrame } from "./gen/core.mjs";
 import { generate, pageLayer, platformOf } from "./gen/generate.mjs";
-import { find, node, ROOT, readDocument } from "./gen/read.mjs";
+import { children, find, node, ROOT, readDocument } from "./gen/read.mjs";
 import { collect, compare, expected } from "./structure.mjs";
 
 /** Whether a frame's view (path#Export) was generated with --unwrap: its product parts are its own layers. */
@@ -150,6 +150,11 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
     const menus = overlays.filter((o) => !DRAWN.test(o.name) && MENUS.test(o.name));
     const at = offsetIn(doc, page, frame);
     const windowed = over.length > 0;
+    // A page whose every layer the region draws by hand (--draw: the page a sheet is opened over)
+    // is the caller's: only what is drawn over it is measured.
+    const places = drawnPlaces(screen.view);
+    const shown = children(doc, page).filter((k) => k.visible !== false);
+    const callers = windowed && shown.length > 0 && shown.every((k) => places.has(k.name));
     out.push({
       ...f,
       id: String(f.id),
@@ -174,7 +179,7 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
               height: Math.round(page.height),
             },
             areas: [
-              { x: at.x, y: at.y, width: page.width, height: page.height },
+              ...(callers ? [] : [{ x: at.x, y: at.y, width: page.width, height: page.height }]),
               ...over.map((o) => ({
                 ...offsetIn(doc, o, frame),
                 width: o.width,

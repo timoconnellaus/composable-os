@@ -223,21 +223,21 @@ export interface WeekByPersonViewProps {
   bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
   dayHeads: WeekByPersonViewDayHead[];
-  visitChips3: WeekByPersonViewVisitChip[];
-  visitChips4: WeekByPersonViewVisitChip[];
   line3: string;
   name3: string;
   personBandPress3?: Partial<ComponentProps<typeof PersonBand>>;
-  visitChips12: WeekByPersonViewVisitChip3[];
+  visitChips11: WeekByPersonViewVisitChip[];
   line4: string;
   name4: string;
   personBandPress4?: Partial<ComponentProps<typeof PersonBand>>;
+  visitChips16: WeekByPersonViewVisitChip[];
   visitChips17: WeekByPersonViewVisitChip3[];
   crewWeeks: WeekByPersonViewCrewWeek[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
+  title2: string;
   toggleGroupItems: WeekByPersonViewToggleGroupItem[];
   crewWeeks2: WeekByPersonViewCrewWeek2[];
-  title2: string;
+  visitChips22: WeekByPersonViewVisitChip3[];
   description: string;
   movePress?: Partial<ComponentProps<typeof Button>>;
   openWorkOrderPress?: Partial<ComponentProps<typeof Button>>;
@@ -249,6 +249,7 @@ export interface WeekByPersonViewProps {
   phone: string;
   name5: string;
   timelineEntries: WeekByPersonViewTimelineEntry[];
+  title3: string;
   toggleGroupItems2: WeekByPersonViewToggleGroupItem2[];
   crewWeeks3: WeekByPersonViewCrewWeek3[];
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -269,21 +270,21 @@ export function WeekByPersonView({
   bookVisitPress,
   title,
   dayHeads,
-  visitChips3,
-  visitChips4,
   line3,
   name3,
   personBandPress3,
-  visitChips12,
+  visitChips11,
   line4,
   name4,
   personBandPress4,
+  visitChips16,
   visitChips17,
   crewWeeks,
   buttonPress,
+  title2,
   toggleGroupItems,
   crewWeeks2,
-  title2,
+  visitChips22,
   description,
   movePress,
   openWorkOrderPress,
@@ -295,6 +296,7 @@ export function WeekByPersonView({
   phone,
   name5,
   timelineEntries,
+  title3,
   toggleGroupItems2,
   crewWeeks3,
   cancelPress,
@@ -330,10 +332,27 @@ export function WeekByPersonView({
             }
           />
         )}
-        {((!open && !choosing && !sick && !none) || (open && !choosing && !sick && !none)) && (
+        {!open && !choosing && !sick && !none && (
           <PageHeader
             className="self-stretch md:hidden"
-            title={title}
+            title={title2}
+            count={false}
+            actions={
+              <Button
+                className="w-11 shrink-0 h-11"
+                variant="default"
+                size="icon-touch"
+                {...buttonPress}
+              >
+                <PlusIcon />
+              </Button>
+            }
+          />
+        )}
+        {open && (
+          <PageHeader
+            className="self-stretch md:hidden"
+            title={title3}
             count={false}
             actions={
               <Button
@@ -367,10 +386,10 @@ export function WeekByPersonView({
             }
           />
         )}
-        {none && <PageHeader className="self-stretch max-md:hidden" title={title} count={false} />}
         {((!open && choosing && !sick && !none) || (!open && !choosing && !sick && none)) && (
-          <PageHeader className="self-stretch md:hidden" title={title} count={false} />
+          <PageHeader className="self-stretch md:hidden" title={title2} count={false} />
         )}
+        {none && <PageHeader className="self-stretch max-md:hidden" title={title} count={false} />}
       </>
       <div
         className={cn(
@@ -421,10 +440,10 @@ export function WeekByPersonView({
         )}
         {!none && (
           <>
-            {!open && !choosing && !sick && !none && (
+            {!open && (
               <ToggleGroup
                 className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-                defaultValue={"Tue 8"}
+                value={toggleGroupItems.find((item) => item.pressed)?.day ?? ""}
                 type="single"
                 variant="outline"
                 size="default"
@@ -445,7 +464,7 @@ export function WeekByPersonView({
             {open && (
               <ToggleGroup
                 className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-                defaultValue={"Wed 9"}
+                value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}
                 type="single"
                 variant="outline"
                 size="default"
@@ -459,27 +478,6 @@ export function WeekByPersonView({
                     {...toggleGroupItem.toggleGroupItemPress}
                   >
                     {toggleGroupItem.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            )}
-            {choosing && (
-              <ToggleGroup
-                className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-                defaultValue={"Wed 9"}
-                type="single"
-                variant="outline"
-                size="default"
-                spacing={1}
-              >
-                {toggleGroupItems.map((toggleGroupItem) => (
-                  <ToggleGroupItem
-                    key={toggleGroupItem.id}
-                    className="h-11 min-w-11"
-                    value={toggleGroupItem.day}
-                    {...toggleGroupItem.toggleGroupItemPress}
-                  >
-                    {toggleGroupItem.day}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
@@ -615,7 +613,7 @@ export function WeekByPersonView({
                     />
                     <WeekDay
                       className="self-stretch *:self-stretch w-auto"
-                      content={visitChips3.map((visitChip) => (
+                      content={visitChips11.map((visitChip) => (
                         <VisitChip
                           key={visitChip.id}
                           className="self-stretch"
@@ -677,7 +675,7 @@ export function WeekByPersonView({
                       />
                       <WeekDay
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={visitChips4.map((visitChip) => (
+                        content={visitChips16.map((visitChip) => (
                           <VisitChip
                             key={visitChip.id}
                             className="self-stretch"
@@ -707,7 +705,7 @@ export function WeekByPersonView({
                       />
                       <WeekDay
                         className="self-stretch *:self-stretch w-auto"
-                        content={visitChips12.map((visitChip) => (
+                        content={visitChips22.map((visitChip) => (
                           <VisitChip
                             key={visitChip.id}
                             className="self-stretch"

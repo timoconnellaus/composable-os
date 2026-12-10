@@ -2867,6 +2867,16 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/className=\{cn\(\s*"[^"]*\blight\b/);
   });
 
+  it("has a part drawn chosen in a state say so on its element (VisitChip's state=selected)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "VisitChip",
+      name: "VisitChip",
+      out: "packages/ui/src/components/schedule.tsx",
+    });
+    expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
+  });
+
   it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
     const frames = screenFrames(doc, node(doc, 101865), {
@@ -2895,6 +2905,17 @@ describe("a screen from its frame", () => {
     expect(toCheck).toBeTruthy();
     expect(finished).toBeTruthy();
     expect(toCheck).not.toBe(finished);
+  });
+
+  it("has a group that chooses one over rows take the pressed row's value (a chosen day)", () => {
+    const out = "packs/jobs/blocks/jobs-schedule/week-view.tsx";
+    const [region] = regionsIn(
+      readFileSync(new URL(`../../../${out}`, import.meta.url), "utf8"),
+      out,
+    );
+    const r = generate({ ...region.spec, out });
+    expect(r.code).toContain('value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}');
+    expect(r.code).not.toMatch(/<ToggleGroup[^>]*defaultValue=/);
   });
 
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
@@ -2989,6 +3010,15 @@ describe("the frames check's structure check", () => {
   it("passes what the design holds", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
   });
+
+  it("measures only the sheet over a page the region draws as the caller's (Move a visit, --draw PageHeader,body)", () => {
+    const [move] = framesToCheck(["78124"]);
+    // The sheet alone: the page under it (the week) is the caller's.
+    expect(move.areas).toEqual([{ x: move.width - 384, y: 0, width: 384, height: move.height }]);
+    // A page of the screen's own is still measured with its sheet (the week, a visit open).
+    const [week] = framesToCheck(["67030"]);
+    expect(week.areas).toHaveLength(2);
+  }, 30_000);
 
   it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
     const doc = readDocument("design/apps/trade.figcraft");

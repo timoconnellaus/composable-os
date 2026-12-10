@@ -224,6 +224,8 @@ export function ScheduleWeek({
         open={open && !choosing}
         choosing={Boolean(choosing)}
         title={`Week of ${formatDay(first, { weekday: "long", month: "long", year: false })}`}
+        // The phone's page header says the week short; with a visit open, title2 is its sheet's.
+        title3={`Week of ${formatDay(first, { year: false })}`}
         previousPress={{ onClick: () => setPicked(addDays(first, -7)) }}
         nextPress={{ onClick: () => setPicked(addDays(first, 7)) }}
         bookVisitPress={book}
@@ -264,14 +266,14 @@ export function ScheduleWeek({
         line3={beforeLast?.line ?? ""}
         name3={beforeLast?.name ?? ""}
         personBandPress3={beforeLast?.personBandPress}
-        visitChips3={beforeLast?.visitChips ?? []}
+        visitChips11={beforeLast?.visitChips ?? []}
         line4={lastRow?.line ?? ""}
         name4={lastRow?.name ?? ""}
         personBandPress4={lastRow?.personBandPress}
-        visitChips4={lastRow?.visitChips ?? []}
-        visitChips12={lastRow?.visitChips ?? []}
+        visitChips16={lastRow?.visitChips ?? []}
+        visitChips22={lastRow?.visitChips ?? []}
         visitChips17={lastRow?.visitChips ?? []}
-        title2={opened?.title ?? ""}
+        title2={opened ? opened.title : `Week of ${formatDay(first, { year: false })}`}
         window={
           openVisit?.arrivalWindow ??
           (opened
