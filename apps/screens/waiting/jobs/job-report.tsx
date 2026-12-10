@@ -71,6 +71,7 @@ export interface JobReportViewProps {
   from: string;
   fromLines: string;
   number: string;
+  title2: string;
   property: string;
   yourWorkOrder: string;
   visit: string;
@@ -98,6 +99,7 @@ export function JobReportView({
   from,
   fromLines,
   number,
+  title2,
   property,
   yourWorkOrder,
   visit,
@@ -402,6 +404,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFacts
                         className="h-19.5 self-stretch"
@@ -449,6 +452,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFactsPhone
                         className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -524,6 +528,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFacts
                         className="h-19.5 self-stretch"
@@ -579,6 +584,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFactsPhone
                         className="md:h-auto self-stretch *:self-stretch w-auto"
