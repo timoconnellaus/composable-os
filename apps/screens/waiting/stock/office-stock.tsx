@@ -1341,19 +1341,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Warehouse" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="16"
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="8"
@@ -1369,19 +1369,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Van 1" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value={"None" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
@@ -1397,19 +1397,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Van 2" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="3"
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
@@ -1425,19 +1425,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Van 3" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
@@ -1537,19 +1537,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Warehouse" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value={"16 · 2 asked" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="8"
@@ -1565,19 +1565,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Van 1" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value={"None · 2 asked" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
@@ -1593,19 +1593,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Van 2" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="3"
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
@@ -1621,19 +1621,19 @@ export function OfficeStockView({
                                 {
                                   <>
                                     <DataTableCell
-                                      className="w-32.5 shrink-0 min-h-10"
+                                      className="w-26.25 shrink-0 min-h-10"
                                       content="strong"
                                       lines="one"
                                       value={"Van 3" /* TODO-words */}
                                     />
                                     <DataTableCell
-                                      className="w-42.5 shrink-0 min-h-10"
+                                      className="w-37.5 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
                                     />
                                     <DataTableCell
-                                      className="w-22.5 shrink-0 min-h-10"
+                                      className="w-24 shrink-0 min-h-10"
                                       content="text"
                                       lines="one"
                                       value="2"
