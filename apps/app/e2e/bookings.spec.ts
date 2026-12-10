@@ -395,10 +395,12 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       .getByRole("button", { name: new RegExp(klass.name) })
       .click();
     const list = coach.page.getByRole("region", { name: "Class list" });
-    await expect(list.getByText(`${name} · Booked`)).toBeVisible();
-    await list.getByRole("button", { name: `Tick ${name}` }).click();
+    // Its own day: the check-in, a box to tick each name (stage 96 step 7, frame 16631).
+    const came = list.getByRole("checkbox", { name: `Came: ${name}` });
+    await expect(came).not.toBeChecked();
+    await came.click();
     await expect(list.getByRole("status")).toHaveText("Ticked: they came.");
-    await expect(list.getByRole("button", { name: `Untick ${name}` })).toBeVisible();
+    await expect(came).toBeChecked();
     // The same name ticked again: once, and the second is told who was first.
     const again = await op<{ result: string; message: string }>(
       page.request,

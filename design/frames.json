@@ -21,6 +21,11 @@
       "view": "packs/bookings/blocks/bookings-native-timetable/class-view.tsx#ClassView",
       "fixture": "apps/screens/previews/frames/bookings-class.ts"
     },
+    "bookings-class-list": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-class-list/class-list-view.tsx#ClassListView",
+      "fixture": "apps/screens/previews/frames/bookings-class-list.ts"
+    },
     "bookings-classes": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
@@ -481,6 +486,16 @@
     {
       "id": "24991",
       "screen": "bookings-class",
+      "state": "main"
+    },
+    {
+      "id": "16631",
+      "screen": "bookings-class-list",
+      "state": "checkIn"
+    },
+    {
+      "id": "16940",
+      "screen": "bookings-class-list",
       "state": "main"
     },
     {

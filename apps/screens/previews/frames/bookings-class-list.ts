@@ -1,0 +1,360 @@
+// The sample data of ClassListView's frames (design/apps/gym.figcraft#16940), written by design/tools/gen.mjs
+// --fixture: each frame's rows and data as the design draws them, edited by the step into the
+// operation's output shape. A frames check draws the screen with each (design/frames.json).
+import type { ClassListViewProps } from "../../../../packs/bookings/blocks/bookings-class-list/class-list-view.tsx";
+
+export const fixture = {
+  /** Frame 16940. */
+  main: {
+    summary: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker",
+    title: "Bodyweight",
+    workRows3: [
+      {
+        id: "1",
+        line: "The Athlete · 5:14 pm",
+        title: "Aroha Ngata",
+        checked: true,
+        divider: false,
+      },
+      {
+        id: "2",
+        line: "The Athlete",
+        title: "Callum Reid",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "3",
+        line: "The Mover",
+        title: "Imogen Brandt",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "4",
+        line: "The Master · 5:17 pm",
+        title: "Mei-Ling Zhou",
+        checked: true,
+        divider: true,
+      },
+      {
+        id: "5",
+        line: "The Athlete",
+        title: "Nina Kowalski",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "6",
+        line: "The Athlete",
+        title: "Noah Petrovic",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "7",
+        line: "The Master",
+        title: "Jarrah Simmons",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "8",
+        line: "21 Day Reset · 5:20 pm",
+        title: "Tom Ferreira",
+        checked: true,
+        divider: true,
+      },
+    ],
+    count: 8,
+    queueGroups: [
+      {
+        id: "1",
+        count: 14,
+        label: "Booked",
+        workRows: [
+          {
+            id: "1",
+            fact1: "The Athlete",
+            title: "Aroha Ngata",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "The Master",
+            title: "Ben Castellano",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "The Athlete",
+            title: "Callum Reid",
+            divider: true,
+          },
+          {
+            id: "4",
+            fact1: "The Mover · 1 of 2 classes left this week",
+            title: "Dimitra Papadakis",
+            divider: true,
+          },
+          {
+            id: "5",
+            fact1: "The Master",
+            title: "Elena Marchetti-Fitzgerald",
+            divider: true,
+          },
+          {
+            id: "6",
+            fact1: "The Athlete",
+            title: "Farid Haddad",
+            divider: true,
+          },
+          {
+            id: "7",
+            fact1: "21 Day Reset · day 9",
+            title: "Georgia Whitlam",
+            divider: true,
+          },
+          {
+            id: "8",
+            fact1: "The Athlete",
+            title: "Hamish Doyle",
+            divider: true,
+          },
+          {
+            id: "9",
+            fact1: "The Mover · last class this week",
+            title: "Imogen Brandt",
+            divider: true,
+          },
+          {
+            id: "10",
+            fact1: "The Master",
+            title: "Jarrah Simmons",
+            divider: true,
+          },
+          {
+            id: "11",
+            fact1: "The Athlete",
+            title: "Kirra Thompson",
+            divider: true,
+          },
+          {
+            id: "12",
+            fact1: "The Athlete",
+            title: "Lachlan O'Brien",
+            divider: true,
+          },
+          {
+            id: "13",
+            fact1: "The Master",
+            title: "Mei-Ling Zhou",
+            divider: true,
+          },
+          {
+            id: "14",
+            fact1: "The Athlete",
+            title: "Noah Petrovic",
+            divider: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        count: 2,
+        label: "Waitlist",
+        workRows: [
+          {
+            id: "15",
+            fact1: "1st · The Master",
+            title: "Priya Raman",
+            divider: false,
+          },
+          {
+            id: "16",
+            fact1: "2nd · The Athlete",
+            title: "Nina Kowalski",
+            divider: true,
+          },
+        ],
+      },
+    ],
+  },
+  /** Frame 16631. */
+  checkIn: {
+    summary: "Today, 5:30 to 6:30 pm · Kai Mercer",
+    title: "Handstands",
+    queueGroups: [
+      {
+        id: "1",
+        count: 14,
+        label: "Booked",
+        workRows: [
+          {
+            id: "1",
+            fact1: "The Athlete",
+            title: "Aroha Ngata",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "The Master",
+            title: "Ben Castellano",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "The Athlete",
+            title: "Callum Reid",
+            divider: true,
+          },
+          {
+            id: "4",
+            fact1: "The Mover · 1 of 2 classes left this week",
+            title: "Dimitra Papadakis",
+            divider: true,
+          },
+          {
+            id: "5",
+            fact1: "The Master",
+            title: "Elena Marchetti-Fitzgerald",
+            divider: true,
+          },
+          {
+            id: "6",
+            fact1: "The Athlete",
+            title: "Farid Haddad",
+            divider: true,
+          },
+          {
+            id: "7",
+            fact1: "21 Day Reset · day 9",
+            title: "Georgia Whitlam",
+            divider: true,
+          },
+          {
+            id: "8",
+            fact1: "The Athlete",
+            title: "Hamish Doyle",
+            divider: true,
+          },
+          {
+            id: "9",
+            fact1: "The Mover · last class this week",
+            title: "Imogen Brandt",
+            divider: true,
+          },
+          {
+            id: "10",
+            fact1: "The Master",
+            title: "Jarrah Simmons",
+            divider: true,
+          },
+          {
+            id: "11",
+            fact1: "The Athlete",
+            title: "Kirra Thompson",
+            divider: true,
+          },
+          {
+            id: "12",
+            fact1: "The Athlete",
+            title: "Lachlan O'Brien",
+            divider: true,
+          },
+          {
+            id: "13",
+            fact1: "The Master",
+            title: "Mei-Ling Zhou",
+            divider: true,
+          },
+          {
+            id: "14",
+            fact1: "The Athlete",
+            title: "Noah Petrovic",
+            divider: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        count: 2,
+        label: "Waitlist",
+        workRows: [
+          {
+            id: "15",
+            fact1: "1st · The Master",
+            title: "Priya Raman",
+            divider: false,
+          },
+          {
+            id: "16",
+            fact1: "2nd · The Athlete",
+            title: "Nina Kowalski",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    workRows3: [
+      {
+        id: "1",
+        line: "The Athlete · 5:14 pm",
+        title: "Aroha Ngata",
+        checked: true,
+        divider: false,
+      },
+      {
+        id: "2",
+        line: "The Athlete",
+        title: "Callum Reid",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "3",
+        line: "The Mover",
+        title: "Imogen Brandt",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "4",
+        line: "The Master · 5:17 pm",
+        title: "Mei-Ling Zhou",
+        checked: true,
+        divider: true,
+      },
+      {
+        id: "5",
+        line: "The Athlete",
+        title: "Nina Kowalski",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "6",
+        line: "The Athlete",
+        title: "Noah Petrovic",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "7",
+        line: "The Master",
+        title: "Jarrah Simmons",
+        checked: false,
+        divider: true,
+      },
+      {
+        id: "8",
+        line: "21 Day Reset · 5:20 pm",
+        title: "Tom Ferreira",
+        checked: true,
+        divider: true,
+      },
+    ],
+    count: 8,
+    checkIn: true,
+  },
+} satisfies Record<string, Partial<ClassListViewProps>>;
