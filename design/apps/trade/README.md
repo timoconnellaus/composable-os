@@ -428,7 +428,7 @@ source is the scheduling build's `data.mjs`)
 | Sam | 12 to 2 pm | 9 Australia Street, Camperdown | Install gas cooktop | 1 h 30 min | Gasfitter | Priscilla Yeo |
 | Dale | 7 to 9 am | 12 Canonbury Grove, Dulwich Hill | Replace toilet suite | 1 h 30 min | Plumber | Alan Reeves |
 | Dale | 9 to 11 am | 60 Canterbury Road, Lewisham | Blocked sewer, jet clean | 1 h 30 min | Plumber | Teresa Vella |
-| Dale | 10 am to 12 pm | 27 Cavendish Street, Stanmore | Replace tempering valve | 1 h | Plumber | Arjun Mehta |
+| Dale | 10 am to 12 pm | 27 Cavendish Street, Stanmore | Replace tempering valve | 1 h | Plumber | Arjun Mehta (0431 555 862) |
 | Dale | 12 to 2 pm | 31 Elizabeth Street, Ashfield | Replace kitchen mixer | 1 h | Plumber | Stavros Nikolaou |
 | Priya | 8 to 10 am | 140 Victoria Road, Marrickville | Gas hot water service | 1 h | Gasfitter | Thanh Le |
 | Priya | 10 am to 12 pm | 3 Erskineville Road, Erskineville | Gas bayonet for a heater | 1 h | Gasfitter | Molly Jensen |

@@ -299,11 +299,7 @@ export function RunHead({
       <span className="h-3.75 shrink-0 self-stretch text-xs text-muted-foreground truncate">
         {start}
       </span>
-      {hasSum && (
-        <span className="h-3.75 shrink-0 self-stretch text-xs text-muted-foreground truncate">
-          {sum}
-        </span>
-      )}
+      {hasSum && <span className="self-stretch text-xs text-muted-foreground">{sum}</span>}
     </div>
   );
 }
