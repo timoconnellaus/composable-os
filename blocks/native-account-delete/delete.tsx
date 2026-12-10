@@ -213,7 +213,16 @@ export function DeleteAccount({
 
 const styles = StyleSheet.create({
   part: { gap: theme.space.md },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.text },
-  problem: { fontSize: theme.font.body, color: theme.color.dangerText },
+  heading: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  problem: {
+    fontSize: theme.font.body,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

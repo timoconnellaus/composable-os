@@ -41,7 +41,7 @@ Give a published program to a person or to a class type from a start date: pins 
 
 ### today
 
-A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. Read-only.
+A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -89,6 +89,7 @@ A person's own sessions on a date (default today, UTC: pass the person's local d
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `coachName` | string |   |   |   |
 
 ### sessionGet
 
@@ -460,6 +461,31 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `assignments[].skipped` | number | yes |   |   |
 | `assignments[].planned` | number | yes |   |   |
 | `capped` | boolean | yes |   |   |
+
+### bankUsage
+
+How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exerciseIds` | array of string |   | at most 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `usage` | array of object | yes |   |   |
+| `usage[].exerciseId` | string | yes |   |   |
+| `usage[].programs` | number | yes |   |   |
+| `capped` | boolean | yes |   | More programs than were read: the counts may be low |
 
 ### draft
 

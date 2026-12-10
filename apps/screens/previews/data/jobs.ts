@@ -1,0 +1,157 @@
+// Dummy data the Jobs previews share: a plumbing business's day (Monday 2 March 2026), its crew's
+// places on visits as Rostering's week lists them (shifts of jobs.assignment).
+import type { JobsOperations } from "@composable-os/pack-jobs/client";
+import type { RosteringOperations } from "@composable-os/pack-rostering/client";
+import { type Answers, at, TIME_ZONE, TODAY } from "../../src/fake.ts";
+
+type Out<K extends keyof RosteringOperations> = RosteringOperations[K]["output"];
+type Shift = Out<"x.rostering.week">["shifts"][number];
+
+const ASSIGNMENT = "jobs.assignment";
+const plumber = { object: "jobs.visittype", id: "vt_plumb", name: "Plumber" };
+const gas = { object: "jobs.visittype", id: "vt_gas", name: "Gasfitter" };
+
+let n = 0;
+function place(
+  account: string,
+  name: string,
+  from: string,
+  to: string,
+  title: string,
+  where: string,
+  kind = plumber,
+): Shift {
+  n += 1;
+  return {
+    object: ASSIGNMENT,
+    id: `as_${n}`,
+    title,
+    kind,
+    startsAt: at(from),
+    endsAt: at(to),
+    zone: TIME_ZONE,
+    place: where,
+    uncovered: false,
+    noAccount: false,
+    account,
+    name,
+    mine: false,
+    offer: null,
+    warnings: [],
+    checklist: null,
+  };
+}
+
+const sam = ["acc_sam", "Sam Okafor"] as const;
+const dale = ["acc_dale", "Dale Nguyen"] as const;
+const liam = ["acc_liam", "Liam Kelly"] as const;
+const priya = ["acc_priya", "Priya Shah"] as const;
+
+/** The day's visits: Sam on his own, Dale with Liam, Priya on her own. */
+export const day: Out<"x.rostering.week"> = {
+  zone: TIME_ZONE,
+  days: [{ date: TODAY, hours: 24 }],
+  truncated: false,
+  shifts: [
+    place(
+      ...sam,
+      "07:00",
+      "10:00",
+      "Replace hot water unit, 250 L · Nick Papadakis",
+      "44 Edgeware Road, Enmore",
+    ),
+    place(
+      ...sam,
+      "10:30",
+      "11:30",
+      "Leaking shower mixer · Emma Sutherland",
+      "9 Trafalgar Street, Annandale",
+    ),
+    place(
+      ...sam,
+      "12:55",
+      "13:55",
+      "Gas heater not lighting · Frank Romano",
+      "31 Balmain Road, Leichhardt",
+      gas,
+    ),
+    place(
+      ...dale,
+      "07:15",
+      "11:15",
+      "Bathroom rough-in · Hartley Homes",
+      "5 Holden Street, Ashfield",
+    ),
+    place(
+      ...liam,
+      "07:15",
+      "11:15",
+      "Bathroom rough-in · Hartley Homes",
+      "5 Holden Street, Ashfield",
+    ),
+    place(...dale, "12:00", "13:00", "Blocked kitchen sink · Wei Chen", "19 Edwin Street, Croydon"),
+    place(...liam, "12:00", "13:00", "Blocked kitchen sink · Wei Chen", "19 Edwin Street, Croydon"),
+    place(
+      ...priya,
+      "07:15",
+      "08:15",
+      "Gas leak at the meter · Paul Ioannou",
+      "27 Unwins Bridge Road, Tempe",
+      gas,
+    ),
+    place(
+      ...priya,
+      "09:00",
+      "09:45",
+      "Replace kitchen tap · Linh Pham",
+      "8 Calvert Street, Marrickville",
+    ),
+    place(
+      ...priya,
+      "10:00",
+      "11:00",
+      "Hot water not working · Grace Lee",
+      "55 Beach Road, Dulwich Hill",
+    ),
+  ],
+};
+
+export const me: Out<"x.rostering.me"> = {
+  account: "acc_office",
+  name: "Grace Marsh",
+  rosters: true,
+  pays: false,
+  zone: TIME_ZONE,
+  today: TODAY,
+  cutoffMinutes: 120,
+  uncoveredDays: 14,
+};
+
+export const answers: Answers<RosteringOperations> = {
+  "x.rostering.me": me,
+  "x.rostering.week": day,
+};
+
+/** The day's visits as Jobs lists them: one record for each visit its crew's places are on. */
+const visits = [
+  ...new Map(
+    day.shifts.map((s) => [
+      `${s.startsAt}|${s.endsAt}|${s.title}`,
+      {
+        id: `vis_${s.id}`,
+        title: s.title,
+        values: {
+          title: s.title,
+          starts: s.startsAt,
+          ends: s.endsAt,
+          zone: TIME_ZONE,
+          state: "booked",
+        },
+      },
+    ]),
+  ).values(),
+];
+
+export const jobsAnswers: Answers<JobsOperations> = {
+  "record.list": { items: visits, nextCursor: null },
+};

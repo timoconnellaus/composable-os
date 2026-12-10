@@ -1,0 +1,820 @@
+{
+  "about": [
+    "What the parts checks need besides each part's code link (stage 95; ADR 1210). The links themselves are FigCraft's Code Connect: in the library, and in design/figcraft.connect.json and design/figcraft.native.connect.json (codeConnect.export's format), which hold the links of parts not built yet until codeConnect.import loads them into the library.",
+    "axes: how a variant property reaches the code when it is not a prop of the same name. as=width: the frame's width; as=text: the part's words; as=pseudo: a browser state (hover, focus) or the part at rest; as=data: the part with other data, no prop of its own; as=parent: a prop of the part it sits in; as=inside: the part it sits in; as=method: a method of the export (toast.success).",
+    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone), or [width, height] for a part that fills the window (Sheet). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first. slot: the data-slot (or, in square brackets, the selector) of the element that draws the part's box, when it is not the one named for the part (Sidebar's box is its sidebar-container, inside the element that keeps its place in the page). box: the design layer, by name, that draws the box the code's element is measured against, when it is not the variant itself (a separator's line inside its padding). intended: a difference the styles or pictures check finds that is meant, and why: {\"styles\": {property: why}} or {\"pictures\": why} (every variant) or {\"pictures\": {\"variant=image\": why}}; a link cannot be intended.",
+    "designOnly: a part with no code part, and why. codeOnly: a component packages/ui or blocks/native-base exports that has no part of its own in the library, and why."
+  ],
+  "axes": {
+    "breakpoint": {
+      "as": "width",
+      "desktop": 1280,
+      "phone": 390
+    },
+    "content": {
+      "as": "text"
+    },
+    "state": {
+      "as": "pseudo",
+      "default": "rest",
+      "hover": "hover",
+      "focus": "focus"
+    }
+  },
+  "props": {
+    "invalid": "aria-invalid"
+  },
+  "parts": {
+    "AvatarGroup": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      },
+      "intended": {
+        "styles": {
+          "gap": "the code overlaps the avatars with a negative margin on each after the first (-space-x-2), which draws the design's -8 gap; a flex gap cannot be negative"
+        }
+      }
+    },
+    "Picker": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      },
+      "words": "in order"
+    },
+    "TimeZonePicker": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "CountryPicker": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "RegionInput": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "PostcodeInput": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "Toast": {
+      "axes": {
+        "type": {
+          "as": "method"
+        }
+      },
+      "slot": "[data-sonner-toast]"
+    },
+    "AvatarFallback": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "AvatarBadge": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "AvatarGroupCount": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "Kbd": {
+      "axes": {
+        "context": {
+          "as": "inside",
+          "default": null,
+          "tooltip": "packages/ui/src/components/tooltip.tsx#TooltipContent"
+        }
+      },
+      "intended": {
+        "pictures": {
+          "context=tooltip": "the key is see-through white, made to sit on a dark tooltip: the design draws it alone, white on the page's white, and the code is photographed over its tooltip; the styles check holds its colours"
+        }
+      }
+    },
+    "Native / Button": {
+      "values": {
+        "variant": {
+          "primary": null,
+          "quiet": {
+            "quiet": true
+          },
+          "destructive": {
+            "destructive": true
+          }
+        },
+        "state": {
+          "default": null,
+          "disabled": {
+            "disabled": true
+          },
+          "busy": {
+            "busy": true
+          }
+        }
+      }
+    },
+    "Native / Field": {
+      "words": "in order",
+      "values": {
+        "state": {
+          "empty": {
+            "value": "",
+            "placeholder": "4471920"
+          },
+          "filled": {
+            "value": "Filled"
+          },
+          "invalid": {
+            "error": "Error"
+          }
+        }
+      }
+    },
+    "Native / DatePickerField": {
+      "axes": {
+        "set": {
+          "as": "data"
+        }
+      }
+    },
+    "Native / Stepper": {
+      "values": {
+        "size": {
+          "row": null,
+          "large": "large"
+        }
+      },
+      "axes": {
+        "least": {
+          "as": "data"
+        }
+      }
+    },
+    "Native / SearchField": {
+      "values": {
+        "state": {
+          "empty": {
+            "value": ""
+          },
+          "typed": {
+            "value": "Typed"
+          }
+        }
+      }
+    },
+    "Native / Segments": {
+      "axes": {
+        "count": {
+          "as": "data"
+        },
+        "current": {
+          "as": "data"
+        }
+      }
+    },
+    "RadarChart": {
+      "axes": {
+        "axes": {
+          "as": "data"
+        }
+      }
+    },
+    "BarCell": {
+      "alone": true
+    },
+    "BarChart": {
+      "alone": true
+    },
+    "BarColumn": {
+      "alone": true
+    },
+    "HeatCell": {
+      "values": {
+        "level": {
+          "0": {
+            "level": 0
+          },
+          "1": {
+            "level": 1
+          },
+          "2": {
+            "level": 2
+          },
+          "3": {
+            "level": 3
+          },
+          "4": {
+            "level": 4
+          }
+        }
+      }
+    },
+    "WorkRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover",
+          "focus": "focus"
+        },
+        "breakpoint": {
+          "as": "width",
+          "desktop": 976,
+          "phone": 358
+        }
+      }
+    },
+    "VisitChip": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover",
+          "focus": "focus"
+        }
+      }
+    },
+    "VisitBlock": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover",
+          "focus": "focus"
+        }
+      }
+    },
+    "Queue": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "QueueGroup": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 976,
+          "phone": 358
+        }
+      }
+    },
+    "MessageDraft": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 480,
+          "phone": 326
+        }
+      }
+    },
+    "ItemSheet": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 440,
+          "phone": 390
+        }
+      },
+      "box": "Sheet"
+    },
+    "Paper": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 640,
+          "phone": 358
+        }
+      }
+    },
+    "PaperHead": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 560,
+          "phone": 318
+        }
+      }
+    },
+    "InsertPoint": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "rest": "rest",
+          "hover": "hover"
+        }
+      }
+    },
+    "ToCheckItem / phone": {
+      "alone": true,
+      "viewport": 390
+    },
+    "StepTrack": {
+      "alone": true
+    },
+    "ToCheckItem": {
+      "alone": true
+    },
+    "SetCell": {
+      "words": "in order"
+    },
+    "DataTableRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover"
+        }
+      }
+    },
+    "PageHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        },
+        "longTitle": {
+          "as": "text"
+        }
+      }
+    },
+    "TabsTrigger": {
+      "axes": {
+        "variant": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/tabs.tsx#TabsList"
+        },
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "active": "active"
+        }
+      }
+    },
+    "Tabs": {
+      "axes": {
+        "variant": {
+          "as": "data"
+        }
+      }
+    },
+    "ToggleGroup": {
+      "axes": {
+        "items": {
+          "as": "data"
+        }
+      }
+    },
+    "ToggleGroupItem": {
+      "axes": {
+        "pressed": {
+          "as": "data"
+        }
+      }
+    },
+    "ItemButton": {
+      "values": {
+        "pressed": {
+          "true": {
+            "aria-pressed": true
+          }
+        }
+      }
+    },
+    "Label": {
+      "axes": {
+        "disabled": {
+          "as": "data"
+        }
+      }
+    },
+    "SearchSelect": {
+      "props": {
+        "invalid": "invalid"
+      }
+    },
+    "SelectItem": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "selected": "selected"
+        }
+      }
+    },
+    "CommandItem": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "selected": "selected"
+        }
+      }
+    },
+    "DropdownMenuSubTrigger": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "open": "open"
+        }
+      }
+    },
+    "DropdownMenuRadioItem": {
+      "axes": {
+        "checked": {
+          "as": "data"
+        }
+      }
+    },
+    "TableRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "selected": "selected"
+        }
+      }
+    },
+    "AlertDialog": {
+      "axes": {
+        "action": {
+          "as": "data"
+        }
+      }
+    },
+    "Field": {
+      "words": "in order"
+    },
+    "DataTableCell": {
+      "axes": {
+        "content": {
+          "as": "prop"
+        }
+      }
+    },
+    "PlaceTabs": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "Native / Text": {
+      "axes": {
+        "fit": {
+          "as": "data"
+        }
+      }
+    },
+    "Sidebar": {
+      "axes": {
+        "state": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/sidebar.tsx#SidebarProvider"
+        }
+      },
+      "props": {
+        "state": "open"
+      },
+      "values": {
+        "state": {
+          "expanded": true,
+          "collapsed": false
+        }
+      },
+      "slot": "sidebar-container"
+    },
+    "ShiftCard": {
+      "axes": {
+        "state": {
+          "as": "prop"
+        }
+      }
+    },
+    "RecordHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "RecordTabsBar": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "RecordLayout": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "AppHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "DataTableHead": {
+      "alone": true
+    },
+    "DataTableNumberCell": {
+      "alone": true
+    },
+    "CommandInput": {
+      "slot": "command-input-wrapper"
+    },
+    "EmptyMedia": {
+      "slot": "empty-icon"
+    },
+    "Sheet": {
+      "viewport": [800, 640]
+    },
+    "DialogOverlay": {
+      "viewport": [640, 400]
+    },
+    "CommandDialog": {
+      "slot": "dialog-content"
+    },
+    "SidebarInput": {
+      "box": "Input"
+    },
+    "SidebarSeparator": {
+      "box": "Separator"
+    },
+    "CommandSeparator": {
+      "box": "Separator"
+    },
+    "DropdownMenuSeparator": {
+      "box": "Separator"
+    },
+    "SelectSeparator": {
+      "box": "Separator"
+    },
+    "Tooltip": {
+      "box": "content"
+    },
+    "SidebarMenuSubButton": {
+      "alone": true
+    },
+    "SidebarRail": {
+      "viewport": [1440, 120]
+    },
+    "FieldSet": {
+      "words": "in order",
+      "intended": {
+        "styles": {
+          "gap": "the legend is not a flex item in a browser's fieldset, so its own margin (mb-3) gives the design's 12 under it, and the 24 is between the fields"
+        }
+      }
+    },
+    "Native / Row": {
+      "box": "row"
+    },
+    "Native / Scrim": {
+      "slot": "[aria-label=Close]"
+    },
+    "FieldSeparator": {
+      "intended": {
+        "styles": {
+          "gap": "the line is drawn absolutely behind the words, so the code needs no gap; the design's 8 is between line and words, which the words' own padding gives"
+        }
+      }
+    },
+    "Native / Screen": {
+      "intended": {
+        "styles": {
+          "padding": "the padding is on the scrolling content inside the safe area, so it scrolls with the screen; the outer view has none"
+        }
+      }
+    },
+    "SearchSelectContent": {
+      "slot": "popover-content"
+    },
+    "ChartTooltipContent": {
+      "slot": "chart-tooltip"
+    },
+    "ChartContainer": {
+      "intended": {
+        "styles": {
+          "text": "Recharts puts the key before the plot in the page, so the first words measured are the key's (foreground, as the design's key is), where the design's first are the plot's month names"
+        }
+      }
+    },
+    "DropdownMenuShortcut": {
+      "alone": true,
+      "intended": {
+        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match"
+      }
+    },
+    "CommandShortcut": {
+      "intended": {
+        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match"
+      }
+    },
+    "AvatarImage": {
+      "intended": {
+        "pictures": "the picture is a sample photograph in the design and any picture in code; its box, corners and place are held by the styles check"
+      }
+    },
+    "ItemMedia": {
+      "intended": {
+        "pictures": {
+          "variant=image": "the picture is a sample photograph in the design and any picture in code; its box, corners and place are held by the styles check"
+        }
+      }
+    },
+    "ScrollBar": {
+      "slot": "scroll-area-scrollbar"
+    }
+  },
+  "designOnly": {
+    "Gym shell desktop · tabs": "the gym product's tabs, which the app reads from the host (products/gym/product.ts)",
+    "Gym shell desktop · menu": "the gym product's menu, which the app reads from the host (products/gym/product.ts)",
+    "Gym shell phone · tabs": "the gym product's tabs, which the app reads from the host (products/gym/product.ts)",
+    "Radar / Bodyweight, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Bodyweight, areas": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Timetable, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Timetable, areas": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Nina, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coaches, supply and demand": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Tess Walker": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Kai Mercer": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Rosa Delgado": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "ScanCamera": "the camera's view, which the app gives the door's scanner (ticketing-native-scanner's CodeScanner)",
+    "Native / StatusBar": "the phone's own status bar, drawn by the system",
+    "Native / HomeIndicator": "the phone's own home indicator, drawn by the system",
+    "Native / Scrim": "drawn by Sheet, under its panel: Native / Sheet's link draws it",
+    "Native / MapBase": "the map's tiles, drawn by the map provider"
+  },
+  "codeOnly": {
+    "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
+    "blocks/native-base/pin-dots.tsx#PinDots": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "blocks/native-base/sheet.tsx#Scrim": "drawn inside Sheet (Native / Sheet's link)",
+    "blocks/native-base/sheet.tsx#SheetPanel": "drawn inside Sheet (Native / Sheet's link)",
+    "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)",
+    "blocks/native-base/trend-line.tsx#TrendLine": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialog": "no look of its own",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogAction": "drawn inside AlertDialog (its Button)",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogCancel": "drawn inside AlertDialog (its Button)",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogDescription": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogFooter": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogHeader": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogOverlay": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogPortal": "no look of its own",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogTitle": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogTrigger": "no look of its own",
+    "packages/ui/src/components/alert.tsx#AlertAction": "drawn inside Alert (its action's place)",
+    "packages/ui/src/components/alert.tsx#AlertDescription": "drawn inside Alert",
+    "packages/ui/src/components/alert.tsx#AlertTitle": "drawn inside Alert",
+    "packages/ui/src/components/at-width.tsx#AtWidth": "a wrapper the generator writes when the phone and desk frames each draw an overlay: it shows its child at one width only (a class cannot hide a portal)",
+    "packages/ui/src/components/card.tsx#CardAction": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardContent": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardDescription": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardFooter": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardHeader": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardTitle": "drawn inside Card",
+    "packages/ui/src/components/chart.tsx#ChartLegend": "no look of its own",
+    "packages/ui/src/components/chart.tsx#ChartStyle": "no look of its own",
+    "packages/ui/src/components/chart.tsx#ChartTooltip": "no look of its own",
+    "packages/ui/src/components/command.tsx#CommandList": "drawn inside Command",
+    "packages/ui/src/components/dialog.tsx#Dialog": "no look of its own",
+    "packages/ui/src/components/dialog.tsx#DialogDescription": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogFooter": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogHeader": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogPortal": "no look of its own",
+    "packages/ui/src/components/dialog.tsx#DialogTitle": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogTrigger": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenu": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuGroup": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuPortal": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuRadioGroup": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuSub": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuSubContent": "drawn inside DropdownMenu",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuTrigger": "no look of its own",
+    "packages/ui/src/components/empty.tsx#EmptyContent": "drawn inside Empty",
+    "packages/ui/src/components/empty.tsx#EmptyDescription": "drawn inside Empty",
+    "packages/ui/src/components/empty.tsx#EmptyHeader": "drawn inside Empty",
+    "packages/ui/src/components/empty.tsx#EmptyTitle": "drawn inside Empty",
+    "packages/ui/src/components/field.tsx#FieldContent": "drawn inside Field",
+    "packages/ui/src/components/field.tsx#FieldGroup": "drawn inside Field",
+    "packages/ui/src/components/item.tsx#ItemActions": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemContent": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemDescription": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemFooter": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemGroup": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemHeader": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemSeparator": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemTitle": "drawn inside Item",
+    "packages/ui/src/components/line-chart.tsx#ChartPair": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/line-chart.tsx#LineChart": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/line-chart.tsx#LineMark": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/page-layout.tsx#PageBack": "drawn inside PageHeader (the back link above the title)",
+    "packages/ui/src/components/page-layout.tsx#PageBackMark": "drawn inside PageHeader (the back link's mark)",
+    "packages/ui/src/components/page-layout.tsx#PageLayout": "the page's frame: PageHeader, which is its part, over the scrolling body; it has no look of its own",
+    "packages/ui/src/components/popover.tsx#Popover": "no look of its own",
+    "packages/ui/src/components/popover.tsx#PopoverAnchor": "no look of its own",
+    "packages/ui/src/components/popover.tsx#PopoverDescription": "drawn inside Popover",
+    "packages/ui/src/components/popover.tsx#PopoverHeader": "drawn inside Popover",
+    "packages/ui/src/components/popover.tsx#PopoverTitle": "drawn inside Popover",
+    "packages/ui/src/components/popover.tsx#PopoverTrigger": "no look of its own",
+    "packages/ui/src/components/pressable.tsx#Pressable": "no look of its own (a pressed layer of a generated part)",
+    "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)",
+    "packages/ui/src/components/select.tsx#Select": "no look of its own",
+    "packages/ui/src/components/select.tsx#SelectGroup": "no look of its own",
+    "packages/ui/src/components/select.tsx#SelectValue": "no look of its own",
+    "packages/ui/src/components/sheet.tsx#Sheet": "no look of its own",
+    "packages/ui/src/components/sheet.tsx#SheetBody": "drawn inside Sheet (its content's place)",
+    "packages/ui/src/components/sheet.tsx#SheetContent": "drawn inside Sheet's link (the panel that takes its side)",
+    "packages/ui/src/components/sheet.tsx#SheetDescription": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetFooter": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetHeader": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetTitle": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetTrigger": "no look of its own",
+    "packages/ui/src/components/sidebar.tsx#SidebarContent": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarFooter": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarGroup": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarGroupContent": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarHeader": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarInset": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenu": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenuItem": "no look of its own",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenuSub": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenuSubItem": "no look of its own",
+    "packages/ui/src/components/sidebar.tsx#SidebarProvider": "no look of its own",
+    "packages/ui/src/components/sonner.tsx#Toaster": "no look of its own: it places the toasts (Toast)",
+    "packages/ui/src/components/table.tsx#TableBody": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableCaption": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableCell": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableFooter": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableHead": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableHeader": "drawn inside Table",
+    "packages/ui/src/components/tabs.tsx#TabsContent": "no look of its own",
+    "packages/ui/src/components/tooltip.tsx#Tooltip": "no look of its own",
+    "packages/ui/src/components/tooltip.tsx#TooltipProvider": "no look of its own",
+    "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own",
+    "packages/ui/src/components/wall.tsx#WallClock": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallEmpty": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallHeader": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallHints": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallPage": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/week.tsx#CrewWeek": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/week.tsx#WeekDay": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/week.tsx#WeekDays": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's"
+  }
+}

@@ -2,13 +2,43 @@
    this file and adds an `@source` for its own files. */
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Inter, bundled with the app (nothing is fetched from another origin): every screen is drawn in
+   the same font on every platform, as the designs are. */
+@import "@fontsource-variable/inter";
 
 @source "../components";
 
 @custom-variant dark (&:is(.dark *));
+/* A part drawn at both widths draws by the window's (phone: under md, desk: from md), unless a
+   screen pins it with data-breakpoint (a phone row in a desk's narrow sheet). Pins do not nest. */
+@custom-variant phone {
+  @media (width < 48rem) {
+    &:not(:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *)) {
+      @slot;
+    }
+  }
+  &:where([data-breakpoint="phone"], [data-breakpoint="phone"] *) {
+    @slot;
+  }
+}
+@custom-variant desk {
+  @media (width >= 48rem) {
+    &:not(:where([data-breakpoint="phone"], [data-breakpoint="phone"] *)) {
+      @slot;
+    }
+  }
+  &:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *) {
+    @slot;
+  }
+}
 
-:root {
+/* .light: a part drawn light whatever the page's theme (Paper, the generator's theme pin). */
+:root,
+.light {
   --radius: 0.625rem;
+  /* A button's corner, the library's brand role button-radius: the default brand's corner/8 here,
+     a brand's own where its tokens set it (design/tokens/tokens.css: the Gym's is round). */
+  --button-radius: calc(var(--radius) - 2px);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -17,13 +47,22 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+  /* The brand's colour as ink: words and links on the page (the library's primary-ink). */
+  --primary-ink: oklch(0.205 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* The library's grey/550: readable on the muted fill as well as the background. */
+  --muted-foreground: #686868;
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  /* The library's red/550: red words readable on the background. */
+  --destructive: #c9000a;
+  /* The fill of a destructive button or badge (the library's red/500): white words sit on it. */
+  --button-destructive-bg: #e7000b;
+  /* An outline button's fill and edge (the library's button-outline-bg and -border). */
+  --button-outline-bg: var(--background);
+  --button-outline-border: var(--border);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -42,6 +81,47 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* The frame of a product with slices (ADR 1080): the top bar, the line under the open slice,
+     the bar beside the open place, and the dot on a slice with something waiting. In the default
+     theme they are the page's own colours; a brand darkens the frame and leaves the page light. */
+  --topbar: var(--background);
+  --topbar-foreground: var(--foreground);
+  --topbar-muted-foreground: oklch(0.517 0 0);
+  --topbar-border: var(--sidebar-border);
+  --topbar-muted: var(--sidebar-accent);
+  --topbar-primary: var(--primary);
+  --topbar-primary-foreground: var(--primary-foreground);
+  --topbar-field: var(--background);
+  --topbar-field-border: var(--input);
+  --slice-current: var(--foreground);
+  --sidebar-current: transparent;
+  --attention: oklch(0.666 0.157 58.318);
+  /* Roles the library's parts bind to (stage 95): hover and focus fills, the switch and tabs
+     parts, the warning box, the overlay behind a dialog, and the kinds' colours (the same in
+     every theme, ADR 1210). */
+  --button-outline-hover-bg: var(--accent);
+  --ghost-hover-bg: var(--accent);
+  --destructive-focus-bg: rgb(231 0 11 / 0.1);
+  --ring-destructive: rgb(231 0 11 / 0.2);
+  --kbd-tooltip-bg: rgb(255 255 255 / 0.2);
+  --switch-track-off: var(--border);
+  --switch-thumb-on: #ffffff;
+  --switch-thumb-off: var(--background);
+  --tabs-trigger-fg: rgb(10 10 10 / 0.6);
+  --tabs-trigger-active-bg: var(--background);
+  --warning-bg: #fffbeb;
+  --warning-border: #fcd34d;
+  --warning-foreground: #78350f;
+  --overlay: rgb(0 0 0 / 0.5);
+  --white: #ffffff;
+  --kind-sky: #0284c7;
+  --kind-emerald: #059669;
+  --kind-amber: #d97706;
+  --kind-violet: #7c3aed;
+  --kind-rose: #e11d48;
+  --kind-teal: #0d9488;
+  --kind-orange: #ea580c;
+  --kind-indigo: #4f46e5;
 }
 
 .dark {
@@ -53,6 +133,7 @@
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
+  --primary-ink: oklch(0.922 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -60,6 +141,9 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --button-destructive-bg: rgb(255 100 103 / 0.6);
+  --button-outline-bg: oklch(1 0 0 / 4.5%);
+  --button-outline-border: var(--input);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -77,13 +161,33 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --topbar-muted-foreground: var(--muted-foreground);
+  --topbar-field: oklch(1 0 0 / 4.5%);
+  --button-outline-hover-bg: rgb(255 255 255 / 0.075);
+  --ghost-hover-bg: rgb(38 38 38 / 0.5);
+  --destructive-focus-bg: rgb(255 100 103 / 0.2);
+  --ring-destructive: rgb(255 100 103 / 0.4);
+  --kbd-tooltip-bg: rgb(10 10 10 / 0.1);
+  --switch-track-off: rgb(255 255 255 / 0.12);
+  --switch-thumb-on: var(--primary-foreground);
+  --switch-thumb-off: var(--foreground);
+  --tabs-trigger-fg: var(--muted-foreground);
+  --tabs-trigger-active-bg: rgb(255 255 255 / 0.045);
+  --warning-bg: rgb(245 158 11 / 0.1);
+  --warning-border: rgb(245 158 11 / 0.4);
+  --warning-foreground: #fde68a;
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  /* A brand's corners where its tokens set them (the library's radius-* roles, brand-radius/*:
+     design/tokens/tokens.css), else from --radius: the default brand's are the same numbers. */
+  --radius-sm: var(--brand-radius-sm, calc(var(--radius) - 4px));
+  --radius-md: var(--brand-radius-md, calc(var(--radius) - 2px));
+  --radius-lg: var(--brand-radius-lg, var(--radius));
+  --radius-xl: var(--brand-radius-xl, calc(var(--radius) + 4px));
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -92,6 +196,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -99,6 +204,9 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-button-destructive-bg: var(--button-destructive-bg);
+  --color-button-outline-bg: var(--button-outline-bg);
+  --color-button-outline-border: var(--button-outline-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -116,6 +224,54 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-topbar: var(--topbar);
+  --color-topbar-foreground: var(--topbar-foreground);
+  --color-topbar-muted-foreground: var(--topbar-muted-foreground);
+  --color-topbar-border: var(--topbar-border);
+  --color-topbar-muted: var(--topbar-muted);
+  --color-topbar-primary: var(--topbar-primary);
+  --color-topbar-primary-foreground: var(--topbar-primary-foreground);
+  --color-topbar-field: var(--topbar-field);
+  --color-topbar-field-border: var(--topbar-field-border);
+  --color-slice-current: var(--slice-current);
+  --color-sidebar-current: var(--sidebar-current);
+  --color-attention: var(--attention);
+  --color-button-outline-hover-bg: var(--button-outline-hover-bg);
+  --color-ghost-hover-bg: var(--ghost-hover-bg);
+  --color-destructive-focus-bg: var(--destructive-focus-bg);
+  --color-ring-destructive: var(--ring-destructive);
+  --color-kbd-tooltip-bg: var(--kbd-tooltip-bg);
+  --color-switch-track-off: var(--switch-track-off);
+  --color-switch-thumb-on: var(--switch-thumb-on);
+  --color-switch-thumb-off: var(--switch-thumb-off);
+  --color-tabs-trigger-fg: var(--tabs-trigger-fg);
+  --color-tabs-trigger-active-bg: var(--tabs-trigger-active-bg);
+  --color-warning-bg: var(--warning-bg);
+  --color-warning-border: var(--warning-border);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-overlay: var(--overlay);
+  --color-white: var(--white);
+  --color-kind-sky: var(--kind-sky);
+  --color-kind-emerald: var(--kind-emerald);
+  --color-kind-amber: var(--kind-amber);
+  --color-kind-violet: var(--kind-violet);
+  --color-kind-rose: var(--kind-rose);
+  --color-kind-teal: var(--kind-teal);
+  --color-kind-orange: var(--kind-orange);
+  --color-kind-indigo: var(--kind-indigo);
+}
+
+/* A heading bound to the brand's heading roles (the design's heading-family, -weight and -case):
+   a brand's face, weight and case where the theme sets them (design/tokens), else the base's. */
+@utility font-heading {
+  font-family: var(--heading-family, var(--font-sans));
+  font-weight: var(--heading-weight, 600);
+  text-transform: var(--heading-transform);
+}
+@container style(--heading-case: "upper") {
+  :where(*) {
+    --heading-transform: uppercase;
+  }
 }
 
 @layer base {

@@ -1,37 +1,117 @@
-// A person's past sessions, for the mobile app (stage 41): newest first, each with its date, its
-// name and how many of its sets were logged; pressing one shows it set by set, read-only, and a
-// logged set can be corrected. For a member (their own) or a coach (`personId`, a client's).
-// It holds no rules: whose sessions they are and what a correction may change are the host's
-// (`x.programs.logUpdate`: the numbers done, effort and the note).
+// A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest
+// first by month, each with its day, its name and how many of its sets were logged; pressing one
+// shows it set by set, and pressing a logged set corrects or removes it. For a member (their own)
+// or a coach (`personId`, a client's). The views are generated from the design
+// (design/apps/gym.figcraft#106462, #106463, #106464); this file holds their data. It holds no
+// rules: whose sessions they are and what a correction may change are the host's
+// (`x.programs.logUpdate`: the numbers done and effort; `x.programs.logRemove`).
+import { formatDay, monthName, plural } from "@composable-os/client";
 import {
   correctionOf,
-  describeDone,
+  describeDoneSets,
   describeSet,
   type LoggedSet,
+  type PastSession,
   type PastSessionsHooks,
   type ProgramsHooks,
   pastSessionLine,
   pastSessionsHook,
-  pastSessionTitle,
   type Session,
+  type SessionDetail,
   sessionSets,
 } from "@composable-os/pack-programs/client";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { Button } from "../native-base/button.tsx";
-import { Field } from "../native-base/field.tsx";
-import { List } from "../native-base/list.tsx";
-import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
-import { theme } from "../native-base/theme.ts";
+import { CorrectSetView, type CorrectSetViewProps } from "./correct-set-view.tsx";
+import { HistoryView, type HistoryViewProps } from "./history-view.tsx";
+import { PastSessionView, type PastSessionViewProps } from "./past-session-view.tsx";
 
-type HistoryHooks = PastSessionsHooks & Pick<ProgramsHooks, "useSession" | "useUpdateSet">;
+type HistoryHooks = PastSessionsHooks &
+  Pick<ProgramsHooks, "useSession" | "useUpdateSet" | "useRemoveSet">;
+
+/** A day near today, as a row says it: "Fri 4 Dec". */
+const shortDay = (date: string | null) => formatDay(date, { weekday: "short", year: false });
+
+/** The history's props: sessions by month, newest first, as the host gave them. */
+export function historyProps(
+  sessions: readonly PastSession[],
+  { onOpen, onBack }: { onOpen: (id: string) => void; onBack: () => void },
+): HistoryViewProps {
+  const groups: HistoryViewProps["groupHeadings"] = [];
+  for (const s of sessions) {
+    const month = s.date ? s.date.slice(0, 7) : "";
+    let group = groups.at(-1);
+    if (!group || group.id !== month) {
+      group = { id: month, month: month ? monthName(Number(month.slice(5))) : "", itemRows: [] };
+      groups.push(group);
+    }
+    group.itemRows.push({
+      id: s.id,
+      title: [shortDay(s.date), s.name ?? "Session"].filter(Boolean).join(" · "),
+      detail:
+        s.state === "skipped"
+          ? "Skipped"
+          : [`${s.setsDone} of ${plural(s.setsPlanned, "set")}`, s.programTitle]
+              .filter(Boolean)
+              .join(" · "),
+      divider: group.itemRows.length > 0,
+      onPress: () => onOpen(s.id),
+    });
+  }
+  return { groupHeadings: groups, trainingBack: onBack };
+}
+
+/** A set's numbers as it was logged against its target: short when it did less than planned. */
+const short = (logged: LoggedSet, target: ReturnType<typeof sessionSets>[number]["target"]) =>
+  target !== null &&
+  ((target.kind === "reps" && (logged.actual.reps ?? 0) < (target.reps ?? 0)) ||
+    (target.kind !== "reps" && (logged.actual.seconds ?? 0) < (target.seconds ?? 0)));
+
+/** A past session's props: its sets by exercise, in the plan's order, each as it was logged. */
+export function pastSessionProps(
+  detail: SessionDetail,
+  { onCorrect, onBack }: { onCorrect: (set: LoggedSet) => void; onBack: () => void },
+): PastSessionViewProps {
+  const { session, exercises, logged } = detail;
+  const names = new Map(exercises.map((e) => [e.id, e.name]));
+  const groups: PastSessionViewProps["groupHeadings"] = [];
+  for (const s of sessionSets(session.plan as unknown as Session | null, logged)) {
+    const id = `${s.item}|${s.exercise}`;
+    let group = groups.at(-1);
+    if (!group || group.id !== id) {
+      group = {
+        id,
+        exerciseName: s.logged?.exerciseName ?? names.get(s.exercise) ?? "Exercise",
+        checkRows: [],
+      };
+      groups.push(group);
+    }
+    const set = s.logged;
+    const isShort = set ? short(set, s.target) : false;
+    group.checkRows.push({
+      id: `${id}|${s.setNumber}`,
+      quantity: String(s.setNumber),
+      title: set ? describeDoneSets([set.actual]) || "Logged" : "Not logged",
+      state: !set ? "waiting" : isShort ? "problem" : "checked",
+      mark: isShort && s.target ? `Planned ${describeSet(s.target)}` : undefined,
+      divider: group.checkRows.length > 0,
+      onPress: set ? () => onCorrect(set) : undefined,
+    });
+  }
+  return {
+    sessionName: session.name ?? "Session",
+    line: pastSessionLine(session),
+    historyBack: onBack,
+    groupHeadings: groups,
+  };
+}
 
 export function HistoryScreen({
   programs,
   personId,
   until,
+  onBack,
 }: {
   /** A member's hooks (`usePastSessions`), or a coach's (`useClientPastSessions`). */
   programs: HistoryHooks;
@@ -39,14 +119,11 @@ export function HistoryScreen({
   personId?: string;
   /** The last date listed: the person's local today. Default today, UTC. */
   until?: string;
+  /** Back to where the history was opened from (Training). */
+  onBack: () => void;
 }) {
-  const [cursors, setCursors] = useState<string[]>([]);
-  const cursor = cursors.at(-1);
   const usePastPage = pastSessionsHook(programs, personId);
-  const page = usePastPage({
-    ...(until ? { until } : {}),
-    ...(cursor ? { cursor } : {}),
-  });
+  const page = usePastPage(until ? { until } : {});
   const [open, setOpen] = useState<string | null>(null);
   if (open)
     return (
@@ -60,51 +137,21 @@ export function HistoryScreen({
         }}
       />
     );
-  if (page.isPending)
-    return (
-      <Screen title="History">
-        <Text tone="muted" accessibilityRole="progressbar">
-          Loading…
-        </Text>
-      </Screen>
-    );
   if (!page.data)
     return (
       <Screen title="History">
-        <Text tone="danger" accessibilityRole="alert">
-          We could not load past sessions.
-        </Text>
+        {page.isPending ? (
+          <Text tone="muted" accessibilityRole="progressbar">
+            Loading…
+          </Text>
+        ) : (
+          <Text tone="danger" accessibilityRole="alert">
+            We could not load past sessions.
+          </Text>
+        )}
       </Screen>
     );
-  const { sessions, nextCursor } = page.data;
-  return (
-    <Screen title="History">
-      <List empty="No past sessions yet.">
-        {sessions.map((s) => (
-          <Row
-            key={s.id}
-            title={pastSessionTitle(s)}
-            detail={[
-              `${s.setsDone} of ${s.setsPlanned} sets`,
-              s.programTitle,
-              s.state === "skipped" ? "skipped" : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            onPress={() => setOpen(s.id)}
-          />
-        ))}
-      </List>
-      <View style={styles.row}>
-        {cursor ? (
-          <Button quiet label="Newer" onPress={() => setCursors((c) => c.slice(0, -1))} />
-        ) : null}
-        {nextCursor ? (
-          <Button quiet label="Older" onPress={() => setCursors((c) => [...c, nextCursor])} />
-        ) : null}
-      </View>
-    </Screen>
-  );
+  return <HistoryView {...historyProps(page.data.sessions, { onOpen: setOpen, onBack })} />;
 }
 
 function PastSessionScreen({
@@ -113,141 +160,161 @@ function PastSessionScreen({
   personId,
   onBack,
 }: {
-  programs: Pick<ProgramsHooks, "useSession" | "useUpdateSet">;
+  programs: Pick<ProgramsHooks, "useSession" | "useUpdateSet" | "useRemoveSet">;
   sessionId: string;
   personId: string | undefined;
   onBack: () => void;
 }) {
   const detail = programs.useSession({ sessionId, ...(personId ? { personId } : {}) });
+  const [correcting, setCorrecting] = useState<LoggedSet | null>(null);
   if (!detail.data)
     return (
       <Screen title="Session">
-        <Text>{detail.isPending ? "Loading…" : "We could not load this session."}</Text>
-        <Button quiet label="Back" onPress={onBack} />
+        <Text tone={detail.isPending ? "muted" : "danger"}>
+          {detail.isPending ? "Loading…" : "We could not load this session."}
+        </Text>
       </Screen>
     );
-  const { session, exercises, logged } = detail.data;
-  const names = new Map(exercises.map((e) => [e.id, e.name]));
-  const sets = sessionSets(session.plan as unknown as Session | null, logged);
-  return (
-    <Screen title={session.name ?? "Session"}>
-      <Button quiet label="Back" onPress={onBack} />
-      <Text style={styles.muted}>{pastSessionLine(session)}</Text>
-      {sets.map((s) => (
-        <View key={`${s.item}-${s.exercise}-${s.setNumber}`} style={styles.set}>
-          <Text style={styles.heading}>
-            {s.item} · {s.logged?.exerciseName ?? names.get(s.exercise) ?? "Exercise"}
-            {s.level !== null ? ` · level ${s.level}` : ""}
-          </Text>
-          <Text style={styles.muted}>
-            Set {s.setNumber}
-            {s.target ? `: ${describeSet(s.target)}` : ""}
-          </Text>
-          {s.logged ? (
-            <NativeLogged
-              programs={programs}
-              set={s.logged}
-              timed={s.target ? s.target.kind !== "reps" : s.logged.actual.seconds !== null}
-              onCorrected={() => detail.refetch?.()}
-            />
-          ) : (
-            <Text style={styles.muted}>Not logged</Text>
-          )}
-        </View>
-      ))}
-      {!sets.length ? <Text>This session has no sets.</Text> : null}
-    </Screen>
-  );
-}
-
-function NativeLogged({
-  programs,
-  set,
-  timed,
-  onCorrected,
-}: {
-  programs: Pick<ProgramsHooks, "useUpdateSet">;
-  set: LoggedSet;
-  timed: boolean;
-  onCorrected: () => void;
-}) {
-  const update = programs.useUpdateSet();
-  const [editing, setEditing] = useState(false);
-  const [count, setCount] = useState("");
-  const [load, setLoad] = useState("");
-  const [effort, setEffort] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  if (!editing)
+  if (correcting)
     return (
-      <View style={styles.row}>
-        <Text>
-          {describeDone(set)}
-          {set.recordedAs === "staff" && set.recordedByName ? ` · by ${set.recordedByName}` : ""}
-          {set.note ? ` · ${set.note}` : ""}
-        </Text>
-        <Button
-          quiet
-          label="Correct"
-          onPress={() => {
-            setCount(String((timed ? set.actual.seconds : set.actual.reps) ?? ""));
-            setLoad(String(set.actual.load ?? ""));
-            setEffort(String(set.rpe ?? ""));
-            setNote(set.note ?? "");
-            setError(null);
-            setEditing(true);
-          }}
-        />
-      </View>
+      <CorrectSetScreen
+        programs={programs}
+        detail={detail.data}
+        set={correcting}
+        personId={personId}
+        onDone={(changed) => {
+          setCorrecting(null);
+          if (changed) detail.refetch?.();
+        }}
+      />
     );
   return (
-    <View style={styles.form}>
-      <View style={styles.row}>
-        <Field
-          label={timed ? "Seconds" : "Reps"}
-          keyboardType="numeric"
-          value={count}
-          onChangeText={setCount}
-        />
-        <Field label="kg" keyboardType="decimal-pad" value={load} onChangeText={setLoad} />
-        <Field label="RPE" keyboardType="decimal-pad" value={effort} onChangeText={setEffort} />
-      </View>
-      <Field label="Note" value={note} onChangeText={setNote} error={error} />
-      <View style={styles.row}>
-        <Button
-          label="Save"
-          busy={update.isPending}
-          onPress={async () => {
-            const correction = correctionOf(set, { count, load, rpe: effort, note }, timed);
-            if (!correction) {
-              setEditing(false);
-              return;
-            }
-            setError(null);
-            try {
-              await update.mutateAsync(correction);
-              setEditing(false);
-              onCorrected();
-            } catch (e) {
-              setError((e as { message?: string }).message ?? "Not corrected");
-            }
-          }}
-        />
-        <Button quiet label="Cancel" onPress={() => setEditing(false)} />
-      </View>
-    </View>
+    <PastSessionView {...pastSessionProps(detail.data, { onCorrect: setCorrecting, onBack })} />
   );
 }
 
-const styles = StyleSheet.create({
-  muted: { color: theme.color.muted, fontSize: theme.font.small },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  set: {
-    gap: theme.space.xs,
-    padding: theme.space.sm,
-    backgroundColor: theme.color.surface,
-    borderRadius: theme.radius,
+/** The three numbers a correction may change, as the person sets them. */
+interface Typed {
+  count: number;
+  load: number;
+  rpe: number;
+}
+
+/** A correction's props: a stepper for each number, saved or removed by the host. */
+export function correctSetProps(
+  detail: SessionDetail,
+  set: LoggedSet,
+  typed: Typed,
+  {
+    onChange,
+    onSave,
+    onRemove,
+    onBack,
+    error,
+  }: {
+    onChange: (typed: Typed) => void;
+    onSave: () => void;
+    onRemove: () => void;
+    onBack: () => void;
+    error: string | null;
   },
-  form: { gap: theme.space.sm },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: theme.space.sm },
-});
+): CorrectSetViewProps {
+  const timed = set.actual.seconds !== null && set.actual.reps === null;
+  const name =
+    set.exerciseName ?? detail.exercises.find((e) => e.id === set.exercise)?.name ?? "Exercise";
+  return {
+    setTitle: `${name}, set ${set.setNumber ?? 1}`,
+    day: detail.session.date ?? "",
+    n: set.setNumber ?? 1,
+    reps: (timed ? set.actual.seconds : set.actual.reps) ?? 0,
+    load: set.actual.load ?? 0,
+    // A save the host refused says why, beside what was typed.
+    refused: Boolean(error),
+    reason: error ?? "",
+    loggedBack: onBack,
+    nativeStepperLabel: timed ? "Seconds" : "Reps",
+    unit: timed ? "s" : "reps",
+    reps2: typed.count,
+    nativeStepperChange: (count) => onChange({ ...typed, count }),
+    nativeStepperLabel2: "Weight",
+    unit2: "kg",
+    weight: typed.load,
+    nativeStepperChange2: (load) => onChange({ ...typed, load }),
+    nativeStepperLabel3: "Effort",
+    unit3: "RPE",
+    effort: typed.rpe,
+    nativeStepperChange3: (rpe) => onChange({ ...typed, rpe }),
+    saveSetPress: onSave,
+    removeThisSetPress: onRemove,
+  };
+}
+
+function CorrectSetScreen({
+  programs,
+  detail,
+  set,
+  personId,
+  onDone,
+}: {
+  programs: Pick<ProgramsHooks, "useUpdateSet" | "useRemoveSet">;
+  detail: SessionDetail;
+  set: LoggedSet;
+  personId: string | undefined;
+  onDone: (changed: boolean) => void;
+}) {
+  const update = programs.useUpdateSet();
+  const remove = programs.useRemoveSet();
+  const timed = set.actual.seconds !== null && set.actual.reps === null;
+  const [typed, setTyped] = useState<Typed>({
+    count: (timed ? set.actual.seconds : set.actual.reps) ?? 0,
+    load: set.actual.load ?? 0,
+    rpe: set.rpe ?? 0,
+  });
+  const [error, setError] = useState<string | null>(null);
+  const failed = (e: unknown) => setError((e as { message?: string }).message ?? "Not saved");
+  return (
+    <CorrectSetView
+      {...correctSetProps(detail, set, typed, {
+        error,
+        onChange: setTyped,
+        onBack: () => onDone(false),
+        onSave: async () => {
+          const correction = correctionOf(
+            set,
+            {
+              count: String(typed.count),
+              load: typed.load || set.actual.load !== null ? String(typed.load) : "",
+              rpe: typed.rpe || set.rpe !== null ? String(typed.rpe) : "",
+              note: set.note ?? "",
+            },
+            timed,
+          );
+          if (!correction) return onDone(false);
+          setError(null);
+          try {
+            await update.mutateAsync(correction);
+            onDone(true);
+          } catch (e) {
+            failed(e);
+          }
+        },
+        onRemove: async () => {
+          if (!set.item || !set.exercise || set.setNumber === null) return;
+          setError(null);
+          try {
+            await remove.mutateAsync({
+              sessionId: detail.session.id,
+              item: set.item,
+              exerciseId: set.exercise,
+              setNumber: set.setNumber,
+              ...(personId ? { personId } : {}),
+            });
+            onDone(true);
+          } catch (e) {
+            failed(e);
+          }
+        },
+      })}
+    />
+  );
+}

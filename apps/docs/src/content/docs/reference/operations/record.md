@@ -60,6 +60,36 @@ Compare two versions of a record of a publishable object, or a version and the w
 | `changes[].before` | any | yes |   |   |
 | `changes[].after` | any | yes |   |   |
 
+## record.contacts
+
+The People a record names and how to reach them: for each of its relations to a Person, and each person who is a party on it (a job's tenant), their name and primary phone. Nothing else of them. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `contacts` | array of object | yes |   |   |
+| `contacts[].as` | string | yes |   |   |
+| `contacts[].label` | string | yes |   |   |
+| `contacts[].via` | `"field"`, `"party"` | yes |   |   |
+| `contacts[].personId` | string | yes |   |   |
+| `contacts[].name` | string or null | yes |   |   |
+| `contacts[].phone` | string or null | yes |   |   |
+
 ## record.count
 
 Count live records of an object (person, organisation, task, activity, or an extension object `<extension>.<object>`) matching an optional structured filter, the same filter JSON as the object's list operation. Returns { count, capped }: counting stops at 10000, and capped is true when at least that many match. Use it for totals; read the records with the list operation. Read-only.

@@ -701,6 +701,14 @@ export default defineExtension({
   // (restricted); pay for admins and those granted `rostering:pay` (restricted, a person's only).
   // The roster's assign controls show inside the week for a rosterer, from the host's `me`.
   screens: {
+    // Team home (stage 96 step 4): what waits on whoever runs the team, for those who approve.
+    home: {
+      label: "Team home",
+      block: "rostering-home",
+      export: "TeamHome",
+      place: { key: "team", order: 5 },
+      opens: ["timeWaiting", "leavePending"],
+    },
     roster: {
       label: "Roster",
       block: "rostering-week",

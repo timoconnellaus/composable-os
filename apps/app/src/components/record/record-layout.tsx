@@ -3,20 +3,26 @@
 // right side panel of cards. The tabs are the page's questions, named by key (ADR 1000, U26,
 // record-tabs.tsx), the first answering what people most often open the page for.
 //
-// Desktop (lg and up): the header and tabs stay fixed; the main column and the side panel scroll
+// Desktop (md and up): the header and tabs stay fixed; the main column and the side panel scroll
 // independently. Narrower: one scroll for the whole page. The header scrolls away and the tab bar
 // sticks to the top, showing the record's name once the header is out of view (it collapses to
 // name + tabs). The side panel shows first on Overview and is hidden on the other tabs.
-import { Avatar, AvatarFallback, AvatarImage } from "@composable-os/ui/components/avatar";
+import {
+  RecordHeader,
+  RecordLayout as RecordLayoutPart,
+  RecordTab as RecordTabPart,
+  RecordTabsBar,
+} from "@composable-os/ui/components/record";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
+import { Tabs, TabsContent, TabsList } from "@composable-os/ui/components/tabs";
+import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
 import { cn } from "@composable-os/ui/lib/utils";
-import { Link, type LinkProps } from "@tanstack/react-router";
-import { ChevronLeftIcon } from "lucide-react";
+import { type LinkProps, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "#/lib/format";
 import { pointAt } from "#/lib/point";
 import { useScrollMemory } from "#/lib/scroll-memory";
+import { HrefLink } from "../href-link.tsx";
 
 export interface RecordTab {
   value: string;
@@ -96,123 +102,137 @@ export function RecordLayout({
     return () => observer.disconnect();
   }, []);
 
+  const router = useRouter();
+  // On a phone the tabs are as tall as a finger needs (the design's touch size).
+  const phone = useIsMobile();
+  // The list the record belongs to, as an address the header's link goes to.
+  const backHref = back
+    ? router.buildLocation({ to: back.to, params: back.params } as never).href
+    : undefined;
+  // A picture that does not load gives way to the initials.
+  const [pictureFailed, setPictureFailed] = useState(false);
+  const picture = avatarUrl && !pictureFailed ? avatarUrl : null;
+
   return (
     <Tabs
       ref={pageRef}
       value={tab}
       onValueChange={onTabChange}
-      className="h-full min-h-0 gap-0 overflow-y-auto overscroll-y-contain lg:overflow-hidden"
+      className="h-full min-h-0 gap-0 overflow-y-auto overscroll-y-contain md:overflow-hidden"
       data-testid="record-page"
       {...(record
         ? pointAt({ kind: "record", object: record.object, record: record.id, label: title })
         : {})}
     >
-      <header className="shrink-0 bg-background" data-testid="record-header">
-        <div className={cn(MAX, "grid gap-2 px-4 pt-3 pb-3 sm:px-6")}>
-          {back && (
-            <Link
-              to={back.to}
-              params={back.params}
-              className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ChevronLeftIcon className="size-4" aria-hidden />
-              {back.label}
-            </Link>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
-            <Avatar className={cn("size-10 text-sm", squareAvatar && "rounded-md")}>
-              {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-              <AvatarFallback className={cn(squareAvatar && "rounded-md")}>
-                {initials(title)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="grid min-w-0 flex-1 gap-0.5">
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <h1
-                  ref={titleRef}
-                  className="min-w-0 truncate text-lg font-semibold tracking-tight outline-none sm:text-xl"
-                  tabIndex={-1}
-                  data-page-title
-                >
-                  {title}
-                </h1>
-                {badge}
-              </div>
-              {subtitle && <div className="truncate text-sm text-muted-foreground">{subtitle}</div>}
-            </div>
-            {actions && (
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div>
-            )}
-          </div>
-          {banner}
-        </div>
-      </header>
-      <div
-        className="sticky top-0 z-10 shrink-0 border-b bg-background/95 backdrop-blur lg:static lg:bg-background"
-        data-testid="record-tabs-bar"
-        data-collapsed={collapsed || undefined}
-      >
-        <div className={cn(MAX, "px-4 sm:px-6")}>
-          {collapsed && (
-            <p
-              className="truncate pt-2 text-sm font-semibold lg:hidden"
-              data-testid="record-compact-title"
-              aria-hidden
-            >
-              {title}
-            </p>
-          )}
-          <TabsList variant="line" className="h-10 w-full justify-start gap-4 overflow-x-auto p-0">
-            {tabsPending && (
-              <>
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-4 w-14" />
-              </>
-            )}
-            {tabs.map((t) => (
-              <TabsTrigger key={t.value} value={t.value} className="flex-none px-0">
-                {t.label}
-                {t.count !== undefined && t.count > 0 && (
-                  <span className="rounded-full bg-muted px-1.5 text-xs text-muted-foreground">
-                    {t.count}
-                  </span>
+      {/* The page is packages/ui's RecordLayout, RecordHeader, RecordTabsBar and RecordTab (from
+          the design library). This file gives them the record, the tabs' state and where each
+          region scrolls: on a phone the page is one scroll and the tab bar sticks to its top. */}
+      <RecordLayoutPart
+        className="w-full max-md:shrink-0 max-md:overflow-visible md:h-full md:min-h-0"
+        recordHeader={
+          <RecordHeader
+            className={MAX}
+            data-testid="record-header"
+            avatar={squareAvatar ? "square" : "round"}
+            avatarChildren={
+              picture ? (
+                <img
+                  src={picture}
+                  alt=""
+                  className="size-full object-cover"
+                  onError={() => setPictureFailed(true)}
+                />
+              ) : (
+                initials(title)
+              )
+            }
+            back={Boolean(back)}
+            backHref={backHref}
+            backLabel={back?.label ?? ""}
+            link={HrefLink}
+            title={title}
+            titleProps={{
+              ref: titleRef,
+              tabIndex: -1,
+              "data-page-title": "",
+              className: "min-w-0 shrink truncate outline-none",
+            }}
+            hasBadge={Boolean(badge)}
+            badge={badge}
+            hasSubtitle={Boolean(subtitle)}
+            subtitle={<span className="block truncate">{subtitle}</span>}
+            actions={actions}
+            actionsProps={{ className: actions ? "flex-wrap max-md:w-full" : "hidden" }}
+            hasBanner={Boolean(banner)}
+            banner={banner}
+          />
+        }
+        recordTabsBarProps={{ className: "sticky top-0 z-10 md:static" }}
+        recordTabsBar={
+          <RecordTabsBar
+            className="overflow-x-auto max-md:bg-background/95 max-md:backdrop-blur"
+            data-testid="record-tabs-bar"
+            data-collapsed={collapsed || undefined}
+            hasTitle={collapsed}
+            title={title}
+            titleProps={{ "data-testid": "record-compact-title", "aria-hidden": true }}
+            tabsProps={{ className: "mx-auto w-full max-w-[77rem]" }}
+            tabs={
+              <TabsList variant="line" className="h-10 w-full justify-start gap-4 p-0 max-md:h-11">
+                {tabsPending && (
+                  <>
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-14" />
+                  </>
                 )}
-              </TabsTrigger>
+                {tabs.map((t) => (
+                  <RecordTabPart
+                    key={t.value}
+                    className="flex-none"
+                    active={t.value === tab}
+                    size={phone ? "touch" : "default"}
+                    tabsTriggerValue={t.value}
+                    label={t.label}
+                    hasCount={t.count !== undefined && t.count > 0}
+                    count={String(t.count ?? "")}
+                    // The count sits beside the tab: the tab is named with it, and a press on it
+                    // opens the tab.
+                    tabsTriggerProps={t.count ? { "aria-label": `${t.label} ${t.count}` } : {}}
+                    onClick={() => onTabChange(t.value)}
+                  />
+                ))}
+              </TabsList>
+            }
+          />
+        }
+        columnsProps={{ className: MAX }}
+        mainProps={{
+          ref: mainRef,
+          className: "items-stretch md:overflow-y-auto md:overscroll-contain",
+          "data-testid": "record-main",
+        }}
+        main={
+          <>
+            {tabsPending && <Skeleton className="h-64" data-testid="record-tabs-pending" />}
+            {tabs.map((t) => (
+              <TabsContent key={t.value} value={t.value} className="mt-0 grid gap-4">
+                {t.content}
+              </TabsContent>
             ))}
-          </TabsList>
-        </div>
-      </div>
-      <div
-        className={cn(
-          MAX,
-          "flex flex-col lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_22rem]",
-        )}
-      >
-        <div
-          ref={mainRef}
-          className="min-w-0 px-4 pt-4 pb-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain"
-          data-testid="record-main"
-        >
-          {tabsPending && <Skeleton className="h-64" data-testid="record-tabs-pending" />}
-          {tabs.map((t) => (
-            <TabsContent key={t.value} value={t.value} className="mt-0 grid gap-4">
-              {t.content}
-            </TabsContent>
-          ))}
-        </div>
-        <aside
-          ref={sideRef}
-          aria-label="Record details"
-          className={cn(
-            "min-w-0 gap-4 px-4 pt-4 sm:px-6 lg:grid lg:min-h-0 lg:content-start lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:pb-6 lg:pl-4",
-            overview ? "order-first grid lg:order-none" : "hidden lg:grid",
-          )}
-          data-testid="record-side"
-        >
-          {side}
-        </aside>
-      </div>
+          </>
+        }
+        sideProps={{
+          ref: sideRef,
+          "aria-label": "Record details",
+          className: cn(
+            "min-w-0 items-stretch md:overflow-y-auto md:overscroll-contain",
+            !overview && "max-md:hidden",
+          ),
+          "data-testid": "record-side",
+        }}
+        side={side}
+      />
     </Tabs>
   );
 }

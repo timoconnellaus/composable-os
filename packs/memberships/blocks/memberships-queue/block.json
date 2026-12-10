@@ -1,0 +1,24 @@
+{
+  "name": "memberships-queue",
+  "pack": "memberships",
+  "skin": "web",
+  "operations": ["subscription.list", "person.list"],
+  "files": ["queue-view.tsx", "queue-rows.ts", "LICENSE"],
+  "dependsOn": [
+    "ui-at-width",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-sheet",
+    "ui-side-panel",
+    "ui-textarea"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-memberships": "*"
+  }
+}

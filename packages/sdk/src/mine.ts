@@ -28,6 +28,13 @@ export interface MineSpec {
    * `days` days before `from` to `days` days after `to` (`from` when left out).
    */
   within?: { from: string; to?: string; days: number };
+  /**
+   * The People of a reached record its holder may reach by name and primary phone, through the
+   * host's `record.contacts` (the owner's decision of 2026-12-10): `fields`, the object's
+   * relations (one record) to `person`; `parties`, its party roles (ADR 1141). Nothing else of
+   * them. Jobs' crew on a job: `{ fields: ["customer"], parties: ["tenant"] }`.
+   */
+  contacts?: { fields?: readonly string[]; parties?: readonly string[] };
 }
 
 const fieldName = z.string().max(40);
@@ -40,6 +47,13 @@ export const mineManifestSchema = z
     live: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
     within: z
       .object({ from: fieldName, to: fieldName.optional(), days: z.number().int().min(0).max(366) })
+      .strict()
+      .optional(),
+    contacts: z
+      .object({
+        fields: z.array(fieldName).min(1).max(10).optional(),
+        parties: z.array(z.string().min(1).max(40)).min(1).max(10).optional(),
+      })
       .strict()
       .optional(),
   })
@@ -182,6 +196,28 @@ export function checkRoleMine(
           `${at}.live`,
           `${spec.through}'s states.follows moves a record from a state outside live into one in it: who reaches whose records is a person's to change`,
         );
+      }
+    }
+    // The People a reached record names (record.contacts): its relations to a Person, its roles.
+    if (spec.contacts) {
+      const reached = own(object);
+      if (!spec.contacts.fields?.length && !spec.contacts.parties?.length) {
+        contract(`${at}.contacts`, "Name the fields or the party roles whose People it reaches");
+      }
+      for (const [i, name] of (spec.contacts.fields ?? []).entries()) {
+        const field = reached ? fieldOf(reached, name) : undefined;
+        if (field?.type !== "relation" || field.many || field.to !== "person") {
+          contract(
+            `${at}.contacts.fields.${i}`,
+            `"${name}" must be a relation field (one record) of ${object} to person`,
+          );
+        }
+      }
+      const roles = new Set((reached?.parties?.roles ?? []).map((r) => r.value));
+      for (const [i, role] of (spec.contacts.parties ?? []).entries()) {
+        if (!roles.has(role)) {
+          contract(`${at}.contacts.parties.${i}`, `"${role}" is not a party role of ${object}`);
+        }
       }
     }
   }

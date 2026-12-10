@@ -28,7 +28,7 @@ import {
   type RecordOut,
   type SetTarget,
 } from "@composable-os/pack-programs/client";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
@@ -50,6 +50,11 @@ import {
   TableRow,
 } from "../ui-table/table.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
+import {
+  ProgramsView,
+  type ProgramsViewAssistantMessage,
+  type ProgramsViewProps,
+} from "./programs-view.tsx";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -132,7 +137,14 @@ export function ProgramBuilder({
   const missing = ownQuery.isPending ? [] : exercisesIn(layout).filter((id) => !bank.byId.has(id));
 
   return (
-    <div className="grid gap-6" data-testid="program-builder">
+    // A wide working surface: its page header runs the page's whole width, as PageLayout's
+    // fluid width does (--page-max), not centred to 80rem over a full-width grid. It must match
+    // design/frames.json ("pageWidth": "fluid" on programs-builder and programs-weeks).
+    <div
+      className="grid gap-6"
+      style={{ "--page-max": "100%" } as CSSProperties}
+      data-testid="program-builder"
+    >
       <header className="grid gap-2">
         <Field className="gap-2">
           <FieldLabel htmlFor="program-title">Title</FieldLabel>
@@ -1475,7 +1487,63 @@ function Assign({
   );
 }
 
-/** A list of programs with a button to open one, and to start one blank, drafted or imported. */
+/** A program's kind as the list says it. */
+const KIND_WORDS: Record<string, string> = {
+  class: "Class program",
+  client: "Personal program",
+  course: "Course",
+};
+
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** "8 weeks · 3 sessions a week": a program's length from its layout. */
+function lengthOf(layout: unknown): string {
+  const weeks = (layout as Layout | undefined)?.weeks;
+  if (!Array.isArray(weeks) || weeks.length === 0) return "No weeks yet";
+  const most = Math.max(...weeks.map((w) => w.sessions.length));
+  return `${count(weeks.length, "week")} · ${count(most, "session")} a week`;
+}
+
+/**
+ * The Programs list's props from the host's programs: drafts to finish, published ones running,
+ * each opened by its line.
+ */
+export function programsProps(
+  items: readonly RecordOut[],
+  onOpen: (programId: string) => void,
+): Pick<ProgramsViewProps, "empty" | "programLines" | "programLines2" | "phones" | "phones2"> {
+  const lineOf = (p: RecordOut) => {
+    const version = Number(p.values.publishedVersion ?? 0);
+    const press = { onClick: () => onOpen(p.id), "data-testid": `program-${p.id}` };
+    return {
+      id: p.id,
+      title: String(p.values.title ?? "") || "Untitled program",
+      types: KIND_WORDS[String(p.values.kind)] ?? "Program",
+      summary: lengthOf(p.values.layout),
+      // The host does not say who made a program yet: the column is left empty.
+      who: "",
+      state: version ? `Version ${version}` : "Draft",
+      tone: "plain" as const,
+      programLinePress: { rootPress: press },
+      programLinePhonePress: { rootPress: press },
+    };
+  };
+  const drafts = items.filter((p) => !p.values.publishedVersion).map(lineOf);
+  const running = items.filter((p) => p.values.publishedVersion).map(lineOf);
+  return {
+    empty: items.length === 0,
+    programLines: drafts,
+    programLines2: running,
+    phones: drafts,
+    phones2: running,
+  };
+}
+
+/**
+ * The Programs page (ProgramsView, gym.figcraft#162329): drafts to finish and programs running,
+ * a new one started untitled. What the person may draft or import is below it, not designed yet;
+ * a drafted program is told in the assistant panel with a way to open it.
+ */
 export function ProgramList({
   programs,
   onOpen,
@@ -1490,52 +1558,63 @@ export function ProgramList({
   // What the host lets this person do (ADR 1001): a coach starts client programs, and neither
   // drafts nor imports; staff do all three.
   const may = programs.useProgramAccess([]);
-  const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
+  const [ask, setAsk] = useState("");
+  const [talk, setTalk] = useState<ProgramsViewAssistantMessage[]>([]);
   const [text, setText] = useState("");
   const [unread, setUnread] = useState<{ line: number; text: string; reason: string }[]>([]);
+  const startDraft = async (said: string) => {
+    const out = await draft.mutateAsync({ brief: said });
+    setTalk((was) => [
+      ...was,
+      { id: `you-${was.length}`, from: "you", message: said, buttons: [] },
+      {
+        id: `draft-${out.programId}`,
+        from: "assistant",
+        message: `The draft is ${count(out.weeks, "week")} and ${count(out.sessions, "session")}.`,
+        buttons: [
+          {
+            id: out.programId,
+            program: out.title,
+            openProgramPress: { onClick: () => onOpen(out.programId) },
+          },
+        ],
+      },
+    ]);
+  };
   return (
-    <div className="grid gap-4">
-      <ul className="grid gap-2" aria-label="Programs">
-        {(list.data?.items ?? []).map((p) => (
-          <li key={p.id} className="flex items-center gap-2">
-            <Button variant="link" onClick={() => onOpen(p.id)}>
-              {String(p.values.title ?? p.id)}
-            </Button>
-            <span className="text-xs text-muted-foreground">
-              {p.values.publishedVersion ? `version ${p.values.publishedVersion}` : "not published"}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {may.create ? (
-        <div className="flex flex-wrap gap-2">
-          <Input
-            aria-label="New program title"
-            placeholder="New program title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="max-w-xs"
-          />
-          <Button
-            disabled={!title.trim() || create.isPending}
-            onClick={async () => {
-              const out = await create.mutateAsync({
-                object: "programs.program",
-                values: {
-                  title: title.trim(),
-                  kind: "client",
-                  layout: { weeks: [{ sessions: [] }] },
-                },
-              });
-              setTitle("");
-              onOpen(out.id);
-            }}
-          >
-            Start a program
-          </Button>
-        </div>
-      ) : null}
+    <div className="grid gap-4" data-testid="program-list">
+      <ProgramsView
+        {...programsProps(list.data?.items ?? [], onOpen)}
+        assistant={talk.length > 0}
+        assistantMessages={talk}
+        newProgramPress={{
+          hidden: !may.create,
+          disabled: create.isPending,
+          onClick: async () => {
+            const out = await create.mutateAsync({
+              object: "programs.program",
+              values: {
+                title: "Untitled program",
+                kind: "client",
+                layout: { weeks: [{ sessions: [] }] },
+              },
+            });
+            onOpen(out.id);
+          },
+        }}
+        inputInput={{
+          value: ask,
+          disabled: draft.isPending,
+          onChange: (e) => setAsk(e.target.value),
+          onKeyDown: async (e) => {
+            if (e.key !== "Enter" || ask.trim().length < 3) return;
+            const said = ask.trim();
+            setAsk("");
+            await startDraft(said);
+          },
+        }}
+      />
       {may.draft ? (
         <div className="flex flex-wrap gap-2">
           <Input
@@ -1548,9 +1627,11 @@ export function ProgramList({
           <Button
             variant="outline"
             disabled={brief.trim().length < 3 || draft.isPending}
-            onClick={async () =>
-              onOpen((await draft.mutateAsync({ brief: brief.trim() })).programId)
-            }
+            onClick={async () => {
+              const said = brief.trim();
+              setBrief("");
+              await startDraft(said);
+            }}
           >
             Draft from the bank
           </Button>

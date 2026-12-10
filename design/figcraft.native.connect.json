@@ -1,0 +1,731 @@
+{
+  "links": [
+    {
+      "component": "Native / ActionBar",
+      "language": "react",
+      "importPath": "./native-base/action-bar.tsx",
+      "name": "ActionBar",
+      "template": "<ActionBar hasLine={hasLine} line={line} actions={actions} />",
+      "source": "blocks/native-base/action-bar.tsx"
+    },
+    {
+      "component": "Native / BackHeader",
+      "importPath": "./native-base/back-header.tsx",
+      "language": "react",
+      "name": "BackHeader",
+      "source": "blocks/native-base/back-header.tsx",
+      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line={line}\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
+    },
+    {
+      "component": "Native / Banner",
+      "language": "react",
+      "importPath": "./native-base/notice.tsx",
+      "name": "Banner",
+      "template": "<Banner tone={tone} message={message} />",
+      "source": "blocks/native-base/notice.tsx",
+      "values": {
+        "tone": {
+          "quiet": "quiet",
+          "attention": "attention"
+        }
+      }
+    },
+    {
+      "component": "Native / Button",
+      "importPath": "./native-base/button.tsx",
+      "language": "react",
+      "name": "Button",
+      "notes": "variant=quiet is the quiet prop and variant=destructive the destructive prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
+      "source": "blocks/native-base/button.tsx",
+      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{variant ? \" destructive\" : \"\"}{state ? \" disabled\" : \"\"}{state ? \" busy\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
+      "values": {
+        "size": {
+          "large": "large"
+        }
+      }
+    },
+    {
+      "component": "Native / Camera",
+      "language": "react",
+      "importPath": "./native-base/camera.tsx",
+      "name": "Camera",
+      "template": "<Camera subject={subject} ghost={ghost} label=… onShutter={…}>…</Camera>",
+      "source": "blocks/native-base/camera.tsx",
+      "values": {
+        "subject": {
+          "position": "position",
+          "body": "body"
+        }
+      }
+    },
+    {
+      "component": "Native / CheckRow",
+      "language": "react",
+      "importPath": "./native-base/check-row.tsx",
+      "name": "CheckRow",
+      "template": "<CheckRow state={state} quantity={quantity} title={title} hasDetail={hasDetail} detail={detail} mark={mark} divider={divider} onPress={…} />",
+      "source": "blocks/native-base/check-row.tsx",
+      "values": {
+        "state": {
+          "waiting": "waiting",
+          "checked": "checked",
+          "problem": "problem"
+        }
+      }
+    },
+    {
+      "component": "Native / CountRow",
+      "language": "react",
+      "importPath": "./native-base/count-row.tsx",
+      "name": "CountRow",
+      "template": "<CountRow state={state} title={title} hasDetail={hasDetail} detail={detail} count={count} divider={divider} onPress={…} />",
+      "source": "blocks/native-base/count-row.tsx",
+      "values": {
+        "state": {
+          "waiting": "waiting",
+          "counted": "counted"
+        }
+      }
+    },
+    {
+      "component": "Native / DatePickerField",
+      "importPath": "./native-base/date-picker.tsx",
+      "language": "react",
+      "name": "DatePickerField",
+      "source": "blocks/native-base/date-picker.tsx",
+      "template": "<DatePickerField mode={mode} label=… caption={caption} value=… onSave={…} />"
+    },
+    {
+      "component": "Native / DepotMarker",
+      "language": "react",
+      "importPath": "./native-base/map-markers.tsx",
+      "name": "DepotMarker",
+      "template": "<DepotMarker />",
+      "source": "blocks/native-base/map-markers.tsx"
+    },
+    {
+      "component": "Native / Display",
+      "language": "react",
+      "importPath": "./native-base/display.tsx",
+      "name": "Display",
+      "template": "<Display size={size} text={text} />",
+      "source": "blocks/native-base/display.tsx",
+      "values": {
+        "size": {
+          "40": "40",
+          "64": "64"
+        }
+      }
+    },
+    {
+      "component": "Native / DriveLeg",
+      "language": "react",
+      "importPath": "./native-base/run-stop.tsx",
+      "name": "DriveLeg",
+      "template": "<DriveLeg drive={drive} />",
+      "source": "blocks/native-base/run-stop.tsx"
+    },
+    {
+      "component": "Native / EmptyState",
+      "importPath": "./native-base/empty-state.tsx",
+      "language": "react",
+      "name": "EmptyState",
+      "source": "blocks/native-base/empty-state.tsx",
+      "template": "<EmptyState{hasIcon ? \" icon=…\" : \"\"} title={title} line={line}{hasAction ? \" action=…\" : \"\"} />"
+    },
+    {
+      "component": "Native / Fact",
+      "language": "react",
+      "importPath": "./native-base/fact.tsx",
+      "name": "Fact",
+      "template": "<Fact label={label} value={value} divider={divider} pressable={pressable} />",
+      "source": "blocks/native-base/fact.tsx"
+    },
+    {
+      "component": "Native / Field",
+      "importPath": "./native-base/field.tsx",
+      "language": "react",
+      "name": "Field",
+      "source": "blocks/native-base/field.tsx",
+      "template": "<Field label={label} value={value}{state ? \" error=…\" : \"\"} />"
+    },
+    {
+      "component": "Native / GroupHeading",
+      "language": "react",
+      "importPath": "./native-base/group-heading.tsx",
+      "name": "GroupHeading",
+      "template": "<GroupHeading tone={tone} label={label} hasCount={hasCount} count={count} />",
+      "source": "blocks/native-base/group-heading.tsx",
+      "values": {
+        "tone": {
+          "default": "default",
+          "attention": "attention"
+        }
+      }
+    },
+    {
+      "component": "Native / Hero",
+      "language": "react",
+      "importPath": "./native-base/hero.tsx",
+      "name": "Hero",
+      "template": "<Hero image={image} kicker={kicker} title={title} line={line} onPress={…} />",
+      "source": "blocks/native-base/hero.tsx"
+    },
+    {
+      "component": "Native / HomeIndicator",
+      "importPath": "",
+      "language": "raw",
+      "name": "HomeIndicator",
+      "notes": "The phone draws its own home indicator: there is no code for it.",
+      "source": "",
+      "template": "The phone draws its own home indicator.",
+      "drawnBy": "phone"
+    },
+    {
+      "component": "Native / Icon / arrow-down",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ArrowDown from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ArrowDown} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / arrow-right",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ArrowRight from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ArrowRight} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / check",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Check from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Check} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / chevron-left",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ChevronLeft from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ChevronLeft} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / chevron-right",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ChevronRight from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ChevronRight} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / close",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "X from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={X} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / delete",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Delete from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Delete} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / minus",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Minus from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Minus} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / plus",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Plus from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Plus} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / Icon / search",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Search from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Search} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Native / ItemRow",
+      "language": "react",
+      "importPath": "./native-base/item-row.tsx",
+      "name": "ItemRow",
+      "template": "<ItemRow title={title} hasAttention={hasAttention} attention={attention} hasDetail={hasDetail} detail={detail} hasStatus={hasStatus} strongStatus={strongStatus} status={status} divider={divider} onPress={…} />",
+      "source": "blocks/native-base/item-row.tsx"
+    },
+    {
+      "component": "Native / Key",
+      "language": "react",
+      "importPath": "./native-base/keypad.tsx",
+      "name": "Key",
+      "template": "<Key kind={kind} label={label} onPress={…} />",
+      "source": "blocks/native-base/keypad.tsx",
+      "values": {
+        "kind": {
+          "digit": "digit",
+          "delete": "delete",
+          "none": "none"
+        }
+      }
+    },
+    {
+      "component": "Native / Keypad",
+      "language": "react",
+      "importPath": "./native-base/keypad.tsx",
+      "name": "Keypad",
+      "template": "<Keypad onKey={…} deleteLabel=… />",
+      "source": "blocks/native-base/keypad.tsx"
+    },
+    {
+      "component": "Native / List",
+      "importPath": "./native-base/list.tsx",
+      "language": "react",
+      "name": "List",
+      "source": "blocks/native-base/list.tsx",
+      "template": "<List empty={empty}>{rows}</List>",
+      "supersedes": "<List empty={empty}>…</List>"
+    },
+    {
+      "component": "Native / MessageDraft",
+      "language": "react",
+      "importPath": "./native-base/message-draft.tsx",
+      "name": "MessageDraft",
+      "template": "<MessageDraft to={to} message={message} />",
+      "source": "blocks/native-base/message-draft.tsx"
+    },
+    {
+      "component": "Native / Notice",
+      "language": "react",
+      "importPath": "./native-base/notice.tsx",
+      "name": "Notice",
+      "template": "<Notice tone={tone} message={message} hasAction={hasAction} action={action} onAction={…} />",
+      "source": "blocks/native-base/notice.tsx",
+      "values": {
+        "tone": {
+          "done": "done",
+          "failed": "failed"
+        }
+      }
+    },
+    {
+      "component": "Native / NoticeBar",
+      "language": "react",
+      "importPath": "./native-base/notice.tsx",
+      "name": "NoticeBar",
+      "template": "<NoticeBar message={message} action={action} noticeOnAction={…} />",
+      "source": "blocks/native-base/notice.tsx"
+    },
+    {
+      "component": "Native / OptionRow",
+      "language": "react",
+      "importPath": "./native-base/option-row.tsx",
+      "name": "OptionRow",
+      "template": "<OptionRow selected={selected} title={title} hasDetail={hasDetail} detail={detail} divider={divider} onPress={…} />",
+      "source": "blocks/native-base/option-row.tsx",
+      "values": {
+        "selected": {
+          "false": "false",
+          "true": "true"
+        }
+      }
+    },
+    {
+      "component": "Native / Photo",
+      "language": "react",
+      "importPath": "./native-base/photo.tsx",
+      "name": "Photo",
+      "notes": "Fills its container: an instance set to fill width and height is the code's size; the picture at uri is cropped to cover, and the figure stays whole and centred.",
+      "template": "<Photo subject={subject} uri=… label=… />",
+      "source": "blocks/native-base/photo.tsx",
+      "values": {
+        "subject": {
+          "position": "position",
+          "body": "body"
+        }
+      }
+    },
+    {
+      "component": "Native / PickRow",
+      "language": "react",
+      "importPath": "./native-base/pick-row.tsx",
+      "name": "PickRow",
+      "template": "<PickRow label={label} value={value} hasDetail={hasDetail} detail={detail} divider={divider} onPress={…} />",
+      "source": "blocks/native-base/pick-row.tsx"
+    },
+    {
+      "component": "Native / PullUpSheet",
+      "language": "react",
+      "importPath": "./native-base/pull-up-sheet.tsx",
+      "name": "PullUpSheet",
+      "template": "<PullUpSheet content={content} handleLabel=… onHandle={…} />",
+      "source": "blocks/native-base/pull-up-sheet.tsx"
+    },
+    {
+      "component": "Native / QuantityRow",
+      "language": "react",
+      "importPath": "./native-base/quantity-row.tsx",
+      "name": "QuantityRow",
+      "template": "<QuantityRow title={title} hasMark={hasMark} mark={mark} hasDetail={hasDetail} detail={detail} divider={divider} value=… stepperLabel=… stepperCaption=… stepperOnChange={…} />",
+      "source": "blocks/native-base/quantity-row.tsx"
+    },
+    {
+      "component": "Native / Route",
+      "language": "react",
+      "importPath": "./native-base/route.tsx",
+      "name": "Route",
+      "template": "<Route from={from} fromDetail={fromDetail} to={to} toDetail={toDetail} />",
+      "source": "blocks/native-base/route.tsx"
+    },
+    {
+      "component": "Native / Row",
+      "importPath": "./native-base/row.tsx",
+      "language": "react",
+      "name": "Row",
+      "source": "blocks/native-base/row.tsx",
+      "template": "<Row title={title}{hasDetail ? \" detail=…\" : \"\"} />"
+    },
+    {
+      "component": "Native / RunStop",
+      "language": "react",
+      "importPath": "./native-base/run-stop.tsx",
+      "name": "RunStop",
+      "template": "<RunStop state={state} number={number} place={place} time={time} detail={detail} status={status} onPress={…} />",
+      "source": "blocks/native-base/run-stop.tsx",
+      "values": {
+        "state": {
+          "done": "done",
+          "next": "next",
+          "later": "later"
+        }
+      }
+    },
+    {
+      "component": "Native / Screen",
+      "importPath": "./native-base/screen.tsx",
+      "language": "react",
+      "name": "Screen",
+      "source": "blocks/native-base/screen.tsx",
+      "template": "<Screen title={title}>{body}</Screen>",
+      "supersedes": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+    },
+    {
+      "component": "Native / Scrim",
+      "importPath": "",
+      "language": "raw",
+      "name": "Scrim",
+      "notes": "Drawn by Sheet: there is no code to place for it.",
+      "source": "",
+      "template": "Sheet draws the scrim behind it.",
+      "drawnBy": "sheet"
+    },
+    {
+      "component": "Native / SearchField",
+      "importPath": "./native-base/search-field.tsx",
+      "language": "react",
+      "name": "SearchField",
+      "notes": "state=empty shows the label in value; state=typed shows what was typed.",
+      "source": "blocks/native-base/search-field.tsx",
+      "template": "<SearchField label={placeholder} value={value} onChangeText={…} />"
+    },
+    {
+      "component": "Native / Segments",
+      "language": "react",
+      "importPath": "./native-base/segments.tsx",
+      "name": "Segments",
+      "template": "<Segments segments={…} current=… onChange={…} />",
+      "source": "blocks/native-base/segments.tsx",
+      "values": {
+        "count": {
+          "2": "2",
+          "3": "3"
+        },
+        "current": {
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      }
+    },
+    {
+      "component": "Native / SessionItem",
+      "language": "react",
+      "importPath": "./native-base/session-item.tsx",
+      "name": "SessionItem",
+      "template": "<SessionItem open={open} hasLabel={hasLabel} label={label} title={title} hasTag={hasTag} tag={tag} hasFacts={hasFacts} facts={facts} done={done} divider={divider} content={content} onToggle={…} />",
+      "source": "blocks/native-base/session-item.tsx",
+      "values": {
+        "open": {
+          "false": "false",
+          "true": "true"
+        }
+      }
+    },
+    {
+      "component": "Native / SetRow",
+      "language": "react",
+      "importPath": "./native-base/set-row.tsx",
+      "name": "SetRow",
+      "template": "<SetRow state={state} set={set} value={value} unit={unit} hasEffort={hasEffort} effort={effort} tickLabel={tickLabel} targetLabel={targetLabel} onTick={…} onTarget={…} />",
+      "source": "blocks/native-base/set-row.tsx",
+      "values": {
+        "state": {
+          "todo": "todo",
+          "next": "next",
+          "done": "done"
+        }
+      }
+    },
+    {
+      "component": "Native / Sheet",
+      "importPath": "./native-base/sheet.tsx",
+      "language": "react",
+      "name": "Sheet",
+      "source": "blocks/native-base/sheet.tsx",
+      "template": "<Sheet open={…} title={title} onClose={…}>{content}</Sheet>",
+      "notes": "The sheet over its Scrim in a Modal; Sheet draws both."
+    },
+    {
+      "component": "Native / StatusBar",
+      "importPath": "",
+      "language": "raw",
+      "name": "StatusBar",
+      "notes": "The phone draws its own status bar: there is no code for it.",
+      "source": "",
+      "template": "The phone draws its own status bar.",
+      "drawnBy": "phone"
+    },
+    {
+      "component": "Native / Step",
+      "language": "react",
+      "importPath": "./native-base/step-track.tsx",
+      "name": "Step",
+      "template": "<Step state={state} />",
+      "source": "blocks/native-base/step-track.tsx",
+      "values": {
+        "state": {
+          "done": "done",
+          "current": "current",
+          "planned": "planned"
+        }
+      }
+    },
+    {
+      "component": "Native / StepTrack",
+      "language": "react",
+      "importPath": "./native-base/step-track.tsx",
+      "name": "StepTrack",
+      "template": "<StepTrack steps={steps} />",
+      "source": "blocks/native-base/step-track.tsx"
+    },
+    {
+      "component": "Native / Stepper",
+      "importPath": "./native-base/stepper.tsx",
+      "language": "react",
+      "name": "Stepper",
+      "notes": "size=large is size=\"large\"; size=row leaves size out. least=true is the value at min.",
+      "source": "blocks/native-base/stepper.tsx",
+      "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"} caption={caption} onChange={…} />",
+      "values": { "size": { "large": "large" } },
+      "supersedes": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
+    },
+    {
+      "component": "Native / StockRow",
+      "language": "react",
+      "importPath": "./native-base/stock-row.tsx",
+      "name": "StockRow",
+      "template": "<StockRow level={level} title={title} hasMark={hasMark} mark={mark} hasDetail={hasDetail} detail={detail} quantity={quantity} hasUnit={hasUnit} unit={unit} divider={divider} />",
+      "source": "blocks/native-base/stock-row.tsx",
+      "values": {
+        "level": {
+          "none": "none",
+          "low": "low",
+          "mid": "mid",
+          "high": "high",
+          "full": "full"
+        }
+      }
+    },
+    {
+      "component": "Native / StopPin",
+      "language": "react",
+      "importPath": "./native-base/map-markers.tsx",
+      "name": "StopPin",
+      "template": "<StopPin state={state} number={number} />",
+      "source": "blocks/native-base/map-markers.tsx",
+      "values": {
+        "state": {
+          "done": "done",
+          "next": "next",
+          "later": "later"
+        }
+      }
+    },
+    {
+      "component": "Native / StripCard",
+      "language": "react",
+      "importPath": "./native-base/strip-card.tsx",
+      "name": "StripCard",
+      "template": "<StripCard content={content} />",
+      "source": "blocks/native-base/strip-card.tsx"
+    },
+    {
+      "component": "Native / Tab",
+      "importPath": "./native-base/tab-bar.tsx",
+      "language": "react",
+      "name": "TabBar",
+      "notes": "One entry of TabBar's tabs, an object: its key is the design's, or the last part of the instance's word key. icon (lucide) is optional and is not drawn in the designs.",
+      "source": "blocks/native-base/tab-bar.tsx",
+      "template": "{ key: {key}, label: {label} }",
+      "entry": true,
+      "supersedes": "{ key: …, label: {label} }"
+    },
+    {
+      "component": "Native / TabBar",
+      "importPath": "./native-base/tab-bar.tsx",
+      "language": "react",
+      "name": "TabBar",
+      "notes": "Each tab is at least 48 high. A tab with an icon draws it above its label.",
+      "source": "blocks/native-base/tab-bar.tsx",
+      "template": "<TabBar tabs={…} current={…} onChange={…} />"
+    },
+    {
+      "component": "Native / Text",
+      "importPath": "./native-base/text.tsx",
+      "language": "react",
+      "name": "Text",
+      "source": "blocks/native-base/text.tsx",
+      "template": "<Text size={size} tone={tone} weight={weight}>{text}</Text>",
+      "supersedes": "<Text{tone}>{text}</Text>"
+    },
+    {
+      "component": "PinDots",
+      "language": "react",
+      "importPath": "./native-base/pin-dots.tsx",
+      "name": "PinDots",
+      "notes": "The dots of a PIN entry (the gym's kiosk): how many of four are entered.",
+      "template": "<PinDots entered={…} />",
+      "source": "blocks/native-base/pin-dots.tsx",
+      "values": {
+        "entered": {
+          "0": "0",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4"
+        }
+      }
+    },
+    {
+      "component": "Native / VanMarker",
+      "language": "react",
+      "importPath": "./native-base/map-markers.tsx",
+      "name": "VanMarker",
+      "template": "<VanMarker />",
+      "source": "blocks/native-base/map-markers.tsx"
+    },
+    {
+      "component": "TrendLine",
+      "language": "react",
+      "importPath": "./native-base/trend-line.tsx",
+      "name": "TrendLine",
+      "source": "blocks/native-base/trend-line.tsx",
+      "notes": "The values are data, oldest first.",
+      "template": "<TrendLine values=… label=… />"
+    },
+    {
+      "component": "CheckInCode",
+      "language": "react",
+      "importPath": "./bookings-native-parts/check-in-code.tsx",
+      "name": "CheckInCode",
+      "source": "packs/bookings/blocks/bookings-native-parts/check-in-code.tsx",
+      "notes": "The pattern is a QR code the app draws (Qr).",
+      "template": "<CheckInCode Qr={…} value={…} code={code} next={…} />"
+    },
+    {
+      "component": "Classes list",
+      "language": "react",
+      "importPath": "./bookings-native-timetable/timetable-screen.tsx",
+      "name": "TimetableScreen",
+      "source": "packs/bookings/blocks/bookings-native-timetable/timetable-screen.tsx",
+      "notes": "The member's timetable: book and cancel a class with what they hold.",
+      "template": "<TimetableScreen bookings={…} agreements={…} />"
+    }
+  ],
+  "version": 1
+}

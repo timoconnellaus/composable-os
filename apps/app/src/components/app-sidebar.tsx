@@ -8,12 +8,9 @@
 // On phone widths the shadcn Sidebar renders as a drawer (Sheet); following a link closes it, and
 // each entry is a 44px target (U10).
 
+import { AppSidebar as AppSidebarPart } from "@composable-os/ui/components/app-shell";
 import {
   Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -128,32 +125,32 @@ export function PlacesSidebar({
       aria-label="Main navigation"
       className="h-dvh pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
-      <SidebarHeader>
-        <div className="px-2 py-1.5 text-lg font-semibold tracking-tight">{productName}</div>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupContent>
-            <SidebarMenu data-testid="places-nav">
-              {mine.isPending
-                ? Array.from({ length: 6 }, (_, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity.
-                    <SidebarMenuItem key={i}>
-                      <Skeleton className="h-8 w-full" />
-                    </SidebarMenuItem>
-                  ))
-                : places.map((place) => (
-                    <PlaceLink
-                      key={place.key}
-                      place={place}
-                      active={here?.place.key === place.key}
-                      badge={badge(place)}
-                    />
-                  ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
+      {/* What the sidebar holds is packages/ui's AppSidebar (from the design library): the
+          product's name over the menu. The Sidebar around it is the frame (the drawer on a phone,
+          its edge), so the part fills it, draws no edge of its own and scrolls a long menu. */}
+      <AppSidebarPart
+        className="h-full w-full overflow-y-auto border-r-0 bg-transparent"
+        productName={productName}
+        menu={
+          <SidebarMenu data-testid="places-nav">
+            {mine.isPending
+              ? Array.from({ length: 6 }, (_, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity.
+                  <SidebarMenuItem key={i}>
+                    <Skeleton className="h-8 w-full" />
+                  </SidebarMenuItem>
+                ))
+              : places.map((place) => (
+                  <PlaceLink
+                    key={place.key}
+                    place={place}
+                    active={here?.place.key === place.key}
+                    badge={badge(place)}
+                  />
+                ))}
+          </SidebarMenu>
+        }
+      />
     </Sidebar>
   );
 }

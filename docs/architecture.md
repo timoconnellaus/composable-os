@@ -2741,7 +2741,9 @@ visit); lines (estimate, variation, material, labour) whose words and numbers ar
 written only when a line is made (`editLine` replaces a draft), approved, voided and billed only by
 tools or the host, a variation's lines following it; variations decided by the office on the
 customer's word (`humanOnly`); rates. The `jobs.crew` role reaches jobs, visits and crew places
-through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`. Booking and crewing
+through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`; of a reached job's
+People, the customer's and the tenant's name and primary phone only (`contacts`, `record.contacts`;
+the owner, 2026-12-10). Booking and crewing
 are `jobs:schedule` and `personApproves`; prices are `jobs:prices`, restricted. `unbilled` and
 `exportUnbilled` read what is owed in one statement, in integer minor units; the CSV is audited on
 every call (`auditReads` on a read tool). It adds no rule. Its lines are `billable` (step 8, ADR
@@ -3376,7 +3378,8 @@ its pool's, and the claim row. A CHECK and a trigger refuse a counter past its p
 batch, order included, is not applied; the refusal is `invalid_input` with the numbers, naming the
 counter that refused. Confirm and release are three statements each, idempotent, with no clock: the
 owner (an order, from stage 25) calls them. Records carry read-only `held`, `taken` and `available`;
-`capacity.get` gives staff the numbers and outsiders only what `show` allows;
+`capacity.get` gives staff the numbers and outsiders only what `show` allows (and, on a record a
+waitlist waits for, how many wait and its cut-off, never who: ADR 0433's 2026-12-10 amendment);
 `rec_capacity` and `rec_capacity_claim` are queryable.
 
 **`stock`** (stage 37, [ADR 0680](adr/0680-the-stock-behaviour.md), `packages/sdk/src/stock.ts`,

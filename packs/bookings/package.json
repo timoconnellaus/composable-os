@@ -30,6 +30,8 @@
     "@types/react": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "lucide-react": "1.67.0",
+    "lucide-react-native": "1.67.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-native": "0.88.1",

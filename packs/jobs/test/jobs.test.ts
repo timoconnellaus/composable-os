@@ -124,7 +124,10 @@ describe("the Jobs pack (test host)", () => {
       path: "visit.job",
       live: ["booked"],
       within: { from: "starts", to: "ends", days: 7 },
+      // The client's name and phone (the owner, 2026-12-10): the customer and the tenant only.
+      contacts: { fields: ["customer"], parties: ["tenant"] },
     });
+    expect(crew?.mine?.[VISIT]?.contacts).toBeUndefined();
     const tools = m.tools;
     for (const name of [
       "addLine",
@@ -222,6 +225,21 @@ describe("the crew's reach, as the contract holds it", () => {
       };
     });
     expect(found.join("\n")).toMatch(/states\.follows moves a record from a state outside live/);
+  });
+
+  it("refuses contacts that are not a job's relation to a Person or one of its party roles", () => {
+    const found = issuesWith((m) => {
+      const mine = m.roles?.crew?.mine as Record<string, { contacts?: unknown }>;
+      (mine[JOB] as { contacts: unknown }).contacts = {
+        fields: ["site"],
+        parties: ["neighbour"],
+      };
+    });
+    const text = found.join("\n");
+    expect(text).toMatch(
+      /contacts\.fields\.0: "site" must be a relation field \(one record\) of jobs\.job to person/,
+    );
+    expect(text).toMatch(/contacts\.parties\.0: "neighbour" is not a party role of jobs\.job/);
   });
 
   it("refuses auditReads on a tool that writes (every write is audited already)", () => {
@@ -398,31 +416,74 @@ describe("visits and crew", () => {
 });
 
 describe("the crew's day", () => {
-  it("myVisits lists the caller's booked places with the visit, the job and its site", async () => {
+  it("myVisits lists the caller's booked places with the visit, the job, its site and its client", async () => {
     const soon = new Date(Date.now() + 86_400_000).toISOString();
     const end = new Date(Date.now() + 2 * 86_400_000).toISOString();
-    const { host } = hostWith({
-      ...base(),
-      [VISIT]: [
-        { id: "vis_1", job: "job_1", starts: soon, ends: end, state: "booked", crewNotes: "Dog" },
-      ],
-      [PLACE]: [
-        { id: "pl_1", visit: "vis_1", staff: "usr_crew", starts: soon, ends: end, state: "booked" },
-        {
-          id: "pl_2",
-          visit: "vis_1",
-          staff: "usr_other",
-          starts: soon,
-          ends: end,
-          state: "booked",
-        },
-      ],
-    });
+    const asked: Record<string, unknown>[] = [];
+    const contacts = (input: Record<string, unknown>) => {
+      asked.push(input);
+      return {
+        contacts: [
+          {
+            as: "customer",
+            label: "Customer",
+            via: "field",
+            personId: "per_1",
+            name: "Lee Owner",
+            phone: "0400 000 001",
+          },
+          {
+            as: "tenant",
+            label: "Tenant",
+            via: "party",
+            personId: "per_2",
+            name: "Chloe Davies",
+            phone: "0405 555 334",
+          },
+        ],
+      };
+    };
+    const { host } = hostWith(
+      {
+        ...base(),
+        [VISIT]: [
+          { id: "vis_1", job: "job_1", starts: soon, ends: end, state: "booked", crewNotes: "Dog" },
+        ],
+        [PLACE]: [
+          {
+            id: "pl_1",
+            visit: "vis_1",
+            staff: "usr_crew",
+            starts: soon,
+            ends: end,
+            state: "booked",
+          },
+          {
+            id: "pl_2",
+            visit: "vis_1",
+            staff: "usr_other",
+            starts: soon,
+            ends: end,
+            state: "booked",
+          },
+        ],
+      },
+      undefined,
+      { "record.contacts": contacts },
+    );
     const out = await host.runTool<{ visits: Record<string, unknown>[] }>(
       "myVisits",
       {},
       { caller: CREW },
     );
+    // The tenant is who lets the crew in; the host answers only the job's declared contacts.
+    expect(asked).toEqual([{ object: JOB, id: "job_1" }]);
+    expect(out.visits[0]?.client).toEqual({
+      as: "tenant",
+      label: "Tenant",
+      name: "Chloe Davies",
+      phone: "0405 555 334",
+    });
     expect(out.visits).toHaveLength(1);
     expect(out.visits[0]).toMatchObject({
       id: "vis_1",

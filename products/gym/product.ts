@@ -64,7 +64,7 @@ export const gym = defineProduct({
         label: "Classes",
         icon: "calendar-days",
         holds: [
-          { list: "bookings.class", label: "Timetable" },
+          { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
           { list: "bookings.appointment" },
@@ -78,6 +78,7 @@ export const gym = defineProduct({
         icon: "users",
         holds: [
           { core: "people", label: "Everyone" },
+          { screen: "memberships/queue" },
           { list: "memberships.membership" },
           { list: "memberships.pass" },
           { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
@@ -134,6 +135,8 @@ export const gym = defineProduct({
         label: "Team",
         icon: "contact",
         holds: [
+          // Team home (stage 96 step 4) first: what waits on whoever runs the team (owner's call).
+          { screen: "rostering/home" },
           { screen: "rostering/roster" },
           { screen: "rostering/timeOff" },
           { screen: "rostering/pay" },
@@ -222,11 +225,12 @@ export const gym = defineProduct({
     },
     leaves: [
       // The bank screen is the way in to exercises, the roster to duty shifts, Patterns to duty
-      // series, a person's training to logged sets.
+      // series, a person's training to logged sets, the timetable to classes.
       "programs.exercise",
       "programs.log",
       "rostering.shift",
       "rostering.dutyseries",
+      "bookings.class",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and

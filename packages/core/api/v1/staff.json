@@ -25237,7 +25237,7 @@
     },
     {
       "name": "capacity.get",
-      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. Read-only; claims nothing.",
+      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in, and until when a place taken now may be cancelled in time. With show exact, outsiders are also told how many places it has. Read-only; claims nothing.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -25358,6 +25358,43 @@
                 "type": "null"
               }
             ]
+          },
+          "waitlist": {
+            "description": "Only on a record something can wait for (a class whose bookings have a waitlist)",
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many wait for a place (never who)"
+              },
+              "closesAt": {
+                "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "waiting",
+              "closesAt"
+            ],
+            "additionalProperties": false
+          },
+          "requests": {
+            "description": "Only when what takes the places declares requests (a booking's cancel): until when each, made by one holding a place, enters its first state (cancelled in time), ISO 8601; null when that has no end or cannot be worked out",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         },
         "required": [
@@ -89601,6 +89638,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -89700,6 +89738,89 @@
           "from",
           "to",
           "changes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "record.contacts",
+      "description": "The People a record names and how to reach them: for each of its relations to a Person, and each person who is a party on it (a job's tenant), their name and primary phone. Nothing else of them. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "as": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "via": {
+                  "type": "string",
+                  "enum": [
+                    "field",
+                    "party"
+                  ]
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "phone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "as",
+                "label",
+                "via",
+                "personId",
+                "name",
+                "phone"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "contacts"
         ],
         "additionalProperties": false
       },
@@ -89949,6 +90070,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90015,6 +90137,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90074,6 +90197,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90440,6 +90564,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90771,6 +90896,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90841,6 +90967,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91002,6 +91129,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91112,6 +91240,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91227,6 +91356,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91451,6 +91581,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91603,6 +91734,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91915,6 +92047,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91989,6 +92122,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -92163,6 +92297,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -92227,6 +92362,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -119330,7 +119466,7 @@
     },
     {
       "name": "x.bookings.classList",
-      "description": "A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -119532,6 +119668,13 @@
                     "null"
                   ]
                 },
+                "cancelBy": {
+                  "description": "While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "healthNote": {
                   "description": "A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown.",
                   "type": [
@@ -119555,6 +119698,7 @@
                 "holderId",
                 "bookedBy",
                 "promotedAt",
+                "cancelBy",
                 "healthNote",
                 "passedOver"
               ],
@@ -127272,7 +127416,7 @@
     },
     {
       "name": "x.jobs.myVisits",
-      "description": "The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job and the site's address and hazards. No prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address and hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -127393,6 +127537,48 @@
                     }
                   ]
                 },
+                "client": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "as": {
+                          "type": "string",
+                          "enum": [
+                            "tenant",
+                            "customer"
+                          ]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "as",
+                        "label",
+                        "name",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who lets the crew in: the job's tenant, else its customer; name and phone only"
+                },
                 "site": {
                   "anyOf": [
                     {
@@ -127447,6 +127633,7 @@
                 "lead",
                 "crewNotes",
                 "job",
+                "client",
                 "site"
               ],
               "additionalProperties": false
@@ -130786,12 +130973,72 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
       ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.bankUsage",
+      "description": "How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "exerciseIds": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "usage": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string"
+                },
+                "programs": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "exerciseId",
+                "programs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "capped": {
+            "type": "boolean",
+            "description": "More programs than were read: the counts may be low"
+          }
+        },
+        "required": [
+          "usage",
+          "capped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "programs"
     },
     {
@@ -131138,6 +131385,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -131539,6 +131787,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -131767,6 +132016,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -131843,6 +132093,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -132049,6 +132300,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -132368,6 +132620,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -132770,7 +133023,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -133012,6 +133265,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "coachName": {
+            "type": "string"
           }
         },
         "required": [

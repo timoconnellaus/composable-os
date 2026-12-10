@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-builder` |
-| Files | `program-builder.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-table](/reference/blocks/ui-table/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/) |
+| Files | `program-builder.tsx`, `programs-view.tsx`, `LICENSE` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-table](/reference/blocks/ui-table/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/), [programs-parts](/reference/blocks/programs-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-command](/reference/blocks/ui-command/), [ui-contents](/reference/blocks/ui-contents/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-inline-edit](/reference/blocks/ui-inline-edit/), [ui-outline](/reference/blocks/ui-outline/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-set-line](/reference/blocks/ui-set-line/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-side-panel](/reference/blocks/ui-side-panel/), [ui-to-check](/reference/blocks/ui-to-check/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-assistant-message](/reference/blocks/ui-assistant-message/), [ui-plan-grid](/reference/blocks/ui-plan-grid/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

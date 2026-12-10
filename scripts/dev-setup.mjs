@@ -228,9 +228,15 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
     ]),
   );
   const programs = Object.fromEntries(
-    ["index.ts", "tools.ts", "layout.ts", "dashboards.ts", "authoring.ts", "display.ts"].map(
-      (file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")],
-    ),
+    [
+      "index.ts",
+      "tools.ts",
+      "layout.ts",
+      "dashboards.ts",
+      "authoring.ts",
+      "display.ts",
+      "exercise-options.ts",
+    ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
   const courses = Object.fromEntries(

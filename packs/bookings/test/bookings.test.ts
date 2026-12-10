@@ -70,6 +70,9 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         id: "cls_1",
         status: "available",
         available: 9,
+        places: 14,
+        waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
+        requests: { cancel: "2026-12-02T03:00:00.000Z" },
       }),
       "person.get": (input) =>
         input.id === "per_ann" ? { id: "per_ann", displayName: "Ann" } : null,
@@ -542,7 +545,9 @@ describe("bookings pack (test host)", () => {
         room: { id: "room_1", name: "Main room" },
         staffMember: { id: "coach_1", name: "Robin", photo: null },
         notes: "Bring a towel",
-        places: { status: "available", available: 9 },
+        places: { status: "available", available: 9, places: 14 },
+        waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
+        cancelBy: "2026-12-02T03:00:00.000Z",
       },
     ]);
     const asked = h.calls.find((c) => c.operation === "public.list");
@@ -762,12 +767,31 @@ describe("bookings pack (test host)", () => {
         input.object === "bookings.booking"
           ? {
               items: [
-                { id: "bkg_1", values: { class: "cls_1", state: "booked", holder: "pass_1" } },
+                {
+                  id: "bkg_1",
+                  values: { class: "cls_1", state: "booked", holder: "pass_1" },
+                  createdAt: "2098-12-30T09:00:00.000Z",
+                },
+                {
+                  id: "bkg_2",
+                  values: { class: "cls_1", state: "booked", holder: "pass_1" },
+                  createdAt: "2098-12-31T09:00:00.000Z",
+                },
               ],
             }
           : {
               items: [{ id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } }],
             },
+      // The host's answer of until when a cancel is in time: the first in time, the second late.
+      "state.resolve": (input) =>
+        input.id === "bkg_1"
+          ? {
+              state: "cancelled",
+              label: "Cancelled",
+              from: "booked",
+              until: "2098-12-31T23:00:00.000Z",
+            }
+          : { state: "late_cancelled", label: "Cancelled late", from: "booked", until: null },
     });
     const out = await h.runTool<{ bookings: Record<string, unknown>[] }>(
       "mine",
@@ -784,7 +808,10 @@ describe("bookings pack (test host)", () => {
         staffMember: "Robin",
         room: "Main room",
         classState: "scheduled",
+        bookedAt: "2098-12-30T09:00:00.000Z",
+        cancelBy: "2098-12-31T23:00:00.000Z",
       }),
+      expect.objectContaining({ id: "bkg_2", cancelBy: null }),
     ]);
     expect(h.calls.some((c) => c.operation === "record.list")).toBe(false);
     // Their own by default; a child's with personId (the seam decides whether they may).
@@ -938,8 +965,16 @@ describe("bookings pack (test host)", () => {
     );
   });
 
-  it("classList shows staff the class's bookings with names", async () => {
-    const h = host();
+  it("classList shows staff the class's bookings with names, and until when a cancel is in time", async () => {
+    // The host's answer of until when a cancel is in time, as mine gives a member (12271, 12948).
+    const h = host({
+      "state.resolve": () => ({
+        state: "cancelled",
+        label: "Cancelled",
+        from: "booked",
+        until: "2098-12-31T23:00:00.000Z",
+      }),
+    });
     const out = await h.runTool<{ bookings: unknown[] }>(
       "classList",
       { classId: "cls_1" },
@@ -954,6 +989,7 @@ describe("bookings pack (test host)", () => {
         holderId: null,
         bookedBy: null,
         promotedAt: null,
+        cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
         passedOver: null,
       },

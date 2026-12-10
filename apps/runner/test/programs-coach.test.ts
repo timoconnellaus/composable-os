@@ -357,6 +357,8 @@ describe("the coach role (ADR 0889)", () => {
         "record.versions",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
+        // The bank's usage counts, read as the bank is (stage 96 step 11).
+        "x.programs.bankUsage",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",

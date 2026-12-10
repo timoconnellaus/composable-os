@@ -1,6 +1,7 @@
 # The owner's design decisions
 
-One line per decision the owner makes on a mockup or a walkthrough: the screen, what they chose or
+One line per decision the owner makes on a design (a FigCraft frame; before 2026-12-08, a mockup)
+or a walkthrough: the screen, what they chose or
 changed, and their reason in their own words. A reason that comes up twice becomes a line in
 `rubric.md`, or a check, if it can be one.
 
@@ -44,3 +45,36 @@ changed, and their reason in their own words. A reason that comes up twice becom
   only when the record's zone is not the business's (`.kim/mockups/cos-59-mockup-a.html`), over B
   (nothing added): "here the zone is the point", ADR 0460 already names it this way for events,
   and shown only when it differs most forms are unchanged.
+- 2026-12-08, one work order's progress steps (the Tradies staff app, `design/apps/trade/staff/work-order`):
+  the first step read "Taken". "What does 'taken' mean here - it's ambiguous." He asked for the
+  cause and a rule rather than a fix: U38, a label is understood by itself.
+- 2026-12-08, the Tradies landing page's reasons to switch: "No contract, and a price you can see"
+  was rejected. "This is common AI phrasing. It feels weird. I would have said: no lock-in contract
+  and clear pricing." The rule from it is U39, name a thing by the name people already use. The
+  three reasons as agreed: no lock-in contract and clear pricing; route planning for the whole
+  team, included; built for real estate agency work.
+- 2026-12-08, the Tradies landing page: "A mobile app for crews is part of the first version" was
+  rejected. "Don't mention versions, architecture, etc." The rule from it is U40, say what it does,
+  not how or when it was built.
+- 2026-12-08, the Tradies landing page: "Every part, with a column for each place" was rejected
+  ("that stupid AI wording"), and he asked for the rules of conorbronsdon/avoid-ai-writing to be
+  part of the project's rules. The rule from it is U41, words read as a person wrote them.
+- 2026-12-08, the Tradies landing page: "Every office screen works on a phone" was rejected. "This
+  is expected - it doesn't need to be said." The rule from it is U42, leave out what the reader
+  already expects. The line "In development with our first customer" is not shown anywhere on the
+  page either.
+- 2026-12-08, the Tradies landing page's look: "The website has no character either", beside a
+  hi-vis workwear advert, and "The screenshots on the website look terrible... It's not how landing
+  pages present these things." The rules from it are U43, a site looks like the trade it serves,
+  and U44, composed shots instead of screenshots. Stock photographs of tradies in hi-vis stand in
+  until the first customer's own are taken.
+- 2026-12-08, the Tradies theme: hi-vis yellow on a charcoal frame.
+- 2026-12-08, the Tradies designs, five flaws given rules before any fix: a toast over a row or a
+  button (U45), tabs that do not fit (U46), a pane with no empty look (U47), a long address pushing
+  the name off a row (U48), one fact in several reds (U49).
+- 2026-12-08, the work orders list (`design/apps/trade/staff/work-orders`): a work order whose
+  tenant has agreed a time, with the visit not yet booked, gets its own group, "Ready to book".
+- 2026-12-08, the Tradies designs: the owner picked an option for each of the 20 flows, each the
+  recommended one (`design/apps/trade/OPTIONS.md`).
+- 2026-12-08, the storeperson's tab and screen: "Stocktake", the trade's word, over "Counts" and
+  "Stock takes" (U39).

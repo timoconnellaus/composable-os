@@ -239,3 +239,9 @@ are gone.
   by suggested place. A place holds no record list for a pack role: the small shell has no record
   pages. The route guard opens the routes its places give (and a person's page under Members for
   a role that finds people by name), and every other page stays "not found".
+
+**Amended 2026-12-10 (stage 96 step 7):** a screen is also given `links` (`ScreenLinks` in
+`@composable-os/client`): the address of its pack's other screens (on a record when given), of a
+record's page, and a way to go to one. A generated view's back link, a timetable's class and a
+button to the desk need somewhere to go; the addresses stay the admin's, and what each shows is
+still the host's.

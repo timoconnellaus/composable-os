@@ -483,11 +483,14 @@ export const today = defineTool({
     "A person's own sessions on a date (default today, UTC: pass the person's local date), " +
     "each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
-    "person. A class type's sessions are programs.classToday. Read-only.",
+    "person. A class type's sessions are programs.classToday. coachName is who assigned the " +
+    "person's latest active program, when someone did, so an empty day can name who programs " +
+    "them. Read-only.",
   input: z.object({ date: date.optional(), personId: personInput }),
   output: z.object({
     date: z.string(),
     sessions: z.array(sessionOut.extend({ exercises: z.array(exerciseOut) })),
+    coachName: z.string().optional(),
   }),
   risk: "read",
   audiences: ["staff", "customer"],
@@ -509,7 +512,18 @@ export const today = defineTool({
       const session = sessionOf(record);
       sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
     }
-    return { date: day, sessions };
+    // Who programs the person: the one who assigned their latest active program.
+    const latest = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "kind", op: "eq", value: "personal" },
+        { field: "state", op: "eq", value: "active" },
+        person,
+      ),
+      sort: { field: "startDate", direction: "desc" },
+      limit: 1,
+    });
+    const coachName = text(latest.items[0]?.values.assignedByName);
+    return { date: day, sessions, ...(coachName ? { coachName } : {}) };
   },
 });
 
@@ -1046,6 +1060,50 @@ export const history = defineTool({
       sets: sets.items.map((s) => ({ ...loggedOf(s), date: text(s.values.date) })),
       best: bestOf(sets.items),
       capped: sets.capped,
+    };
+  },
+});
+
+/** Every bank exercise a layout names, wherever it is (a warm-up, an item, a level). */
+function exercisesNamed(layout: unknown, into = new Set<string>()): Set<string> {
+  if (Array.isArray(layout)) for (const v of layout) exercisesNamed(v, into);
+  else if (layout && typeof layout === "object")
+    for (const [k, v] of Object.entries(layout)) {
+      if (k === "exercise" && typeof v === "string") into.add(v);
+      else exercisesNamed(v, into);
+    }
+  return into;
+}
+
+export const bankUsage = defineTool({
+  description:
+    "How many programs use each bank exercise: the working copy of every program this person " +
+    "may read, counted once a program however often it names the exercise. Give exerciseIds for " +
+    "those only; an exercise no program uses is 0. What the bank's list shows beside each " +
+    "exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.",
+  input: z.object({ exerciseIds: z.array(id).max(500).optional() }),
+  output: z.object({
+    usage: z.array(z.object({ exerciseId: z.string(), programs: z.number() })),
+    capped: z.boolean().describe("More programs than were read: the counts may be low"),
+  }),
+  risk: "read",
+  audiences: ["staff"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const programs = await all(
+      ctx,
+      PROGRAM,
+      undefined,
+      { field: "updatedAt", direction: "desc" },
+      2000,
+    );
+    const counts = new Map<string, number>();
+    for (const p of programs.items)
+      for (const e of exercisesNamed(p.values.layout)) counts.set(e, (counts.get(e) ?? 0) + 1);
+    const ids = input.exerciseIds ?? [...counts.keys()].sort();
+    return {
+      usage: ids.map((exerciseId) => ({ exerciseId, programs: counts.get(exerciseId) ?? 0 })),
+      capped: programs.capped,
     };
   },
 });

@@ -4,6 +4,12 @@ import { createElement } from "react";
 
 type IconProps = { size?: number; color?: string; strokeWidth?: number };
 
+export const ArrowRight = (_: IconProps) =>
+  createElement("rn-icon", { "data-icon": "arrow-right" });
+export const Check = (_: IconProps) => createElement("rn-icon", { "data-icon": "check" });
+export const ChevronRight = (_: IconProps) =>
+  createElement("rn-icon", { "data-icon": "chevron-right" });
+export const Delete = (_: IconProps) => createElement("rn-icon", { "data-icon": "delete" });
 export const ChevronLeft = (_: IconProps) =>
   createElement("rn-icon", { "data-icon": "chevron-left" });
 export const Minus = (_: IconProps) => createElement("rn-icon", { "data-icon": "minus" });

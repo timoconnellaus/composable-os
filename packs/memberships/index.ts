@@ -829,6 +829,16 @@ export default defineExtension({
       opens: ["holdings", "givePass"],
       record: { object: "person", as: "personId", tab: "overview" },
     },
+    // The memberships that need someone (stage 96 step 9): failing payments, first payments not
+    // made, memberships set to end and paused ones, grouped, for the staff who look after them.
+    queue: {
+      // Named by what it holds, beside the Memberships list in the same place (as To review is).
+      label: "To sort",
+      block: "memberships-queue",
+      export: "MembershipsQueue",
+      place: { key: "people", order: 20 },
+      opens: ["holdings"],
+    },
   },
   // Its section of My account (stage 48, ADR 0710): a member's memberships and passes, and a linked
   // child's (both open to guardians), shown once they or the child hold one.

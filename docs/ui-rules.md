@@ -526,6 +526,14 @@ number. A row that only opens the order's page breaks it.
 
 **Source:** ADR 1080; Material and Apple bottom sheets.
 
+**Amended 2026-12-08 (the owner):** a row acts in place only when the row shows everything the
+action will do. Otherwise the row has no button: pressing it opens the item, and the action is
+there with what it depends on. On the Tradies work orders list a row carried "Text again" and
+"Pass back", and the owner could not tell what had been texted or what would be sent: "I would
+open their record - then it might show the message chain with a quick follow up prepared that I
+can send in one press." "Send invoice" on a row that shows the invoice's number, amount and who it
+goes to passes. "Text again" on a row that shows neither the last text nor the next one breaks it.
+
 ### U31. A tab exists because someone goes there to do something
 
 **Rule:** a place's tab is a job someone comes to do. Records reached from somewhere else show on
@@ -579,6 +587,13 @@ built screen in a `kim review`.
 running, once. A binding to an agreed pattern (U37) is approved by the owner in the component
 workbench, drawn from sample rows at its four widths, many in one sitting.
 
+**Amended 2026-12-08 (owner):** the design a screen is built from is its frame in FigCraft, drawn
+from the shared parts' components ([`design/README.md`](../design/README.md)). The frame takes the
+place of the mockup for a hand-written block and of the workbench approval for a binding; the
+component workbench is dropped. The PR links the agreed frame and its exported picture in place of
+a mockup. A pattern is still agreed running, once, and the owner still passes every built screen
+in a `kim review`, checked against its frame.
+
 **Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
 "Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
 
@@ -589,7 +604,10 @@ workbench, drawn from sample rows at its four widths, many in one sitting.
 **Rule:** every screen passes nine tests:
 1. It shows things as people know them: pictures, names, prices, and dates and states in words,
    never ids or raw field values.
-2. It answers the job's question (what's waiting, what's on, what sold) before any list.
+2. It answers the job's question (what's waiting, what's on, what sold) before any list. The
+   answer is the page's own counts: the count beside the title and beside each group. It is not a
+   sentence under the title that repeats them. (Changed 2026-12-09, the owner: the sentence is
+   removed everywhere.)
 3. It has one obvious main action, placed where the work is.
 4. It shows only the fields this job needs, never one shown because the object happens to have it.
 5. Its density suits the job: roomy for a front-desk tablet, compact for a back-office list.
@@ -668,7 +686,8 @@ declaration. It stays tailored only while each slot is a decision somebody made:
 the fields is the generic screen again.
 
 **Check:** the object's binding fills every required slot and passes `cos ext check`, which prints
-its table of the nine tests (U34). The owner approved it in the workbench. A slot or option is added to a pattern
+its table of the nine tests (U34). The owner approved it in the workbench (amended 2026-12-08: he
+agrees its FigCraft frame instead, U33; the workbench is dropped). A slot or option is added to a pattern
 only by a dated line in `screen-patterns.md` the owner agreed.
 
 **Example:** faults to fix as a queue binding: the item's name and photo, what is wrong, how bad,
@@ -677,3 +696,283 @@ that lists ten of the fault's fields as columns cannot be written; a pattern giv
 option to allow it breaks this rule.
 
 **Source:** ADR 1120; Shopify Polaris's resource index and detail patterns.
+
+### U38. A label is understood by itself
+
+**Rule:** a label read alone says what it names. A step or a state names its thing ("Access") or
+says what happened to what ("Order received"). It is never a bare verb form that leaves out who
+did it or what it was done to, and labels that sit together are the same kind of word.
+
+**Why:** a work order's progress read "Taken, Access, First visit, Approval, Work, Report,
+Invoice". "Taken" could mean the office received the order, a technician picked the job up, or
+something was taken away, and it was the one verb in a row of things (the owner, 2026-12-08). The
+person who wrote it knew which was meant, so nobody checked that a reader would.
+
+**Check:** read each label with the rest of the screen covered. If "by whom?", "of what?" or
+"which one?" can be asked of it and it does not answer, it breaks this rule. In a row of steps,
+tabs or states, every label is the same kind of word: all things, or all things done. A label that
+is not one of the product's terms (U6, U32) is plain words for what it means. Labels are checked
+where they live, in the message files (U32): each carries a note of where it shows and what sits
+beside it, a lint and a reviewer read it with only that note, and a design's text is named by its
+message key so it is checked before the screen is built (agreed 2026-12-08).
+
+**Example:** "Order received" as the first step of a work order. "Taken", "Done", "Sent" or "Open"
+alone on a step breaks it when nothing beside it says what was taken, done, sent or is open.
+
+**Source:** the owner's review of the work order's design, 2026-12-08; Nielsen, match between
+system and the real world.
+
+### U39. Name a thing by the name people already use
+
+**Rule:** where the business or its trade has a usual term ("clear pricing", "lock-in contract",
+"work order"), use it. Don't re-describe it as a phrase about the reader, and don't cut the word
+that carries the meaning to make a line shorter. This holds for every word a person reads: a
+screen, a message, a website.
+
+**Why:** a reason to switch was written as "No contract, and a price you can see". The owner
+(2026-12-08): "This is common AI phrasing. It feels weird. I would have said: no lock-in contract
+and clear pricing." The line swapped two terms the trade already has for a phrase the reader must
+translate back, and dropped "lock-in", the word the claim was about. Both came from writing for
+rhythm instead of naming the thing.
+
+**Check:** would the reader say this phrase out loud to a colleague? If they would use a plainer,
+standard term, use that. Read each claim without its rhythm: every word in it is needed for it to
+be true, and no word it needs is missing.
+
+**Example:** "No lock-in contract and clear pricing" passes. "No contract, and a price you can
+see" breaks it twice; so does "software that works the way you do".
+
+**Source:** the owner's review of the Tradies landing page's reasons, 2026-12-08; U6.
+
+### U40. Say what it does, not how or when it was built
+
+**Rule:** words a customer reads say what the product does for them. They do not mention
+versions, phases or a roadmap ("the first version", "phase two", "coming soon"), the architecture
+or what it is built on, or how the work was done. This holds on a site, in a screen and in a
+message.
+
+**Why:** the Tradies landing page said "A mobile app for crews is part of the first version". The
+owner (2026-12-08): "don't mention versions, architecture, etc." A version is the maker's way of
+seeing the product. The reader only wants to know whether there is a mobile app for crews.
+
+**Check:** search the words for version, phase, release, roadmap, first, soon, built on, powered
+by, under the hood, and the names of the platform's own parts. Each either goes, or is rewritten
+as what the reader gets. Whether something can be used today is a fact the reader needs: say it
+once, plainly, where they decide ("Join the waitlist"), not as a label on each feature.
+
+**Example:** "A mobile app for crews" passes. "A mobile app for crews is part of the first
+version", "Also in the first version" and "Built on Composable OS" break it.
+
+**Source:** the owner's review of the Tradies landing page, 2026-12-08; U14.
+
+### U41. Words read as a person wrote them
+
+**Rule:** every word a person reads (a screen, a message, an email, a site, a document for a
+customer) passes the `avoid-ai-writing` skill
+([`.claude/skills/avoid-ai-writing`](../.claude/skills/avoid-ai-writing/SKILL.md)): its word
+lists, its pattern catalogue and its severity tiers. Its P0 and P1 findings are fixed before the
+words are shown to the owner; P2 before they ship. A heading, caption or description is also a
+sentence a person would say, with a verb: not a clipped phrase joined by a comma, and not a
+description of how the screen is laid out.
+
+**Why:** the owner found the same fault three times in one day (2026-12-08): "No contract, and a
+price you can see" (U39), "A mobile app for crews is part of the first version" (U40), and "Every
+part, with a column for each place" ("that stupid AI wording"). Each was plausible to the agent
+that wrote it. A catalogue of the patterns, with a detector, catches what a single rule misses.
+
+**Check:** run the skill in detect mode over the words (for a file,
+`node .claude/skills/avoid-ai-writing/scripts/detect.js --file <file> --context <general|technical|marketing|personal>
+--source-mode <plain|rendered-markdown>`), read each hit against its pass conditions, and fix the
+real ones. Then say each heading and caption aloud: a phrase shaped "X, with Y", "X, by Y" or
+"X, Y first" fails. The skill's own limits hold: its hits are things to check, not proof, and a
+quotation, a name or a term of the trade is left alone. Labels are checked where they live, in the
+message files (U38).
+
+**Example:** "See how many of each part are in the warehouse and in each van" passes. "Every part,
+with a column for each place" breaks it, as does a list of three adjectives where one fact would
+do.
+
+**Source:** the owner, 2026-12-08; conorbronsdon/avoid-ai-writing (MIT), vendored (UPSTREAMS.md).
+
+### U42. Leave out what the reader already expects
+
+**Rule:** a page or a screen does not state what every product of its kind does. It says what is
+different, what the reader has to decide and what they cannot work out for themselves.
+
+**Why:** the owner read "Every office screen works on a phone" on the Tradies landing page
+(2026-12-08): "This is expected - it doesn't need to be said." A line like that spends the reader's
+attention and makes the product sound unsure of itself.
+
+**Check:** for each heading, line and caption, ask whether a competitor's page could carry it
+unchanged and whether a reader would be surprised to learn the opposite. If both are yes, it goes.
+
+**Example:** "Route planning for the whole team is included" passes, since competitors charge extra
+for it. "Works on a phone", "Easy to use" and "Your data is saved" break it.
+
+**Source:** the owner, 2026-12-08.
+
+### U43. A site looks like the trade it serves
+
+**Rule:** a product's site takes its photography, type and colour from the world of the people it
+sells to. For Tradies that is hi-vis workwear, vans and tools, heavy condensed capitals, and the
+product's yellow on black.
+
+**Why:** the owner saw a black page with product pictures in boxes and said "The website has no
+character either" (2026-12-08), beside a workwear advert a tradie would recognise as theirs. A page
+that could belong to any software company tells the visitor it was not made for them.
+
+**Check:** cover the logo and the words. If the page could be selling payroll or a developer tool,
+it fails. Photographs show the trade's people at work, and a stand-in photograph is marked in the
+source to be replaced with the customer's own.
+
+**Example:** a plumber in a hi-vis shirt beside a van, with the heading in heavy capitals, passes.
+A dark gradient with a glowing grid behind a screenshot breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U44. A site shows the product as composed shots, not screenshots
+
+**Rule:** a picture of the product on a site is one part of a real screen, enlarged until it reads
+at a glance, set in a device or on a photograph. A whole screen pasted into a box is not used.
+
+**Why:** the owner on the Tradies landing page (2026-12-08): "The screenshots on the website look
+terrible. It looks like a default shadcn app... It's not how landing pages present these things."
+A whole screen shrunk to fit a column cannot be read, so it shows only that the product is a web
+app.
+
+**Check:** each product picture makes one point, and its text is readable at the size it is shown
+on a phone. A phone screen sits in a phone. What the picture shows exists in the design files.
+
+**Example:** the crew's map with the van on its route, inside a phone, passes. So does one stock
+row with the van that is below its minimum. The whole Stock screen at a third of its size breaks
+it.
+
+**Source:** the owner, 2026-12-08.
+
+### U45. A toast never covers a button or the row it reports on
+
+**Rule:** a toast sits clear of the bottom bar, the screen's main button and the row it is about.
+
+**Why:** in the Tradies phone designs a toast confirming a change covered the last row of the list
+and, on a tall screen, the main button (2026-12-08). The person could not see the result or press
+the next thing until it went away.
+
+**Check:** each frame that shows a toast is drawn on the shortest and the tallest phone. Nothing a
+person can press is under the toast, and the row it names is visible.
+
+**Example:** "Transfer sent" above the tab bar, with the transfer's row in view, passes. The same
+toast over the "Receive" button breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U46. A tab bar is drawn at the narrowest phone, with every label in full
+
+**Rule:** a phone's tab bar has at most five tabs, each label is one or two short words, and no
+label is cut off at the narrowest phone the product supports.
+
+**Why:** the storeperson's four tabs in the Tradies app did not fit the tab bar (2026-12-08). A tab
+whose label is cut off is a tab nobody can name.
+
+**Check:** the tab bar is drawn at 320 wide with the longest set of tabs any role has, in each
+language the product ships in.
+
+**Example:** "Today", "Jobs", "Stock", "Me" passes. "Deliveries to receive" as a tab label breaks
+it.
+
+**Source:** the owner, 2026-12-08; Apple and Material tab bar guidance.
+
+### U47. A pane that can be empty is drawn empty
+
+**Rule:** a layout with a pane that depends on a list or a selection has a frame for an empty list
+and a frame for nothing selected.
+
+**Why:** the list beside the open item in the Tradies designs had no look for nothing open
+(2026-12-08), so the first thing a person would see on that screen was never designed.
+
+**Check:** each such layout in a design file has both frames, and the empty pane says what goes
+there only where the person would not know (U10).
+
+**Example:** the visits to arrange list with no visit open, showing the list at full width, passes.
+A flow whose every frame has an item open breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U48. A row is drawn with its longest real value
+
+**Rule:** a row's design says which field shortens first when the row runs out of room. The field
+that names the row never shortens.
+
+**Why:** a long address pushed the tenant's name off a work order row in the Tradies designs
+(2026-12-08). Sample data with short values hides this until real data arrives.
+
+**Check:** each row is drawn once with the longest value each field really takes (a full street
+address, a double-barrelled name, a seven-figure amount) at the narrowest width. The naming field
+shows in full.
+
+**Example:** "Grace Papadopoulos-Henderson" in full with the address ending in "…" passes. The
+address in full with "Grace Pap…" breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U49. One fact gets one mark on a screen
+
+**Rule:** a fact that needs attention is marked once on a screen: in one place, in one colour.
+
+**Why:** in the Tradies designs a late visit and a part below its minimum each showed in two or
+three reds on the same screen (2026-12-08): a red number, a red badge and a red line. Three marks
+read as three problems.
+
+**Check:** for each warning on a frame, count its marks. More than one fails, and so do two shades
+of the same warning colour.
+
+**Example:** a stock count below its minimum shown as a red number passes. The red number beside a
+red "Low" badge in a row with a red edge breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U50. Cards in a row are one height, and their parts line up across the row
+
+**Rule:** every card in a row takes the tallest card's height. The label, the number and the note
+each start at the same height in every card.
+
+**Why:** the six count cards above the Tradies work orders list were three different heights, and
+their numbers sat at two heights, because some labels wrapped to two lines (2026-12-09). Each card
+took its own content's height, and the row did not stretch them. The eye reads a ragged row as a
+fault before it reads a number.
+
+**Check:** in each row of cards, measure every card's height and where each part starts. Any
+difference fails. A label fits on one line at the narrowest desktop width, or every label in the
+row keeps room for the same number of lines. `node design/check.mjs` fails a design file with a
+row of the same card at different heights.
+
+The cells of a grid (a week of shifts, one row per person) follow the same rule whatever each
+cell holds: a shift, a day away and a day with nothing are one part in three states, all one
+height. The roster drew "At TAFE" as a one-line part beside two-line shifts, and the check missed
+it because it compared only cards of the same part (2026-12-09). It now compares the cards in the
+cells of a grid row by height whatever part each is.
+
+A chart's legend is not a grid: its keys (`LegendKey`) each hold the mark of their own series, a
+bar's swatch beside a dashed line, and the marks are not cards. The check leaves a row of legend
+keys out, and nothing else (2026-12-09).
+
+**Example:** "Awaiting tenant" and "Order received" on one line each, their counts on one line
+across the row, passes. "Waiting on the tenant" on two lines beside "Order received" on one, with
+the count below each, breaks it.
+
+**Source:** the owner, 2026-12-09.
+
+### U51. A count is the number of rows under it
+
+**Rule:** a count beside a heading, a tab or a group is the number of rows that heading holds, on
+every screen and at every width. A screen drawn after an action shows the count after it.
+
+**Why:** a badge that says 2 above three rows makes the reader count the rows and then doubt both.
+
+**Check:** count the rows under each heading with a count. `node design/check.mjs` fails a design
+file where a group's count is not its rows, unless the product's story names the screen as a list
+that runs past the picture.
+
+**Example:** "Waiting on the tenant 3" above three work orders passes. The same heading still
+saying 2 after a third tenant is texted breaks it.
+
+**Source:** the review by eye of 2026-12-09.

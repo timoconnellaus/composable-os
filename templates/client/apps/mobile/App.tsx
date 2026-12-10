@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { AccountTab } from "./src/account.tsx";
+import { theme } from "./src/blocks/native-base/theme.ts";
 import { hostSession } from "./src/host.ts";
 import { secureRandom } from "./src/secure-random.ts";
 import { secureStore } from "./src/secure-store.ts";
@@ -122,7 +123,13 @@ function SimpleInput(props: { label: string; value: string; onChange: (v: string
 const styles = StyleSheet.create({
   app: { flex: 1 },
   body: { flex: 1, padding: 16, gap: 12 },
-  title: { fontSize: 24, fontWeight: "600" },
-  input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 10 },
+  title: { fontFamily: theme.font.family, fontSize: 24, fontWeight: "600" },
+  input: {
+    fontFamily: theme.font.family,
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    padding: 10,
+  },
   tabs: { flexDirection: "row", justifyContent: "space-around", paddingBottom: 16 },
 });

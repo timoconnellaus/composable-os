@@ -1,0 +1,14 @@
+{
+  "name": "ui-spending-limit",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "spending-limit.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

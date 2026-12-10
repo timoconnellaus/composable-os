@@ -1,0 +1,15 @@
+{
+  "name": "ui-contents",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "contents.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {}
+}

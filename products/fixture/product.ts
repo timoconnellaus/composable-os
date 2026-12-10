@@ -74,14 +74,19 @@ export const fixture = defineProduct({
         key: "jobs",
         label: "Jobs",
         icon: "wrench",
-        holds: [{ list: "jobs.job" }, { list: "jobs.visit" }, { list: "jobs.site" }],
+        holds: [
+          { screen: "jobs/workOrders" },
+          { list: "jobs.job" },
+          { list: "jobs.visit" },
+          { list: "jobs.site" },
+        ],
       },
       {
         key: "bookings",
         label: "Bookings",
         icon: "calendar-days",
         holds: [
-          { list: "bookings.class", label: "Timetable" },
+          { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
           { list: "bookings.appointment" },
@@ -93,7 +98,11 @@ export const fixture = defineProduct({
         key: "members",
         label: "Members",
         icon: "contact",
-        holds: [{ list: "memberships.membership" }, { list: "memberships.pass" }],
+        holds: [
+          { screen: "memberships/queue" },
+          { list: "memberships.membership" },
+          { list: "memberships.pass" },
+        ],
       },
       {
         key: "payments",
@@ -130,6 +139,8 @@ export const fixture = defineProduct({
       members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
     },
     // A contact's page opens on its timeline; each pack's tab after.
+    // The timetable screen is the way in to classes (stage 96 step 7).
+    leaves: ["bookings.class"],
     recordTabs: {
       person: [
         { key: "messages", label: "Timeline" },

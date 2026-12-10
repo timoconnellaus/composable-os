@@ -17,7 +17,8 @@
 //     and with Rostering installed only a rosterer says who works it (ADR 0626);
 //   - a crew account (`jobs.crew`) reaches only the jobs, visits and crew places of its own live
 //     crew places, from a week before the visit to a week after (`mine`, ADR 0755), and reads no
-//     line, rate or price;
+//     line, rate or price; of those jobs' People, the customer's and the tenant's name and primary
+//     phone only (`contacts`, record.contacts; the owner, 2026-12-10);
 //   - a line's money and what it belongs to are written only by the pack's tools (`readOnly`), and
 //     only while it is a draft; approving, voiding and billing it are moves only tools or the host
 //     make (ADR 0513), so an approved line cannot be edited, re-pointed or put in the Trash by a
@@ -275,6 +276,8 @@ export default defineExtension({
       "agreement.record.handover",
       "agreement.record.office",
       "agreement.record.acceptances",
+      // The client's name and phone on the crew's day (myVisits).
+      "record.contacts",
     ],
     modules: ["ops"],
   },
@@ -292,12 +295,18 @@ export default defineExtension({
       label: "Crew",
       description:
         "Works on customers' jobs: sees the jobs, visits and sites they have a place on, from a " +
-        "week before the visit to a week after, marks a visit on the way, on site and done, " +
-        "records materials and proposes extra work. Sees no prices.",
+        "week before the visit to a week after, and the name and phone of the customer and the " +
+        "tenant there, marks a visit on the way, on site and done, records materials and " +
+        "proposes extra work. Sees no prices.",
       permissions: [CREW],
       read: [JOB, VISIT, PLACE, VISIT_TYPE],
       mine: {
-        [JOB]: crewReach("visit.job"),
+        // The client's name and phone for its own visits (the owner, 2026-12-10): the job's
+        // customer and its tenant, through record.contacts. Nothing else of them, and no price.
+        [JOB]: {
+          ...crewReach("visit.job"),
+          contacts: { fields: ["customer"], parties: ["tenant"] },
+        },
         [VISIT]: crewReach("visit"),
         [PLACE]: crewReach(),
       },
@@ -1139,5 +1148,17 @@ export default defineExtension({
     startSignOff,
     unbilled,
     exportUnbilled,
+  },
+  // The Jobs office's screens (stage 96 step 2), generated from the trades designs: the work orders
+  // list, the open jobs by stage. Gated by the office's read of a job (jobSummary, staff who manage
+  // jobs); the host refuses anything else the screen asks.
+  screens: {
+    workOrders: {
+      label: "Work orders",
+      block: "jobs-work-orders",
+      export: "WorkOrders",
+      place: { key: "jobs", order: 5 },
+      opens: ["jobSummary"],
+    },
   },
 });

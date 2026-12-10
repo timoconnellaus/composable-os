@@ -2058,6 +2058,15 @@ export default defineExtension({
   // host refuses the rest): the desk, any member of staff or a coach granted `bookings:desk`; the
   // list, the coach role or any member (a viewer cannot tick). Never a customer's tool.
   screens: {
+    // The staff timetable (stage 96 step 7): the week's classes from the day view; a class opens
+    // its class list. In the gym's menu as "Timetable", in place of the classes' list.
+    timetable: {
+      label: "Timetable",
+      block: "bookings-staff-timetable",
+      export: "StaffTimetable",
+      place: { key: "bookings", order: 5 },
+      opens: ["day"],
+    },
     desk: {
       label: "Front desk",
       block: "bookings-desk",
@@ -2073,6 +2082,14 @@ export default defineExtension({
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
+    // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
+    // in no menu: Today lists it (apps/app's TODAY_SCREENS) for whoever reads the day.
+    today: {
+      label: "Today's classes",
+      block: "bookings-today",
+      export: "TodayClasses",
+      opens: ["day"],
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.
@@ -2086,11 +2103,19 @@ export default defineExtension({
       selfSelect: true,
     },
   },
-  // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child
-  // linked to them has one (a booking opens to guardians), the timetable with their bookings.
+  // Its sections of My account (stage 48, ADR 0710): shown to a member with a booking, or whose
+  // child linked to them has one (a booking opens to guardians). What they are booked into, first
+  // (stage 96 step 8), then the timetable to book from.
   portal: {
+    mine: {
+      label: "My bookings",
+      web: { block: "bookings-timetable", export: "MyBookings" },
+      native: { block: "bookings-native-timetable", export: "BookingsScreen" },
+      order: 9,
+      has: ["bookings.booking"],
+    },
     bookings: {
-      label: "Bookings",
+      label: "Timetable",
       web: { block: "bookings-timetable", export: "Timetable" },
       native: { block: "bookings-native-timetable", export: "TimetableScreen" },
       order: 10,

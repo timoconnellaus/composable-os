@@ -1841,10 +1841,14 @@ describe("blocks (criterion 10)", () => {
       'import { createBookingsHooks } from "@composable-os/pack-bookings/client";',
     );
     expect(wiring()).toContain('import { Timetable } from "./bookings-timetable/timetable.tsx";');
+    expect(wiring()).toContain(
+      'import { MyBookings } from "./bookings-timetable/my-bookings.tsx";',
+    );
     expect(wiring()).toContain('import { MyMemberships } from "./memberships-mine/mine.tsx";');
     expect(wiring()).toContain('import type { WebSectionEntry } from "./web-account/account.tsx";');
-    // In the host's order: Bookings 10, Memberships 20.
+    // In the host's order: My bookings 9, the timetable 10, Memberships 20.
     expect([...wiring().matchAll(/key: "([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "bookings.mine",
       "bookings.bookings",
       "memberships.memberships",
     ]);

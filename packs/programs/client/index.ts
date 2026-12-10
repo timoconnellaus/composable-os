@@ -23,6 +23,7 @@ import type {
 } from "../layout.ts";
 import type {
   assign,
+  bankUsage,
   classToday,
   draft,
   history,
@@ -45,6 +46,7 @@ import {
 
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
+export { EXERCISE_OPTIONS } from "../exercise-options.ts";
 export * from "./logging.ts";
 export type { Block, Item, Layout, Level, Note, Prescription, Session, SetTarget };
 
@@ -92,6 +94,7 @@ export type ProgramsOperations = {
   "x.programs.sessionComplete": { kind: "mutation" } & Io<typeof sessionComplete>;
   "x.programs.history": { kind: "query" } & Io<typeof history>;
   "x.programs.progress": { kind: "query" } & Io<typeof progress>;
+  "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
   "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
   "x.programs.importText": { kind: "mutation" } & Io<typeof importText>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
@@ -1109,6 +1112,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassToday: ["x.programs.classToday"],
   useLogSet: ["x.programs.logAdd"],
   useUpdateSet: ["x.programs.logUpdate"],
+  useRemoveSet: ["x.programs.logRemove"],
   useMarkSession: ["x.programs.sessionComplete"],
   useSessionLog: ["x.programs.sessionGet", "x.programs.logAdd", "x.programs.logRemove"],
   useUnsavedSets: [],
@@ -1121,6 +1125,7 @@ export const PROGRAMS_HOOKS_CALL = {
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
   useBank: ["record.list"],
+  useBankUsage: ["x.programs.bankUsage"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1186,6 +1191,10 @@ function allProgramsHooks(
     },
     useUpdateSet() {
       return useMutation(api.mutation("x.programs.logUpdate"));
+    },
+    /** Takes back a logged set (a correction that removes it): the host keeps it in the Trash. */
+    useRemoveSet() {
+      return useMutation(api.mutation("x.programs.logRemove"));
     },
     useMarkSession() {
       return useMutation(api.mutation("x.programs.sessionComplete"));
@@ -1313,6 +1322,11 @@ function allProgramsHooks(
           limit: 200,
         }),
       );
+    },
+    /** How many programs use each of these exercises (`x.programs.bankUsage`), by id. */
+    useBankUsage(ids: readonly string[]) {
+      const usage = useQuery(api.query("x.programs.bankUsage", { exerciseIds: [...ids] }));
+      return new Map((usage.data?.usage ?? []).map((u) => [u.exerciseId, u.programs]));
     },
     /** The bank's exercises with these ids (a program's own, whatever the size of the bank). */
     useExercises(ids: readonly string[]) {

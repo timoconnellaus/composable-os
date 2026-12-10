@@ -2,7 +2,16 @@ import { Label } from "@composable-os/ui/components/label";
 import { Separator } from "@composable-os/ui/components/separator";
 import { cn } from "@composable-os/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useMemo } from "react";
+import { createContext, useContext, useId, useMemo } from "react";
+
+// Not shadcn's: a Field names its control, so its FieldLabel is that control's label without an
+// id written by hand (an Input, Textarea or SelectTrigger in the Field takes the id).
+const FieldIdContext = createContext<string | undefined>(undefined);
+
+/** The id of the control of the Field this is in, if any. */
+function useFieldId(): string | undefined {
+  return useContext(FieldIdContext);
+}
 
 function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
   return (
@@ -29,7 +38,7 @@ function FieldLegend({
       data-variant={variant}
       className={cn(
         "mb-3 font-medium",
-        "data-[variant=legend]:text-base",
+        "data-[variant=legend]:text-base data-[variant=legend]:font-semibold",
         "data-[variant=label]:text-sm",
         className,
       )}
@@ -51,7 +60,9 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-const fieldVariants = cva("group/field flex w-full gap-3 data-[invalid=true]:text-destructive", {
+// Not shadcn's: an invalid field keeps its label's colour (the library's FieldLabel invalid=true);
+// its control's border and its FieldError say what is wrong.
+const fieldVariants = cva("group/field flex w-full gap-3", {
   variants: {
     orientation: {
       vertical: ["flex-col [&>*]:w-full [&>.sr-only]:w-auto"],
@@ -59,11 +70,6 @@ const fieldVariants = cva("group/field flex w-full gap-3 data-[invalid=true]:tex
         "flex-row items-center",
         "[&>[data-slot=field-label]]:flex-auto",
         "has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      ],
-      responsive: [
-        "flex-col @md/field-group:flex-row @md/field-group:items-center [&>*]:w-full @md/field-group:[&>*]:w-auto [&>.sr-only]:w-auto",
-        "@md/field-group:[&>[data-slot=field-label]]:flex-auto",
-        "@md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
       ],
     },
   },
@@ -77,14 +83,17 @@ function Field({
   orientation = "vertical",
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+  const id = useId();
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldIdContext.Provider value={id}>
+      <div
+        role="group"
+        data-slot="field"
+        data-orientation={orientation}
+        className={cn(fieldVariants({ orientation }), className)}
+        {...props}
+      />
+    </FieldIdContext.Provider>
   );
 }
 
@@ -92,16 +101,23 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="field-content"
-      className={cn("group/field-content flex flex-1 flex-col gap-1.5 leading-snug", className)}
+      className={cn(
+        // Not upstream's: a description over an error keeps the column's gap (upstream pulls a
+        // description up to a control that follows it, which this column never holds).
+        "group/field-content flex flex-1 flex-col gap-1.5 leading-snug [&>[data-slot=field-description]]:mt-0",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
+function FieldLabel({ className, htmlFor, ...props }: React.ComponentProps<typeof Label>) {
+  const fieldId = useFieldId();
   return (
     <Label
       data-slot="field-label"
+      htmlFor={htmlFor ?? fieldId}
       className={cn(
         "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50",
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4",
@@ -131,7 +147,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="field-description"
       className={cn(
-        "text-sm leading-normal font-normal text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance",
+        "text-sm leading-5 font-normal text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance",
         "last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className,
@@ -230,4 +246,5 @@ export {
   FieldSeparator,
   FieldSet,
   FieldTitle,
+  useFieldId,
 };

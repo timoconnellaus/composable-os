@@ -1,0 +1,16 @@
+{
+  "name": "ui-tooltip",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "tooltip.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {
+    "radix-ui": "1.8.1"
+  }
+}

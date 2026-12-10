@@ -2,8 +2,14 @@
   "name": "programs-bank",
   "pack": "programs",
   "skin": "web",
-  "operations": ["record.list", "record.create", "record.update", "access.mine"],
-  "files": ["exercise-bank.tsx", "LICENSE"],
+  "operations": [
+    "record.list",
+    "record.create",
+    "record.update",
+    "access.mine",
+    "x.programs.bankUsage"
+  ],
+  "files": ["exercise-bank.tsx", "bank-view.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-card",
@@ -12,7 +18,12 @@
     "ui-textarea",
     "ui-field",
     "ui-picker",
-    "ui-empty-state"
+    "programs-parts",
+    "ui-outline",
+    "ui-page-layout",
+    "ui-sheet",
+    "ui-side-panel",
+    "ui-step-track"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

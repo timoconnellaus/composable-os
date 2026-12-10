@@ -1,0 +1,14 @@
+{
+  "name": "ui-at-width",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "at-width.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-hooks"
+  ],
+  "packages": {}
+}

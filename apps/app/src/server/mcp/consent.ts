@@ -49,7 +49,9 @@ function themeHash(): Promise<string> {
   return themeScriptHash;
 }
 
-// The app's tokens (packages/ui globals.css, shadcn neutral) and its system font stack.
+// The app's tokens (packages/ui globals.css, shadcn neutral). The font is the system's, not the
+// app's Inter: this page is drawn alone, outside the app's bundle, under a CSP that loads nothing
+// (default-src 'none'), so it names Inter first for a device that has it and falls back.
 const LIGHT =
   "--bg:oklch(1 0 0);--fg:oklch(0.145 0 0);--card:oklch(1 0 0);--muted:oklch(0.97 0 0);--muted-fg:oklch(0.556 0 0);--border:oklch(0.922 0 0);--primary:oklch(0.205 0 0);--primary-fg:oklch(0.985 0 0);--ring:oklch(0.708 0 0);--warn-bg:oklch(0.962 0.059 95.617);--warn-fg:oklch(0.414 0.112 45.904);color-scheme:light";
 const DARK =
@@ -58,7 +60,7 @@ const DARK =
 const STYLE = `:root{${LIGHT}}.dark{${DARK}}@media (prefers-color-scheme:dark){:root:not(.light){${DARK}}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:14px/1.5 ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji";-webkit-font-smoothing:antialiased;display:flex;justify-content:center;padding:48px 16px}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:14px/1.5 Inter,ui-sans-serif,system-ui,sans-serif,"Apple Color Emoji","Segoe UI Emoji";-webkit-font-smoothing:antialiased;display:flex;justify-content:center;padding:48px 16px}
 main{width:100%;max-width:28rem;display:grid;gap:20px;align-content:start}
 .brand{font-weight:600;font-size:18px;letter-spacing:-.01em}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;display:grid;gap:16px;box-shadow:0 1px 2px rgb(0 0 0/.05)}

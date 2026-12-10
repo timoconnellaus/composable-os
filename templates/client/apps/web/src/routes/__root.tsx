@@ -28,7 +28,6 @@ function Layout() {
   return (
     <div
       style={{
-        fontFamily: "system-ui, sans-serif",
         margin: "0 auto",
         maxWidth: 640,
         padding: 16,

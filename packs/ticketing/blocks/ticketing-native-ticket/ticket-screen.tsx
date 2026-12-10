@@ -82,7 +82,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: theme.font.small,
     color: theme.color.muted,
+    fontFamily: theme.font.family,
     letterSpacing: 1,
   },
-  detail: { fontSize: theme.font.body, color: theme.color.muted },
+  detail: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

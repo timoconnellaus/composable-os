@@ -26,32 +26,72 @@ const uiPackage = JSON.parse(
 export const COMPONENTS = [
   "alert",
   "alert-dialog",
+  "avatar",
   "badge",
   "button",
   "card",
   "checkbox",
+  "dialog",
   "empty",
   "empty-state",
   "field",
   "input",
   "item",
+  "item-sheet",
   "label",
+  "messages",
+  "page-layout",
+  "paper",
+  "party-card",
+  "photo",
+  "pressable",
+  "queue",
+  "schedule",
   "picker",
   "radio-group",
+  "record",
   "select",
   "separator",
+  "setting-sentence",
+  "sheet",
+  "sidebar",
   "skeleton",
+  "spending-limit",
+  "status-step",
   "switch",
   "table",
   "tabs",
   "textarea",
+  "timeline",
+  "today",
   "toggle",
   "toggle-group",
+  "tooltip",
   "wall",
+  "today",
+  "pressable",
+  "week",
+  "told-card",
+  "at-width",
+  "set-line",
+  "assistant-message",
+  "command",
+  "contents",
+  "dropdown-menu",
+  "inline-edit",
+  "outline",
+  "page-header",
+  "plan-grid",
+  "side-panel",
+  "step-track",
+  "to-check",
+  "option-card",
+  "popover",
+  "search-select",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
-export const HOOKS = ["use-forget-on-leave"];
+export const HOOKS = ["use-edit-in-place", "use-forget-on-leave", "use-mobile"];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);
@@ -85,6 +125,12 @@ export function asBlock(source, { components = COMPONENTS, versions = uiPackage.
         );
       dependsOn.add(`ui-${component}`);
       return `${keyword}"../ui-${component}/${component}.tsx"`;
+    }
+    // A hook of the base layer (HOOKS) is in the ui-hooks block beside it.
+    const hook = /^@composable-os\/ui\/hooks\/([a-z-]+)$/.exec(specifier)?.[1];
+    if (hook && HOOKS.includes(hook)) {
+      dependsOn.add("ui-hooks");
+      return `${keyword}"../ui-hooks/${hook}.ts"`;
     }
     if (specifier.startsWith("@composable-os/") || specifier.startsWith("."))
       throw new Error(`imports ${specifier}, which a client app does not have`);

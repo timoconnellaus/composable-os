@@ -1,0 +1,18 @@
+{
+  "name": "ui-outline",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "outline.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0"
+  }
+}

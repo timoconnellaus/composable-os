@@ -48,10 +48,14 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
 - **Web and native share logic, not screens.**
 - **Screens** follow [`docs/ui-rules.md`](docs/ui-rules.md) and
   [`docs/screen-standards.md`](docs/screen-standards.md): a PR names the rules it applies and each
-  screen's kind; the pattern is chosen in a mockup the owner agrees, a named pattern is a binding
-  ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
+  screen's kind; a screen is drawn in FigCraft from the shared parts' components and the owner
+  agrees the frame before it is built ([`design/README.md`](design/README.md)), a named pattern is
+  a binding ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
   ([`packages/ui/README.md`](packages/ui/README.md)), money and dates from the display helpers;
   `pnpm lint` refuses hand-written ones.
+- **Words.** Every word a person reads (screens, messages, emails, sites) follows the wording rules
+  in [`docs/ui-rules.md`](docs/ui-rules.md) (U6, U13, U38 to U42) and passes the `avoid-ai-writing`
+  skill (`.claude/skills/avoid-ai-writing`) before it is shown to the owner.
 - Vendored code (`UPSTREAMS.md`) is edited deliberately, with local changes noted there.
 
 ## The site

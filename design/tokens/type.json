@@ -1,0 +1,240 @@
+{
+  "Heading 1": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/24}",
+    "lineHeight": "{Base.leading/32}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 24,
+      "lineHeight": 32
+    }
+  },
+  "Heading 2": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/20}",
+    "lineHeight": "{Base.leading/28}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 20,
+      "lineHeight": 28
+    }
+  },
+  "Heading 3": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/18}",
+    "lineHeight": "{Base.leading/28}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 18,
+      "lineHeight": 28
+    }
+  },
+  "Heading 4": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/16}",
+    "lineHeight": "{Base.leading/24}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 16,
+      "lineHeight": 24
+    }
+  },
+  "Body": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/regular}",
+    "fontSize": "{Base.text/14}",
+    "lineHeight": "{Base.leading/20}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontSize": 14,
+      "lineHeight": 20
+    }
+  },
+  "Body strong": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/medium}",
+    "fontSize": "{Base.text/14}",
+    "lineHeight": "{Base.leading/20}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 500,
+      "fontSize": 14,
+      "lineHeight": 20
+    }
+  },
+  "Body bold": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/14}",
+    "lineHeight": "{Base.leading/20}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 14,
+      "lineHeight": 20
+    }
+  },
+  "Small": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/regular}",
+    "fontSize": "{Base.text/13}",
+    "lineHeight": "{Base.leading/18}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontSize": 13,
+      "lineHeight": 18
+    }
+  },
+  "Small strong": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/medium}",
+    "fontSize": "{Base.text/13}",
+    "lineHeight": "{Base.leading/18}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 500,
+      "fontSize": 13,
+      "lineHeight": 18
+    }
+  },
+  "Small bold": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/13}",
+    "lineHeight": "{Base.leading/18}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 13,
+      "lineHeight": 18
+    }
+  },
+  "Caption strong": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/medium}",
+    "fontSize": "{Base.text/12}",
+    "lineHeight": "{Base.leading/16}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 500,
+      "fontSize": 12,
+      "lineHeight": 16
+    }
+  },
+  "Caption bold": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/semibold}",
+    "fontSize": "{Base.text/12}",
+    "lineHeight": "{Base.leading/16}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 600,
+      "fontSize": 12,
+      "lineHeight": 16
+    }
+  },
+  "Caption": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/regular}",
+    "fontSize": "{Base.text/12}",
+    "lineHeight": "{Base.leading/16}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontSize": 12,
+      "lineHeight": 16
+    }
+  },
+  "Micro": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/regular}",
+    "fontSize": "{Base.text/11}",
+    "lineHeight": "{Base.leading/14}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 400,
+      "fontSize": 11,
+      "lineHeight": 14
+    }
+  },
+  "Micro strong": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/medium}",
+    "fontSize": "{Base.text/11}",
+    "lineHeight": "{Base.leading/14}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 500,
+      "fontSize": 11,
+      "lineHeight": 14
+    }
+  },
+  "Tiny": {
+    "fontFamily": "{Base.font/sans}",
+    "fontWeight": "{Base.weight/medium}",
+    "fontSize": "{Base.text/10}",
+    "lineHeight": "{Base.leading/14}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Inter",
+      "fontWeight": 500,
+      "fontSize": 10,
+      "lineHeight": 14
+    }
+  },
+  "Code": {
+    "fontFamily": "{Base.font/mono}",
+    "fontWeight": "{Base.weight/medium}",
+    "fontSize": "{Base.text/12}",
+    "lineHeight": "{Base.leading/16}",
+    "letterSpacing": "0%",
+    "textCase": "original",
+    "resolved": {
+      "fontFamily": "Menlo",
+      "fontWeight": 500,
+      "fontSize": 12,
+      "lineHeight": 16
+    }
+  }
+}
