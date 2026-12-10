@@ -523,7 +523,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -1147,7 +1147,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -1771,7 +1771,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -2397,7 +2397,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -3023,7 +3023,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -3638,7 +3638,7 @@ export const fixture = {
     count9: 16,
     when2: "today 2:12 pm",
     title2: "Cancel Imogen Brandt's place?",
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -4224,7 +4224,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -4848,7 +4848,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -5472,7 +5472,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -6098,7 +6098,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -6727,7 +6727,7 @@ export const fixture = {
       },
     ],
     count8: 1,
-    day: "2026-12-08",
+    day2: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
