@@ -1,7 +1,7 @@
 // The member's bookings on the gym's site (stage 96 step 8): what they have booked or wait for, from
 // x.bookings.mine, drawn by MyBookingsView. Today's under "Today", the rest under "Coming up".
 // Each row's action asks its question in the view's dialog: Cancel booking, in time or late as the
-// host answers it first, and Leave the waitlist. Not designed yet (stage 96 step 8's Status): the
+// host answers it first (27290 late, 27610 in time), and Leave the waitlist. Not designed yet (stage 96 step 8's Status): the
 // screen with nothing booked, the host's answer after a press, why the gym cancelled a class, and
 // loading.
 import { dateIn, formatClock, formatDay, todayIn } from "@composable-os/client";
@@ -99,7 +99,11 @@ export function myBookingsProps(
     summary: who,
     // The question a row opened: the leave's, or the cancel's with the host's answer.
     leave: asked?.kind === "leave",
-    late: asked?.kind === "cancel",
+    // The host's answer says which: late (27290) or in time (27610).
+    late: asked?.kind === "cancel" && asked.state === "late_cancelled",
+    inTime: asked?.kind === "cancel" && asked.state === "cancelled",
+    when2: opened?.startsAt ?? "",
+    timeZone: opened?.timeZone ?? null,
     className: opened?.title ?? "",
     when: opened
       ? isOpenedToday
@@ -113,6 +117,7 @@ export function myBookingsProps(
     cancelPress: { onClick: () => on?.close() },
     leaveWaitlistPress: { onClick: () => asked && on?.confirm(asked) },
     cancelLatePress: { onClick: () => asked && on?.confirm(asked) },
+    cancelPress2: { onClick: () => asked && on?.confirm(asked) },
     dialogOnOpenChange: (open: boolean) => {
       if (!open) on?.close();
     },

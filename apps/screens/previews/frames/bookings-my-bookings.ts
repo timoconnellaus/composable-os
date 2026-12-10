@@ -808,4 +808,117 @@ export const fixture = {
     count2: 2,
     cancelledByGym: true,
   },
+  /** Frame 27610. */
+  inTime: {
+    summary: "Nina Kowalski · The Athlete",
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
+    queueGroups: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            label: "Cancel booking",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            divider: false,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            label: "Leave the waitlist",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            divider: false,
+          },
+          {
+            id: "3",
+            label: "Cancel booking",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    summary2: "Free to cancel until Thu 2:00 am.",
+    className: "Bodyweight",
+    when: "today 5:30 pm",
+    when2: "2026-12-10T06:00:00+11:00",
+    timeZone: "Australia/Sydney",
+    inTime: true,
+  },
 } satisfies Record<string, Partial<MyBookingsViewProps>>;

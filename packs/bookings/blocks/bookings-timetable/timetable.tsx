@@ -9,6 +9,8 @@
 // again) is the host's answer too: when "Book" or "Pay" is refused with it, the documents are shown
 // inline in the class's row (the web-agree block's step), then it is tried again. A child's are
 // agreed to by the parent booking for them; a member a parent agrees for is told so.
+// A class's row opens its dialog (26969: Book), or for a full class the waitlist's (26648: Join
+// the waitlist, the host's book with its waitlist).
 // What the designs do not draw yet keeps the old screen's way (stage 96 step 8, "not designed
 // yet" in its Status): the Booking-for choice, the host's answer after a press, the agreements step,
 // and the cancel's question are shown around the view until the design editor draws them.
@@ -69,6 +71,9 @@ type Preview = { classId: string; state: "cancelled" | "late_cancelled"; message
 
 /** What pressing a row's action does, by class. */
 export interface TimetableHandlers {
+  /** A class's row pressed: its dialog (26969), or the waitlist's when it is full (26648). */
+  open(klass: TimetableClass): void;
+  close(): void;
   book(klass: TimetableClass): void;
   pay(klass: TimetableClass): void;
   cancel(klass: TimetableClass, booking: MyBooking): void;
@@ -86,14 +91,61 @@ export function timetableProps(
     canPay: boolean;
     preview: Preview | null;
     busy: boolean;
+    /** The class whose dialog is open. */
+    opened?: TimetableClass | null;
   },
   on: TimetableHandlers,
 ): TimetableViewProps {
+  const opened = data.opened ?? null;
+  // Full is the host's answer (its places); joining its waitlist is the host's too (x.bookings.book).
+  const full = opened?.places.status === "sold_out";
+  const coach = opened?.staffMember?.name;
+  const room = opened?.room?.name;
+  const where = [coach ? `with ${coach}` : "", room ? `in ${room}` : ""].filter(Boolean).join(", ");
+  const said = opened ? [classTime(opened), where].filter(Boolean).join(" ") : "";
   return {
     summary: data.who,
     queueGroups: byDay(data.classes).map((day) => timetableGroup(day, data, on)),
-    summary2: "",
-    className: "",
+    open: Boolean(opened) && !full,
+    join: Boolean(opened) && full,
+    className: opened?.title ?? "",
+    summary2: opened
+      ? full
+        ? `${said}. A place that comes free in time is booked for you, and you get an email.`
+        : `${said}. ${placesLabel(opened.places)}.`
+      : "",
+    cancelPress: { onClick: on.close },
+    bookPress: { disabled: data.busy, onClick: () => opened && on.book(opened) },
+    joinWaitlistPress: { disabled: data.busy, onClick: () => opened && on.book(opened) },
+    dialogOnOpenChange: (open: boolean) => {
+      if (!open) on.close();
+    },
+  };
+}
+
+/** A row pressed (or Enter on it) opens its class. */
+function rowPress(klass: TimetableClass, on: TimetableHandlers) {
+  return {
+    role: "button",
+    tabIndex: 0,
+    "aria-label": `Open ${klass.title ?? "Class"}`,
+    className: "self-stretch cursor-pointer",
+    onClick: (event: { target: EventTarget | null; currentTarget: EventTarget }) => {
+      // The row's own Book button books; the rest of the row opens.
+      if (event.target instanceof Element && event.target.closest("button")) return;
+      on.open(klass);
+    },
+    onKeyDown: (event: {
+      key: string;
+      target: EventTarget;
+      currentTarget: EventTarget;
+      preventDefault: () => void;
+    }) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      on.open(klass);
+    },
   };
 }
 
@@ -129,6 +181,8 @@ function timetableGroup(
     } else if (booked)
       rowActions = [action("cancel", "Cancel", `Cancel ${name}`, () => on.cancel(klass, booked))];
     else if (waiting) rowActions = [];
+    // A full class has no Book: its row opens the waitlist's question (26648).
+    else if (klass.places.status === "sold_out") rowActions = [];
     else if (data.canPay && data.payable.has(klass.id))
       rowActions = [action("pay", "Pay", `Pay for ${name}`, () => on.pay(klass))];
     else rowActions = [action("book", "Book", `Book ${name}`, () => on.book(klass))];
@@ -147,6 +201,8 @@ function timetableGroup(
       strongFact2: Boolean(booked || waiting),
       hasAction: rowActions.length > 0,
       rowActions,
+      // A class not booked or waited for opens its dialog when its row is pressed.
+      ...(booked || waiting ? {} : { workRowPress: rowPress(klass, on) }),
     };
   });
   return { id: day.date, day: day.label, count: workRows.length, workRows };
@@ -184,6 +240,7 @@ export function Timetable({
   // The classes the host said nothing they hold can pay for: they may pay for that one class.
   const [payable, setPayable] = useState<ReadonlySet<string>>(new Set());
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [opened, setOpened] = useState<TimetableClass | null>(null);
   // What the host said must be agreed to first, for which class, and whether booking or paying.
   const [due, setDue] = useState<{
     klass: TimetableClass;
@@ -289,9 +346,18 @@ export function Timetable({
       canPay: Boolean(payReturnUrl),
       preview,
       busy: book.isPending || cancel.isPending || buy.start.isPending || buy.checkout.isPending,
+      opened,
     },
     {
-      book: (klass) => void bookIt(klass),
+      open: (klass) => {
+        setMessage(null);
+        setOpened(klass);
+      },
+      close: () => setOpened(null),
+      book: (klass) => {
+        setOpened(null);
+        void bookIt(klass);
+      },
       pay: (klass) => void pay(klass),
       async cancel(klass, booking) {
         const asked = await cancel.mutateAsync({ bookingId: booking.id });
