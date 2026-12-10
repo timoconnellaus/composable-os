@@ -6,6 +6,7 @@ import type { BookVisitViewProps } from "../../../../packs/jobs/blocks/jobs-sche
 export const fixture = {
   /** Frame 72007. */
   main: {
+    radioGroupValue: "priya-shah",
     title: "Book a visit for Grace O'Neill",
     description:
       "104 Illawarra Road, Marrickville · Leak under the bathroom vanity · Cooks River M‑2284",
@@ -16,18 +17,21 @@ export const fixture = {
         title: "Priya Shah, Van 3",
         kind: "chosen",
         line: "At this address then for M‑2270, replace shower head and arm. M‑2284 joins that visit: 45 min more.",
+        value: "priya-shah",
       },
       {
         id: "2",
         title: "Dale Nguyen, Van 2",
         kind: "open",
         line: "Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.",
+        value: "dale-nguyen",
       },
       {
         id: "3",
         title: "Sam Okafor, Van 1",
         kind: "open",
         line: "Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.",
+        value: "sam-okafor",
       },
     ],
     toldCards: [
@@ -49,6 +53,7 @@ export const fixture = {
   },
   /** Frame 72577. */
   mainPhone: {
+    radioGroupValue: "priya-shah",
     title: "Book a visit for Grace O'Neill",
     description:
       "104 Illawarra Road, Marrickville · Leak under the bathroom vanity · Cooks River M‑2284",
@@ -59,18 +64,21 @@ export const fixture = {
         title: "Priya Shah, Van 3",
         kind: "chosen",
         line: "At this address then for M‑2270, replace shower head and arm. M‑2284 joins that visit: 45 min more.",
+        value: "priya-shah",
       },
       {
         id: "2",
         title: "Dale Nguyen, Van 2",
         kind: "open",
         line: "Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.",
+        value: "dale-nguyen",
       },
       {
         id: "3",
         title: "Sam Okafor, Van 1",
         kind: "open",
         line: "Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.",
+        value: "sam-okafor",
       },
     ],
     toldCards: [
@@ -102,18 +110,21 @@ export const fixture = {
         title: "Priya Shah, Van 3",
         kind: "blocked",
         line: "At this address then for M‑2270, then at 18 Gordon Street, Petersham. Booked by Dan Marsh at 9:14 am.",
+        value: "priya-shah",
       },
       {
         id: "2",
         title: "Dale Nguyen, Van 2",
         kind: "open",
         line: "Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.",
+        value: "dale-nguyen",
       },
       {
         id: "3",
         title: "Sam Okafor, Van 1",
         kind: "open",
         line: "Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.",
+        value: "sam-okafor",
       },
     ],
     toldCards: [
@@ -146,18 +157,21 @@ export const fixture = {
         title: "Priya Shah, Van 3",
         kind: "blocked",
         line: "At this address then for M‑2270, then at 18 Gordon Street, Petersham. Booked by Dan Marsh at 9:14 am.",
+        value: "priya-shah",
       },
       {
         id: "2",
         title: "Dale Nguyen, Van 2",
         kind: "open",
         line: "Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.",
+        value: "dale-nguyen",
       },
       {
         id: "3",
         title: "Sam Okafor, Van 1",
         kind: "open",
         line: "Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.",
+        value: "sam-okafor",
       },
     ],
     toldCards: [
@@ -180,6 +194,7 @@ export const fixture = {
   },
   /** Frame 73745. */
   gas: {
+    radioGroupValue: "sam-okafor",
     title: "Book a visit for Corner Bakehouse",
     description: "301 King Street, Newtown · No hot water at the kitchen sink · customer job",
     names: "Leo",
@@ -189,18 +204,21 @@ export const fixture = {
         title: "Sam Okafor, Van 1",
         kind: "chosen",
         line: "Gasfitter. Free then, 12 min from the warehouse, his first visit of the day.",
+        value: "sam-okafor",
       },
       {
         id: "2",
         title: "Priya Shah, Van 3",
         kind: "open",
         line: "Gasfitter. Free then, 20 min from home in Earlwood.",
+        value: "priya-shah",
       },
       {
         id: "3",
         title: "Dale Nguyen, Van 2",
         kind: "blocked",
         line: "Not licensed for gas work.",
+        value: "dale-nguyen",
       },
     ],
     toldCards: [
@@ -223,6 +241,7 @@ export const fixture = {
   },
   /** Frame 74293. */
   gasPhone: {
+    radioGroupValue: "sam-okafor",
     title: "Book a visit for Corner Bakehouse",
     description: "301 King Street, Newtown · No hot water at the kitchen sink · customer job",
     names: "Leo",
@@ -232,18 +251,21 @@ export const fixture = {
         title: "Sam Okafor, Van 1",
         kind: "chosen",
         line: "Gasfitter. Free then, 12 min from the warehouse, his first visit of the day.",
+        value: "sam-okafor",
       },
       {
         id: "2",
         title: "Priya Shah, Van 3",
         kind: "open",
         line: "Gasfitter. Free then, 20 min from home in Earlwood.",
+        value: "priya-shah",
       },
       {
         id: "3",
         title: "Dale Nguyen, Van 2",
         kind: "blocked",
         line: "Not licensed for gas work.",
+        value: "dale-nguyen",
       },
     ],
     toldCards: [
@@ -266,6 +288,7 @@ export const fixture = {
   },
   /** Frame 74581. */
   booked: {
+    radioGroupValue: "priya-shah",
     title: "Book a visit for Grace O'Neill",
     description:
       "104 Illawarra Road, Marrickville · Leak under the bathroom vanity · Cooks River M‑2284",
@@ -276,18 +299,21 @@ export const fixture = {
         title: "Priya Shah, Van 3",
         kind: "chosen",
         line: "At this address then for M‑2270, replace shower head and arm. M‑2284 joins that visit: 45 min more.",
+        value: "priya-shah",
       },
       {
         id: "2",
         title: "Dale Nguyen, Van 2",
         kind: "open",
         line: "Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.",
+        value: "dale-nguyen",
       },
       {
         id: "3",
         title: "Sam Okafor, Van 1",
         kind: "open",
         line: "Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.",
+        value: "sam-okafor",
       },
     ],
     toldCards: [
@@ -310,6 +336,7 @@ export const fixture = {
   },
   /** Frame 75032. */
   bookedPhone: {
+    radioGroupValue: "priya-shah",
     title: "Book a visit for Grace O'Neill",
     description:
       "104 Illawarra Road, Marrickville · Leak under the bathroom vanity · Cooks River M‑2284",
@@ -320,18 +347,21 @@ export const fixture = {
         title: "Priya Shah, Van 3",
         kind: "chosen",
         line: "At this address then for M‑2270, replace shower head and arm. M‑2284 joins that visit: 45 min more.",
+        value: "priya-shah",
       },
       {
         id: "2",
         title: "Dale Nguyen, Van 2",
         kind: "open",
         line: "Free from 1:41 pm, after 101 Denison Road, Dulwich Hill. A second visit to this address that day.",
+        value: "dale-nguyen",
       },
       {
         id: "3",
         title: "Sam Okafor, Van 1",
         kind: "open",
         line: "Free from 1:47 pm, after 90 Liverpool Road, Ashfield. A second visit to this address that day.",
+        value: "sam-okafor",
       },
     ],
     toldCards: [

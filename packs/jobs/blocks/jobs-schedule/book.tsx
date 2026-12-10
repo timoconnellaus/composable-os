@@ -169,6 +169,7 @@ export function BookVisit({
             title: person.name,
             // Who is free then, and after which visit, is the host's answer on booking.
             line: "",
+            value: person.account,
             kind: chosen ? "chosen" : "open",
             optionCardPress: {
               role: "radio",

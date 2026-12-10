@@ -6,6 +6,7 @@ import type { MoveVisitViewProps } from "../../../../packs/jobs/blocks/jobs-sche
 export const fixture = {
   /** Frame 78124. */
   main: {
+    radioGroupValue: "thu-10-dec-10-am-to-12-pm",
     title: "Move the visit at 88 Marion Street",
     description: "Blocked kitchen sink · Belle & Hart BH‑11885 · booked Wed 9 Dec, 8 to 10 am, Sam",
     names: "Chloe, Sam and Olivia",
@@ -15,18 +16,21 @@ export const fixture = {
         title: "Thu 10 Dec, 10 am to 12 pm",
         kind: "chosen",
         line: "Sam Okafor, Van 1. After 6 Dalhousie Street, Haberfield, 11 min away.",
+        value: "thu-10-dec-10-am-to-12-pm",
       },
       {
         id: "2",
         title: "Fri 11 Dec, 12 to 2 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. He is at 66 Marion Street, Leichhardt at 12, in the same street.",
+        value: "fri-11-dec-12-to-2-pm",
       },
       {
         id: "3",
         title: "Thu 10 Dec, 8 to 10 am",
         kind: "open",
         line: "Priya Shah, Van 3. Her first visit of the day, 21 min from home in Earlwood.",
+        value: "thu-10-dec-8-to-10-am",
       },
     ],
     toldCards2: [
@@ -78,6 +82,7 @@ export const fixture = {
   },
   /** Frame 78750. */
   mainPhone: {
+    radioGroupValue: "thu-10-dec-10-am-to-12-pm",
     title: "Move the visit at 88 Marion Street",
     description: "Blocked kitchen sink · Belle & Hart BH‑11885 · booked Wed 9 Dec, 8 to 10 am, Sam",
     names: "Chloe, Sam and Olivia",
@@ -87,18 +92,21 @@ export const fixture = {
         title: "Thu 10 Dec, 10 am to 12 pm",
         kind: "chosen",
         line: "Sam Okafor, Van 1. After 6 Dalhousie Street, Haberfield, 11 min away.",
+        value: "thu-10-dec-10-am-to-12-pm",
       },
       {
         id: "2",
         title: "Fri 11 Dec, 12 to 2 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. He is at 66 Marion Street, Leichhardt at 12, in the same street.",
+        value: "fri-11-dec-12-to-2-pm",
       },
       {
         id: "3",
         title: "Thu 10 Dec, 8 to 10 am",
         kind: "open",
         line: "Priya Shah, Van 3. Her first visit of the day, 21 min from home in Earlwood.",
+        value: "thu-10-dec-8-to-10-am",
       },
     ],
     toldCards2: [
@@ -150,6 +158,7 @@ export const fixture = {
   },
   /** Frame 79035. */
   overran: {
+    radioGroupValue: "today-10-am-to-12-pm-the-same-window",
     title: "Move the visit at 9 Trafalgar Street",
     description: "Leaking shower mixer · Emma Sutherland · booked today, 10 am to 12 pm, Sam",
     names: "Sam and Priya",
@@ -159,12 +168,14 @@ export const fixture = {
         title: "Today, 10 am to 12 pm, the same window",
         kind: "chosen",
         line: "Priya Shah, Van 3. Free now in Dulwich Hill, 17 min away: there about 11:50 am.",
+        value: "today-10-am-to-12-pm-the-same-window",
       },
       {
         id: "2",
         title: "Today, 2 to 4 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. After 31 Balmain Road, Leichhardt, 10 min away.",
+        value: "today-2-to-4-pm",
       },
     ],
     toldCards2: [
@@ -217,6 +228,7 @@ export const fixture = {
   },
   /** Frame 79478. */
   overranPhone: {
+    radioGroupValue: "today-10-am-to-12-pm-the-same-window",
     title: "Move the visit at 9 Trafalgar Street",
     description: "Leaking shower mixer · Emma Sutherland · booked today, 10 am to 12 pm, Sam",
     names: "Sam and Priya",
@@ -226,12 +238,14 @@ export const fixture = {
         title: "Today, 10 am to 12 pm, the same window",
         kind: "chosen",
         line: "Priya Shah, Van 3. Free now in Dulwich Hill, 17 min away: there about 11:50 am.",
+        value: "today-10-am-to-12-pm-the-same-window",
       },
       {
         id: "2",
         title: "Today, 2 to 4 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. After 31 Balmain Road, Leichhardt, 10 min away.",
+        value: "today-2-to-4-pm",
       },
     ],
     toldCards2: [
@@ -284,6 +298,7 @@ export const fixture = {
   },
   /** Frame 81006. */
   crewSick: {
+    radioGroupValue: "thu-10-dec-2-to-4-pm",
     title: "Move the visit at 104 Illawarra Road",
     description:
       "Replace shower head and arm, leak under the bathroom vanity · Cooks River M‑2270 and M‑2284 · booked Thu 10 Dec, 12 to 2 pm, Priya",
@@ -294,18 +309,21 @@ export const fixture = {
         title: "Thu 10 Dec, 2 to 4 pm",
         kind: "chosen",
         line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        value: "thu-10-dec-2-to-4-pm",
       },
       {
         id: "2",
         title: "Fri 11 Dec, 2 to 4 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        value: "fri-11-dec-2-to-4-pm",
       },
       {
         id: "3",
         title: "Thu 10 Dec, 12 to 2 pm, the same window",
         kind: "blocked",
         line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
       },
     ],
     toldCards2: [
@@ -367,6 +385,7 @@ export const fixture = {
   },
   /** Frame 81553. */
   crewSickPhone: {
+    radioGroupValue: "thu-10-dec-2-to-4-pm",
     title: "Move the visit at 104 Illawarra Road",
     description:
       "Replace shower head and arm, leak under the bathroom vanity · Cooks River M‑2270 and M‑2284 · booked Thu 10 Dec, 12 to 2 pm, Priya",
@@ -377,18 +396,21 @@ export const fixture = {
         title: "Thu 10 Dec, 2 to 4 pm",
         kind: "chosen",
         line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        value: "thu-10-dec-2-to-4-pm",
       },
       {
         id: "2",
         title: "Fri 11 Dec, 2 to 4 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        value: "fri-11-dec-2-to-4-pm",
       },
       {
         id: "3",
         title: "Thu 10 Dec, 12 to 2 pm, the same window",
         kind: "blocked",
         line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
       },
     ],
     toldCards2: [
@@ -450,6 +472,7 @@ export const fixture = {
   },
   /** Frame 81815. */
   moved: {
+    radioGroupValue: "thu-10-dec-10-am-to-12-pm",
     title: "Move the visit at 88 Marion Street",
     description: "Blocked kitchen sink · Belle & Hart BH‑11885 · booked Wed 9 Dec, 8 to 10 am, Sam",
     names: "Chloe, Sam and Olivia",
@@ -459,18 +482,21 @@ export const fixture = {
         title: "Thu 10 Dec, 10 am to 12 pm",
         kind: "chosen",
         line: "Sam Okafor, Van 1. After 6 Dalhousie Street, Haberfield, 11 min away.",
+        value: "thu-10-dec-10-am-to-12-pm",
       },
       {
         id: "2",
         title: "Fri 11 Dec, 12 to 2 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. He is at 66 Marion Street, Leichhardt at 12, in the same street.",
+        value: "fri-11-dec-12-to-2-pm",
       },
       {
         id: "3",
         title: "Thu 10 Dec, 8 to 10 am",
         kind: "open",
         line: "Priya Shah, Van 3. Her first visit of the day, 21 min from home in Earlwood.",
+        value: "thu-10-dec-8-to-10-am",
       },
     ],
     toldCards2: [
@@ -523,6 +549,7 @@ export const fixture = {
   },
   /** Frame 82368. */
   movedPhone: {
+    radioGroupValue: "thu-10-dec-10-am-to-12-pm",
     title: "Move the visit at 88 Marion Street",
     description: "Blocked kitchen sink · Belle & Hart BH‑11885 · booked Wed 9 Dec, 8 to 10 am, Sam",
     names: "Chloe, Sam and Olivia",
@@ -532,18 +559,21 @@ export const fixture = {
         title: "Thu 10 Dec, 10 am to 12 pm",
         kind: "chosen",
         line: "Sam Okafor, Van 1. After 6 Dalhousie Street, Haberfield, 11 min away.",
+        value: "thu-10-dec-10-am-to-12-pm",
       },
       {
         id: "2",
         title: "Fri 11 Dec, 12 to 2 pm",
         kind: "open",
         line: "Sam Okafor, Van 1. He is at 66 Marion Street, Leichhardt at 12, in the same street.",
+        value: "fri-11-dec-12-to-2-pm",
       },
       {
         id: "3",
         title: "Thu 10 Dec, 8 to 10 am",
         kind: "open",
         line: "Priya Shah, Van 3. Her first visit of the day, 21 min from home in Earlwood.",
+        value: "thu-10-dec-8-to-10-am",
       },
     ],
     toldCards2: [

@@ -161,6 +161,7 @@ export function MoveVisit({
             title: when(t),
             // Who is free then, and after which visit, is the host's answer on moving.
             line: "",
+            value: t.key,
             kind: isChosen ? "chosen" : "open",
             optionCardPress: {
               role: "radio",

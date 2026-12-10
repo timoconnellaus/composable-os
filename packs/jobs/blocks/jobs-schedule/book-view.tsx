@@ -18,6 +18,7 @@ export interface BookVisitViewOptionCard {
   optionCardPress?: Partial<ComponentProps<typeof OptionCard>>;
   kind: NonNullable<ComponentProps<typeof OptionCard>["kind"]>;
   line: NonNullable<ComponentProps<typeof OptionCard>["line"]>;
+  value: NonNullable<ComponentProps<typeof OptionCard>["value"]>;
 }
 
 export interface BookVisitViewToldCard {
@@ -204,6 +205,7 @@ export function BookVisitView({
                             kind={optionCard.kind}
                             line={optionCard.line}
                             title={optionCard.title}
+                            value={optionCard.value}
                             {...optionCard.optionCardPress}
                           />
                         ))}
@@ -337,6 +339,7 @@ export function BookVisitView({
                             kind={optionCard.kind}
                             line={optionCard.line}
                             title={optionCard.title}
+                            value={optionCard.value}
                             {...optionCard.optionCardPress}
                           />
                         ))}
@@ -480,6 +483,7 @@ export function BookVisitView({
                             kind={optionCard.kind}
                             line={optionCard.line}
                             title={optionCard.title}
+                            value={optionCard.value}
                             {...optionCard.optionCardPress}
                           />
                         ))}
@@ -623,6 +627,7 @@ export function BookVisitView({
                             kind={optionCard.kind}
                             line={optionCard.line}
                             title={optionCard.title}
+                            value={optionCard.value}
                             {...optionCard.optionCardPress}
                           />
                         ))}
@@ -756,6 +761,7 @@ export function BookVisitView({
                             kind={optionCard.kind}
                             line={optionCard.line}
                             title={optionCard.title}
+                            value={optionCard.value}
                             {...optionCard.optionCardPress}
                           />
                         ))}
@@ -888,6 +894,7 @@ export function BookVisitView({
                             kind={optionCard.kind}
                             line={optionCard.line}
                             title={optionCard.title}
+                            value={optionCard.value}
                             {...optionCard.optionCardPress}
                           />
                         ))}
