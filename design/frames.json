@@ -666,6 +666,26 @@
       "state": "cancelledByGym"
     },
     {
+      "id": "27290",
+      "screen": "bookings-my-bookings",
+      "state": "late"
+    },
+    {
+      "id": "28461",
+      "screen": "bookings-my-bookings",
+      "state": "latePhone"
+    },
+    {
+      "id": "27450",
+      "screen": "bookings-my-bookings",
+      "state": "leave"
+    },
+    {
+      "id": "27610",
+      "screen": "bookings-my-bookings",
+      "state": "inTime"
+    },
+    {
       "id": "28332",
       "screen": "bookings-my-bookings",
       "state": "mainPhone"
@@ -766,6 +786,16 @@
       "id": "28042",
       "screen": "bookings-timetable",
       "state": "mainPhone"
+    },
+    {
+      "id": "26969",
+      "screen": "bookings-timetable",
+      "state": "open"
+    },
+    {
+      "id": "26648",
+      "screen": "bookings-timetable",
+      "state": "join"
     },
     {
       "id": "17758",

@@ -9,6 +9,7 @@ import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import {
   classifyText,
+  DATA,
   headingLevel,
   merge,
   pinned,
@@ -17,6 +18,7 @@ import {
   valuesIn,
 } from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
+import { openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -3306,6 +3308,50 @@ describe("the frames check's measure of a sparse picture", () => {
   });
 });
 
+describe("a pressed part's handler", () => {
+  it("goes after the opening tag's own props, past an arrow inside them", () => {
+    const jsx =
+      '<WorkRow key={w.id} action={w.rows.map((r) => (<RowAction label="Book" />))} divider />';
+    const end = openTagEnd(jsx, 0);
+    expect(jsx.slice(end)).toBe("/>");
+    expect(openTagEnd('<Button label="a > b">x</Button>', 0)).toBe('<Button label="a > b"'.length);
+  });
+});
+
+describe("a day and time drawn as its sample is", () => {
+  it("names the weekday and leaves the year out when the sample does (Cancel Bodyweight, Wed 9 Dec, 5:30 pm?)", () => {
+    const dayTime = DATA.find((d) => d.kind === "day and time");
+    expect(dayTime.call("when", "Wed 9 Dec, 5:30 pm")).toBe(
+      'formatDayTime(when, { weekday: "short", year: false, zone: timeZone })',
+    );
+    expect(dayTime.call("when", "9 Dec 2026, 5:30 pm")).toBe(
+      "formatDayTime(when, { zone: timeZone })",
+    );
+  });
+
+  it("keeps a field drawn as words in one state apart from one drawn as a day and time in another", () => {
+    // 10150's states: "From the waitlist, today 2:12 pm" (11437) and "Cancel Bodyweight, Wed 9 Dec,
+    // 5:30 pm?" (13816) both name {when}: one prop would be given words in one and a moment in the other.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      literal: true,
+      page: true,
+      unwrap: true,
+      press: "VisitChip,WorkRow",
+      phone: "16465",
+      states: "freed=11437,cancelClass=13816",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    });
+    const words = r.code.match(/From the waitlist, \$\{(\w+)\}/)?.[1];
+    const moment = r.code.match(/formatDayTime\((\w+), \{ weekday: "short", year: false/)?.[1];
+    expect(words).toBeDefined();
+    expect(moment).toBeDefined();
+    expect(words).not.toBe(moment);
+  }, 60_000);
+});
+
 describe("the frames check's frames", () => {
   it("pictures a dialog frame's shell without its page and what is drawn over it, the overlay too", () => {
     // 12271: the gym's shell, the class's sheet, the dialog's overlay and the AlertDialog.
@@ -3315,17 +3361,21 @@ describe("the frames check's frames", () => {
     const names = late.hide.map((id) => node(doc, Number(id)).name);
     expect(names).toEqual(["page", "ItemSheet", "DialogOverlay", "AlertDialog"]);
     const commands = shellCommands([late], "/out");
-    expect(commands.map((c) => c.command)).toEqual([
-      "object.toggleVisible",
-      "file.export",
-      "object.toggleVisible",
-    ]);
-    expect(commands[0].params).toEqual({ ids: late.hide, visible: false });
+    expect(commands.map((c) => c.command)).toEqual(["node.set", "file.export", "edit.undo"]);
+    // Unseen rather than hidden, so an auto layout frame (a website's) keeps its shape.
+    expect(commands[0].params).toEqual({ ids: late.hide, props: { opacity: 0 } });
     expect(commands[1].params).toMatchObject({
       ids: [late.shot],
       path: "/out/design/12271.shell.png",
     });
-    expect(commands[2].params).toEqual({ ids: late.hide, visible: true });
+    // A website's header, drawn beside its page, is the shell's: it stays in the picture.
+    const [late2] = framesToCheck(["27290"]);
+    const site = readDocument(late2.file);
+    expect(late2.hide.map((id) => node(site, Number(id)).name)).toEqual([
+      "Website bookings / desktop",
+      "DialogOverlay",
+      "Dialog",
+    ]);
     // A frame pictured as its page alone has no shell to picture.
     expect(shellCommands(framesToCheck(["10150"]))).toEqual([]);
   }, 60_000);

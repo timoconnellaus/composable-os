@@ -192,6 +192,7 @@ export interface StaffTimetableViewProps {
   count9: number;
   cancelAndTellPress?: Partial<ComponentProps<typeof Button>>;
   className: string;
+  when3: string;
   searchSelectSearchSelect: ComponentProps<typeof SearchSelect>;
   addToWaitlistPress?: Partial<ComponentProps<typeof Button>>;
   movePress?: Partial<ComponentProps<typeof Button>>;
@@ -258,6 +259,7 @@ export function StaffTimetableView({
   count9,
   cancelAndTellPress,
   className,
+  when3,
   searchSelectSearchSelect,
   addToWaitlistPress,
   movePress,
@@ -1147,7 +1149,7 @@ export function StaffTimetableView({
                 <DialogContent showCloseButton>
                   <DialogHeader>
                     <DialogTitle>{
-                      `Cancel ${className}, ${formatDayTime(when2, { zone: timeZone })}?` /* TODO-words */
+                      `Cancel ${className}, ${formatDayTime(when3, { weekday: "short", year: false, zone: timeZone })}?` /* TODO-words */
                     }</DialogTitle>
                     <DialogDescription>{summary}</DialogDescription>
                   </DialogHeader>
