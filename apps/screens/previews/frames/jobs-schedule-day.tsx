@@ -128,7 +128,7 @@ const shared = {
     licence: [...new Set(r.visits.map((v) => v.kind))].join(", "),
     start: `First visit at ${r.visits[0]?.startsAt.slice(11, 16)}`,
   })),
-  toggleGroupItems: runs.map((r, i) => ({ id: r.key, van: crewNames(r), pressed: i === 0 })),
+  toggleGroupItems: runs.map((r, i) => ({ id: r.key, person: crewNames(r), pressed: i === 0 })),
   day: <DayDrawing runs={runs} zone={ZONE} now={NOW} />,
   run: <RunList run={runs[0]} zone={ZONE} now={NOW} />,
 };
