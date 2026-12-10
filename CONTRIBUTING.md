@@ -54,8 +54,9 @@ pnpm lint && pnpm typecheck && pnpm test
   in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
   minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's
   schema version (the header of `baseline.sql`) and inside your stage's range. Every pending file is
-  applied in one transaction, so a failure leaves the schema as it was. Change the Kysely types in
-  `packages/db/src/schema-postgres.ts` and the type map `packages/db/postgres/types.tsv` with it.
+  applied in one transaction, so a failure leaves the schema as it was. Change the Kysely types with it,
+  both `packages/db/src/schema.ts` (which the handle still uses, in SQLite's shapes) and
+  `packages/db/src/schema-postgres.ts`, and the type map `packages/db/postgres/types.tsv`.
   A trigger that refuses a write raises a rule code (`packages/db/postgres/README.md`, "Porting a
   trigger"); a new code goes in core's error table. Never edit `baseline.sql` or touch an `x_*`
   table.
@@ -192,7 +193,7 @@ edits. Do not edit:
 - `CORE_SCHEMA_VERSION`. It is generated from the migration files
   (`packages/db/scripts/schema-version.mjs`, run on install and before `@composable-os/db`'s
   typecheck, test and build). Adding a migration is adding its file (and its types in
-  `src/schema-postgres.ts`).
+  `src/schema.ts` and `src/schema-postgres.ts`).
 - The release golden manifest, for a migration. The release ships the files of
   `packages/db/postgres` as they are. Regenerate the golden only when a Worker's config changes.
 - A stage's row in `docs/roadmap.md`, or a block's row in `docs/parallel-work.md`, per build

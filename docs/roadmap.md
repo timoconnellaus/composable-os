@@ -235,7 +235,7 @@ built only after its own interview. The build starts after stage 66 lands.
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 67 | Postgres as a second database | A Postgres dialect beside D1 behind the same handle; a second set of migrations; the trigger rules ported with their codes; one SQL subset for dashboards; search; a schema per client; core's tests on both databases ([spec](stages/67-postgres.md)) | spec proposed (2026-11-26) |
+| 67 | Postgres, the only database | Postgres replaces D1 on every target, through Hyperdrive: one handle, one baseline and its migrations, the trigger rules ported with their codes, query SQL on a read-only role, search, a schema per client and the registry in one fleet database ([ADR 1101](adr/1101-postgres-the-only-database.md), [spec](stages/67-postgres.md)) | spec agreed (owner, 2026-12-08); the switch merged (PR #858), D1 deleted |
 | 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows of the platform's own in Postgres, on both targets (ADR 1101); files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (revised 2026-12-08) |
 | 69 | The Lambda sandbox | Pack and extension code in a Lambda function with no network, one call per run, reaching the host only through host modules; a spike on its latency first ([spec](stages/69-lambda-sandbox.md)) | spec proposed (2026-11-26) |
 | 70 | Deploying to AWS | The release as a container image; an OpenTofu module anyone can use; `cos deploy` to AWS; the registry of clients on Postgres ([spec](stages/70-deploy-to-aws.md)) | spec proposed (2026-11-26) |
