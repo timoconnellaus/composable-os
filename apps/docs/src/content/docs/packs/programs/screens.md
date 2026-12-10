@@ -64,25 +64,25 @@ Native. The coach's view of one client, for the staff app (stage 41): their sess
 
 ### programs-native-history
 
-Native. A person's past sessions, for the mobile app (stage 41): newest first, each with its date, its name and how many of its sets were logged; pressing one shows it set by set, read-only, and a logged set can be corrected. [The block](/reference/blocks/programs-native-history/).
+Native. A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first by month, each with its day, its name and how many of its sets were logged; pressing one shows it set by set, and pressing a logged set corrects or removes it. [The block](/reference/blocks/programs-native-history/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-history.png" alt="programs-native-history, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### programs-native-progress
 
-Native. History and progress, for the mobile app (stage 41): sessions done per program, and per exercise the sets and bests the host worked out; pressing an exercise shows its sets. [The block](/reference/blocks/programs-native-progress/).
+Native. A person's progress, for the mobile app (stage 41; its look stage 96 step 10): sessions done of those planned, this week's, and per exercise the best the host worked out; pressing an exercise shows its trend and each day's heaviest set. [The block](/reference/blocks/programs-native-progress/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-progress.png" alt="programs-native-progress, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### programs-native-session
 
-Native. One session to do, for the mobile app (stage 41): the workout logger. [The block](/reference/blocks/programs-native-session/).
+Native. One session to do, for the mobile app (stage 41; its look stage 96 step 10): the session's blocks and exercises; an exercise's sets, ticked one tap each with the numbers shown (the suggestion), a done set changed on its own screen; the rest after a set; a timed set's clock; finishing, which says what was not ticked; and the session done. [The block](/reference/blocks/programs-native-session/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-session.png" alt="programs-native-session, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
 ### programs-native-today
 
-Native. A member's day, for the mobile app (stage 41): their own sessions on a date; pressing one opens it (the app's navigation, `onOpen`). [The block](/reference/blocks/programs-native-today/).
+Native. A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the sessions still to come this week, and the way to their history and progress. [The block](/reference/blocks/programs-native-today/).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-today.png" alt="programs-native-today, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

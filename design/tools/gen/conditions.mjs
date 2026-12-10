@@ -19,6 +19,20 @@ export function conditionsForSet(set, H, P) {
     if (h.length === p.length) out.push({ pred: null, prefix });
     else out.push({ pred: predicate(set, h, p), prefix });
   }
+  // A state a screen draws at one width only (an empty list drawn on the desk, not on the phone):
+  // at the other width the condition holds for every frame there, so it is the same condition.
+  // (A layer drawn at one width only stays there: a sheet a desk opens is not opened on a phone.)
+  if (split && out.length === bpValues.length) {
+    const preds = new Set(out.map((c) => c.pred).filter((pred) => pred !== null));
+    if (preds.size === 1) {
+      const [pred] = preds;
+      const at = (bp) => [...P].filter((i) => set.variants[i].values.breakpoint === bp);
+      const same = out.every(
+        (c, k) => c.pred !== null || at(bpValues[k]).every((i) => holdsAt(set, pred, i)),
+      );
+      if (same) return [{ pred, prefix: "" }];
+    }
+  }
   // Drawn at every width under the same condition: no prefix.
   if (split && out.length === bpValues.length && out.every((c) => c.pred === out[0].pred)) {
     const allBp = bpValues.every((b) =>
@@ -34,6 +48,18 @@ export function conditionsForSet(set, H, P) {
     if (whole) return [{ pred: whole, prefix: "" }];
   }
   return out;
+}
+
+/** Whether a condition on the props holds for variant i. */
+function holdsAt(set, pred, i) {
+  const values = set.variants[i].values;
+  const names = set.props.map((a) => a.prop);
+  const args = set.props.map((a) => (a.bool ? values[a.axis] === "true" : values[a.axis]));
+  try {
+    return Boolean(new Function(...names, `return (${pred});`)(...args));
+  } catch {
+    return false;
+  }
 }
 
 /**

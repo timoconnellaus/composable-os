@@ -3,13 +3,15 @@
 // time, or late), and is told the host's answer, the same `resolveStateRequest` the record
 // operations run in the write, by the host's clock. Nothing is written. A customer asks only of
 // their own record; another's is not found. Tool-only, as my.update is.
+import { moveOrigins } from "@composable-os/sdk";
 import { z } from "zod";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
-import { defineOperation } from "../operation.ts";
+import { defineOperation, type HandlerContext } from "../operation.ts";
 import { callerMover } from "../records/lifecycle.ts";
 import { resolveStateRequest } from "../records/states.ts";
+import { boundMoment, pathReader } from "../records/windows.ts";
 import { unknownObject } from "../visibility/customer.ts";
 import { type AnyRow, orgReader, ownedSource } from "../visibility/index.ts";
 import { loadRecord } from "./record.ts";
@@ -31,6 +33,13 @@ export const stateResolve = defineOperation({
     state: z.string().describe("The state the request would enter now"),
     label: z.string(),
     from: z.string().nullable().describe("The state the record is in"),
+    until: z
+      .string()
+      .nullable()
+      .describe(
+        "When the move's window closes (ISO 8601): until then the request enters `state` (a " +
+          "cancel in time is cancelled until the late-cancel time). Null when its window has no end.",
+      ),
   }),
   permission: "records:read",
   risk: "read",
@@ -60,7 +69,11 @@ export const stateResolve = defineOperation({
         { [field]: input.request },
         callerMover(ctx),
       );
-      return describe(object, field, String(resolved[field]), record.values[field]);
+      const state = String(resolved[field]);
+      return {
+        ...describe(object, field, state, record.values[field]),
+        until: await windowEnd(ctx, object, field, record.values, state),
+      };
     }
     // A customer: only their own record; another's (or none) is a record that is not there.
     // biome-ignore lint/suspicious/noExplicitAny: the source is a registry-driven view.
@@ -86,9 +99,39 @@ export const stateResolve = defineOperation({
       { [field]: input.request },
       callerMover(host),
     );
-    return describe(object, field, String(resolved[field]), record.values[field]);
+    const state = String(resolved[field]);
+    return {
+      ...describe(object, field, state, record.values[field]),
+      until: await windowEnd(host, object, field, record.values, state),
+    };
   },
 });
+
+/**
+ * When the window of the move to `to` from where the record is closes, read as the write reads it
+ * (the class's start less the late-cancel minutes): null when it has no end or one is not known.
+ */
+async function windowEnd(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  field: string,
+  values: Record<string, unknown>,
+  to: string,
+): Promise<string | null> {
+  const states = object.states;
+  const stored = values[field];
+  const origin = typeof stored === "string" && stored !== "" ? stored : states?.initial;
+  const move = states?.moves.find(
+    (m) => m.to === to && origin !== undefined && moveOrigins(m).includes(origin),
+  );
+  if (!move?.window?.until) return null;
+  const moment = await boundMoment(
+    ctx,
+    pathReader(ctx, object, { ...values, [field]: to }),
+    move.window.until,
+  );
+  return moment === null ? null : new Date(moment).toISOString();
+}
 
 /** The answer: the state, its label, and where the record is now. */
 function describe(object: ObjectDefinition, field: string, state: string, from: unknown) {

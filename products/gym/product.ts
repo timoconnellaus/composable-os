@@ -78,6 +78,7 @@ export const gym = defineProduct({
         icon: "users",
         holds: [
           { core: "people", label: "Everyone" },
+          { screen: "memberships/queue" },
           { list: "memberships.membership" },
           { list: "memberships.pass" },
           { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },

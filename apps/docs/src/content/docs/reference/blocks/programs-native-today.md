@@ -1,10 +1,10 @@
 ---
 title: "programs-native-today"
-description: "A member's day, for the mobile app (stage 41): their own sessions on a date; pressing one opens it (the app's navigation, `onOpen`)."
+description: "A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the sessions still to come this week, and the way to their history and progress."
 editUrl: false
 ---
 
-A member's day, for the mobile app (stage 41): their own sessions on a date; pressing one opens it (the app's navigation, `onOpen`). Which sessions are theirs is the host's (`useToday`). Sets logged in a session and not saved yet (no connection in the gym) are said here too, and sent again when the app comes back or goes to the background (`useUnsavedSets`).
+A member's training, for the mobile app (stage 41; its look stage 96 step 10): today's session said large (pressing it opens it, the app's navigation, `onOpen`), the rest of today's, the sessions still to come this week, and the way to their history and progress. The view is generated from the design (training-view.tsx, design/apps/gym.figcraft#105365); this file holds its data: the host's reads (x.programs.today, the member's sessions through the seam, and x.programs.progress), nothing worked out here that the host decides. Sets logged in a session and not saved yet (no connection in the gym) are sent again when the app comes back or goes to the background (`useUnsavedSets`).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-today.png" alt="programs-native-today, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
