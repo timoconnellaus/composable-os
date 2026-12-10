@@ -2378,9 +2378,12 @@ function buildPart(ctx, n, el, parentLayout) {
   // its value and its change from the hand-written export, named for what it holds: its Field's
   // label key (trade.timeOff.form.from is fromInput), else its own key or {field}.
   if (ctx.mode === "screen" && !el.press && INPUT.test(info.name ?? "")) {
-    const said = fieldKey(doc, n);
     // A chooser drawn by its trigger (Select's) takes its value on the part its link opens with.
     const root = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
+    // A chooser with no label of its own is named for the words it shows until chosen
+    // (gym.programs.bank.allEquipment is allEquipmentSelect).
+    const said =
+      fieldKey(doc, n) ?? (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
     if (root !== link.name) el.pressOn = root;
     el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
       unique: true,

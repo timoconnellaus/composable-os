@@ -1097,6 +1097,23 @@ describe("layers placed by position", () => {
     expect(specLine(spec)).toContain("--draw run");
   });
 
+  it("names a chooser with no label for the words it shows until chosen (the bank's filters)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "183619",
+      name: "BankView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-bank/bank-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    for (const chooser of ["allEquipment", "allBodyAreas", "allLevels"]) {
+      expect(r.code).toContain(`${chooser}Select?: Partial<ComponentProps<typeof Select>>;`);
+      expect(r.code).toContain(`<SelectContent>{${chooser}Options}</SelectContent>`);
+    }
+    expect(r.code).not.toContain("selectTriggerSelect");
+  });
+
   it("gives each Select a person chooses with its own choices, and the chosen one's words", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
