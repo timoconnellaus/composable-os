@@ -2,7 +2,8 @@
 // series on its record page, then change the series' time on the series' page. The class moves
 // with the rest of the series and keeps its swapped coach; the series' other class keeps the
 // series' coach. Local dev has no cron ticks, so the minute cron that makes the classes is run
-// through the dev-only route (as the webhook spec does).
+// through the dev-only route (as the webhook spec does). The start time is picked with the time
+// picker and reads as a clock time (COS-61).
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
 import { open, unique } from "./helpers.ts";
 import { runMinuteCron } from "./integration-helpers.ts";
@@ -102,11 +103,26 @@ test("staff swap the coach on one class, then move the series: the class moves a
   );
   expect(own).toMatchObject({ detached: false, fields: [{ field: "staffMember" }] });
 
-  // The series moves to 13:00, on its page.
+  // The "new weekly class" form picks the start time with the time picker (COS-61).
+  await open(page, "/x/bookings.series");
+  await page.getByRole("button", { name: "New weekly class" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Starts at (local time)")).toHaveAttribute(
+    "type",
+    "time",
+  );
+  await page.keyboard.press("Escape");
+
+  // The series moves to 13:00, on its page: its stored "12:00" reads as a clock time, and the
+  // time picker holds it.
   await open(page, `/x/bookings.series/${series.id}`);
+  await expect(page.locator('[data-field="time"]')).toHaveText(/12:00\spm/);
   await editDetails(page, async (form) => {
-    await form.getByLabel("Starts at (local time)").fill("13:00");
+    const time = form.getByLabel("Starts at (local time)");
+    await expect(time).toHaveAttribute("type", "time");
+    await expect(time).toHaveValue("12:00");
+    await time.fill("13:00");
   });
+  await expect(page.locator('[data-field="time"]')).toHaveText(/1:00\spm/);
 
   await expect
     .poll(async () =>
