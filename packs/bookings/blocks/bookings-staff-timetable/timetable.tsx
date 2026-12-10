@@ -312,7 +312,8 @@ export function sheetProps(
     dialogOnOpenChange: (open: boolean) => {
       if (!open) on.ask?.({ dialog: null });
     },
-    bookSomeoneInPress: {
+    // The sheet's own (the week's toolbar has bookSomeoneInPress).
+    bookSomeoneInPress2: {
       // A class with places is booked at the desk, as before; a full one onto its waitlist here.
       onClick: () => (full ? on.ask?.({ dialog: "book" }) : on.bookSomeoneIn?.()),
     },

@@ -35,6 +35,7 @@ import {
   connectionId,
   fakeAddress,
   openIntegrations,
+  runMinuteCron,
   sentMail,
 } from "./integration-helpers.ts";
 
@@ -330,18 +331,19 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
     person("Second"),
     person("Added"),
   ]);
-  for (const [who, waitlist] of [
-    [booked, false],
-    [first, true],
-    [second, true],
-  ] as const) {
+  // Each holds a pass: a booking spends a use of it, a place that comes free too.
+  for (const who of [booked, first, second, added])
+    await op(page.request, "record.create", {
+      object: "bkfixture.pass",
+      values: { name: unique("Pass "), person: who.id, uses: 3, per: "total" },
+    });
+  await op(page.request, "x.bookings.bookFor", { classId: klass.id, personId: booked.id });
+  for (const who of [first, second])
     await op(page.request, "x.bookings.bookFor", {
       classId: klass.id,
       personId: who.id,
-      paidAtDesk: true,
-      waitlist,
+      waitlist: true,
     });
-  }
   const states = async () =>
     Object.fromEntries(
       (
@@ -361,9 +363,13 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await openScreen(page, "bookings", "Timetable");
   const week = page.getByRole("region", { name: "Timetable" });
   const chip = week.getByRole("button", { name: `Open ${klass.name}` }).first();
-  // Three hours on may be next week (late on a Sunday).
-  if (!(await chip.isVisible())) await week.getByRole("button", { name: "Next week" }).click();
-  await chip.click();
+  const openSheet = async () => {
+    await expect(week.getByRole("button", { name: "Next week" })).toBeVisible();
+    // Three hours on may be next week (late on a Sunday).
+    if (!(await chip.isVisible())) await week.getByRole("button", { name: "Next week" }).click();
+    await chip.click();
+  };
+  await openSheet();
   const sheet = page.getByRole("dialog", { name: klass.name });
   await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
   await page.getByRole("menuitem", { name: "Cancel place" }).click();
@@ -371,13 +377,18 @@ test("the desk cancels a place from a class's sheet, and books someone onto its 
   await expect(ask).toContainText(`goes to ${first.name}, 1st on the waitlist`);
   await ask.getByRole("button", { name: "Cancel place" }).click();
   await expect(ask).toHaveCount(0);
-  // The host gave the place to the first waiting.
+  // The host gives the place to the first waiting on its minute cron (local dev has no ticks).
   await expect
-    .poll(states)
+    .poll(async () => {
+      await runMinuteCron(page.request);
+      return states();
+    })
     .toEqual({ [booked.id]: "cancelled", [first.id]: "booked", [second.id]: "waiting" });
-  await expect(sheet.getByText(first.name)).toBeVisible();
 
-  // Full, with someone waiting: book someone onto its waitlist.
+  // Full again, with someone waiting: book someone onto its waitlist.
+  await page.reload();
+  await openSheet();
+  await expect(sheet.getByText(first.name)).toBeVisible();
   await sheet.getByRole("button", { name: "Book someone in" }).click();
   const book = page.getByRole("dialog", { name: `Book someone into ${klass.name}` });
   await book.getByRole("combobox").click();
