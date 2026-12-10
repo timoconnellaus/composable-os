@@ -8,7 +8,7 @@ import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
-import { fill, holes, parseTemplate } from "./template.mjs";
+import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
@@ -712,12 +712,13 @@ describe("code connect templates", () => {
 
   it("fill the placeholders in what a condition puts in, and place them", () => {
     const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
-    expect(fill(t, { title: { expr: "name" }, hasLine: { bool: true }, line: { expr: "when" } })).toBe(
-      "<BackHeader title={name} line={when} />",
-    );
-    expect(fill(t, { title: { expr: "name" }, hasLine: { bool: false }, line: { expr: "when" } })).toBe(
-      "<BackHeader title={name} />",
-    );
+    expect(placements(parseTemplate(t))).toMatchObject({ hasLine: "cond", line: "attr" });
+    expect(
+      fill(t, { title: { expr: "name" }, hasLine: { bool: true }, line: { expr: "when" } }),
+    ).toBe("<BackHeader title={name} line={when} />");
+    expect(
+      fill(t, { title: { expr: "name" }, hasLine: { bool: false }, line: { expr: "when" } }),
+    ).toBe("<BackHeader title={name} />");
   });
   it("fill the placeholders inside an object a call is given, and keep other braces", () => {
     const call =

@@ -6,6 +6,7 @@ import type { ExerciseViewProps } from "../../../../packs/programs/blocks/progra
 export const fixture = {
   /** Frame 105367. */
   main: {
+    sessionLine: "A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30",
     exerciseName: "Back squat",
     checkRows2: [
       {
@@ -88,6 +89,7 @@ export const fixture = {
   },
   /** Frame 105368. */
   rest: {
+    sessionLine: "A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30",
     exerciseName: "Back squat",
     checkRows2: [
       {
@@ -171,6 +173,7 @@ export const fixture = {
   },
   /** Frame 106468. */
   noSignal: {
+    sessionLine: "A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30",
     exerciseName: "Back squat",
     checkRows2: [
       {
@@ -254,6 +257,7 @@ export const fixture = {
   },
   /** Frame 106469. */
   notSaved: {
+    sessionLine: "A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30",
     exerciseName: "Back squat",
     count: 3,
     checkRows: [

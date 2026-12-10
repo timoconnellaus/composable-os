@@ -6,6 +6,7 @@ import type { TimedViewProps } from "../../../../packs/programs/blocks/programs-
 export const fixture = {
   /** Frame 105370. */
   main: {
+    sessionLine: "B2 · 3 × 30 s hold",
     exerciseName: "Chest-to-wall handstand",
     n: 2,
     total: 3,
@@ -37,6 +38,7 @@ export const fixture = {
   },
   /** Frame 105371. */
   getReady: {
+    sessionLine: "B2 · 3 × 30 s hold",
     exerciseName: "Chest-to-wall handstand",
     text: "0:30",
     countRows: [

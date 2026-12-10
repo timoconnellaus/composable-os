@@ -25,6 +25,7 @@ export interface DoneViewProps {
   label2: string;
   value3: string;
   itemRows: DoneViewItemRow[];
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
@@ -36,6 +37,7 @@ export function DoneView({
   label2,
   value3,
   itemRows,
+  trainingLine,
   trainingBack,
 }: DoneViewProps) {
   return (
@@ -49,7 +51,7 @@ export function DoneView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={sessionName}
-                  line={"Done today · 43 min" /* TODO-words */}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

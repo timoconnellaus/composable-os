@@ -6,6 +6,7 @@ import type { TimedRunningViewProps } from "../../../../packs/programs/blocks/pr
 export const fixture = {
   /** Frame 105372. */
   main: {
+    sessionLine: "B2 · 3 × 30 s hold",
     exerciseName: "Chest-to-wall handstand",
     text: "0:18",
     n: 2,

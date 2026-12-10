@@ -534,8 +534,8 @@ parallel).
   (94855, OptionCard's radio group) and ending (96217, 100566: the owner's notice). TODO-words:
   13 files (adds bookings-check-in-code, door, kiosk). e2e: memberships.spec.ts.
 
-- **Step 10** — in progress — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
-  — stage/screens-10. 18 regions generated (`--literal --page`) with fixtures: Training, Session,
+- **Step 10** — in progress — branch `stage/screens-10` — Gym: training (the member's app, the coach, a class's session).
+  18 regions generated (`--literal --page`) with fixtures: Training, Session,
   Exercise (and rest, no signal, not saved), Timed, Timed running, Set, Finish, Done, History, Past
   session, Correct set, Progress, Exercise progress, Class session, Class levels, Coach's client,
   Client session (and its log sheet), Log set. Wired to their operations: Today (TodayScreen:
