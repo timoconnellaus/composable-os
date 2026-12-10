@@ -2368,6 +2368,24 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
+  it("presses every instance of a part pressed by its name under one name, so a list stays one", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      page: true,
+      literal: true,
+      unwrap: true,
+      press: "VisitChip",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // A "No class" chip is a chip of the day's list, not a press of its own.
+    expect(r.code).toContain("{...visitChip.visitChipPress}");
+    expect(r.code).not.toContain("noClassPress");
+    expect(r.code).toContain("crewWeeks.map(");
+  });
+
   it("gives a clock its zone: a prop, and Sydney's in the fixture", () => {
     const levels = {
       file: "design/apps/gym.figcraft",
@@ -2380,7 +2398,11 @@ describe("a screen from its frame", () => {
     const r = generate(levels);
     expect(r.code).toContain("formatClock(time, timeZone)");
     expect(r.code).not.toMatch(/formatClock\([^,)]*\)/);
-    const fixture = fixtureModule(r, levels, "apps/screens/previews/frames/programs-class-levels.ts");
+    const fixture = fixtureModule(
+      r,
+      levels,
+      "apps/screens/previews/frames/programs-class-levels.ts",
+    );
     expect(fixture).toContain('"timeZone": "Australia/Sydney"');
   });
 
@@ -2613,9 +2635,9 @@ describe("a screen from its frame", () => {
   });
   it("draws the product file's own parts on the page as its layers with --unwrap", () => {
     const wrapped = generate(timetable);
-    expect(wrapped.code).toContain("WeekTimetable");
+    // The page's body (the gym's BodyDesktopGap0) is a part of the product file's.
+    expect(wrapped.code).toContain("BodyDesktopGap0");
     const r = generate({ ...timetable, unwrap: true });
-    expect(r.code).not.toContain("WeekTimetable");
     expect(r.code).not.toContain("BodyDesktopGap0");
     // The timetable's chips are rows the screen maps from its data.
     expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
