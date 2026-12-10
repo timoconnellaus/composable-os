@@ -1011,10 +1011,11 @@ BEGIN
   IF reader IS NOT NULL AND reader <> 'cos_q_none'
     AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = reader) THEN
     -- DROP OWNED needs the reader's privileges. On Neon the role that made it holds it with ADMIN
-    -- only (Postgres 16 and later), so it takes membership first (fleet staging check 48434224569:
-    -- "permission denied to drop objects"). A superuser already has it.
+    -- only (Postgres 16 and later), and Neon's owner role does not inherit by default, so it takes
+    -- membership WITH INHERIT first (fleet staging check 48434224569: "permission denied to drop
+    -- objects"). A superuser already has it.
     IF NOT pg_catalog.pg_has_role(current_user, reader, 'USAGE') THEN
-      EXECUTE format('GRANT %I TO %I', reader, current_user);
+      EXECUTE format('GRANT %I TO %I WITH INHERIT TRUE', reader, current_user);
     END IF;
     EXECUTE format('DROP OWNED BY %I', reader);
     EXECUTE format('DROP ROLE %I', reader);
