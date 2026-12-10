@@ -2,7 +2,7 @@
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { SPARSE, weighted } from "../frames.mjs";
+import { framesToCheck, SPARSE, weighted } from "../frames.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
@@ -3182,4 +3182,28 @@ describe("the frames check's measure of a sparse picture", () => {
     // A blank picture is not divided by nothing.
     expect(Number.isFinite(weighted(0, 0))).toBe(true);
   });
+});
+
+describe("the frames check's frames", () => {
+  it("names a frame the design no longer has as a failure of its own, and keeps the others", () => {
+    const config = {
+      screens: {
+        "waiting-jobs-invoices": {
+          file: "design/apps/trade.figcraft",
+          view: "apps/screens/waiting/jobs/invoices.tsx#InvoicesView",
+          fixture: "apps/screens/waiting/jobs/invoices.fixture.ts",
+        },
+      },
+      frames: [
+        // 209593 was the dark invoices before the design redrew them as 305412.
+        { id: "209593", screen: "waiting-jobs-invoices", state: "main", theme: "dark" },
+        { id: "305412", screen: "waiting-jobs-invoices", state: "main", theme: "dark" },
+      ],
+    };
+    const frames = framesToCheck([], config);
+    expect(frames).toHaveLength(2);
+    expect(frames[0].missing).toMatch(/has no frame 209593/);
+    expect(frames[1].missing).toBeUndefined();
+    expect(frames[1].width).toBeGreaterThan(0);
+  }, 60_000);
 });
