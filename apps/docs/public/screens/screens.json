@@ -8,8 +8,8 @@
   "bookings-class-list": {
     "skin": "web",
     "width": 390,
-    "height": 519,
-    "fingerprint": "cd56c00523c6b446"
+    "height": 551,
+    "fingerprint": "c4455489c853f4da"
   },
   "bookings-desk": {
     "skin": "web",
@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "1292e6cb1b02f320"
+    "fingerprint": "316b2d7438f84bb9"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -471,7 +471,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "76a84c5fdedf3e7a"
+    "fingerprint": "67f6a79b51307952"
   },
   "programs-native-progress": {
     "skin": "native",
@@ -483,7 +483,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "bc8489dcb9ac8a3a"
+    "fingerprint": "ff9dd64fda9c0c11"
   },
   "programs-native-today": {
     "skin": "native",

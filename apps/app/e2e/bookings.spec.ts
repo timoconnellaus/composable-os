@@ -304,6 +304,95 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   await expect(page.getByRole("region", { name: "Class list" })).toContainText(given);
 });
 
+// Stage 96 step 7: the desk's class sheet over the week (10589): a booked place cancelled in time
+// (12948), its place going to the first on the waitlist, and someone added to a full class's
+// waitlist (14695), each the host's answer.
+test("the desk cancels a place from a class's sheet, and books someone onto its waitlist", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await setUp(page);
+  // In 3 hours (in time to cancel: late from an hour before), one place.
+  const klass = await oneOff(page, 3 * HOUR);
+  await op(page.request, "record.update", {
+    object: "bookings.class",
+    id: klass.id,
+    values: { places: 1 },
+  });
+  const person = async (given: string) => {
+    const name = unique(given);
+    const made = await op<{ id: string }>(page.request, "person.create", { givenName: name });
+    return { id: made.id, name };
+  };
+  const [booked, first, second, added] = await Promise.all([
+    person("Booked"),
+    person("First"),
+    person("Second"),
+    person("Added"),
+  ]);
+  for (const [who, waitlist] of [
+    [booked, false],
+    [first, true],
+    [second, true],
+  ] as const) {
+    await op(page.request, "x.bookings.bookFor", {
+      classId: klass.id,
+      personId: who.id,
+      paidAtDesk: true,
+      waitlist,
+    });
+  }
+  const states = async () =>
+    Object.fromEntries(
+      (
+        await op<{ bookings: { person: { id: string } | null; state: string | null }[] }>(
+          page.request,
+          "x.bookings.classList",
+          { classId: klass.id },
+        )
+      ).bookings.map((b) => [b.person?.id, b.state]),
+    );
+  expect(await states()).toEqual({
+    [booked.id]: "booked",
+    [first.id]: "waiting",
+    [second.id]: "waiting",
+  });
+
+  await openScreen(page, "bookings", "Timetable");
+  const week = page.getByRole("region", { name: "Timetable" });
+  const chip = week.getByRole("button", { name: `Open ${klass.name}` }).first();
+  // Three hours on may be next week (late on a Sunday).
+  if (!(await chip.isVisible())) await week.getByRole("button", { name: "Next week" }).click();
+  await chip.click();
+  const sheet = page.getByRole("dialog", { name: klass.name });
+  await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
+  await page.getByRole("menuitem", { name: "Cancel place" }).click();
+  const ask = page.getByRole("alertdialog", { name: `Cancel ${booked.name}'s place?` });
+  await expect(ask).toContainText(`goes to ${first.name}, 1st on the waitlist`);
+  await ask.getByRole("button", { name: "Cancel place" }).click();
+  await expect(ask).toHaveCount(0);
+  // The host gave the place to the first waiting.
+  await expect
+    .poll(states)
+    .toEqual({ [booked.id]: "cancelled", [first.id]: "booked", [second.id]: "waiting" });
+  await expect(sheet.getByText(first.name)).toBeVisible();
+
+  // Full, with someone waiting: book someone onto its waitlist.
+  await sheet.getByRole("button", { name: "Book someone in" }).click();
+  const book = page.getByRole("dialog", { name: `Book someone into ${klass.name}` });
+  await book.getByRole("combobox").click();
+  await page.getByRole("combobox", { name: "Search member" }).fill(added.name);
+  await page.getByRole("option", { name: new RegExp(added.name) }).click();
+  await book.getByRole("button", { name: /to the waitlist/ }).click();
+  await expect(book).toHaveCount(0);
+  await expect.poll(states).toEqual({
+    [booked.id]: "cancelled",
+    [first.id]: "booked",
+    [second.id]: "waiting",
+    [added.id]: "waiting",
+  });
+});
+
 // Stage 79 step 12 (the owner's decisions of 2026-11-30): a coach (the coach role, nothing else)
 // signs in to the admin's small shell and gets their places from the host (`places.mine`), with
 // nothing in them that refuses them (U3): no record lists, no Programs builder or bank yet. They

@@ -215,6 +215,7 @@ export function sheetProps(
     };
     busy?: boolean;
   } = {},
+  now: number = Date.now(),
 ): Partial<StaffTimetableViewProps> {
   const klass = list.class;
   const name = klass.title ?? klass.classType?.name ?? "Class";
@@ -261,9 +262,15 @@ export function sheetProps(
   const dialog = sheet.dialog;
   const who = dialog === "cancelPlace" || dialog === "move" ? nameOf(sheet.booking) : "";
   const chosen = on.member?.options.find((p) => p.id === on.member?.value);
+  const cancelBy = dialog === "cancelPlace" ? sheet.booking.cancelBy : null;
+  const late = dialog === "cancelPlace" && (!cancelBy || Date.parse(cancelBy) <= now);
+  const gives = (whose: string) =>
+    next ? ` ${whose}'s place goes to ${next}, 1st on the waitlist.` : "";
   return {
     open: dialog === null,
-    cancelInTime: dialog === "cancelPlace",
+    // Late once the host's in-time point (cancelBy) has passed; the host still decides on the cancel.
+    cancelLate: dialog === "cancelPlace" && late,
+    cancelInTime: dialog === "cancelPlace" && !late,
     move: dialog === "move",
     bookFull: dialog === "book",
     cancelClass: dialog === "cancelClass",
@@ -288,7 +295,9 @@ export function sheetProps(
     name4: who,
     summary:
       dialog === "cancelPlace"
-        ? `The host decides whether it is in time or late by the class's own late-cancel time.${next ? ` The place goes to ${next}, 1st on the waitlist.` : ""}`
+        ? late
+          ? `${name} starts ${when}, so this is a late cancel: it still counts against ${firstName(who)}'s week.${gives(firstName(who))}`
+          : `${firstName(who)} gets the class back.${gives(firstName(who))}`
         : dialog === "move"
           ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`
           : dialog === "book"
@@ -313,6 +322,10 @@ export function sheetProps(
     },
     keepPlacePress: { onClick: () => on.ask?.({ dialog: null }) },
     cancelPlacePress: {
+      disabled: on.busy,
+      onClick: () => dialog === "cancelPlace" && on.cancelPlace?.(sheet.booking),
+    },
+    cancelPlaceLatePress: {
       disabled: on.busy,
       onClick: () => dialog === "cancelPlace" && on.cancelPlace?.(sheet.booking),
     },
