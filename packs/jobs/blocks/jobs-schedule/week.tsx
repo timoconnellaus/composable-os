@@ -25,7 +25,10 @@ import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 import { WeekByPersonView } from "./week-view.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
-type Jobs = Pick<JobsHooks, "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew">;
+type Jobs = Pick<
+  JobsHooks,
+  "useVisits" | "useMoveVisit" | "useJobSummary" | "useAssignCrew" | "useRemoveCrew"
+>;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
 type Press = { onClick: () => void; role: "button"; tabIndex: 0 };
 type Chip = {
@@ -146,6 +149,7 @@ export function ScheduleWeek({
   const openVisit = opened ? visitAt(opened, listed) : null;
   const summary = jobs?.useJobSummary(openVisit?.job ?? null);
   const assign = jobs?.useAssignCrew();
+  const remove = jobs?.useRemoveCrew();
   if (me.isPending) return <p aria-busy="true">Loading the week…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
@@ -180,6 +184,20 @@ export function ScheduleWeek({
       await assign.mutateAsync({ visitId: choosing.visitId, staffId });
       week.refetch?.();
       onChosen?.(choosing.visitId, staffId);
+    } catch (error) {
+      setRefusal(rosterRefusal(error).message);
+    }
+  };
+  // The sheet's crew card is one person's: Remove takes them off the visit (their crew place is
+  // cancelled), and the sheet closes, the visit then being nobody's on the week.
+  const onlyCrew = opened?.crew.length === 1 ? opened.crew[0] : undefined;
+  const takeOff = async (placeId: string) => {
+    if (!remove) return;
+    setRefusal(null);
+    try {
+      await remove.mutateAsync({ placeId });
+      week.refetch?.();
+      setOpened(null);
     } catch (error) {
       setRefusal(rosterRefusal(error).message);
     }
@@ -272,10 +290,14 @@ export function ScheduleWeek({
             : "")
         }
         crewName={opened ? crewOf(opened) : ""}
-        // A van is not in the roster yet, nor a crew place's id in the day's visits: the van and
-        // taking someone off the visit (removeCrew) wait for them.
+        // A van is not in the roster yet. The card is one person's: with several on the visit,
+        // whom Remove takes off is not drawn, so it waits for a card each.
         van=""
-        removeCrewPress={{ disabled: true }}
+        removeCrewPress={
+          onlyCrew && remove
+            ? { onClick: () => void takeOff(onlyCrew.placeId), disabled: remove.isPending }
+            : { disabled: true }
+        }
         lengthAndLicence={[minutes !== null ? plural(minutes, "min") : "", opened?.kind]
           .filter(Boolean)
           .join(" · ")}
