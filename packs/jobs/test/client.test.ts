@@ -120,6 +120,9 @@ describe("the schedule's plain functions", () => {
     // Dale and Liam's visit is one visit, in each of their days.
     expect(runs[1]?.visits[0]).toBe(runs[2]?.visits[0]);
     expect(runs[1]?.visits[0]?.crew.map((c) => c.name)).toEqual(["Dale Nguyen", "Liam Kelly"]);
+    // Each of them with their crew place, to take them off it (removeCrew).
+    expect(runs[1]?.visits[0]?.crew.map((c) => c.placeId)).toEqual(["p3", "p2"]);
+    expect(runs[0]?.crew).toEqual([{ account: "usr_sam", name: "Sam Okafor" }]);
     expect(runs[0]?.visits.map((v) => v.startsAt)).toEqual([
       "2026-12-06T20:00:00.000Z",
       later.startsAt,

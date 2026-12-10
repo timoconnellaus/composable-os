@@ -578,21 +578,22 @@ export interface BuilderViewProps {
   summary4: string;
   note5: string;
   programSessions: BuilderViewProgramSession[];
+  summary5: string;
   phones: BuilderViewPhone[];
+  note6: string;
+  outlineSubRows3: BuilderViewOutlineSubRow[];
   outlineGroups3: BuilderViewOutlineGroup3[];
   selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
-  note6: string;
   programSessions2: BuilderViewProgramSession2[];
   label27: string;
   setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
-  value2: string;
   valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
   setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
-  value3: string;
   valueSetCell2?: Partial<ComponentProps<typeof SetCell>>;
-  summary5: string;
   summary6: string;
   sidePanels: BuilderViewSidePanel[];
+  value5: string;
+  value6: string;
   setCellSetCell3?: Partial<ComponentProps<typeof SetCell>>;
   sidePanels2: BuilderViewSidePanel2[];
   sidePanels3: BuilderViewSidePanel3[];
@@ -617,7 +618,6 @@ export interface BuilderViewProps {
   program: string;
   assignPress?: Partial<ComponentProps<typeof Button>>;
   selectTriggerSelect2?: Partial<ComponentProps<typeof Select>>;
-  outlineSubRows4: BuilderViewOutlineSubRow[];
   assignPress2?: Partial<ComponentProps<typeof Button>>;
   tryAgainPress?: Partial<ComponentProps<typeof Button>>;
   time: string;
@@ -629,7 +629,9 @@ export interface BuilderViewProps {
   sidePanels7: BuilderViewSidePanel7[];
   addWeekPress?: Partial<ComponentProps<typeof Button>>;
   copyAnotherProgramPress?: Partial<ComponentProps<typeof Button>>;
+  summary7: string;
   actionPress?: Partial<ComponentProps<typeof Button>>;
+  summary8: string;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   selectTriggerOptions?: ReactNode;
   selectTriggerChildren?: ReactNode;
@@ -698,21 +700,22 @@ export function BuilderView({
   summary4,
   note5,
   programSessions,
+  summary5,
   phones,
+  note6,
+  outlineSubRows3,
   outlineGroups3,
   selectTriggerSelect,
-  note6,
   programSessions2,
   label27,
   setCellSetCell,
-  value2,
   valueSetCell,
   setCellSetCell2,
-  value3,
   valueSetCell2,
-  summary5,
   summary6,
   sidePanels,
+  value5,
+  value6,
   setCellSetCell3,
   sidePanels2,
   sidePanels3,
@@ -737,7 +740,6 @@ export function BuilderView({
   program,
   assignPress,
   selectTriggerSelect2,
-  outlineSubRows4,
   assignPress2,
   tryAgainPress,
   time,
@@ -749,7 +751,9 @@ export function BuilderView({
   sidePanels7,
   addWeekPress,
   copyAnotherProgramPress,
+  summary7,
   actionPress,
+  summary8,
   pageHeaderHref,
   selectTriggerOptions,
   selectTriggerChildren,
@@ -1022,23 +1026,25 @@ export function BuilderView({
             }
           />
         )}
-        <PageHeader
-          className="self-stretch md:hidden"
-          title={programName}
-          description={summary}
-          count={false}
-          back={
-            <PageBack href={pageHeaderHref}>
-              <PageBackMark />
-              {"Programs" /* TODO-words */}
-            </PageBack>
-          }
-          actions={
-            <Button className="h-11 min-w-11" variant="default" size="touch" {...publishPress}>
-              {"Publish" /* TODO-words */}
-            </Button>
-          }
-        />
+        {!selected && (
+          <PageHeader
+            className="self-stretch md:hidden"
+            title={programName}
+            description={summary5}
+            count={false}
+            back={
+              <PageBack href={pageHeaderHref}>
+                <PageBackMark />
+                {"Programs" /* TODO-words */}
+              </PageBack>
+            }
+            actions={
+              <Button className="h-11 min-w-11" variant="default" size="touch" {...publishPress}>
+                {"Publish" /* TODO-words */}
+              </Button>
+            }
+          />
+        )}
         {((!selected &&
           !eachSet &&
           !noSets &&
@@ -1202,6 +1208,25 @@ export function BuilderView({
             }
           />
         )}
+        {selected && (
+          <PageHeader
+            className="self-stretch md:hidden"
+            title={programName}
+            description={summary7}
+            count={false}
+            back={
+              <PageBack href={pageHeaderHref}>
+                <PageBackMark />
+                {"Programs" /* TODO-words */}
+              </PageBack>
+            }
+            actions={
+              <Button className="h-11 min-w-11" variant="default" size="touch" {...publishPress}>
+                {"Publish" /* TODO-words */}
+              </Button>
+            }
+          />
+        )}
       </>
       <BodyPhoneGap16
         className="self-stretch md:hidden"
@@ -1282,7 +1307,7 @@ export function BuilderView({
                   className="self-stretch"
                   hasNote={false}
                   label={"Warm-up" /* TODO-words */}
-                  rows={<OutlineText className="self-stretch" text={note6} />}
+                  rows={<OutlineText className="self-stretch" text={note4} />}
                 />
               }
             />
@@ -3902,7 +3927,7 @@ export function BuilderView({
                       />
                       <PanelGroup
                         className="self-stretch"
-                        content={outlineSubRows4.map((outlineSubRow) => (
+                        content={outlineSubRows3.map((outlineSubRow) => (
                           <OutlineSubRow
                             key={outlineSubRow.id}
                             className="self-stretch"
@@ -3952,7 +3977,7 @@ export function BuilderView({
             <Sheet open onOpenChange={sheetOnOpenChange}>
               <SheetContent side="bottom" size="default" showCloseButton>
                 <SheetHeader>
-                  <SheetTitle>{summary2}</SheetTitle>
+                  <SheetTitle>{summary8}</SheetTitle>
                   <SheetDescription>{"Everyone does the same" /* TODO-words */}</SheetDescription>
                 </SheetHeader>
                 <SheetBody>
@@ -3999,7 +4024,7 @@ export function BuilderView({
                                   hasLabel
                                   hasUnit={false}
                                   label={"Tempo" /* TODO-words */}
-                                  value={value2}
+                                  value={value5}
                                   {...valueSetCell}
                                 />
                                 <SetCell
@@ -4008,7 +4033,7 @@ export function BuilderView({
                                   hasLabel
                                   hasUnit={false}
                                   label={"Rest" /* TODO-words */}
-                                  value={value3}
+                                  value={value6}
                                   {...valueSetCell2}
                                 />
                               </>

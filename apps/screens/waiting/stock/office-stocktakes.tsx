@@ -151,11 +151,12 @@ export interface OfficeStocktakesViewProps {
   workRows5: OfficeStocktakesViewWorkRow4[];
   count4: number;
   description2: string;
+  workRows6: OfficeStocktakesViewWorkRow4[];
   place: string;
   date: string;
   dataTableRows3: OfficeStocktakesViewDataTableRow3[];
   timelineEntries2: OfficeStocktakesViewTimelineEntry2[];
-  workRows6: OfficeStocktakesViewWorkRow5[];
+  workRows7: OfficeStocktakesViewWorkRow5[];
   sendPress?: Partial<ComponentProps<typeof Button>>;
   placeSelect?: Partial<ComponentProps<typeof Select>>;
   countedBySelect?: Partial<ComponentProps<typeof Select>>;
@@ -201,11 +202,12 @@ export function OfficeStocktakesView({
   workRows5,
   count4,
   description2,
+  workRows6,
   place,
   date,
   dataTableRows3,
   timelineEntries2,
-  workRows6,
+  workRows7,
   sendPress,
   placeSelect,
   countedBySelect,
@@ -220,19 +222,17 @@ export function OfficeStocktakesView({
   return (
     <div className="flex flex-col items-start">
       <>
-        {!difference && (
-          <PageHeader
-            className="self-stretch max-md:hidden"
-            title={"Stocktakes" /* TODO-words */}
-            count={false}
-            actions={
-              <Button className="h-9" variant="default" size="default" {...newPress}>
-                <PlusIcon />
-                {"New stocktake" /* TODO-words */}
-              </Button>
-            }
-          />
-        )}
+        <PageHeader
+          className="self-stretch max-md:hidden"
+          title={"Stocktakes" /* TODO-words */}
+          count={false}
+          actions={
+            <Button className="h-9" variant="default" size="default" {...newPress}>
+              <PlusIcon />
+              {"New stocktake" /* TODO-words */}
+            </Button>
+          }
+        />
         {((!nothingOpen &&
           !difference &&
           !addToJob &&
@@ -291,7 +291,7 @@ export function OfficeStocktakesView({
         )}
         {difference && (
           <PageHeader
-            className="self-stretch max-md:hidden"
+            className="self-stretch md:hidden"
             title={title}
             description={description}
             count={false}
@@ -307,7 +307,7 @@ export function OfficeStocktakesView({
           <PageHeader
             className="self-stretch md:hidden"
             title={title}
-            description={description}
+            description={description2}
             count={false}
             back={
               <PageBack href={pageHeaderHref}>
@@ -336,142 +336,11 @@ export function OfficeStocktakesView({
       </>
       <div
         className={cn(
-          "flex flex-col self-stretch max-md:px-4",
-          ((!nothingOpen &&
-            !difference &&
-            !addToJob &&
-            !finished &&
-            !newStocktake &&
-            !refused &&
-            !noDifferences &&
-            !empty) ||
-            (nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              empty)) &&
-            "md:gap-4",
+          "flex flex-col md:px-6 self-stretch max-md:px-4",
+          !noDifferences && "md:gap-4",
           empty && "max-md:gap-4 md:py-12 items-center max-md:py-8",
-          !difference && "md:px-6",
-          ((!nothingOpen &&
-            !difference &&
-            !addToJob &&
-            !finished &&
-            !newStocktake &&
-            !refused &&
-            !noDifferences &&
-            !empty) ||
-            (nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              finished &&
-              !newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              noDifferences &&
-              !empty)) &&
-            "md:pt-5 md:pb-8",
-          !empty && "items-start max-md:gap-5 max-md:pt-4 max-md:pb-6",
-          ((!nothingOpen &&
-            difference &&
-            !addToJob &&
-            !finished &&
-            !newStocktake &&
-            !refused &&
-            !noDifferences &&
-            !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              !refused &&
-              noDifferences &&
-              !empty)) &&
-            "md:gap-5",
-          difference && "md:px-4 md:pt-4 md:pb-6",
+          !empty && "md:pt-5 md:pb-8 items-start max-md:gap-5 max-md:pt-4 max-md:pb-6",
+          noDifferences && "md:gap-5",
         )}
       >
         {((!nothingOpen &&
@@ -512,110 +381,228 @@ export function OfficeStocktakesView({
             )}
           </>
         )}
-        <>
-          {difference && (
-            <DataTable
-              className="self-stretch max-md:hidden"
-              selectable={false}
-              heads={
-                <>
-                  <DataTableHead sort="off" label={"Recorded" /* TODO-words */} />
-                  <DataTableHead sort="off" label={"Counted" /* TODO-words */} />
-                  <DataTableHead sort="off" label={"Difference" /* TODO-words */} />
-                  <DataTableHead sort="off" label={"At cost" /* TODO-words */} />
-                </>
-              }
-              rows={dataTableRows2.map((dataTableRow) => (
-                <DataTableRow
-                  key={dataTableRow.id}
-                  className="self-stretch min-h-10"
-                  state="default"
-                  selectable={false}
-                  cells={
-                    <>
-                      <DataTableCell
-                        className="w-22.5 shrink-0 min-h-10"
-                        content="text"
-                        lines="one"
-                        value="2"
+        {((!nothingOpen &&
+          difference &&
+          !addToJob &&
+          !finished &&
+          !newStocktake &&
+          !refused &&
+          !noDifferences &&
+          !empty) ||
+          (!nothingOpen &&
+            !difference &&
+            addToJob &&
+            !finished &&
+            !newStocktake &&
+            !refused &&
+            !noDifferences &&
+            !empty)) && (
+          <DataTable
+            className="self-stretch md:hidden"
+            selectable={false}
+            heads={
+              <>
+                <DataTableHead sort="off" label={"Recorded" /* TODO-words */} />
+                <DataTableHead sort="off" label={"Counted" /* TODO-words */} />
+                <DataTableHead sort="off" label={"Difference" /* TODO-words */} />
+                <DataTableHead sort="off" label={"At cost" /* TODO-words */} />
+              </>
+            }
+            rows={dataTableRows2.map((dataTableRow) => (
+              <DataTableRow
+                key={dataTableRow.id}
+                className="self-stretch min-h-10"
+                state="default"
+                selectable={false}
+                cells={
+                  <>
+                    <DataTableCell
+                      className="w-22.5 shrink-0 min-h-10"
+                      content="text"
+                      lines="one"
+                      value="2"
+                    />
+                    <DataTableCell
+                      className="w-21 shrink-0 min-h-10"
+                      content="text"
+                      lines="one"
+                      value="1"
+                    />
+                    <DataTableCell
+                      className="w-25 shrink-0 min-h-10"
+                      content="strong"
+                      lines="one"
+                      value={dataTableRow.value}
+                    />
+                    <DataTableCell
+                      className="w-21 shrink-0 min-h-10"
+                      content="text"
+                      lines="one"
+                      value={dataTableRow.value2}
+                    />
+                  </>
+                }
+              />
+            ))}
+            selectionBar={dataTableSelectionBar}
+          />
+        )}
+        {((!nothingOpen &&
+          difference &&
+          !addToJob &&
+          !finished &&
+          !newStocktake &&
+          !refused &&
+          !noDifferences &&
+          !empty) ||
+          (!nothingOpen &&
+            !difference &&
+            addToJob &&
+            !finished &&
+            !newStocktake &&
+            !refused &&
+            !noDifferences &&
+            !empty) ||
+          (!nothingOpen &&
+            !difference &&
+            !addToJob &&
+            finished &&
+            !newStocktake &&
+            !refused &&
+            !noDifferences &&
+            !empty)) && (
+          <>
+            {!finished && (
+              <RecordSection
+                className="self-stretch md:hidden md:hidden"
+                label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
+                content={
+                  <History
+                    className="self-stretch *:self-stretch w-auto"
+                    content={timelineEntries.map((timelineEntry) => (
+                      <TimelineEntry
+                        key={timelineEntry.id}
+                        className="self-stretch"
+                        kind={timelineEntry.kind}
+                        hasBody={false}
+                        meta={timelineEntry.meta}
+                        what={timelineEntry.what}
                       />
-                      <DataTableCell
-                        className="w-21 shrink-0 min-h-10"
-                        content="text"
-                        lines="one"
-                        value="1"
+                    ))}
+                  />
+                }
+              />
+            )}
+            {finished && (
+              <RecordSection
+                className="self-stretch md:hidden md:hidden"
+                label={"Stocktake history" /* TODO-words */}
+                content={
+                  <History
+                    className="self-stretch *:self-stretch w-auto"
+                    content={timelineEntries2.map((timelineEntry) => (
+                      <TimelineEntry
+                        key={timelineEntry.id}
+                        className="self-stretch"
+                        kind="default"
+                        hasBody={false}
+                        meta={timelineEntry.meta}
+                        what={timelineEntry.what}
                       />
-                      <DataTableCell
-                        className="w-25 shrink-0 min-h-10"
-                        content="strong"
-                        lines="one"
-                        value={dataTableRow.value}
-                      />
-                      <DataTableCell
-                        className="w-21 shrink-0 min-h-10"
-                        content="text"
-                        lines="one"
-                        value={dataTableRow.value2}
-                      />
-                    </>
-                  }
-                />
-              ))}
-              selectionBar={dataTableSelectionBar}
-            />
-          )}
-          {addToJob && (
-            <DataTable
-              className="self-stretch md:hidden"
-              selectable={false}
-              heads={
-                <>
-                  <DataTableHead sort="off" label={"Recorded" /* TODO-words */} />
-                  <DataTableHead sort="off" label={"Counted" /* TODO-words */} />
-                  <DataTableHead sort="off" label={"Difference" /* TODO-words */} />
-                  <DataTableHead sort="off" label={"At cost" /* TODO-words */} />
-                </>
-              }
-              rows={dataTableRows2.map((dataTableRow) => (
-                <DataTableRow
-                  key={dataTableRow.id}
-                  className="self-stretch min-h-10"
-                  state="default"
-                  selectable={false}
-                  cells={
-                    <>
-                      <DataTableCell
-                        className="w-22.5 shrink-0 min-h-10"
-                        content="text"
-                        lines="one"
-                        value="2"
-                      />
-                      <DataTableCell
-                        className="w-21 shrink-0 min-h-10"
-                        content="text"
-                        lines="one"
-                        value="1"
-                      />
-                      <DataTableCell
-                        className="w-25 shrink-0 min-h-10"
-                        content="strong"
-                        lines="one"
-                        value={dataTableRow.value}
-                      />
-                      <DataTableCell
-                        className="w-21 shrink-0 min-h-10"
-                        content="text"
-                        lines="one"
-                        value={dataTableRow.value2}
-                      />
-                    </>
-                  }
-                />
-              ))}
-              selectionBar={dataTableSelectionBar}
-            />
-          )}
-        </>
+                    ))}
+                  />
+                }
+              />
+            )}
+          </>
+        )}
+        {((!nothingOpen &&
+          difference &&
+          !addToJob &&
+          !finished &&
+          !newStocktake &&
+          !refused &&
+          !noDifferences &&
+          !empty) ||
+          (!nothingOpen &&
+            !difference &&
+            addToJob &&
+            !finished &&
+            !newStocktake &&
+            !refused &&
+            !noDifferences &&
+            !empty)) && (
+          <>
+            {difference && (
+              <PaneActions
+                className="self-stretch md:hidden md:hidden"
+                layout="stacked"
+                content={
+                  <>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="default"
+                      size="touch"
+                      {...buttonPress}
+                    >
+                      {clearLabel}
+                    </Button>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="outline"
+                      size="touch"
+                      {...countAgainPress}
+                    >
+                      {"Ask Pat to count this part again" /* TODO-words */}
+                    </Button>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="outline"
+                      size="touch"
+                      {...addToJobPress}
+                    >
+                      {"Add this part to a job" /* TODO-words */}
+                    </Button>
+                  </>
+                }
+              />
+            )}
+            {!difference && (
+              <PaneActions
+                className="self-stretch md:hidden md:hidden"
+                layout="stacked"
+                content={
+                  <>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="default"
+                      size="touch"
+                      {...buttonPress}
+                    >
+                      {label}
+                    </Button>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="outline"
+                      size="touch"
+                      {...countAgainPress}
+                    >
+                      {"Ask Pat to count this part again" /* TODO-words */}
+                    </Button>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="outline"
+                      size="touch"
+                      {...addToJobPress}
+                    >
+                      {"Add this part to a job" /* TODO-words */}
+                    </Button>
+                  </>
+                }
+              />
+            )}
+          </>
+        )}
         <>
           {((!nothingOpen &&
             !difference &&
@@ -646,7 +633,7 @@ export function OfficeStocktakesView({
               tone="plain"
               hasNote={false}
               label={"Stocktake differences to check" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
+              rows={workRows4.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
@@ -671,11 +658,11 @@ export function OfficeStocktakesView({
           )}
           {finished && (
             <QueueGroup
-              className="self-stretch md:hidden"
+              className="self-stretch order-first md:hidden"
               tone="plain"
               hasNote={false}
               label={"Differences" /* TODO-words */}
-              rows={workRows6.map((workRow) => (
+              rows={workRows7.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
@@ -694,7 +681,7 @@ export function OfficeStocktakesView({
                   title={workRow.title}
                 />
               ))}
-              count={count}
+              count={count4}
             />
           )}
           {noDifferences && (
@@ -724,147 +711,6 @@ export function OfficeStocktakesView({
                 />
               ))}
               count={count}
-            />
-          )}
-        </>
-        <>
-          {difference && (
-            <RecordSection
-              className="self-stretch max-md:hidden"
-              label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
-              content={
-                <div className="flex flex-col gap-3 self-stretch">
-                  <History
-                    className="self-stretch *:self-stretch w-auto"
-                    content={timelineEntries.map((timelineEntry) => (
-                      <TimelineEntry
-                        key={timelineEntry.id}
-                        className="self-stretch"
-                        kind={timelineEntry.kind}
-                        hasBody={false}
-                        meta={timelineEntry.meta}
-                        what={timelineEntry.what}
-                      />
-                    ))}
-                  />
-                </div>
-              }
-            />
-          )}
-          {addToJob && (
-            <RecordSection
-              className="self-stretch md:hidden"
-              label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
-              content={
-                <div className="flex flex-col gap-3 self-stretch">
-                  <History
-                    className="self-stretch *:self-stretch w-auto"
-                    content={timelineEntries.map((timelineEntry) => (
-                      <TimelineEntry
-                        key={timelineEntry.id}
-                        className="self-stretch"
-                        kind={timelineEntry.kind}
-                        hasBody={false}
-                        meta={timelineEntry.meta}
-                        what={timelineEntry.what}
-                      />
-                    ))}
-                  />
-                </div>
-              }
-            />
-          )}
-          {finished && (
-            <RecordSection
-              className="self-stretch md:hidden"
-              label={"Stocktake history" /* TODO-words */}
-              content={
-                <div className="flex flex-col gap-3 self-stretch">
-                  <History
-                    className="self-stretch *:self-stretch w-auto"
-                    content={timelineEntries2.map((timelineEntry) => (
-                      <TimelineEntry
-                        key={timelineEntry.id}
-                        className="self-stretch"
-                        kind="default"
-                        hasBody={false}
-                        meta={timelineEntry.meta}
-                        what={timelineEntry.what}
-                      />
-                    ))}
-                  />
-                </div>
-              }
-            />
-          )}
-        </>
-        <>
-          {difference && (
-            <PaneActions
-              className="self-stretch max-md:hidden"
-              layout="stacked"
-              content={
-                <>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="default"
-                    size="touch"
-                    {...buttonPress}
-                  >
-                    {clearLabel}
-                  </Button>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="outline"
-                    size="touch"
-                    {...countAgainPress}
-                  >
-                    {"Ask Pat to count this part again" /* TODO-words */}
-                  </Button>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="outline"
-                    size="touch"
-                    {...addToJobPress}
-                  >
-                    {"Add this part to a job" /* TODO-words */}
-                  </Button>
-                </>
-              }
-            />
-          )}
-          {addToJob && (
-            <PaneActions
-              className="self-stretch md:hidden"
-              layout="stacked"
-              content={
-                <>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="default"
-                    size="touch"
-                    {...buttonPress}
-                  >
-                    {label}
-                  </Button>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="outline"
-                    size="touch"
-                    {...countAgainPress}
-                  >
-                    {"Ask Pat to count this part again" /* TODO-words */}
-                  </Button>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="outline"
-                    size="touch"
-                    {...addToJobPress}
-                  >
-                    {"Add this part to a job" /* TODO-words */}
-                  </Button>
-                </>
-              }
             />
           )}
         </>
@@ -933,7 +779,7 @@ export function OfficeStocktakesView({
               tone="plain"
               hasNote={false}
               label={"Stocktakes finished" /* TODO-words */}
-              rows={workRows4.map((workRow) => (
+              rows={workRows3.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
@@ -1089,21 +935,19 @@ export function OfficeStocktakesView({
                       className="self-stretch"
                       label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
                       content={
-                        <div className="flex flex-col gap-3 self-stretch">
-                          <History
-                            className="self-stretch *:self-stretch w-auto"
-                            content={timelineEntries.map((timelineEntry) => (
-                              <TimelineEntry
-                                key={timelineEntry.id}
-                                className="self-stretch"
-                                kind={timelineEntry.kind}
-                                hasBody={false}
-                                meta={timelineEntry.meta}
-                                what={timelineEntry.what}
-                              />
-                            ))}
-                          />
-                        </div>
+                        <History
+                          className="self-stretch *:self-stretch w-auto"
+                          content={timelineEntries.map((timelineEntry) => (
+                            <TimelineEntry
+                              key={timelineEntry.id}
+                              className="self-stretch"
+                              kind={timelineEntry.kind}
+                              hasBody={false}
+                              meta={timelineEntry.meta}
+                              what={timelineEntry.what}
+                            />
+                          ))}
+                        />
                       }
                     />
                     <PaneActions
@@ -1138,7 +982,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1166,7 +1009,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1194,7 +1036,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1232,7 +1073,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1260,7 +1100,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1288,7 +1127,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1372,21 +1210,19 @@ export function OfficeStocktakesView({
                       className="self-stretch"
                       label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
                       content={
-                        <div className="flex flex-col gap-3 self-stretch">
-                          <History
-                            className="self-stretch *:self-stretch w-auto"
-                            content={timelineEntries.map((timelineEntry) => (
-                              <TimelineEntry
-                                key={timelineEntry.id}
-                                className="self-stretch"
-                                kind={timelineEntry.kind}
-                                hasBody={false}
-                                meta={timelineEntry.meta}
-                                what={timelineEntry.what}
-                              />
-                            ))}
-                          />
-                        </div>
+                        <History
+                          className="self-stretch *:self-stretch w-auto"
+                          content={timelineEntries.map((timelineEntry) => (
+                            <TimelineEntry
+                              key={timelineEntry.id}
+                              className="self-stretch"
+                              kind={timelineEntry.kind}
+                              hasBody={false}
+                              meta={timelineEntry.meta}
+                              what={timelineEntry.what}
+                            />
+                          ))}
+                        />
                       }
                     />
                     <PaneActions
@@ -1421,7 +1257,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1449,7 +1284,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1477,7 +1311,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1576,21 +1409,19 @@ export function OfficeStocktakesView({
                       className="self-stretch"
                       label={"Stocktake history" /* TODO-words */}
                       content={
-                        <div className="flex flex-col gap-3 self-stretch">
-                          <History
-                            className="self-stretch *:self-stretch w-auto"
-                            content={timelineEntries2.map((timelineEntry) => (
-                              <TimelineEntry
-                                key={timelineEntry.id}
-                                className="self-stretch"
-                                kind="default"
-                                hasBody={false}
-                                meta={timelineEntry.meta}
-                                what={timelineEntry.what}
-                              />
-                            ))}
-                          />
-                        </div>
+                        <History
+                          className="self-stretch *:self-stretch w-auto"
+                          content={timelineEntries2.map((timelineEntry) => (
+                            <TimelineEntry
+                              key={timelineEntry.id}
+                              className="self-stretch"
+                              kind="default"
+                              hasBody={false}
+                              meta={timelineEntry.meta}
+                              what={timelineEntry.what}
+                            />
+                          ))}
+                        />
                       }
                     />
                   </>
@@ -1606,7 +1437,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1634,7 +1464,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1662,7 +1491,6 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
-                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1742,37 +1570,34 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <div className="flex flex-col gap-3 self-stretch">
-                    <QueueGroup
-                      className="self-stretch"
-                      tone="plain"
-                      hasNote={false}
-                      label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
-                      rows={workRows5.map((workRow) => (
-                        <WorkRow
-                          key={workRow.id}
-                          className="self-stretch"
-                          breakpoint="phone"
-                          state={workRow.state}
-                          divider={workRow.divider}
-                          fact1={workRow.fact1}
-                          fact2={workRow.fact2}
-                          fact3={workRow.fact3}
-                          hasAction={false}
-                          hasAttention={false}
-                          hasFact1
-                          hasFact2
-                          hasFact3
-                          hasLine
-                          hasName={false}
-                          line={workRow.line}
-                          strongFact2={false}
-                          title={workRow.title}
-                        />
-                      ))}
-                      count={count4}
-                    />
-                  </div>
+                  <QueueGroup
+                    className="self-stretch"
+                    tone="plain"
+                    hasNote={false}
+                    label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
+                    rows={workRows5.map((workRow) => (
+                      <WorkRow
+                        key={workRow.id}
+                        className="self-stretch"
+                        state={workRow.state}
+                        divider={workRow.divider}
+                        fact1={workRow.fact1}
+                        fact2={workRow.fact2}
+                        fact3={workRow.fact3}
+                        hasAction={false}
+                        hasAttention={false}
+                        hasFact1
+                        hasFact2
+                        hasFact3
+                        hasLine
+                        hasName={false}
+                        line={workRow.line}
+                        strongFact2={false}
+                        title={workRow.title}
+                      />
+                    ))}
+                    count={count4}
+                  />
                 }
               </ItemSheet>
             </AtWidth>
@@ -1783,7 +1608,7 @@ export function OfficeStocktakesView({
                 open
                 onOpenChange={itemSheetOnOpenChange}
                 title={"Add 1 Copper tube 15 mm, 3 m to a job" /* TODO-words */}
-                description={description2}
+                description={description}
                 footer={
                   <>
                     <Button
@@ -1806,36 +1631,34 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <div className="flex flex-col gap-3 self-stretch">
-                    <QueueGroup
-                      className="self-stretch"
-                      tone="plain"
-                      hasNote={false}
-                      label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
-                      rows={workRows5.map((workRow) => (
-                        <WorkRow
-                          key={workRow.id}
-                          className="self-stretch"
-                          state={workRow.state}
-                          divider={workRow.divider}
-                          fact1={workRow.fact1}
-                          fact2={workRow.fact2}
-                          fact3={workRow.fact3}
-                          hasAction={false}
-                          hasAttention={false}
-                          hasFact1
-                          hasFact2
-                          hasFact3
-                          hasLine
-                          hasName={false}
-                          line={workRow.line}
-                          strongFact2={false}
-                          title={workRow.title}
-                        />
-                      ))}
-                      count={count}
-                    />
-                  </div>
+                  <QueueGroup
+                    className="self-stretch"
+                    tone="plain"
+                    hasNote={false}
+                    label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
+                    rows={workRows6.map((workRow) => (
+                      <WorkRow
+                        key={workRow.id}
+                        className="self-stretch"
+                        state={workRow.state}
+                        divider={workRow.divider}
+                        fact1={workRow.fact1}
+                        fact2={workRow.fact2}
+                        fact3={workRow.fact3}
+                        hasAction={false}
+                        hasAttention={false}
+                        hasFact1
+                        hasFact2
+                        hasFact3
+                        hasLine
+                        hasName={false}
+                        line={workRow.line}
+                        strongFact2={false}
+                        title={workRow.title}
+                      />
+                    ))}
+                    count={count}
+                  />
                 }
               </ItemSheet>
             </AtWidth>

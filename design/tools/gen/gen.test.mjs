@@ -16,7 +16,7 @@ import {
   semanticsOf,
   valuesIn,
 } from "./core.mjs";
-import { fixtureModule, generate, generateFrom, pinnable } from "./generate.mjs";
+import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -2900,6 +2900,57 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/className=\{cn\(\s*"[^"]*\blight\b/);
   });
 
+  it("has a part drawn chosen in a state say so on its element (VisitChip's state=selected)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "VisitChip",
+      name: "VisitChip",
+      out: "packages/ui/src/components/schedule.tsx",
+    });
+    expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
+  });
+
+  it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    const frames = screenFrames(doc, node(doc, 101865), {
+      phone: "102809",
+      states: "noLoadList=102397,loadList=103122",
+    });
+    expect(frames.find((f) => f.state === "noLoadList").values.breakpoint).toBe("desktop");
+    expect(frames.find((f) => f.state === "loadList").values.breakpoint).toBe("phone");
+  });
+
+  it("names data apart when a state's desk and phone frames draw it differently (one render holds both)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "109861",
+      name: "OfficeStocktakesView",
+      literal: true,
+      phone: "110670",
+      page: true,
+      states: "noDifferences=115995",
+      out: "apps/screens/waiting/stock/office-stocktakes.tsx",
+    });
+    const rowsOf = (label) =>
+      r.code.match(new RegExp(`label=\\{"${label}"[^}]*\\}\\s*rows=\\{(\\w+)\\.map`))?.[1];
+    const toCheck = rowsOf("Stocktake differences to check");
+    const finished = rowsOf("Stocktakes finished");
+    expect(toCheck).toBeTruthy();
+    expect(finished).toBeTruthy();
+    expect(toCheck).not.toBe(finished);
+  });
+
+  it("has a group that chooses one over rows take the pressed row's value (a chosen day)", () => {
+    const out = "packs/jobs/blocks/jobs-schedule/week-view.tsx";
+    const [region] = regionsIn(
+      readFileSync(new URL(`../../../${out}`, import.meta.url), "utf8"),
+      out,
+    );
+    const r = generate({ ...region.spec, out });
+    expect(r.code).toContain('value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}');
+    expect(r.code).not.toMatch(/<ToggleGroup[^>]*defaultValue=/);
+  });
+
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
@@ -2993,6 +3044,15 @@ describe("the frames check's structure check", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
   });
 
+  it("measures only the sheet over a page the region draws as the caller's (Move a visit, --draw PageHeader,body)", () => {
+    const [move] = framesToCheck(["78124"]);
+    // The sheet alone: the page under it (the week) is the caller's.
+    expect(move.areas).toEqual([{ x: move.width - 384, y: 0, width: 384, height: move.height }]);
+    // A page of the screen's own is still measured with its sheet (the week, a visit open).
+    const [week] = framesToCheck(["67030"]);
+    expect(week.areas).toHaveLength(2);
+  }, 30_000);
+
   it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
     // The Book a visit sheet over the page (frame 72007), as the frames check places it.
@@ -3004,6 +3064,14 @@ describe("the frames check's structure check", () => {
     const { parts } = expected(doc, sheet, { placed: true });
     expect(parts.some((p) => p.name.startsWith("OptionCard"))).toBe(true);
     expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
+  });
+
+  it("names an icon by what its link draws (Native / Icon / close is lucide's X)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // Van stock's search with words in it (frame 118044): the field's clear press.
+    const { parts } = expected(doc, node(doc, 118044));
+    expect(parts.map((p) => p.name)).toContain("icon X");
+    expect(parts.map((p) => p.name)).not.toContain("icon Close");
   });
 
   it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {

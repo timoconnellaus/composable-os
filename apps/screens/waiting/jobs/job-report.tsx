@@ -83,6 +83,7 @@ export interface JobReportViewProps {
   paperTexts: JobReportViewPaperText[];
   photos2: JobReportViewPhoto2[];
   reportSections: JobReportViewReportSection[];
+  subtitle2: string;
   photos3: JobReportViewPhoto3[];
   sendPress2?: Partial<ComponentProps<typeof Button>>;
   photos4: JobReportViewPhoto3[];
@@ -111,6 +112,7 @@ export function JobReportView({
   paperTexts,
   photos2,
   reportSections,
+  subtitle2,
   photos3,
   sendPress2,
   photos4,
@@ -145,7 +147,7 @@ export function JobReportView({
           avatar="square"
           hasAvatar={false}
           title={title}
-          subtitle={subtitle}
+          subtitle={subtitle2}
           backLabel={"Work orders" /* TODO-words */}
           back
           backHref={recordHeaderBackHref}

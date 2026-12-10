@@ -4,34 +4,33 @@
 import type { PaidInvoicesViewProps } from "./paid-invoices.tsx";
 
 export const fixture = {
-  /** Frame 218772. */
   main: {
     pageCount: 6,
-    workRows2: [
+    workRows3: [
       {
         id: "1",
-        fact3: "$176.00, paid Mon 30 Nov",
-        line: "Cooks River · INV‑1021 · 3/41 Wardell Road",
-        title: "Toilet cistern inlet valve replaced",
+        fact3: "$251.90, paid Mon 7 Dec",
+        line: "Inner West · INV‑1031 · 17 Albermarle Street",
+        title: "Leaking basin tap replaced",
         divider: false,
       },
       {
         id: "2",
-        fact3: "$390.50, paid Fri 27 Nov",
-        line: "Inner West · INV‑1027 · 6/30 Stanmore Road",
-        title: "Shower mixer cartridge replaced",
+        fact3: "$242.00, paid Thu 3 Dec",
+        line: "Belle & Hart · INV‑1029 · 88 Marion Street",
+        title: "Blocked toilet cleared",
         divider: true,
       },
       {
         id: "3",
-        fact3: "$308.00, paid by card Mon 23 Nov",
-        line: "Kevin Tran, customer · INV‑1025",
-        title: "Gas bayonet fitted",
+        fact3: "$176.00, paid by card Wed 2 Dec",
+        line: "Emma Sutherland, customer · INV‑1036",
+        title: "Outdoor tap replaced",
         divider: true,
       },
     ],
     count: 3,
-    workRows3: [
+    workRows2: [
       {
         id: "1",
         fact3: "$176.00, paid Mon 30 Nov",
@@ -122,7 +121,6 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 219323. */
   mainPhone: {
     pageCount: 6,
     invoiceTo: "$251.90 · WO‑48108 · leaking basin tap replaced at 17 Albermarle Street, Newtown",
@@ -195,30 +193,6 @@ export const fixture = {
     workRows2: [
       {
         id: "1",
-        fact3: "$251.90, paid Mon 7 Dec",
-        line: "Inner West · INV‑1031 · 17 Albermarle Street",
-        title: "Leaking basin tap replaced",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact3: "$242.00, paid Thu 3 Dec",
-        line: "Belle & Hart · INV‑1029 · 88 Marion Street",
-        title: "Blocked toilet cleared",
-        divider: true,
-      },
-      {
-        id: "3",
-        fact3: "$176.00, paid by card Wed 2 Dec",
-        line: "Emma Sutherland, customer · INV‑1036",
-        title: "Outdoor tap replaced",
-        divider: true,
-      },
-    ],
-    count2: 3,
-    workRows3: [
-      {
-        id: "1",
         fact3: "$176.00, paid Mon 30 Nov",
         line: "Cooks River · INV‑1021 · 3/41 Wardell Road",
         title: "Toilet cistern inlet valve replaced",
@@ -236,6 +210,30 @@ export const fixture = {
         fact3: "$308.00, paid by card Mon 23 Nov",
         line: "Kevin Tran, customer · INV‑1025",
         title: "Gas bayonet fitted",
+        divider: true,
+      },
+    ],
+    count2: 3,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "$251.90, paid Mon 7 Dec",
+        line: "Inner West · INV‑1031 · 17 Albermarle Street",
+        title: "Leaking basin tap replaced",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "$242.00, paid Thu 3 Dec",
+        line: "Belle & Hart · INV‑1029 · 88 Marion Street",
+        title: "Blocked toilet cleared",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact3: "$176.00, paid by card Wed 2 Dec",
+        line: "Emma Sutherland, customer · INV‑1036",
+        title: "Outdoor tap replaced",
         divider: true,
       },
     ],

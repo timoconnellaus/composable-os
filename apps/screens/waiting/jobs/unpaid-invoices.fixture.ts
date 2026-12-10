@@ -4,7 +4,6 @@
 import type { UnpaidInvoicesViewProps } from "./unpaid-invoices.tsx";
 
 export const fixture = {
-  /** Frame 61369. */
   main: {
     pageCount: 9,
     invoiceTo:
@@ -154,9 +153,8 @@ export const fixture = {
     ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     label: "Record payment of $512.00",
-    title2: "Tax invoice",
+    title2: "Blocked stormwater drain cleared",
   },
-  /** Frame 63748. */
   mainPhone: {
     pageCount: 9,
     invoiceTo:
@@ -165,7 +163,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1019 · 21 October 2026",
-    title: "Blocked stormwater drain cleared",
+    title: "Tax invoice",
     billTo: "Vera Stavros\nc/- Cooks River Realty\n402 New Canterbury Road\nDulwich Hill NSW 2203",
     agencysWorkOrder: "M‑2231\nNadia Haddad",
     property: "104 Illawarra Road\nMarrickville",
@@ -306,9 +304,8 @@ export const fixture = {
     ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     label: "Record payment of $512.00",
-    title2: "Tax invoice",
+    title2: "Blocked stormwater drain cleared",
   },
-  /** Frame 61914. */
   recordPayment: {
     pageCount: 9,
     invoiceTo:
@@ -426,7 +423,7 @@ export const fixture = {
     ],
     count3: 1,
     description: "Vera Stavros, c/- Cooks River Realty · $512.00 · 34 days overdue",
-    title2: "Tax invoice",
+    title2: "Blocked stormwater drain cleared",
     what4: "Labour, plumber and apprentice",
     what5: "Drain jetter",
     workRows: [
@@ -461,7 +458,6 @@ export const fixture = {
     label: "Record payment of $512.00",
     recordPayment: true,
   },
-  /** Frame 62509. */
   recorded: {
     pageCount: 8,
     invoiceTo:
@@ -592,7 +588,7 @@ export const fixture = {
     count2: 6,
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     label: "Record payment of $512.00",
-    title2: "Tax invoice",
+    title2: "Blocked stormwater drain cleared",
     what9: "GST 10%",
     what10: "Total, including GST",
     workRows3: [

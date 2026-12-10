@@ -955,6 +955,7 @@ export const fixture = {
   },
   /** Frame 124019. */
   empty: {
+    titleAction: { label: "Receive a delivery", onPress: () => undefined },
     stockRows: [
       {
         id: "1",

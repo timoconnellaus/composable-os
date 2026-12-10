@@ -4,148 +4,150 @@
 import type { BuilderViewProps } from "../../../../packs/programs/blocks/programs-builder/builder-view.tsx";
 
 export const fixture = {
-  /** Frame 152300. */
   main: {
+    summary7: "Class program · Draft, saved 2:08 pm",
+    programName: "Bodyweight, term 1",
+    phones: [
+      {
+        id: "1",
+        action: "Add sets",
+        problem: "Pike compression lift has no sets",
+        where: "Week 1, Mon C2",
+      },
+      {
+        id: "2",
+        action: "Choose an exercise",
+        problem: "“Ring support turn out” is not in the exercise bank",
+        where: "Week 1, Wed B3",
+      },
+    ],
+    value: 2,
+    outlineGroups3: [
+      {
+        id: "1",
+        label: "A",
+        hasNote: false,
+        outlineRows: [
+          {
+            id: "1",
+            label: "A1",
+            note: "4 × 5 at 70% · tempo 31X1 · rest 3:00",
+            name: "Overhead press",
+            tone: "plain",
+            hasFacts: false,
+            hasNote: true,
+            hasTag: false,
+            hasUnder: false,
+            outlineSubRows: [],
+          },
+        ],
+      },
+      {
+        id: "2",
+        label: "B",
+        hasNote: false,
+        outlineRows: [
+          {
+            id: "2",
+            label: "B1",
+            note: "5 × 8 s hold · rest 2:00",
+            name: "Tuck planche",
+            tone: "plain",
+            hasFacts: false,
+            hasNote: true,
+            hasTag: false,
+            hasUnder: false,
+            outlineSubRows: [],
+          },
+          {
+            id: "3",
+            label: "B2",
+            tagLabel: "3 levels",
+            name: "Dip",
+            tone: "plain",
+            hasFacts: false,
+            hasNote: false,
+            hasTag: true,
+            hasUnder: true,
+            outlineSubRows: [
+              {
+                id: "1",
+                facts: "3 × 20 s",
+                label: "L1",
+                name: "Ring support hold",
+              },
+              {
+                id: "2",
+                facts: "3 × 6–8",
+                label: "L2",
+                name: "Ring dip",
+              },
+              {
+                id: "3",
+                facts: "3 × 5",
+                label: "L3",
+                name: "Weighted ring dip",
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "3",
+        label: "C",
+        note: "3 rounds",
+        hasNote: true,
+        outlineRows: [
+          {
+            id: "4",
+            label: "C1",
+            note: "30 s hold",
+            name: "Hollow body hold",
+            tone: "plain",
+            hasFacts: false,
+            hasNote: true,
+            hasTag: false,
+            hasUnder: false,
+            outlineSubRows: [],
+          },
+          {
+            id: "5",
+            facts: "No sets",
+            label: "C2",
+            name: "Pike compression lift",
+            tone: "check",
+            hasFacts: true,
+            hasNote: false,
+            hasTag: false,
+            hasUnder: false,
+            outlineSubRows: [],
+          },
+          {
+            id: "6",
+            label: "C3",
+            note: "3 × 20 s hold · rest 1:30",
+            name: "Planche lean",
+            tone: "plain",
+            hasFacts: false,
+            hasNote: true,
+            hasTag: false,
+            hasUnder: false,
+            outlineSubRows: [],
+          },
+        ],
+      },
+    ],
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
+    stopARepShortOfA: "Stop a rep short of a grind.",
+    text: "75% in week 3. 5 × 3 at 80% from week 4.",
+    n: 1,
+    summary8: "A1 · Overhead press",
     summary: "Draft · saved 2:08 pm",
-    programName: "Bodyweight, term 1",
-    phones: [
-      {
-        id: "1",
-        action: "Add sets",
-        problem: "Pike compression lift has no sets",
-        where: "Week 1, Mon C2",
-      },
-      {
-        id: "2",
-        action: "Choose an exercise",
-        problem: "“Ring support turn out” is not in the exercise bank",
-        where: "Week 1, Wed B3",
-      },
-    ],
-    value: 2,
-    outlineGroups3: [
-      {
-        id: "1",
-        label: "A",
-        hasNote: false,
-        outlineRows: [
-          {
-            id: "1",
-            label: "A1",
-            note: "4 × 5 at 70% · tempo 31X1 · rest 3:00",
-            name: "Overhead press",
-            tone: "plain",
-            hasFacts: false,
-            hasNote: true,
-            hasTag: false,
-            hasUnder: false,
-            outlineSubRows: [],
-          },
-        ],
-      },
-      {
-        id: "2",
-        label: "B",
-        hasNote: false,
-        outlineRows: [
-          {
-            id: "2",
-            label: "B1",
-            note: "5 × 8 s hold · rest 2:00",
-            name: "Tuck planche",
-            tone: "plain",
-            hasFacts: false,
-            hasNote: true,
-            hasTag: false,
-            hasUnder: false,
-            outlineSubRows: [],
-          },
-          {
-            id: "3",
-            label: "B2",
-            tagLabel: "3 levels",
-            name: "Dip",
-            tone: "plain",
-            hasFacts: false,
-            hasNote: false,
-            hasTag: true,
-            hasUnder: true,
-            outlineSubRows: [
-              {
-                id: "1",
-                facts: "3 × 20 s",
-                label: "L1",
-                name: "Ring support hold",
-              },
-              {
-                id: "2",
-                facts: "3 × 6–8",
-                label: "L2",
-                name: "Ring dip",
-              },
-              {
-                id: "3",
-                facts: "3 × 5",
-                label: "L3",
-                name: "Weighted ring dip",
-              },
-            ],
-          },
-        ],
-      },
-      {
-        id: "3",
-        label: "C",
-        note: "3 rounds",
-        hasNote: true,
-        outlineRows: [
-          {
-            id: "4",
-            label: "C1",
-            note: "30 s hold",
-            name: "Hollow body hold",
-            tone: "plain",
-            hasFacts: false,
-            hasNote: true,
-            hasTag: false,
-            hasUnder: false,
-            outlineSubRows: [],
-          },
-          {
-            id: "5",
-            facts: "No sets",
-            label: "C2",
-            name: "Pike compression lift",
-            tone: "check",
-            hasFacts: true,
-            hasNote: false,
-            hasTag: false,
-            hasUnder: false,
-            outlineSubRows: [],
-          },
-          {
-            id: "6",
-            label: "C3",
-            note: "3 × 20 s hold · rest 1:30",
-            name: "Planche lean",
-            tone: "plain",
-            hasFacts: false,
-            hasNote: true,
-            hasTag: false,
-            hasUnder: false,
-            outlineSubRows: [],
-          },
-        ],
-      },
-    ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
-    stopARepShortOfA: "Stop a rep short of a grind.",
-    text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -327,7 +329,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -421,6 +422,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -430,8 +432,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -696,6 +698,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -927,7 +930,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -947,8 +950,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -962,6 +966,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -1286,6 +1291,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -1403,9 +1426,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -1455,9 +1478,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -1478,38 +1501,15 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 177074. */
   mainPhone: {
-    summary: "Class program · Draft, saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -1641,14 +1641,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -1830,7 +1833,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -1924,6 +1926,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -1933,8 +1936,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -2199,6 +2202,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -2430,7 +2434,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -2450,8 +2454,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -2465,6 +2470,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -2789,6 +2795,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -2906,9 +2930,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -2958,9 +2982,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -2981,40 +3005,18 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 152752. */
   selected: {
     summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    n: 2,
     summary2: "Class program · Bodyweight classes · Tess Walker",
     programName: "Bodyweight, term 1",
     contentsGroups: [
@@ -3293,7 +3295,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -3303,8 +3305,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -3569,6 +3571,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -3800,7 +3803,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -3820,8 +3823,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -3835,6 +3839,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -4159,6 +4164,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -4276,9 +4299,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -4328,9 +4351,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -4463,10 +4486,12 @@ export const fixture = {
         ],
       },
     ],
-    value2: "31X1",
-    value3: "3:00",
+    summary7: "Class program · Draft, saved 2:08 pm",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
+    summary8: "A1 · Overhead press",
     sidePanels: [
       {
         id: "1",
@@ -4484,39 +4509,16 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
     selected: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 2,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 152978. */
   eachSet: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -4648,14 +4650,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -4837,7 +4842,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -4931,6 +4935,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -4940,8 +4945,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -5206,6 +5211,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -5437,7 +5443,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -5457,8 +5463,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -5472,6 +5479,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -5796,6 +5804,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -5913,9 +5939,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -5961,9 +5987,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -5988,39 +6014,16 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
     eachSet: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 153656. */
   noSets: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -6152,14 +6155,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -6341,7 +6347,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -6435,6 +6440,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -6444,8 +6450,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -6710,6 +6716,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -6941,7 +6948,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -6961,8 +6968,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -6976,6 +6984,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -7300,6 +7309,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -7417,9 +7444,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -7460,9 +7487,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -7483,9 +7510,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -7499,32 +7526,9 @@ export const fixture = {
       },
     ],
     noSets: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 153882. */
   notInBank: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -7656,14 +7660,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -7845,7 +7852,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -7939,6 +7945,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -7948,8 +7955,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -8214,6 +8221,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -8445,7 +8453,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -8465,8 +8473,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -8480,6 +8489,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -8804,6 +8814,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -8862,9 +8890,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -8885,9 +8913,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -8980,6 +9008,7 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
         commandItems: [
@@ -8999,36 +9028,12 @@ export const fixture = {
             state: "default",
           },
         ],
-        query: "ring support",
       },
     ],
     notInBank: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 157709. */
   phaseBegins: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -9160,14 +9165,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -9349,7 +9357,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -9443,6 +9450,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -9452,8 +9460,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -9718,6 +9726,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -9949,7 +9958,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -9969,8 +9978,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -9984,6 +9994,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -10308,6 +10319,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     outlineGroups5: [
       {
         id: "1",
@@ -10397,9 +10426,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -10449,9 +10478,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -10472,9 +10501,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -10507,32 +10536,9 @@ export const fixture = {
       },
     ],
     phaseBegins: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 157935. */
   adding: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -10664,14 +10670,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -10853,7 +10862,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -10947,6 +10955,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -10956,8 +10965,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -11222,6 +11231,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -11453,7 +11463,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -11473,8 +11483,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -11488,6 +11499,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -11825,9 +11837,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -11877,9 +11889,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -11900,9 +11912,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -12010,7 +12022,6 @@ export const fixture = {
         ],
       },
     ],
-    adding: true,
     commandItems: [
       {
         id: "1",
@@ -12028,15 +12039,11 @@ export const fixture = {
         state: "default",
       },
     ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
     query: "push",
+    adding: true,
   },
-  /** Frame 158161. */
   rowMenu: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -12168,14 +12175,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -12357,7 +12367,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -12451,6 +12460,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -12460,8 +12470,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -12726,6 +12736,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -12957,7 +12968,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -12977,8 +12988,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -12992,6 +13004,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -13316,6 +13329,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -13433,9 +13464,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -13485,9 +13516,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -13508,39 +13539,16 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
     rowMenu: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 158387. */
   nothingToCheck: {
-    summary: "Draft · saved 2:14 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -13672,14 +13680,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:14 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -13861,7 +13872,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -13955,6 +13965,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -13964,8 +13975,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -14230,6 +14241,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -14461,7 +14473,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -14481,8 +14493,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -14496,6 +14509,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     name: "Overhead press",
     outlineGroups6: [
       {
@@ -14600,6 +14614,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -14717,9 +14749,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -14769,9 +14801,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -14792,9 +14824,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -15019,32 +15051,9 @@ export const fixture = {
       },
     ],
     nothingToCheck: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 162555. */
   publishCheck: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -15176,14 +15185,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -15365,7 +15377,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -15459,6 +15470,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -15468,8 +15480,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -15734,6 +15746,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -15965,7 +15978,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -15987,6 +16000,7 @@ export const fixture = {
     ],
     summary5: "8 weeks · 24 sessions · Bodyweight classes",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     programSessions3: [
       {
         id: "1",
@@ -16311,6 +16325,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -16428,9 +16460,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -16480,9 +16512,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -16503,9 +16535,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -16522,33 +16554,11 @@ export const fixture = {
       },
     ],
     value10: 2,
-    publishCheck: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    query: "push",
     classType: "Bodyweight",
+    publishCheck: true,
   },
-  /** Frame 162781. */
   published: {
-    summary: "Published today, 2:15 pm · not assigned",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -16680,14 +16690,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Published today, 2:15 pm · not assigned",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -16869,7 +16882,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -16963,6 +16975,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -16972,8 +16985,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -17238,6 +17251,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -17469,7 +17483,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -17489,8 +17503,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -17504,6 +17519,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -17828,6 +17844,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -17945,9 +17979,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -17997,9 +18031,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -18020,39 +18054,16 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
     published: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 163007. */
   assign: {
-    summary: "Published today, 2:15 pm · not assigned",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -18184,14 +18195,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Published today, 2:15 pm · not assigned",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -18373,7 +18387,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -18467,6 +18480,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -18476,8 +18490,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -18742,6 +18756,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -18985,7 +19000,9 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     summary5: "Sun 7 Feb, after week 8",
+    program: "Bodyweight, term 1",
     programSessions3: [
       {
         id: "1",
@@ -19310,6 +19327,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -19427,9 +19462,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -19479,9 +19514,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -19502,14 +19537,14 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -19531,32 +19566,9 @@ export const fixture = {
     ],
     summary6: "Published today, 2:15 pm",
     assign: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    classType: "Bodyweight",
-    program: "Bodyweight, term 1",
-    query: "push",
   },
-  /** Frame 166044. */
   notSaved: {
-    summary: "Not saved · last saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -19688,14 +19700,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Not saved · last saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -19877,7 +19892,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -19971,6 +19985,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -19980,8 +19995,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -20477,7 +20492,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -20497,8 +20512,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -20512,6 +20528,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -20836,6 +20853,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -20953,9 +20988,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -21005,9 +21040,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -21028,39 +21063,17 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
-    notSaved: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
     time: "2026-12-07T14:12:00",
+    notSaved: true,
   },
-  /** Frame 166270. */
   unreadable: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -21192,14 +21205,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -21381,7 +21397,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -21475,6 +21490,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -21484,11 +21500,12 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions2: [
       {
         id: "1",
@@ -21970,7 +21987,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -21990,8 +22007,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -22005,6 +22023,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -22329,6 +22348,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -22446,9 +22483,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -22498,9 +22535,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -22521,9 +22558,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -22539,32 +22576,9 @@ export const fixture = {
       },
     ],
     unreadable: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 166496. */
   longNames: {
-    summary: "Draft · saved 2:08 pm",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1, for the early classes and Saturday",
     phones: [
       {
@@ -22696,14 +22710,17 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "3 rounds",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
-    summary2: "Class program · Bodyweight classes · Tess Walker",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     contentsGroups: [
       {
         id: "1",
@@ -23091,6 +23108,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     sidePanels6: [
       {
         id: "1",
@@ -23100,8 +23118,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Single-arm kettlebell overhead press with a pause at the top of each rep",
         n: 2,
+        title: "A1 · Single-arm kettlebell overhead press with a pause at the top of each rep",
         value3: "Everyone does the same",
       },
     ],
@@ -23336,7 +23354,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -23356,8 +23374,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -23371,6 +23390,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -23703,7 +23723,6 @@ export const fixture = {
     focus: "Heavy press, then straight-arm strength",
     sessionName: "Push, planche and a long name a coach might really give a session",
     summary3: "Base · Week 1 · Monday",
-    note4: "3 rounds",
     outlineGroups2: [
       {
         id: "1",
@@ -23786,6 +23805,24 @@ export const fixture = {
     summary4: "Base · Week 1 · Wednesday",
     note5:
       "Wrist prep on the floor and on the parallettes, 2 × 10 scapula push-ups, 2 × 10 band dislocates, 2 × 8 cat-cow, 30 s dead hang, then two easy sets of the first lift",
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -23903,9 +23940,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -23955,9 +23992,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -23978,9 +24015,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
@@ -24043,33 +24080,11 @@ export const fixture = {
     facts8: "3 × 20 s hold · rest 1:30",
     label17: "C3",
     name8: "Planche lean",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     longNames: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 165818. */
   newProgram: {
-    summary: "Class program · Tess Walker",
+    summary7: "Class program · Draft, saved 2:08 pm",
     programName: "Bodyweight, term 1",
     phones: [
       {
@@ -24201,11 +24216,14 @@ export const fixture = {
         ],
       },
     ],
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
-    value2: "31X1",
-    value3: "3:00",
+    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
+    n: 1,
+    summary8: "A1 · Overhead press",
+    summary: "Class program · Tess Walker",
     summary2: "Class program · Bodyweight classes · Tess Walker",
     weeks: "Weeks",
     week: "Week",
@@ -24390,7 +24408,6 @@ export const fixture = {
       },
     ],
     label14: "C",
-    note4: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
     facts6: "30 s hold",
     label15: "C1",
     name6: "Hollow body hold",
@@ -24484,6 +24501,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -24493,8 +24511,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -24759,6 +24777,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -24990,7 +25009,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -25010,8 +25029,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -25025,6 +25045,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -25349,6 +25370,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -25466,9 +25505,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -25518,9 +25557,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -25541,42 +25580,20 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
     newProgram: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 1,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
-  /** Frame 177076. */
   selectedPhone: {
-    summary: "Class program · Draft, saved 2:08 pm",
+    summary: "Draft · saved 2:08 pm",
     weeks: "Weeks",
     week: "Week",
-    summary2: "A1 · Overhead press",
+    n: 2,
+    summary2: "Class program · Bodyweight classes · Tess Walker",
     programName: "Bodyweight, term 1",
     contentsGroups: [
       {
@@ -25854,7 +25871,7 @@ export const fixture = {
     focus2: "Weighted pulls, then time upside down",
     sessionName2: "Pull and handstand",
     summary4: "Base · Week 1 · Wednesday",
-    note6: "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates",
+    note6: "Shoulder circles, 2 × 8 scapula pull-ups, 30 s wrist rocks",
     sidePanels6: [
       {
         id: "1",
@@ -25864,8 +25881,8 @@ export const fixture = {
         stopARepShortOfA:
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
-        title: "A1 · Overhead press",
         n: 2,
+        title: "A1 · Overhead press",
         value3: "Everyone does the same",
       },
     ],
@@ -26130,6 +26147,7 @@ export const fixture = {
         value4: "Everyone does the same",
       },
     ],
+    time: "2026-12-07T14:12:00",
     programSessions: [
       {
         id: "1",
@@ -26361,7 +26379,7 @@ export const fixture = {
       },
     ],
     label27: "Week 1 starts",
-    outlineSubRows4: [
+    outlineSubRows3: [
       {
         id: "1",
         facts: "Mon and Tue classes",
@@ -26381,8 +26399,9 @@ export const fixture = {
         name: "Legs and core",
       },
     ],
-    summary5: "8 weeks · 24 sessions · Bodyweight classes",
+    summary5: "Class program · Draft, saved 2:08 pm",
     summary6: "Published today, 2:15 pm",
+    program: "Bodyweight, term 1",
     toCheckItems2: [
       {
         id: "1",
@@ -26396,6 +26415,7 @@ export const fixture = {
       },
     ],
     value10: 2,
+    classType: "Bodyweight",
     programSessions3: [
       {
         id: "1",
@@ -26720,6 +26740,24 @@ export const fixture = {
         ],
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    query: "push",
     sidePanels5: [
       {
         id: "1",
@@ -26837,9 +26875,9 @@ export const fixture = {
       {
         id: "1",
         note: "“Ring support turn out, 3 × 20 s”",
+        query: "ring support",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
-        query: "ring support",
         commandItems: [
           {
             id: "1",
@@ -26889,9 +26927,9 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value9: "An exercise for each level",
       },
     ],
@@ -27041,38 +27079,18 @@ export const fixture = {
         name3: "Weighted ring dip",
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
-        title: "B2 · Dip",
         first: 2,
         last: 3,
+        title: "B2 · Dip",
         value4: "An exercise for each level",
       },
     ],
-    value2: "31X1",
-    value3: "3:00",
+    summary7: "Class program · Draft, saved 2:08 pm",
+    value5: "31X1",
+    value6: "3:00",
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
+    summary8: "A1 · Overhead press",
     selected: true,
-    commandItems: [
-      {
-        id: "1",
-        exerciseName: "Pike push-up",
-        state: "selected",
-      },
-      {
-        id: "2",
-        exerciseName: "Elevated pike push-up",
-        state: "default",
-      },
-      {
-        id: "3",
-        exerciseName: "Push-up, feet raised",
-        state: "default",
-      },
-    ],
-    n: 2,
-    time: "2026-12-07T14:12:00",
-    program: "Bodyweight, term 1",
-    classType: "Bodyweight",
-    query: "push",
   },
 } satisfies Record<string, Partial<BuilderViewProps>>;

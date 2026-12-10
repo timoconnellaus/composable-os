@@ -4,16 +4,15 @@
 import type { FailedPaymentViewProps } from "./failed-payment.tsx";
 
 export const fixture = {
-  /** Frame 94401. */
   main: {
-    name2: "Callum Reid",
-    name: "Callum",
     summary: "The Athlete · $65 a week, since Mon 3 Aug",
-    title: "Callum Reid",
+    title3: "Callum Reid",
     value: "Mon 7 Dec, $65.00: card declined. Tried twice.",
     value2: "Wed 6 Jan, if nothing is paid",
     value3: "Visa ending 4242",
     value4: "Mon 30 Nov, $65.00",
+    name: "Callum",
+    name2: "Callum Reid",
     fact1: "The Athlete",
     fact2: "$65 a week",
     line: "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.",
@@ -63,10 +62,7 @@ export const fixture = {
     count4: 1,
     personName2: "Callum Reid",
   },
-  /** Frame 100408. */
   mainPhone: {
-    name2: "Callum Reid",
-    name: "Callum",
     fact1: "The Athlete",
     fact2: "$65 a week",
     line: "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.",
@@ -119,7 +115,9 @@ export const fixture = {
     value3: "Visa ending 4242",
     value4: "Mon 30 Nov, $65.00",
     summary: "The Athlete · $65 a week, since Mon 3 Aug",
+    name: "Callum",
+    name2: "Callum Reid",
     personName2: "Callum Reid",
-    title: "Callum Reid",
+    title3: "Callum Reid",
   },
 } satisfies Record<string, Partial<FailedPaymentViewProps>>;

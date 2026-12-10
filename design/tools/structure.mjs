@@ -107,8 +107,10 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
       const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
       // A part only the design draws (the phone's status bar) is no code of ours.
       if (info && !link?.template && connect.designOnly?.has(info.name)) return;
+      // An icon is the one its link draws (Native / Icon / close is lucide's X), else its name's.
       const icon = info?.name.match(/(?:^|\/ )Icon \/ ([\w-]+)$/)?.[1];
-      if (icon) parts.push({ name: `icon ${pascal(icon)}`, path: trail(n) });
+      const drawsIcon = String(link?.template ?? "").match(/\bicon=\{([A-Z]\w*)\}/)?.[1];
+      if (icon) parts.push({ name: `icon ${bare(drawsIcon ?? pascal(icon))}`, path: trail(n) });
       else if (link?.name && /Icon$/.test(link.name))
         parts.push({ name: `icon ${bare(link.name)}`, path: trail(n) });
       else if (link?.name && !inside)
@@ -300,6 +302,37 @@ export function collect() {
     }
   };
   walk(key ? frame[key].child : null);
+  // A flex child placed by its order (a phone's group drawn first, order-first) is where it
+  // shows, as the design draws it, not where the markup has it.
+  const placed = [frame, ...frame.querySelectorAll("*")].some(
+    (el) => getComputedStyle(el).order !== "0",
+  );
+  const rank = new Map();
+  const shownAt = (el) => {
+    if (!el || !frame.contains(el)) return null;
+    if (rank.has(el)) return rank.get(el);
+    const out = [];
+    for (let e = el; e && e !== frame && e.parentElement; e = e.parentElement)
+      out.unshift(Number(getComputedStyle(e).order) || 0, [...e.parentElement.children].indexOf(e));
+    rank.set(el, out);
+    return out;
+  };
+  const before = (a, b) => {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return a.length - b.length;
+  };
+  const inOrder = (items, elOf) => {
+    if (!placed) return items;
+    let previous = [];
+    const keyed = items.map((x, i) => {
+      const k = shownAt(elOf(x)) ?? previous;
+      previous = k;
+      return { x, k, i };
+    });
+    keyed.sort((a, b) => before(a.k, b.k) || a.i - b.i);
+    return keyed.map((e) => e.x);
+  };
+  parts.splice(0, parts.length, ...inOrder(parts, (p) => p.host));
   // An svg is one icon, drawn by the innermost component around it (Select's icon, its Slot and
   // the chevron are one ChevronDown).
   const last = new Map();
@@ -313,10 +346,15 @@ export function collect() {
   const portals = [...document.body.children].filter(
     (el) => !el.contains(frame) && el.tagName !== "SCRIPT",
   );
-  for (const el of [frame, ...portals].flatMap((r) => [...r.querySelectorAll("*")])) {
+  for (const el of [
+    ...inOrder([...frame.querySelectorAll("*")], (e) => e),
+    ...portals.flatMap((r) => [...r.querySelectorAll("*")]),
+  ]) {
     let own = "";
     for (const t of el.childNodes) if (t.nodeType === 3) own += t.textContent;
-    // A field's placeholder is words it shows.
+    // A field's value is words it shows; with none, its placeholder.
+    const field = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+    if (!own && field && el.type !== "hidden" && el.value) own = el.value;
     if (!own && el.getAttribute("placeholder") && !el.value) own = el.getAttribute("placeholder");
     own = own.replace(/\s+/g, " ").trim();
     if (own && el.checkVisibility()) texts.push(own);

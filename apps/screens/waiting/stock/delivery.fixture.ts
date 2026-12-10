@@ -6,6 +6,7 @@ import type { DeliveryViewProps } from "./delivery.tsx";
 export const fixture = {
   /** Frame 124628. */
   main: {
+    deliveriesLine: "Order 4471920 · due today",
     title: "Reece delivery",
     checkRows: [
       {
@@ -237,6 +238,7 @@ export const fixture = {
   },
   /** Frame 124768. */
   line: {
+    deliveriesLine: "Order 4471920 · due today",
     detail: "Order SO-88213 · 4 parts",
     status: "Due Thu 10 Dec",
     title: "Reece delivery",

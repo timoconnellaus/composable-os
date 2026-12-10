@@ -2786,7 +2786,7 @@
     {
       "id": "103122",
       "screen": "waiting-stock-office-transfers",
-      "state": "loadList"
+      "state": "loadListPhone"
     },
     {
       "id": "103344",
@@ -2878,7 +2878,7 @@
     {
       "id": "110914",
       "screen": "waiting-stock-office-stocktakes",
-      "state": "difference"
+      "state": "differencePhone"
     },
     {
       "id": "111138",

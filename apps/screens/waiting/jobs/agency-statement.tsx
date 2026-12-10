@@ -89,7 +89,6 @@ export interface AgencyStatementViewProps {
   detail3: string;
   value3: string;
   attentionLabel3: string;
-  title: string;
   workRows: AgencyStatementViewWorkRow[];
   count: number;
   workRows2: AgencyStatementViewWorkRow2[];
@@ -113,7 +112,6 @@ export interface AgencyStatementViewProps {
   count4: string;
   subtitle: string;
   title10: string;
-  label4: string;
   recordTabs: AgencyStatementViewRecordTab[];
   attached: string;
   subject: string;
@@ -121,6 +119,9 @@ export interface AgencyStatementViewProps {
   timelineEntries: AgencyStatementViewTimelineEntry[];
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
+  subtitle2: string;
+  label6: string;
+  recordTabs2: AgencyStatementViewRecordTab[];
   timelineEntries2: AgencyStatementViewTimelineEntry2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -139,7 +140,6 @@ export function AgencyStatementView({
   detail3,
   value3,
   attentionLabel3,
-  title,
   workRows,
   count,
   workRows2,
@@ -163,7 +163,6 @@ export function AgencyStatementView({
   count4,
   subtitle,
   title10,
-  label4,
   recordTabs,
   attached,
   subject,
@@ -171,6 +170,9 @@ export function AgencyStatementView({
   timelineEntries,
   cancelPress,
   sendPress,
+  subtitle2,
+  label6,
+  recordTabs2,
   timelineEntries2,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
@@ -182,8 +184,8 @@ export function AgencyStatementView({
         className="self-stretch md:hidden"
         avatar="square"
         hasAvatar={false}
-        title={title}
-        subtitle={subtitle}
+        title={title10}
+        subtitle={subtitle2}
         backLabel={"Agencies" /* TODO-words */}
         back
         backHref={recordHeaderBackHref}
@@ -210,9 +212,9 @@ export function AgencyStatementView({
         className="self-stretch px-4 md:hidden"
         tabs={
           <>
-            <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
+            <Tabs className="contents" value={recordTabs2.find((tab) => tab.active)?.id}>
               <TabsList variant="line" className="contents">
-                {recordTabs.map((recordTab) => (
+                {recordTabs2.map((recordTab) => (
                   <RecordTab
                     tabsTriggerValue={recordTab.id}
                     key={recordTab.id}
@@ -229,7 +231,7 @@ export function AgencyStatementView({
                   active={false}
                   size="touch"
                   hasCount={false}
-                  label={label4}
+                  label={label6}
                 />
               </TabsList>
             </Tabs>
@@ -337,7 +339,7 @@ export function AgencyStatementView({
                     {"Call" /* TODO-words */}
                   </Button>
                 }
-                detail={detail}
+                detail={detail4}
                 hasActions
                 hasDetail
                 hasNote
@@ -353,7 +355,7 @@ export function AgencyStatementView({
                     {"Call" /* TODO-words */}
                   </Button>
                 }
-                detail={detail2}
+                detail={detail5}
                 hasActions
                 hasDetail
                 hasNote
@@ -364,7 +366,7 @@ export function AgencyStatementView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail3}
+                detail={detail6}
                 hasActions={false}
                 hasDetail
                 hasNote={false}
@@ -374,7 +376,7 @@ export function AgencyStatementView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail4}
+                detail={detail7}
                 hasActions={false}
                 hasDetail
                 hasNote={false}

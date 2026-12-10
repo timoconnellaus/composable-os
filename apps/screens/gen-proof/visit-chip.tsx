@@ -37,6 +37,7 @@ export function VisitChip({
         state === "empty" && "justify-center h-10.5",
         className,
       )}
+      aria-current={state === "selected" ? true : undefined}
       {...props}
     >
       {state === "away" && (

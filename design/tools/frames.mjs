@@ -150,6 +150,11 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
     const menus = overlays.filter((o) => !DRAWN.test(o.name) && MENUS.test(o.name));
     const at = offsetIn(doc, page, frame);
     const windowed = over.length > 0;
+    // A page whose every layer the region draws by hand (--draw: the page a sheet is opened over)
+    // is the caller's: only what is drawn over it is measured.
+    const places = drawnPlaces(screen.view);
+    const shown = children(doc, page).filter((k) => k.visible !== false);
+    const callers = windowed && shown.length > 0 && shown.every((k) => places.has(k.name));
     out.push({
       ...f,
       id: String(f.id),
@@ -177,7 +182,7 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
               height: Math.round(page.height),
             },
             areas: [
-              { x: at.x, y: at.y, width: page.width, height: page.height },
+              ...(callers ? [] : [{ x: at.x, y: at.y, width: page.width, height: page.height }]),
               ...over.map((o) => ({
                 ...offsetIn(doc, o, frame),
                 width: o.width,

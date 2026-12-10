@@ -89601,6 +89601,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -89700,6 +89701,89 @@
           "from",
           "to",
           "changes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "record.contacts",
+      "description": "The People a record names and how to reach them: for each of its relations to a Person, and each person who is a party on it (a job's tenant), their name and primary phone. Nothing else of them. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "as": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "via": {
+                  "type": "string",
+                  "enum": [
+                    "field",
+                    "party"
+                  ]
+                },
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "phone": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "as",
+                "label",
+                "via",
+                "personId",
+                "name",
+                "phone"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "contacts"
         ],
         "additionalProperties": false
       },
@@ -89949,6 +90033,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90015,6 +90100,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90074,6 +90160,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90440,6 +90527,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90771,6 +90859,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -90841,6 +90930,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91002,6 +91092,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91112,6 +91203,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91227,6 +91319,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91451,6 +91544,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91603,6 +91697,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91915,6 +92010,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -91989,6 +92085,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -92163,6 +92260,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -92227,6 +92325,7 @@
       },
       "invalidates": [
         "record.compareVersions",
+        "record.contacts",
         "record.count",
         "record.get",
         "record.groups",
@@ -127238,7 +127337,7 @@
     },
     {
       "name": "x.jobs.myVisits",
-      "description": "The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job and the site's address and hazards. No prices. Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "The caller's own visits from today for the next days (7 by default, at most 14), soonest first: each visit's time, arrival window, state, notes for the crew, the job, the site's address and hazards, and the client's name and phone (the tenant, else the customer). No prices. Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -127359,6 +127458,48 @@
                     }
                   ]
                 },
+                "client": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "as": {
+                          "type": "string",
+                          "enum": [
+                            "tenant",
+                            "customer"
+                          ]
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "as",
+                        "label",
+                        "name",
+                        "phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Who lets the crew in: the job's tenant, else its customer; name and phone only"
+                },
                 "site": {
                   "anyOf": [
                     {
@@ -127413,6 +127554,7 @@
                 "lead",
                 "crewNotes",
                 "job",
+                "client",
                 "site"
               ],
               "additionalProperties": false

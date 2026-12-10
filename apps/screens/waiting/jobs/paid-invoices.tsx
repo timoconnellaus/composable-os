@@ -111,7 +111,7 @@ export function PaidInvoicesView({
           tone="plain"
           hasNote={false}
           label={"Paid in December" /* TODO-words */}
-          rows={workRows2.map((workRow) => (
+          rows={workRows3.map((workRow) => (
             <WorkRow
               key={workRow.id}
               className="self-stretch"
@@ -137,7 +137,7 @@ export function PaidInvoicesView({
           tone="plain"
           hasNote={false}
           label={"Paid in November" /* TODO-words */}
-          rows={workRows3.map((workRow) => (
+          rows={workRows2.map((workRow) => (
             <WorkRow
               key={workRow.id}
               className="self-stretch"

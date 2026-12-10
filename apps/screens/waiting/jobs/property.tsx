@@ -80,6 +80,7 @@ export interface PropertyViewProps {
   subtitle: string;
   title7: string;
   recordTabs: PropertyViewRecordTab[];
+  subtitle2: string;
   queueGroups: PropertyViewQueueGroup[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
@@ -109,6 +110,7 @@ export function PropertyView({
   subtitle,
   title7,
   recordTabs,
+  subtitle2,
   queueGroups,
   recordHeaderBackHref,
 }: PropertyViewProps) {
@@ -118,8 +120,8 @@ export function PropertyView({
         className="self-stretch md:hidden"
         avatar="square"
         hasAvatar={false}
-        title={title}
-        subtitle={subtitle}
+        title={title7}
+        subtitle={subtitle2}
         backLabel={"Properties" /* TODO-words */}
         back
         backHref={recordHeaderBackHref}

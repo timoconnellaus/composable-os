@@ -91,7 +91,7 @@ export function DayByVanView({
       <div className="flex flex-col gap-3 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-3 max-md:pb-6">
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
-          defaultValue={"Van 1"}
+          value={toggleGroupItems.find((item) => item.pressed)?.van ?? ""}
           type="single"
           variant="outline"
           size="default"
