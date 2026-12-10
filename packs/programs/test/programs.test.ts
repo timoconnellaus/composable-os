@@ -191,6 +191,13 @@ describe("the pack", () => {
 });
 
 describe("bankUsage", () => {
+  it("is a coach's, as the bank is: the coach role holds its permission", () => {
+    const m = hostWith().manifest;
+    expect(m.tools.bankUsage?.permission).toBe("programs:coach");
+    expect(m.roles?.staffmember?.permissions).toContain("programs:coach");
+    expect(m.roles?.staffmember?.read).toContain("programs.exercise");
+  });
+
   it("counts the programs that use each exercise, once a program", async () => {
     const host = hostWith();
     // A second program naming the pike twice and nothing else.

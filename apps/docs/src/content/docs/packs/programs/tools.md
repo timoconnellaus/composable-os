@@ -463,12 +463,13 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 
 ### bankUsage
 
-How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only.
+How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.
 
 |  |  |
 | --- | --- |
 | Risk | `read` |
 | Audiences | `staff` |
+| Permission | `programs:coach` |
 
 #### Input
 

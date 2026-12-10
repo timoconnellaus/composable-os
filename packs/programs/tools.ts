@@ -1066,7 +1066,7 @@ export const bankUsage = defineTool({
     "How many programs use each bank exercise: the working copy of every program this person " +
     "may read, counted once a program however often it names the exercise. Give exerciseIds for " +
     "those only; an exercise no program uses is 0. What the bank's list shows beside each " +
-    "exercise. Read-only.",
+    "exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.",
   input: z.object({ exerciseIds: z.array(id).max(500).optional() }),
   output: z.object({
     usage: z.array(z.object({ exerciseId: z.string(), programs: z.number() })),
@@ -1074,6 +1074,7 @@ export const bankUsage = defineTool({
   }),
   risk: "read",
   audiences: ["staff"],
+  permission: COACH,
   async handler(input, ctx) {
     const programs = await all(
       ctx,
