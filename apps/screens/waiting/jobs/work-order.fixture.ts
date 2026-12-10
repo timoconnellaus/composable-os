@@ -427,7 +427,7 @@ export const fixture = {
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     title4: "Hot water unit past repair, replace",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    description2: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description2: "Emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     askOver: true,
   },
   approved: {

@@ -285,7 +285,7 @@ export function VisitsToArrangeView({
               tone="plain"
               hasNote={false}
               label={"Time agreed, visit to book" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
+              rows={workRows6.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
