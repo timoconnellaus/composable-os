@@ -240,6 +240,9 @@ function checkAxes(part, link, links, c, code, say) {
   // The reverse: a value a prop takes that no variant draws.
   for (const [name, p] of Object.entries(c.props)) {
     if (!p.own) continue;
+    // A width prop (breakpoint) pins a part drawn at both widths to one where a screen needs it
+    // (gen: pinnable); the design draws by the window's width (as=width), never a variant of it.
+    if (axisPlan(part, link, links, name).rule?.as === "width") continue;
     const vals = p.values;
     if (!vals || vals.length < 2) continue;
     const isBool = vals.length === 2 && vals.includes("true") && vals.includes("false");

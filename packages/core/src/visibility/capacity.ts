@@ -7,9 +7,16 @@
 // ADR 0433): a ticket type the public scope shows them (while its event is on sale), or one of
 // their own. Any other record is not found, as one that does not exist. The answer is limited to
 // `show`.
+//
+// A record something can wait for (a class whose bookings have a waitlist, ADR 0520) also says
+// how many wait, never who, and when the waitlist stops moving people in: the class's own facts,
+// given to everyone who may ask about its places (stage 96 step 7, for the owner's review).
+import type { Kysely } from "kysely";
+import { waitlistOf } from "../capacity/waitlist.ts";
 import { NotFoundError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import type { CapacityDefinition, ObjectDefinition } from "../fields/types.ts";
+import { boundMoment, pathReader } from "../records/windows.ts";
 import { unknownObject } from "./customer.ts";
 import {
   type AnyRow,
@@ -42,6 +49,44 @@ export interface CapacityView {
     taken: number;
     available: number | null;
   } | null;
+  /** Only on a record something can wait for: how many wait, and the waitlist's cut-off. */
+  waitlist?: WaitlistFacts;
+}
+
+/** A waitlist on a record's places: how many wait (never who) and when it stops (ISO 8601). */
+export interface WaitlistFacts {
+  waiting: number;
+  /** When the waitlist stops moving people in; null when it cannot be worked out. */
+  closesAt: string | null;
+}
+
+/** The waitlist on `name`'s places (the claimant object that waits for them), read as the host. */
+async function waitlistFacts(
+  reader: Reader,
+  name: string,
+  id: string,
+): Promise<WaitlistFacts | undefined> {
+  const t = listObjects()
+    .map(waitlistOf)
+    .find((w) => w?.claims.object === name);
+  if (!t) return undefined;
+  const org = orgReader(reader.db);
+  // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
+  const row = (await (org.db as Kysely<any>)
+    .selectFrom(t.source)
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where(t.onColumn, "=", id)
+    .where(t.stateColumn, "=", t.waitlist.state)
+    .executeTakeFirst()) as { n: number | string } | undefined;
+  const closes = await boundMoment(
+    org,
+    pathReader(org, t.object, { [t.claims.on]: id }),
+    t.waitlist.until,
+  );
+  return {
+    waiting: Number(row?.n ?? 0),
+    closesAt: closes === null ? null : new Date(closes).toISOString(),
+  };
 }
 
 interface Row {
@@ -168,7 +213,11 @@ export async function readCapacity(
       : pool?.available == null
         ? own
         : Math.min(own, pool.available);
-  if (reader.principal.kind !== "staff") return outsideView(withCapacity, id, available);
+  const waitlist = await waitlistFacts(reader, name, id);
+  const also = waitlist ? { waitlist } : {};
+  if (reader.principal.kind !== "staff") {
+    return { ...outsideView(withCapacity, id, available), ...also };
+  }
   return {
     object: name,
     id,
@@ -180,5 +229,6 @@ export async function readCapacity(
     show: object.capacity.show,
     lowAt: object.capacity.lowAt ?? null,
     pool,
+    ...also,
   };
 }

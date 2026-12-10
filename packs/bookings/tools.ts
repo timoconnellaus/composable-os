@@ -44,6 +44,17 @@ const places = z.object({
 
 const named = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
 
+const waitlist = z
+  .object({
+    waiting: z.number().int().describe("How many wait for a place (never who)"),
+    closesAt: z
+      .string()
+      .nullable()
+      .describe("When the waitlist stops moving people in (ISO 8601); null when not known"),
+  })
+  .nullable()
+  .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
+
 const classOutput = z.object({
   id: z.string(),
   title: z.string().nullable().describe("The class's name (its class type's, unless renamed)"),
@@ -55,6 +66,7 @@ const classOutput = z.object({
   staffMember: named.and(z.object({ photo: z.string().nullable() }).partial()).nullable(),
   notes: z.string().nullable(),
   places,
+  waitlist,
 });
 type ClassOut = z.infer<typeof classOutput>;
 
@@ -75,15 +87,22 @@ async function byIds(
   return new Map(found.items.map((item) => [item.id, item.values]));
 }
 
-/** What the host says of a class's places, as an outsider may be told (`show: "exact"`). */
-async function placesOf(ctx: Ctx, id: string): Promise<ClassOut["places"]> {
+/**
+ * What the host says of a class's places, as an outsider may be told (`show: "exact"`), and of
+ * its waitlist: how many wait, never who, and when it stops moving people in.
+ */
+async function placesOf(ctx: Ctx, id: string): Promise<Pick<ClassOut, "places" | "waitlist">> {
   const view = await ctx.ops.call<{
     status: "available" | "low" | "sold_out";
     available?: number | null;
+    waitlist?: { waiting: number; closesAt: string | null };
   }>("capacity.get", { object: CLASS, id });
   return {
-    status: view.status,
-    ...(view.available === undefined ? {} : { available: view.available }),
+    places: {
+      status: view.status,
+      ...(view.available === undefined ? {} : { available: view.available }),
+    },
+    waitlist: view.waitlist ?? null,
   };
 }
 
@@ -120,7 +139,7 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
         ? { id: staffMemberId, name: text(staffMember?.name), photo: text(staffMember?.photo) }
         : null,
       notes: text(v.notes),
-      places: await placesOf(ctx, klass.id),
+      ...(await placesOf(ctx, klass.id)),
     });
   }
   return out;
@@ -314,7 +333,8 @@ export const timetable = defineTool({
   description:
     "The gym's timetable: its scheduled classes between two times (default: the next 7 days), " +
     "soonest first, each with its name, class type, start and end in its own time zone, coach, " +
-    "room, notes for members and how many places are left. Filter by class type or coach. Only " +
+    "room, notes for members, how many places are left, and how many wait and until when its " +
+    "waitlist moves people in. Filter by class type or coach. Only " +
     "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
     "the gym books it) are the host's: book answers with them. Read-only.",
   input: z.object({
@@ -350,7 +370,8 @@ export const timetable = defineTool({
 export const classGet = defineTool({
   description:
     "One scheduled class of the timetable: its name, class type, start and end in its own time " +
-    "zone, coach, room, notes for members and how many places are left. Not found once it is " +
+    "zone, coach, room, notes for members, how many places are left, and how many wait and " +
+    "until when its waitlist moves people in. Not found once it is " +
     "not scheduled. Never who is booked. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({ class: classOutput }),

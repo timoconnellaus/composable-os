@@ -216,6 +216,20 @@ describe("joining", () => {
     const late = await refused(book(k, "waiting", LATE));
     expect(late.details).toMatchObject({ rule: "waitlist", reason: "closed" });
   });
+
+  it("capacity.get says how many wait, never who, and when the waitlist stops (stage 96 step 7)", async () => {
+    const k = await klass(1);
+    const places = () => invoke("capacity.get", { object: KLASS, id: k }, context(admin));
+    // Two hours before the class: its promoMinutes.
+    const closesAt = "2026-03-10T06:00:00.000Z";
+    expect((await places()).waitlist).toEqual({ waiting: 0, closesAt });
+    await book(k);
+    const w1 = await book(k, "waiting");
+    await book(k, "waiting");
+    expect((await places()).waitlist).toEqual({ waiting: 2, closesAt });
+    await move(w1, "left");
+    expect((await places()).waitlist).toEqual({ waiting: 1, closesAt });
+  });
 });
 
 describe("a place given back before the cut-off", () => {
