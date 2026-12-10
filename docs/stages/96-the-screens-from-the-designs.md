@@ -438,14 +438,16 @@ parallel).
   `memberships-native-mine` and `memberships-mine` keep their hand-written markup; a failed
   payment opened (94401, 100408): tries, next try and card are not the host's. The PIN row shows
   no state and 82876 is not drawn by the app (whether a PIN is set or turned off is not the
-  host's); a refused PIN has no words in the design. Not built, on the gym editor: the door
-  (83673 and its states: 84127 and 86270 name their rows differently), the kiosk (89971-89973: the
-  Kiosk part has no screen slot), the website's My code (90146, 90147: drawn with the app's native
-  parts), CheckInCode's next words (named `{code}`), PinDots' 1 and 3; signing someone up (94855)
-  and ending (96217, 100566: 100633's title reuses gym.timetable.title) on OptionCard's radio group
-  and the owner's notice. TODO-words: 10 files (queue-view.tsx, queue-rows.ts, my-code-view.tsx,
-  pin-view.tsx, and in waiting check-in-open, scan, my-membership-app, my-membership-web,
-  cancel-membership-web, failed-payment). e2e: memberships.spec.ts.
+  host's); a refused PIN has no words in the design. After the gym editor's fixes (merged 7cd5dbdec,
+  9fbcdcc31; regenerated e92adee87, 41e9ef841, 0c27e1b57; generator 98bc12a24, 581a146c5,
+  5844ed1d9, 26f817dbb): the pause sheet 95309 passes; PinDots draws 1 to 4; the Kiosk part has its
+  screen slot. The website's My code (9ad889675, docs ba37a0049), a Bookings block
+  `bookings-check-in-code`: `WebsiteMyCode` over `me.code`, its QR the site's (`--draw qr`);
+  frames 90146, 90147 pass (0.0%). Waiting (frames pass): the door (85632a861: 83673, 85035,
+  84127, 84581, 86270, dark 90266 and 90694; worst 0.4%) and the kiosk (c370b371f: 89971, 89972;
+  89973 waits on its design: its words are drawn white on white). Not built: signing someone up
+  (94855, OptionCard's radio group) and ending (96217, 100566: the owner's notice). TODO-words:
+  13 files (adds bookings-check-in-code, door, kiosk). e2e: memberships.spec.ts.
 
 - **Step 10** — not built — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
 
