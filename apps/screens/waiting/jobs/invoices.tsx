@@ -3,6 +3,7 @@ import { formatMinor } from "@composable-os/client";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
 import { ListAndItem, PaneActions } from "@composable-os/ui/components/list-and-item";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -51,11 +52,13 @@ export interface InvoicesViewProps {
   sent?: boolean;
   waitingReport?: boolean;
   one?: boolean;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   emailTo: string;
   spendingLimit: string;
   from: string;
   fromLines: string;
   number: string;
+  title: string;
   billTo: string;
   agencysWorkOrder: string;
   property: string;
@@ -78,7 +81,7 @@ export interface InvoicesViewProps {
   what6: string;
   changePress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
-  title: string;
+  title2: string;
   workRows: InvoicesViewWorkRow[];
   count: number;
   workRows2: InvoicesViewWorkRow2[];
@@ -100,11 +103,13 @@ export function InvoicesView({
   sent = false,
   waitingReport = false,
   one = false,
+  pageCount,
   emailTo,
   spendingLimit,
   from,
   fromLines,
   number,
+  title,
   billTo,
   agencysWorkOrder,
   property,
@@ -127,7 +132,7 @@ export function InvoicesView({
   what6,
   changePress,
   sendPress,
-  title,
+  title2,
   workRows,
   count,
   workRows2,
@@ -147,7 +152,11 @@ export function InvoicesView({
     <div className="flex flex-col items-start">
       <>
         {!one && (
-          <PageHeader className="self-stretch" title={"Invoices to send" /* TODO-words */} count />
+          <PageHeader
+            className="self-stretch"
+            title={"Invoices to send" /* TODO-words */}
+            count={<PageCount value={pageCount} />}
+          />
         )}
         {one && (
           <PageHeader
@@ -186,6 +195,7 @@ export function InvoicesView({
                     from={from}
                     fromLines={fromLines}
                     number={number}
+                    title={title2}
                   />
                   <InvoicePartyPhone
                     className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -400,6 +410,7 @@ export function InvoicesView({
                           from={from}
                           fromLines={fromLines}
                           number={number}
+                          title={title}
                         />
                         <InvoiceParty
                           className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -664,6 +675,7 @@ export function InvoicesView({
                           from={from}
                           fromLines={fromLines}
                           number={number}
+                          title={title}
                         />
                         <InvoiceParty
                           className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -868,7 +880,7 @@ export function InvoicesView({
                     </AlertTitle>
                     <AlertDescription>
                       {
-                        "Cooks River Realty gets the job report before the invoice. Dale finished the work on Mon 7 Dec and his photos and notes are in." /* TODO-words */
+                        "Cooks River Realty gets the job report before the invoice. Dale finished the work on Mon 7 Dec, and the photos and notes are in." /* TODO-words */
                       }
                     </AlertDescription>
                   </Alert>

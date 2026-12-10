@@ -71,6 +71,7 @@ export interface JobReportViewProps {
   from: string;
   fromLines: string;
   number: string;
+  title2: string;
   property: string;
   yourWorkOrder: string;
   visit: string;
@@ -98,6 +99,7 @@ export function JobReportView({
   from,
   fromLines,
   number,
+  title2,
   property,
   yourWorkOrder,
   visit,
@@ -211,7 +213,7 @@ export function JobReportView({
                 <AlertTitle>{"No photo of the finished work" /* TODO-words */}</AlertTitle>
                 <AlertDescription>
                   {
-                    "Cooks River Realty asks for a photo before and a photo after. Dale took 1 photo, before he started." /* TODO-words */
+                    "Cooks River Realty asks for a photo before and a photo after. Dale took 1 photo, before starting." /* TODO-words */
                   }
                 </AlertDescription>
               </Alert>
@@ -310,7 +312,7 @@ export function JobReportView({
                         <Textarea
                           className="self-stretch px-3 py-2"
                           defaultValue={
-                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak." /* TODO-words */
+                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
                           }
                           {...foundTextarea}
                         />
@@ -402,6 +404,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFacts
                         className="h-19.5 self-stretch"
@@ -449,6 +452,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFactsPhone
                         className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -524,6 +528,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFacts
                         className="h-19.5 self-stretch"
@@ -579,6 +584,7 @@ export function JobReportView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <ReportFactsPhone
                         className="md:h-auto self-stretch *:self-stretch w-auto"

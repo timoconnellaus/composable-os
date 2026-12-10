@@ -14,6 +14,9 @@ const lines = {
 export const fixture = {
   /** Frame 101944. */
   main: {
+    day2: "2027-01-05",
+    day: "2027-01-05",
+    time: "2026-12-08T14:05:00+11:00",
     ...lines,
     membershipName: "The Athlete",
     value: "Mon 14 Dec, $65.00",
@@ -47,6 +50,9 @@ export const fixture = {
   },
   /** Frame 101948. */
   cancel: {
+    day2: "2027-01-05",
+    day: "2027-01-05",
+    time: "2026-12-08T14:05:00+11:00",
     ...lines,
     membershipName: "The Athlete",
     value: "Today, Tue 8 Dec",
@@ -81,6 +87,9 @@ export const fixture = {
   },
   /** Frame 101950. */
   none: {
+    day2: "2027-01-05",
+    day: "2027-01-05",
+    time: "2026-12-08T14:05:00+11:00",
     ...lines,
     membershipName: "The Athlete",
     value: "Mon 14 Dec, $65.00",
@@ -115,6 +124,9 @@ export const fixture = {
   },
   /** Frame 101951. */
   noSignal: {
+    day2: "2027-01-05",
+    day: "2027-01-05",
+    time: "2026-12-08T14:05:00+11:00",
     ...lines,
     membershipName: "The Athlete",
     value: "Mon 14 Dec, $65.00",

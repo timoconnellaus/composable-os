@@ -67,7 +67,12 @@ export interface AddGoalViewProps {
   note3: string;
   title2: string;
   measure: string;
+  name6: string;
+  name7: string;
   note4: string;
+  count: number;
+  count2: number;
+  name8: string;
   bars: AddGoalViewBar[];
   value: string;
   bars2: AddGoalViewBar[];
@@ -90,7 +95,7 @@ export interface AddGoalViewProps {
   month4: string;
   month5: string;
   weight: ComponentProps<typeof BarColumn>["value"];
-  name6: string;
+  name9: string;
   month6: string;
   month7: string;
   month8: string;
@@ -147,7 +152,12 @@ export function AddGoalView({
   note3,
   title2,
   measure,
+  name6,
+  name7,
   note4,
+  count,
+  count2,
+  name8,
   bars,
   value,
   bars2,
@@ -170,7 +180,7 @@ export function AddGoalView({
   month4,
   month5,
   weight,
-  name6,
+  name9,
   month6,
   month7,
   month8,
@@ -319,7 +329,7 @@ export function AddGoalView({
             <OutlineGroup
               className="self-stretch max-w-190"
               hasNote
-              label={"What she trains, against what her goals need" /* TODO-words */}
+              label={`What ${name7} trains, against what ${name7}'s goals need` /* TODO-words */}
               note={note4}
               rows={
                 <OutlineBody
@@ -332,15 +342,15 @@ export function AddGoalView({
                           <>
                             <LegendKey
                               mark={<Bar tone="main" share={barShare2} />}
-                              label={"Last 8 weeks" /* TODO-words */}
+                              label={`Last ${count} weeks` /* TODO-words */}
                             />
                             <LegendKey
                               mark={<Bar tone="quiet" share={barShare3} />}
-                              label={"The 8 weeks before" /* TODO-words */}
+                              label={`The ${count2} weeks before` /* TODO-words */}
                             />
                             <LegendKey
                               mark={<Tick at={tickAt2} />}
-                              label={"What her goals need" /* TODO-words */}
+                              label={`What ${name8}'s goals need` /* TODO-words */}
                             />
                           </>
                         }
@@ -504,7 +514,7 @@ export function AddGoalView({
             <OutlineGroup
               className="self-stretch max-w-190"
               hasNote
-              label={name6}
+              label={name9}
               note={"seconds" /* TODO-words */}
               rows={
                 <OutlineBody

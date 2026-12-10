@@ -46,6 +46,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1046 · 10 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48177\nMarcus Reid",
     property: "6/30 Stanmore Road\nStanmore",
@@ -184,6 +185,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1046 · 10 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48177\nMarcus Reid",
     property: "6/30 Stanmore Road\nStanmore",

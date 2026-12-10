@@ -12,6 +12,7 @@ export default function Preview() {
         from="Northside Plumbing"
         fromLines={"ABN 00 000 000 000\n12 Example Road, Sampletown"}
         number="INV-1042 · 8 December 2026"
+        title="Tax invoice"
       />
       <ReportSection
         className="self-stretch"

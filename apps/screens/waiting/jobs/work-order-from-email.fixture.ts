@@ -6,6 +6,7 @@ import type { WorkOrderFromEmailViewProps } from "./work-order-from-email.tsx";
 export const fixture = {
   /** Frame 15904. */
   main: {
+    pageCount: 12,
     queueGroups: [
       {
         id: "1",

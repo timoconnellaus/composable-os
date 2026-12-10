@@ -6,6 +6,7 @@ import type { OfficeStockViewProps } from "./office-stock.tsx";
 export const fixture = {
   /** Frame 93963. */
   main: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -1163,6 +1164,7 @@ export const fixture = {
   },
   /** Frame 94536. */
   mainPhone: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -2320,6 +2322,7 @@ export const fixture = {
   },
   /** Frame 95056. */
   partOpen: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -3478,6 +3481,7 @@ export const fixture = {
   },
   /** Frame 95806. */
   partOpenPhone: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -4636,6 +4640,7 @@ export const fixture = {
   },
   /** Frame 96066. */
   transferred: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -5804,6 +5809,7 @@ export const fixture = {
   },
   /** Frame 96833. */
   transferredPhone: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -6972,6 +6978,7 @@ export const fixture = {
   },
   /** Frame 97619. */
   belowMinimum: {
+    pageCount: 17,
     description: "Each · 21 in all places",
     dataTableRows2: [
       {
@@ -8130,6 +8137,7 @@ export const fixture = {
   },
   /** Frame 97976. */
   belowMinimumPhone: {
+    pageCount: 17,
     description: "Each · 21 in all places",
     dataTableRows2: [
       {
@@ -9288,6 +9296,7 @@ export const fixture = {
   },
   /** Frame 98573. */
   empty: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",
@@ -10446,6 +10455,7 @@ export const fixture = {
   },
   /** Frame 98792. */
   emptyPhone: {
+    pageCount: 17,
     workRows: [
       {
         id: "1",

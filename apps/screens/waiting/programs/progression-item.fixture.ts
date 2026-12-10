@@ -288,5 +288,7 @@ export const fixture = {
     value4: "2:00",
     summary5: "The same in weeks 2 and 3. Steps 1 to 3 from week 4, all four in week 7.",
     title12: "B1 · Planche",
+    first: 2,
+    last: 3,
   },
 } satisfies Record<string, Partial<ProgressionItemViewProps>>;

@@ -6,6 +6,7 @@ import type { AgenciesViewProps } from "./agencies.tsx";
 export const fixture = {
   /** Frame 49242. */
   main: {
+    pageCount: 3,
     workRows: [
       {
         id: "1",
@@ -42,6 +43,7 @@ export const fixture = {
   },
   /** Frame 52344. */
   mainPhone: {
+    pageCount: 3,
     workRows: [
       {
         id: "1",
@@ -78,6 +80,7 @@ export const fixture = {
   },
   /** Frame 51965. */
   newOpen: {
+    pageCount: 3,
     workRows: [
       {
         id: "1",
@@ -115,6 +118,7 @@ export const fixture = {
   },
   /** Frame 53553. */
   newOpenPhone: {
+    pageCount: 3,
     workRows: [
       {
         id: "1",
@@ -152,6 +156,7 @@ export const fixture = {
   },
   /** Frame 53825. */
   empty: {
+    pageCount: 3,
     workRows: [
       {
         id: "1",
@@ -189,6 +194,7 @@ export const fixture = {
   },
   /** Frame 54048. */
   emptyPhone: {
+    pageCount: 3,
     workRows: [
       {
         id: "1",

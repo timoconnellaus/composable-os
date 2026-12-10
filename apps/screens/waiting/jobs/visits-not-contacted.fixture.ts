@@ -6,6 +6,7 @@ import type { VisitsNotContactedViewProps } from "./visits-not-contacted.tsx";
 export const fixture = {
   /** Frame 36812. */
   main: {
+    pageCount: 8,
     workOrderNumber: "Cooks River M‑2291",
     name: "Amy Tran",
     workRows: [

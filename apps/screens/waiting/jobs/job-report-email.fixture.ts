@@ -13,10 +13,11 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "M‑2266 · 8 December 2026",
+    title: "Job report",
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
-    text: "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak.",
+    text: "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak.",
     photos: [
       {
         id: "1",
@@ -42,7 +43,7 @@ export const fixture = {
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
-    text: "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak.",
+    text: "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak.",
     photos: [
       {
         id: "1",

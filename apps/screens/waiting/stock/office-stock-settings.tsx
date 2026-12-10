@@ -9,16 +9,20 @@ import type { ComponentProps } from "react";
 
 export interface StockSettingsViewSettingSentence {
   id: string;
+  value?: string;
   control: NonNullable<ComponentProps<typeof SettingSentence>["control"]>;
   before: NonNullable<ComponentProps<typeof SettingSentence>["before"]>;
   hasAfter: boolean;
+  checked?: boolean;
   after?: NonNullable<ComponentProps<typeof SettingSentence>["after"]>;
 }
 
 export interface StockSettingsViewSettingSentence2 {
   id: string;
+  value?: string;
   control: NonNullable<ComponentProps<typeof SettingSentence>["control"]>;
   before: NonNullable<ComponentProps<typeof SettingSentence>["before"]>;
+  checked?: boolean;
 }
 
 export interface StockSettingsViewWorkRow {
@@ -68,6 +72,8 @@ export function StockSettingsView({
               before={settingSentence.before}
               hasAfter={settingSentence.hasAfter}
               hasSays={false}
+              value={settingSentence.value}
+              checked={settingSentence.checked}
             />
           ))}
         />
@@ -82,6 +88,8 @@ export function StockSettingsView({
               before={settingSentence.before}
               hasAfter={false}
               hasSays={false}
+              value={settingSentence.value}
+              checked={settingSentence.checked}
             />
           ))}
         />
@@ -96,6 +104,8 @@ export function StockSettingsView({
               before={settingSentence.before}
               hasAfter={false}
               hasSays={false}
+              value={settingSentence.value}
+              checked={settingSentence.checked}
             />
           ))}
         />

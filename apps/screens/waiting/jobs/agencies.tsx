@@ -5,6 +5,7 @@ import { EmptyState } from "@composable-os/ui/components/empty-state";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import {
@@ -42,6 +43,7 @@ export interface AgenciesViewProps {
   newOpen?: boolean;
   empty?: boolean;
   newPress?: Partial<ComponentProps<typeof Button>>;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   workRows: AgenciesViewWorkRow[];
   count: number;
   workRows2: AgenciesViewWorkRow2[];
@@ -65,6 +67,7 @@ export function AgenciesView({
   newOpen = false,
   empty = false,
   newPress,
+  pageCount,
   workRows,
   count,
   workRows2,
@@ -90,7 +93,7 @@ export function AgenciesView({
           <PageHeader
             className="self-stretch max-md:hidden"
             title={"Agencies" /* TODO-words */}
-            count
+            count={<PageCount value={pageCount} />}
             actions={
               <Button className="h-9" variant="default" size="default" {...newPress}>
                 <PlusIcon />
@@ -103,7 +106,7 @@ export function AgenciesView({
           <PageHeader
             className="self-stretch md:hidden"
             title={"Agencies" /* TODO-words */}
-            count
+            count={<PageCount value={pageCount} />}
             actions={
               <Button
                 className="w-11 shrink-0 h-11"
