@@ -90,11 +90,22 @@ function drawnPlaces(view) {
 }
 
 /** The frames to check: each with its screen, its page's box and how it is drawn. */
+/**
+ * The page widths a screen in design/frames.json may give (`"pageWidth": "fluid"`): the
+ * `--page-max` PageLayout sets for that width (packages/ui page-layout.tsx), set on the frame's
+ * root as the screen's page sets it in the app. Without one a page header centres to 80rem.
+ */
+export const PAGE_MAX = { fluid: "100%" };
+
 export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAMES, "utf8"))) {
   const out = [];
   for (const f of config.frames) {
     const screen = config.screens[f.screen];
     if (!screen) throw new Error(`design/frames.json: frame ${f.id} names no screen "${f.screen}"`);
+    if (screen.pageWidth !== undefined && !(screen.pageWidth in PAGE_MAX))
+      throw new Error(
+        `design/frames.json: screen "${f.screen}" has pageWidth "${screen.pageWidth}"; one of ${Object.keys(PAGE_MAX).join(", ")}`,
+      );
     if (filter.length && !filter.includes(f.screen) && !filter.includes(String(f.id))) continue;
     const doc = readDocument(screen.file);
     let frame = null;
@@ -178,6 +189,7 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
           }
         : {}),
       native: platformOf(doc, frame) === "native",
+      ...(screen.pageWidth ? { pageMax: PAGE_MAX[screen.pageWidth] } : {}),
       ...modesOf(doc, page, f),
     });
   }
@@ -521,6 +533,7 @@ async function check() {
         width: f.width,
         height: f.height,
         page: f.page,
+        pageMax: f.pageMax,
         native: f.native,
         theme: f.theme,
         brand: f.brand,

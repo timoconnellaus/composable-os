@@ -276,7 +276,7 @@ export function InvoiceOverView({
                 hasSubject
                 subject={"WO‑48177: $66.00 more to approve at 6/30 Stanmore Road" /* TODO-words */}
                 text={
-                  "Hi Marcus, the new hot water unit at 6/30 Stanmore Road went in on Wed 9 Dec. When Sam cut in he found the pressure limiting valve had failed, and the new unit's warranty needs a working one, so he fitted one for $66.00 including GST. That takes the job to $1,906.00 against the $1,840.00 you approved. His photo of the old valve is attached. Can you approve the extra $66.00 so we can send the invoice?" /* TODO-words */
+                  "Hi Marcus, the new hot water unit at 6/30 Stanmore Road went in on Wed 9 Dec. When Sam cut in, the pressure limiting valve had failed, and the new unit's warranty needs a working one, so Sam fitted one for $66.00 including GST. That takes the job to $1,906.00 against the $1,840.00 you approved. Sam's photo of the old valve is attached. Can you approve the extra $66.00 so we can send the invoice?" /* TODO-words */
                 }
                 to={
                   "Email to Marcus Reid, property manager at Inner West Property Co" /* TODO-words */

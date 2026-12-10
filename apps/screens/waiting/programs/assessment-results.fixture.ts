@@ -86,6 +86,7 @@ export const fixture = {
         hasMark: true,
         mark: "Assessment",
         value: "40",
+        share: 0.833,
       },
       {
         id: "2",
@@ -93,6 +94,7 @@ export const fixture = {
         tone: "main",
         hasMark: false,
         value: "42",
+        share: 0.875,
       },
       {
         id: "3",
@@ -100,6 +102,7 @@ export const fixture = {
         tone: "main",
         hasMark: false,
         value: "44",
+        share: 0.917,
       },
       {
         id: "4",
@@ -108,6 +111,7 @@ export const fixture = {
         hasMark: true,
         mark: "Assessment",
         value: "36",
+        share: 0.75,
       },
       {
         id: "5",
@@ -115,6 +119,7 @@ export const fixture = {
         tone: "main",
         hasMark: false,
         value: "46",
+        share: 0.958,
       },
       {
         id: "6",
@@ -123,6 +128,7 @@ export const fixture = {
         hasMark: true,
         mark: "Assessment",
         value: "48",
+        share: 1,
       },
       {
         id: "7",
@@ -130,6 +136,7 @@ export const fixture = {
         tone: "main",
         hasMark: false,
         value: "40",
+        share: 0.833,
       },
       {
         id: "8",
@@ -138,6 +145,7 @@ export const fixture = {
         hasMark: true,
         mark: "Assessment",
         value: "24",
+        share: 0.5,
       },
     ],
     personName8: "Tom Ferreira",

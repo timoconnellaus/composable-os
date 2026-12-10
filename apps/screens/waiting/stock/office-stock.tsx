@@ -11,6 +11,7 @@ import { EmptyState } from "@composable-os/ui/components/empty-state";
 import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
 import { PaneActions } from "@composable-os/ui/components/list-and-item";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { RecordSection } from "@composable-os/ui/components/record";
@@ -111,6 +112,7 @@ export interface OfficeStockViewProps {
   transferred?: boolean;
   belowMinimum?: boolean;
   empty?: boolean;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   dataTableCells: OfficeStockViewDataTableCell[];
   dataTableCells2: OfficeStockViewDataTableCell[];
   dataTableCells3: OfficeStockViewDataTableCell[];
@@ -159,6 +161,7 @@ export function OfficeStockView({
   transferred = false,
   belowMinimum = false,
   empty = false,
+  pageCount,
   dataTableCells,
   dataTableCells2,
   dataTableCells3,
@@ -208,12 +211,16 @@ export function OfficeStockView({
           <PageHeader
             className="self-stretch max-md:hidden"
             title={"Stock" /* TODO-words */}
-            count
+            count={<PageCount value={pageCount} />}
           />
         )}
         {((!partOpen && !transferred && !belowMinimum && !empty) ||
           (!partOpen && !transferred && belowMinimum && !empty)) && (
-          <PageHeader className="self-stretch md:hidden" title={"Stock" /* TODO-words */} count />
+          <PageHeader
+            className="self-stretch md:hidden"
+            title={"Stock" /* TODO-words */}
+            count={<PageCount value={pageCount} />}
+          />
         )}
         {((partOpen && !transferred && !belowMinimum && !empty) ||
           (!partOpen && transferred && !belowMinimum && !empty)) && (

@@ -6,6 +6,7 @@ import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ListAndItem, PaneActions } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft, TextMessage } from "@composable-os/ui/components/messages";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { PartyCard } from "@composable-os/ui/components/party-card";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -48,6 +49,7 @@ export interface VisitsToArrangeViewProps {
   noneOpen?: boolean;
   notSent?: boolean;
   nobody?: boolean;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   callPress?: Partial<ComponentProps<typeof Button>>;
   workOrderNumber: string;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
@@ -72,6 +74,7 @@ export function VisitsToArrangeView({
   noneOpen = false,
   notSent = false,
   nobody = false,
+  pageCount,
   callPress,
   workOrderNumber,
   offerAnotherPress,
@@ -95,7 +98,11 @@ export function VisitsToArrangeView({
     <div className="flex flex-col items-start">
       <>
         {!nobody && (
-          <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
+          <PageHeader
+            className="self-stretch"
+            title={"Visits to arrange" /* TODO-words */}
+            count={<PageCount value={pageCount} />}
+          />
         )}
         {nobody && (
           <PageHeader
@@ -550,7 +557,7 @@ export function VisitsToArrangeView({
                       </AlertTitle>
                       <AlertDescription>
                         {
-                          "0414 555 66 is one digit short of a mobile number. Fix the number and send it again, or call her." /* TODO-words */
+                          "0414 555 66 is one digit short of a mobile number. Fix the number and send it again, or call instead." /* TODO-words */
                         }
                       </AlertDescription>
                     </Alert>

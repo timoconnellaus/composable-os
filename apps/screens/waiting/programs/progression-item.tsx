@@ -150,6 +150,8 @@ export interface ProgressionItemViewProps {
   value4: string;
   valueSetCell2?: Partial<ComponentProps<typeof SetCell>>;
   summary5: string;
+  first: number;
+  last: number;
   copyToWeeksPress?: Partial<ComponentProps<typeof Button>>;
   title12: string;
   selectTriggerOptions?: ReactNode;
@@ -239,6 +241,8 @@ export function ProgressionItemView({
   value4,
   valueSetCell2,
   summary5,
+  first,
+  last,
   copyToWeeksPress,
   title12,
   selectTriggerOptions,
@@ -748,9 +752,9 @@ export function ProgressionItemView({
                   content={
                     <>
                       <PanelText className="self-stretch" text={summary5} />
-                      <Button className="h-8" variant="outline" size="sm" {...copyToWeeksPress}>
-                        {"Copy to weeks 2 and 3" /* TODO-words */}
-                      </Button>
+                      <Button className="h-8" variant="outline" size="sm" {...copyToWeeksPress}>{
+                        `Copy to weeks ${first} and ${last}` /* TODO-words */
+                      }</Button>
                     </>
                   }
                   label={"Other weeks" /* TODO-words */}

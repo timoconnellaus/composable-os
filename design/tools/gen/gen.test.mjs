@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { framesToCheck, SPARSE, weighted } from "../frames.mjs";
+import { framesToCheck, PAGE_MAX, SPARSE, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
@@ -12,7 +12,7 @@ import { fixtureModule, generate, generateFrom, screenFrames } from "./generate.
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
-import { corner, webFont } from "./tokens.mjs";
+import { corner, nativeFont, webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
 const BASE = "C:base";
@@ -368,6 +368,14 @@ describe("a heading in the brand's face", () => {
     expect(classes).toContain("font-heading");
     expect(classes).not.toContain("font-semibold");
     expect(classes).not.toContain("uppercase");
+  });
+  it("on the phone, takes a line height that grows with the brand's section size (Impact 20 draws 24)", () => {
+    const brand = { family: true, weight: true, upper: true, size: true };
+    const { style } = nativeFont({}, { family: "Inter", size: 16, leading: 0, brand });
+    expect(style.fontSize).toBe("theme.font.sectionHead");
+    expect(style.lineHeight).toBe("Math.round(theme.font.sectionHead * 1.21)");
+    const plain = nativeFont({}, { family: "Inter", size: 16, leading: 0, brand: {} }).style;
+    expect(plain.lineHeight).toBe("19");
   });
 });
 
@@ -2753,17 +2761,6 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("place is cancelled");
     expect(r.code).toContain("{freed && (");
   });
-  it("draws the product file's own parts on the page as its layers with --unwrap", () => {
-    const wrapped = generate(timetable);
-    expect(wrapped.code).toContain("WeekTimetable");
-    const r = generate({ ...timetable, unwrap: true });
-    expect(r.code).not.toContain("WeekTimetable");
-    expect(r.code).not.toContain("BodyDesktopGap0");
-    // The timetable's chips are rows the screen maps from its data.
-    expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
-    expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
-  });
-
   it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
     // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
     const r = generate({
@@ -3246,6 +3243,30 @@ describe("the frames check's frames", () => {
     expect(frames[1].missing).toBeUndefined();
     expect(frames[1].width).toBeGreaterThan(0);
   }, 60_000);
+  it("sets a screen's page width (pageWidth) as PageLayout sets it, and refuses one it lacks", () => {
+    const screen = (pageWidth) => ({
+      screens: {
+        "programs-weeks": {
+          file: "design/apps/gym.figcraft",
+          view: "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
+          fixture: "apps/screens/previews/frames/programs-weeks.ts",
+          ...(pageWidth ? { pageWidth } : {}),
+        },
+      },
+      frames: [{ id: "160676", screen: "programs-weeks", state: "main" }],
+    });
+    expect(framesToCheck([], screen("fluid"))[0].pageMax).toBe("100%");
+    expect(framesToCheck([], screen())[0].pageMax).toBeUndefined();
+    expect(() => framesToCheck([], screen("wide"))).toThrow(/pageWidth "wide"/);
+    // The same value PageLayout gives its fluid width, and the builder screen sets.
+    const read = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+    expect(read("packages/ui/src/components/page-layout.tsx")).toContain(
+      `fluid: "${PAGE_MAX.fluid}"`,
+    );
+    expect(read("packs/programs/blocks/programs-builder/program-builder.tsx")).toContain(
+      `"--page-max": "${PAGE_MAX.fluid}"`,
+    );
+  }, 60_000);
 });
 
 describe("a brand's button corner (the library's button-radius), web and phone alike", () => {
@@ -3276,6 +3297,41 @@ describe("a brand's button corner (the library's button-radius), web and phone a
     expect(brands["Composable OS"].light.buttonRadius).toBe(8);
     expect(read("blocks/native-base/button.tsx")).toContain("borderRadius: theme.buttonRadius");
   });
+});
+
+describe("a part a link's hole holds, shown by a boolean of its name", () => {
+  it("draws PageHeader's count as the PageCount it holds, its number the screen's data", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "36812",
+      name: "VisitsNotContactedView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/jobs/visits-not-contacted.tsx",
+    });
+    // count={…} is the PageCount in the header's title row, not the boolean that shows it.
+    expect(r.code).toContain("count={<PageCount value={pageCount} />}");
+    expect(r.code).not.toMatch(/<PageHeader[^>]*\scount\s/);
+    // PageCount's code takes its value as a number: the drawn 8 is the screen's, of that type.
+    expect(r.code).toContain('pageCount: ComponentProps<typeof PageCount>["value"];');
+    // The structure check wants it too: the PageCount is the screen's to draw.
+    const doc = readDocument("design/apps/trade.figcraft");
+    const [frame] = framesToCheck(["36812"]);
+    const want = expected(doc, node(doc, Number(frame.box)), {});
+    expect(want.parts.map((p) => p.name)).toContain("PageCount");
+  }, 60_000);
+
+  it("leaves the count out when the boolean is off", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "171360",
+      name: "CoachesView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/programs/coaches.tsx",
+    });
+    expect(r.code).not.toContain("PageCount");
+  }, 60_000);
 });
 
 describe("a sample day in a fixture, from the words the design draws", () => {

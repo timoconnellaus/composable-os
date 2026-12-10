@@ -615,10 +615,19 @@ parallel).
   their views: the add and edit exercise form, Import and Draft from the bank. Gaps: a program's
   maker (who) and running weeks wait on the host. Generator: a screen presses a part by its name,
   a row's field another row names stays, a chooser is named by its words (allEquipmentSelect).
-  Frames check: an open menu's content is compared as its own. Frames: 51 of 54 match; 153882 and
-  157935 wait on gym.figcraft's Command copy, 207337 on its DropdownMenuRadio copy. TODO-words:
-  701 across 37 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
-  the host).
+  Frames check: an open menu's content is compared as its own. Phone parts: a section heading's
+  line height follows the brand's size, and a list leaves the divider to a row that draws its own.
+  The builder is a wide working surface: ProgramBuilder sets `--page-max: 100%` (PageLayout's fluid
+  width), so its page header runs the page's width; ProgramPage is generated, so the builder screen
+  holds the setting; the frames check draws those two screens at the same width (frames.json
+  `"pageWidth": "fluid"`). Frames: 87 of 87 programs frames match (after gym 6579f95e4: the BarChart rule
+  for the running picture and assessment results, library 137/139, PlanCells that fill). TODO-words:
+  803 across 44 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
+  the host); programs-native-session.spec.ts follows the redesigned session (tick a set, the rest,
+  a done set's Effort stepper and Save set). Docs pictures re-shot after the phone list fix.
+  After gym 85573ab36 the set editors' Stepper captions are values: SetView and CorrectSetView take
+  unit, unit2 and unit3, and the session and history screens pass "s" for a timed set ("reps"
+  otherwise), "kg" and "RPE"; CorrectSetView's steppers are three props, as SetView's are.
 
 - **Step 12** — not built — needs: step 1 — Gym: progress photos
 
