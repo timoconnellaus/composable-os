@@ -202,11 +202,14 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await openPlace(coach.page, "programs");
     await expect(placeTabs(coach.page)).toHaveText(["Exercise bank", "Program builder"]);
 
-    // The bank: they add an exercise, and edit none (no exercise opens for editing).
+    // The bank: they open an exercise to read it but edit none, and add an exercise.
     await openPlace(coach.page, "programs", "Exercise bank");
     const bankScreen = coach.page.getByTestId("exercise-bank");
-    await expect(bankScreen.getByText(rowName)).toBeVisible();
-    await expect(bankScreen.getByRole("button", { name: rowName })).toHaveCount(0);
+    await bankScreen.getByTestId(`exercise-${bank.row}`).click();
+    const opened = coach.page.getByRole("dialog");
+    await expect(opened.getByRole("heading", { name: rowName })).toBeVisible();
+    await expect(opened.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await opened.getByRole("button", { name: "Cancel" }).click();
     await bankScreen.getByRole("button", { name: "Add exercise" }).click();
     const added = unique("Wall walk ");
     await bankScreen.getByLabel("Name").fill(added);

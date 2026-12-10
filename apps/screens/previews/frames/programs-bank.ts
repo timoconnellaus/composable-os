@@ -6,21 +6,7 @@ import type { BankViewProps } from "../../../../packs/programs/blocks/programs-b
 export const fixture = {
   /** Frame 183619. */
   main: {
-    selectTriggers: [
-      {
-        id: "1",
-        value: "All equipment",
-      },
-      {
-        id: "2",
-        value: "All body areas",
-      },
-      {
-        id: "3",
-        value: "All difficulties",
-      },
-    ],
-    label: "212 exercises",
+    count: "212 exercises",
     programLines: [
       {
         id: "1",
@@ -119,7 +105,6 @@ export const fixture = {
         who: "Beginner",
       },
     ],
-    text: "0:42",
     panelNotes: [
       {
         id: "1",
@@ -134,8 +119,10 @@ export const fixture = {
         note: "Walk in only as far as you can hold the line.",
       },
     ],
-    summary13: "Wall",
-    name: "Handstands, shoulders",
+    measure: "Hold, in seconds",
+    equipment: "Wall",
+    bodyAreas: "Handstands, shoulders",
+    theme2: "Skill",
     steps: [
       {
         id: "1",
@@ -156,26 +143,12 @@ export const fixture = {
         number: "3",
       },
     ],
-    summary14: "Hold · Intermediate · used in 11 programs",
+    summary13: "Hold · Intermediate · used in 11 programs",
     exerciseName: "Chest-to-wall handstand",
   },
   /** Frame 182997. */
   empty: {
-    selectTriggers: [
-      {
-        id: "1",
-        value: "All equipment",
-      },
-      {
-        id: "2",
-        value: "All body areas",
-      },
-      {
-        id: "3",
-        value: "All difficulties",
-      },
-    ],
-    label: "212 exercises",
+    count: "212 exercises",
     programLines: [
       {
         id: "1",
@@ -274,7 +247,6 @@ export const fixture = {
         who: "Beginner",
       },
     ],
-    text: "0:42",
     panelNotes: [
       {
         id: "1",
@@ -289,8 +261,10 @@ export const fixture = {
         note: "Walk in only as far as you can hold the line.",
       },
     ],
-    summary13: "Wall",
-    name: "Handstands, shoulders",
+    measure: "Hold, in seconds",
+    equipment: "Wall",
+    bodyAreas: "Handstands, shoulders",
+    theme2: "Skill",
     steps: [
       {
         id: "1",
@@ -311,27 +285,13 @@ export const fixture = {
         number: "3",
       },
     ],
-    summary14: "Hold · Intermediate · used in 11 programs",
+    summary13: "Hold · Intermediate · used in 11 programs",
     exerciseName: "Chest-to-wall handstand",
     empty: true,
   },
   /** Frame 183845. */
   open: {
-    selectTriggers: [
-      {
-        id: "1",
-        value: "All equipment",
-      },
-      {
-        id: "2",
-        value: "All body areas",
-      },
-      {
-        id: "3",
-        value: "All difficulties",
-      },
-    ],
-    label: "212 exercises",
+    count: "212 exercises",
     programLines: [
       {
         id: "1",
@@ -430,7 +390,6 @@ export const fixture = {
         who: "Beginner",
       },
     ],
-    text: "0:42",
     panelNotes: [
       {
         id: "1",
@@ -445,8 +404,10 @@ export const fixture = {
         note: "Walk in only as far as you can hold the line.",
       },
     ],
-    summary13: "Wall",
-    name: "Handstands, shoulders",
+    measure: "Hold, in seconds",
+    equipment: "Wall",
+    bodyAreas: "Handstands, shoulders",
+    theme2: "Skill",
     steps: [
       {
         id: "1",
@@ -467,7 +428,7 @@ export const fixture = {
         number: "3",
       },
     ],
-    summary14: "Hold · Intermediate · used in 11 programs",
+    summary13: "Hold · Intermediate · used in 11 programs",
     exerciseName: "Chest-to-wall handstand",
     open: true,
   },
