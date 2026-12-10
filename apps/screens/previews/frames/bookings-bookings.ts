@@ -6,6 +6,29 @@ import type { BookingsViewProps } from "../../../../packs/bookings/blocks/bookin
 export const fixture = {
   /** Frame 25263. */
   main: {
+    itemRows2: [
+      {
+        id: "1",
+        reason: "Tess is unwell and no coach can cover",
+        lengthAndCoach: "60 min · Tess Walker",
+        status: "You were 2nd on the waitlist",
+        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+        divider: false,
+        hasAttention: true,
+        hasStatus: true,
+        strongStatus: false,
+      },
+      {
+        id: "2",
+        lengthAndCoach: "60 min · Kai Mercer",
+        status: "Booked",
+        title: "Thu 10 Dec, 6:00 am · Bodyweight",
+        divider: true,
+        hasAttention: false,
+        hasStatus: false,
+        strongStatus: true,
+      },
+    ],
     when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
@@ -37,6 +60,29 @@ export const fixture = {
   },
   /** Frame 25337. */
   placeFree: {
+    itemRows2: [
+      {
+        id: "1",
+        reason: "Tess is unwell and no coach can cover",
+        lengthAndCoach: "60 min · Tess Walker",
+        status: "You were 2nd on the waitlist",
+        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+        divider: false,
+        hasAttention: true,
+        hasStatus: true,
+        strongStatus: false,
+      },
+      {
+        id: "2",
+        lengthAndCoach: "60 min · Kai Mercer",
+        status: "Booked",
+        title: "Thu 10 Dec, 6:00 am · Bodyweight",
+        divider: true,
+        hasAttention: false,
+        hasStatus: false,
+        strongStatus: true,
+      },
+    ],
     when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
@@ -69,6 +115,29 @@ export const fixture = {
   },
   /** Frame 25411. */
   cancelledByGym: {
+    itemRows2: [
+      {
+        id: "1",
+        reason: "Tess is unwell and no coach can cover",
+        lengthAndCoach: "60 min · Tess Walker",
+        status: "You were 2nd on the waitlist",
+        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+        divider: false,
+        hasAttention: true,
+        hasStatus: true,
+        strongStatus: false,
+      },
+      {
+        id: "2",
+        lengthAndCoach: "60 min · Kai Mercer",
+        status: "Booked",
+        title: "Thu 10 Dec, 6:00 am · Bodyweight",
+        divider: true,
+        hasAttention: false,
+        hasStatus: false,
+        strongStatus: true,
+      },
+    ],
     when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",
@@ -101,6 +170,29 @@ export const fixture = {
   },
   /** Frame 25621. */
   empty: {
+    itemRows2: [
+      {
+        id: "1",
+        reason: "Tess is unwell and no coach can cover",
+        lengthAndCoach: "60 min · Tess Walker",
+        status: "You were 2nd on the waitlist",
+        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+        divider: false,
+        hasAttention: true,
+        hasStatus: true,
+        strongStatus: false,
+      },
+      {
+        id: "2",
+        lengthAndCoach: "60 min · Kai Mercer",
+        status: "Booked",
+        title: "Thu 10 Dec, 6:00 am · Bodyweight",
+        divider: true,
+        hasAttention: false,
+        hasStatus: false,
+        strongStatus: true,
+      },
+    ],
     when: "Today",
     line: "5:30 pm · Kai Mercer · Booked",
     className: "Handstands",

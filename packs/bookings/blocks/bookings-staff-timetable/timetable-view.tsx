@@ -94,13 +94,15 @@ export interface StaffTimetableViewProps {
   previousWeekPress?: Partial<ComponentProps<typeof Button>>;
   nextWeekPress?: Partial<ComponentProps<typeof Button>>;
   bookSomeoneInPress?: Partial<ComponentProps<typeof Button>>;
-  title: string;
+  weekStart: string;
+  day: string;
   dayHeads: StaffTimetableViewDayHead[];
   timeZone: string | null;
   crewWeeks: StaffTimetableViewCrewWeek[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   toggleGroupItems: StaffTimetableViewToggleGroupItem[];
   crewWeeks2: StaffTimetableViewCrewWeek2[];
+  title: string;
   actionPress?: Partial<ComponentProps<typeof Button>>;
   emptyStateDescription?: ComponentProps<typeof EmptyState>["description"];
 }
@@ -110,13 +112,15 @@ export function StaffTimetableView({
   previousWeekPress,
   nextWeekPress,
   bookSomeoneInPress,
-  title,
+  weekStart,
+  day,
   dayHeads,
   timeZone,
   crewWeeks,
   buttonPress,
   toggleGroupItems,
   crewWeeks2,
+  title,
   actionPress,
   emptyStateDescription,
 }: StaffTimetableViewProps) {
@@ -126,7 +130,9 @@ export function StaffTimetableView({
         {!empty && (
           <PageHeader
             className="self-stretch max-md:hidden"
-            title={title}
+            title={
+              `Week of ${formatDay(weekStart, { weekday: "long", month: "long", year: false })}` /* TODO-words */
+            }
             count={false}
             actions={
               <>
@@ -152,7 +158,7 @@ export function StaffTimetableView({
         {!empty && (
           <PageHeader
             className="self-stretch md:hidden"
-            title={formatDay(title, { weekday: "short", year: false })}
+            title={formatDay(day, { weekday: "short", year: false })}
             count={false}
             actions={
               <Button
@@ -280,7 +286,7 @@ export function StaffTimetableView({
           )}
           {!empty && (
             <WeekHead
-              className="self-stretch *:self-stretch w-auto max-md:hidden"
+              className="self-stretch max-md:hidden"
               content={dayHeads.map((dayHead) => (
                 <DayHead
                   key={dayHead.id}
@@ -307,7 +313,7 @@ export function StaffTimetableView({
                           name={crewWeek.name}
                         />
                         <WeekDays
-                          className="self-stretch *:self-stretch w-auto"
+                          className="self-stretch"
                           content={crewWeek.weekDays.map((weekDay) => (
                             <WeekDay
                               key={weekDay.id}

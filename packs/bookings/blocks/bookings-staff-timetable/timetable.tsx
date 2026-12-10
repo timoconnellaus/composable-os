@@ -42,8 +42,7 @@ function chipOf(klass: Klass, open: ((classId: string) => void) | undefined, now
     id: klass.id,
     time: klass.startsAt ?? "",
     what: name,
-    where:
-      klass.state === "cancelled" ? "Cancelled" : takenLabel(klass),
+    where: klass.state === "cancelled" ? "Cancelled" : takenLabel(klass),
     state: klass.state === "cancelled" ? "away" : ended ? "done" : "default",
     ...(open
       ? {
@@ -89,6 +88,9 @@ export function timetableProps(
   const chosenDay = week.find((d) => d.date === chosen)?.day?.classes ?? [];
   return {
     empty: classes.length === 0,
+    weekStart: monday,
+    day: chosen,
+    // The empty week's header (17536, 19153) still names it in words.
     title: `Week of ${formatDay(monday, { weekday: "long", month: "long", year: false })}`,
     timeZone: classes.find((k) => k.timeZone)?.timeZone ?? null,
     dayHeads: shown.map((d) => ({

@@ -6,7 +6,8 @@ import type { StaffTimetableViewProps } from "../../../../packs/bookings/blocks/
 export const fixture = {
   /** Frame 10150. */
   main: {
-    title: "Week of Monday 7 December",
+    title: "Week of Monday 28 December",
+    day: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -105,6 +106,7 @@ export const fixture = {
         ],
       },
     ],
+    weekStart: "2026-12-07",
     dayHeads: [
       {
         id: "1",
@@ -475,7 +477,8 @@ export const fixture = {
   },
   /** Frame 16465. */
   mainPhone: {
-    title: "2026-12-08",
+    title: "Week of Monday 28 December",
+    weekStart: "2026-12-07",
     dayHeads: [
       {
         id: "1",
@@ -844,6 +847,7 @@ export const fixture = {
         ],
       },
     ],
+    day: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -944,7 +948,7 @@ export const fixture = {
   },
   /** Frame 17536. */
   empty: {
-    title: "Week of Monday 28 December",
+    day: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -1043,6 +1047,7 @@ export const fixture = {
         ],
       },
     ],
+    weekStart: "2026-12-07",
     dayHeads: [
       {
         id: "1",
@@ -1410,11 +1415,12 @@ export const fixture = {
         ],
       },
     ],
+    title: "Week of Monday 28 December",
     empty: true,
   },
   /** Frame 19153. */
   emptyPhone: {
-    title: "Week of 28 Dec",
+    day: "2026-12-08",
     toggleGroupItems: [
       {
         id: "1",
@@ -1513,6 +1519,7 @@ export const fixture = {
         ],
       },
     ],
+    weekStart: "2026-12-07",
     dayHeads: [
       {
         id: "1",
@@ -1880,6 +1887,7 @@ export const fixture = {
         ],
       },
     ],
+    title: "Week of 28 Dec",
     empty: true,
   },
 } satisfies Record<string, Partial<StaffTimetableViewProps>>;
