@@ -1,0 +1,241 @@
+// The sample data of ScanCodeView's frames (design/apps/gym.figcraft#86724), written by design/tools/gen.mjs
+// --fixture: each frame's rows and data as the design draws them, edited by the step into the
+// operation's output shape. A frames check draws the screen with each (design/frames.json).
+import { createElement } from "react";
+import type { ScanCodeViewProps } from "./scan.tsx";
+import { cameraUrl } from "./scan-camera.ts";
+
+// The camera's picture, as the frame draws it (exported from the design): the app's camera goes here.
+const scanCamera = createElement("img", { src: cameraUrl, alt: "", style: { width: "100%" } });
+
+export const fixture = {
+  /** Frame 86724. */
+  main: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "5:30 pm Handstands · The Athlete",
+  },
+  /** Frame 87336. */
+  mainPhone: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "5:30 pm Handstands · The Athlete",
+  },
+  /** Frame 87178. */
+  scanningPhone: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "5:30 pm Handstands · The Athlete",
+    scanning: true,
+  },
+  /** Frame 87494. */
+  notInPhone: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "Membership paused until Mon 14 Dec.",
+    notIn: true,
+  },
+  /** Frame 87652. */
+  notFoundPhone: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "5:30 pm Handstands · The Athlete",
+    notFound: true,
+  },
+  /** Frame 87810. */
+  cameraOffPhone: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "5:30 pm Handstands · The Athlete",
+    cameraOff: true,
+  },
+  /** Frame 87968. */
+  noSignalPhone: {
+    scanCamera,
+    workRows: [
+      {
+        id: "1",
+        fact1: "21 Day Reset",
+        fact2: "2026-12-08T17:20:00+11:00",
+        title: "Tom Ferreira",
+        divider: false,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "2",
+        fact1: "The Master",
+        fact2: "2026-12-08T17:17:00+11:00",
+        title: "Mei-Ling Zhou",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+      {
+        id: "3",
+        fact1: "The Athlete",
+        fact2: "2026-12-08T17:14:00+11:00",
+        title: "Aroha Ngata",
+        divider: true,
+        line: "5:30 pm Handstands",
+      },
+    ],
+    count: 3,
+    summary: "5:30 pm Handstands · The Athlete",
+    noSignal: true,
+  },
+} satisfies Record<string, Partial<ScanCodeViewProps>>;

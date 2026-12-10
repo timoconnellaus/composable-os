@@ -13,6 +13,10 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            fact2: "Limit $400",
+            fact3: "Tenant texted Mon",
+            line: "WO‑48190 · not booked yet",
+            title: "Blocked shower drain",
           },
         ],
       },
@@ -117,6 +121,10 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            fact2: "Limit $400",
+            fact3: "Tenant texted Mon",
+            line: "WO‑48190 · not booked yet",
+            title: "Blocked shower drain",
           },
         ],
       },
@@ -310,6 +318,10 @@ export const fixture = {
         workRows: [
           {
             id: "1",
+            fact2: "Limit $400",
+            fact3: "Tenant texted Mon",
+            line: "WO‑48190 · not booked yet",
+            title: "Blocked shower drain",
           },
         ],
       },

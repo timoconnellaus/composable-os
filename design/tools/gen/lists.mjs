@@ -204,9 +204,11 @@ function abstractRows(ctx, units, name) {
     if (v.bool !== undefined) return { kind: "bool", value: v.bool, key: String(v.bool) };
     if (v.wordKey) {
       const todo = String(v.expr ?? "").match(TODO);
+      // Words with values in them (`Set ${n} done`) take each value from the row.
+      const e = v.expr !== undefined && !todo ? swap(v.expr, r) : v.expr;
       return {
         kind: "key",
-        v,
+        v: e === v.expr ? v : { ...v, expr: e },
         words: v.literal ?? (todo ? JSON.parse(todo[1]) : undefined),
         key: `k:${v.wordKey}`,
       };
@@ -261,9 +263,10 @@ function abstractRows(ctx, units, name) {
     }
     // Words no key names, the same in every row the frame draws, are still each row's data (a
     // set's "Not done", a day's "8 h"): the sample happens to agree. A control's words are not.
+    // A list of one row (a queue's group holding one person) is the same: its words are its data.
     const sampled =
       keys.size === 1 &&
-      vs.length > 1 &&
+      (vs.length > 1 || units.length === 1) &&
       vs[0].kind === "words" &&
       (vs[0].todo || vs[0].field) &&
       !CONTROL.test(layers?.part ?? "") &&

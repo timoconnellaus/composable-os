@@ -1,0 +1,22 @@
+import {
+  createMembershipsHooks,
+  MEMBERSHIPS_HOOKS_CALL,
+  type MembershipsOperations,
+} from "@composable-os/pack-memberships/client";
+import { MembershipsQueue } from "../../../packs/memberships/blocks/memberships-queue/queue-view.tsx";
+import { fakeClient, react } from "../src/fake.ts";
+import { queuePeople, queueSubscriptions } from "./data/memberships.ts";
+
+const memberships = createMembershipsHooks(
+  react,
+  fakeClient<MembershipsOperations>(MEMBERSHIPS_HOOKS_CALL, {
+    "subscription.list": queueSubscriptions,
+    "person.list": queuePeople,
+  }),
+);
+
+export const width = 1024;
+
+export default function Preview() {
+  return <MembershipsQueue memberships={memberships} />;
+}

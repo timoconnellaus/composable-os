@@ -546,8 +546,20 @@
     "bookings": {
       "hooks": "createBookingsHooks",
       "sections": {
+        "mine": {
+          "label": "My bookings",
+          "order": 9,
+          "web": {
+            "block": "bookings-timetable",
+            "export": "MyBookings"
+          },
+          "native": {
+            "block": "bookings-native-timetable",
+            "export": "BookingsScreen"
+          }
+        },
         "bookings": {
-          "label": "Bookings",
+          "label": "Timetable",
           "order": 10,
           "web": {
             "block": "bookings-timetable",
