@@ -8,7 +8,43 @@ export const fixture = {
   main: {
     timeZone: "Australia/Sydney",
     pageCount: 8,
-    name: "Karen Whitfield",
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
     workRows4: [
       {
         id: "1",
@@ -28,24 +64,6 @@ export const fixture = {
       },
     ],
     count: 4,
-    workRows2: [
-      {
-        id: "1",
-        fact3: "Texted Mon 3:10 pm",
-        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
-        title: "Sofia Rossi",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact3: "Texted Fri, called Mon",
-        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
-        title: "Mohammed Aziz",
-      },
-    ],
-    count3: 1,
     workRows: [
       {
         id: "1",
@@ -76,7 +94,45 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
     count4: 2,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    label: "Book Thu 10 Dec, 12 to 2 pm",
+    name: "Karen Whitfield",
     workRows5: [
       {
         id: "1",
@@ -94,7 +150,6 @@ export const fixture = {
       },
     ],
     workOrderNumber: "Cooks River M‑2284",
-    label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",
@@ -126,7 +181,43 @@ export const fixture = {
   mainPhone: {
     timeZone: "Australia/Sydney",
     pageCount: 8,
-    name: "Karen Whitfield",
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
     workRows4: [
       {
         id: "1",
@@ -146,24 +237,6 @@ export const fixture = {
       },
     ],
     count: 4,
-    workRows2: [
-      {
-        id: "1",
-        fact3: "Texted Mon 3:10 pm",
-        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
-        title: "Sofia Rossi",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact3: "Texted Fri, called Mon",
-        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
-        title: "Mohammed Aziz",
-      },
-    ],
-    count3: 1,
     workRows: [
       {
         id: "1",
@@ -194,7 +267,45 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
     count4: 2,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    label: "Book Thu 10 Dec, 12 to 2 pm",
+    name: "Karen Whitfield",
     workRows5: [
       {
         id: "1",
@@ -212,7 +323,6 @@ export const fixture = {
       },
     ],
     workOrderNumber: "Cooks River M‑2284",
-    label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",
@@ -244,7 +354,43 @@ export const fixture = {
   noneOpen: {
     timeZone: "Australia/Sydney",
     pageCount: 8,
-    name: "Karen Whitfield",
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
     workRows4: [
       {
         id: "1",
@@ -264,24 +410,6 @@ export const fixture = {
       },
     ],
     count: 4,
-    workRows2: [
-      {
-        id: "1",
-        fact3: "Texted Mon 3:10 pm",
-        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
-        title: "Sofia Rossi",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact3: "Texted Fri, called Mon",
-        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
-        title: "Mohammed Aziz",
-      },
-    ],
-    count3: 1,
     workRows: [
       {
         id: "1",
@@ -312,7 +440,45 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
     count4: 2,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    label: "Book Thu 10 Dec, 12 to 2 pm",
+    name: "Karen Whitfield",
     workRows5: [
       {
         id: "1",
@@ -330,7 +496,6 @@ export const fixture = {
       },
     ],
     workOrderNumber: "Cooks River M‑2284",
-    label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",
@@ -363,6 +528,78 @@ export const fixture = {
   notSent: {
     timeZone: "Australia/Sydney",
     pageCount: 8,
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
+    workRows4: [
+      {
+        id: "1",
+        fact3: "Order received 8:12 am",
+        line: "17 Albermarle Street, Newtown · Hot water system leaking at the base",
+        title: "Jack Morrison",
+        state: "default",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Order received 7:48 am",
+        line: "3/41 Wardell Road, Dulwich Hill · Toilet cistern runs constantly",
+        title: "Amy Tran",
+        state: "default",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact3: "Order received Mon 4:40 pm",
+        line: "88 Marion Street, Leichhardt · Kitchen mixer tap dripping",
+        title: "Chloe Davies",
+        state: "default",
+        divider: true,
+      },
+      {
+        id: "4",
+        fact3: "Rang us Mon 4:55 pm",
+        line: "22 Frederick Street, Ashfield · Replace the kitchen tap",
+        title: "Karen Whitfield",
+        state: "open",
+        divider: true,
+      },
+    ],
+    count: 4,
     workRows: [
       {
         id: "1",
@@ -379,7 +616,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 4,
+    count2: 1,
     workRows2: [
       {
         id: "1",
@@ -388,7 +625,7 @@ export const fixture = {
         title: "Sofia Rossi",
       },
     ],
-    count2: 1,
+    count3: 1,
     workRows3: [
       {
         id: "1",
@@ -397,7 +634,26 @@ export const fixture = {
         title: "Mohammed Aziz",
       },
     ],
-    count3: 1,
+    count4: 2,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    label: "Book Thu 10 Dec, 12 to 2 pm",
     workRows5: [
       {
         id: "1",
@@ -414,9 +670,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count4: 2,
     workOrderNumber: "Cooks River M‑2284",
-    label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",
@@ -443,40 +697,6 @@ export const fixture = {
         from: "them",
       },
     ],
-    workRows4: [
-      {
-        id: "1",
-        fact3: "Order received 8:12 am",
-        line: "17 Albermarle Street, Newtown · Hot water system leaking at the base",
-        title: "Jack Morrison",
-        state: "default",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact3: "Order received 7:48 am",
-        line: "3/41 Wardell Road, Dulwich Hill · Toilet cistern runs constantly",
-        title: "Amy Tran",
-        state: "default",
-        divider: true,
-      },
-      {
-        id: "3",
-        fact3: "Order received Mon 4:40 pm",
-        line: "88 Marion Street, Leichhardt · Kitchen mixer tap dripping",
-        title: "Chloe Davies",
-        state: "default",
-        divider: true,
-      },
-      {
-        id: "4",
-        fact3: "Rang us Mon 4:55 pm",
-        line: "22 Frederick Street, Ashfield · Replace the kitchen tap",
-        title: "Karen Whitfield",
-        state: "open",
-        divider: true,
-      },
-    ],
     name: "Karen Whitfield",
     notSent: true,
   },
@@ -484,7 +704,43 @@ export const fixture = {
   nobody: {
     timeZone: "Australia/Sydney",
     pageCount: 8,
-    name: "Karen Whitfield",
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
     workRows4: [
       {
         id: "1",
@@ -504,24 +760,6 @@ export const fixture = {
       },
     ],
     count: 4,
-    workRows2: [
-      {
-        id: "1",
-        fact3: "Texted Mon 3:10 pm",
-        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
-        title: "Sofia Rossi",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact3: "Texted Fri, called Mon",
-        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
-        title: "Mohammed Aziz",
-      },
-    ],
-    count3: 1,
     workRows: [
       {
         id: "1",
@@ -552,7 +790,45 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
     count4: 2,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    label: "Book Thu 10 Dec, 12 to 2 pm",
+    name: "Karen Whitfield",
     workRows5: [
       {
         id: "1",
@@ -570,7 +846,6 @@ export const fixture = {
       },
     ],
     workOrderNumber: "Cooks River M‑2284",
-    label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",
@@ -603,7 +878,43 @@ export const fixture = {
   nobodyPhone: {
     timeZone: "Australia/Sydney",
     pageCount: 8,
-    name: "Karen Whitfield",
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
     workRows4: [
       {
         id: "1",
@@ -623,24 +934,6 @@ export const fixture = {
       },
     ],
     count: 4,
-    workRows2: [
-      {
-        id: "1",
-        fact3: "Texted Mon 3:10 pm",
-        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
-        title: "Sofia Rossi",
-      },
-    ],
-    count2: 1,
-    workRows3: [
-      {
-        id: "1",
-        fact3: "Texted Fri, called Mon",
-        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
-        title: "Mohammed Aziz",
-      },
-    ],
-    count3: 1,
     workRows: [
       {
         id: "1",
@@ -671,7 +964,45 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
     count4: 2,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    label: "Book Thu 10 Dec, 12 to 2 pm",
+    name: "Karen Whitfield",
     workRows5: [
       {
         id: "1",
@@ -689,7 +1020,6 @@ export const fixture = {
       },
     ],
     workOrderNumber: "Cooks River M‑2284",
-    label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",
@@ -717,5 +1047,533 @@ export const fixture = {
       },
     ],
     nobody: true,
+  },
+  /** Frame 74581. */
+  booked: {
+    pageCount: 7,
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
+    workRows4: [
+      {
+        id: "1",
+        fact3: "Agreed Thu 10 Dec, 12 to 2 pm",
+        line: "104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
+        title: "Grace O'Neill",
+        state: "open",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+        state: "default",
+        divider: true,
+      },
+    ],
+    count: 4,
+    workRows: [
+      {
+        id: "1",
+        fact3: "Order received 8:12 am",
+        line: "17 Albermarle Street, Newtown · Hot water system leaking at the base",
+        title: "Jack Morrison",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Order received 7:48 am",
+        line: "3/41 Wardell Road, Dulwich Hill · Toilet cistern runs constantly",
+        title: "Amy Tran",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact3: "Order received Mon 4:40 pm",
+        line: "88 Marion Street, Leichhardt · Kitchen mixer tap dripping",
+        title: "Chloe Davies",
+        divider: true,
+      },
+      {
+        id: "4",
+        fact3: "Rang us Mon 4:55 pm",
+        line: "22 Frederick Street, Ashfield · Replace the kitchen tap",
+        title: "Karen Whitfield",
+        divider: true,
+      },
+    ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    count4: 1,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    name: "Karen Whitfield",
+    workRows5: [
+      {
+        id: "1",
+        fact3: "Agreed Thu 10 Dec, 12 to 2 pm",
+        line: "104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
+        title: "Grace O'Neill",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+        divider: true,
+      },
+    ],
+    workOrderNumber: "Cooks River M‑2284",
+    label: "Book Wed 9 Dec, before 7 am",
+    textMessages: [
+      {
+        id: "1",
+        meta: "Mon 7 Dec, 3:20 pm · Delivered",
+        text: "Hi Grace, it's Jo from Marsh Plumbing & Gas. Cooks River Realty asked us to fix the leak under your bathroom vanity. Can we come Wed 9 Dec between 12 and 2 pm?",
+        from: "us",
+      },
+      {
+        id: "2",
+        meta: "Mon 7 Dec, 6:02 pm",
+        text: "Hi Jo, I work Wednesdays. Any chance of Thursday?",
+        from: "them",
+      },
+      {
+        id: "3",
+        meta: "Today, 8:30 am · Delivered",
+        text: "No problem. We are already booked at yours Thu 10 Dec between 12 and 2 pm for the shower head. Shall we fix the vanity leak in the same visit?",
+        from: "us",
+      },
+      {
+        id: "4",
+        meta: "Today, 8:41 am",
+        text: "Yes that works, thank you",
+        from: "them",
+      },
+    ],
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    booked: true,
+  },
+  /** Frame 75032. */
+  bookedPhone: {
+    pageCount: 7,
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
+    workRows4: [
+      {
+        id: "1",
+        fact3: "Agreed Thu 10 Dec, 12 to 2 pm",
+        line: "104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
+        title: "Grace O'Neill",
+        state: "open",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+        state: "default",
+        divider: true,
+      },
+    ],
+    count: 4,
+    workRows: [
+      {
+        id: "1",
+        fact3: "Order received 8:12 am",
+        line: "17 Albermarle Street, Newtown · Hot water system leaking at the base",
+        title: "Jack Morrison",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Order received 7:48 am",
+        line: "3/41 Wardell Road, Dulwich Hill · Toilet cistern runs constantly",
+        title: "Amy Tran",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact3: "Order received Mon 4:40 pm",
+        line: "88 Marion Street, Leichhardt · Kitchen mixer tap dripping",
+        title: "Chloe Davies",
+        divider: true,
+      },
+      {
+        id: "4",
+        fact3: "Rang us Mon 4:55 pm",
+        line: "22 Frederick Street, Ashfield · Replace the kitchen tap",
+        title: "Karen Whitfield",
+        divider: true,
+      },
+    ],
+    count2: 1,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count4: 1,
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    count5: 1,
+    name: "Karen Whitfield",
+    workRows5: [
+      {
+        id: "1",
+        fact3: "Agreed Thu 10 Dec, 12 to 2 pm",
+        line: "104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
+        title: "Grace O'Neill",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+        divider: true,
+      },
+    ],
+    workOrderNumber: "Cooks River M‑2284",
+    label: "Book Wed 9 Dec, before 7 am",
+    textMessages: [
+      {
+        id: "1",
+        meta: "Mon 7 Dec, 3:20 pm · Delivered",
+        text: "Hi Grace, it's Jo from Marsh Plumbing & Gas. Cooks River Realty asked us to fix the leak under your bathroom vanity. Can we come Wed 9 Dec between 12 and 2 pm?",
+        from: "us",
+      },
+      {
+        id: "2",
+        meta: "Mon 7 Dec, 6:02 pm",
+        text: "Hi Jo, I work Wednesdays. Any chance of Thursday?",
+        from: "them",
+      },
+      {
+        id: "3",
+        meta: "Today, 8:30 am · Delivered",
+        text: "No problem. We are already booked at yours Thu 10 Dec between 12 and 2 pm for the shower head. Shall we fix the vanity leak in the same visit?",
+        from: "us",
+      },
+      {
+        id: "4",
+        meta: "Today, 8:41 am",
+        text: "Yes that works, thank you",
+        from: "them",
+      },
+    ],
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    booked: true,
+  },
+  /** Frame 81006. */
+  crewSick: {
+    radioGroupValue: "thu-10-dec-2-to-4-pm",
+    pageCount: 10,
+    workRows: [
+      {
+        id: "1",
+        fact3: "Order received 8:12 am",
+        line: "17 Albermarle Street, Newtown · Hot water system leaking at the base",
+        title: "Jack Morrison",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Order received 7:48 am",
+        line: "3/41 Wardell Road, Dulwich Hill · Toilet cistern runs constantly",
+        title: "Amy Tran",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact3: "Order received Mon 4:40 pm",
+        line: "88 Marion Street, Leichhardt · Kitchen mixer tap dripping",
+        title: "Chloe Davies",
+        divider: true,
+      },
+      {
+        id: "4",
+        fact3: "Rang us Mon 4:55 pm",
+        line: "22 Frederick Street, Ashfield · Replace the kitchen tap",
+        title: "Karen Whitfield",
+        divider: true,
+      },
+    ],
+    count: 3,
+    workRows2: [
+      {
+        id: "1",
+        fact3: "Texted Mon 3:10 pm",
+        line: "5/212 Enmore Road, Enmore · Blocked shower drain",
+        title: "Sofia Rossi",
+      },
+    ],
+    count2: 4,
+    workRows7: [
+      {
+        id: "1",
+        attention: "Not answering",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    count3: 1,
+    workRows3: [
+      {
+        id: "1",
+        fact3: "Texted Fri, called Mon",
+        line: "2/9 Livingstone Road, Petersham · Gas cooktop burner won't light",
+        title: "Mohammed Aziz",
+      },
+    ],
+    count4: 1,
+    label: "Book Thu 10 Dec, 12 to 2 pm",
+    workRows6: [
+      {
+        id: "1",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+      },
+    ],
+    name: "Karen Whitfield",
+    workRows4: [
+      {
+        id: "1",
+        fact3: "Visit booked Thu 10 Dec, 10 am to 12 pm",
+        line: "16 Garners Avenue, Marrickville · Gas hot water service",
+        title: "Voula Stamos",
+        state: "default",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Visit booked Thu 10 Dec, 12 to 2 pm",
+        line: "104 Illawarra Road, Marrickville · Replace shower head and arm, leak under the bathroom vanity",
+        title: "Grace O'Neill",
+        state: "open",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact3: "Visit booked Thu 10 Dec, 2 to 4 pm",
+        line: "3 Railway Road, Sydenham · Gas bayonet for a heater",
+        title: "Kevin Tran",
+        state: "default",
+        divider: true,
+      },
+    ],
+    workRows5: [
+      {
+        id: "1",
+        fact3: "Agreed Thu 10 Dec, 12 to 2 pm",
+        line: "104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
+        title: "Grace O'Neill",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact3: "Agreed Wed 9 Dec, before 7 am",
+        line: "301 King Street, Newtown · No hot water at the kitchen sink",
+        title: "Leo Marchetti, Corner Bakehouse",
+        divider: true,
+      },
+    ],
+    workOrderNumber: "Cooks River M‑2284",
+    textMessages: [
+      {
+        id: "1",
+        meta: "Mon 7 Dec, 3:20 pm · Delivered",
+        text: "Hi Grace, it's Jo from Marsh Plumbing & Gas. Cooks River Realty asked us to fix the leak under your bathroom vanity. Can we come Wed 9 Dec between 12 and 2 pm?",
+        from: "us",
+      },
+      {
+        id: "2",
+        meta: "Mon 7 Dec, 6:02 pm",
+        text: "Hi Jo, I work Wednesdays. Any chance of Thursday?",
+        from: "them",
+      },
+      {
+        id: "3",
+        meta: "Today, 8:30 am · Delivered",
+        text: "No problem. We are already booked at yours Thu 10 Dec between 12 and 2 pm for the shower head. Shall we fix the vanity leak in the same visit?",
+        from: "us",
+      },
+      {
+        id: "4",
+        meta: "Today, 8:41 am",
+        text: "Yes that works, thank you",
+        from: "them",
+      },
+    ],
+    title: "Move the visit at 104 Illawarra Road",
+    optionCards: [
+      {
+        id: "1",
+        line: "Dale Nguyen, Van 2. After 101 Denison Road, Dulwich Hill, 11 min away.",
+        title: "Thu 10 Dec, 2 to 4 pm",
+        kind: "chosen",
+        value: "thu-10-dec-2-to-4-pm",
+      },
+      {
+        id: "2",
+        line: "Sam Okafor, Van 1. After 66 Marion Street, Leichhardt, 15 min away.",
+        title: "Fri 11 Dec, 2 to 4 pm",
+        kind: "open",
+        value: "fri-11-dec-2-to-4-pm",
+      },
+      {
+        id: "3",
+        line: "Sam Okafor is at 90 Liverpool Road, Ashfield and Dale Nguyen is at 101 Denison Road, Dulwich Hill.",
+        title: "Thu 10 Dec, 12 to 2 pm, the same window",
+        kind: "blocked",
+        value: "thu-10-dec-12-to-2-pm-the-same-window",
+      },
+    ],
+    how: "Tenant · text to 0447 555 126",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, it's Jo from Marsh Plumbing & Gas. Our plumber is off sick on Thursday, so your visit for the shower head and the vanity leak has moved to Thu 10 Dec between 2 and 4 pm. Reply here if that doesn't suit.",
+    how2: "Technician, Van 2 · on their phone",
+    who2: "Dale Nguyen",
+    words2:
+      "Thu 10 Dec: added 104 Illawarra Road, Marrickville, 2 to 4 pm. Replace shower head and arm, leak under the bathroom vanity, 1 h 30 min.",
+    how3: "Property manager, Cooks River Realty · email",
+    who3: "Nadia Haddad",
+    words3:
+      "M‑2270 and M‑2284, 104 Illawarra Road, Marrickville: our plumber is off sick, so the visit has moved from 12 to 2 pm to 2 to 4 pm on Thu 10 Dec. The tenant has been told.",
+    names: "Grace, Dale and Nadia",
+    count5: 1,
+    crewSick: true,
   },
 } satisfies Record<string, Partial<VisitsToArrangeViewProps>>;

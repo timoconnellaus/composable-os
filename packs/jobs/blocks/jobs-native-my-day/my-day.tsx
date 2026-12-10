@@ -5,15 +5,15 @@
 // Partly wired (stage 96 Status): the run (its stops, drives and the time back at the depot) waits on
 // runs; the client's name and phone are not in the crew's reach, so the text on the way is not drawn;
 // the visit's tenant and work order wait with the trade fields; the crew sees no prices, so no
-// spending limit. A visit on site has no Finish visit yet, and the day done's driving and on-site
-// totals wait on runs.
+// spending limit. On site, Finish visit says the work is done (markDone). The day done's driving
+// and on-site totals wait on runs.
 import { dateIn, formatClockRange, viewerTimeZone } from "@composable-os/client";
 import { type JobsHooks, myDayOf } from "@composable-os/pack-jobs/client";
 import { useState } from "react";
 import { MyDayView, type MyDayViewProps } from "../jobs-native-parts/my-day-view.tsx";
 import { Text } from "../native-base/text.tsx";
 
-type Hooks = Pick<JobsHooks, "useMyVisits" | "useMarkOnTheWay" | "useMarkOnSite">;
+type Hooks = Pick<JobsHooks, "useMyVisits" | "useMarkOnTheWay" | "useMarkOnSite" | "useMarkDone">;
 
 /** A press in a state this screen does not draw yet (texting, the run): never shown. */
 const idle = () => {};
@@ -35,8 +35,6 @@ const NOT_YET = {
   value: "",
   value2: "",
   value3: "",
-  value4: 0,
-  currency: "AUD",
   crewNotes: "",
   day: "",
   done2: 0,
@@ -67,6 +65,7 @@ const NOT_YET = {
   texts: [],
   minutes: 0,
   startPress: undefined,
+  finishPress: undefined,
   nativePullUpSheetHandle: undefined,
   nativePullUpSheetHandleLabel: undefined,
   sendPress: idle,
@@ -85,6 +84,7 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
   const visits = jobs.useMyVisits(1);
   const onTheWay = jobs.useMarkOnTheWay();
   const onSite = jobs.useMarkOnSite();
+  const finish = jobs.useMarkDone();
   const [refusal, setRefusal] = useState<string | null>(null);
   if (visits.isPending) return <Text>Loading your day…</Text>;
   if (visits.error || !visits.data) return <Text>We could not load your day. Try again.</Text>;
@@ -135,6 +135,17 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
           address2={visit.address}
           startPress={() => void mark(onTheWay, current.id)}
         />
+      ) : current.state === "on_site" ? (
+        <MyDayView
+          {...base}
+          {...visit}
+          onSite
+          n={at}
+          total={day.visits.length}
+          // When they got there is not kept yet: the visit's start stands in.
+          time={current.starts ?? ""}
+          finishPress={() => void mark(finish, current.id)}
+        />
       ) : (
         <MyDayView
           {...base}
@@ -144,10 +155,7 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
           total={day.visits.length}
           // When they got there is not kept yet: the visit's start stands in.
           time={current.starts ?? ""}
-          // On site there is nothing to press until Finish visit is drawn: no button.
-          startPress={
-            current.state === "on_the_way" ? () => void mark(onSite, current.id) : undefined
-          }
+          startPress={() => void mark(onSite, current.id)}
         />
       )}
     </>

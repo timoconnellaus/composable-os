@@ -8042,26 +8042,26 @@
     "Programs / Compare": {
       " / Compare / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 2 Nov": "{value}",
       " / Compare / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 7 Dec": "{value}",
-      " / Compare / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 2 Nov": "{text}",
-      " / Compare / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 7 Dec": "{text}"
+      " / Compare / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 2 Nov": "{text}",
+      " / Compare / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 7 Dec": "{text}"
     },
     "Programs / Compare · 320 by 568": {
       " / Compare · 320 by 568 / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 2 Nov": "{value}",
       " / Compare · 320 by 568 / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 7 Dec": "{value}",
-      " / Compare · 320 by 568 / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 2 Nov": "{text}",
-      " / Compare · 320 by 568 / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 7 Dec": "{text}"
+      " / Compare · 320 by 568 / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 2 Nov": "{text}",
+      " / Compare · 320 by 568 / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 7 Dec": "{text}"
     },
     "Programs / Compare · 430 by 932": {
       " / Compare · 430 by 932 / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 2 Nov": "{value}",
       " / Compare · 430 by 932 / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 7 Dec": "{value}",
-      " / Compare · 430 by 932 / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 2 Nov": "{text}",
-      " / Compare · 430 by 932 / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 7 Dec": "{text}"
+      " / Compare · 430 by 932 / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 2 Nov": "{text}",
+      " / Compare · 430 by 932 / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 7 Dec": "{text}"
     },
     "Programs / Compare, the body": {
       " / Compare, the body / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 2 Nov": "{value}",
       " / Compare, the body / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 7 Dec": "{value}",
-      " / Compare, the body / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 2 Nov": "{text}",
-      " / Compare, the body / Gym member app / screen / Native / Screen / body / Photo row / content / Photo tile / content / Native / Text\nMon 7 Dec": "{text}"
+      " / Compare, the body / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 2 Nov": "{text}",
+      " / Compare, the body / Gym member app / screen / Native / Screen / body / Photo row / native / content / Photo tile / native / content / Native / Text\nMon 7 Dec": "{text}"
     },
     "Programs / Coverage": {
       " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / Chart pair / content / OutlineGroup / rows / OutlineRow / main / line / name\nHandstands, term 4": "{title}",

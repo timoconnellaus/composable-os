@@ -46,12 +46,17 @@ export interface JobReportViewPaperText {
   kind: NonNullable<ComponentProps<typeof PaperText>["kind"]>;
 }
 
+export interface JobReportViewPhoto2 {
+  id: string;
+  caption: string;
+}
+
 export interface JobReportViewReportSection {
   id: string;
   paperTexts: JobReportViewPaperText[];
 }
 
-export interface JobReportViewPhoto2 {
+export interface JobReportViewPhoto3 {
   id: string;
   caption: NonNullable<ComponentProps<typeof Photo>["caption"]>;
 }
@@ -76,11 +81,11 @@ export interface JobReportViewProps {
   yourWorkOrder: string;
   visit: string;
   paperTexts: JobReportViewPaperText[];
-  caption: string;
-  reportSections: JobReportViewReportSection[];
   photos2: JobReportViewPhoto2[];
+  reportSections: JobReportViewReportSection[];
+  photos3: JobReportViewPhoto3[];
   sendPress2?: Partial<ComponentProps<typeof Button>>;
-  photos3: JobReportViewPhoto2[];
+  photos4: JobReportViewPhoto3[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
@@ -104,11 +109,11 @@ export function JobReportView({
   yourWorkOrder,
   visit,
   paperTexts,
-  caption,
-  reportSections,
   photos2,
-  sendPress2,
+  reportSections,
   photos3,
+  sendPress2,
+  photos4,
   recordHeaderBackHref,
 }: JobReportViewProps) {
   return (
@@ -224,21 +229,19 @@ export function JobReportView({
                   className="self-stretch"
                   label={"Photos from Dale's visit" /* TODO-words */}
                   content={
-                    <div className="flex flex-col gap-3 self-stretch">
-                      <VisitPhotos
-                        className="self-stretch *:self-stretch w-auto"
-                        content={photos.map((photo) => (
-                          <Photo
-                            key={photo.id}
-                            className="w-42 shrink-0"
-                            size="md"
-                            pick={photo.pick}
-                            caption={photo.caption}
-                            hasCaption
-                          />
-                        ))}
-                      />
-                    </div>
+                    <VisitPhotos
+                      className="self-stretch *:self-stretch w-auto"
+                      content={photos.map((photo) => (
+                        <Photo
+                          key={photo.id}
+                          className="w-42 shrink-0"
+                          size="md"
+                          pick={photo.pick}
+                          caption={photo.caption}
+                          hasCaption
+                        />
+                      ))}
+                    />
                   }
                 />
               )}
@@ -247,21 +250,19 @@ export function JobReportView({
                   className="self-stretch"
                   label={"Photos from Dale's visit" /* TODO-words */}
                   content={
-                    <div className="flex flex-col gap-3 self-stretch">
-                      <VisitPhotos
-                        className="self-stretch *:self-stretch w-auto"
-                        content={photos2.map((photo) => (
-                          <Photo
-                            key={photo.id}
-                            className="w-42 shrink-0"
-                            size="md"
-                            pick="picked"
-                            caption={photo.caption}
-                            hasCaption
-                          />
-                        ))}
-                      />
-                    </div>
+                    <VisitPhotos
+                      className="self-stretch *:self-stretch w-auto"
+                      content={photos3.map((photo) => (
+                        <Photo
+                          key={photo.id}
+                          className="w-42 shrink-0"
+                          size="md"
+                          pick="picked"
+                          caption={photo.caption}
+                          hasCaption
+                        />
+                      ))}
+                    />
                   }
                 />
               )}
@@ -310,26 +311,24 @@ export function JobReportView({
                 className="self-stretch"
                 label={"What we found and did" /* TODO-words */}
                 content={
-                  <div className="flex flex-col gap-3 self-stretch">
-                    <Field className="self-stretch gap-1.5" orientation="vertical">
-                      {
-                        <>
-                          <Textarea
-                            className="self-stretch px-3 py-2"
-                            defaultValue={
-                              "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
-                            }
-                            {...foundTextarea}
-                          />
-                          <FieldDescription className="self-stretch">
-                            {
-                              "Dale's notes: Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two." /* TODO-words */
-                            }
-                          </FieldDescription>
-                        </>
-                      }
-                    </Field>
-                  </div>
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
+                    {
+                      <>
+                        <Textarea
+                          className="self-stretch px-3 py-2"
+                          defaultValue={
+                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
+                          }
+                          {...foundTextarea}
+                        />
+                        <FieldDescription className="self-stretch">
+                          {
+                            "Dale's notes: Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two." /* TODO-words */
+                          }
+                        </FieldDescription>
+                      </>
+                    }
+                  </Field>
                 }
               />
             )}
@@ -429,7 +428,19 @@ export function JobReportView({
                           />
                         ))}
                       />
-                      <ReportPhotos className="h-55 self-stretch" caption={caption} />
+                      <ReportPhotos
+                        className="md:h-auto self-stretch"
+                        photos={photos2.map((photo) => (
+                          <Photo
+                            key={photo.id}
+                            className="min-w-0 flex-1"
+                            size="lg"
+                            pick="none"
+                            caption={photo.caption}
+                            hasCaption
+                          />
+                        ))}
+                      />
                       {reportSections.map((reportSection) => (
                         <ReportSection
                           key={reportSection.id}
@@ -495,7 +506,7 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos2.map((photo) => (
+                        content={photos3.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"
@@ -627,7 +638,7 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos3.map((photo) => (
+                        content={photos4.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"
