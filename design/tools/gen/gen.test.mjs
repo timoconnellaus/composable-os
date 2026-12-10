@@ -2870,6 +2870,16 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/className=\{cn\(\s*"[^"]*\blight\b/);
   });
 
+  it("has a part drawn chosen in a state say so on its element (VisitChip's state=selected)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "VisitChip",
+      name: "VisitChip",
+      out: "packages/ui/src/components/schedule.tsx",
+    });
+    expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
+  });
+
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
@@ -2966,7 +2976,7 @@ describe("the frames check's structure check", () => {
   it("measures only the sheet over a page the region draws as the caller's (Move a visit, --draw PageHeader,body)", () => {
     const [move] = framesToCheck(["78124"]);
     // The sheet alone: the page under it (the week) is the caller's.
-    expect(move.areas).toEqual([{ x: 840, y: 0, width: 384, height: 1182 }]);
+    expect(move.areas).toEqual([{ x: move.width - 384, y: 0, width: 384, height: move.height }]);
     // A page of the screen's own is still measured with its sheet (the week, a visit open).
     const [week] = framesToCheck(["67030"]);
     expect(week.areas).toHaveLength(2);

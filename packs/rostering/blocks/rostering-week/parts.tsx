@@ -45,6 +45,7 @@ export function ShiftCard({
         state === "uncovered" && "border-dashed",
         className,
       )}
+      aria-current={state === "selected" ? true : undefined}
       {...props}
     >
       {kind && <div className="grid w-1 shrink-0 self-stretch">{kind}</div>}

@@ -5,6 +5,9 @@ import { besideBlock, inBlock } from "./blocks.mjs";
 import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
 import { elements, fill, fillHoles } from "./template.mjs";
 
+/** A state a part is drawn chosen in: pressed, checked, selected, active, current or on. */
+const CHOSEN_STATE = /^(pressed|checked|selected|active|current|on)$/;
+
 const JSX_SAFE = /^[^{}<>\n]*$/;
 
 function textOf(t) {
@@ -640,6 +643,18 @@ export function printMerged(ctx, set, m, present, isRoot) {
       // label, a ref), as a packages/ui part does: after its own, so the caller's hold.
       if (isRoot && ctx.mode === "component" && !pressed) {
         ctx.rest = href ? "a" : heading ? "h2" : (as ?? (isText ? "span" : "div"));
+        // A part drawn chosen in one of its states (a VisitChip's state=selected) says so, as the
+        // parts it is drawn among do (a pressed toggle, a current link): to a screen reader and
+        // to the structure check.
+        const chosen = href
+          ? null
+          : set.props?.find(
+              (a) => /^state$/i.test(a.prop) && a.values.some((v) => CHOSEN_STATE.test(v)),
+            );
+        if (chosen) {
+          const v = chosen.values.find((x) => CHOSEN_STATE.test(x));
+          attrs += ` aria-current={${chosen.prop} === ${JSON.stringify(v)} ? true : undefined}`;
+        }
         attrs += " {...props}";
       }
     }

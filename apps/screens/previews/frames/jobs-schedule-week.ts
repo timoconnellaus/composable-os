@@ -11235,6 +11235,7 @@ export const fixture = {
   },
   /** Frame 69284. */
   none: {
+    emptyStateDescription: "8 visits to arrange.",
     title: "Week of Monday 7 December",
     dayHeads: [
       {

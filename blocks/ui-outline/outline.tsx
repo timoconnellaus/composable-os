@@ -87,6 +87,7 @@ function OutlineRowLook({
         state === "selected" && "bg-muted",
         className,
       )}
+      aria-current={state === "selected" ? true : undefined}
       {...props}
     >
       <span className="w-11 shrink-0 text-[13px] leading-4.5 font-medium text-muted-foreground">
