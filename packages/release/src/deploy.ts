@@ -572,6 +572,125 @@ export function bindingOrder<T extends { deployedName: string; deps: string[] }>
   return out;
 }
 
+/** One Worker of a deploy as the engine plans it: its bindings as uploaded and what they name. */
+export interface UploadPlan {
+  worker: WorkerEntry;
+  deployedName: string;
+  bindings: ManifestBinding[];
+  /** The Workers its bindings name, as deployed (`boundWorkers`). */
+  deps: string[];
+  /** The Durable Object migration this deploy sends it, if any. */
+  migration?: Record<string, unknown>;
+}
+
+/** The Durable Object classes a migration adds: new, new SQLite, or renamed to. */
+function classesAdded(migration: Record<string, unknown> | undefined): Set<string> {
+  const out = new Set<string>();
+  for (const step of (migration?.steps ?? []) as DurableObjectMigration[]) {
+    for (const c of [...(step.new_classes ?? []), ...(step.new_sqlite_classes ?? [])]) out.add(c);
+    for (const r of step.renamed_classes ?? []) out.add(r.to);
+  }
+  return out;
+}
+
+/**
+ * Why Cloudflare would refuse this deploy's upload order, or undefined (COS-70). `deployWorkers`
+ * uploads while staging only an existing Worker's new version (no migration) and a new Worker an
+ * existing one binds (`early`); everything else is uploaded at the switch, dependencies first.
+ * Two shapes need more than that, and no release has either yet, so the deploy stops before it
+ * uploads anything rather than fail part-way on Cloudflare's refusal:
+ *
+ * - a new Worker uploaded early that binds a new Worker not uploaded early: the early upload is
+ *   one level deep, so the Worker it binds does not exist yet (10143);
+ * - an existing Worker's new version that binds a class an existing owner gains by migration:
+ *   the version is uploaded while staging, the owner's migration only at the switch.
+ *
+ * Reordering uploads so these deploy is not done (COS-70, out of scope).
+ */
+export function deployOrderRefusal(
+  plans: UploadPlan[],
+  existing: Set<string>,
+  early: Set<string>,
+): string | undefined {
+  const byName = new Map(plans.map((p) => [p.deployedName, p]));
+  const isNew = (name: string) => byName.has(name) && !existing.has(name);
+  const bindingsTo = (plan: UploadPlan, target: string) =>
+    boundBindings(plan.bindings, target)
+      .map((b) => `'${b}'`)
+      .join(", ");
+  // The new Workers below `name` that are uploaded only at the switch, in binding order.
+  const below = (name: string): string[] => {
+    const out: string[] = [];
+    const visit = (n: string) => {
+      for (const dep of byName.get(n)?.deps ?? []) {
+        if (!isNew(dep) || early.has(dep) || out.includes(dep)) continue;
+        out.push(dep);
+        visit(dep);
+      }
+    };
+    visit(name);
+    return out;
+  };
+
+  for (const plan of plans) {
+    const name = plan.deployedName;
+    if (!isNew(name) || !early.has(name)) continue;
+    const missing = plan.deps.find((dep) => isNew(dep) && !early.has(dep));
+    if (!missing) continue;
+    const callers = plans
+      .filter((p) => existing.has(p.deployedName) && p.deps.includes(name))
+      .map((p) => p.deployedName);
+    const further = below(missing).filter((n) => n !== missing);
+    return (
+      `this release cannot be deployed in the order the engine uploads: the existing Worker ` +
+      `${callers.join(", ")} binds the new Worker ${name}, so ${name} is uploaded early, while ` +
+      `staging; but ${name} binds the new Worker ${missing} (binding ${bindingsTo(plan, missing)})` +
+      `${further.length ? `, which binds the new Worker${further.length > 1 ? "s" : ""} ${further.join(", ")}` : ""}. ` +
+      `The early upload is one level deep, so Cloudflare would refuse ${name}: ${missing} does ` +
+      "not exist yet. Nothing was uploaded."
+    );
+  }
+
+  for (const caller of plans) {
+    // Uploaded while staging as a new version: an existing Worker with no migration of its own.
+    // (A Worker that runs a container is uploaded whole while staging too; none binds another
+    // Worker's class today.)
+    if (!existing.has(caller.deployedName) || caller.migration) continue;
+    for (const b of caller.bindings as (ManifestBinding & {
+      class_name?: unknown;
+      script_name?: unknown;
+    })[]) {
+      if (b.type !== "durable_object_namespace" || typeof b.script_name !== "string") continue;
+      const owner = byName.get(b.script_name);
+      if (!owner || owner.deployedName === caller.deployedName) continue;
+      if (!existing.has(owner.deployedName)) continue;
+      const className = String(b.class_name);
+      if (!classesAdded(owner.migration).has(className)) continue;
+      return (
+        "this release cannot be deployed in the order the engine uploads: the existing Durable " +
+        `Object owner ${owner.deployedName} gains the class ${className} by migration, and the ` +
+        `existing Worker ${caller.deployedName}'s new version binds it (binding '${b.name}'). ` +
+        `${caller.deployedName}'s version is uploaded while staging, before ${owner.deployedName}'s ` +
+        `migration runs at the switch, so Cloudflare would refuse it: ${owner.deployedName} does ` +
+        `not define ${className} yet. Nothing was uploaded.`
+      );
+    }
+  }
+  return undefined;
+}
+
+/** The names of the bindings in `bindings` that name the Worker `target`. */
+function boundBindings(bindings: ManifestBinding[], target: string): string[] {
+  return (bindings as (ManifestBinding & { service?: unknown; script_name?: unknown })[])
+    .filter((b) =>
+      b.type === "service"
+        ? b.service === target
+        : (b.type === "durable_object_namespace" || b.type === "workflow") &&
+          b.script_name === target,
+    )
+    .map((b) => b.name);
+}
+
 /**
  * Stages every Worker of the bundle, then switches them all back to back (dependencies first),
  * then sets triggers and routes. Resources must already be provisioned into `state.resources`.
@@ -614,7 +733,19 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         secrets[worker.name] ?? {},
         input.fleet,
       );
-      return { worker, deployedName, bindings, deps: boundWorkers(bindings, deployedName) };
+      const existing = scripts.get(deployedName);
+      const migration =
+        state.fleet && hostWorker(worker)
+          ? fleetDurableObjectMigration(
+              worker.durableObjectMigrations,
+              existing ? existing.migration_tag : undefined,
+            )
+          : durableObjectMigration(
+              worker.durableObjectMigrations,
+              existing ? existing.migration_tag : undefined,
+            );
+      const deps = boundWorkers(bindings, deployedName);
+      return { worker, deployedName, bindings, deps, migration };
     }),
   );
   // A new Worker that an existing one's new version binds (a gatekeeper added to the runner) is
@@ -623,13 +754,16 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     plans.filter((p) => scripts.has(p.deployedName)).flatMap((p) => p.deps),
   );
   const putEarly = new Set<string>();
+  // Shapes this order cannot deploy are refused here, before anything is uploaded (COS-70).
+  const refusal = deployOrderRefusal(plans, new Set(scripts.keys()), neededEarly);
+  if (refusal) throw new Error(refusal);
 
   // Workers that run a container which could not be made here (no image in the release, or a
   // token refused the Containers API): deployed without it, and nothing is bound to them.
   const withoutContainers = new Set<string>();
 
   // 1. Stage: everything is uploaded and checked before any traffic moves.
-  for (const { worker, deployedName, bindings: planned } of plans) {
+  for (const { worker, deployedName, bindings: planned, migration } of plans) {
     const existing = scripts.get(deployedName);
     const bindings = planned.filter(
       (b) =>
@@ -652,16 +786,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         containers = false;
       }
     }
-    const migration =
-      state.fleet && hostWorker(worker)
-        ? fleetDurableObjectMigration(
-            worker.durableObjectMigrations,
-            existing ? existing.migration_tag : undefined,
-          )
-        : durableObjectMigration(
-            worker.durableObjectMigrations,
-            existing ? existing.migration_tag : undefined,
-          );
     const assetsJwt = await uploadAssets(input, worker, deployedName);
     const metadata: Record<string, unknown> = {
       main_module: worker.mainModule,
