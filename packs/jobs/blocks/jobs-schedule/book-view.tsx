@@ -124,8 +124,8 @@ export function BookVisitView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-4 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Type of work" /* TODO-words */}</FieldLabel>
@@ -226,7 +226,7 @@ export function BookVisitView({
                         />
                       ))}
                     </div>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -258,8 +258,8 @@ export function BookVisitView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-4 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Type of work" /* TODO-words */}</FieldLabel>
@@ -360,7 +360,7 @@ export function BookVisitView({
                         />
                       ))}
                     </div>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -393,7 +393,7 @@ export function BookVisitView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-4 self-stretch">
                     <Alert className="self-stretch" variant="destructive">
                       <CircleAlertIcon />
                       <AlertTitle>{"Priya was booked a moment ago" /* TODO-words */}</AlertTitle>
@@ -403,7 +403,7 @@ export function BookVisitView({
                         }
                       </AlertDescription>
                     </Alert>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Type of work" /* TODO-words */}</FieldLabel>
@@ -504,7 +504,7 @@ export function BookVisitView({
                         />
                       ))}
                     </div>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -537,7 +537,7 @@ export function BookVisitView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-4 self-stretch">
                     <Alert className="self-stretch" variant="destructive">
                       <CircleAlertIcon />
                       <AlertTitle>{"Priya was booked a moment ago" /* TODO-words */}</AlertTitle>
@@ -547,7 +547,7 @@ export function BookVisitView({
                         }
                       </AlertDescription>
                     </Alert>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Type of work" /* TODO-words */}</FieldLabel>
@@ -648,7 +648,7 @@ export function BookVisitView({
                         />
                       ))}
                     </div>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -680,8 +680,8 @@ export function BookVisitView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-4 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Type of work" /* TODO-words */}</FieldLabel>
@@ -702,7 +702,7 @@ export function BookVisitView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Window" /* TODO-words */}</FieldLabel>
@@ -725,7 +725,7 @@ export function BookVisitView({
                           </>
                         }
                       </Field>
-                      <Field className="w-28 shrink-0" orientation="vertical">
+                      <Field className="w-28 shrink-0 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Length" /* TODO-words */}</FieldLabel>
@@ -781,7 +781,7 @@ export function BookVisitView({
                         }
                       />
                     </div>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -813,8 +813,8 @@ export function BookVisitView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-4 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Type of work" /* TODO-words */}</FieldLabel>
@@ -835,7 +835,7 @@ export function BookVisitView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Window" /* TODO-words */}</FieldLabel>
@@ -858,7 +858,7 @@ export function BookVisitView({
                           </>
                         }
                       </Field>
-                      <Field className="w-28 shrink-0" orientation="vertical">
+                      <Field className="w-28 shrink-0 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Length" /* TODO-words */}</FieldLabel>
@@ -914,7 +914,7 @@ export function BookVisitView({
                         }
                       />
                     </div>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>

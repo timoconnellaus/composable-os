@@ -2,6 +2,7 @@
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
+import { framesToCheck } from "../frames.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
@@ -2714,16 +2715,20 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<div className="flex flex-col gap-3 self-stretch">\s*<Field/);
   });
 
-  it("draws a fill pinned to every side of its box as a layer under what the box holds (PlanCell's shade)", () => {
-    const r = generate({
-      file: "design/library.figcraft",
-      id: "PlanCell",
-      name: "PlanCellLook",
-      local: true,
-      press: "root",
-      out: "packages/ui/src/components/plan-grid.tsx",
-    });
-    expect(r.code).toMatch(/\{shaded && <(div|span) className="absolute inset-0 -z-10 bg-[\w/-]+"/);
+  it("draws a fill pinned to every side of its box as a layer under what the box holds (a cell's shade)", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        frame(3, 2, {
+          fills: solid(),
+          bound: { fill: "V:muted50" },
+          constraints: { horizontal: "leftRight", vertical: "topBottom" },
+          child_layout: { ...fixed, absolute: true },
+        }),
+      ],
+      2,
+    );
+    expect(r.code).toMatch(/<(div|span) className="absolute inset-0 -z-10 bg-[\w/-]+"/);
     expect(r.code).toMatch(/relative isolate/);
   });
 
@@ -2819,6 +2824,15 @@ describe("the frames check's structure check", () => {
   it("passes what the design holds", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
   });
+
+  it("measures only the sheet over a page the region draws as the caller's (Move a visit, --draw PageHeader,body)", () => {
+    const [move] = framesToCheck(["78124"]);
+    // The sheet alone: the page under it (the week) is the caller's.
+    expect(move.areas).toEqual([{ x: 840, y: 0, width: 384, height: 1182 }]);
+    // A page of the screen's own is still measured with its sheet (the week, a visit open).
+    const [week] = framesToCheck(["67030"]);
+    expect(week.areas).toHaveLength(2);
+  }, 30_000);
 
   it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
