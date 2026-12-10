@@ -800,7 +800,7 @@ export const fixture = {
         crew: "Sam Okafor",
         licence: "Plumber, gasfitter",
         start: "Leaves the warehouse at 6:15 am",
-        sum: "6 visits · 1 h 22 min driving · back 2:26 pm",
+        sum: "6 visits · 82 min driving · back 2:26 pm",
         van: "Van 1",
       },
       {
