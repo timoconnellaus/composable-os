@@ -98,6 +98,22 @@ export function valuesIn(template, sample) {
 const MONTH = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
 const DAY = "(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*";
 const CLOCK = "\\d{1,2}(:\\d{2})?\\s?(am|pm)";
+/** A day's options as its sample draws it: a weekday before it, a month's whole name, no year. */
+function dayOptions(s) {
+  const opts = [];
+  const day = s.match(new RegExp(`^(${DAY})`, "i"));
+  if (day) opts.push(`weekday: "${/^[A-Za-z]{3,}day/i.test(day[0]) ? "long" : "short"}"`);
+  if (
+    new RegExp(`\\d ${MONTH}`, "i").test(s) &&
+    /\d (January|February|March|April|June|July|August|September|October|November|December)\b/i.test(
+      s,
+    )
+  )
+    opts.push('month: "long"');
+  if (!/\d{4}/.test(s)) opts.push("year: false");
+  return opts;
+}
+
 export const DATA = [
   {
     kind: "money",
@@ -120,7 +136,11 @@ export const DATA = [
     re: new RegExp(`^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?,? ${CLOCK}$`, "i"),
     helper: "formatDayTime",
     type: "string",
-    call: (x) => `formatDayTime(${x}, { zone: timeZone })`,
+    // Drawn as the sample is: a weekday before it, the year left out when it shows none.
+    call: (x, sample) => {
+      const opts = sample === undefined ? [] : dayOptions(String(sample));
+      return `formatDayTime(${x}, { ${[...opts, "zone: timeZone"].join(", ")} })`;
+    },
     zoned: true,
   },
   {
@@ -137,17 +157,7 @@ export const DATA = [
       // A day without its month (Mon 7, Today) is words the operation gives: formatDay always
       // names the month.
       if (sample !== undefined && !new RegExp(`\\d ${MONTH}`, "i").test(s)) return x;
-      const opts = [];
-      const day = s.match(new RegExp(`^(${DAY})`, "i"));
-      if (day) opts.push(`weekday: "${/^[A-Za-z]{3,}day/i.test(day[0]) ? "long" : "short"}"`);
-      if (
-        new RegExp(`\\d ${MONTH}`, "i").test(s) &&
-        /\d (January|February|March|April|June|July|August|September|October|November|December)\b/i.test(
-          s,
-        )
-      )
-        opts.push('month: "long"');
-      if (!/\d{4}/.test(s)) opts.push("year: false");
+      const opts = dayOptions(s);
       return opts.length ? `formatDay(${x}, { ${opts.join(", ")} })` : `formatDay(${x})`;
     },
   },
@@ -308,7 +318,9 @@ function addScreenProp(ctx, wanted, def) {
       !used.has(name) &&
       !RESERVED.has(name) &&
       !ctx.stateNames?.has(name) &&
-      (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));
+      (!known ||
+        (JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type) &&
+          (known.helper ?? null) === (def.helper ?? null)));
     if (free) break;
     name = `${base}${i}`;
   }
@@ -1872,6 +1884,8 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
         !d?.helper && n?.id != null && ctx.mode === "component" && shownByProp(ctx.doc, n),
       ),
       design: `sample "${sample}"`,
+      // How it is drawn (formatDayTime, or as words): one prop is drawn one way in every state.
+      helper: anyNode ? null : (d?.helper ?? null),
       layer: n?.id,
     });
     // Every variant's layer of the prop, each with its own sources, and the nested part that

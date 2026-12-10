@@ -9,6 +9,7 @@ import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import {
   classifyText,
+  DATA,
   headingLevel,
   merge,
   pinned,
@@ -3234,6 +3235,40 @@ describe("the frames check's measure of a sparse picture", () => {
     // A blank picture is not divided by nothing.
     expect(Number.isFinite(weighted(0, 0))).toBe(true);
   });
+});
+
+describe("a day and time drawn as its sample is", () => {
+  it("names the weekday and leaves the year out when the sample does (Cancel Bodyweight, Wed 9 Dec, 5:30 pm?)", () => {
+    const dayTime = DATA.find((d) => d.kind === "day and time");
+    expect(dayTime.call("when", "Wed 9 Dec, 5:30 pm")).toBe(
+      'formatDayTime(when, { weekday: "short", year: false, zone: timeZone })',
+    );
+    expect(dayTime.call("when", "9 Dec 2026, 5:30 pm")).toBe(
+      "formatDayTime(when, { zone: timeZone })",
+    );
+  });
+
+  it("keeps a field drawn as words in one state apart from one drawn as a day and time in another", () => {
+    // 10150's states: "From the waitlist, today 2:12 pm" (11437) and "Cancel Bodyweight, Wed 9 Dec,
+    // 5:30 pm?" (13816) both name {when}: one prop would be given words in one and a moment in the other.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      literal: true,
+      page: true,
+      unwrap: true,
+      press: "VisitChip,WorkRow",
+      phone: "16465",
+      states: "freed=11437,cancelClass=13816",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    });
+    const words = r.code.match(/From the waitlist, \$\{(\w+)\}/)?.[1];
+    const moment = r.code.match(/formatDayTime\((\w+), \{ weekday: "short", year: false/)?.[1];
+    expect(words).toBeDefined();
+    expect(moment).toBeDefined();
+    expect(words).not.toBe(moment);
+  }, 60_000);
 });
 
 describe("the frames check's frames", () => {
