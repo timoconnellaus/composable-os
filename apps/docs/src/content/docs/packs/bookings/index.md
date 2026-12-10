@@ -194,7 +194,8 @@ Stage 31a's steps 3 to 9, as the code has them:
 - feedback after a class by a personal link to a Forms form (stage 29's step 5);
 - the member's check-in code and PIN in the gym's app (stage 96 step 9, the `bookings-native-check-in`
   block): the code from the host's `me.code`, asked for again as it changes, with the next class
-  today, and the 4-digit PIN for the tablet at the door, set with `me.pin.set`;
+  today, and the 4-digit PIN for the tablet at the door, set with `me.pin.set`; the same code on
+  the gym's website (the `bookings-check-in-code` block), its QR drawn by the site;
 - today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
   the booking system's timetable as last loaded from its file, with each class's times, name and
   coach's first name.
