@@ -63,7 +63,7 @@ export function Button({
 const styles = StyleSheet.create({
   button: {
     minHeight: 44,
-    borderRadius: theme.radius,
+    borderRadius: theme.buttonRadius,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: theme.space.md,

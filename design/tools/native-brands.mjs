@@ -106,6 +106,8 @@ export function brandsModule(css) {
         headingWeight: String(Number.parseInt(value("heading-weight") ?? "600", 10)),
         headingCase: /upper/.test(value("heading-case") ?? "") ? "uppercase" : "none",
         sectionHead: Number.parseInt(value("section-head-size") ?? "16", 10),
+        // A button's corner (the brand role button-radius): 999 is round.
+        buttonRadius: Number.parseFloat(value("button-radius") ?? "8"),
       };
     }
   }

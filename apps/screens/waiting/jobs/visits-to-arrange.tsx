@@ -550,7 +550,7 @@ export function VisitsToArrangeView({
                       </AlertTitle>
                       <AlertDescription>
                         {
-                          "0414 555 66 is one digit short of a mobile number. Fix the number and send it again, or call her." /* TODO-words */
+                          "0414 555 66 is one digit short of a mobile number. Fix the number and send it again, or call instead." /* TODO-words */
                         }
                       </AlertDescription>
                     </Alert>
