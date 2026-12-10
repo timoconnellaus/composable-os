@@ -54,11 +54,11 @@ export interface FailedPaymentViewProps {
   value3: string;
   value4: string;
   summary: string;
-  actionPress?: Partial<ComponentProps<typeof Button>>;
-  cancelPress?: Partial<ComponentProps<typeof Button>>;
-  personName2: string;
+  name: string;
   textLinkToChangeCardPress?: Partial<ComponentProps<typeof Button>>;
-  endMembershipPress?: Partial<ComponentProps<typeof Button>>;
+  name2: string;
+  endMembershipOfPress?: Partial<ComponentProps<typeof Button>>;
+  personName2: string;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
@@ -85,11 +85,11 @@ export function FailedPaymentView({
   value3,
   value4,
   summary,
-  actionPress,
-  cancelPress,
-  personName2,
+  name,
   textLinkToChangeCardPress,
-  endMembershipPress,
+  name2,
+  endMembershipOfPress,
+  personName2,
   pageHeaderHref,
   sheetOnOpenChange,
 }: FailedPaymentViewProps) {
@@ -151,17 +151,13 @@ export function FailedPaymentView({
             variant="default"
             size="touch"
             {...textLinkToChangeCardPress}
-          >
-            {"Text him the link to change his card" /* TODO-words */}
-          </Button>
+          >{`Text ${name} the link to change their card` /* TODO-words */}</Button>
           <Button
             className="h-11 self-stretch min-w-11 w-auto md:hidden"
             variant="outline"
             size="touch"
-            {...endMembershipPress}
-          >
-            {"End his membership" /* TODO-words */}
-          </Button>
+            {...endMembershipOfPress}
+          >{`End ${name2}'s membership` /* TODO-words */}</Button>
           <QueueGroup
             className="self-stretch max-md:hidden"
             tone="attention"
@@ -335,18 +331,14 @@ export function FailedPaymentView({
                     className="h-9 self-stretch w-auto"
                     variant="default"
                     size="default"
-                    {...actionPress}
-                  >
-                    {"Text him the link to change his card" /* TODO-words */}
-                  </Button>
+                    {...textLinkToChangeCardPress}
+                  >{`Text ${name} the link to change their card` /* TODO-words */}</Button>
                   <Button
                     className="h-9 self-stretch w-auto"
                     variant="outline"
                     size="default"
-                    {...cancelPress}
-                  >
-                    {"End his membership" /* TODO-words */}
-                  </Button>
+                    {...endMembershipOfPress}
+                  >{`End ${name2}'s membership` /* TODO-words */}</Button>
                 </>
               }
             </SheetFooter>

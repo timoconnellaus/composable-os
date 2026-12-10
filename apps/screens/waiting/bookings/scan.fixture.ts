@@ -11,6 +11,7 @@ const scanCamera = createElement("img", { src: cameraUrl, alt: "", style: { widt
 export const fixture = {
   /** Frame 86724. */
   main: {
+    name: "Nina Kowalski",
     scanCamera,
     workRows: [
       {
@@ -43,6 +44,7 @@ export const fixture = {
   },
   /** Frame 87336. */
   mainPhone: {
+    name: "Nina Kowalski",
     scanCamera,
     workRows: [
       {
@@ -75,6 +77,7 @@ export const fixture = {
   },
   /** Frame 87178. */
   scanningPhone: {
+    name: "Nina Kowalski",
     scanCamera,
     workRows: [
       {
@@ -108,6 +111,7 @@ export const fixture = {
   },
   /** Frame 87494. */
   notInPhone: {
+    name: "Hamish Doyle",
     scanCamera,
     workRows: [
       {
@@ -141,6 +145,7 @@ export const fixture = {
   },
   /** Frame 87652. */
   notFoundPhone: {
+    name: "Nina Kowalski",
     scanCamera,
     workRows: [
       {
@@ -174,6 +179,7 @@ export const fixture = {
   },
   /** Frame 87810. */
   cameraOffPhone: {
+    name: "Nina Kowalski",
     scanCamera,
     emptyStateDescription: "Turn it on for this site in the browser.",
     workRows: [
@@ -208,6 +214,7 @@ export const fixture = {
   },
   /** Frame 87968. */
   noSignalPhone: {
+    name: "Nina Kowalski",
     scanCamera,
     workRows: [
       {

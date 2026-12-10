@@ -26,6 +26,7 @@ export interface ScanCodeViewProps {
   noSignal?: boolean;
   inputInput?: Partial<ComponentProps<typeof Input>>;
   summary: string;
+  name: string;
   workRows: ScanCodeViewWorkRow[];
   count: number;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -43,6 +44,7 @@ export function ScanCodeView({
   noSignal = false,
   inputInput,
   summary,
+  name,
   workRows,
   count,
   buttonPress,
@@ -105,14 +107,14 @@ export function ScanCodeView({
               {!scanning && !notIn && !notFound && !cameraOff && !noSignal && (
                 <Alert className="self-stretch" variant="default">
                   <CircleCheckIcon />
-                  <AlertTitle>{"Nina Kowalski is in" /* TODO-words */}</AlertTitle>
+                  <AlertTitle>{`${name} is in` /* TODO-words */}</AlertTitle>
                   <AlertDescription>{summary}</AlertDescription>
                 </Alert>
               )}
               {notIn && (
                 <Alert className="self-stretch md:hidden" variant="destructive">
                   <CircleAlertIcon />
-                  <AlertTitle>{"Hamish Doyle is not in" /* TODO-words */}</AlertTitle>
+                  <AlertTitle>{`${name} is not in` /* TODO-words */}</AlertTitle>
                   <AlertDescription>{summary}</AlertDescription>
                 </Alert>
               )}
@@ -146,7 +148,7 @@ export function ScanCodeView({
                   size="touch"
                   {...openMembershipPress}
                 >
-                  {"Open his membership" /* TODO-words */}
+                  {"Open membership" /* TODO-words */}
                 </Button>
               )}
               {!notIn && (
