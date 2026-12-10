@@ -1,10 +1,14 @@
 // The sample data of JobReportView's frames (design/apps/trade.figcraft#55690), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json).
+import before from "./assets/1f2221347f717451.jpg";
+import hose from "./assets/6a5f5b5f73eef7f4.jpg";
+import after from "./assets/9de77fec4f941009.jpg";
 import type { JobReportViewProps } from "./job-report.tsx";
 
 export const fixture = {
   main: {
+    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -44,10 +48,12 @@ export const fixture = {
     photos3: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         caption: "After: new washer and O-ring, no drip",
       },
     ],
@@ -75,6 +81,7 @@ export const fixture = {
     photos4: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
     ],
@@ -114,16 +121,19 @@ export const fixture = {
     photos: [
       {
         id: "1",
+        picture: before,
         pick: "picked",
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         pick: "picked",
         caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        picture: hose,
         pick: "left out",
         caption: "Garden hose taken off for the job",
       },
@@ -132,15 +142,18 @@ export const fixture = {
     photos2: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         caption: "After: new washer and O-ring, no drip",
       },
     ],
   },
   mainPhone: {
+    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -180,10 +193,12 @@ export const fixture = {
     photos3: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         caption: "After: new washer and O-ring, no drip",
       },
     ],
@@ -211,6 +226,7 @@ export const fixture = {
     photos4: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
     ],
@@ -250,16 +266,19 @@ export const fixture = {
     photos: [
       {
         id: "1",
+        picture: before,
         pick: "picked",
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         pick: "picked",
         caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        picture: hose,
         pick: "left out",
         caption: "Garden hose taken off for the job",
       },
@@ -268,15 +287,18 @@ export const fixture = {
     photos2: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         caption: "After: new washer and O-ring, no drip",
       },
     ],
   },
   noPhoto: {
+    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -316,16 +338,19 @@ export const fixture = {
     photos: [
       {
         id: "1",
+        picture: before,
         pick: "picked",
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         pick: "picked",
         caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        picture: hose,
         pick: "left out",
         caption: "Garden hose taken off for the job",
       },
@@ -355,6 +380,7 @@ export const fixture = {
     photos3: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
     ],
@@ -394,22 +420,26 @@ export const fixture = {
     photos2: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         caption: "After: new washer and O-ring, no drip",
       },
     ],
     photos4: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
     ],
     noPhoto: true,
   },
   noPhotoPhone: {
+    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -449,16 +479,19 @@ export const fixture = {
     photos: [
       {
         id: "1",
+        picture: before,
         pick: "picked",
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         pick: "picked",
         caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        picture: hose,
         pick: "left out",
         caption: "Garden hose taken off for the job",
       },
@@ -488,6 +521,7 @@ export const fixture = {
     photos3: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
     ],
@@ -527,16 +561,19 @@ export const fixture = {
     photos2: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        picture: after,
         caption: "After: new washer and O-ring, no drip",
       },
     ],
     photos4: [
       {
         id: "1",
+        picture: before,
         caption: "Before: tap dripping at the spindle",
       },
     ],
