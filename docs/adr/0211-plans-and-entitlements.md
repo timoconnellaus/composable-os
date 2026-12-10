@@ -45,3 +45,8 @@ Paid plans start with a 14-day trial (`TRIAL_DAYS`). Prices live in Stripe (ADR 
 > the plan gates is the registry provider `platform` (the shared gateway, tagged per tenant). A
 > Workers secret key there is the customer's own (set from Settings → AI through the control plane,
 > ADR 0250) and is never blocked by `platformAi: false`. Self-hosted, nothing changes.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The control plane named here is deleted (ADR 1180); nothing writes into a deployment's database from
+outside.

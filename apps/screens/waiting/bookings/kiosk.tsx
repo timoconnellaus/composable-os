@@ -12,6 +12,7 @@ export interface KioskViewProps {
   off?: boolean;
   personName: string;
   time: string;
+  timeZone: string | null;
   pinDotsEntered: ComponentProps<typeof PinDots>["entered"];
   nativeKeypadDeleteLabel: ComponentProps<typeof Keypad>["deleteLabel"];
   nativeKeypadKey: ComponentProps<typeof Keypad>["onKey"];
@@ -22,6 +23,7 @@ export function KioskView({
   off = false,
   personName,
   time,
+  timeZone,
   pinDotsEntered,
   nativeKeypadDeleteLabel,
   nativeKeypadKey,
@@ -36,7 +38,7 @@ export function KioskView({
         <View style={{ alignSelf: "stretch" }}>
           <Display
             size="64"
-            text={`Name and PIN are off until ${formatClock(time)}` /* TODO-words */}
+            text={`Name and PIN are off until ${formatClock(time, timeZone)}` /* TODO-words */}
           />
         </View>
       )}

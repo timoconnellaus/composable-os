@@ -38,3 +38,8 @@ bill in their own units. AI Gateway already records tokens and cost for every re
   there is no usage yet. This needs checking against a real account (listed in the PR).
 - Per-role budgets (cost audit U6) can use the same metadata with the gateway's spend limits
   later; this ADR only reports.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

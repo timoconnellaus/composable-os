@@ -125,6 +125,7 @@ export function VisitsEmailedView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={workRow.divider}
                     fact3={workRow.fact3}
@@ -151,6 +152,7 @@ export function VisitsEmailedView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={false}
                     fact3={workRow.fact3}
@@ -177,6 +179,7 @@ export function VisitsEmailedView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={workRow.divider}
                     fact3={workRow.fact3}
@@ -203,6 +206,7 @@ export function VisitsEmailedView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="open"
                     divider={false}
                     fact3={workRow.fact3}

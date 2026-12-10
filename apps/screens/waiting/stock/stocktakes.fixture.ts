@@ -65,6 +65,7 @@ export const fixture = {
   },
   /** Frame 127329. */
   none: {
+    titleAction: { label: "New stocktake", onPress: () => undefined },
     detail: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
     status: "11 of 16 parts counted",
     title: "Van 1",

@@ -93,3 +93,8 @@ without real accounts.
   [ADR 0170](0170-automation-run-as-bindings.md) and [ADR 0173](0173-integration-trigger-source.md).
   Agent-requested hooks (`purpose: agent`) are still not bound to automations; webhook and sync
   events reach automations through `core_integration_event` instead.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

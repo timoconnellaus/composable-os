@@ -107,3 +107,8 @@ address, the not-found words, the marketing mark host-only, the hourly cap setti
 `apps/runner/test/forms.test.ts` (the pack installed as shipped, its tools in the sandbox: a member
 answers, a visitor with no Turnstile secret is refused and admins told, staff enter, the inbox and
 spam moves, the assistant's spam and opening queued, a door-role account reads none of it).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

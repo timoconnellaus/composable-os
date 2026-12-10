@@ -2353,6 +2353,7 @@ export const fixture = {
   },
   /** Frame 88088. */
   none: {
+    emptyStateDescription: "8 visits to arrange.",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",

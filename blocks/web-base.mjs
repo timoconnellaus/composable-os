@@ -86,6 +86,8 @@ export const COMPONENTS = [
   "step-track",
   "to-check",
   "option-card",
+  "popover",
+  "search-select",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */

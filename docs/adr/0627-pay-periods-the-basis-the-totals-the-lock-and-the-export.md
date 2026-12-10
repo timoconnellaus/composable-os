@@ -228,3 +228,13 @@ leave request in the period, and afterwards refuses changes to them. The export 
 each line's end and a leave section once the business pays from recorded hours or has a leave type;
 until then it is byte for byte as before. See
 [ADR 0852](0852-pay-counts-approved-recorded-hours.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Its triggers are ported to PL/pgSQL with the same rule codes.
+Postgres fires triggers recursively, so a ported trigger guards its re-entry with
+`pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
+(`packages/db/postgres/README.md`, "Porting a trigger"). D1's own limits no longer bind; the bounds
+set from them stay in the code as they are. Costs once measured on D1 are held as statements and
+round trips (`meterDatabase()`); D1's rows-read counts are gone.

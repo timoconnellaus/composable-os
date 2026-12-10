@@ -40,3 +40,8 @@ Status: accepted, 2026-11-04 (stage 0 architecture interview).
 > `custom-typesafe`), its key is BYOK or the Worker secret `TYPESAFE_API_KEY`, never D1, and its
 > model is pinned in code because thresholds are calibrated per model version
 > ([ADR 0231](0231-judge-calibration-and-replay.md)).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

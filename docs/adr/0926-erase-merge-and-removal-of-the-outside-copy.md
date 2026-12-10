@@ -232,3 +232,9 @@ over 100 or compounding over 5 terms; removal at both sizes stays within its bou
 than one call's passes resumes, each call within the bound, with nothing reading or linking the
 rest between calls; finishing by a call or the daily maintenance leaves a list loaded since
 untouched. `erase-stores.test.ts` seeds the copy into the every-store erase.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

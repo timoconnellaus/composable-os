@@ -70,3 +70,8 @@ keys, provider ids, names via `core_person_display_name_lower_idx`); a budget te
 - Calendar event ids stand in for iCal UIDs for Google (`google:<id>`), which dedupes within one
   Google Workspace.
 - Signature parsing is heuristic; it only ever suggests.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -133,3 +133,9 @@ linked to that record, in the same batch.
 - **Approved re-runs.** An approved action re-runs through the whole pipeline with
   `ctx.approval`; `deny` still refuses it, `review` proceeds, and it fails with a conflict if a
   previewed field changed meanwhile (ADR 0032).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The batch is one Postgres transaction at `READ COMMITTED` that first takes the client's advisory
+lock, so a client's writes still run one at a time. The bounds this ADR set from D1's limits stay in
+the code as they are.

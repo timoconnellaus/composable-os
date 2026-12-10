@@ -69,11 +69,12 @@ export interface RosterWeekViewProps {
   addShiftPress?: Partial<ComponentProps<typeof Button>>;
   weekTitle: string;
   dayHeads: RosterWeekViewDayHead[];
-  time6: string;
+  what5: string;
   what6: string;
-  where6: string;
   line6: string;
   name6: string;
+  time26: string;
+  where25: string;
   crewWeeks: RosterWeekViewCrewWeek[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   weekStart: string;
@@ -89,11 +90,12 @@ export function RosterWeekView({
   addShiftPress,
   weekTitle,
   dayHeads,
-  time6,
+  what5,
   what6,
-  where6,
   line6,
   name6,
+  time26,
+  where25,
   crewWeeks,
   buttonPress,
   weekStart,
@@ -144,7 +146,7 @@ export function RosterWeekView({
           {!added && (
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-              defaultValue={"Tue 8"}
+              value={toggleGroupItems.find((item) => item.pressed)?.day ?? ""}
               type="single"
               variant="outline"
               size="default"
@@ -165,7 +167,7 @@ export function RosterWeekView({
           {added && (
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-              defaultValue={"Fri 11"}
+              value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}
               type="single"
               variant="outline"
               size="default"
@@ -217,27 +219,54 @@ export function RosterWeekView({
               </Fragment>
             ))}
           </div>
-          <CrewWeek
-            className="self-stretch *:self-stretch w-auto md:hidden"
-            content={
-              <>
-                <PersonBand className="self-stretch w-auto" line={line6} name={name6} />
-                <WeekDay
-                  className="self-stretch *:self-stretch w-auto"
-                  content={
-                    <VisitChip
-                      className="self-stretch"
-                      state="default"
-                      hasWhat
-                      time={time6}
-                      what={what6}
-                      where={where6}
+          <>
+            {!added && (
+              <CrewWeek
+                className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
+                content={
+                  <>
+                    <PersonBand className="self-stretch w-auto" line={line6} name={name6} />
+                    <WeekDay
+                      className="self-stretch *:self-stretch w-auto"
+                      content={
+                        <VisitChip
+                          className="self-stretch"
+                          state="default"
+                          hasWhat
+                          time={time26}
+                          what={what6}
+                          where={where25}
+                        />
+                      }
                     />
-                  }
-                />
-              </>
-            }
-          />
+                  </>
+                }
+              />
+            )}
+            {added && (
+              <CrewWeek
+                className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
+                content={
+                  <>
+                    <PersonBand className="self-stretch w-auto" line={line6} name={name6} />
+                    <WeekDay
+                      className="self-stretch *:self-stretch w-auto"
+                      content={
+                        <VisitChip
+                          className="self-stretch"
+                          state="default"
+                          hasWhat
+                          time={time26}
+                          what={what5}
+                          where={where25}
+                        />
+                      }
+                    />
+                  </>
+                }
+              />
+            )}
+          </>
           <WeekHead
             className="self-stretch max-md:hidden"
             content={dayHeads.map((dayHead) => (

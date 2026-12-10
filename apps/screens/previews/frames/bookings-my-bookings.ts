@@ -6,6 +6,70 @@ import type { MyBookingsViewProps } from "../../../../packs/bookings/blocks/book
 export const fixture = {
   /** Frame 27770. */
   main: {
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
     summary: "Nina Kowalski · The Athlete",
     day: "Today",
     workRows: [
@@ -20,6 +84,7 @@ export const fixture = {
     count: 1,
     day2: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -74,6 +139,70 @@ export const fixture = {
   },
   /** Frame 28332. */
   mainPhone: {
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
     summary: "Nina Kowalski · The Athlete",
     day: "Today",
     workRows: [
@@ -88,6 +217,7 @@ export const fixture = {
     count: 1,
     day2: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -142,6 +272,70 @@ export const fixture = {
   },
   /** Frame 27450. */
   leave: {
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
     summary: "Nina Kowalski · The Athlete",
     day: "Today",
     workRows: [
@@ -156,6 +350,7 @@ export const fixture = {
     count: 1,
     day2: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -211,6 +406,70 @@ export const fixture = {
   },
   /** Frame 27290. */
   late: {
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
     summary: "Nina Kowalski · The Athlete",
     day: "Today",
     workRows: [
@@ -225,6 +484,7 @@ export const fixture = {
     count: 1,
     day2: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -281,6 +541,70 @@ export const fixture = {
   },
   /** Frame 28461. */
   latePhone: {
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
     summary: "Nina Kowalski · The Athlete",
     day: "Today",
     workRows: [
@@ -295,6 +619,7 @@ export const fixture = {
     count: 1,
     day2: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -351,6 +676,70 @@ export const fixture = {
   },
   /** Frame 27906. */
   cancelledByGym: {
+    queueGroups2: [
+      {
+        id: "1",
+        day: "Today",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "5:30 pm · Handstands",
+            rowActions: [
+              {
+                id: "1",
+                label: "Cancel booking",
+              },
+            ],
+            divider: false,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+      {
+        id: "2",
+        day: "Coming up",
+        count: 2,
+        workRows: [
+          {
+            id: "2",
+            reason: "Tess is unwell and no coach can cover",
+            attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
+            lengthAndCoach: "60 min · Tess Walker",
+            status: "You were 2nd on the waitlist",
+            title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+            rowActions: [],
+            divider: false,
+            hasAction: false,
+            hasAttention: true,
+            hasFact2: true,
+            strongFact2: false,
+          },
+          {
+            id: "3",
+            lengthAndCoach: "60 min · Kai Mercer",
+            status: "Booked",
+            title: "Thu 10 Dec, 6:00 am · Bodyweight",
+            rowActions: [
+              {
+                id: "2",
+                label: "Cancel booking",
+              },
+            ],
+            divider: true,
+            hasAction: true,
+            hasAttention: false,
+            hasFact2: false,
+            strongFact2: true,
+          },
+        ],
+      },
+    ],
     summary: "Nina Kowalski · The Athlete",
     queueGroups: [
       {
@@ -408,6 +797,7 @@ export const fixture = {
     count: 1,
     day2: "Coming up",
     reason: "Tess is unwell and no coach can cover",
+    attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
     lengthAndCoach2: "60 min · Tess Walker",
     status2: "You were 2nd on the waitlist",
     title2: "Wed 9 Dec, 5:30 pm · Bodyweight",

@@ -235,3 +235,10 @@ there (`permissions.read`); the hooks' `useClassTypes` lists Bookings' class typ
 objects are now `exercise`, `program`, `assignment`, `session` and `log`. `cos programs import`
 still reads `classtypes.csv` and writes Bookings' class types. A plain move with no migration: no
 host held Programs data.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are. Costs once measured on D1 are held as statements and round trips
+(`meterDatabase()`); D1's rows-read counts are gone.

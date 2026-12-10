@@ -164,3 +164,9 @@ for and approved a refund) are the accounts' names when downloaded, and a custom
 - Proof: `packages/core/test/finance-review.test.ts` (each sequence the review reproduced, failing
   without its fix, and a late payment honoured in a later month), the refunds case in
   `finance-report-cost.test.ts`, and the full-file comparison in `finance-day-summaries.test.ts`.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

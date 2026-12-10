@@ -911,9 +911,8 @@ export async function ensureContainers(
       await api.createContainerApplication(state.accountId, {
         name,
         configuration,
-        max_instances: container.maxInstances,
-        instances: 0,
         durable_objects: { namespace_id: namespace.id },
+        scheduling_policy: "durable_object",
       });
       log(`  made the container application ${name} (${shown})`);
       continue;
@@ -926,15 +925,12 @@ export async function ensureContainers(
     const rollOut =
       existing.configuration.image !== configuration.image ||
       existing.configuration.instance_type !== configuration.instance_type;
-    if (!rollOut && existing.max_instances === container.maxInstances) {
+    if (!rollOut) {
       log(`  container application ${name} unchanged (${shown})`);
       continue;
     }
-    await api.modifyContainerApplication(state.accountId, existing.id, {
-      configuration,
-      max_instances: container.maxInstances,
-    });
-    if (rollOut) await api.rollOutContainerApplication(state.accountId, existing.id, configuration);
+    await api.modifyContainerApplication(state.accountId, existing.id, { configuration });
+    await api.rollOutContainerApplication(state.accountId, existing.id, configuration);
     log(`  updated the container application ${name} (${shown})`);
   }
 }

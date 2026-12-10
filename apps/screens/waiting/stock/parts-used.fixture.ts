@@ -6,6 +6,7 @@ import type { PartsUsedViewProps } from "./parts-used.tsx";
 export const fixture = {
   /** Frame 119080. */
   main: {
+    partsUsedLine: "70 Palace Street, Petersham · Zoe Hartley",
     backLabel: "Replace toilet inlet valve",
     stockRows: [
       {
@@ -27,6 +28,8 @@ export const fixture = {
   },
   /** Frame 119144. */
   none: {
+    partsUsedLine: "70 Palace Street, Petersham · Zoe Hartley",
+    titleAction: { label: "Add a part", onPress: () => undefined },
     backLabel: "Replace toilet inlet valve",
     stockRows: [
       {
@@ -49,6 +52,7 @@ export const fixture = {
   },
   /** Frame 119684. */
   used: {
+    partsUsedLine: "70 Palace Street, Petersham · Zoe Hartley",
     backLabel: "Replace toilet inlet valve",
     stockRows: [
       {
@@ -71,6 +75,7 @@ export const fixture = {
   },
   /** Frame 120203. */
   noSignal: {
+    partsUsedLine: "70 Palace Street, Petersham · Zoe Hartley",
     backLabel: "Replace toilet inlet valve",
     stockRows: [
       {
@@ -93,6 +98,7 @@ export const fixture = {
   },
   /** Frame 119891. */
   change: {
+    partsUsedLine: "70 Palace Street, Petersham · Zoe Hartley",
     backLabel: "Replace toilet inlet valve",
     stockRows: [
       {

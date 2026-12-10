@@ -631,3 +631,9 @@ a built-in sender, `no-reply@<domain>`, in its integration host object `con_host
 `COS_SENDER_DOMAINS` as every bind, send and apply here reads it, and uses it while no admin has
 chosen a connection of their own. Unverifying or removing the domain stops it at the next
 registry check, and the gatekeeper's per-client checks are unchanged.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The registry is a Postgres schema; `cos` writes it with the fleet's connection string instead of
+D1's REST API. Who may write it is still who holds the operator's credentials, now that string and
+the Cloudflare token.

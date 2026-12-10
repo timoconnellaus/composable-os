@@ -85,3 +85,8 @@ API), `packages/create-composable-os/test/app.test.ts` (`credentials` names ever
 workflow reads and prints no value; `--check` fails with the missing ones; the workflow's triggers,
 environments and which job holds which secret; `build-info` and `record` against a host; the
 Android upload's calls against a fake store, with a real key's signature checked).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

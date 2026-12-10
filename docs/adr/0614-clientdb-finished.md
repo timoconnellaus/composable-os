@@ -298,3 +298,10 @@ whatever holds its namespace can call them. So the host's Workers never hold the
   `restoreClientDb`, `place`, `hold` (through `clientDbHold`), `exportPart`/`exportDatabase`,
   `importPart`/`importDatabase`, `migrationsSchema`, `schemaRows`, and step 10's usage calls
   `usage`. Step 7 also supplies the extension half of `expectedSchema` (the reconciler's).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Deleted at the switch (stage 67 step 14): what this ADR finished is replaced. Export and import read
+and write a schema's rows (`@composable-os/db/postgres-transfer`), migrations run in a Postgres
+transaction, the size is `size()`, and a backup is the database provider's, not the object's
+point-in-time recovery.

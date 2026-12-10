@@ -83,6 +83,7 @@ export interface JobReportViewProps {
   paperTexts: JobReportViewPaperText[];
   photos2: JobReportViewPhoto2[];
   reportSections: JobReportViewReportSection[];
+  subtitle2: string;
   photos3: JobReportViewPhoto3[];
   sendPress2?: Partial<ComponentProps<typeof Button>>;
   photos4: JobReportViewPhoto3[];
@@ -111,6 +112,7 @@ export function JobReportView({
   paperTexts,
   photos2,
   reportSections,
+  subtitle2,
   photos3,
   sendPress2,
   photos4,
@@ -145,7 +147,7 @@ export function JobReportView({
           avatar="square"
           hasAvatar={false}
           title={title}
-          subtitle={subtitle}
+          subtitle={subtitle2}
           backLabel={"Work orders" /* TODO-words */}
           back
           backHref={recordHeaderBackHref}
@@ -229,19 +231,21 @@ export function JobReportView({
                   className="self-stretch"
                   label={"Photos from Dale's visit" /* TODO-words */}
                   content={
-                    <VisitPhotos
-                      className="self-stretch *:self-stretch w-auto"
-                      content={photos.map((photo) => (
-                        <Photo
-                          key={photo.id}
-                          className="w-42 shrink-0"
-                          size="md"
-                          pick={photo.pick}
-                          caption={photo.caption}
-                          hasCaption
-                        />
-                      ))}
-                    />
+                    <div className="flex flex-col gap-3 self-stretch">
+                      <VisitPhotos
+                        className="self-stretch *:self-stretch w-auto"
+                        content={photos.map((photo) => (
+                          <Photo
+                            key={photo.id}
+                            className="w-42 shrink-0"
+                            size="md"
+                            pick={photo.pick}
+                            caption={photo.caption}
+                            hasCaption
+                          />
+                        ))}
+                      />
+                    </div>
                   }
                 />
               )}
@@ -250,19 +254,21 @@ export function JobReportView({
                   className="self-stretch"
                   label={"Photos from Dale's visit" /* TODO-words */}
                   content={
-                    <VisitPhotos
-                      className="self-stretch *:self-stretch w-auto"
-                      content={photos3.map((photo) => (
-                        <Photo
-                          key={photo.id}
-                          className="w-42 shrink-0"
-                          size="md"
-                          pick="picked"
-                          caption={photo.caption}
-                          hasCaption
-                        />
-                      ))}
-                    />
+                    <div className="flex flex-col gap-3 self-stretch">
+                      <VisitPhotos
+                        className="self-stretch *:self-stretch w-auto"
+                        content={photos3.map((photo) => (
+                          <Photo
+                            key={photo.id}
+                            className="w-42 shrink-0"
+                            size="md"
+                            pick="picked"
+                            caption={photo.caption}
+                            hasCaption
+                          />
+                        ))}
+                      />
+                    </div>
                   }
                 />
               )}
@@ -311,24 +317,26 @@ export function JobReportView({
                 className="self-stretch"
                 label={"What we found and did" /* TODO-words */}
                 content={
-                  <Field className="self-stretch gap-1.5" orientation="vertical">
-                    {
-                      <>
-                        <Textarea
-                          className="self-stretch px-3 py-2"
-                          defaultValue={
-                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
-                          }
-                          {...foundTextarea}
-                        />
-                        <FieldDescription className="self-stretch">
-                          {
-                            "Dale's notes: Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two." /* TODO-words */
-                          }
-                        </FieldDescription>
-                      </>
-                    }
-                  </Field>
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
+                      {
+                        <>
+                          <Textarea
+                            className="self-stretch px-3 py-2"
+                            defaultValue={
+                              "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
+                            }
+                            {...foundTextarea}
+                          />
+                          <FieldDescription className="self-stretch">
+                            {
+                              "Dale's notes: Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two." /* TODO-words */
+                            }
+                          </FieldDescription>
+                        </>
+                      }
+                    </Field>
+                  </div>
                 }
               />
             )}

@@ -4,7 +4,6 @@
 import type { RosterWeekViewProps } from "../../../../packs/rostering/blocks/rostering-week/week-view.tsx";
 
 export const fixture = {
-  /** Frame 229369. */
   main: {
     weekStart: "2026-12-07",
     toggleGroupItems2: [
@@ -36,9 +35,9 @@ export const fixture = {
     ],
     line6: "Office · 40 h",
     name6: "Jo Marsh",
-    time6: "8 am to 4:30 pm",
-    what6: "8 h",
-    where6: "Office",
+    time26: "8 am to 4:30 pm",
+    what5: "8 h",
+    where25: "Office",
     crewWeeks2: [
       {
         id: "1",
@@ -394,8 +393,8 @@ export const fixture = {
         pressed: false,
       },
     ],
+    what6: "8 h",
   },
-  /** Frame 229945. */
   mainPhone: {
     weekStart: "2026-12-07",
     toggleGroupItems2: [
@@ -427,9 +426,9 @@ export const fixture = {
     ],
     line6: "Office · 40 h",
     name6: "Jo Marsh",
-    time6: "8 am to 4:30 pm",
-    what6: "8 h",
-    where6: "Office",
+    time26: "8 am to 4:30 pm",
+    what5: "8 h",
+    where25: "Office",
     crewWeeks2: [
       {
         id: "1",
@@ -785,8 +784,8 @@ export const fixture = {
         pressed: false,
       },
     ],
+    what6: "8 h",
   },
-  /** Frame 255510. */
   added: {
     weekStart: "2026-12-07",
     toggleGroupItems: [
@@ -818,9 +817,9 @@ export const fixture = {
     ],
     line6: "Office · 40 h",
     name6: "Jo Marsh",
-    time6: "8 am to 4:30 pm",
+    time26: "8 am to 4:30 pm",
     what6: "8 h",
-    where6: "Office",
+    where25: "Office",
     crewWeeks2: [
       {
         id: "1",
@@ -1176,9 +1175,9 @@ export const fixture = {
         label: "Fri 11",
       },
     ],
+    what5: "8 h",
     added: true,
   },
-  /** Frame 255995. */
   addedPhone: {
     weekStart: "2026-12-07",
     toggleGroupItems: [
@@ -1210,9 +1209,9 @@ export const fixture = {
     ],
     line6: "Office · 40 h",
     name6: "Jo Marsh",
-    time6: "8 am to 4:30 pm",
+    time26: "8 am to 4:30 pm",
     what6: "8 h",
-    where6: "Office",
+    where25: "Office",
     crewWeeks2: [
       {
         id: "1",
@@ -1568,6 +1567,7 @@ export const fixture = {
         label: "Fri 11",
       },
     ],
+    what5: "8 h",
     added: true,
   },
 } satisfies Record<string, Partial<RosterWeekViewProps>>;

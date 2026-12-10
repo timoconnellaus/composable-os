@@ -60,6 +60,7 @@ export const fixture = {
   },
   /** Frame 125632. */
   none: {
+    titleAction: { label: "Receive a delivery that is not listed", onPress: () => undefined },
     detail: "Marrickville",
     value: "Reece",
     docketNumber: "D-20931",

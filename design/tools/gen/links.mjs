@@ -124,6 +124,9 @@ function generatedLink(doc, region, comp, set) {
   }
   for (const [axis, values] of axes)
     if (axis !== "breakpoint" && values.size > 1) attrs.push(` ${camel(axis)}={${axis}}`);
+  // A part drawn at both widths is told its width only where a screen pins it (core.mjs, pinned).
+  const widths = axes.get("breakpoint");
+  if (widths?.size > 1) attrs.push(`{breakpoint ? " breakpoint=…" : ""}`);
   for (const [prop, def] of Object.entries(comp.props ?? {})) {
     if (def.type === "slot" || def.type === "text" || def.type === "boolean")
       attrs.push(` ${camel(prop)}={${prop}}`);
@@ -134,6 +137,9 @@ function generatedLink(doc, region, comp, set) {
     importPath: uiImport(region.file) ?? `./${region.file}`,
     name: region.name,
     template: `<${region.name}${attrs.join("")} />`,
+    ...(widths?.size > 1
+      ? { values: { breakpoint: Object.fromEntries([...widths].map((w) => [w, w])) } }
+      : {}),
     source: region.file,
     generated: true,
     spec: region.spec,

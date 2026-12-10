@@ -6,14 +6,14 @@
 // A screen's code is built into the admin (screens-plugin.ts) as one chunk each, loaded when it
 // is opened. It is given its pack's hooks over the staff client (#/lib/staff-client: the host's
 // HTTP surface on this origin, with the staff session) and nothing from the shell but its record's
-// id. Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
+// id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
 import { SCREENS } from "virtual:cos-screens";
-import type { HookCalls } from "@composable-os/client";
+import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouteContext } from "@tanstack/react-router";
+import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import {
   Component,
@@ -31,6 +31,7 @@ export { NotFoundPage } from "#/components/not-found";
 import type { CoreOutput } from "@composable-os/core";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
+import { recordHref } from "#/lib/schema";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
@@ -179,6 +180,12 @@ export function ScreenView({
  */
 export type ScreenViewer = "owner" | "coach" | "staff";
 
+/** Whose screen it is, from the signed-in account: its fixed pack role, else whether an admin. */
+export function viewerOf(packRole: string | null, isAdmin: boolean): ScreenViewer {
+  if (packRole) return packRole.endsWith(".staffmember") ? "coach" : "staff";
+  return isAdmin ? "owner" : "staff";
+}
+
 function PackScreenView({
   screen,
   recordId,
@@ -189,9 +196,28 @@ function PackScreenView({
   viewer?: ScreenViewer;
 }) {
   const scope = `${screen.pack}/${screen.key}`;
+  // Wherever it is shown (its own page, a place's part), a screen drawn for its reader is told who.
+  const context = useRouteContext({ from: "/_app" });
+  const reader = viewer ?? viewerOf(context.packRole?.name ?? null, context.isAdmin);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const links = useMemo<ScreenLinks>(
+    () => ({
+      screen: (key, record) =>
+        `/s/${screen.pack}/${key}${record ? `?record=${encodeURIComponent(record)}` : ""}`,
+      record: recordHref,
+      list: (object) =>
+        object === "person"
+          ? "/people"
+          : object === "organisation"
+            ? "/organisations"
+            : `/x/${object}`,
+      go: (href) => void navigate({ to: href }),
+    }),
+    [screen.pack, navigate],
+  );
   useEffect(() => {
     let live = true;
     const load = SCREENS[scope];
@@ -253,7 +279,8 @@ function PackScreenView({
   const Screen = loaded.Component;
   const props: Record<string, unknown> = { [screen.pack]: hooks };
   if (screen.record && recordId) props[screen.record.as] = recordId;
-  if (viewer) props.viewer = viewer;
+  props.viewer = reader;
+  props.links = links;
   return (
     <ScreenBoundary label={screen.label}>
       <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>

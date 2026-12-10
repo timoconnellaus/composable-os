@@ -175,3 +175,8 @@ never delete account-wide providers.
 > (`…/{gateway}/compat/chat/completions`), not the provider-native `…/{gateway}/deepseek` path;
 > the `thinking` body field is sent the same way. The review-independence trade-off above is now
 > shown as a non-blocking warning on the review role in Settings → AI (`reviewIndependence`).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

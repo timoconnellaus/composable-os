@@ -141,3 +141,9 @@ whose erase leaves a person's data behind (ADR 0320).
   `outside.lists.remove`'s next pass are no copy.
 - The consequence "until step 10 an erased Person's outside row keeps its address" no longer holds:
   erase removes it, merge moves links, purge drops them.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

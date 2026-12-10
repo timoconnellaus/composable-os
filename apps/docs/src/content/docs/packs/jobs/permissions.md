@@ -21,7 +21,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 ### Crew (`jobs.crew`)
 
-Works on customers' jobs: sees the jobs, visits and sites they have a place on, from a week before the visit to a week after, marks a visit on the way, on site and done, records materials and proposes extra work. Sees no prices.
+Works on customers' jobs: sees the jobs, visits and sites they have a place on, from a week before the visit to a week after, and the name and phone of the customer and the tenant there, marks a visit on the way, on site and done, records materials and proposes extra work. Sees no prices.
 
 |  |  |
 | --- | --- |

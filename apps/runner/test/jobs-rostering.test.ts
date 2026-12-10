@@ -247,6 +247,10 @@ describe("crew places on the roster (AC 5)", () => {
     const token = /\/feed\/([A-Za-z0-9_-]{43})\.ics$/.exec(made.path)?.[1] as string;
     const feed = await readStaffFeed(db.query, token, new Date());
     expect(feed?.shifts.map((s) => s.id)).toContain(placed.id);
+    // The schedule's Remove takes them off with the shift's id: it is the crew place's.
+    await run("x.jobs.removeCrew", { placeId: shift?.id }, staff(member));
+    const after = await run<{ shifts: { id: string }[] }>("x.rostering.week", {}, staff(member));
+    expect(after.shifts.map((s) => s.id)).not.toContain(placed.id);
   });
 
   it("a duty shift and a visit are never one person's at once, whichever is written second", async () => {

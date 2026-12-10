@@ -158,3 +158,9 @@ M5).
 - Not in this step: the screens (step 5), the daily digest line for To match (issue #521), and
   editing a saved mapping through `outside.settings.update` (a load saves it, settings.get shows
   it, `clearMappings` forgets it).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

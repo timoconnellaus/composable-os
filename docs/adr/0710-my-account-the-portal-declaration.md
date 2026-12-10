@@ -94,3 +94,9 @@ pack's read (a rule in the client, ADR 0401).
 customer, so the shells take every section from the host's one list. Courses' declaration now
 names `MyCoursesSection` and `MyCoursesSectionScreen` (its courses, then its subscription through
 My account's one subscriptions part); a native shell gives each pack's screen `onManage`.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

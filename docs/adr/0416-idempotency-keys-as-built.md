@@ -65,3 +65,9 @@ operation computes after its commit, or to a call that fails.
   enough: an erase must leave nothing behind at once.
 - Other surfaces are unchanged: server functions, MCP and host modules take no key.
 - The typed client (step 3) creates a key per mutation and keeps it across retries.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Costs once measured on D1 are held as statements and round trips
+(`meterDatabase()`); D1's rows-read counts are gone.

@@ -125,3 +125,8 @@ runs even with no channel configured; the `digest = 1` partial index is dropped.
 `digest:<date>:<userId>` covers both copies and the model call, with channel `inApp` when no email
 goes (migration 0210). "With no channel configured a tick reads one settings row" is now three
 (delivery settings, cron state, automation timezone) outside the digest window.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

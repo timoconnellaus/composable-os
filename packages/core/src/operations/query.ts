@@ -441,7 +441,7 @@ const paramSchema = z.union([z.string().max(10_000), z.number(), z.boolean(), z.
 export const querySql = defineOperation({
   name: "query.sql",
   description:
-    "Run one read-only SQL query (SQLite dialect) over the rec_* views: rec_person, " +
+    "Run one read-only SQL query (Postgres) over the rec_* views: rec_person, " +
     "rec_organisation, rec_affiliation, rec_activity, rec_activity_link, rec_task, " +
     "rec_task_link, rec_record_tag, rec_user, rec_publish_version (the published versions of " +
     "publishable records, without their content), rec_capacity and rec_capacity_claim (places, " +
@@ -456,10 +456,12 @@ export const querySql = defineOperation({
     "days_in_stage), rec_state_history (the same for objects with a state machine: state, " +
     "is_final, days_in_state) and extension objects as rec_x_<ext>_<object> (e.g. rec_x_deals_deal; see " +
     "schema.objects). Only a single SELECT or WITH is allowed; " +
-    "core_* and sqlite_* tables, PRAGMA, ATTACH, writes, recursive CTEs and named parameters " +
-    "are refused. Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting " +
-    "them into the SQL. Multi-valued columns (emails, domains, tags) are JSON arrays: use " +
-    `json_each. Returns at most maxRows rows (default ${QUERY_LIMITS.defaultRows}, max ` +
+    "core_* tables, the catalogue (pg_*, information_schema), writes, recursive CTEs and named " +
+    "parameters are refused, and only functions on an allow-list run (a refusal names what to " +
+    "write instead). Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting " +
+    "them into the SQL. Instants are timestamptz and dates date (group months with " +
+    "to_char(created_at, 'YYYY-MM')); booleans are true and false. Multi-valued columns (emails, " +
+    `domains, tags) are jsonb arrays: use jsonb_array_elements_text. Returns at most maxRows rows (default ${QUERY_LIMITS.defaultRows}, max ` +
     `${QUERY_LIMITS.maxRows}) with truncated set when there were more, and fails after ` +
     `timeoutMs (default ${QUERY_LIMITS.defaultTimeoutMs}). Use list operations for simple ` +
     "filtering; use this for joins, grouping and counts. Read-only.",

@@ -82,6 +82,7 @@
         "packs/bookings/blocks/bookings-desk/**",
         "packs/bookings/blocks/bookings-class-list/**",
         "packs/bookings/blocks/bookings-today/**",
+        "packs/bookings/blocks/bookings-staff-timetable/**",
         "packs/bookings/blocks/bookings-drop-in/**",
         "packs/bookings/blocks/bookings-parts/**",
         "packs/bookings/blocks/bookings-screen-classes/**",

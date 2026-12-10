@@ -85,3 +85,8 @@ these **agents**; in code they are **jobs**, and CRM tasks keep the name "tasks"
 > (ADR 0347). A job's starter is a user, a routine or an `extension` (a pack's own code, which was
 > called `plugin`; migration 1740 renames the stored kind). Its grant is still checked against the
 > extension's declared permissions. Profiles ship with the platform; none are added at run time.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

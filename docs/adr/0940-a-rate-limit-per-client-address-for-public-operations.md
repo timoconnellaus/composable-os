@@ -165,3 +165,8 @@ of 16 characters from `crypto.getRandomValues` in an alphabet with no 0, 1, I or
 - Nothing here has run on real Cloudflare: the bindings are tested with Miniflare's and the tests'
   in-memory stand-ins. Local development and the e2e suite present `127.0.0.1` (or `::1`), which
   Miniflare sets when a request has no `cf-connecting-ip`.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -3,10 +3,12 @@
 // markOnTheWay); once on the way, Start visit says they are there (markOnSite).
 //
 // Partly wired (stage 96 Status): the run (its stops, drives and the time back at the depot) waits on
-// runs; the client's name and phone are not in the crew's reach, so the text on the way is not drawn;
-// the visit's tenant and work order wait with the trade fields; the crew sees no prices, so no
-// spending limit. On site, Finish visit says the work is done (markDone). The day done's driving
-// and on-site totals wait on runs.
+// runs; the text on the way waits on texting from the crew's phone; the client's name and phone
+// (the owner, 2026-12-10: the crew's own visits only) fill the visit's Tenant row when the job has
+// a tenant: the design's row names a tenant, so a customer's waits for a row that names its role,
+// and the phone is words until the row can be pressed to call or text; the work order waits with
+// the trade fields; the crew sees no prices, so no spending limit. On site, Finish visit says the work is done
+// (markDone). The day done's driving and on-site totals wait on runs.
 import { dateIn, formatClockRange, viewerTimeZone } from "@composable-os/client";
 import { type JobsHooks, myDayOf } from "@composable-os/pack-jobs/client";
 import { useState } from "react";
@@ -76,6 +78,7 @@ const NOT_YET = {
   nativeRunStopPress3: idle,
   nativeRunStopPress4: idle,
   showPress: idle,
+  timeZone: null,
 } satisfies Omit<MyDayViewProps, "date" | "count">;
 
 /** The crew's day, from their visits. */
@@ -110,15 +113,22 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
     date: today,
     count: day.visits.length,
     day: today,
+    // The day's clock is read in its visits' zone, never the phone's.
+    timeZone: zone,
     done2: day.done,
   };
   if (!current) {
     return day.visits.length === 0 ? <MyDayView {...base} none /> : <MyDayView {...base} done />;
   }
+  const client = current.client;
   const visit = {
     address: current.site?.address ?? current.site?.name ?? "",
     job: current.job?.title ?? current.title ?? "",
     crewNotes: current.crewNotes ?? "",
+    name: client?.name ?? "",
+    phone: client?.phone ?? "",
+    // The design's row is the tenant's: "Chloe Davies, 0405 555 334".
+    value: client?.as === "tenant" ? [client.name, client.phone].filter(Boolean).join(", ") : "",
   };
   return (
     <>

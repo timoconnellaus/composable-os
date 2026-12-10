@@ -98,3 +98,9 @@ when every policy is Everyone. What the re-spec changes, once it is agreed and b
   seam and deletes those reasons. The reads with no caller, a write's own checks and host code stay
   listed with their reasons; "empties the list" now means that.
 The build records this in ADR 0950 (block CD).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

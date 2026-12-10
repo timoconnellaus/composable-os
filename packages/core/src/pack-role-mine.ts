@@ -49,6 +49,9 @@ const CHECKED: ReadonlySet<string> = new Set([
  * as record.get is, so a crew account starts the customer's page only for a record it reaches.
  */
 const RECORD_POINT_CALLS: ReadonlySet<string> = new Set([
+  // The People a reached record names, by name and primary phone (its own check reads only what
+  // the reach declares as contacts).
+  "record.contacts",
   "agreement.record.handover",
   "agreement.record.office",
   "agreement.record.acceptances",
@@ -82,6 +85,12 @@ export interface MineReach {
   readonly live?: { readonly field: string; readonly states: readonly string[] };
   /** A window around its own datetimes, in days either side. */
   readonly within?: { readonly from: string; readonly to?: string; readonly days: number };
+  /**
+   * The People of a reached record the role may reach by name and primary phone
+   * (`record.contacts`, the owner's decision of 2026-12-10): its relations to a Person and its
+   * party roles.
+   */
+  readonly contacts?: { readonly fields?: readonly string[]; readonly parties?: readonly string[] };
 }
 
 /** The limit one call carries: the account it is for, and the role's reach by object. */

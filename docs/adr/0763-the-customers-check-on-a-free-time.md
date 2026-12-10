@@ -69,3 +69,8 @@ and must be told rather than refused.
 A new booked shift that names no room takes the first of its kind's rooms free then, chosen by the
 host before the check (refused `room_taken` when none is); staff naming a provider is not
 rostering. See [ADR 0764](0764-appointments-in-the-bookings-pack.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

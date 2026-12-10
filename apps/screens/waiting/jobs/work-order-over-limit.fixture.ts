@@ -4,10 +4,9 @@
 import type { WorkOrderOverLimitViewProps } from "./work-order-over-limit.tsx";
 
 export const fixture = {
-  /** Frame 31218. */
   main: {
-    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
-    title: "Hot water unit past repair, replace",
+    subtitle2: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title4: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",
@@ -41,9 +40,9 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    label6: "From Marcus Reid, Fri 4 Dec",
+    label: "From Marcus Reid, Fri 4 Dec",
     fromPropertyManager: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend.",
-    label7: "What Sam found, Mon 7 Dec",
+    label2: "What Sam found, Mon 7 Dec",
     whatTechnicianFound:
       "Unit rusted through at the base, about 14 years old. Not worth repairing. A new 250 L electric unit with a tempering valve, fitted, is $1,840.00 including GST.",
     workRows: [
@@ -74,28 +73,25 @@ export const fixture = {
       },
     ],
     count2: 3,
+    detail5: "0439 555 410",
+    name: "Lucy Fraser",
+    note: "Works from home. Text first.",
+    detail6: "Pays through Inner West Property Co",
+    name2: "Helen Zhou",
+    note2: "Also owns 17 Albermarle Street, Newtown",
+    detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    name3: "6/30 Stanmore Road, Stanmore",
+    note3: "2 earlier jobs here",
     detail: "2026-12-04",
-    name: "Lucy Fraser",
-    note: "Works from home. Text first.",
     detail2: "2026-12-04",
-    name2: "Helen Zhou",
-    note2: "Also owns 17 Albermarle Street, Newtown",
     detail3: "Mon, Sam",
-    name3: "6/30 Stanmore Road, Stanmore",
-    note3: "2 earlier jobs here",
     detail4: "Asked Mon",
-    label: "From Marcus Reid, Fri 4 Dec",
-    label2: "What Sam found, Mon 7 Dec",
-    detail5: "0439 555 410",
-    detail6: "Pays through Inner West Property Co",
-    detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
-    title4: "Hot water unit past repair, replace",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
   },
-  /** Frame 31769. */
   mainPhone: {
-    detail: "0439 555 410",
-    detail2: "Pays through Inner West Property Co",
-    detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    detail: "2026-12-04",
+    detail2: "2026-12-04",
+    detail3: "Mon, Sam",
     detail4: "Asked Mon",
     label: "From Marcus Reid, Fri 4 Dec",
     fromPropertyManager: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend.",
@@ -139,7 +135,7 @@ export const fixture = {
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title4: "Hot water unit past repair, replace",
     recordTabs: [
       {
@@ -174,8 +170,6 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    title: "Hot water unit past repair, replace",
-    label6: "From Marcus Reid, Fri 4 Dec",
-    label7: "What Sam found, Mon 7 Dec",
+    subtitle2: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
   },
 } satisfies Record<string, Partial<WorkOrderOverLimitViewProps>>;

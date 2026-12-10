@@ -86,3 +86,8 @@ button's placement and the eval graders are not listed.
 > its own would break the "no write outside a batch already made" rule (stage 11 AC 13). Its calls
 > are in the Workers log only. Placements carry `spendCounted`, and Settings → AI says "Not counted
 > here" for the ones that store nothing; the page's note lists what is counted.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

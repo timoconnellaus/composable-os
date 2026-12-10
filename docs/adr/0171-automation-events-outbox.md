@@ -34,3 +34,8 @@ missing was at-least-once delivery from the producer.
   Workflow id derived from the event id makes the second delivery start nothing.
 - One extra row write and delete per event-producing operation.
 - A row that never succeeds stays (visible, logged); it is not dropped silently.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

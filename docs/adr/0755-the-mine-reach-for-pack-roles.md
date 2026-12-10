@@ -167,3 +167,35 @@ outside `live` into one in it; under the limit the host refuses a write of those
 datetimes as it refuses one of the window's own (`timesFromSources` in `pack-role-mine.ts`). Jobs'
 crew reaches jobs, visits and crew places; sites are read through Jobs' tools for a reached job
 rather than through the reach (ADR 0756 says why).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.
+
+## Amended 2026-12-10 (the owner's decision: the crew see the client's name and phone)
+
+The owner decided on 2026-12-10 that a crew member sees the client's name and phone for their own
+visits. A reach may now declare **`contacts`** on an object it reaches: `{ fields?, parties? }`.
+`fields` are the object's single relations to `person`. `parties` are its party roles (ADR 1141).
+The host's new operation **`record.contacts { object, id }`** answers, for each of those relations
+and each person in those roles, only their name and primary phone.
+
+- **For a pack role.** `record.contacts` is held as `record.get` is (`RECORD_POINT_CALLS`): a
+  record the role does not reach is not found. Only what the reach declares as `contacts` is read.
+  An object whose reach declares none is refused (`packRoleAllows`). The Person's record itself
+  stays out of reach (`record.get` of `person` is still refused), and so do their email,
+  address, other phones, notes, payments and history.
+- **For other staff** (who read every Person anyway), it answers every relation of the record to a
+  Person and every person who is a party on it.
+- **The contract check** refuses a field that is not a single relation of the reached object to
+  `person`, and a role the object does not declare among its parties.
+- **What decides it is not `personApproves`.** A job's customer and a party added to it decide
+  whose phone the crew sees. Neither is `personApproves`, because neither widens which records the
+  role reaches: it still reaches only its own jobs, and of the People on them only these two
+  fields.
+- **Jobs' crew declares `contacts: { fields: ["customer"], parties: ["tenant"] }` on the job.**
+  `myVisits` gives each visit its `client`: the tenant when the job has one, else the customer.
+- **Tests:** `packs/jobs/test/jobs.test.ts` (the declaration and the check's refusals) and
+  `apps/runner/test/jobs.test.ts` ("sees the client's name and phone on its own visit only").

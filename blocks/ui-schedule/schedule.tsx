@@ -37,6 +37,7 @@ export function VisitChip({
         state === "empty" && "justify-center h-10.5",
         className,
       )}
+      aria-current={state === "selected" ? true : undefined}
       {...props}
     >
       {state === "away" && (
@@ -137,6 +138,7 @@ export function VisitBlock({
         state === "was" && "border-dashed",
         className,
       )}
+      aria-current={state === "selected" ? true : undefined}
       {...props}
     >
       {state === "now" && <div className="w-0.75 shrink-0 self-stretch bg-foreground" />}

@@ -4,7 +4,6 @@
 import type { PropertyViewProps } from "./property.tsx";
 
 export const fixture = {
-  /** Frame 43372. */
   main: {
     queueGroups: [
       {
@@ -27,7 +26,7 @@ export const fixture = {
     name2: "Robert Whitlam",
     count3: "2 open work orders",
     subtitle: "Cooks River Realty · 6 work orders since November 2025",
-    title: "3/41 Wardell Road, Dulwich Hill",
+    title: "5/212 Enmore Road, Enmore",
     recordTabs: [
       {
         id: "1",
@@ -50,6 +49,8 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    subtitle2: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
+    title7: "3/41 Wardell Road, Dulwich Hill",
     currency: "AUD",
     workRows: [
       {
@@ -110,9 +111,7 @@ export const fixture = {
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
-    title7: "3/41 Wardell Road, Dulwich Hill",
   },
-  /** Frame 45283. */
   mainPhone: {
     queueGroups: [
       {
@@ -134,8 +133,8 @@ export const fixture = {
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
     count3: "2 open work orders",
-    subtitle: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
-    title: "3/41 Wardell Road, Dulwich Hill",
+    subtitle: "Cooks River Realty · 6 work orders since November 2025",
+    title: "5/212 Enmore Road, Enmore",
     recordTabs: [
       {
         id: "1",
@@ -219,11 +218,11 @@ export const fixture = {
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
     title7: "3/41 Wardell Road, Dulwich Hill",
+    subtitle2: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
   },
-  /** Frame 43855. */
   firstOrder: {
-    subtitle: "Inner West Property Co · first work order here",
-    title: "5/212 Enmore Road, Enmore",
+    subtitle2: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
+    title7: "3/41 Wardell Road, Dulwich Hill",
     recordTabs: [
       {
         id: "1",
@@ -310,7 +309,7 @@ export const fixture = {
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
     count3: "1 open work order",
-    title7: "3/41 Wardell Road, Dulwich Hill",
+    subtitle: "Inner West Property Co · first work order here",
     queueGroups: [
       {
         id: "1",
@@ -326,6 +325,7 @@ export const fixture = {
         ],
       },
     ],
+    title: "5/212 Enmore Road, Enmore",
     firstOrder: true,
   },
 } satisfies Record<string, Partial<PropertyViewProps>>;

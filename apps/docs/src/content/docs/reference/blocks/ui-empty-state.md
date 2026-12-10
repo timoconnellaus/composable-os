@@ -5,7 +5,7 @@ editUrl: false
 
 Its files say nothing about what it shows.
 
-<img class="cos-screen" src="/screens/ui-empty-state.png" alt="ui-empty-state, drawn with dummy data" width="560" height="414" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/ui-empty-state.png" alt="ui-empty-state, drawn with dummy data" width="560" height="382" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
