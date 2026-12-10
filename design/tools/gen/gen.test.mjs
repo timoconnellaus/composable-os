@@ -2374,6 +2374,27 @@ describe("a phone or tablet page that fills its place and centres what it holds"
   });
 });
 
+describe("a part drawn pressable", () => {
+  it("is pressed where a screen draws it, named for its label (My day's Phone)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout,trade.myDay.backAt,startPress,finishPress",
+      states:
+        "onTheWay=88975,arrived=89279,onSite=307828,done=89599,none=89749,noSignal=89867,pulledUp=90023,added=90225",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("phonePress?: Partial<ComponentProps<typeof Fact>>;");
+    expect(r.code).toMatch(/value=\{clientPhone\}[^>]*\{\.\.\.phonePress\}/);
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
