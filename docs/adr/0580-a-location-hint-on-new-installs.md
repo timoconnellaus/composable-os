@@ -75,3 +75,9 @@ There is no Australian jurisdiction.
   none.
 - The consent text stage 43 shows a client says the data may be stored overseas; this hint does
   not change that sentence.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The database is not Cloudflare's, so no location hint reaches it: its region is chosen with the
+provider (Neon's project region), and the Workers that reach it are placed in that region. The hint
+now covers the R2 buckets only.

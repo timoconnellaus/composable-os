@@ -167,3 +167,9 @@ outside `live` into one in it; under the limit the host refuses a write of those
 datetimes as it refuses one of the window's own (`timesFromSources` in `pack-role-mine.ts`). Jobs'
 crew reaches jobs, visits and crew places; sites are read through Jobs' tools for a reached job
 rather than through the reach (ADR 0756 says why).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

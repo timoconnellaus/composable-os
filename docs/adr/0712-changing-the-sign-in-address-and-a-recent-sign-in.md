@@ -163,3 +163,10 @@ another Person has since taken (#302): erasing the first deleted the second's ac
   a member who cannot sign in at all asks staff to change it another way.
 - **Counting first and inserting after the send** (the first build): parallel requests all passed
   the count before any row existed (review of PR #384).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock"). D1's own limits no longer bind; the bounds set from them stay in the code as they are.

@@ -2,25 +2,31 @@
 
 Deploying for the first time? Follow [first-deploy.md](first-deploy.md). This page is the reference.
 
+Every deployment needs a Postgres database as well as a Cloudflare account (ADR 1101): Neon, or any
+other Postgres the Workers can reach over TLS. Cloudflare's Hyperdrive sits between the Workers and
+the database.
+
 One deployment = one Cloudflare account (ADR 0001), with one exception: a client repo's
 environments (a staging host and a live host of one product) sit side by side in one account, each
-with its own names (ADR 0450, [below](#environments)). A deployment has two Workers and one D1
-database (the names here are a CRM install's; a client product's host is `<id>-app`, `<id>-runner`
+with its own names (ADR 0450, [below](#environments)). A deployment has two Workers and one
+Postgres schema (the names here are a CRM install's; a client product's host is `<id>-app`, `<id>-runner`
 and so on):
 
 | Resource | Name | Notes |
 | --- | --- | --- |
 | Worker | `crm-app` | UI, server functions, `/api/*`. Public. |
 | Worker | `crm-runner` | Workflows, Worker Loader, extension runtime. No public URL (`workers_dev: false`); reached only through `crm-app`'s `RUNNER` service binding. |
-| D1 database | `crm` | Bound as `DB` to both Workers. Created by name on the first deploy. |
+| Hyperdrive configuration | `crm` | Bound as `HYPERDRIVE` to both Workers, pointed at your Postgres. Made by name on the first install; its origin is set again on every install and upgrade, so a changed password is taken up. Hyperdrive keeps the password; `cos` never writes it anywhere. |
+| Postgres schema | `host` | The records, in the database the connection string names: built from the release's baseline on the first install, migrated by each upgrade. |
 | R2 bucket | `crm-blobs` | Bound as `BLOBS` to both Workers: full bodies of synced email (stage 6a, ADR 0112). Created by name on the first deploy. |
 | Gatekeeper Workers | `crm-gatekeeper-<name>` | Optional, one per integration you use; bound to `crm-runner` as `GATEKEEPER_<NAME>`. See [integrations.md](integrations.md). |
 
 Workers Paid is required (Durable Objects with SQLite, Workflows, Worker Loader).
 
-No account IDs or resource IDs are committed. Both `wrangler.jsonc` files name the database
-(`database_name: "cos"`, which a deploy of the CRM renames to `crm`) without an ID; wrangler finds it by name, or creates it on the first
-deploy.
+No account IDs, resource IDs or connection strings are committed. The committed `wrangler.jsonc`
+files have no database binding: the deploy engine adds `HYPERDRIVE` (and `COS_DATABASE`,
+`COS_SCHEMA`) to the Workers it uploads. The Workers that reach the database are placed in its
+cloud region when the host name says one (Neon, RDS), else placed by probing it.
 
 ## Configuration
 
@@ -73,6 +79,11 @@ secrets are therefore not in the generated `Env`; code reads them as optional. `
 checks this against Wrangler's own loader. Plain `wrangler dev` on `apps/app` is not widened, so use
 `pnpm dev`. `crm-runner` declares no secrets and loads all of its `.dev.vars`.
 
+The database locally is a Postgres container (`node scripts/postgres.mjs`, Docker, port 54329)
+that every checkout on the machine shares, each with a schema of its own; `pnpm dev` starts it and
+builds the schema from the baseline when it is absent, and `vite dev` adds a local `HYPERDRIVE`
+binding to it (CONTRIBUTING.md, "Postgres locally").
+
 The first user of a deployment (Better Auth sign-up, or the first Cloudflare Access user to load
 the app) becomes its admin; an installed pack's principal is not a user here. On a host of many
 clients only the first admin the operator named, by the setup link (see "A client's first admin"
@@ -86,14 +97,14 @@ visit makes the account with what the invite says. Without an invite, a first Ac
 member.
 
 `crm-app` also binds a KV namespace, `OAUTH_KV`, for MCP OAuth clients, grants and hashed
-tokens. Like the D1 database, wrangler provisions it by name on the first deploy. Connecting
+tokens, made by name on the first deploy. Connecting
 Claude is described in [`mcp.md`](mcp.md).
 
 ### Rate limits
 
 MCP and Code Mode are rate limited with the [Workers Rate Limiting
 binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) (ADR 0091),
-declared under `ratelimits` in `apps/app/wrangler.jsonc`. It needs no account setup or D1 writes,
+declared under `ratelimits` in `apps/app/wrangler.jsonc`. It needs no account setup or database writes,
 and it needs Wrangler 4.36.0 or later.
 
 | Binding | Key | Default | Counts |
@@ -126,7 +137,7 @@ since bindings that share a namespace share counters. If a binding is missing, r
 limited and the Worker logs a warning. For the `PUBLIC_*` ones (ADR 0940) every call that could not
 be counted is logged as an error (at most once a minute per isolate), the admins are told once a
 day, and the status page's "Rate limits" line names the missing bindings; wrong promo codes are
-still counted, in D1. Rate-limited requests show up in Workers Logs as 429s.
+still counted, in the database. Rate-limited requests show up in Workers Logs as 429s.
 
 #### Public calls: the host's limits, and a rule at the edge
 
@@ -135,7 +146,7 @@ bindings above: per client address for floods only, set high because many people
 (a venue's wifi, a gym's network, a carrier's NAT), and per caller (a signed-in account, a guest's
 order) on what is costly or guessable. On the HTTP surface the address is the connection's; over
 the client-app binding it is a forwarded `cf-connecting-ip`, else the visitor the web app names in
-`cos-visitor-address` (the template does). Wrong promo codes are counted per caller in D1: 20 from
+`cos-visitor-address` (the template does). Wrong promo codes are counted per caller in the database: 20 from
 an account or guest order (50 from an address for a guest naming no order) in a quarter-hour, and
 that caller's codes are refused for 15 minutes. Nothing needs setting up for this.
 
@@ -177,7 +188,7 @@ wrangler secret put TURNSTILE_SECRET_KEY   # in apps/runner; scripts/deploy.mjs 
 wrangler secret put TURNSTILE_SITE_KEY     # in apps/app; scripts/deploy.mjs also reads it from the environment
 ```
 
-It is an env-only secret: never in D1, an input or the audit log. Without it, forms take answers
+It is an env-only secret: never in the database, an input or the audit log. Without it, forms take answers
 from signed-in customers and staff only; every public answer is turned away and admins are told
 once a day. A testing host uses Cloudflare's documented test keys (a secret that always passes).
 The edge rule above counts the calls a form sends (`/api/v1/op/`) and the form page's own paths
@@ -226,7 +237,7 @@ own Worker on the company's hostname (`shop.example.com`); the host keeps its ow
 may be a subdomain (`admin.example.com`), and staff sign in there.
 
 1. In the web app's wrangler config, one service binding to the host's app Worker and its
-   `ClientApp` entrypoint, and no D1, R2, KV or secret of its own. The host of a client product
+   `ClientApp` entrypoint, and no database, R2, KV or secret of its own. The host of a client product
    `shop` is `shop-app` (`shop-staging-app` for its staging environment):
    ```jsonc
    "services": [{ "binding": "HOST", "service": "shop-app", "entrypoint": "ClientApp" }]
@@ -305,7 +316,7 @@ provisioned by name on deploy:
 | `AUTOMATION_RATE_LIMIT` | crm-runner | Runs per minute per automation (default 60 per 60 s, `namespace_id` 4201); above it the automation auto-pauses and admins are notified |
 | cron `* * * * *` | crm-runner | Schedule triggers and the daily date-relative scan |
 
-`pnpm run deploy` and `create-composable-os` create the four queues when they are missing; Workflows need no setup. Queues and Workflows are billed per use (see ADR 0130). The kill switch, the automation
+`create-composable-os` creates the four queues when they are missing; Workflows need no setup. Queues and Workflows are billed per use (see ADR 0130). The kill switch, the automation
 timezone and the debounce window are in Settings → Platform → Automation settings; only human admins can engage the
 kill switch.
 
@@ -326,7 +337,9 @@ place. `product.ts` names the platform release the host is deployed from, its pa
 ```sh
 npm create composable-os shop -- --label "Shop" [--with-mobile] [--with-tv]
 cd shop && pnpm install
-CLOUDFLARE_API_TOKEN=... pnpm cos deploy     # checks extensions/ and the apps first, then deploys
+CLOUDFLARE_API_TOKEN=... pnpm cos deploy     # checks extensions/ and the apps first, then deploys;
+                                             # the database's connection string from
+                                             # COS_DATABASE_URL, or asked for, hidden
 pnpm cos add web-sign-in                     # copies a block; pnpm cos diff web-sign-in later
 pnpm cos diff web-sign-in --accept           # after merging its upstream changes by hand
 pnpm cos upgrade                             # moves to a newer platform version; deploys nothing
@@ -620,7 +633,7 @@ while `beta` follows each beta. That is intended: `latest` is for stable release
 by its tag (`npx @composable-os/cli@beta`, `@composable-os/pack-<id>@beta`); a client repo pins
 exact versions, so it is not affected.
 
-## Option 1 (recommended): `npx @composable-os/cli install`
+## Installing: `npx @composable-os/cli install`
 
 Installs a published, verified **release bundle** (ADR 0053, ADR 0160) with the Cloudflare API. No
 checkout, no wrangler, no service of ours.
@@ -643,6 +656,11 @@ Until the first stable release, `npx @composable-os/cli@beta install` gets the n
 
 It asks for, in order:
 
+0. **The database's connection string** (`postgres://user:password@host/database`), from
+   `COS_DATABASE_URL` or asked hidden; never a flag, which would be kept in shell history and the
+   process list (`--database-url` is refused). On Neon, use the connection string of the database's
+   direct (not pooled) endpoint: Hyperdrive pools the connections itself. `cos` sends its parts to
+   Hyperdrive, which keeps the password, and never prints, logs or stores it.
 1. **A Cloudflare API token.** Create one at *My Profile → API Tokens → Create Token → Custom token*
    (or an account-owned token), limited to the account you install into, with these **account**
    permissions:
@@ -650,7 +668,7 @@ It asks for, in order:
    | Permission | Why |
    | --- | --- |
    | Workers Scripts: Edit | upload Workers, versions, deployments, secrets, crons, workers.dev |
-   | D1: Edit | create the `crm` database, run migrations, Time Travel bookmarks and restore |
+   | Hyperdrive: Edit | create the `crm` Hyperdrive configuration and point it at your database |
    | Workers R2 Storage: Edit | create the `crm-blobs` bucket |
    | Workers KV Storage: Edit | create the `crm-app-oauth-kv` namespace |
    | Queues: Edit | queues and consumers, once a release declares them |
@@ -672,8 +690,10 @@ It asks for, in order:
 Then it downloads the newest release on the channel (`--version`, `--channel beta` to choose),
 **checks its sha256 against SHA256SUMS and its GitHub build attestation** (and runs
 `gh attestation verify` too when the GitHub CLI is installed; `--require-gh` insists), and refuses
-a bundle that fails. It creates or finds the D1 database, R2 bucket, KV namespace, queues and the
-`crm-records` Vectorize index (with its `object` metadata index), runs the core migrations, uploads crm-runner then crm-app with their assets, generates `BETTER_AUTH_SECRET`, sets
+a bundle that fails. It creates or finds the Hyperdrive configuration, builds the `host` schema
+from the release's baseline (only when it is not there), creates or finds the R2 bucket, KV
+namespace, queues and the `crm-records` Vectorize index (with its `object` metadata index),
+uploads crm-runner then crm-app with their assets, generates `BETTER_AUTH_SECRET`, sets
 `BETTER_AUTH_URL`, and prints the URL. Open `<url>/setup`: sign up (the first account is the admin)
 and the setup wizard takes it from there.
 
@@ -689,12 +709,13 @@ npx @composable-os/cli install --yes --token "$CF_TOKEN" --account "$CF_ACCOUNT_
 Gatekeepers (integrations, ADR 0169) are optional: add them with `--gatekeepers` (now or on a later
 re-run) and enable them in Settings → Platform → Integrations.
 
-`--location oc` asks Cloudflare to create the database and bucket in Oceania where it can: a
-preference, not a guarantee, set at the first install only. See
+`--location oc` asks Cloudflare to create the buckets in Oceania where it can: a preference, not a
+guarantee, set at the first install only. Where the database is, is the provider's (choose its
+region when you create it). See
 [Where data is stored](#where-data-is-stored).
 
-In-app AI is on by default: both Workers get the Workers AI and Vectorize bindings, as with
-`pnpm run deploy` (see [In-app AI](#in-app-ai)). `--ai off` (or `COS_AI=off`) installs without
+In-app AI is on by default: both Workers get the Workers AI and Vectorize bindings (see
+[In-app AI](#in-app-ai)). `--ai off` (or `COS_AI=off`) installs without
 them; upgrades keep the choice, and re-running the install with `--ai on` turns it on (the index is
 created then). With AI on, every model call goes through an **AI Gateway** that the install
 creates for you (see [AI Gateway](#ai-gateway)). `--ai-gateway <id>` picks its id,
@@ -714,15 +735,19 @@ Every update runs the same procedure, whether from the app or the CLI (ADR 0164)
 1. **Preflight:** checks runtime extensions against the new extension contract, and lists pending
    migrations, gatekeeper changes and new secrets. A blocker (an incompatible active extension, a
    missing required secret) stops it and says what to do.
-2. Pause automations (the automations kill switch goes on, and goes back off afterwards unless an
-   admin had already turned it on), take a **D1 Time Travel bookmark**, apply core migrations, create
+2. **A backup first.** Take a backup of the database with its provider just before (a Neon branch
+   or snapshot, an RDS snapshot) and confirm it: Settings → Updates asks, and `cos upgrade` takes
+   `--backup-taken`. The update is refused without it, its dry run too.
+3. Pause automations (the automations kill switch goes on, and goes back off afterwards unless an
+   admin had already turned it on), apply every pending core migration in one transaction, create
    every resource the new release declares that the host does not have yet (a database, a bucket, a
    queue, an index: found by name first, named as the host's others are, recorded in its state;
    one it has is never made again, moved or deleted), switch all Workers to the new version,
    smoke-check `/api/health`, resume automations. A re-run after a failure finds what the first run
    made. `cos fleet upgrade` does the same for a host of many clients, before its one upload.
-3. If a migration, the switch or the smoke check fails, the previous release is redeployed and the
-   database is restored to the bookmark.
+4. If a migration fails, nothing changed: Postgres rolls the whole transaction back. If the switch
+   or the smoke check fails, the previous release is redeployed and the migrations are kept (they
+   are written to work with the release before them); restore from the backup only if you must.
 
 **From the app (one click):** store a scoped token as the `COS_UPDATE_TOKEN` secret on crm-app (with
 the permissions above, including the AI Gateway ones, so updates can add the gateway and its
@@ -771,9 +796,11 @@ Settings → Updates → History → **Roll back** on the latest successful upda
 npx @composable-os/cli rollback
 ```
 
-It redeploys the release the update replaced and restores the database to the bookmark taken just
-before it (D1 Time Travel keeps 30 days on Workers Paid). **Changes made since the update are lost.**
-To undo a restore, use `wrangler d1 time-travel restore crm --bookmark <previous_bookmark>`.
+It redeploys the release the update replaced. It restores no data. After an update that applied
+migrations, first restore the database from the backup taken before it (on Neon, restore the
+branch, or point the install at the branch you made), then confirm it: Settings → Updates asks, and
+`cos rollback` takes `--database-restored`. The rollback is refused without it. **Changes made
+since the backup are lost.**
 
 ## Privacy
 
@@ -783,9 +810,12 @@ Updates (cached for an hour).
 
 ## Where data is stored
 
-**By default the installer sends no location hint**, and Cloudflare decides where each store
-lives (for D1, its API says: as close as possible to whoever creates it, here the machine running
-the installer). A new install can ask for a region instead
+**The database is where you created it.** Choose its region with the provider (Neon's project
+region, RDS's). The Workers that reach it are placed in that region when its host name says which
+(Neon, RDS), so each query crosses as little distance as it can.
+
+**By default the installer sends no location hint** for Cloudflare's own stores, and Cloudflare
+decides where each lives. A new install can ask for a region instead
 ([ADR 0580](adr/0580-a-location-hint-on-new-installs.md)):
 
 ```sh
@@ -799,8 +829,7 @@ or `"none"`):
 export const product = defineClientProduct({ id: "gym", /* … */ location: "oc" });
 ```
 
-Run interactively, a first install asks (default: none). The values are the ones both D1 and R2
-take: `wnam`, `enam`, `weur`, `eeur`, `apac`, `oc`. The choice is kept in the deployment state and
+Run interactively, a first install asks (default: none). The values are the ones R2 takes: `wnam`, `enam`, `weur`, `eeur`, `apac`, `oc`. The choice is kept in the deployment state and
 shown by `cos status`.
 
 **What it is.** A **location hint**: a preference that Cloudflare follows where it can. It is
@@ -809,11 +838,10 @@ Australia** (or in any one country). Cloudflare's documentation says so for each
 on 2026-11-23.
 
 **What it covers.**
-- **The D1 database**: created with `primary_location_hint` (where the primary database runs).
 - **The R2 buckets** (files, attachments, media, the org's extensions): created with
   `locationHint`.
 - Only when they are **created**. Cloudflare honours a hint only at creation, so the installer
-  sends it then and never to a database or bucket that exists. A release that adds a bucket
+  sends it then and never to a bucket that exists. A release that adds a bucket
   later creates it, on upgrade, with the hint the install was made with.
 
 **What it does not cover.**
@@ -823,23 +851,18 @@ on 2026-11-23.
   places each one near the first request that reaches it, and a hint is given in code, object by
   object. The host passes none; a business whose staff and customers are in Australia will
   mostly create them from there, but nothing promises it.
-- **Logs, analytics, AI Gateway logs, Time Travel and backups, D1 read replicas** and anything
-  Cloudflare keeps about the account: not verified to follow the hint. Cloudflare's D1 page says a
-  read replica is made in every available region when replication is on (it is not turned on by
-  the host).
+- **The database**: the provider's region, above. The install turns Hyperdrive's query cache off.
+- **Logs, analytics, AI Gateway logs** and anything Cloudflare keeps about the account: not
+  verified to follow the hint.
 - **Model providers** the business chooses for AI: wherever that provider runs.
 - **Jurisdictions** (`eu`, `us`, `fedramp`), Cloudflare's hard limits, are a different setting
   and are not offered. There is no Australian jurisdiction.
 
 **An existing install is never moved.** `cos install`, `cos deploy` and `cos upgrade` do nothing
-to where data already is: a database or a bucket cannot be moved by a setting. Given a different
+to where data already is: a bucket cannot be moved by a setting. Given a different
 `--location` (or a `product.ts` location added later), they say so and carry on. Moving a host's
 data is an export into a new install, which no command does.
 
-**From a checkout** (`pnpm run deploy`, wrangler creates the database and bucket): no hint is
-sent. To have one, create them first with wrangler's own flag, then deploy:
-`wrangler d1 create crm --location oc` and `wrangler r2 bucket create crm-blobs --location oc`
-(the CRM's names; another product's are in its `product.ts`).
 
 ## In-app AI
 
@@ -850,7 +873,7 @@ Everything works without AI; each feature then says "AI is not configured".
 (`"vectorize": [{ "binding": "VECTORIZE", "index_name": "crm-records" }]`), both on crm-app and
 crm-runner (whose automation events consumer embeds changed records), are
 remote-only, so the committed `wrangler.jsonc` files leave them out (local development and tests
-use stand-ins, ADR 0156). `pnpm run deploy` and `create-composable-os` add them from
+use stand-ins, ADR 0156). `create-composable-os` adds them from
 `apps/app/deploy-inputs.json` and `apps/runner/deploy-inputs.json` (`features.ai`, and the
 index's settings under `vectorize`). To do it by hand:
 
@@ -873,15 +896,15 @@ backfill), new and changed ones by the automation events consumer seconds after 
 | `CLOUDFLARE_ACCOUNT_ID` | var | Your account id: AI Gateway's unified endpoint for non-Workers-AI providers (without it they are called directly), and Settings → Platform → AI's Cloudflare API calls |
 | `AI_MODEL_ROLES` | var | Deploy-config layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → Platform → AI win over it. Set per deployment with `create-composable-os --model-roles` or `COS_AI_MODEL_ROLES` (a preset such as `deepseek-flash` or `workers-deepseek-flash`, a JSON file or inline JSON); on a host of many clients, `cos fleet install --model-roles` for every client; leave the committed value empty |
 | `AI_PROVIDERS` | var | Base URL for `openai-compatible`: `{"openai-compatible":{"baseURL":"https://…/v1"}}` |
-| `AI_GATEWAY_BYOK` | var | Providers whose key AI Gateway holds as BYOK, comma-separated, e.g. `deepseek`. Set by `create-composable-os --provider-key`, or `COS_AI_GATEWAY_BYOK` for `pnpm run deploy`. Names only, never keys |
+| `AI_GATEWAY_BYOK` | var | Providers whose key AI Gateway holds as BYOK, comma-separated, e.g. `deepseek`. Set by `create-composable-os --provider-key`. Names only, never keys |
 | `VECTORIZE_DIMENSIONS` | var | The Vectorize index's size. Default `384` |
 | `AI_SECRET_SCRIPTS` | var | Workers that Settings → Platform → AI stores provider keys on. Default `crm-app,crm-runner` |
 | `CLOUDFLARE_API_TOKEN` | secret (crm-app) | Settings → Platform → AI's token (deploy script: set `COS_AI_ADMIN_TOKEN`). See permissions below |
 | `AI_GATEWAY_TOKEN` | secret (both Workers) | The gateway's token (AI Gateway Run and Workers AI Read), sent as `cf-aig-authorization`, and as `Authorization` for Workers AI over REST. Generated by `create-composable-os` and the updater |
 | `AI_GATEWAY_REST` | var | `true` when `AI_GATEWAY_TOKEN` can call Workers AI: Workers AI then goes over REST through the gateway with prompt and response logging off ([ADR 0330](adr/0330-self-hosted-workers-ai-over-rest.md)). Set by `create-composable-os` and the updater; empty keeps Workers AI on the binding |
-| `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secrets (both Workers) | Provider keys, when not held by AI Gateway (BYOK, the default with a gateway). Sent as `Authorization: Bearer …`. Set from Settings → Platform → AI, or with `wrangler secret put` on both Workers. Never stored in D1 |
-| `AI_KEY_ASSEMBLYAI` | secret (both Workers) | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set; it does not make text AI "configured". Stored as a secret (AssemblyAI is called directly, not through AI Gateway). Set from Settings → Platform → AI or with `wrangler secret put`. Never stored in D1 |
-| `TYPESAFE_API_KEY` | secret (both Workers) | The judge's key (Jev, [ADR 0230](adr/0230-jev-as-the-typed-judge.md)), when AI Gateway does not hold it. `wrangler secret put TYPESAFE_API_KEY` on both Workers, or Add key in Settings → Platform → AI's Judge section (needs the Cloudflare API access that provider keys need; [ADR 0234](adr/0234-judge-settings-spend-and-key.md)). Without it and without `JUDGE_BYOK`, the judge is off and nothing changes. Never stored in D1, logged or returned |
+| `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secrets (both Workers) | Provider keys, when not held by AI Gateway (BYOK, the default with a gateway). Sent as `Authorization: Bearer …`. Set from Settings → Platform → AI, or with `wrangler secret put` on both Workers. Never stored in the database |
+| `AI_KEY_ASSEMBLYAI` | secret (both Workers) | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set; it does not make text AI "configured". Stored as a secret (AssemblyAI is called directly, not through AI Gateway). Set from Settings → Platform → AI or with `wrangler secret put`. Never stored in the database |
+| `TYPESAFE_API_KEY` | secret (both Workers) | The judge's key (Jev, [ADR 0230](adr/0230-jev-as-the-typed-judge.md)), when AI Gateway does not hold it. `wrangler secret put TYPESAFE_API_KEY` on both Workers, or Add key in Settings → Platform → AI's Judge section (needs the Cloudflare API access that provider keys need; [ADR 0234](adr/0234-judge-settings-spend-and-key.md)). Without it and without `JUDGE_BYOK`, the judge is off and nothing changes. Never stored in the database, logged or returned |
 | `JUDGE_BYOK` | var | `true` when AI Gateway holds TypeSafe's key as BYOK under the custom provider `custom-typesafe` (installs create it, inert without a key). Set by `create-composable-os --provider-key typesafe=…` |
 | `JUDGE_PLACEMENTS` | var | The deploy layer of the judge's placement switches, JSON, e.g. `{"summary.statements":true,"outbound.message":true,"sync.jobChange":true}` to turn on the placements that send record content (off in a fresh install; [ADR 0232](adr/0232-judge-defaults-and-user-decisions.md)). Set it on both Workers: crm-app checks summaries, crm-runner checks outbound messages and synced signatures. Ignored for record-content placements on a hosted deployment Admins override it in Settings → Platform → AI. TypeSafe processes in the US with zero retention only on request: ask for it before turning record-content placements on for anyone else's data |
 | `AI_FAKE_VOICE` | var | Local development and e2e only (`.dev.vars`): stand-in speech providers, with no key and no network. Wins over `AI_KEY_ASSEMBLYAI`. Never set it in production |
@@ -936,7 +959,7 @@ BYOK no provider `Authorization` header is sent, so the gateway adds the stored 
 `--ai-gateway off` (no `AI_GATEWAY_ID`) Workers AI is called over the binding directly and other
 providers at their own URL, with a key from a Workers secret.
 
-Permissions: the table in [Option 1](#option-1-recommended-npx-composable-oscli-install). If the token lacks
+Permissions: the table in [Installing](#installing-npx-composable-oscli-install). If the token lacks
 AI Gateway Edit, the install still finishes: it warns and calls Workers AI directly. If it lacks
 Account API Tokens Edit, the gateway is still created, but you must set `AI_GATEWAY_TOKEN` yourself.
 To do that, create a token with Account → **AI Gateway → Run** and Account → **Workers AI → Read**
@@ -959,7 +982,7 @@ gateway holds its key. You can also add a key later in **Settings → Platform �
 gateway by default, the same way, and records the provider itself), or in the dashboard (AI
 Gateway → your gateway → Provider keys). In the dashboard case, also add the provider to
 `AI_GATEWAY_BYOK`. A key is replaced, never
-duplicated, and is never written to D1, a Worker or the output. Code that needs to store a key
+duplicated, and is never written to the database, a Worker or the output. Code that needs to store a key
 calls `setGatewayProviderKey(accountId, gatewayId, provider, key)` on `@composable-os/release`'s
 `CloudflareClient`. Storing keys needs **Secrets Store: Edit** and **AI Gateway: Edit**.
 
@@ -1013,7 +1036,7 @@ release's Workers do not know the `deepseek` provider and ignore the preset.
 
 1. Create an API key on the DeepSeek platform (https://platform.deepseek.com).
 2. Make sure the install token has **AI Gateway: Edit** and **Secrets Store: Edit** (the table in
-   [Option 1](#option-1-recommended-npx-composable-oscli-install)).
+   [Installing](#installing-npx-composable-oscli-install)).
 3. Re-run the install against the deployment. A re-run repairs and keeps everything else, and on
    a new account it installs:
 
@@ -1027,7 +1050,7 @@ release's Workers do not know the `deepseek` provider and ignore the preset.
    - sets `AI_GATEWAY_BYOK=deepseek` and the preset's `AI_MODEL_ROLES` on crm-app and crm-runner;
    - records both in the deployment state, so `cos upgrade` and Settings → Platform → Updates keep them.
 
-   The key is never printed or written to D1 or a Worker.
+   The key is never printed or written to the database or a Worker.
 4. Open **Settings → Platform → AI**. Each role except `embed` shows `deepseek-flash` with source
    "deploy", and DeepSeek shows as ready (BYOK). Press **Test** on a role to check it.
 
@@ -1035,23 +1058,6 @@ To go back to the shipped defaults, run `npx @composable-os/cli install --model-
 the gateway until you delete it there. Settings → Platform → AI overrides still win role by role, and
 `--model-roles` also takes a JSON file or inline JSON in the same shape as `AI_MODEL_ROLES`. It is
 checked when you run it, and a model a role cannot use fails the command.
-
-**With `pnpm run deploy`** (from a checkout). Put these in a git-ignored env file (for example
-`.env.deploy`) and use it on **every** deploy, because a deploy without them resets the vars to
-the committed empty values:
-
-```sh
-COS_AI_MODEL_ROLES=deepseek-flash   # becomes AI_MODEL_ROLES on both Workers
-COS_AI_GATEWAY_BYOK=deepseek        # only when the key is in the gateway (below)
-```
-
-The deploy script does not create a gateway (ADR 0180), so choose one way to supply the key:
-- **With a gateway, key in the gateway:** set `COS_AI_GATEWAY_ID`, `CLOUDFLARE_ACCOUNT_ID` and
-  `AI_GATEWAY_TOKEN` in the env file. Add the DeepSeek key in the dashboard (AI Gateway → your
-  gateway → Provider keys → DeepSeek), and keep `COS_AI_GATEWAY_BYOK=deepseek`.
-- **Key as a Workers secret:** leave `COS_AI_GATEWAY_BYOK` unset and put `AI_KEY_DEEPSEEK` in the
-  env file; the deploy sets it on both Workers. Calls go through the gateway if you set one, and
-  straight to `https://api.deepseek.com` if not.
 
 **Things to know.**
 - **The `review` role is no longer independent.** The policy adjudicator (ADR 0031) is meant to
@@ -1098,8 +1104,8 @@ preset from `deepseek-flash` (DeepSeek's own platform), which is unchanged.
 - Thinking (ADR 0351) is sent as the model's `reasoning_effort`: off is `none`, `low` is `low`,
   `medium` and `high` are `high`; on sends nothing (the model's default, `high`).
 
-On one deployment: `npx @composable-os/cli install --model-roles workers-deepseek-flash` (a re-run),
-or `COS_AI_MODEL_ROLES=workers-deepseek-flash` for `pnpm run deploy`. On a host of many clients:
+On one deployment: `npx @composable-os/cli install --model-roles workers-deepseek-flash` (a re-run).
+On a host of many clients:
 `cos fleet install --model-roles workers-deepseek-flash` ([A host of many
 clients](#a-host-of-many-clients-stage-66-steps-7-and-8)), from GitHub the `model_roles` input of
 [Fleet operate](#operating-a-host-of-many-clients-from-github-stage-66).
@@ -1108,55 +1114,6 @@ clients](#a-host-of-many-clients-stage-66-steps-7-and-8)), from GitHub the `mode
 with `CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… pnpm --filter @composable-os/core relevance:real`
 (a token with Workers AI Read). The eval harnesses in `evals/` take their default model from the
 registry's `assistant.core` role.
-
-## Option 2: Deploy to Cloudflare button
-
-The button in the README forks the repository into your GitHub account, creates the `crm` D1
-database, asks for the secrets in `apps/app/.dev.vars.example`, and connects Workers Builds.
-Workers Builds then runs `apps/app`'s `deploy` script, which is the same deploy script as below:
-it deploys `crm-runner`, applies migrations and deploys `crm-app`.
-
-After it finishes, open `https://crm-app.<your-subdomain>.workers.dev/sign-in` and create the first
-account: the page offers it until the deployment has a user, and that user is the only one allowed
-to sign up while `AUTH_ALLOW_SIGNUP=false`.
-
-## Option 3: From a checkout (manual)
-
-```sh
-pnpm install
-pnpm exec wrangler login        # or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
-
-export BETTER_AUTH_SECRET=$(openssl rand -hex 32)
-export BETTER_AUTH_URL=https://crm-app.<your-subdomain>.workers.dev   # optional
-pnpm run deploy
-```
-
-Use `pnpm run deploy`, not `pnpm deploy`: `deploy` is a built-in pnpm command, so the bare form
-never reaches our script.
-
-`scripts/deploy.mjs` runs, in order:
-
-1. checks that a first deploy has `BETTER_AUTH_SECRET`, and builds crm-runner's generated modules;
-2. creates what is missing: the four queues, the `crm-app-oauth-kv` namespace and, with AI on (the
-   default; `COS_AI=off` skips it), the `crm-records` index and its `object` metadata index;
-3. writes a `wrangler.deploy.jsonc` for each Worker, with the `ai` and `vectorize` bindings (see
-   [In-app AI](#in-app-ai)), this deployment's AI vars, and without bindings for local development
-   (`deploy-inputs.json` `devOnly`);
-4. `wrangler deploy` for `crm-runner` (creates the `crm` D1 database and `crm-blobs`);
-5. `wrangler d1 migrations apply DB --remote` (core migrations, tracked in `core_migrations`);
-6. `vite build` and `wrangler deploy` for `crm-app`.
-
-Secrets in the environment are passed with `--secrets-file`: the AI ones (`AI_GATEWAY_TOKEN`,
-`AI_KEY_*`, `TYPESAFE_API_KEY`) to both Workers, and the rest to crm-app. Later deploys keep the
-secrets already set. `COS_AI_GATEWAY_ID`, `CLOUDFLARE_ACCOUNT_ID`, `COS_AI_GATEWAY_REST`,
-`COS_AI_MODEL_ROLES` and `COS_AI_GATEWAY_BYOK` become vars on both Workers, and `BETTER_AUTH_URL`
-also sets crm-runner's `APP_ORIGIN`. A deploy without them resets those vars, so keep them in one
-env file. Re-running after a failure is safe.
-
-`pnpm run deploy -- --dry-run` builds and validates both Workers without touching an account.
-
-Check the result with `node scripts/smoke-deployment.mjs https://crm-app.<subdomain>.workers.dev`,
-which reads `/api/health`, the sign-in page and its static assets and changes nothing.
 
 ## Cloudflare Access
 
@@ -1229,12 +1186,18 @@ Under Access, staff are added by invite as above (the invite sets the role; Acce
 in), and a native app's staff sign-in uses the system browser: set `NATIVE_REDIRECT_URIS` to the
 app's address.
 
-## Upgrades from source
+## From source
 
-For the button and checkout installs: pull the new release (or merge upstream into your fork) and run
-`pnpm run deploy` again (Workers Builds does this on push). Migrations apply before the new `crm-app`
-is deployed, so `/api/health` reports `upToDate: true` once the deploy finishes. Settings → Platform → Updates
-says the deployment is from source and does not offer in-app updates.
+A deployment is installed from a release, never from a checkout: its database is a Hyperdrive
+configuration and a schema built from the release's Postgres files, which `cos install` makes.
+`pnpm run deploy` (`scripts/deploy.mjs`) is a dry run only: `pnpm run deploy -- --dry-run` builds
+and validates both Workers without touching an account, and a real deploy is refused before it
+changes anything. To run your own changes on Cloudflare, tag a release in your fork (the release
+workflow builds and attests it, [below](#building-a-release-yourself)) and install it with
+`--repo <owner/repo>`.
+
+Check a deployment with `node scripts/smoke-deployment.mjs https://crm-app.<subdomain>.workers.dev`,
+which reads `/api/health`, the sign-in page and its static assets and changes nothing.
 
 ## Building a release yourself
 
@@ -1251,9 +1214,9 @@ bundle and manifest for every product in `hosts/index.ts` and one `SHA256SUMS`; 
 
 ## A host of many clients (stage 66 steps 7 and 8)
 
-One deployment of the host serving many clients, each with a database of its own (stage 66, ADRs
-0613 to 0619). Live and staging are two deployments, each with its own Workers, registry, queues,
-cos-client-db and keys. Nothing here changes a single-client install. Not yet run on Cloudflare:
+One deployment of the host serving many clients, each with a schema of its own in the fleet's
+Postgres database (stage 66, ADRs 0613 to 0619; stage 67, ADR 1101). Live and staging are two
+deployments, each with its own Workers, database, registry, queues and keys. Nothing here changes a single-client install. Not yet run on Cloudflare:
 every command below is proved locally and against the fake API only, until the staging check
 ([Proving a host of many clients on Cloudflare](#proving-a-host-of-many-clients-on-cloudflare-stage-66))
 is run.
@@ -1262,7 +1225,7 @@ A fleet is installed as **the hosted product** (`hosts/composable/host.ts`, "Com
 not the CRM: every `cos fleet` and `cos client` command below takes `--host composable`. It
 installs from that product's bundle in a published, attested release
 (`composable-os-composable-<version>.tar.gz`, beside the CRM's), so the fleet's Workers are
-`composable-app`, `composable-runner`, `composable-client-db`, `composable-operator`,
+`composable-app`, `composable-runner`, `composable-operator`,
 `composable-front`, `composable-checks` (the checks sandbox, below) and
 `composable-gatekeeper-email-send` (staging adds `-staging`). A command without `--host`
 looks for the CRM's fleet, finds none, and changes nothing.
@@ -1272,7 +1235,8 @@ looks for the CRM's fleet, finds none, and changes nothing.
 P="--host composable"
 # Once per environment: the deployment's keys, into a file outside any repository (mode 0600).
 cos fleet keys --env staging --out ~/fleet-keys/staging.json
-# The host, its registry (migrated), cos-client-db, the operator's Worker, cos-front, every fleet
+# The fleet's connection string comes from COS_FLEET_DATABASE_URL (or is asked hidden), never a flag.
+# The host, its registry (the schema registry), the operator's Worker, cos-front, every fleet
 # binding; the zone the domain is on, the callback hostname and clients.<domain> attached.
 # --location <hint> is chosen here, at the first install only. --ai off too, except that a re-run
 # with --ai on turns AI on later (never off); --model-roles <preset> sets every client's model
@@ -1289,12 +1253,11 @@ cos client secret set gym-a GOOGLE_CLIENT_SECRET $P --env staging   # asked for,
 # Its sender domain: added unverified; verify once it is onboarded to Email Sending in this account.
 cos client sender add gym-a gym-a.example $P --env staging
 cos client sender verify gym-a gym-a.example $P --env staging
-# A release across every client: staging first, then live.
-cos fleet upgrade $P --env staging --keys-file ~/fleet-keys/staging.json --version 1.4.0
-cos fleet upgrade $P --env live --keys-file ~/fleet-keys/live.json --version 1.4.0
-# A leaving client takes its data and its secrets; its own install keeps them.
+# A release across every client, after a backup of the database: staging first, then live.
+cos fleet upgrade $P --env staging --keys-file ~/fleet-keys/staging.json --version 1.4.0 --backup-taken
+cos fleet upgrade $P --env live --keys-file ~/fleet-keys/live.json --version 1.4.0 --backup-taken
+# A leaving client takes its data and its secrets.
 cos client export gym-a $P --out ./gym-a-export --leaving
-cos install --import ./gym-a-export          # in the client's own account (the CRM by default)
 cos client remove gym-a $P                   # export kept 90 days, then erased; id never reused
 ```
 
@@ -1377,10 +1340,12 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
 - **Every command that removes or overwrites** asks for the client's id (or `--yes`); every command
   takes `--dry-run`; every command that stops part-way is carried on (or, for an update, finished or
   undone) by running it again: `cos client list` shows what is part-way.
-- **An update** pauses every client, bookmarks and migrates each, uploads the Workers once, checks
-  them at the host's own health address (`https://<callback hostname>/api/health`, which answers
-  while clients are paused) and resumes. A client whose migration fails is restored, and so
-  is every client migrated before it; nothing is uploaded. A client's own extension on a contract
+- **An update** needs a backup of the database taken with its provider just before
+  (`--backup-taken`; refused without it, its dry run too). It pauses every client, migrates each in
+  a transaction of its own, uploads the Workers once, checks them at the host's own health address
+  (`https://<callback hostname>/api/health`, which answers while clients are paused) and resumes.
+  A client whose migration fails is left as it was and stays paused; the others are upgraded. It
+  waits for the next release, then `cos client resume <id>`. A client's own extension on a contract
   the new release does not run stops the update before anything changes, and so does a client
   whose product the new release does not carry, or one of whose additions (for a client not yet
   given a product, its `COS_PACKS`) it does not carry (the release's `products.json` and
@@ -1391,8 +1356,8 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   client's extension workspace (stage 87 step 11): each of its own extensions' git repository and
   working copy, under `workspace/` in the `--out` folder, so a leaving business takes its source.
   The export reads it while the client is moving; the import writes it into the new client while
-  it is paused. `cos install --import` does not load it into a single-client install: the source
-  stays in the folder. **An import re-stamps
+  it is paused. `cos install --import` is refused since the move to Postgres: an export cannot yet
+  be installed as a single-client deployment. **An import re-stamps
   no video:** each video the imported database names must already be the importing client's (its
   creator `<environment>:<client>`), or not be in this account's Stream at all (named; it does not
   play here). A video with no creator, any other creator, or one whose creator cannot be read
@@ -1402,10 +1367,8 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   an existing id is refused, and so is an import while an update is unfinished.
 - **What an export's checks catch:** its hashes catch a damaged or cut-short part or file, not a
   folder someone edited on purpose (the manifest is not signed): **import only an export you
-  trust**. An import filters the SQL it carries (no view, no virtual table, nothing that names a
-  core table), but that filter is no proof an export is harmless (ADR 0618; issue #532). A client
-  on Bookings or Rostering cannot be imported yet: their triggers keep core tables, and the
-  import refuses them.
+  trust**. An import carries rows, not SQL, and checks each extension table's definition against a
+  short grammar, but that is no proof an export is harmless (ADR 0618; issue #532).
   `secrets.json` is **unencrypted** JSON (mode 0600) holding the client's session keys and given
   secrets: keep it as a password, and delete it once imported.
 - **The fleet's own hostnames** (stage 66 step 8, ADR 0619). `cos fleet install` finds the zone of
@@ -1680,183 +1643,6 @@ binding.
   # Press it again at once for the warm time.
   ```
 
-## Proving a client's database on Cloudflare (stage 66 step 1)
-
-One host for many clients keeps each client's records in a Durable Object (`ClientDb`, ADR 0612)
-instead of D1. Before more is built on it, the proof Worker (`apps/client-db-proof`) is deployed to
-the fleet's account and measured against D1: a typical staff page and a customer checkout, warm;
-the first staff page on a client's database that has been idle long enough to be evicted; how
-many database calls one request can make; and every probe on which the two answer differently.
-It is not the host and serves no one; it holds only its own seeded records.
-
-**Where the clients' databases are** (since the first runs; ADR 0614, "Its own Worker"). The
-`ClientDb` class is not in the proof Worker: it is in its own small Worker, `apps/client-db`,
-deployed as `crm-client-db-proof-db` (45 KiB, against the proof Worker's 7.8 MB that carries the
-host's code), exactly as the host will have it in `cos-client-db`. The proof Worker reaches the
-clients' databases as the host will: the timed pages through the query-only service
-(`CLIENT_DB_QUERIES`, `ClientDbQueries`), setup and the operator's probes through the class's
-namespace by script name (`CLIENT_DB`). The first three runs had the class in the proof Worker
-itself, so a cold object had to start that whole 7.7 MB Worker (wrangler printed a Worker Startup
-Time of 501 ms); their cold first pages (949, 889 and 445 ms against D1's 246, 323 and 250) measure
-that arrangement, not the design. The proof Worker's migration `v2` deletes that old class and
-every object of it (seeded test data only). Going back to the old arrangement for a comparison
-would need the class re-created under a new migration tag and the data seeded again, so it is not
-offered as an input.
-
-**Setup runs beside the databases.** Each setup call runs in the proof's timer object, placed by
-the location hint, so its queries cross metres instead of the world (it took 17 minutes a database
-from a runner, one call a migration across the Pacific): every migration in one call (inside the
-object for a client's database), then up to five chunks of the seed. Work already done is skipped,
-so a rerun's setup is a few seconds.
-
-What it does not show: the test suites running deployed. Those run on `ClientDb` locally
-(`pnpm test:client-db`); on Cloudflare the probes and the scenarios stand in for them (stage 66,
-step 1's Status).
-
-**What the owner sets up (done 2026-11-26):**
-
-- Repository secrets `FLEET_CLOUDFLARE_API_TOKEN` and `FLEET_CLOUDFLARE_ACCOUNT_ID` (the account's
-  id is a secret too, and is never written in a file).
-- The token: account-owned, on the fleet's account, with Workers Scripts: Edit, D1: Edit, Workers
-  KV Storage: Edit, Workers R2 Storage: Edit, Queues: Edit, Vectorize: Edit, AI Gateway: Edit and
-  Account Settings: Read; and, on the zone `composableos.app` only, Zone: Read, Workers Routes:
-  Edit, DNS: Edit, SSL and Certificates: Edit. **The proof needs only Workers Scripts: Edit** (the
-  Worker, its Durable Object classes and its secret), **D1: Edit** (finding, creating and, in
-  `remove` mode, deleting its own database) **and Account Settings: Read**. It uses no zone: it is
-  served on `workers.dev`. A token with only those three would do, and is safer.
-- A GitHub environment named **`fleet`** (Settings, Environments). The jobs that use the secrets
-  run in it, so the owner can add required reviewers there: every run then waits for approval
-  before the token is handed to it. The secrets may also be moved from the repository into the
-  environment. Without the environment GitHub creates it, unprotected, on the first run.
-- **Since the review of #547** the proof and the staging check run in their own environment,
-  **`fleet-check`**, never in a real fleet's `fleet`, which holds that fleet's keys and its clients'
-  secrets. Each job that reads a secret first stops unless the environment secret
-  `FLEET_ENVIRONMENT` is `check`. So `fleet-check` holds `FLEET_ENVIRONMENT=check` and the two
-  Cloudflare secrets, and nothing else (see
-  [Operating a host of many clients from GitHub](#operating-a-host-of-many-clients-from-github-stage-66),
-  the one-time set-up).
-- The account must have a `workers.dev` subdomain (Workers & Pages in the dashboard shows it; an
-  account that has deployed to `workers.dev` before has one). Without it `wrangler deploy` asks for
-  one and the run fails.
-
-**How the token is handled:** only two steps have it in their environment, *Deploy*
-(`scripts/deploy.mjs`) and, in `remove` mode, the deletion. Installing dependencies and the tests
-run with no secret (the tests in a job of their own), so no install script or test can read it.
-The step that compares and times the proof Worker has only the run's key. The workflow's inputs
-are passed through the environment and checked (integers in a range, the hint from a fixed list)
-before any job uses them.
-
-**The Worker's address stays private.** It names the account's `workers.dev` subdomain, and the
-repository's logs and artifacts are public. `deploy.mjs` masks it in the log before wrangler's
-output is printed and hands it to the next step in a file; `time.mjs` never prints it, and the
-summary and the artifact leave it out.
-
-**What runs** (`Client database proof`, Actions, *Run workflow*, mode `prove`; it runs only by
-hand, and with a secret missing it passes with a notice and deploys nothing):
-
-1. The inputs are checked.
-2. `pnpm --filter @composable-os/db test` and `pnpm --filter @composable-os/client-db-proof test`,
-   without secrets: the probes on the local D1 and `ClientDb`, and every route of the proof.
-3. In the `fleet` environment: a fresh random key for the run (masked), then `deploy.mjs`: the
-   names come from the product (`crm-client-db-proof` for the proof Worker and the D1 database,
-   `crm-client-db-proof-db` for the Worker of the clients' databases); the database is found by
-   exact name or created with the location hint; `crm-client-db-proof-db` is deployed first (the
-   proof Worker binds it by script name), then the proof Worker, with the key set as its
-   `PROOF_KEY` secret. Wrangler's "Worker Startup Time" and upload size for each are kept for the
-   summary.
-4. `time.mjs`, which prints, in order:
-   - **Deployed:** each Worker's startup time and size: the cold start of a client's database is
-     the startup of the Worker its class is in.
-   - **Setup:** each call's progress and time beside the database.
-   - **Conformance:** every probe (those of `@composable-os/db/testing/conformance` and the
-     proof's own, `src/probes.ts`), D1's answer beside the client's database's when they differ.
-     The probes include how bound numbers are typed, the error text of a UNIQUE, a FOREIGN KEY and
-     a trigger's `RAISE(ABORT)`, `changes` with triggers, FTS5 and JSON1, the 2 MB value and
-     100-parameter limits, a batch sent in parts and a result over 32 MiB.
-   - **Warm:** each scenario's median and p95, `near` (in a Durable Object beside the databases:
-     read this one) and `edge` (where the request landed: mostly the runner's distance), for D1,
-     for the client's database as the host reaches it (`client`, through the service) and for the
-     same object through its namespace (`direct`), so the service's own cost shows. A database
-     that fails a scenario (a limit on the service, say) is reported and the run goes on.
-   - **Cold:** for each sample, a fresh client's database is set up, left idle for `cold_wait`
-     seconds (Cloudflare evicts an idle object after 70 to 140 seconds, when the runtime decides,
-     so 150 is the default: a shorter wait finds the object only hibernated, at best), then the
-     first staff page is timed on it and on D1 after the same wait, in two parts: the very first
-     query alone (on a cold object: its Worker's startup, the constructor, SQLite opening, the
-     hop), then the rest of the page. Each sample says whether the object really had been
-     restarted (its session id, read through the namespace after timing, changed): a sample that
-     was not is not a cold start. D1 has no cold start per client, so this measures the cost a
-     quiet client pays that a D1 host does not.
-   - **Subrequests:** how many queries one request makes to each database (after 20 fetches)
-     before a limit stops it, and the error then, for D1, the service and the namespace. Workers
-     allow 10,000 subrequests an invocation on the paid plan; with ClientDb every query is a call
-     to an object, and through the service also a call to `crm-client-db-proof-db`. Cloudflare's
-     service-binding page also says "A single request has a maximum of 32 Worker invocations, and
-     each call to a Service binding counts towards this limit": if that is a total and not a
-     depth, the service shape fails past 32 queries a request, and this line shows it.
-   - The verdict against the thresholds below is kept for the end of the run.
-5. `step2.mjs` (stage 66 step 2, ADR 0614), after the timing (and even when the timing failed),
-   with the address from the same file and the run's key only; each probe uses a fresh client of
-   its own. Each probe is driven a call at a time: the Worker works about eight seconds at most,
-   then answers its result or a cursor the script sends back, so no request comes near a limit
-   (the first run on Cloudflare did `/step2/export` as one request, which outlasted the runner's
-   five minutes). Every call's progress is printed; a probe not finished within ten minutes is
-   reported with how far it got; one probe's failure never stops the others:
-   - `/step2/pitr`: a bookmark, a write, a restore to the bookmark, then the undo, on a real object
-     (point-in-time recovery does not exist locally), with how long each took, and whether a call
-     made while the restore waits is refused.
-   - `/step2/export`: the D1 database out as SQL into a client's database and out of that into a
-     second one, every table compared with D1's. The other direction (a client's database onto a
-     fresh D1) needs a second D1 database the proof does not have; it is proved locally.
-   - `/step2/d1`: each feature the export and import use (the table-valued pragmas,
-     `pragma_table_list`, `PRAGMA defer_foreign_keys` in a batch, the scratch table's appends,
-     writing `sqlite_sequence`, an FTS5 rebuild, the count check), run on real D1 and rolled back.
-   - `/step2/answers`: a 200,000-statement batch, a 40 MB read, and a 60 MB read, which must be
-     refused cleanly ("read it in pages") and leave the object answering, not reset.
-   - `/step2/size`: whether `databaseSize` falls after deletes, and what `VACUUM` answers
-     (reported, not judged).
-   After every probe has printed, the step fails if restore, the export, D1's features or the
-   answers did not do what they should.
-6. **The verdict**, last: the timing's verdict against the thresholds below, printed after step 2's
-   probes, whatever they did.
-7. The run's summary has the whole printout; the `client-db-proof` artifact has it and the JSON.
-   A Worker for which wrangler printed no startup time reads "not printed by wrangler" (wrangler
-   printed none for the 45 KiB Worker on 2026-11-27).
-
-**When to stop and return to the owner** (from the review of PR #507; `time.mjs` prints the
-verdict, and timing never fails the run):
-
-- a `near` median for the staff list or a person's page over about 1.5x D1's, or more than about
-  20 ms more;
-- a checkout's `near` p95 over about 2x D1's;
-- a cold first page more than a few hundred milliseconds (300) worse than D1's, or no cold sample
-  that was really cold (run again with a longer wait);
-- any conformance difference.
-
-**A difference in the probes fails the run** (after everything has printed), unless the probe is
-in `apps/client-db-proof/conformance-allow.json` with the reason. Each new difference is judged:
-fixed in `ClientDb`, or allowed with its reason in a pull request. Today the list is empty
-(the one known limit, a result over Workers RPC's 32 MiB a call, was answered by stage 66 step 2).
-
-To time it from Australia, near the databases, set a key of your own (the workflow's is masked
-and replaced on each run) and run the script against the deployed Worker:
-
-```sh
-pnpm --filter @composable-os/client-db-proof exec wrangler secret put PROOF_KEY --name crm-client-db-proof
-PROOF_URL=https://crm-client-db-proof.<subdomain>.workers.dev PROOF_KEY=<that key> \
-  pnpm --filter @composable-os/client-db-proof time:remote -- --skip-setup --runs 10 --rounds 5
-```
-
-**To remove the proof,** run the workflow with mode `remove`. It deletes the proof Worker
-`crm-client-db-proof` first, then `crm-client-db-proof-db` (with every client's database in it),
-then the D1 database `crm-client-db-proof`, each named exactly (the product's names), nothing
-matched by a pattern, and nothing else: never a host's own `crm-client-db`. By hand, with the
-fleet's token:
-
-```sh
-pnpm --filter @composable-os/client-db-proof exec node scripts/deploy.mjs --remove
-```
-
 ## Proving a host of many clients on Cloudflare (stage 66)
 
 `.github/workflows/fleet-staging-check.yml` (*Fleet staging check*) makes a **throwaway staging
@@ -2010,8 +1796,8 @@ no zone says first which steps are not proved.
      consumes a queue, 10064, nor a queue that is a consumer's dead-letter queue or that a Worker
      binds, 11005, even with `force`: the first real run, 45966813610, left 24 things so), then the
      Custom Domains, the Workers (their namespaces, every client's database and their secrets go
-     with them), the queues, the Workflows, the buckets (each emptied first), the D1 databases
-     (the registry and the deployment's, on D1), the Hyperdrive configuration, KV, Vectorize and
+     with them), the queues, the Workflows, the buckets (each emptied first), the run's schemas in
+     the check's database, the Hyperdrive configuration, KV, Vectorize and
      AI Gateways, each tried twice; a delete
      answered "not found" counts as gone only if the listing after agrees;
    - of a kind the account cannot list, it deletes the names the run recorded as it went (a
@@ -2067,8 +1853,9 @@ teardown fails and says which, and `remove` (or the dashboard) finishes it.
 
 **What the owner sets up first:**
 
-- The token of [the proof above](#proving-a-clients-database-on-cloudflare-stage-66-step-1),
-  with the zone's permissions for `zone`, and the account's `workers.dev` subdomain.
+- An account-owned token on the fleet's account with the permissions of
+  [Installing](#installing-npx-composable-oscli-install) and Hyperdrive Edit, the zone's permissions
+  for `zone`, and the account's `workers.dev` subdomain.
 - **Its own environment, `fleet-check`** (since the review of #547): the two Cloudflare secrets
   and `FLEET_ENVIRONMENT=check`, nothing else, and a deployment branch policy of `main`. Every job
   that reads a secret runs in it and first stops unless that marker is `check`, so repository
@@ -2080,7 +1867,7 @@ zone), the failing step's note says which in plain words, and the teardown still
 
 **What a run costs, roughly:** the runner's time (about an hour and a half, most of it building the
 two releases in full; Actions minutes are free on a public repository) and, on Cloudflare, a few
-hundred Worker requests, a few thousand Durable Object, D1 and R2 operations, a few queue messages
+hundred Worker requests, a few thousand Durable Object and R2 operations, a few thousand queries on the check's database, a few queue messages
 and kilobytes of storage for under an hour: within the usage the Workers Paid plan includes, so
 cents at most. A Custom Domain's certificate costs nothing.
 
@@ -2174,7 +1961,7 @@ His decision, as of 2026-11-27: he approves live runs (`fleet-live` has him as r
    ```
    Keep each in the password manager as well: losing one means a planned move of every client (see the keys file, above).
 2. **The token**, account-owned, on the fleet's account (Cloudflare's own names):
-   - account: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Workers KV Storage Edit, Queues Edit, Vectorize Edit, and Account Settings Read (what `cos`'s `--help` asks for; with the account id given it may not be needed);
+   - account: Workers Scripts Edit, Hyperdrive Edit, Workers R2 Storage Edit, Workers KV Storage Edit, Queues Edit, Vectorize Edit, and Account Settings Read (what `cos`'s `--help` asks for; with the account id given it may not be needed);
    - zone `composableos.app`: Zone Read, Workers Routes Edit, DNS Write ("DNS Edit" in the dashboard), and SSL and Certificates Edit (Workers Custom Domains for the staff and callback hostnames; Cloudflare for SaaS custom hostnames for a client's own web domain, PR #543);
    - with AI on (the workflow's `ai=on`): also AI Gateway Edit, and a permission to make the gateway's own token through the account's tokens endpoint. Cloudflare's docs do not say clearly which permission that is for an account-owned token, or whether one can hold it, so this is unconfirmed. Without both the install warns and goes on (AI on, no gateway); with AI Gateway Edit alone the gateway is made with no token, and Workers AI then goes through it over the binding, which logs prompts (ADR 0330): give both or neither. AI can be turned on later by a re-run (below);
    - Stream Edit, only if an import must re-stamp a client's videos.
@@ -2237,14 +2024,12 @@ gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-se
   -f dry_run=false -f confirm=ghetto:NATIVE_REDIRECT_URIS
 ```
 
-### A fleet on Postgres: stage 67 step 13's runbook
+### A fleet on Postgres: the runbook
 
-Stage 67 moves the host to Postgres ([the spec](stages/67-postgres.md)); its step 13 proves it on
-Cloudflare. The fleet's Postgres is **Neon** (decision 8): two projects in Sydney on the free plan,
+The fleet's Postgres is **Neon** (stage 67, decision 8): two projects in Sydney on the free plan,
 `cos-fleet-staging` and `cos-fleet-live`. Their direct connection strings are the environment
 secret `FLEET_DATABASE_URL` in `fleet` and `fleet-live`. This is what runs, in what order, and
-what the owner approves. Until the switch (step 14) none of it is on `main`: it is built on the
-`postgres` branch.
+what the owner approves.
 
 **How the workflow carries the connection string** (`fleet-operate.yml`, `scripts/fleet-operate.mjs`):
 
@@ -2254,61 +2039,40 @@ what the owner approves. Until the switch (step 14) none of it is on `main`: it 
   masks the whole string, its password (as written and decoded) and its host, and cuts them out of
   the log and the summary. It gives it to `cos` alone, as `COS_FLEET_DATABASE_URL`, for every
   command, never on a command line.
-- `cos` reads it only for a fleet whose recorded state is on Postgres, and for an install where
-  no fleet of that name exists. A fleet on D1 stays on D1 with it set.
 - A live `fleet-upgrade` also gets staging's connection string, to check that staging runs the
   release. It comes from `FLEET_STAGING_DATABASE_URL`, a secret of `fleet-live` that the owner
   adds (staging's string), and reaches `cos` as `COS_FLEET_STAGING_DATABASE_URL`. No other
   command gets it.
-- `backup_taken` (`fleet-upgrade` only) passes `--backup-taken`. An upgrade on Postgres keeps
-  no bookmark: it refuses to start, its dry run too, until told that a backup of the database was
-  taken with Neon (a branch or a snapshot of the project) just before.
+- `backup_taken` (`fleet-upgrade` only) passes `--backup-taken`. An upgrade keeps no bookmark:
+  it refuses to start, its dry run too, until told that a backup of the database was taken with
+  Neon (a branch or a snapshot of the project) just before.
 - The token needs **Account · Hyperdrive · Edit** besides the permissions above (given 2026-12-09):
   `cos` makes the fleet's Hyperdrive configuration and sets its origin again on every install.
-
-**What blocks a real fleet on Postgres before the switch.**
-
-- `fleet-operate` runs only from `main` and installs only a release whose tag is on `main`. A
-  release carrying the Postgres baseline (`postgres/` in the bundle) exists only once `postgres`
-  is merged.
-- So a real staging or live fleet on Postgres through this workflow comes **after the switch**.
-  Before it, step 13 proves criterion 12 with **the staging check on Postgres**, which builds its
-  releases from the commit it runs on.
-- That needs three things:
-  - the staging check ported to Postgres (built on `postgres-13-check`, 2026-12-09: see
-    [Proving a host of many clients on Cloudflare](#proving-a-host-of-many-clients-on-cloudflare-stage-66));
-  - a database of its own (it must not share staging's: a fleet's database holds one `registry`
-    schema), empty: the check refuses one holding a fleet's schemas without its claim;
-  - the branch pushed, so the check can be dispatched on it.
 
 **In order** (each workflow run is dispatched by the coordinator with the owner's approval; nothing
 here runs from a laptop):
 
 1. **The owner, once:**
    - add `FLEET_DATABASE_URL` to `fleet-check`: the direct connection string of a database for
-     the staging check alone (a Neon branch of `cos-fleet-staging`, or a third project);
+     the staging check alone (a Neon branch of `cos-fleet-staging`, or a third project), empty: a
+     fleet's database holds one `registry` schema, and the check refuses one holding a fleet's
+     schemas without its claim;
    - add `FLEET_STAGING_DATABASE_URL` to `fleet-live` (staging's string);
    - confirm the token's Hyperdrive Edit (done 2026-12-09).
-2. **Find out what is installed** (read only, no approval needed): `client-list` on `staging`.
-   - A staging fleet on D1 answers with its clients. It is in the way: a fleet on Postgres takes
-     the same name (`composable-staging`, its Hyperdrive configuration's), and `cos` finds the D1
-     database first.
-   - There is no `cos fleet uninstall`. Removing a D1 fleet (its clients exported and removed,
-     then its Workers and D1 databases deleted) is the owner's decision, and today a manual one in
-     the dashboard. Decision 11 says it is installed again on Postgres, never moved.
-3. **Step 13's build** (on `postgres`), checked locally: the staging check on Postgres (above);
-   then the branch pushed.
-4. **The staging check on Postgres**, dispatched on that commit:
-   `gh workflow run fleet-staging-check.yml --ref <branch> -f zone=<spare zone> -f client_zone=<second spare zone>`.
-   This is criterion 12: add, sign-in, one client's automations, an upgrade with one client's
-   migration failing, export, import, remove. Its teardown deletes everything named
+2. **Find out what is installed** in the account. A fleet installed before the move to Postgres
+   (stage 67) has Workers and D1 databases that `cos` no longer reads: its Workers have the names a
+   fleet on Postgres takes (`composable-staging-*`). There is no `cos fleet uninstall`. Removing it
+   (its Workers and databases deleted) is the owner's decision, and today a manual one in the
+   dashboard. Decision 11 says it is installed again on Postgres, never moved.
+3. **The staging check**, dispatched on a commit of `main`:
+   `gh workflow run fleet-staging-check.yml -f zone=<spare zone> -f client_zone=<second spare zone>`.
+   This is the spec's criterion 12: add, sign-in, one client's automations, an upgrade with one
+   client's migration failing, export, import, remove. Its teardown deletes everything named
    `cosstg-<run id>`. If it fails, `-f mode=remove -f target=<run id>`.
-5. **A single install** (criterion 13): `cos install` with `COS_DATABASE_URL` set (never a
-   flag), from a build of the branch, into an account the owner chooses, on a Neon database of its
-   own. Then `cos uninstall`, which leaves the database: drop the schema `host` or delete the
-   branch.
-6. **The switch** (step 14). After it, a release tagged on `main` carries the baseline, and the
-   real fleets go on Postgres through this workflow:
+4. **A single install** (criterion 13): `cos install` with `COS_DATABASE_URL` set (never a flag),
+   into an account the owner chooses, on a Neon database of its own. Then `cos uninstall`, which
+   leaves the database: drop the schema `host` or delete the branch.
+5. **The real fleets**, from a release tagged on `main`:
    - `fleet-install` on `staging`: its dry run first, then `dry_run=false confirm=<domain>`.
      `cos` makes the Hyperdrive configuration, the `registry` and `deployment` schemas, the
      Workers placed in the database's region, and the fleet's hostnames.
@@ -2316,19 +2080,19 @@ here runs from a laptop):
    - Upgrades: the owner takes a Neon branch or snapshot, then `fleet-upgrade backup_taken=true`
      (a dry run, then for real; on live confirmed by the version).
    - Live the same way, in `fleet-live`, which he approves run by run.
-7. **The first gym** goes straight onto the live fleet on Postgres as a fresh install (decision 11,
-   as amended 2026-12-09), never in its own account on D1 first. Its staff use the gym's own domain
-   from day one: `client-add` with `staff_hostname` (`admin.` on its domain), then
-   `hostname-add` with `hostname_surface=desk` for its TV's desk hostname, the gym adds the printed
-   records, `hostname-verify` for each, and only then `client-first-admin` (the spec, "A client's
-   own staff hostname"; not yet run on a real zone).
+6. **The first gym** goes straight onto the live fleet on Postgres as a fresh install (decision 11,
+   as amended 2026-12-09). Its staff use the gym's own domain from day one: `client-add` with
+   `staff_hostname` (`admin.` on its domain), then `hostname-add` with `hostname_surface=desk` for
+   its TV's desk hostname, the gym adds the printed records, `hostname-verify` for each, and only
+   then `client-first-admin` (the spec, "A client's own staff hostname"; not yet run on a real
+   zone).
 
 ## Manual end-to-end run (needs a human)
 
 Stage 8 acceptance criterion 8. **Status: not yet run; needs a human with a Cloudflare account.**
 Save a screenshot of each numbered step to `docs/stages/assets/stage-8-manual/NN-name.png`.
 
-1. Create an API token with the permissions in [Option 1](#option-1-recommended-npx-composable-oscli-install).
+1. Create an API token with the permissions in [Installing](#installing-npx-composable-oscli-install).
 2. `npx @composable-os/cli install` and answer the prompts (workers.dev, Better Auth). Screenshot the summary. (`01-install.png`)
 3. Open the printed URL, sign up; the setup wizard opens. Walk every step: organisation (name, logo,
    currency, timezone), AI (check it states the deployment's real models and any missing key), a

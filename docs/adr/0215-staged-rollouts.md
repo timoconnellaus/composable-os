@@ -22,3 +22,8 @@ Status: accepted, 2026-11-05 (Stage 10). Uses ADR 0164 (update procedure and rol
 - A bad release reaches at most the canaries and 10% before a human looks.
 - Fleet rollback is lossy by design (bookmark restore); prefer resuming with a fix-forward release
   once the canary wave has had real traffic.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Each deployment's update follows ADR 0164 as amended: a provider's backup confirmed first, no D1
+bookmark.

@@ -3,6 +3,11 @@
 Two parts, written on 2026-11-24: the Durable Objects, and everything else that is billed (crons,
 D1, Queues, storage and AI calls).
 
+*Since 2026-12-10 (stage 67, ADR 1101) the database is Postgres, reached through Hyperdrive, and
+billed by its provider (Neon for the fleet), not Cloudflare.* The D1 lines below are what a host
+cost before the move; the Durable Objects' own SQLite storage is unchanged. The database's cost
+and the number of queries a page makes are not yet measured on Postgres.
+
 ## What the Durable Objects cost
 
 **Date:** 2026-11-24. **Code:** `main` at `2f8f07ee` plus the fixes below. **Scope:** every Durable

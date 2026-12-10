@@ -163,3 +163,10 @@ claimant object gives its waitlist's holds back with its claims.
 A staff move (ADR 0551) frees its old place to the waitlist as a cancel does, and never takes a
 place held for one (the hold counts). The promotion's move in queues the `unmoved` guard on its
 class (ADR 0550), so a class cancelled meanwhile fails it. Promote by hand is still to come.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock").

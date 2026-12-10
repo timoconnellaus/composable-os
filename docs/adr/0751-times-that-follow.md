@@ -83,3 +83,9 @@ fail whole, naming who.
 - **A shift naming no record** (a raw insert, a link to a record deleted for good) is refused by
   its table's trigger (`core_staff_times_no_record`, answered `rule: "times_follow"`), rather than
   kept with whatever times it was given.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

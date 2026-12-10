@@ -28,3 +28,9 @@ Status: accepted, 2026-11-05 (stage 8 build).
 ## Consequences
 - An install from source (`pnpm run deploy`) has no `core_install` row; Settings → Updates says to
   update from source, and the CLI says to install from a release first.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The deployment state is in the Postgres database (`core_install` in the client's schema; a fleet's
+in its `deployment` schema). It records the Hyperdrive configuration's id and name and where the
+Workers are placed, never the connection string.

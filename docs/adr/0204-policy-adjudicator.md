@@ -198,3 +198,8 @@ threshold applied by code, an unavailable judge escalating, the LLM judge's JSON
 > alone. Two notes join `decideAction`'s: `judge_unavailable` (Jev could not answer: a person
 > decides) and `policy_too_long` (no rules, or more than 60, for Jev). Jev's raw answer is kept on
 > the verdict row (`core_adjudication.judgement`, migration 0251).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

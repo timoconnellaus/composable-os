@@ -84,3 +84,12 @@ reassign the shift at the same moment. A read before the write is not a guarante
 A shift whose title may name a client (`staffed.private`, an appointment) is never offered
 (`conflict`, `rule: "offer_private"`): an offer shows it to others. A rosterer reassigns it. See
 [ADR 0761](0761-a-shift-that-names-a-client-kept-off-the-roster-and-the-feed.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock"). Its triggers are ported to PL/pgSQL with the same rule codes. Postgres fires triggers
+recursively, so a ported trigger guards its re-entry with `pg_trigger_depth()`, and `INSERT OR
+REPLACE` does not exist there (`packages/db/postgres/README.md`, "Porting a trigger").

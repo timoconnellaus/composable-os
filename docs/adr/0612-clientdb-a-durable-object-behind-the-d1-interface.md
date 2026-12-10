@@ -177,3 +177,8 @@ built, as that ADR says; the review of step 1 added the bounded answers (B1, S1)
 
 ## Amended 2026-12-08: replaced
 [ADR 1101](1101-postgres-the-only-database.md): `ClientDb` is replaced by a schema per client in Postgres and is deleted when stage 67 switches. This record and its measurements stay as the account of what was built and seen.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Deleted at the switch (stage 67 step 14, PR #858): `ClientDb`, `apps/client-db` and
+`apps/client-db-proof` are gone. A client's database is a Postgres schema behind the same `CrmDb`.

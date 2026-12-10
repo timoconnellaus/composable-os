@@ -38,7 +38,7 @@ export function describePrompt(
     `Widget types: ${WIDGET_TYPES.join(", ")}.`,
     "Shape: {",
     '  "id": "kebab-case-id", "type": "...", "title": "Short title",',
-    '  "sql": "one read-only SQLite SELECT over the rec_* views below",',
+    '  "sql": "one read-only Postgres SELECT over the rec_* views below",',
     '  "mapping": { "x": col, "y": col, "series": col, "label": col, "value": col, "columns": [cols] },',
     '  "options": { "orientation": "vertical|horizontal", "area": bool, "pie": bool, "limit": n },',
     '  "clickThrough": { "object": "person|organisation|activity|task|<ext>.<object>", "filter": <filter JSON> }',

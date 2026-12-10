@@ -88,3 +88,9 @@ reconcile, and a dropped object's rows go with its table.
   made from the later one's standing and bulk flag; and a host write that follows another's (a
   waiter promoted when an AI cancels a booking) stands as the host's, not as the root write's. The
   engine decides whether the root's standing must travel with the signal.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

@@ -88,3 +88,8 @@ is wasteful.
 > Amended 2026-12-02 (stage 87 step 10, [ADR 1090](1090-the-builder.md)): plugins are withdrawn
 > (ADR 0347). Saved producers ship with the platform and in packs; a producer declares the
 > catalogue version it targets. The plugin install and update cards are removed from the catalogue.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

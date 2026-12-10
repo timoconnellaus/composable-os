@@ -64,3 +64,9 @@ may need to see that a room is busy and nothing more.
 ## Amends ADR 0765
 "What it is not" said stage 57 adds what it needs by amending ADR 0765: `provisional` and `title`
 are those additions, and they change no trigger or claim.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

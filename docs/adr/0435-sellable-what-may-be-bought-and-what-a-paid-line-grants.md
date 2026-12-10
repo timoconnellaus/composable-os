@@ -185,3 +185,10 @@ is the option's price, or nothing over its free over ([ADR 0685](0685-postage-pr
 A line is still priced from its record, and then the order's one deal (a record of an object
 declaring the `discount` behaviour: a promo code or a member's price) comes off as adjustments,
 worked out by the host in the same seam. A caller sends at most a code, never an amount.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are. Costs once measured on D1 are held as statements and round trips
+(`meterDatabase()`); D1's rows-read counts are gone.
