@@ -87,6 +87,7 @@ export interface BuilderViewSidePanel {
   summary2: string;
   copyToWeeksPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
+  value4: string;
 }
 
 export interface BuilderViewSidePanel2 {
@@ -125,6 +126,7 @@ export interface BuilderViewSidePanel2 {
   summary: string;
   copyToWeeksPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
+  value9: string;
 }
 
 export interface BuilderViewSidePanel3 {
@@ -138,6 +140,7 @@ export interface BuilderViewSidePanel3 {
   setCellSetCell5?: Partial<ComponentProps<typeof SetCell>>;
   note: string;
   title: string;
+  value: string;
 }
 
 export interface BuilderViewCommandItem {
@@ -153,6 +156,7 @@ export interface BuilderViewSidePanel4 {
   addItToTheExerciseBankPress?: Partial<ComponentProps<typeof Button>>;
   weeks: string;
   title: string;
+  value: NonNullable<ComponentProps<typeof Input>["defaultValue"]>;
   commandItems: BuilderViewCommandItem[];
 }
 
@@ -190,6 +194,7 @@ export interface BuilderViewSidePanel6 {
   text2: string;
   copyToWeekPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
+  value3: string;
 }
 
 export interface BuilderViewSidePanel7 {
@@ -205,6 +210,7 @@ export interface BuilderViewSidePanel7 {
   valueSetCell3?: Partial<ComponentProps<typeof SetCell>>;
   stopARepShortOfA: string;
   title: string;
+  value4: string;
 }
 
 export interface BuilderViewProps {
@@ -2047,12 +2053,9 @@ export function BuilderView({
                 className="w-86 shrink-0 self-stretch"
                 content={
                   <>
-                    <Select
-                      defaultValue="An exercise for each level"
-                      {...sidePanel.selectTriggerSelect}
-                    >
+                    <Select defaultValue={sidePanel.value4} {...sidePanel.selectTriggerSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>An exercise for each level</SelectValue>
+                        <SelectValue>{sidePanel.value4}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>{selectTriggerChildren}</SelectContent>
                     </Select>
@@ -2607,12 +2610,9 @@ export function BuilderView({
                 className="w-86 shrink-0 self-stretch"
                 content={
                   <>
-                    <Select
-                      defaultValue="An exercise for each level"
-                      {...sidePanel.selectTriggerSelect}
-                    >
+                    <Select defaultValue={sidePanel.value9} {...sidePanel.selectTriggerSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>An exercise for each level</SelectValue>
+                        <SelectValue>{sidePanel.value9}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>{selectTriggerChildren}</SelectContent>
                     </Select>
@@ -3241,12 +3241,9 @@ export function BuilderView({
                 className="w-86 shrink-0 self-stretch"
                 content={
                   <>
-                    <Select
-                      defaultValue="Everyone does the same"
-                      {...sidePanel.selectTriggerSelect}
-                    >
+                    <Select defaultValue={sidePanel.value} {...sidePanel.selectTriggerSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>Everyone does the same</SelectValue>
+                        <SelectValue>{sidePanel.value}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>{selectTriggerChildren}</SelectContent>
                     </Select>
@@ -3602,7 +3599,7 @@ export function BuilderView({
                         <>
                           <Input
                             className="h-9 self-stretch"
-                            defaultValue="ring support"
+                            defaultValue={sidePanel.value}
                             {...sidePanel.inputInput}
                           />
                           <CommandGroup
@@ -5716,12 +5713,9 @@ export function BuilderView({
                 className="w-86 shrink-0 self-stretch"
                 content={
                   <>
-                    <Select
-                      defaultValue="Everyone does the same"
-                      {...sidePanel.selectTriggerSelect}
-                    >
+                    <Select defaultValue={sidePanel.value3} {...sidePanel.selectTriggerSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>Everyone does the same</SelectValue>
+                        <SelectValue>{sidePanel.value3}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>{selectTriggerChildren}</SelectContent>
                     </Select>
@@ -6246,12 +6240,9 @@ export function BuilderView({
                 className="w-86 shrink-0 self-stretch"
                 content={
                   <>
-                    <Select
-                      defaultValue="Everyone does the same"
-                      {...sidePanel.selectTriggerSelect}
-                    >
+                    <Select defaultValue={sidePanel.value4} {...sidePanel.selectTriggerSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>Everyone does the same</SelectValue>
+                        <SelectValue>{sidePanel.value4}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>{selectTriggerChildren}</SelectContent>
                     </Select>
@@ -6764,12 +6755,9 @@ export function BuilderView({
                 className="w-86 shrink-0 self-stretch"
                 content={
                   <>
-                    <Select
-                      defaultValue="Everyone does the same"
-                      {...sidePanel.selectTriggerSelect}
-                    >
+                    <Select defaultValue={sidePanel.value3} {...sidePanel.selectTriggerSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>Everyone does the same</SelectValue>
+                        <SelectValue>{sidePanel.value3}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>{selectTriggerChildren}</SelectContent>
                     </Select>

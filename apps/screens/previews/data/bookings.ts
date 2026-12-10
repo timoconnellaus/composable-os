@@ -247,6 +247,13 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     state: "booked",
     position: null,
     holderId: "hold_1",
+    // Booked a day before, and in time to cancel until an hour before it starts.
+    bookedAt: klass.startsAt
+      ? new Date(Date.parse(klass.startsAt) - 86_400_000).toISOString()
+      : null,
+    cancelBy: klass.startsAt
+      ? new Date(Date.parse(klass.startsAt) - 3_600_000).toISOString()
+      : null,
     dropInOrderId: null,
     classId: klass.id,
     title: klass.title,

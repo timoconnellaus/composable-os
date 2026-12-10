@@ -36,9 +36,27 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     extensions: [".web.tsx", ".web.ts", ".web.js", ".tsx", ".ts", ".mjs", ".js", ".jsx", ".json"],
   },
-  // A part's own dependency found late re-bundles React under the page (a hook then reads null):
-  // cmdk (ui-command) is bundled at the start.
-  optimizeDeps: { include: ["cmdk"] },
+  // Bundled together at the start: the dependency scan cannot follow the admin's virtual modules,
+  // so without this a dependency found later (React Native, Radix, cmdk) is bundled again with React, and
+  // the page holds two Reacts (a native preview throws "useContext of null").
+  optimizeDeps: {
+    include: [
+      "@tanstack/react-query",
+      // cmdk (ui-command): a part's own dependency found late re-bundles React the same way.
+      "cmdk",
+      "class-variance-authority",
+      "clsx",
+      "lucide-react",
+      "radix-ui",
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react-native",
+      "react/jsx-dev-runtime",
+      "react/jsx-runtime",
+      "tailwind-merge",
+    ],
+  },
   define: { __DEV__: "false" },
   server: { fs: { allow: [REPO_ROOT] } },
   build: { outDir: "dist", emptyOutDir: true },

@@ -2,7 +2,13 @@
   "name": "programs-native-history",
   "pack": "programs",
   "skin": "native",
-  "operations": ["my.list", "record.list", "x.programs.sessionGet", "x.programs.logUpdate"],
+  "operations": [
+    "my.list",
+    "record.list",
+    "x.programs.sessionGet",
+    "x.programs.logUpdate",
+    "x.programs.logRemove"
+  ],
   "files": ["history-screen.tsx", "LICENSE"],
   "dependsOn": ["native-base"],
   "packages": {

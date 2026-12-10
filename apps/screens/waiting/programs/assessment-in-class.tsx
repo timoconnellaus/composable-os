@@ -12,12 +12,12 @@ import { SetRow } from "../../../../blocks/native-base/set-row.tsx";
 export interface AssessmentInClassViewSetRow
   extends Pick<ComponentProps<typeof SetRow>, "onTarget" | "onTick"> {
   id: string;
+  n: string;
+  n2: string;
   unit: string;
   state: NonNullable<ComponentProps<typeof SetRow>["state"]>;
   set: NonNullable<ComponentProps<typeof SetRow>["set"]>;
   value: NonNullable<ComponentProps<typeof SetRow>["value"]>;
-  targetLabel?: NonNullable<ComponentProps<typeof SetRow>["targetLabel"]>;
-  tickLabel?: NonNullable<ComponentProps<typeof SetRow>["tickLabel"]>;
 }
 
 export interface AssessmentInClassViewProps {
@@ -161,8 +161,8 @@ export function AssessmentInClassView({
                         value={setRow.value}
                         unit={setRow.unit}
                         hasEffort={false}
-                        tickLabel={setRow.tickLabel}
-                        targetLabel={setRow.targetLabel}
+                        tickLabel={`Set ${setRow.n2} done` /* TODO-words */}
+                        targetLabel={`Change set ${setRow.n}` /* TODO-words */}
                         onTick={setRow.onTick}
                         onTarget={setRow.onTarget}
                       />

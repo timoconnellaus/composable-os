@@ -43,6 +43,10 @@ export interface PropertyViewRecordTab {
 
 export interface PropertyViewWorkRow3 {
   id: string;
+  fact2: NonNullable<ComponentProps<typeof WorkRow>["fact2"]>;
+  fact3: NonNullable<ComponentProps<typeof WorkRow>["fact3"]>;
+  line: NonNullable<ComponentProps<typeof WorkRow>["line"]>;
+  title: NonNullable<ComponentProps<typeof WorkRow>["title"]>;
 }
 
 export interface PropertyViewQueueGroup {
@@ -469,8 +473,8 @@ export function PropertyView({
                     className="self-stretch"
                     state="default"
                     divider={false}
-                    fact2="Limit $400"
-                    fact3="Tenant texted Mon"
+                    fact2={workRow.fact2}
+                    fact3={workRow.fact3}
                     hasAction={false}
                     hasAttention={false}
                     hasFact1={false}
@@ -478,9 +482,9 @@ export function PropertyView({
                     hasFact3
                     hasLine
                     hasName={false}
-                    line="WO‑48190 · not booked yet"
+                    line={workRow.line}
                     strongFact2={false}
-                    title="Blocked shower drain"
+                    title={workRow.title}
                   />
                 ))}
                 count={queueGroup.count}

@@ -426,12 +426,20 @@ describe("logging and reading, as a coach", () => {
       "Ring row",
     ]);
 
-    const day = await host.runTool<{ sessions: { id: string }[] }>(
+    const day = await host.runTool<{ sessions: { id: string }[]; coachName?: string }>(
       "today",
       { date: "2026-12-07", personId: "per_ada" },
       { caller: STAFF },
     );
     expect(day.sessions.map((s) => s.id)).toEqual([session]);
+    // Who assigned the program, named even on a day with nothing planned.
+    expect(day.coachName).toBe("Coach Sam");
+    const empty = await host.runTool<{ sessions: unknown[]; coachName?: string }>(
+      "today",
+      { date: "2026-12-06", personId: "per_ada" },
+      { caller: STAFF },
+    );
+    expect(empty).toMatchObject({ sessions: [], coachName: "Coach Sam" });
 
     const done = await host.runTool<{ changed: boolean; session: { state: string } }>(
       "sessionComplete",
