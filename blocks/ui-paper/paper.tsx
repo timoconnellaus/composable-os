@@ -91,19 +91,21 @@ import type { ReactNode } from "react";
 
 export interface PaperProps extends Omit<ComponentProps<"div">, "children" | "content"> {
   content?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
-export function Paper({ content, className, ...props }: PaperProps) {
+export function Paper({ content, breakpoint, className, ...props }: PaperProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex flex-col md:px-10 md:pt-10 md:pb-11 items-start bg-card border border-border rounded-[4px] shadow-sm overflow-hidden light max-md:px-5 max-md:pt-5 max-md:pb-6",
+        "flex flex-col desk:px-10 desk:pt-10 desk:pb-11 items-start bg-card border border-border rounded-[4px] shadow-sm overflow-hidden light phone:px-5 phone:pt-5 phone:pb-6",
         className,
       )}
       {...props}
     >
-      <div className="flex flex-col md:gap-6 items-start self-stretch max-md:gap-4">{content}</div>
+      <div className="flex flex-col desk:gap-6 items-start self-stretch phone:gap-4">{content}</div>
     </div>
   );
 }
@@ -116,25 +118,35 @@ export interface PaperHeadProps extends Omit<ComponentProps<"div">, "children" |
   fromLines: string;
   title: string;
   number: string;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
-export function PaperHead({ from, fromLines, title, number, className, ...props }: PaperHeadProps) {
+export function PaperHead({
+  from,
+  fromLines,
+  title,
+  number,
+  breakpoint,
+  className,
+  ...props
+}: PaperHeadProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex md:flex-wrap md:gap-x-6 md:gap-y-4 items-start max-md:flex-col max-md:gap-3",
+        "flex desk:flex-wrap desk:gap-x-6 desk:gap-y-4 items-start phone:flex-col phone:gap-3",
         className,
       )}
       {...props}
     >
-      <div className="flex flex-col gap-0.5 items-start md:min-w-0 md:flex-1 md:min-w-50 max-md:self-stretch">
+      <div className="flex flex-col gap-0.5 items-start desk:min-w-0 desk:flex-1 desk:min-w-50 phone:self-stretch">
         <h4 className="self-stretch text-base font-semibold text-foreground">{from}</h4>
         <span className="self-stretch text-xs text-muted-foreground whitespace-pre-line">
           {fromLines}
         </span>
       </div>
-      <div className="flex flex-col gap-0.5 md:items-end md:shrink-0 md:max-w-full max-md:items-start">
+      <div className="flex flex-col gap-0.5 desk:items-end desk:shrink-0 desk:max-w-full phone:items-start">
         <span className="text-xl font-semibold text-foreground">{title}</span>
         <span className="text-[13px] leading-4.5 text-muted-foreground">{number}</span>
       </div>

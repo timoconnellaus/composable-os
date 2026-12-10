@@ -77,6 +77,7 @@ export function ClassListView({
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
+                  breakpoint="desktop"
                   state="default"
                   action={
                     <Checkbox

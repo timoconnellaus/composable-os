@@ -4,14 +4,16 @@ import type { ComponentProps, ReactNode } from "react";
 
 export interface QueueProps extends Omit<ComponentProps<"div">, "children"> {
   groups?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
-export function Queue({ groups, className, ...props }: QueueProps) {
+export function Queue({ groups, breakpoint, className, ...props }: QueueProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex flex-col md:gap-5 md:px-6 md:pt-5 md:pb-8 items-start max-md:gap-4 max-md:px-4 max-md:pt-4 max-md:pb-6",
+        "flex flex-col desk:gap-5 desk:px-6 desk:pt-5 desk:pb-8 items-start phone:gap-4 phone:px-4 phone:pt-4 phone:pb-6",
         className,
       )}
       {...props}
@@ -33,6 +35,7 @@ export interface QueueGroupProps extends Omit<ComponentProps<"div">, "children">
   hasNote?: boolean;
   note?: string;
   rows?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -43,11 +46,16 @@ export function QueueGroup({
   hasNote = false,
   note,
   rows,
+  breakpoint,
   className,
   ...props
 }: QueueGroupProps) {
   return (
-    <div className={cn("flex flex-col gap-2 items-start", className)} {...props}>
+    <div
+      data-breakpoint={breakpoint}
+      className={cn("flex flex-col gap-2 items-start", className)}
+      {...props}
+    >
       <div className="flex gap-2 items-center">
         <span
           className={cn(
@@ -90,6 +98,7 @@ export interface WorkRowProps extends Omit<ComponentProps<"div">, "children" | "
   fact3?: string;
   hasAction?: boolean;
   action?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -112,11 +121,13 @@ export function WorkRow({
   fact3,
   hasAction = false,
   action,
+  breakpoint,
   className,
   ...props
 }: WorkRowProps) {
   return (
     <div
+      data-breakpoint={breakpoint}
       className={cn(
         "flex flex-col items-start",
         state === "default" && "hover:bg-muted/50",
@@ -126,28 +137,30 @@ export function WorkRow({
       {...props}
     >
       {divider && <div className="h-px shrink-0 self-stretch bg-border" />}
-      <div className="flex md:gap-4 px-4 md:py-3 md:items-center self-stretch max-md:flex-col max-md:gap-2.5 max-md:pt-3 max-md:pb-3.5 max-md:items-start">
-        <div className="flex flex-col gap-0.5 items-start md:min-w-0 md:flex-1 max-md:self-stretch">
+      <div className="flex desk:gap-4 px-4 desk:py-3 desk:items-center self-stretch phone:flex-col phone:gap-2.5 phone:pt-3 phone:pb-3.5 phone:items-start">
+        <div className="flex flex-col gap-0.5 items-start desk:min-w-0 desk:flex-1 phone:self-stretch">
           <span className="self-stretch text-sm font-medium text-foreground">{title}</span>
-          <div className="flex md:gap-2 md:items-center self-stretch max-md:flex-col max-md:gap-0.5 max-md:items-start">
+          <div className="flex desk:gap-2 desk:items-center self-stretch phone:flex-col phone:gap-0.5 phone:items-start">
             {hasAttention && (
-              <span className="md:shrink-0 text-xs font-medium text-destructive">{attention}</span>
+              <span className="desk:shrink-0 text-xs font-medium text-destructive">
+                {attention}
+              </span>
             )}
-            {hasName && <span className="text-xs text-muted-foreground md:hidden">{name}</span>}
+            {hasName && <span className="text-xs text-muted-foreground desk:hidden">{name}</span>}
             {hasName && (
-              <div className="flex gap-1.5 items-center shrink-0 max-md:hidden">
+              <div className="flex gap-1.5 items-center shrink-0 phone:hidden">
                 <span className="shrink-0 text-xs text-muted-foreground">{name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">·</span>
               </div>
             )}
             {hasLine && (
-              <span className="md:min-w-0 md:flex-1 md:min-w-6 text-xs text-muted-foreground md:truncate max-md:self-stretch">
+              <span className="desk:min-w-0 desk:flex-1 desk:min-w-6 text-xs text-muted-foreground desk:truncate phone:self-stretch">
                 {line}
               </span>
             )}
           </div>
         </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 items-center self-stretch md:hidden">
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 items-center self-stretch desk:hidden">
           {hasFact1 && (
             <span className="shrink-0 max-w-full text-xs text-muted-foreground">{fact1}</span>
           )}
@@ -164,27 +177,27 @@ export function WorkRow({
           )}
         </div>
         {hasFact1 && (
-          <span className="w-38 shrink-0 text-[13px] leading-4.5 text-muted-foreground truncate max-md:hidden">
+          <span className="w-38 shrink-0 text-[13px] leading-4.5 text-muted-foreground truncate phone:hidden">
             {fact1}
           </span>
         )}
         {hasFact2 && (
-          <span className="shrink-0 min-w-23 text-[13px] leading-4.5 text-muted-foreground truncate max-md:hidden">
+          <span className="shrink-0 min-w-23 text-[13px] leading-4.5 text-muted-foreground truncate phone:hidden">
             {fact2}
           </span>
         )}
         {strongFact2 && (
-          <span className="shrink-0 min-w-23 text-[13px] leading-4.5 font-semibold text-primary-ink truncate max-md:hidden">
+          <span className="shrink-0 min-w-23 text-[13px] leading-4.5 font-semibold text-primary-ink truncate phone:hidden">
             {fact2}
           </span>
         )}
         {hasFact3 && (
-          <span className="w-47 shrink-0 text-[13px] leading-4.5 text-muted-foreground truncate max-md:hidden">
+          <span className="w-47 shrink-0 text-[13px] leading-4.5 text-muted-foreground truncate phone:hidden">
             {fact3}
           </span>
         )}
         {hasAction && (
-          <div className="flex gap-2 md:justify-end items-center md:w-40 md:shrink-0 max-md:flex-col max-md:self-stretch">
+          <div className="flex gap-2 desk:justify-end items-center desk:w-40 desk:shrink-0 phone:flex-col phone:self-stretch">
             {action}
           </div>
         )}
