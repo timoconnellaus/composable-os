@@ -1153,6 +1153,22 @@ describe("layers placed by position", () => {
     expect(t.code).toMatch(/caption=\{"arrived of 3 sent"/);
   });
 
+  it("data named as a state takes another name: the state is its prop (My day's done count)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      page: true,
+      literal: true,
+      draw: "map",
+      states: "done=89599,pulledUp=90023",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.code).toContain("done?: boolean;");
+    expect(r.code).toMatch(/done2: number;/);
+  });
+
   it("keyed words some rows show and others do not are an optional field of each row", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

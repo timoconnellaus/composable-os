@@ -277,7 +277,8 @@ function addProp(ctx, wanted, def) {
     JSON.stringify(ctx.props.get(name).sig) === JSON.stringify(def.sig ?? def.type)
   )
     return name;
-  for (let i = 2; ctx.props.has(name) || RESERVED.has(name); i++) name = `${camel(wanted)}${i}`;
+  for (let i = 2; ctx.props.has(name) || RESERVED.has(name) || ctx.stateNames?.has(name); i++)
+    name = `${camel(wanted)}${i}`;
   ctx.props.set(name, { ...def, sig: def.sig ?? def.type });
   return name;
 }
@@ -294,6 +295,7 @@ function addScreenProp(ctx, wanted, def) {
     const free =
       !used.has(name) &&
       !RESERVED.has(name) &&
+      !ctx.stateNames?.has(name) &&
       (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));
     if (free) break;
     name = `${base}${i}`;
