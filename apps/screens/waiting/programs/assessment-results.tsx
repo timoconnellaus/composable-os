@@ -70,10 +70,12 @@ export interface AssessmentResultsViewProps {
   historyPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   facts: string;
   note: string;
+  tagLabel: string;
   name: string;
   steps: AssessmentResultsViewStep[];
   measureRows: AssessmentResultsViewMeasureRow[];
   facts2: string;
+  tagLabel2: string;
   name2: string;
   measureRows2: AssessmentResultsViewMeasureRow2[];
   note2: string;
@@ -115,10 +117,12 @@ export function AssessmentResultsView({
   historyPress,
   facts,
   note,
+  tagLabel,
   name,
   steps,
   measureRows,
   facts2,
+  tagLabel2,
   name2,
   measureRows2,
   note2,
@@ -234,7 +238,7 @@ export function AssessmentResultsView({
                           hasUnder
                           label=""
                           note={note}
-                          tag={"Progression" /* TODO-words */}
+                          tag={tagLabel}
                           title={name}
                           under={
                             <>
@@ -274,7 +278,7 @@ export function AssessmentResultsView({
                           hasTag
                           hasUnder
                           label=""
-                          tag={"Assessment" /* TODO-words */}
+                          tag={tagLabel2}
                           title={name2}
                           under={measureRows2.map((measureRow) => (
                             <MeasureRow
@@ -304,6 +308,7 @@ export function AssessmentResultsView({
                             columns={
                               <>
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-33"
                                   tone="main"
                                   value="40"
                                   label={week3}
@@ -312,18 +317,21 @@ export function AssessmentResultsView({
                                   share={barColumnShare}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-34"
                                   tone="main"
                                   value="42"
                                   label={week4}
                                   share={barColumnShare2}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-35.25"
                                   tone="main"
                                   value="44"
                                   label={week5}
                                   share={barColumnShare3}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-30.75"
                                   tone="main"
                                   value="36"
                                   label={week6}
@@ -332,12 +340,14 @@ export function AssessmentResultsView({
                                   share={barColumnShare}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-36.25"
                                   tone="main"
                                   value="46"
                                   label={week7}
                                   share={barColumnShare4}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-37.5"
                                   tone="strong"
                                   value="48"
                                   label={week8}
@@ -346,12 +356,14 @@ export function AssessmentResultsView({
                                   share={barColumnShare}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-33"
                                   tone="main"
                                   value="40"
                                   label={week9}
                                   share={barColumnShare5}
                                 />
                                 <BarColumn
+                                  className="min-w-0 flex-1 h-24.25"
                                   tone="main"
                                   value="24"
                                   label={week10}
@@ -381,7 +393,7 @@ export function AssessmentResultsView({
         }
       />
       <Sheet open onOpenChange={sheetOnOpenChange}>
-        <SheetContent side="right" showCloseButton>
+        <SheetContent side="right" size="wide" showCloseButton>
           <SheetHeader>
             <SheetTitle>{chartTitle}</SheetTitle>
             <SheetDescription>{summary3}</SheetDescription>

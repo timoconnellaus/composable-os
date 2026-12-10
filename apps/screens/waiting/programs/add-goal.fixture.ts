@@ -1,0 +1,156 @@
+// The sample data of AddGoalView's frames (design/apps/gym.figcraft#184661), written by design/tools/gen.mjs
+// --fixture: each frame's rows and data as the design draws them, edited by the step into the
+// operation's output shape. A frames check draws the screen with each (design/frames.json).
+import type { AddGoalViewProps } from "./add-goal.tsx";
+
+export const fixture = {
+  /** Frame 184661. */
+  main: {
+    // Each column's value over the chart's largest, as the design draws the bars.
+    barColumnShare: 55 / 67.5,
+    barColumnShare2: 60 / 67.5,
+    barColumnShare3: 62.5 / 67.5,
+    barColumnShare4: 65 / 67.5,
+    barColumnShare5: 1,
+    barColumnShare6: 18 / 32,
+    barColumnShare7: 24 / 32,
+    barColumnShare8: 28 / 32,
+    barColumnShare9: 30 / 32,
+    barColumnShare10: 1,
+    summary: "The Athlete · member since Mon 3 Aug · coach Tess Walker",
+    personName: "Nina Kowalski",
+    facts: "No progress in 6 weeks",
+    note: "Set by Nina, Mon 2 Nov. Hands 20 cm from the floor since Mon 26 Oct.",
+    name: "Pancake, chest to the floor",
+    facts2: "Heel pulls since Tue 17 Nov",
+    note2: "Set with Tess, Mon 12 Oct.",
+    tagLabel: "Progression",
+    title: "Freestanding handstand, 30 s",
+    steps: [
+      {
+        id: "1",
+        name: "Chest to wall",
+        state: "done",
+        number: "1",
+      },
+      {
+        id: "2",
+        name: "Heel pulls",
+        state: "current",
+        number: "2",
+      },
+      {
+        id: "3",
+        name: "Kick-up",
+        state: "planned",
+        number: "3",
+      },
+      {
+        id: "4",
+        name: "Freestanding",
+        state: "planned",
+        number: "4",
+      },
+    ],
+    facts3: "67.5 kg of 80 kg",
+    note3: "Set with Tess, Mon 12 Oct.",
+    title2: "Back squat, 80 kg for 5",
+    measure: "Best set of 5",
+    note4: "Share of sets · short on Skill and Mobility",
+    bars: [
+      {
+        id: "1",
+        tone: "main",
+      },
+      {
+        id: "2",
+        tone: "quiet",
+      },
+    ],
+    value: "46%",
+    bars2: [
+      {
+        id: "1",
+        tone: "main",
+      },
+      {
+        id: "2",
+        tone: "quiet",
+      },
+    ],
+    value2: "22%",
+    bars3: [
+      {
+        id: "1",
+        tone: "main",
+      },
+      {
+        id: "2",
+        tone: "quiet",
+      },
+    ],
+    value3: "12%",
+    bars4: [
+      {
+        id: "1",
+        tone: "main",
+      },
+      {
+        id: "2",
+        tone: "quiet",
+      },
+    ],
+    value4: "8%",
+    bars5: [
+      {
+        id: "1",
+        tone: "main",
+      },
+      {
+        id: "2",
+        tone: "quiet",
+      },
+    ],
+    value5: "6%",
+    bars6: [
+      {
+        id: "1",
+        tone: "main",
+      },
+      {
+        id: "2",
+        tone: "quiet",
+      },
+    ],
+    value6: "6%",
+    outlineRows: [
+      {
+        id: "1",
+        facts: "Week 6 · Mon, Wed, Fri · Tess Walker",
+        title: "Lower strength, 12 weeks",
+      },
+      {
+        id: "2",
+        facts: "Week 6 · Tue 5:30 pm · Kai Mercer",
+        title: "Handstands, term 4",
+      },
+    ],
+    label: "Back squat, best set of 5",
+    note5: "kg",
+    month: "Aug",
+    month2: "Sep",
+    month3: "Oct",
+    value7: 62.5,
+    month4: "Nov",
+    month5: "Dec",
+    weight: 67.5,
+    name6: "Chest-to-wall handstand, longest hold",
+    month6: "Aug",
+    month7: "Sep",
+    month8: "Oct",
+    month9: "Nov",
+    month10: "Dec",
+    detail: "With Tess Walker, today",
+    personName2: "Nina Kowalski",
+  },
+} satisfies Record<string, Partial<AddGoalViewProps>>;

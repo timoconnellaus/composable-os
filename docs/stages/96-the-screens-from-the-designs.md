@@ -489,23 +489,33 @@ parallel).
   13 files (adds bookings-check-in-code, door, kiosk). e2e: memberships.spec.ts.
 
 - **Step 10** — in progress — branch `stage/screens-10` — Gym: training (the member's app, the coach, a class's session).
-  18 regions generated (`--literal --page`) with fixtures: Training, Session,
-  Exercise (and rest, no signal, not saved), Timed, Timed running, Set, Finish, Done, History, Past
-  session, Correct set, Progress, Exercise progress, Class session, Class levels, Coach's client,
-  Client session (and its log sheet), Log set. Wired to their operations: Today (TodayScreen:
-  x.programs.today, the member's sessions this week, x.programs.progress), History (past
-  sessions, a session set by set, a set corrected or removed: x.programs.logUpdate, logRemove
-  through a new `useRemoveSet`), Progress (x.programs.progress, x.programs.history). The session
-  log, Done and the coach's log wait on design items 1-8 (words with values, blocks as a group).
-  Generator (stage/screens-10-gen): 529da242f phone presses, f94bbb0fb a sheet one width opens in
-  AtWidth, e1fd37913 currency only for money, 43bb71a4d words with values (`key: words {name}`),
-  45577b16d t(key, values), db439d6f2 a pressed picture and `--press root=onPress`, ebeca8e04 a
-  set cell is typed in. Parts: Hero pressable (onPress), BackHeader without its left pull. Frames:
-  25 of 33 match; the rest wait on the BackHeader/EmptyState line link (fixer 73) and the Sheet's
-  width. TODO-words: 86 across the 18 regions. e2e: not yet run (the session spec waits on the
-  session log).
+  18 regions generated (`--literal --page`) with fixtures: Training, Session, Exercise (and rest,
+  no signal, not saved), Timed, Timed running, Set, Finish, Done, History, Past session, Correct
+  set (and refused), Progress, Exercise progress, Class session, Class levels, Coach's client,
+  Client session (and its log sheet), Log set. Wired: Today (TodayScreen: x.programs.today, which
+  now says who assigned the latest program, `coachName`, 0964f018b; x.programs.progress),
+  History (past sessions, a session set by set, a set corrected or removed: logUpdate, logRemove
+  through `useRemoveSet`), Progress (progress, history), the session's lines (`describeSets`).
+  Generator: phone presses, a sheet one width opens in AtWidth, currency only for money, words
+  with values (`key: words {name}`), `--press root=onPress`, a set cell typed in. Frames: 33 of
+  33 match. TODO-words: 95. e2e: programs.spec.ts passes (4 journeys).
 
-- **Step 11** — not built — needs: step 1 — Gym: programs (the builder, the bank, publishing)
+- **Step 11** — in progress — branch `stage/screens-11` — Gym: programs (the builder, the bank, publishing).
+  Generated with fixtures: the builder (BuilderView, 17 states, phone), Weeks, Programs (desk and
+  phone), History (web), the bank (BankView: main, empty, open) and 18 waiting screens
+  (`apps/screens/waiting/programs`: goals, assessments, coverage, intended balance, training
+  profile, my results, photos, coaches); parts in `programs-parts` (ProgramLine, ProgramSession
+  and others). Wired: Programs (ProgramList over usePrograms, drafts then published, New program,
+  the assistant's draft), the exercise bank (ExerciseBank over useBank, `x.programs.bankUsage`,
+  new: how many programs use each exercise, a coach's too; filters by equipment, body area and
+  level; a row opens the exercise; Edit only for who may change it). Not designed yet, kept below
+  their views: the add and edit exercise form, Import and Draft from the bank. Gaps: a program's
+  maker (who) and running weeks wait on the host. Generator: a screen presses a part by its name,
+  a row's field another row names stays, a chooser is named by its words (allEquipmentSelect).
+  Frames check: an open menu's content is compared as its own. Frames: 51 of 54 match; 153882 and
+  157935 wait on gym.figcraft's Command copy, 207337 on its DropdownMenuRadio copy. TODO-words:
+  701 across 37 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
+  the host).
 
 - **Step 12** — not built — needs: step 1 — Gym: progress photos
 

@@ -1098,6 +1098,23 @@ describe("layers placed by position", () => {
     expect(specLine(spec)).toContain("--draw run");
   });
 
+  it("names a chooser with no label for the words it shows until chosen (the bank's filters)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "183619",
+      name: "BankView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-bank/bank-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    for (const chooser of ["allEquipment", "allBodyAreas", "allLevels"]) {
+      expect(r.code).toContain(`${chooser}Select?: Partial<ComponentProps<typeof Select>>;`);
+      expect(r.code).toContain(`<SelectContent>{${chooser}Options}</SelectContent>`);
+    }
+    expect(r.code).not.toContain("selectTriggerSelect");
+  });
+
   it("gives each Select a person chooses with its own choices, and the chosen one's words", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
@@ -2462,6 +2479,51 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("keeps a row's field that another row's own prop names when a list inside takes one", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "152300",
+      name: "BuilderView",
+      page: true,
+      literal: true,
+    });
+    // Each block's note is the block's, though a row's note inside one block is the row list's.
+    const used = new Set([...r.code.matchAll(/\boutlineGroup\.(\w+)/g)].map((m) => m[1]));
+    const types = [
+      ...r.code.matchAll(/export interface (BuilderViewOutlineGroup\d*) \{([^}]*)\}/g),
+    ];
+    for (const f of used)
+      expect(types.some((t) => new RegExp(`\\b${f}\\??:`).test(t[2]))).toBe(true);
+    expect(used.has("note")).toBe(true);
+  });
+
+  it("presses an instance on a screen by its part's name (a layer named 'ProgramLine / phone')", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "162329",
+      name: "ProgramsView",
+      page: true,
+      literal: true,
+      phone: "177073",
+      press: "ProgramLine,ProgramLinePhone",
+    });
+    // Each row at each width takes its own press.
+    expect(r.code).toMatch(/\{\.\.\.phone\.programLinePhonePress\}/);
+    expect(r.code).toMatch(/\{\.\.\.programLine\.programLinePress\}/);
+  });
+
+  it("draws a part its link places by value (a Tick's at) with the value left to the code", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "184435",
+      name: "TrainingProfileView",
+      page: true,
+      literal: true,
+    });
+    // The design places the Tick on a MeasureRow's track; where it lies is the data's.
+    expect(r.code).toMatch(/<Tick [^>]*at=\{tickAt\}/);
+  });
+
   it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2821,6 +2883,34 @@ describe("the frames check's structure check", () => {
     ]);
   });
 
+  it("compares an open menu's content as the menu's own, wherever the code opens it", () => {
+    const menuNames = new Set(["OutlineRow", "DropdownMenuContent", "DropdownMenuItem"]);
+    // The design draws the menu over the page, after the rows; the code opens it from the first.
+    const menuWant = {
+      parts: [
+        { name: "OutlineRow", path: "rows / OutlineRow" },
+        { name: "OutlineRow", path: "rows / OutlineRow" },
+        { name: "DropdownMenuContent", path: "DropdownMenu", menu: true },
+        { name: "DropdownMenuItem", path: "DropdownMenu / items / DropdownMenuItem", menu: true },
+      ],
+      texts: [],
+    };
+    const part = (name, menu = false) => ({ name, own: true, svg: false, shown: true, menu });
+    const found = {
+      parts: [
+        part("OutlineRow"),
+        part("DropdownMenuContent", true),
+        part("DropdownMenuItem", true),
+        part("OutlineRow"),
+      ],
+      texts: [],
+    };
+    expect(compare(menuWant, found, menuNames)).toEqual([]);
+    found.parts.splice(2, 1);
+    expect(compare(menuWant, found, menuNames)).toEqual([
+      "missing DropdownMenuItem: DropdownMenu / items / DropdownMenuItem",
+    ]);
+  });
   it("names a part drawn in another variant than the design's, by the prop its link passes", () => {
     const rows = {
       parts: [

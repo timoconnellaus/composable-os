@@ -1086,6 +1086,14 @@ function drawnPlace(ctx, el, n) {
   return el;
 }
 
+/** An instance whose link places it by a value the code gives (`<Tick at=… />`). */
+function placedByValue(ctx, n) {
+  const info = componentOf(ctx.doc, n);
+  if (!info) return false;
+  const link = linkOf(ctx.doc, info.comp, info.set, ctx.opts.connect);
+  return /\sat=(…|\{…\})/.test(link?.template ?? "");
+}
+
 export function build(
   ctx,
   n,
@@ -1133,6 +1141,14 @@ export function build(
       el.pinned = true;
       return el;
     }
+    // A part its link places by value (a Tick's at, along a MeasureRow's track): where the design
+    // drew it is data, which the code gives.
+    if (n.type === "instance" && placedByValue(ctx, n))
+      return build(
+        ctx,
+        { ...n, child_layout: { ...c, absolute: false } },
+        { parentLayout, key, inSlot },
+      );
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
@@ -2395,6 +2411,9 @@ function buildPart(ctx, n, el, parentLayout) {
   if (
     ctx.mode === "screen" &&
     (ctx.press.has(n.name ?? "") ||
+      // or by its part's name, the one a layer named "ProgramLine / phone" (a slash and spaces
+      // a marker line cannot hold) is drawn with
+      (link.name && ctx.press.has(link.name)) ||
       (said && ctx.press.has(said)) ||
       // A control (a button, a tab, a toggle) is pressed wherever a screen draws it, unless its
       // link leaves its handler to the code already (onPress={…}).
@@ -2415,9 +2434,13 @@ function buildPart(ctx, n, el, parentLayout) {
   // its value and its change from the hand-written export, named for what it holds: its Field's
   // label key (trade.timeOff.form.from is fromInput), else its own key or {field}.
   if (ctx.mode === "screen" && !el.press && INPUT.test(info.name ?? "")) {
-    const said = fieldKey(doc, n);
     // A chooser drawn by its trigger (Select's) takes its value on the part its link opens with.
     const root = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
+    // A chooser with no label of its own is named for the words it shows until chosen
+    // (gym.programs.bank.allEquipment is allEquipmentSelect).
+    const said =
+      fieldKey(doc, n) ??
+      (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
     if (root !== link.name) el.pressOn = root;
     el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
       unique: true,

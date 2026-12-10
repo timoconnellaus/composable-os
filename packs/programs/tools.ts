@@ -1064,6 +1064,50 @@ export const history = defineTool({
   },
 });
 
+/** Every bank exercise a layout names, wherever it is (a warm-up, an item, a level). */
+function exercisesNamed(layout: unknown, into = new Set<string>()): Set<string> {
+  if (Array.isArray(layout)) for (const v of layout) exercisesNamed(v, into);
+  else if (layout && typeof layout === "object")
+    for (const [k, v] of Object.entries(layout)) {
+      if (k === "exercise" && typeof v === "string") into.add(v);
+      else exercisesNamed(v, into);
+    }
+  return into;
+}
+
+export const bankUsage = defineTool({
+  description:
+    "How many programs use each bank exercise: the working copy of every program this person " +
+    "may read, counted once a program however often it names the exercise. Give exerciseIds for " +
+    "those only; an exercise no program uses is 0. What the bank's list shows beside each " +
+    "exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.",
+  input: z.object({ exerciseIds: z.array(id).max(500).optional() }),
+  output: z.object({
+    usage: z.array(z.object({ exerciseId: z.string(), programs: z.number() })),
+    capped: z.boolean().describe("More programs than were read: the counts may be low"),
+  }),
+  risk: "read",
+  audiences: ["staff"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const programs = await all(
+      ctx,
+      PROGRAM,
+      undefined,
+      { field: "updatedAt", direction: "desc" },
+      2000,
+    );
+    const counts = new Map<string, number>();
+    for (const p of programs.items)
+      for (const e of exercisesNamed(p.values.layout)) counts.set(e, (counts.get(e) ?? 0) + 1);
+    const ids = input.exerciseIds ?? [...counts.keys()].sort();
+    return {
+      usage: ids.map((exerciseId) => ({ exerciseId, programs: counts.get(exerciseId) ?? 0 })),
+      capped: programs.capped,
+    };
+  },
+});
+
 export const progress = defineTool({
   description:
     "A person's training at a glance: for each exercise they logged, how many sets, the first " +
