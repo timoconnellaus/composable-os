@@ -914,6 +914,7 @@ export async function ensureContainers(
         max_instances: container.maxInstances,
         instances: 0,
         durable_objects: { namespace_id: namespace.id },
+        scheduling_policy: "durable_object",
       });
       log(`  made the container application ${name} (${shown})`);
       continue;
