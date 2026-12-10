@@ -3313,6 +3313,9 @@ describe("a toggle group's first choice on a screen", () => {
     expect(view("packs/jobs/blocks/jobs-schedule/day-view.tsx")).toContain(
       "defaultValue={togglesValue}",
     );
+  });
+});
+
 describe("a part a link's hole holds, shown by a boolean of its name", () => {
   it("draws PageHeader's count as the PageCount it holds, its number the screen's data", () => {
     const r = generate({
@@ -3361,6 +3364,8 @@ describe("a sample day in a fixture, from the words the design draws", () => {
     expect(sampleDay("5 Jan")).toBe("2026-01-05");
     expect(sampleDay("Due 4 Nov")).toBe("2026-11-04");
     expect(sampleDay("no date here")).toBeNull();
+  });
+});
 
 describe("a nested part the part exposes (an exposed instance)", () => {
   it("gives its words and its checked to the part, as the part's own props", () => {
