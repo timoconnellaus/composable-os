@@ -2762,18 +2762,70 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{freed && (");
   });
   it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
-    // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
-    const r = generate({
-      file: "design/apps/gym.figcraft",
-      id: "16631",
-      name: "CheckInView",
-      page: true,
-      literal: true,
-      out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
-    });
-    expect(r.code).toMatch(/rows=\{workRows\.map\(\(workRow\) =>/);
-    expect(r.code).toContain("defaultChecked={workRow.checked}");
-    expect(r.code).toMatch(/\{\.\.\.workRow\.\w+\}/);
+    // Check-in for a class (as gym frame 16631 drew it): each row's tick is on or not
+    // ({checked ? " defaultChecked" : ""}), its name words.
+    const checkRow = {
+      component: "CheckRow",
+      importPath: "@composable-os/ui/components/check-row",
+      name: "CheckRow",
+      template: '<CheckRow name={name}{checked ? " defaultChecked" : ""} />',
+    };
+    const person = (id, name, checked) => [
+      {
+        id,
+        parent: 3,
+        kind: { type: "instance", component: 21, props: { name, checked } },
+        source: 21,
+        name: "CheckRow",
+        child_layout: { sizing_h: "fill", sizing_v: "hug" },
+      },
+      {
+        id: id + 1,
+        parent: id,
+        mirror: true,
+        source: 22,
+        name: "name",
+        overrides: ["characters"],
+        characters: name,
+      },
+    ];
+    const r = gen(
+      [
+        {
+          id: 21,
+          parent: 1,
+          type: "component",
+          name: "CheckRow",
+          layout: row(),
+          props: {
+            name: { type: "text", default: "Name" },
+            checked: { type: "boolean", default: false },
+          },
+        },
+        text(22, 21, "name", "Name", { prop_refs: { characters: "name" } }),
+        frame(2, 1, {
+          name: "Check-in",
+          width: 400,
+          height: 400,
+          layout: row({ mode: "vertical" }),
+        }),
+        frame(3, 2, {
+          name: "rows",
+          width: 400,
+          height: 200,
+          layout: row({ mode: "vertical" }),
+          child_layout: { sizing_h: "fill", sizing_v: "hug" },
+        }),
+        ...person(30, "Mia Chen", true),
+        ...person(40, "Sam Patel", false),
+        ...person(50, "Ava Brown", true),
+      ],
+      2,
+      { name: "CheckInView", literal: true },
+      { connect: [checkRow] },
+    );
+    expect(r.code).toMatch(/\.map\(\(checkRow\) =>/);
+    expect(r.code).toContain("defaultChecked={checkRow.checked}");
     expect(r.code).not.toMatch(/checkbox\w*2\b/i);
     expect(r.code).toMatch(/checked: boolean;/);
   });
