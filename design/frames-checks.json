@@ -1,4 +1,6 @@
 {
   "$comment": "Frames a code screen draws otherwise on purpose, each with why (design/tools/frames.mjs counts them apart), as parts-checks.json's intended. One line a frame, sorted by id.",
-  "intended": {}
+  "intended": {
+    "207010": "Visits to arrange · dark: the design draws WorkRow's phone breakpoint in the narrow desk column; the code's parts switch on the viewport (md:), not the column's width. Container queries are a later platform change."
+  }
 }
