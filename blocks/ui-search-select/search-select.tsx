@@ -56,6 +56,7 @@ function SearchSelect({
   disabled,
   invalid,
   className,
+  onQueryChange,
 }: {
   id?: string | undefined;
   /** What is being picked, for the search box and a screen reader: "Time zone". */
@@ -74,6 +75,11 @@ function SearchSelect({
   disabled?: boolean | undefined;
   invalid?: boolean | undefined;
   className?: string;
+  /**
+   * What is typed in the search, for a list the host finds as it is typed (people on file): the
+   * caller gives the options it finds.
+   */
+  onQueryChange?: (query: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -137,7 +143,10 @@ function SearchSelect({
         <Command shouldFilter={false} loop>
           <CommandInput
             value={query}
-            onValueChange={setQuery}
+            onValueChange={(next) => {
+              setQuery(next);
+              onQueryChange?.(next);
+            }}
             placeholder={`Search ${lower}…`}
             aria-label={`Search ${lower}`}
             autoFocus
