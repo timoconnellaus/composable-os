@@ -70,7 +70,7 @@ down by what they may open):
 7. **Shop**: what to send, items, stock, suppliers.
 8. **Inbox**: messages in.
 9. **Payments**: orders and recurring payments.
-10. **Team**: roster, time off, pay, procedures, patterns, qualifications, checklists, read status, check history.
+10. **Team**: Team home (what waits on whoever runs the team), roster, time off, pay, procedures, patterns, qualifications, checklists, read status, check history.
 11. **Equipment**: the register and faults.
 12. **Website**: posts, help pages, forms and their answers.
 13. **Reports**: dashboards.
