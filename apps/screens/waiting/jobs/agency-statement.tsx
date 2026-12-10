@@ -115,8 +115,6 @@ export interface AgencyStatementViewProps {
   title10: string;
   label4: string;
   recordTabs: AgencyStatementViewRecordTab[];
-  secondaryPress?: Partial<ComponentProps<typeof Button>>;
-  primaryPress?: Partial<ComponentProps<typeof Button>>;
   attached: string;
   subject: string;
   text: string;
@@ -167,8 +165,6 @@ export function AgencyStatementView({
   title10,
   label4,
   recordTabs,
-  secondaryPress,
-  primaryPress,
   attached,
   subject,
   text,
@@ -429,28 +425,8 @@ export function AgencyStatementView({
               ))}
               <MessageDraft
                 className="self-stretch"
-                actions={
-                  <>
-                    <Button
-                      className="h-11 self-stretch min-w-11 w-auto"
-                      variant="default"
-                      size="touch"
-                      {...primaryPress}
-                    >
-                      {"Send text to Amy Tran" /* TODO-words */}
-                    </Button>
-                    <Button
-                      className="h-11 self-stretch min-w-11 w-auto"
-                      variant="outline"
-                      size="touch"
-                      {...secondaryPress}
-                    >
-                      {"Offer other times" /* TODO-words */}
-                    </Button>
-                  </>
-                }
                 attached={"With the 3 invoices" /* TODO-words */}
-                hasActions
+                hasActions={false}
                 hasAttached
                 hasSubject
                 subject={"Statement from Marsh Plumbing & Gas: $1,243.50 overdue" /* TODO-words */}
@@ -978,23 +954,8 @@ export function AgencyStatementView({
                   ))}
                   <MessageDraft
                     className="self-stretch"
-                    actions={
-                      <>
-                        <Button
-                          className="h-9"
-                          variant="outline"
-                          size="default"
-                          {...secondaryPress}
-                        >
-                          {"Offer other times" /* TODO-words */}
-                        </Button>
-                        <Button className="h-9" variant="default" size="default" {...primaryPress}>
-                          {"Send text to Amy Tran" /* TODO-words */}
-                        </Button>
-                      </>
-                    }
                     attached={attached}
-                    hasActions
+                    hasActions={false}
                     hasAttached
                     hasSubject
                     subject={subject}
