@@ -1153,6 +1153,21 @@ describe("layers placed by position", () => {
     expect(t.code).toMatch(/caption=\{"arrived of 3 sent"/);
   });
 
+  it("draws words --optional names only when their data is given (My day's back at the depot)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout",
+    });
+    expect(r.code).toMatch(/depot\?: string;/);
+    expect(r.code).toMatch(/\{depot !== undefined && \(/);
+  });
+
   it("data named as a state takes another name: the state is its prop (My day's done count)", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

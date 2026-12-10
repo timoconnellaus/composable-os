@@ -43,6 +43,8 @@
 //   --phone    the part's design at a phone's width is a component of its own (ToCheckItem /
 //              phone), named here by its id: the two are written as one part, drawn by the
 //              window's width (md: and max-md:).
+//   --optional (a screen) the named words, by key, are drawn only when their data is given:
+//              their first value is optional (data a later stage gives).
 //   --needs    the named props, which a part inside leaves to the code, must be given (a
 //              stepper's label and its change); the others it leaves stay optional.
 //
