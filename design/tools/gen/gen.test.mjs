@@ -2569,6 +2569,16 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/relative isolate/);
   });
 
+  it("draws a part that pins its own theme in that theme whatever the page's (Paper stays light)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "Paper",
+      name: "Paper",
+      out: "packages/ui/src/components/paper.tsx",
+    });
+    expect(r.code).toMatch(/className=\{cn\(\s*"[^"]*\blight\b/);
+  });
+
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

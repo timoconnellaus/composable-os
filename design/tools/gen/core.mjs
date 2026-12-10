@@ -642,6 +642,20 @@ const SHADOWS = [
   ["shadow-2xl", [[0, 25, 50, -12, 0.25]]],
 ];
 
+/** The Theme mode a component pins its own layer to ("light" or "dark"), or null. */
+function themePin(doc, n) {
+  if (n.type !== "component" || !n.var_modes) return null;
+  for (const c of doc.json?.variables?.collections ?? []) {
+    if (c.name !== "Theme") continue;
+    const key = Object.keys(n.var_modes).find((k) => k === c.id || k.endsWith(`:${c.id}`));
+    const mode =
+      key &&
+      c.modes?.find((m) => m.id === n.var_modes[key] || n.var_modes[key].endsWith(`:${m.id}`));
+    if (mode && /^(light|dark)$/i.test(mode.name)) return mode.name.toLowerCase();
+  }
+  return null;
+}
+
 function surfaceTokens(ctx, n, { text = false } = {}) {
   const out = [];
   const native = ctx.platform === "native";
@@ -1212,6 +1226,11 @@ export function build(
       ...surfaceTokens(ctx, n),
     ].filter(Boolean),
   );
+  // A part drawn in one theme whatever the page's (Paper: a sheet stays light in the dark) says so.
+  if (isRoot && ctx.mode === "component" && ctx.platform !== "native") {
+    const pin = themePin(ctx.doc, n);
+    if (pin) el.tokens.push(pin);
+  }
   if (ctx.pictures.has(n.id)) {
     const native = ctx.platform === "native";
     el.picture = addProp(ctx, "picture", {
