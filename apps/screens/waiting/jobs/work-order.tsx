@@ -661,7 +661,9 @@ export function WorkOrderView({
                 <Field className="self-stretch gap-1.5" orientation="vertical">
                   {
                     <>
-                      <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
+                      <FieldLabel>
+                        {"What to tell the property manager" /* TODO-words */}
+                      </FieldLabel>
                       <Textarea
                         className="self-stretch"
                         defaultValue={
@@ -1758,7 +1760,9 @@ export function WorkOrderView({
                   <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
-                        <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
+                        <FieldLabel>
+                          {"What to tell the property manager" /* TODO-words */}
+                        </FieldLabel>
                         <Textarea
                           className="self-stretch"
                           defaultValue={
