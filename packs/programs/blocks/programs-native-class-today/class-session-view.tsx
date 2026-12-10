@@ -26,6 +26,7 @@ export interface ClassSessionViewSetRow
 }
 
 export interface ClassSessionViewProps {
+  line: string;
   className: string;
   label: string;
   facts: string;
@@ -45,8 +46,7 @@ export interface ClassSessionViewProps {
   facts4: string;
   label7: string;
   exerciseName4: string;
-  line: string;
-  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  line2: string;
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSessionItemToggle: ComponentProps<typeof SessionItem>["onToggle"];
   moveUpToPress: ComponentProps<typeof Button>["onPress"];
@@ -57,6 +57,7 @@ export interface ClassSessionViewProps {
 }
 
 export function ClassSessionView({
+  line,
   className,
   label,
   facts,
@@ -76,8 +77,7 @@ export function ClassSessionView({
   facts4,
   label7,
   exerciseName4,
-  line,
-  trainingLine,
+  line2,
   trainingBack,
   nativeSessionItemToggle,
   moveUpToPress,
@@ -97,7 +97,7 @@ export function ClassSessionView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={className}
-                  line={trainingLine}
+                  line={line}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -209,7 +209,7 @@ export function ClassSessionView({
       <View style={{ alignSelf: "stretch" }}>
         <ActionBar
           hasLine
-          line={line}
+          line={line2}
           actions={
             <View style={{ alignSelf: "stretch" }}>
               <Button label={"Finish" /* TODO-words */} onPress={finishPress} />

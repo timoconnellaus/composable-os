@@ -17,20 +17,14 @@ export interface ProgressViewItemRow extends Pick<ComponentProps<typeof ItemRow>
 }
 
 export interface ProgressViewProps {
+  since: string;
   value: string;
   value2: string;
   itemRows: ProgressViewItemRow[];
-  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
-export function ProgressView({
-  value,
-  value2,
-  itemRows,
-  trainingLine,
-  trainingBack,
-}: ProgressViewProps) {
+export function ProgressView({ since, value, value2, itemRows, trainingBack }: ProgressViewProps) {
   return (
     <View style={styles.root}>
       <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
@@ -42,7 +36,7 @@ export function ProgressView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={"Progress" /* TODO-words */}
-                  line={trainingLine}
+                  line={since}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

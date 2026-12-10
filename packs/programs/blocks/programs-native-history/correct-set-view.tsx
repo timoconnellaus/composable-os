@@ -19,11 +19,12 @@ export interface CorrectSetViewStepper
 export interface CorrectSetViewProps {
   refused?: boolean;
   day: string;
+  reps: number;
+  load: number;
   setTitle: string;
   steppers: CorrectSetViewStepper[];
   n: number;
   reason: string;
-  loggedLine: ComponentProps<typeof BackHeader>["line"];
   loggedBack: ComponentProps<typeof BackHeader>["onBack"];
   saveSetPress: ComponentProps<typeof Button>["onPress"];
   removeThisSetPress: ComponentProps<typeof Button>["onPress"];
@@ -32,11 +33,12 @@ export interface CorrectSetViewProps {
 export function CorrectSetView({
   refused = false,
   day,
+  reps,
+  load,
   setTitle,
   steppers,
   n,
   reason,
-  loggedLine,
   loggedBack,
   saveSetPress,
   removeThisSetPress,
@@ -53,7 +55,7 @@ export function CorrectSetView({
                     back={formatDay(day, { weekday: "short", year: false })}
                     onBack={loggedBack}
                     title={setTitle}
-                    line={loggedLine}
+                    line={`Logged ${reps} reps @ ${load} kg` /* TODO-words */}
                   />
                 </View>
                 {steppers.map((stepper) => (
@@ -81,7 +83,7 @@ export function CorrectSetView({
                     back={formatDay(day, { weekday: "short", year: false })}
                     onBack={loggedBack}
                     title={setTitle}
-                    line={loggedLine}
+                    line={`Logged ${reps} reps @ ${load} kg` /* TODO-words */}
                   />
                 </View>
                 {steppers.map((stepper) => (
