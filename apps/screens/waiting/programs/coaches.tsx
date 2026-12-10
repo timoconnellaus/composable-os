@@ -215,7 +215,11 @@ export function CoachesView({
                                     label={"Coaching, all coaches" /* TODO-words */}
                                   />
                                   <LegendKey
-                                    mark={<RadarMark shape="intended" />}
+                                    mark={
+                                      <div className="flex items-center h-2 self-stretch">
+                                        <RadarMark shape="intended" />
+                                      </div>
+                                    }
                                     label={"Members’ goals" /* TODO-words */}
                                   />
                                 </>
