@@ -3,6 +3,7 @@ import { formatMinor } from "@composable-os/client";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
 import { ListAndItem, PaneActions } from "@composable-os/ui/components/list-and-item";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -51,6 +52,7 @@ export interface InvoicesViewProps {
   sent?: boolean;
   waitingReport?: boolean;
   one?: boolean;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   emailTo: string;
   spendingLimit: string;
   from: string;
@@ -100,6 +102,7 @@ export function InvoicesView({
   sent = false,
   waitingReport = false,
   one = false,
+  pageCount,
   emailTo,
   spendingLimit,
   from,
@@ -147,7 +150,11 @@ export function InvoicesView({
     <div className="flex flex-col items-start">
       <>
         {!one && (
-          <PageHeader className="self-stretch" title={"Invoices to send" /* TODO-words */} count />
+          <PageHeader
+            className="self-stretch"
+            title={"Invoices to send" /* TODO-words */}
+            count={<PageCount value={pageCount} />}
+          />
         )}
         {one && (
           <PageHeader

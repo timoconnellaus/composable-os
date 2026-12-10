@@ -180,5 +180,13 @@ export const fixture = {
     ],
     summary3: "Tue 1 Dec, 5:30 pm · 7 of 8 recorded",
     chartTitle: "Handstand line, week 5",
+    week3: "Week 1",
+    week4: "Week 2",
+    week5: "Week 3",
+    week6: "Week 4",
+    week7: "Week 5",
+    week8: "Week 6",
+    week9: "Week 7",
+    week10: "Week 8",
   },
 } satisfies Record<string, Partial<AssessmentResultsViewProps>>;

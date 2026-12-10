@@ -287,10 +287,14 @@ new ones are for staff only.
   last photo of the same test laid over it, Photos by test, one photo (who took it, who sees it,
   share with one coach or stop, compare, delete), comparing two dates with their results, and
   deleting, which says it is for good.
-- **The coach:** the camera is in the app. A photo is sent as it is taken and nothing is kept on
-  the phone; with no signal the camera does not take one. A coach sees only what is shared with
-  them, and can delete a photo they took while it is still shared.
-- A pose is a grey figure (`Native / Photo`, `Native / Camera`): the pictures hold no person.
+- **The coach:** there is no coach phone app; a coach takes a photo in the staff web app, at a
+  desk or on a phone, with a Take photo button (the browser's camera). The photo is sent as it is
+  taken and nothing is kept on the device; with no connection the button is off. The preview is
+  the web `Photo`; no Native part is on a coach screen. Each state is drawn at desk width and
+  phone width (`· phone`), light and dark. A coach sees only what is shared with them, and can
+  delete a photo they took while it is still shared.
+- A pose on a member screen is a grey figure (`Native / Photo`, `Native / Camera`): the
+  pictures hold no person.
 - The member's app is dark in the Ghetto Movement brand, so the dark state is every member screen.
 - **The Weeks view and the photo item:** the photo item is C4, after the Planche hold assessment
   at C3. Its cells say "Photo", never "Assessed", and the Picture's Assessments row does not count
