@@ -552,6 +552,15 @@ parallel).
   Faults sent: 16631's QueueGroup rows padding override; the structure check counts a Field's
   own label and description as extra; jobs-schedule's preview cannot resolve
   pack-rostering/client from packs/jobs (not this step's). Programs regions drift (Training).
+  Built (stage/screens-11 and design/figcraft-gym through c6142c3f3 merged; 18dd19ea6, bc8ab62f3,
+  d66bf3c7f, c4bf3a339, eee9f1230; generator: a slot's padding override drawn as its gap is,
+  check: a Field's own frames are the screen's, a part chosen by its props): `x.bookings.classList`
+  gives a booked row its `cancelBy` (the host's, as on `mine`); the desk asks the late question
+  (12271) once now is past it, else 12948, and the host still decides. The sheet's Book someone in
+  is its own press. 16631 passes (0.0%); 8 of 13 staff timetable frames pass: 12271, 12948, 13816,
+  14695 and 15580 differ in the harness's dialog place and the page under the overlay, and 13816
+  lacks its title's words. `bookings.spec.ts` 9 of 9, with the desk's sheet: cancel a place (the
+  minute cron moves the first waiter in) and book someone onto the waitlist.
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
