@@ -33,11 +33,11 @@ export interface MyMembershipAppViewProps {
   itemRows: MyMembershipAppViewItemRow[];
   detail: string;
   detail2: string;
+  weeks: number;
   accountLine: ComponentProps<typeof BackHeader>["line"];
   accountBack: ComponentProps<typeof BackHeader>["onBack"];
   pausePress: ComponentProps<typeof ItemRow>["onPress"];
   cancelMembershipPress: ComponentProps<typeof ItemRow>["onPress"];
-  cancelMembershipLine: ComponentProps<typeof BackHeader>["line"];
   cancelMembershipBack: ComponentProps<typeof BackHeader>["onBack"];
   noMembershipAction: ComponentProps<typeof EmptyState>["action"];
   cancelMembershipPress2: ComponentProps<typeof Button>["onPress"];
@@ -54,11 +54,11 @@ export function MyMembershipAppView({
   itemRows,
   detail,
   detail2,
+  weeks,
   accountLine,
   accountBack,
   pausePress,
   cancelMembershipPress,
-  cancelMembershipLine,
   cancelMembershipBack,
   noMembershipAction,
   cancelMembershipPress2,
@@ -181,7 +181,7 @@ export function MyMembershipAppView({
                     back={membershipName}
                     onBack={cancelMembershipBack}
                     title={"Cancel membership" /* TODO-words */}
-                    line={cancelMembershipLine}
+                    line={`${weeks} weeks' notice` /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>

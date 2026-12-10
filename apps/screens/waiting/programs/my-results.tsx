@@ -23,6 +23,7 @@ export interface MyResultsViewProps {
   month5: string;
   weight: ComponentProps<typeof BarColumn>["value"];
   facts: MyResultsViewFact[];
+  goalsLine: ComponentProps<typeof BackHeader>["line"];
   goalsBack: ComponentProps<typeof BackHeader>["onBack"];
   barColumnShare: ComponentProps<typeof BarColumn>["share"];
   barColumnShare2: ComponentProps<typeof BarColumn>["share"];
@@ -42,6 +43,7 @@ export function MyResultsView({
   month5,
   weight,
   facts,
+  goalsLine,
   goalsBack,
   barColumnShare,
   barColumnShare2,
@@ -61,7 +63,7 @@ export function MyResultsView({
                   back={"Goals" /* TODO-words */}
                   onBack={goalsBack}
                   title={goalName}
-                  line={"Up 12.5 kg since August" /* TODO-words */}
+                  line={goalsLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

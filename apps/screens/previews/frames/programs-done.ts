@@ -6,6 +6,7 @@ import type { DoneViewProps } from "../../../../packs/programs/blocks/programs-n
 export const fixture = {
   /** Frame 105374. */
   main: {
+    trainingLine: "Done today · 43 min",
     sessionName: "Lower strength and handstand line",
     value: "19 of 22",
     label: "Heaviest 5, back squat",

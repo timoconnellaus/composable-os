@@ -13,6 +13,7 @@ export interface TimedRunningViewProps {
   n: number;
   total: number;
   seconds: number;
+  sessionLine: ComponentProps<typeof BackHeader>["line"];
   sessionBack: ComponentProps<typeof BackHeader>["onBack"];
   stopPress: ComponentProps<typeof Button>["onPress"];
 }
@@ -23,6 +24,7 @@ export function TimedRunningView({
   n,
   total,
   seconds,
+  sessionLine,
   sessionBack,
   stopPress,
 }: TimedRunningViewProps) {
@@ -37,7 +39,7 @@ export function TimedRunningView({
                   back={"Session" /* TODO-words */}
                   onBack={sessionBack}
                   title={exerciseName}
-                  line={"B2 · 3 × 30 s hold" /* TODO-words */}
+                  line={sessionLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

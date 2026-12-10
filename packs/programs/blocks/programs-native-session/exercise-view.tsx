@@ -43,6 +43,7 @@ export interface ExerciseViewProps {
   total: number;
   count: number;
   checkRows2: ExerciseViewCheckRow2[];
+  sessionLine: ComponentProps<typeof BackHeader>["line"];
   sessionBack: ComponentProps<typeof BackHeader>["onBack"];
   nextPress: ComponentProps<typeof Button>["onPress"];
   skipTheRestPress: ComponentProps<typeof Button>["onPress"];
@@ -62,6 +63,7 @@ export function ExerciseView({
   total,
   count,
   checkRows2,
+  sessionLine,
   sessionBack,
   nextPress,
   skipTheRestPress,
@@ -79,7 +81,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -113,7 +115,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -150,7 +152,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -192,7 +194,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>

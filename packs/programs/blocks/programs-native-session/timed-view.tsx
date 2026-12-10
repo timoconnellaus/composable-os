@@ -25,6 +25,7 @@ export interface TimedViewProps {
   countRows: TimedViewCountRow[];
   n: number;
   total: number;
+  sessionLine: ComponentProps<typeof BackHeader>["line"];
   sessionBack: ComponentProps<typeof BackHeader>["onBack"];
   startPress: ComponentProps<typeof Button>["onPress"];
   cancelPress: ComponentProps<typeof Button>["onPress"];
@@ -37,6 +38,7 @@ export function TimedView({
   countRows,
   n,
   total,
+  sessionLine,
   sessionBack,
   startPress,
   cancelPress,
@@ -53,7 +55,7 @@ export function TimedView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={"B2 · 3 × 30 s hold" /* TODO-words */}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -90,7 +92,7 @@ export function TimedView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={"B2 · 3 × 30 s hold" /* TODO-words */}
+                    line={sessionLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>

@@ -320,6 +320,8 @@ export function SessionScreen({
     state.exercises[exerciseKey(step.item, step.exercise)],
     exercise?.measure ?? null,
   );
+  // The line under the exercise's name: what the program sets for it ("4 × 5 reps @ 67.5 kg").
+  const sessionLine = describeSets(step.targets);
   const rows = step.targets.map((target, i) => ({
     target,
     setNumber: i + 1,
@@ -364,6 +366,7 @@ export function SessionScreen({
           n={clock.setNumber}
           total={rows.length}
           seconds={lengthOf(doing.target)}
+          sessionLine={sessionLine}
           sessionBack={toSession}
           stopPress={() => {
             setClock(null);
@@ -393,6 +396,7 @@ export function SessionScreen({
             onCancel: () => setRestUntil(null),
           },
         )}
+        sessionLine={sessionLine}
       />
     );
   }
@@ -413,6 +417,7 @@ export function SessionScreen({
     count: waiting,
     checkRows: [],
     checkRows2: [],
+    sessionLine,
     sessionBack: toSession,
     nextPress: onNext,
     skipTheRestPress: () => setRestUntil(null),
@@ -505,7 +510,7 @@ function timedProps(
   exercise: SessionExercise | undefined,
   restFor: number | null,
   { onBack, onStart, onCancel }: { onBack: () => void; onStart: () => void; onCancel: () => void },
-): TimedViewProps {
+): Omit<TimedViewProps, "sessionLine"> {
   const next = rows.find((r) => !r.row.done);
   return {
     getReady: restFor !== null && Boolean(next),
@@ -580,6 +585,7 @@ function doneProps(
     label2: longest ? `Longest hold, ${nameOf(longest.exercise)}` : "",
     value3: longest ? `${longest.seconds} s` : "",
     itemRows: [],
+    trainingLine: "Done today" /* TODO-words */,
     trainingBack: onBack ?? noop,
   };
 }

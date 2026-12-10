@@ -43,6 +43,7 @@ export interface AssessmentInClassViewProps {
   exerciseName4: string;
   groupHeadings: AssessmentInClassViewGroupHeading[];
   line: string;
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSessionItemToggle: ComponentProps<typeof SessionItem>["onToggle"];
   assessmentToggle: ComponentProps<typeof SessionItem>["onToggle"];
@@ -61,6 +62,7 @@ export function AssessmentInClassView({
   exerciseName4,
   groupHeadings,
   line,
+  trainingLine,
   trainingBack,
   nativeSessionItemToggle,
   assessmentToggle,
@@ -77,7 +79,7 @@ export function AssessmentInClassView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={className}
-                  line={"Today 5:30 pm · Kai Mercer · week 6 of term 4" /* TODO-words */}
+                  line={trainingLine}
                 />
               </View>
               {groupHeadings.map((groupHeading) => (
