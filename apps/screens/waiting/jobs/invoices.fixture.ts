@@ -7,7 +7,7 @@ export const fixture = {
   /** Frame 59168. */
   main: {
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
-    title: "Running toilet, inlet valve replaced",
+    title: "Tax invoice",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
     spendingLimit:
       "$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.",
@@ -15,6 +15,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1042 · 8 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48152\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -118,7 +119,7 @@ export const fixture = {
   /** Frame 63065. */
   mainPhone: {
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
-    title: "Running toilet, inlet valve replaced",
+    title: "Tax invoice",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
     spendingLimit:
       "$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.",
@@ -126,6 +127,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1042 · 8 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48152\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -229,7 +231,7 @@ export const fixture = {
   /** Frame 59577. */
   noneOpen: {
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
-    title: "Running toilet, inlet valve replaced",
+    title: "Tax invoice",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
     spendingLimit:
       "$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.",
@@ -237,6 +239,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1042 · 8 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48152\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -341,7 +344,7 @@ export const fixture = {
   /** Frame 59897. */
   sent: {
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
-    title: "Running toilet, inlet valve replaced",
+    title: "Tax invoice",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
     spendingLimit:
       "$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.",
@@ -349,6 +352,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1042 · 8 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48152\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -446,7 +450,7 @@ export const fixture = {
   /** Frame 60309. */
   waitingReport: {
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
-    title: "Running toilet, inlet valve replaced",
+    title: "Tax invoice",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
     spendingLimit:
       "$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.",
@@ -454,6 +458,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1042 · 8 December 2026",
+    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48152\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -597,6 +602,7 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1042 · 8 December 2026",
+    title: "Running toilet, inlet valve replaced",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48152\nHannah Lim",
     property: "17 Albermarle Street\nNewtown",
@@ -664,7 +670,7 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
-    title: "Running toilet, inlet valve replaced",
+    title2: "Tax invoice",
     one: true,
   },
 } satisfies Record<string, Partial<InvoicesViewProps>>;

@@ -12,9 +12,11 @@ export const fixture = {
         control: "switch",
         before: "A part below its minimum in a van goes on that van's load list.",
         hasAfter: false,
+        checked: true,
       },
       {
         id: "2",
+        value: "Pat Marsh",
         control: "pick",
         before: "Parts below minimum in the Warehouse are emailed to",
         hasAfter: true,
@@ -24,11 +26,13 @@ export const fixture = {
     settingSentences2: [
       {
         id: "1",
+        value: "4 weeks",
         control: "pick",
         before: "Each van is counted every",
       },
       {
         id: "2",
+        value: "3 months",
         control: "pick",
         before: "The Warehouse is counted every",
       },
@@ -36,11 +40,13 @@ export const fixture = {
         id: "3",
         control: "switch",
         before: "The person counting does not see what is recorded.",
+        checked: true,
       },
       {
         id: "4",
         control: "switch",
         before: "The office checks each difference before stock is changed.",
+        checked: true,
       },
     ],
     settingSentences3: [
@@ -48,9 +54,11 @@ export const fixture = {
         id: "1",
         control: "switch",
         before: "A part used on a job goes on the job's invoice at the part's price.",
+        checked: true,
       },
       {
         id: "2",
+        value: "40%",
         control: "pick",
         before: "A part with no price of its own is charged at cost plus",
       },
@@ -103,9 +111,11 @@ export const fixture = {
         control: "switch",
         before: "A part below its minimum in a van goes on that van's load list.",
         hasAfter: false,
+        checked: true,
       },
       {
         id: "2",
+        value: "Pat Marsh",
         control: "pick",
         before: "Parts below minimum in the Warehouse are emailed to",
         hasAfter: true,
@@ -115,11 +125,13 @@ export const fixture = {
     settingSentences2: [
       {
         id: "1",
+        value: "4 weeks",
         control: "pick",
         before: "Each van is counted every",
       },
       {
         id: "2",
+        value: "3 months",
         control: "pick",
         before: "The Warehouse is counted every",
       },
@@ -127,11 +139,13 @@ export const fixture = {
         id: "3",
         control: "switch",
         before: "The person counting does not see what is recorded.",
+        checked: true,
       },
       {
         id: "4",
         control: "switch",
         before: "The office checks each difference before stock is changed.",
+        checked: true,
       },
     ],
     settingSentences3: [
@@ -139,9 +153,11 @@ export const fixture = {
         id: "1",
         control: "switch",
         before: "A part used on a job goes on the job's invoice at the part's price.",
+        checked: true,
       },
       {
         id: "2",
+        value: "40%",
         control: "pick",
         before: "A part with no price of its own is charged at cost plus",
       },
