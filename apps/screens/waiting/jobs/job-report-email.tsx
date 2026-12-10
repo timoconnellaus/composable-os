@@ -8,6 +8,7 @@ import { ReportSection } from "../../../../packs/jobs/blocks/jobs-parts/report-s
 export interface JobReportEmailViewPhoto {
   id: string;
   caption: string;
+  picture?: string;
 }
 
 export interface JobReportEmailViewProps {
@@ -100,6 +101,7 @@ export function JobReportEmailView({
                   pick="none"
                   caption={photo.caption}
                   hasCaption
+                  picture={photo.picture}
                 />
               ))}
             </div>

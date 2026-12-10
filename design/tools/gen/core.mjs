@@ -747,10 +747,12 @@ function surfaceTokens(ctx, n, { text = false } = {}) {
   const native = ctx.platform === "native";
   const b = n.bound ?? {};
   const fills = (n.fills ?? []).filter((f) => f.visible !== false);
-  if (fills.length > 1)
+  // A picture over a Theme role (a Photo's tile): the role shows until the picture is there.
+  const backed =
+    fills.length === 2 && fills[0].type === "solid" && fills[1].type === "image" && !text;
+  if (fills.length > 1 && !backed)
     fault(ctx, "raw-value", n, `${fills.length} fills: a layer takes one Theme role`);
-  const f = fills[fills.length - 1];
-  if (f) {
+  for (const f of backed ? fills : fills.slice(-1)) {
     // A picture is data: the part takes it as a prop (the sample is exported beside the file).
     if (f.type === "image") {
       ctx.pictures.set(n.id, f.image);
@@ -1353,7 +1355,14 @@ export function build(
       type: native ? "ImageSourcePropType" : "string",
       optional: true,
       design: "the picture the layer shows",
+      picture: true,
+      layer: n.id,
+      layerName: n.name,
     });
+    // Each variant's layer of the picture, so a screen's instance finds the one it draws.
+    const known = ctx.props.get(el.picture);
+    if (known)
+      known.chain = [...new Set([...(known.chain ?? []), n.id, ...mirrorChain(ctx.doc, n)])];
     if (native) addImport(ctx, "react-native", "ImageSourcePropType", true);
   }
   pressOf(ctx, el, isRoot ? "root" : name);
@@ -2392,6 +2401,33 @@ function buildPart(ctx, n, el, parentLayout) {
         continue;
       }
       if (p.layer == null || prop in values) continue;
+      // A picture the part takes (a Photo's tile): the picture this instance's layer shows is the
+      // screen's data, exported beside the screen.
+      if (p.picture) {
+        const ids = new Set([p.layer, ...(p.chain ?? [])]);
+        // A product file's earlier copy of the part knows the layer by its name.
+        const m =
+          deep.find(
+            (d) => d.visible !== false && [d.id, ...mirrorChain(doc, d)].some((id) => ids.has(id)),
+          ) ?? deep.find((d) => d.visible !== false && d.name === p.layerName);
+        const image = (m?.fills ?? [])
+          .filter((f) => f.visible !== false && f.type === "image")
+          .at(-1);
+        if (!image) continue;
+        ctx.pictures.set(m.id, image.image);
+        values[prop] = {
+          expr: addProp(ctx, prop, {
+            unique: ctx.mode === "screen",
+            type: p.type,
+            optional: true,
+            design: "the picture the layer shows",
+            layer: m.id,
+          }),
+        };
+        if (!new RegExp(`\\s${prop}=`).test(el.template))
+          el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
+        continue;
+      }
       if (
         p.variants &&
         !p.variants.some((v) => Object.entries(v).every(([a, x]) => (info.variant[a] ?? x) === x))

@@ -36,6 +36,7 @@ export interface JobReportViewRecordTab {
 
 export interface JobReportViewPhoto {
   id: string;
+  picture?: string;
   pick: NonNullable<ComponentProps<typeof Photo>["pick"]>;
   caption: NonNullable<ComponentProps<typeof Photo>["caption"]>;
 }
@@ -49,6 +50,7 @@ export interface JobReportViewPaperText {
 export interface JobReportViewPhoto2 {
   id: string;
   caption: string;
+  picture?: string;
 }
 
 export interface JobReportViewReportSection {
@@ -58,6 +60,7 @@ export interface JobReportViewReportSection {
 
 export interface JobReportViewPhoto3 {
   id: string;
+  picture?: string;
   caption: NonNullable<ComponentProps<typeof Photo>["caption"]>;
 }
 
@@ -67,6 +70,7 @@ export interface JobReportViewProps {
   subtitle: string;
   title: string;
   recordTabs: JobReportViewRecordTab[];
+  picture2?: string;
   photos: JobReportViewPhoto[];
   foundTextarea?: Partial<ComponentProps<typeof Textarea>>;
   knowTextarea?: Partial<ComponentProps<typeof Textarea>>;
@@ -96,6 +100,7 @@ export function JobReportView({
   subtitle,
   title,
   recordTabs,
+  picture2,
   photos,
   foundTextarea,
   knowTextarea,
@@ -242,6 +247,7 @@ export function JobReportView({
                             pick={photo.pick}
                             caption={photo.caption}
                             hasCaption
+                            picture={photo.picture}
                           />
                         ))}
                       />
@@ -265,6 +271,7 @@ export function JobReportView({
                             pick="picked"
                             caption={photo.caption}
                             hasCaption
+                            picture={photo.picture}
                           />
                         ))}
                       />
@@ -446,6 +453,7 @@ export function JobReportView({
                             pick="none"
                             caption={photo.caption}
                             hasCaption
+                            picture={photo.picture}
                           />
                         ))}
                       />
@@ -522,6 +530,7 @@ export function JobReportView({
                             pick="none"
                             caption={photo.caption}
                             hasCaption
+                            picture={photo.picture}
                           />
                         ))}
                       />
@@ -579,6 +588,7 @@ export function JobReportView({
                           pick="none"
                           caption={"Before: tap dripping at the spindle" /* TODO-words */}
                           hasCaption
+                          picture={picture2}
                         />
                       </div>
                       {reportSections.map((reportSection) => (
@@ -654,6 +664,7 @@ export function JobReportView({
                             pick="none"
                             caption={photo.caption}
                             hasCaption
+                            picture={photo.picture}
                           />
                         ))}
                       />

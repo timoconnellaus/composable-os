@@ -1098,7 +1098,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/photo",
       "name": "Photo",
-      "template": "<Photo size={size} pick={pick} caption={caption} hasCaption={hasCaption} />",
+      "template": "<Photo size={size} pick={pick} caption={caption} hasCaption={hasCaption} picture={picture} />",
       "source": "packages/ui/src/components/photo.tsx",
       "values": {
         "size": {

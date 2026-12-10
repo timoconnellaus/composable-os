@@ -2008,6 +2008,13 @@ describe("a layer filled with a picture", () => {
     expect(r.code).toContain("source={picture}");
   });
 
+  it("over a Theme role, keeps the role under the picture", () => {
+    const r = gen(layers({ fills: [...solid(), ...picture], bound: { fill: "V:muted" } }), 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("bg-muted bg-cover bg-center");
+    expect([...r.pictures]).toEqual([[2, "abc123"]]);
+  });
+
   it("is an ImageBackground in a native part", () => {
     const r = gen(layers(), 2, { native: true });
     expect(r.faults).toEqual([]);
