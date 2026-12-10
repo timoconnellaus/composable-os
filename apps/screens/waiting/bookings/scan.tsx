@@ -27,6 +27,7 @@ export interface ScanCodeViewProps {
   inputInput?: Partial<ComponentProps<typeof Input>>;
   summary: string;
   name: string;
+  timeZone: string | null;
   workRows: ScanCodeViewWorkRow[];
   count: number;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -45,6 +46,7 @@ export function ScanCodeView({
   inputInput,
   summary,
   name,
+  timeZone,
   workRows,
   count,
   buttonPress,
@@ -175,7 +177,7 @@ export function ScanCodeView({
                 state="default"
                 divider={workRow.divider}
                 fact1={workRow.fact1}
-                fact2={formatClock(workRow.fact2)}
+                fact2={formatClock(workRow.fact2, timeZone)}
                 hasAction={false}
                 hasAttention={false}
                 hasFact1

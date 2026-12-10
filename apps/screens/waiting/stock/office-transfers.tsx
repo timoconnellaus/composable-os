@@ -532,6 +532,7 @@ export function OfficeTransfersView({
                 <>
                   <WorkRow
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     attention={attention}
                     divider={false}
@@ -550,6 +551,7 @@ export function OfficeTransfersView({
                   />
                   <WorkRow
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     attention={attention2}
                     divider
@@ -568,6 +570,7 @@ export function OfficeTransfersView({
                   />
                   <WorkRow
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider
                     fact1={"Load 1" /* TODO-words */}
@@ -585,6 +588,7 @@ export function OfficeTransfersView({
                   />
                   <WorkRow
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider
                     fact1={"Load 1" /* TODO-words */}
@@ -949,6 +953,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -975,6 +980,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1002,6 +1008,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1039,6 +1046,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1065,6 +1073,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1092,6 +1101,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1231,6 +1241,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1257,6 +1268,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1284,6 +1296,7 @@ export function OfficeTransfersView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}

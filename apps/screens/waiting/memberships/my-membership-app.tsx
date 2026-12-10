@@ -37,6 +37,7 @@ export interface MyMembershipAppViewProps {
   day: string;
   day2: string;
   time: string;
+  timeZone: string | null;
   accountLine: ComponentProps<typeof BackHeader>["line"];
   accountBack: ComponentProps<typeof BackHeader>["onBack"];
   pausePress: ComponentProps<typeof ItemRow>["onPress"];
@@ -61,6 +62,7 @@ export function MyMembershipAppView({
   day,
   day2,
   time,
+  timeZone,
   accountLine,
   accountBack,
   pausePress,
@@ -272,7 +274,7 @@ export function MyMembershipAppView({
                   <Banner
                     tone="quiet"
                     message={
-                      `No signal. As it was at ${formatClock(time)}. Pausing and cancelling need signal.` /* TODO-words */
+                      `No signal. As it was at ${formatClock(time, timeZone)}. Pausing and cancelling need signal.` /* TODO-words */
                     }
                   />
                 </View>

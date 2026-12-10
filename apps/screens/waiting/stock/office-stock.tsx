@@ -1467,6 +1467,7 @@ export function OfficeStockView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1663,6 +1664,7 @@ export function OfficeStockView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}

@@ -1133,6 +1133,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1160,6 +1161,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1187,6 +1189,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1224,6 +1227,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1251,6 +1255,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1278,6 +1283,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1409,6 +1415,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1436,6 +1443,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1463,6 +1471,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1590,6 +1599,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1617,6 +1627,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1644,6 +1655,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1732,6 +1744,7 @@ export function OfficeStocktakesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state={workRow.state}
                         divider={workRow.divider}
                         fact1={workRow.fact1}

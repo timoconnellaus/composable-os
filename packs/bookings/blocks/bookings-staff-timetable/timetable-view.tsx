@@ -177,7 +177,6 @@ export interface StaffTimetableViewProps {
   workRowPress12?: Partial<ComponentProps<typeof WorkRow>>;
   workRowPress13?: Partial<ComponentProps<typeof WorkRow>>;
   workRowPress14?: Partial<ComponentProps<typeof WorkRow>>;
-  workRows: StaffTimetableViewWorkRow[];
   count7: number;
   count8: number;
   queueGroups: StaffTimetableViewQueueGroup[];
@@ -185,9 +184,9 @@ export interface StaffTimetableViewProps {
   workRows3: StaffTimetableViewWorkRow2[];
   name3: string;
   summary: string;
-  title2: string;
   keepPlacePress?: Partial<ComponentProps<typeof Button>>;
   cancelPlaceLatePress?: Partial<ComponentProps<typeof Button>>;
+  title2: string;
   cancelPlacePress?: Partial<ComponentProps<typeof Button>>;
   inputInput?: Partial<ComponentProps<typeof Input>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -245,7 +244,6 @@ export function StaffTimetableView({
   workRowPress12,
   workRowPress13,
   workRowPress14,
-  workRows,
   count7,
   count8,
   queueGroups,
@@ -253,9 +251,9 @@ export function StaffTimetableView({
   workRows3,
   name3,
   summary,
-  title2,
   keepPlacePress,
   cancelPlaceLatePress,
+  title2,
   cancelPlacePress,
   inputInput,
   cancelPress,
@@ -880,34 +878,37 @@ export function StaffTimetableView({
                       label={"Check-in" /* TODO-words */}
                       value={`Opens ${when}` /* TODO-words */}
                     />
-                    <QueueGroup
-                      className="self-stretch"
-                      tone="plain"
-                      hasNote={false}
-                      label={"Booked" /* TODO-words */}
-                      rows={workRows.map((workRow) => (
-                        <WorkRow
-                          key={workRow.id}
-                          className="self-stretch"
-                          breakpoint="phone"
-                          state="default"
-                          divider={workRow.divider}
-                          fact1={workRow.fact1}
-                          fact2={workRow.fact2}
-                          hasAction={false}
-                          hasAttention={false}
-                          hasFact1
-                          hasFact2
-                          hasFact3={false}
-                          hasLine={false}
-                          hasName={false}
-                          strongFact2={false}
-                          title={workRow.title}
-                          {...workRow.workRowPress}
-                        />
-                      ))}
-                      count={count7}
-                    />
+                    {queueGroups.map((queueGroup) => (
+                      <QueueGroup
+                        key={queueGroup.id}
+                        className="self-stretch"
+                        tone="plain"
+                        hasNote={false}
+                        label={queueGroup.label}
+                        rows={queueGroup.workRows.map((workRow) => (
+                          <WorkRow
+                            key={workRow.id}
+                            className="self-stretch"
+                            breakpoint="phone"
+                            state="default"
+                            divider={workRow.divider}
+                            fact1={workRow.fact1}
+                            fact2={workRow.fact2}
+                            hasAction={false}
+                            hasAttention={false}
+                            hasFact1
+                            hasFact2
+                            hasFact3={false}
+                            hasLine={false}
+                            hasName={false}
+                            strongFact2={false}
+                            title={workRow.title}
+                            {...workRow.workRowPress}
+                          />
+                        ))}
+                        count={queueGroup.count}
+                      />
+                    ))}
                   </div>
                 }
               </ItemSheet>

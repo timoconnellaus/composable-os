@@ -162,7 +162,6 @@ type SheetKey =
   | "when2"
   | "className"
   | "queueGroups"
-  | "workRows"
   | "workRows3"
   | "count7"
   | "count8"
@@ -280,7 +279,6 @@ export function sheetProps(
         ? [{ id: "waiting", label: "Waitlist", count: waiting.length, workRows: waitingRows }]
         : []),
     ],
-    workRows: bookedRows,
     count7: booked.length,
     workRows3: waitingRows,
     count8: waiting.length,
@@ -364,7 +362,6 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   when2: "",
   className: "",
   queueGroups: [],
-  workRows: [],
   workRows3: [],
   count7: 0,
   count8: 0,

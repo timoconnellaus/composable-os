@@ -526,6 +526,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state={workRow.state}
                         attention={workRow.attention}
                         divider={workRow.divider}
@@ -553,6 +554,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -713,6 +715,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         attention={workRow.attention}
                         divider={workRow.divider}
@@ -740,6 +743,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -766,6 +770,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="open"
                         divider={false}
                         fact3={workRow.fact3}

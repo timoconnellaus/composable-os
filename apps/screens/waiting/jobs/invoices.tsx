@@ -538,6 +538,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state={workRow.state}
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -564,6 +565,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={false}
                         fact3={workRow.fact3}
@@ -600,6 +602,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -626,6 +629,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={false}
                         fact3={workRow.fact3}
@@ -788,6 +792,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -814,6 +819,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={false}
                         fact3={workRow.fact3}
@@ -840,6 +846,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="open"
                         divider={false}
                         fact3={workRow.fact3}
@@ -901,6 +908,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -927,6 +935,7 @@ export function InvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="open"
                         divider={false}
                         fact3={workRow.fact3}
