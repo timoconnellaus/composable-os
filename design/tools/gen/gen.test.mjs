@@ -3239,3 +3239,38 @@ describe("a brand's button corner (the library's button-radius), web and phone a
     expect(read("blocks/native-base/button.tsx")).toContain("borderRadius: theme.buttonRadius");
   });
 });
+
+describe("a part a link's hole holds, shown by a boolean of its name", () => {
+  it("draws PageHeader's count as the PageCount it holds, its number the screen's data", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "36812",
+      name: "VisitsNotContactedView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/jobs/visits-not-contacted.tsx",
+    });
+    // count={…} is the PageCount in the header's title row, not the boolean that shows it.
+    expect(r.code).toContain("count={<PageCount value={pageCount} />}");
+    expect(r.code).not.toMatch(/<PageHeader[^>]*\scount\s/);
+    // PageCount's code takes its value as a number: the drawn 8 is the screen's, of that type.
+    expect(r.code).toContain('pageCount: ComponentProps<typeof PageCount>["value"];');
+    // The structure check wants it too: the PageCount is the screen's to draw.
+    const doc = readDocument("design/apps/trade.figcraft");
+    const [frame] = framesToCheck(["36812"]);
+    const want = expected(doc, node(doc, Number(frame.box)), {});
+    expect(want.parts.map((p) => p.name)).toContain("PageCount");
+  }, 60_000);
+
+  it("leaves the count out when the boolean is off", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "171360",
+      name: "CoachesView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/programs/coaches.tsx",
+    });
+    expect(r.code).not.toContain("PageCount");
+  }, 60_000);
+});

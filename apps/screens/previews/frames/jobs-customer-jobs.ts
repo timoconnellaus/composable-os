@@ -6,6 +6,7 @@ import type { CustomerJobsViewProps } from "../../../../packs/jobs/blocks/jobs-w
 export const fixture = {
   /** Frame 217821. */
   main: {
+    pageCount: 4,
     queueGroups: [
       {
         id: "1",
@@ -68,6 +69,7 @@ export const fixture = {
   },
   /** Frame 218361. */
   mainPhone: {
+    pageCount: 4,
     queueGroups: [
       {
         id: "1",

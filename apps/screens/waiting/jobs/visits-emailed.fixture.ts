@@ -6,6 +6,7 @@ import type { VisitsEmailedViewProps } from "./visits-emailed.tsx";
 export const fixture = {
   /** Frame 38263. */
   main: {
+    pageCount: 7,
     workOrderNumber: "Belle & Hart BH‑11893",
     timelineEntries: [
       {

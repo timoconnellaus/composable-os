@@ -6,6 +6,7 @@ import type { VisitsToArrangeViewProps } from "./visits-to-arrange.tsx";
 export const fixture = {
   /** Frame 35904. */
   main: {
+    pageCount: 8,
     name: "Karen Whitfield",
     workRows4: [
       {
@@ -122,6 +123,7 @@ export const fixture = {
   },
   /** Frame 39233. */
   mainPhone: {
+    pageCount: 8,
     name: "Karen Whitfield",
     workRows4: [
       {
@@ -238,6 +240,7 @@ export const fixture = {
   },
   /** Frame 36386. */
   noneOpen: {
+    pageCount: 8,
     name: "Karen Whitfield",
     workRows4: [
       {
@@ -355,6 +358,7 @@ export const fixture = {
   },
   /** Frame 38743. */
   notSent: {
+    pageCount: 8,
     workRows: [
       {
         id: "1",
@@ -474,6 +478,7 @@ export const fixture = {
   },
   /** Frame 40005. */
   nobody: {
+    pageCount: 8,
     name: "Karen Whitfield",
     workRows4: [
       {
@@ -591,6 +596,7 @@ export const fixture = {
   },
   /** Frame 40231. */
   nobodyPhone: {
+    pageCount: 8,
     name: "Karen Whitfield",
     workRows4: [
       {

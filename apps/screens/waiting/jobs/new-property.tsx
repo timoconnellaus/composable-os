@@ -3,6 +3,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import {
   Select,
@@ -16,6 +17,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 export interface NewPropertyViewProps {
   buttonPress?: Partial<ComponentProps<typeof Button>>;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   addPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   addressInput?: Partial<ComponentProps<typeof Input>>;
@@ -30,6 +32,7 @@ export interface NewPropertyViewProps {
 
 export function NewPropertyView({
   buttonPress,
+  pageCount,
   addPress,
   cancelPress,
   addressInput,
@@ -46,7 +49,7 @@ export function NewPropertyView({
       <PageHeader
         className="self-stretch"
         title={"Properties" /* TODO-words */}
-        count
+        count={<PageCount value={pageCount} />}
         actions={
           <Button
             className="w-11 shrink-0 h-11"
