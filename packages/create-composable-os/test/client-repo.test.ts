@@ -1171,20 +1171,163 @@ describe("cos upgrade in a client repo (criterion 11)", () => {
   });
 });
 
-/** Stands in for an install: each @composable-os dependency's package.json, at `version`. */
-function installedAt(dir: string, version: string) {
+/**
+ * Stands in for an install: each @composable-os dependency's package.json, at `version`, and
+ * (unless `others` is false) every other dependency the apps name, so they count as installed.
+ */
+function installedAt(dir: string, version: string, { others = true } = {}) {
   for (const app of [".", "apps/web", "apps/mobile"]) {
     const file = join(dir, app, "package.json");
     if (!existsSync(file)) continue;
     const pkg = JSON.parse(readFileSync(file, "utf8"));
     for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
-      if (!name.startsWith("@composable-os/")) continue;
-      const at = join(dir, app, "node_modules", name);
-      mkdirSync(at, { recursive: true });
-      writeFileSync(join(at, "package.json"), JSON.stringify({ name, version }));
+      const platform = name.startsWith("@composable-os/");
+      if (!platform && !others) continue;
+      stubPackage(join(dir, app), name, platform ? version : "0.0.0");
     }
   }
 }
+
+/** A package's package.json in `<at>/node_modules/<name>`: enough for it to resolve. */
+function stubPackage(at: string, name: string, version = "0.0.0") {
+  const pkg = join(at, "node_modules", name);
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name, version }));
+}
+
+/**
+ * An app of the repo's own at `mobile/` with its own npm install (package.json and
+ * package-lock.json), named in product.ts, whose code has one type error.
+ */
+function ownInstallApp(dir: string) {
+  const app = join(dir, "mobile");
+  mkdirSync(join(app, "src"), { recursive: true });
+  writeFileSync(
+    join(app, "package.json"),
+    JSON.stringify({ name: "shop-mobile", dependencies: { "cos-test-native-kit": "1.0.0" } }),
+  );
+  writeFileSync(join(app, "package-lock.json"), "{}");
+  writeFileSync(
+    join(app, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, types: [], lib: ["ES2023"] },
+      include: ["src"],
+    }),
+  );
+  writeFileSync(join(app, "src", "index.ts"), 'export const count: number = "one";\n');
+  writeFileSync(
+    join(dir, "product.ts"),
+    read(dir, "product.ts").replace(/(\n\s*web: \{[^\n]*\},)/, '$1\n  mobile: { dir: "mobile" },'),
+  );
+}
+
+describe("cos deploy and cos upgrade when an app's packages are not installed (COS-23)", () => {
+  it("stops on an app with its own install that hasn't run, with the command, no type errors and nothing deployed (example 1)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    installedAt(dir, "1.0.0");
+    ownInstallApp(dir);
+    world.cf.calls.length = 0;
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(deployed.output).toContain(
+      "mobile: packages not installed. Run: cd mobile && npm install",
+    );
+    expect(deployed.output).not.toContain("mobile/src/index.ts");
+    expect(deployed.output).not.toContain("type errors");
+    expect(deployed.output).toContain("nothing was deployed");
+    expect(mutating()).toEqual([]);
+  });
+
+  it("type-checks the app as today once it is installed (examples 2 and 9)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    installedAt(dir, "1.0.0");
+    ownInstallApp(dir);
+    stubPackage(join(dir, "mobile"), "cos-test-native-kit");
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(deployed.output).not.toContain("packages not installed");
+    expect(deployed.output).toMatch(/mobile\/src\/index\.ts:1: Type 'string' is not assignable/);
+    expect(deployed.output).toContain("The apps have type errors: nothing was deployed.");
+  });
+
+  it("in the template's pnpm workspace, an app's hoisted and linked packages count as installed (example 4)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    compilingApp(dir);
+    writeFileSync(join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    // Linked into the app's node_modules, except react and react-dom, hoisted to the root's.
+    const web = JSON.parse(read(dir, "apps/web/package.json"));
+    for (const name of Object.keys({ ...web.dependencies, ...web.devDependencies })) {
+      stubPackage(join(dir, name.startsWith("react") ? "." : "apps/web"), name);
+    }
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(deployed.output).not.toContain("packages not installed");
+    expect(deployed.output).toContain("the apps' types");
+  });
+
+  it("before any install, gives each app its line, with the root's command, and type-checks neither (examples 5 and 7)", async () => {
+    await publish("1.0.0");
+    const dir = join(scratch(), "gym");
+    expect((await runIn(world, "create", dir, "--with-mobile", "--version", "1.0.0")).code).toBe(0);
+    cwd = dir;
+    writeFileSync(join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    const lines = deployed.output.split("\n").filter((l) => l.includes("packages not installed"));
+    expect(lines).toEqual([
+      "apps/web: packages not installed. Run: pnpm install",
+      "apps/mobile: packages not installed. Run: pnpm install",
+    ]);
+    expect(deployed.output).not.toContain("type errors");
+    expect(deployed.output).not.toMatch(/apps\/(web|mobile)\/[^:\s]+\.tsx?:\d+/);
+  });
+
+  it("stops on the app that isn't installed and prints no type errors for the one that is (example 8)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    compilingApp(dir);
+    // The web app is installed and has a type error; mobile/ is not installed.
+    writeFileSync(join(dir, "apps/web/src/account.ts"), 'export const n: number = "x";\n');
+    installedAt(dir, "1.0.0");
+    ownInstallApp(dir);
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(deployed.output).toContain(
+      "mobile: packages not installed. Run: cd mobile && npm install",
+    );
+    expect(deployed.output).not.toContain("account.ts");
+    expect(deployed.output).not.toContain("index.ts");
+  });
+
+  it("--no-typecheck skips the check along with the type check (example 11)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    ownInstallApp(dir);
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(deployed.output).not.toContain("packages not installed");
+  });
+
+  it("cos upgrade's type check gives the same lines in place of type errors (example 10)", async () => {
+    await publish("1.0.0");
+    await publish("1.1.0");
+    const dir = await created();
+    compilingApp(dir);
+    writeFileSync(join(dir, "apps/web/src/account.ts"), 'export const n: number = "x";\n');
+    // The platform packages are installed at 1.1.0 (so it is not skipped); the rest are not.
+    installedAt(dir, "1.1.0", { others: false });
+    const upgraded = await cos("upgrade", "--version", "1.1.0");
+    expect(upgraded.code, upgraded.output).toBe(1);
+    expect(upgraded.output).toContain("apps/web: packages not installed. Run: pnpm install");
+    expect(upgraded.output).not.toContain("account.ts");
+    expect(upgraded.output).not.toContain("do not compile");
+    expect(upgraded.output).not.toContain("the apps type-check against it");
+    expect(upgraded.output).toContain("Nothing was deployed.");
+  });
+});
 
 /** Publishes `version` again, replacing the release of that tag: a kit rebuilt at one version. */
 async function republish(version: string, change: (files: Record<string, string>) => void) {

@@ -58,6 +58,7 @@ import {
 } from "@composable-os/release";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { writeBrand, writeTvProperties } from "./app.ts";
+import { notInstalled } from "./app-installs.ts";
 import { lineDiff } from "./diff.ts";
 import { HOST_MODULES, recordHostModules, STATE_FILE, upgradeHostModules } from "./host-modules.ts";
 import type { Io } from "./io.ts";
@@ -374,12 +375,24 @@ export async function generateClients(
   return written;
 }
 
+/** The apps cos type-checks: the web app and the mobile app, where product.ts has them. */
+const productApps = (product: ClientProductDefinition): string[] =>
+  [product.web?.dir, product.mobile?.dir].filter((d): d is string => Boolean(d));
+
+/**
+ * The apps whose packages are not installed, one line each with the install to run (COS-23).
+ * Checked before the type check: an app without its packages would print every import as an error.
+ */
+export function uninstalledApps(root: string, product: ClientProductDefinition): string[] {
+  return notInstalled(root, productApps(product));
+}
+
 /** The type errors in each app, with its own tsconfig, before anything is deployed. */
 export async function typeErrors(
   root: string,
   product: ClientProductDefinition,
 ): Promise<string[]> {
-  const apps = [product.web?.dir, product.mobile?.dir].filter((d): d is string => Boolean(d));
+  const apps = productApps(product);
   const errors: string[] = [];
   let ts: typeof import("typescript");
   try {
@@ -1392,6 +1405,13 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
     io.err("An extension in extensions/ failed cos ext check: nothing was deployed.");
     return 1;
   }
+  // An app without its packages would print every import as a type error: say what to install.
+  const uninstalled = flags["no-typecheck"] ? [] : uninstalledApps(root, product);
+  if (uninstalled.length) {
+    for (const line of uninstalled) io.err(line);
+    io.err("Install the apps' packages, then deploy again: nothing was deployed.");
+    return 1;
+  }
   const errors = flags["no-typecheck"] ? [] : await typeErrors(root, product);
   if (errors.length) {
     for (const e of errors) io.err(e);
@@ -1701,6 +1721,15 @@ async function packagesAndTypes(
     );
     io.out(`\nOn ${version}, not yet type-checked. Nothing is deployed.`);
     return 0;
+  }
+  const uninstalled = uninstalledApps(root, product);
+  if (uninstalled.length) {
+    io.err(
+      `\nThe apps were not type-checked against ${version}: their packages are not installed.`,
+    );
+    for (const line of uninstalled) io.err(`  ${line}`);
+    io.err("Install them, then run cos upgrade again to type-check. Nothing was deployed.");
+    return 1;
   }
   const errors = await typeErrors(root, product);
   if (errors.length) {

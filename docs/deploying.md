@@ -363,7 +363,14 @@ installs them as shipped extensions, with no approval. A `menu` in `product.ts` 
 started by `cos product copy gym`, stage 81 step 6) is checked against the release's packs and the
 own extensions, put in the BLOBS bucket and pinned by hash on cos-app (`COS_PRODUCT_DEFINITION`);
 without one the var is cleared. A failed check, or a type error in an app,
-stops it before anything in the account changes. Then it uploads the built web app with its one
+stops it before anything in the account changes. Before the type check it checks each app's
+packages are installed (each dependency in its `package.json` found in a `node_modules` up from
+the app, and its tsconfig's `extends` resolving); an app whose are not gets one line naming it and
+the install to run, from the lockfile nearest it (`mobile: packages not installed. Run: cd mobile
+&& npm install`), and the deploy stops with none of its type errors printed. `cos upgrade`'s type
+check does the same, and `--no-typecheck` skips both. **An app with its own install (its own
+lockfile, like an Expo app outside the workspace) must be installed before `cos deploy`, locally
+and in CI**: the root's `pnpm install` does not install it. Then it uploads the built web app with its one
 binding, `HOST`, to the host's `ClientApp` entrypoint, and refuses a build with a database, bucket
 or KV binding of its own. **What a person does by hand:** the DNS for the web app's custom
 hostname (`web.hostname` in `product.ts`), the gatekeepers' secrets, and the edge rule below on the
