@@ -60,6 +60,7 @@ export interface InvoiceOverViewProps {
   from: string;
   fromLines: string;
   number: string;
+  title2: string;
   billTo: string;
   agencysWorkOrder: string;
   property: string;
@@ -83,6 +84,7 @@ export function InvoiceOverView({
   from,
   fromLines,
   number,
+  title2,
   billTo,
   agencysWorkOrder,
   property,
@@ -296,6 +298,7 @@ export function InvoiceOverView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <InvoiceParty
                         className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -366,6 +369,7 @@ export function InvoiceOverView({
                         from={from}
                         fromLines={fromLines}
                         number={number}
+                        title={title2}
                       />
                       <InvoiceParty
                         className="md:h-auto self-stretch *:self-stretch w-auto"

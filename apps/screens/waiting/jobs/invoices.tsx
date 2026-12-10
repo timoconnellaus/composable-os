@@ -58,6 +58,7 @@ export interface InvoicesViewProps {
   from: string;
   fromLines: string;
   number: string;
+  title: string;
   billTo: string;
   agencysWorkOrder: string;
   property: string;
@@ -80,7 +81,7 @@ export interface InvoicesViewProps {
   what6: string;
   changePress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
-  title: string;
+  title2: string;
   workRows: InvoicesViewWorkRow[];
   count: number;
   workRows2: InvoicesViewWorkRow2[];
@@ -108,6 +109,7 @@ export function InvoicesView({
   from,
   fromLines,
   number,
+  title,
   billTo,
   agencysWorkOrder,
   property,
@@ -130,7 +132,7 @@ export function InvoicesView({
   what6,
   changePress,
   sendPress,
-  title,
+  title2,
   workRows,
   count,
   workRows2,
@@ -193,6 +195,7 @@ export function InvoicesView({
                     from={from}
                     fromLines={fromLines}
                     number={number}
+                    title={title2}
                   />
                   <InvoicePartyPhone
                     className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -407,6 +410,7 @@ export function InvoicesView({
                           from={from}
                           fromLines={fromLines}
                           number={number}
+                          title={title}
                         />
                         <InvoiceParty
                           className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -671,6 +675,7 @@ export function InvoicesView({
                           from={from}
                           fromLines={fromLines}
                           number={number}
+                          title={title}
                         />
                         <InvoiceParty
                           className="md:h-auto self-stretch *:self-stretch w-auto"

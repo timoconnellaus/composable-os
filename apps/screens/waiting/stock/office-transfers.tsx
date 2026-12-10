@@ -896,8 +896,7 @@ export function OfficeTransfersView({
                           className="self-stretch min-h-10"
                           state="default"
                           selectable={false}
-                        >
-                          {
+                          cells={
                             <>
                               <DataTableCell
                                 className="w-58 shrink-0 min-h-10"
@@ -923,7 +922,7 @@ export function OfficeTransfersView({
                               />
                             </>
                           }
-                        </DataTableRow>
+                        />
                       ))}
                       selectionBar={dataTableSelectionBar}
                     />
@@ -1176,8 +1175,7 @@ export function OfficeTransfersView({
                           className="self-stretch min-h-10"
                           state="default"
                           selectable={false}
-                        >
-                          {
+                          cells={
                             <>
                               <DataTableCell
                                 className="w-63 shrink-0 min-h-10"
@@ -1205,7 +1203,7 @@ export function OfficeTransfersView({
                               />
                             </>
                           }
-                        </DataTableRow>
+                        />
                       ))}
                       selectionBar={dataTableSelectionBar}
                     />

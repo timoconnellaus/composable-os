@@ -17,7 +17,7 @@ function Switch({
   const thumb = (
     <SwitchPrimitive.Thumb
       data-slot="switch-thumb"
-      className="pointer-events-none -ml-px block size-4 rounded-full bg-background ring-0 transition-transform data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=unchecked]:translate-x-0 dark:data-[state=checked]:bg-primary-foreground dark:data-[state=unchecked]:bg-foreground"
+      className="pointer-events-none -ml-px block size-4 rounded-full ring-0 transition-transform data-[state=checked]:translate-x-[calc(100%-2px)] data-[state=checked]:bg-switch-thumb-on data-[state=unchecked]:translate-x-0 data-[state=unchecked]:bg-switch-thumb-off"
     />
   );
   if (size === "touch") {

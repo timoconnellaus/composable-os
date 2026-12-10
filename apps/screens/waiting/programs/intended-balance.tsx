@@ -566,6 +566,7 @@ export function IntendedBalanceView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -592,6 +593,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -634,6 +636,7 @@ export function IntendedBalanceView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -660,6 +663,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -702,6 +706,7 @@ export function IntendedBalanceView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -728,6 +733,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -765,6 +771,7 @@ export function IntendedBalanceView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -802,6 +809,7 @@ export function IntendedBalanceView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -834,6 +842,7 @@ export function IntendedBalanceView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -856,6 +865,7 @@ export function IntendedBalanceView({
                             <BarCell value="–" />
                             <BarCell value={value36} />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -916,6 +926,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -942,6 +953,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -968,6 +980,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -994,6 +1007,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -1020,6 +1034,7 @@ export function IntendedBalanceView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}

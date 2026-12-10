@@ -484,6 +484,9 @@ export function setProps(
     weight: withLoad ? num(row.values.load) : 0,
     effort: row.rpe ?? 0,
     nativeStepperLabel: count === "reps" ? "Reps" : "Seconds",
+    unit: count === "reps" ? "reps" : "s",
+    unit2: "kg",
+    unit3: "RPE",
     nativeStepperChange: (v: number) =>
       log.dispatch({ type: "edit", ...at, field: count, text: String(v) }),
     nativeStepperLabel2: "Weight",

@@ -2762,18 +2762,70 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{freed && (");
   });
   it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
-    // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
-    const r = generate({
-      file: "design/apps/gym.figcraft",
-      id: "16631",
-      name: "CheckInView",
-      page: true,
-      literal: true,
-      out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
-    });
-    expect(r.code).toMatch(/rows=\{workRows\.map\(\(workRow\) =>/);
-    expect(r.code).toContain("defaultChecked={workRow.checked}");
-    expect(r.code).toMatch(/\{\.\.\.workRow\.\w+\}/);
+    // Check-in for a class (as gym frame 16631 drew it): each row's tick is on or not
+    // ({checked ? " defaultChecked" : ""}), its name words.
+    const checkRow = {
+      component: "CheckRow",
+      importPath: "@composable-os/ui/components/check-row",
+      name: "CheckRow",
+      template: '<CheckRow name={name}{checked ? " defaultChecked" : ""} />',
+    };
+    const person = (id, name, checked) => [
+      {
+        id,
+        parent: 3,
+        kind: { type: "instance", component: 21, props: { name, checked } },
+        source: 21,
+        name: "CheckRow",
+        child_layout: { sizing_h: "fill", sizing_v: "hug" },
+      },
+      {
+        id: id + 1,
+        parent: id,
+        mirror: true,
+        source: 22,
+        name: "name",
+        overrides: ["characters"],
+        characters: name,
+      },
+    ];
+    const r = gen(
+      [
+        {
+          id: 21,
+          parent: 1,
+          type: "component",
+          name: "CheckRow",
+          layout: row(),
+          props: {
+            name: { type: "text", default: "Name" },
+            checked: { type: "boolean", default: false },
+          },
+        },
+        text(22, 21, "name", "Name", { prop_refs: { characters: "name" } }),
+        frame(2, 1, {
+          name: "Check-in",
+          width: 400,
+          height: 400,
+          layout: row({ mode: "vertical" }),
+        }),
+        frame(3, 2, {
+          name: "rows",
+          width: 400,
+          height: 200,
+          layout: row({ mode: "vertical" }),
+          child_layout: { sizing_h: "fill", sizing_v: "hug" },
+        }),
+        ...person(30, "Mia Chen", true),
+        ...person(40, "Sam Patel", false),
+        ...person(50, "Ava Brown", true),
+      ],
+      2,
+      { name: "CheckInView", literal: true },
+      { connect: [checkRow] },
+    );
+    expect(r.code).toMatch(/\.map\(\(checkRow\) =>/);
+    expect(r.code).toContain("defaultChecked={checkRow.checked}");
     expect(r.code).not.toMatch(/checkbox\w*2\b/i);
     expect(r.code).toMatch(/checked: boolean;/);
   });
@@ -3309,5 +3361,69 @@ describe("a sample day in a fixture, from the words the design draws", () => {
     expect(sampleDay("5 Jan")).toBe("2026-01-05");
     expect(sampleDay("Due 4 Nov")).toBe("2026-11-04");
     expect(sampleDay("no date here")).toBeNull();
+  });
+});
+
+describe("a nested part the part exposes (an exposed instance)", () => {
+  it("gives its words and its checked to the part, as the part's own props", () => {
+    // SettingSentence's select and switch are exposed: their value and checked are the part's.
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "SettingSentence",
+      out: "packages/ui/src/components/setting-sentence.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("value?: string;");
+    expect(r.code).toContain("checked?: boolean;");
+    expect(r.code).toContain("checked = true,");
+    expect(r.code).toContain("defaultChecked={checked}");
+    expect(r.code).toContain("<Select defaultValue={value}>");
+    expect(r.code).toContain("<SelectValue>{value}</SelectValue>");
+    expect(r.code).not.toContain("TODO-words");
+  });
+  it("is one prop in every variant, and a second of one kind is numbered", () => {
+    // A letterhead's desktop and phone PaperHead give one title, which it must be given.
+    const head = generate({
+      file: "design/apps/trade.figcraft",
+      id: "204391",
+      name: "Letterhead",
+      literal: true,
+      out: "packs/jobs/blocks/jobs-parts/letterhead.tsx",
+    });
+    expect(head.code).toContain("title: string;");
+    expect(head.code).not.toContain("title2");
+    expect(head.code).not.toContain("Tax invoice");
+    // A field pair's two fields: label and value, then label2 and value2.
+    const pair = generate({
+      file: "design/apps/trade.figcraft",
+      id: "139170",
+      name: "FieldPair",
+      literal: true,
+      out: "packs/jobs/blocks/jobs-parts/field-pair.tsx",
+    });
+    expect(pair.code).toContain("<FieldLabel>{label}</FieldLabel>");
+    expect(pair.code).toContain("<FieldLabel>{label2}</FieldLabel>");
+    expect(pair.code).toContain("<Select defaultValue={value2}>");
+    // Hidden by the part's hasDescription, its description need not be given.
+    expect(pair.code).toContain("description?: string;");
+  });
+  it("is given on a screen what the nested part draws there", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "219525",
+      name: "JobsSettingsView",
+      literal: true,
+      phone: "220037",
+      page: true,
+      out: "apps/screens/waiting/jobs/settings.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // A list of a pick's and a switch's sentences gives each row's value and checked.
+    expect(r.code).toMatch(
+      /value=\{settingSentence\.value\}\s+checked=\{settingSentence\.checked\}/,
+    );
+    const data = JSON.stringify(r.fixture);
+    expect(data).toContain('"value":"2 tries"');
+    expect(data).toContain('"checked":true');
   });
 });
