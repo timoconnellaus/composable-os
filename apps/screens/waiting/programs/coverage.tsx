@@ -475,6 +475,7 @@ export function CoverageView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -501,6 +502,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -543,6 +545,7 @@ export function CoverageView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -569,6 +572,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -611,6 +615,7 @@ export function CoverageView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -637,6 +642,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -674,6 +680,7 @@ export function CoverageView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -711,6 +718,7 @@ export function CoverageView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -743,6 +751,7 @@ export function CoverageView({
                               ))}
                             />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -765,6 +774,7 @@ export function CoverageView({
                             <BarCell value="–" />
                             <BarCell value={value45} />
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -825,6 +835,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -851,6 +862,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -877,6 +889,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -903,6 +916,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
@@ -929,6 +943,7 @@ export function CoverageView({
                               />
                             ))}
                             <PlanCell
+                              className="min-w-0 flex-1 h-11"
                               state="none"
                               shaded={false}
                               hasSecond={false}
