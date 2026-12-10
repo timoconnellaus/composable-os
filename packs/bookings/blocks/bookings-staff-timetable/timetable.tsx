@@ -159,6 +159,7 @@ type SheetKey =
   | "description"
   | "when"
   | "when2"
+  | "when3"
   | "className"
   | "queueGroups"
   | "workRows3"
@@ -279,7 +280,9 @@ export function sheetProps(
     description: [classTime(klass), klass.staffMember, klass.room].filter(Boolean).join(" · "),
     // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
     when: "",
-    when2: klass.startsAt ?? "",
+    // The freed row's "From the waitlist, …" (11437) is not drawn here (Not designed yet).
+    when2: "",
+    when3: klass.startsAt ?? "",
     queueGroups: [
       { id: "booked", label: "Booked", count: booked.length, workRows: bookedRows },
       ...(waiting.length
@@ -374,6 +377,7 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   description: "",
   when: "",
   when2: "",
+  when3: "",
   className: "",
   queueGroups: [],
   workRows3: [],

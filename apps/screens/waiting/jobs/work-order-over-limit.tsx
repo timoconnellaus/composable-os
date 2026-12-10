@@ -365,7 +365,7 @@ export function WorkOrderOverLimitView({
                     {"Call" /* TODO-words */}
                   </Button>
                 }
-                detail={detail}
+                detail={detail3}
                 hasActions
                 hasDetail
                 hasNote
@@ -376,7 +376,7 @@ export function WorkOrderOverLimitView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail2}
+                detail={detail4}
                 hasActions={false}
                 hasDetail
                 hasNote
@@ -387,7 +387,7 @@ export function WorkOrderOverLimitView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail3}
+                detail={detail5}
                 hasActions={false}
                 hasDetail
                 hasNote

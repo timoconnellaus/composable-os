@@ -582,7 +582,7 @@ export function WorkOrderView({
                       {"Call" /* TODO-words */}
                     </Button>
                   }
-                  detail={detail}
+                  detail={detail3}
                   hasActions
                   hasDetail
                   hasNote
@@ -593,7 +593,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail2}
+                  detail={detail4}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -604,7 +604,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail3}
+                  detail={detail5}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -1663,7 +1663,7 @@ export function WorkOrderView({
                       {"Call" /* TODO-words */}
                     </Button>
                   }
-                  detail={detail}
+                  detail={detail3}
                   hasActions
                   hasDetail
                   hasNote
@@ -1674,7 +1674,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail2}
+                  detail={detail4}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -1685,7 +1685,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail3}
+                  detail={detail5}
                   hasActions={false}
                   hasDetail
                   hasNote
