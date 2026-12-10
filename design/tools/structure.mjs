@@ -172,12 +172,20 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
         (kidsGiven && k.type === "frame") ||
           ((kidsGiven || given.has(camelName(k.name)) || heldIds.has(k.id)) &&
             k.type === "instance") ||
-          (named.has(camelName(k.name)) && k.type !== "text")
+          (named.has(camelName(k.name)) && k.type !== "text" && !pictured(k))
           ? false
           : inside,
         n.type === "instance" && !asFrame ? named : new Set(),
         n.type === "instance" && !asFrame ? drawnByPart : nested,
       );
+  };
+  // A layer the link names that shows a picture (Photo's picture={picture}: an image fill) is the
+  // part's picture prop, not a place the screen fills: what it holds (Photo's pick Checkbox) is the
+  // part's code's.
+  const pictured = (k) => {
+    for (let m = k; m; m = m.source !== undefined ? node(doc, m.source) : null)
+      if (m.fills) return m.fills.some((f) => f.type === "image" && f.visible !== false);
+    return false;
   };
   // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
   // A page that is an instance itself (a frame's body, a product part the screen draws as its
