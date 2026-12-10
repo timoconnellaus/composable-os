@@ -834,6 +834,11 @@
       "state": "main"
     },
     {
+      "id": "305356",
+      "screen": "waiting-jobs-job-report-email",
+      "state": "mainPhone"
+    },
+    {
       "id": "63965",
       "screen": "waiting-jobs-no-invoices",
       "state": "main"

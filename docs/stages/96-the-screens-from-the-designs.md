@@ -368,10 +368,16 @@ parallel).
   states, the work order from an email and over its limit. TODO-words: 1030. Code fixes:
   1c557f325 (structure check: a part's nested slots), 49b131460 (a Field's padding), 899ad023e (the
   chosen record tab), 39f2dd997 (the email in one layout), 67a78b1d3 (a pinned shade; a changed gap
-  on an instance or a slot frame, which fixed the jobs phone sheets), and `SheetContent`'s `size`.
-  Design faults sent: MessageDraft hides its actions by an override, not `hasActions` (the
-  approval sheet on a phone); line breaks in drafted emails (the agency statement); the job
-  report's pictures and dark Paper; the visits' tenant line.
+  on an instance or a slot frame, which fixed the jobs phone sheets), `SheetContent`'s `size`,
+  00382ea17 (a part that pins its theme: Paper stays light in the dark, so both dark invoice
+  frames match), the job report email's phone frame back as 305356 (redrawn, not dropped) and the
+  visits fixture following its view (the tenant line and the send button's name). Design faults
+  sent: MessageDraft hides its actions by an override, not `hasActions` (the approval sheet on a
+  phone) and its text sample has no line break, so the part drops the email's (the agency
+  statement); Letterhead has no title, so the job report says Tax invoice; Report photos has one
+  caption for both photos; Photo has no picture; the dark job report's Textarea is light; the
+  agency statement's Dialog is resized to 680 with no size of its own; the email frame is 760 wide
+  with desktop parts.
 
 - **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
 
