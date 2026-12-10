@@ -7,7 +7,6 @@ import { Photo } from "../../../../blocks/native-base/photo.tsx";
 import { PickRow } from "../../../../blocks/native-base/pick-row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
-import { theme } from "../../../../blocks/native-base/theme.ts";
 import { PhotoRow } from "../../../../packs/programs/blocks/programs-native-parts/photo-row.tsx";
 import { PhotoTile } from "../../../../packs/programs/blocks/programs-native-parts/photo-tile.tsx";
 
@@ -86,8 +85,8 @@ export function ProgressCompareView({
                           <View key={photoTile.id} style={{ flex: 1, minWidth: 0 }}>
                             <PhotoTile
                               content={
-                                <View style={styles.content}>
-                                  <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
+                                <>
+                                  <View style={{ alignSelf: "stretch", aspectRatio: 3 / 4 }}>
                                     <Photo
                                       subject="position"
                                       uri={photoTile.uri}
@@ -104,7 +103,7 @@ export function ProgressCompareView({
                                       {photoTile.week}
                                     </Text>
                                   </View>
-                                </View>
+                                </>
                               }
                             />
                           </View>
@@ -112,8 +111,8 @@ export function ProgressCompareView({
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <PhotoTile
                             content={
-                              <View style={styles.content2}>
-                                <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
+                              <>
+                                <View style={{ alignSelf: "stretch", aspectRatio: 3 / 4 }}>
                                   <Photo
                                     subject="position"
                                     uri={nativePhotoUri}
@@ -125,7 +124,7 @@ export function ProgressCompareView({
                                     {"The gym’s guide" /* TODO-words */}
                                   </Text>
                                 </View>
-                              </View>
+                              </>
                             }
                           />
                         </View>
@@ -176,8 +175,8 @@ export function ProgressCompareView({
                           <View key={photoTile.id} style={{ flex: 1, minWidth: 0 }}>
                             <PhotoTile
                               content={
-                                <View style={styles.content3}>
-                                  <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
+                                <>
+                                  <View style={{ alignSelf: "stretch", aspectRatio: 3 / 4 }}>
                                     <Photo
                                       subject="body"
                                       uri={photoTile.uri}
@@ -194,7 +193,7 @@ export function ProgressCompareView({
                                       {photoTile.week}
                                     </Text>
                                   </View>
-                                </View>
+                                </>
                               }
                             />
                           </View>
@@ -202,8 +201,8 @@ export function ProgressCompareView({
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <PhotoTile
                             content={
-                              <View style={styles.content4}>
-                                <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
+                              <>
+                                <View style={{ alignSelf: "stretch", aspectRatio: 3 / 4 }}>
                                   <Photo
                                     subject="body"
                                     uri={nativePhotoUri}
@@ -215,7 +214,7 @@ export function ProgressCompareView({
                                     {"The gym’s guide" /* TODO-words */}
                                   </Text>
                                 </View>
-                              </View>
+                              </>
                             }
                           />
                         </View>
@@ -234,34 +233,6 @@ export function ProgressCompareView({
 
 const styles = StyleSheet.create({
   root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
-  content: {
-    flexDirection: "column",
-    gap: theme.space.sm,
-    alignItems: "stretch",
-    height: 198,
-    alignSelf: "stretch",
-  },
-  content2: {
-    flexDirection: "column",
-    gap: theme.space.sm,
-    alignItems: "stretch",
-    height: 174,
-    alignSelf: "stretch",
-  },
-  content3: {
-    flexDirection: "column",
-    gap: theme.space.sm,
-    alignItems: "stretch",
-    height: 198,
-    alignSelf: "stretch",
-  },
-  content4: {
-    flexDirection: "column",
-    gap: theme.space.sm,
-    alignItems: "stretch",
-    height: 174,
-    alignSelf: "stretch",
-  },
 });
 
 // @end generated

@@ -1,11 +1,13 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { PhotoFigure, type PhotoSubject } from "./photo.tsx";
 import { theme } from "./theme.ts";
 
 // Written by hand, as Photo is (photo.tsx says why, and what the coach's path does not do).
 
-const CAMERA = { width: 390, height: 560, ghostAt: 60, ghost: 270, shutterUp: 26 } as const;
+// As the design draws it: the figure 270 wide, at the middle across and 40 above the middle down
+// (its place keeps it there, whatever the camera's size), the shutter 26 up from the bottom.
+const CAMERA = { ghost: 270, ghostUp: 40, shutterUp: 26 } as const;
 
 /**
  * The camera for a picture of a position or a body: the camera's view (`children`, which the
@@ -29,17 +31,14 @@ export function Camera({
   /** The camera's view. */
   children?: ReactNode;
 }) {
-  const [width, setWidth] = useState<number>(CAMERA.width);
-  const scale = width / CAMERA.width;
   return (
-    <View style={styles.camera} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View style={styles.camera}>
       <View style={styles.view}>{children}</View>
       {ghost ? (
-        <View
-          pointerEvents="none"
-          style={[styles.ghost, { left: CAMERA.ghostAt * scale, top: CAMERA.ghostAt * scale }]}
-        >
-          <PhotoFigure subject={subject} width={CAMERA.ghost * scale} colour={theme.color.white} />
+        <View pointerEvents="none" style={styles.ghost}>
+          <View style={styles.figure}>
+            <PhotoFigure subject={subject} width={CAMERA.ghost} colour={theme.color.white} />
+          </View>
         </View>
       ) : null}
       <Pressable
@@ -57,13 +56,25 @@ export function Camera({
 }
 
 const styles = StyleSheet.create({
+  // It fills the place the screen gives it (the design's camera is as tall as its screen allows).
   camera: {
-    aspectRatio: CAMERA.width / CAMERA.height,
+    flex: 1,
+    alignSelf: "stretch",
     overflow: "hidden",
     backgroundColor: theme.color.black,
   },
   view: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0 },
-  ghost: { position: "absolute", opacity: 0.7 },
+  ghost: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    opacity: 0.7,
+  },
+  figure: { marginBottom: CAMERA.ghostUp * 2 },
   shutterRing: {
     position: "absolute",
     bottom: CAMERA.shutterUp,

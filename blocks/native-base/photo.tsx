@@ -117,5 +117,13 @@ const styles = StyleSheet.create({
   },
   picture: { width: "100%", height: "100%" },
   figure: { position: "absolute", opacity: 0.5 },
-  figureBox: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  figureBox: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

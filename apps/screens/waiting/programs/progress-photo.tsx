@@ -170,7 +170,9 @@ export function ProgressPhotoView({
                     line={deleteThisPhotoLine}
                   />
                 </View>
-                <Photo subject="position" uri={nativePhotoUri} label={nativePhotoLabel} />
+                <View style={{ width: 171, aspectRatio: 3 / 4 }}>
+                  <Photo subject="position" uri={nativePhotoUri} label={nativePhotoLabel} />
+                </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <Text size="body" tone="default" weight="regular">
                     {"It is deleted for good. There is no Trash." /* TODO-words */}

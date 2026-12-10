@@ -314,7 +314,7 @@ describe("Photo and Camera (the coach's path)", () => {
   it("Camera draws the figure over its view only when asked", () => {
     const figures = () => host.querySelectorAll("rn-view rn-view rn-view rn-view").length;
     draw(<Camera subject="body" label="Take picture" />);
-    expect(figures()).toBe(6);
+    expect(figures()).toBe(7);
     draw(<Camera subject="body" ghost={false} label="Take picture" />);
     expect(figures()).toBe(0);
   });

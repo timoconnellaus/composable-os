@@ -2373,10 +2373,16 @@ describe("a height the design pins on a phone", () => {
       states,
       out: `apps/screens/waiting/programs/${name}.tsx`,
     });
-  it("keeps a slot's pinned height (Compare's photo tiles, 198), its photo filling what is left", () => {
+  it("holds Compare's photos to the 3:4 the design locks, as wide as their tile", () => {
     const r = screen("192172", "progress-compare", "body=192304");
     expect(r.faults).toEqual([]);
-    expect(r.code).toMatch(/height: 198,/);
+    expect(r.code).toMatch(/alignSelf: "stretch", aspectRatio: 3 \/ 4/);
+    expect(r.code).not.toMatch(/height: 198,/);
+  });
+  it("keeps a locked photo drawn at a size of its own (the delete screen's 171 by 228)", () => {
+    const r = screen("192438", "progress-photo", "shared=192546,coachTook=192654,deleting=193425");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/style=\{\{ width: 171, aspectRatio: 3 \/ 4 \}\}>\s*<Photo/);
   });
   it("makes a screen's pinned body fill the screen, not its sample's height ('A photo')", () => {
     const r = screen("192438", "progress-photo", "shared=192546,coachTook=192654,deleting=193425");

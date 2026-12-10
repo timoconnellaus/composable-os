@@ -2669,11 +2669,19 @@ function buildPart(ctx, n, el, parentLayout) {
     ctx.platform === "native" &&
     ctx.mode === "screen" &&
     n.overrides?.includes("resizing") &&
-    sizingOf(n).v === "fixed" &&
-    n.constrain_proportions !== true
+    sizingOf(n).v === "fixed"
   ) {
     const h = typeof n.height === "number" ? n.height : info.comp?.height;
-    if (typeof h === "number") {
+    // Its proportions locked (a photo held to 3:4 at a tile's size): its width, and the height
+    // the ratio gives it.
+    if (n.constrain_proportions === true && n.width > 0 && h > 0) {
+      const [rw, rh] = ratioOf(n.width, h);
+      el.tokens = el.tokens.filter((t) => !/^(height|aspectRatio):/.test(t));
+      if (sizingOf(n).h === "fixed" && !el.tokens.some((t) => /^width:/.test(t)))
+        el.tokens.push(`width:${px(n.width)}`);
+      el.tokens.push(`aspectRatio:${rw} / ${rh}`);
+      el.pinnedHeight = true;
+    } else if (typeof h === "number") {
       el.tokens = el.tokens.filter((t) => !/^height:/.test(t));
       el.tokens.push(`height:${px(h)}`);
       el.pinnedHeight = true;
