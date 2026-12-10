@@ -12,6 +12,7 @@ export const fixture = {
     weeks: "Weeks",
     facts: "Week 5: 7 of 8 recorded",
     note: "The plan is at Kick-up. 4 are a step or more behind it.",
+    tagLabel: "Progression",
     name: "Handstand line",
     steps: [
       {
@@ -62,6 +63,7 @@ export const fixture = {
       },
     ],
     facts2: "Assessed today, then in week 8",
+    tagLabel2: "Assessment",
     name2: "Freestanding hold",
     measureRows2: [
       {

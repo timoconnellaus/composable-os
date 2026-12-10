@@ -19,11 +19,20 @@ import { PanelGroup, PanelNote } from "../ui-side-panel/side-panel.tsx";
 import { TimelineEntry } from "../ui-timeline/timeline.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
+export interface HistoryViewTimelineEntry {
+  id: string;
+  body?: string;
+  meta: string;
+  what: string;
+  kind: NonNullable<ComponentProps<typeof TimelineEntry>["kind"]>;
+  hasBody: boolean;
+}
+
 export interface HistoryViewOutlineSubRow {
   id: string;
   facts: string;
   label: string;
-  title: string;
+  name: string;
 }
 
 export interface HistoryViewProps {
@@ -38,19 +47,7 @@ export interface HistoryViewProps {
   toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   picturePress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   historyPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
-  body: string;
-  meta: string;
-  text2: string;
-  body2: string;
-  meta2: string;
-  body3: string;
-  meta3: string;
-  body4: string;
-  meta4: string;
-  meta5: string;
-  what: string;
-  meta6: string;
-  what2: string;
+  timelineEntries: HistoryViewTimelineEntry[];
   outlineSubRows: HistoryViewOutlineSubRow[];
   summary2: string;
   label3: string;
@@ -72,19 +69,7 @@ export function HistoryView({
   toggleGroupItemPress,
   picturePress,
   historyPress,
-  body,
-  meta,
-  text2,
-  body2,
-  meta2,
-  body3,
-  meta3,
-  body4,
-  meta4,
-  meta5,
-  what,
-  meta6,
-  what2,
+  timelineEntries,
   outlineSubRows,
   summary2,
   label3,
@@ -158,56 +143,17 @@ export function HistoryView({
       />
       <BodyDesktopGap16
         className="self-stretch"
-        content={
-          <>
-            <TimelineEntry
-              className="self-stretch max-w-190"
-              kind="attention"
-              body={body}
-              hasBody
-              meta={meta}
-              what={text2}
-            />
-            <TimelineEntry
-              className="self-stretch max-w-190"
-              kind="default"
-              body={body2}
-              hasBody
-              meta={meta2}
-              what={"Published version 3" /* TODO-words */}
-            />
-            <TimelineEntry
-              className="self-stretch max-w-190"
-              kind="default"
-              body={body3}
-              hasBody
-              meta={meta3}
-              what={"Published version 2" /* TODO-words */}
-            />
-            <TimelineEntry
-              className="self-stretch max-w-190"
-              kind="default"
-              body={body4}
-              hasBody
-              meta={meta4}
-              what={"Assigned to Nina Kowalski" /* TODO-words */}
-            />
-            <TimelineEntry
-              className="self-stretch max-w-190"
-              kind="default"
-              hasBody={false}
-              meta={meta5}
-              what={what}
-            />
-            <TimelineEntry
-              className="self-stretch max-w-190"
-              kind="default"
-              hasBody={false}
-              meta={meta6}
-              what={what2}
-            />
-          </>
-        }
+        content={timelineEntries.map((timelineEntry) => (
+          <TimelineEntry
+            key={timelineEntry.id}
+            className="self-stretch max-w-190"
+            kind={timelineEntry.kind}
+            body={timelineEntry.body}
+            hasBody={timelineEntry.hasBody}
+            meta={timelineEntry.meta}
+            what={timelineEntry.what}
+          />
+        ))}
       />
       {publishChanges && (
         <Sheet open onOpenChange={sheetOnOpenChange}>
@@ -227,7 +173,7 @@ export function HistoryView({
                         className="self-stretch"
                         facts={outlineSubRow.facts}
                         label={outlineSubRow.label}
-                        title={outlineSubRow.title}
+                        title={outlineSubRow.name}
                       />
                     ))}
                     label={"Changes" /* TODO-words */}

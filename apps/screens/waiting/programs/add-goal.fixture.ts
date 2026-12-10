@@ -13,6 +13,7 @@ export const fixture = {
     name: "Pancake, chest to the floor",
     facts2: "Heel pulls since Tue 17 Nov",
     note2: "Set with Tess, Mon 12 Oct.",
+    tagLabel: "Progression",
     title: "Freestanding handstand, 30 s",
     steps: [
       {

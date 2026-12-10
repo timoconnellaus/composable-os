@@ -43,10 +43,12 @@ export interface PictureRunningViewProps {
   historyPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   facts: string;
   note: string;
+  tagLabel: string;
   name: string;
   steps: PictureRunningViewStep[];
   measureRows: PictureRunningViewMeasureRow[];
   facts2: string;
+  tagLabel2: string;
   name2: string;
   measureRows2: PictureRunningViewMeasureRow2[];
   note2: string;
@@ -79,10 +81,12 @@ export function PictureRunningView({
   historyPress,
   facts,
   note,
+  tagLabel,
   name,
   steps,
   measureRows,
   facts2,
+  tagLabel2,
   name2,
   measureRows2,
   note2,
@@ -189,7 +193,7 @@ export function PictureRunningView({
                           hasUnder
                           label=""
                           note={note}
-                          tag={"Progression" /* TODO-words */}
+                          tag={tagLabel}
                           title={name}
                           under={
                             <>
@@ -229,7 +233,7 @@ export function PictureRunningView({
                           hasTag
                           hasUnder
                           label=""
-                          tag={"Assessment" /* TODO-words */}
+                          tag={tagLabel2}
                           title={name2}
                           under={measureRows2.map((measureRow) => (
                             <MeasureRow

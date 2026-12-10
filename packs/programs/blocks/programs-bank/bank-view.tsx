@@ -40,6 +40,13 @@ export interface BankViewPanelNote {
   note: string;
 }
 
+export interface BankViewStep {
+  id: string;
+  name: string;
+  state: NonNullable<ComponentProps<typeof Step>["state"]>;
+  number: NonNullable<ComponentProps<typeof Step>["number"]>;
+}
+
 export interface BankViewProps {
   empty?: boolean;
   open?: boolean;
@@ -53,9 +60,7 @@ export interface BankViewProps {
   panelNotes: BankViewPanelNote[];
   summary13: string;
   name: string;
-  title13: string;
-  name2: string;
-  title14: string;
+  steps: BankViewStep[];
   summary14: string;
   actionPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -77,9 +82,7 @@ export function BankView({
   panelNotes,
   summary13,
   name,
-  title13,
-  name2,
-  title14,
+  steps,
   summary14,
   actionPress,
   cancelPress,
@@ -265,28 +268,15 @@ export function BankView({
                     content={
                       <StepTrack
                         className="self-stretch"
-                        steps={
-                          <>
-                            <Step
-                              className="min-w-0 flex-1"
-                              state="planned"
-                              name={title13}
-                              number="1"
-                            />
-                            <Step
-                              className="min-w-0 flex-1"
-                              state="current"
-                              name={name2}
-                              number="2"
-                            />
-                            <Step
-                              className="min-w-0 flex-1"
-                              state="planned"
-                              name={title14}
-                              number="3"
-                            />
-                          </>
-                        }
+                        steps={steps.map((step) => (
+                          <Step
+                            key={step.id}
+                            className="min-w-0 flex-1"
+                            state={step.state}
+                            name={step.name}
+                            number={step.number}
+                          />
+                        ))}
                       />
                     }
                     label={"Easier and harder versions" /* TODO-words */}

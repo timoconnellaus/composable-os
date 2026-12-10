@@ -66,6 +66,7 @@ export interface AddGoalViewProps {
   name: string;
   facts2: string;
   note2: string;
+  tagLabel: string;
   title: string;
   steps: AddGoalViewStep[];
   facts3: string;
@@ -136,6 +137,7 @@ export function AddGoalView({
   name,
   facts2,
   note2,
+  tagLabel,
   title,
   steps,
   facts3,
@@ -254,7 +256,7 @@ export function AddGoalView({
                     hasUnder
                     label=""
                     note={note2}
-                    tag={"Progression" /* TODO-words */}
+                    tag={tagLabel}
                     title={title}
                     under={
                       <StepTrack

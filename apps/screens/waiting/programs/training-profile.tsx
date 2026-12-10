@@ -67,6 +67,7 @@ export interface TrainingProfileViewProps {
   name: string;
   facts2: string;
   note2: string;
+  tagLabel: string;
   title: string;
   steps: TrainingProfileViewStep[];
   facts3: string;
@@ -130,6 +131,7 @@ export function TrainingProfileView({
   name,
   facts2,
   note2,
+  tagLabel,
   title,
   steps,
   facts3,
@@ -244,7 +246,7 @@ export function TrainingProfileView({
                           hasUnder
                           label=""
                           note={note2}
-                          tag={"Progression" /* TODO-words */}
+                          tag={tagLabel}
                           title={title}
                           under={
                             <StepTrack
