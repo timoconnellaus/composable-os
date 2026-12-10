@@ -467,6 +467,12 @@
     "height": 844,
     "fingerprint": "116a03be1c8b8654"
   },
+  "programs-native-parts": {
+    "skin": "native",
+    "width": 390,
+    "height": 844,
+    "fingerprint": "82bc8cbdab121c70"
+  },
   "programs-native-progress": {
     "skin": "native",
     "width": 390,
