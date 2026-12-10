@@ -247,7 +247,8 @@
       "language": "react",
       "name": "Checkbox",
       "source": "packages/ui/src/components/checkbox.tsx",
-      "template": "<Checkbox{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
+      "supersedes": "<Checkbox{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />",
+      "template": "<Checkbox size={size}{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
     },
     {
       "component": "Command",
