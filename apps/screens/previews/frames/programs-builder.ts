@@ -431,6 +431,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -691,6 +693,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -1402,6 +1405,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -1410,6 +1431,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -1434,6 +1456,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -1454,8 +1479,33 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 177074. */
   mainPhone: {
@@ -1884,6 +1934,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -2144,6 +2196,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -2855,6 +2908,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -2863,6 +2934,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -2887,6 +2959,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -2907,8 +2982,33 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 152752. */
   selected: {
@@ -3204,6 +3304,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -3464,6 +3566,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -4175,6 +4278,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -4183,6 +4304,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -4207,6 +4329,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     phones: [
@@ -4360,9 +4485,34 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     selected: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 2,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 152978. */
   eachSet: {
@@ -4791,6 +4941,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -5051,6 +5203,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -5762,6 +5915,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -5770,6 +5941,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels: [
@@ -5790,6 +5962,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     sidePanels2: [
@@ -5814,9 +5989,34 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     eachSet: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 153656. */
   noSets: {
@@ -6245,6 +6445,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -6505,6 +6707,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -7216,6 +7419,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels2: [
@@ -7240,6 +7461,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -7260,6 +7484,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     sidePanels3: [
@@ -7268,9 +7495,32 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     noSets: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 153882. */
   notInBank: {
@@ -7699,6 +7949,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -7959,6 +8211,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -8585,6 +8838,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -8609,6 +8863,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -8629,6 +8886,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     outlineGroups5: [
@@ -8722,9 +8982,49 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
+        query: "ring support",
       },
     ],
     notInBank: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 157709. */
   phaseBegins: {
@@ -9153,6 +9453,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -9413,6 +9715,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -10096,6 +10399,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -10104,6 +10425,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -10128,6 +10450,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -10148,6 +10473,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     sidePanels5: [
@@ -10179,6 +10507,28 @@ export const fixture = {
       },
     ],
     phaseBegins: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 157935. */
   adding: {
@@ -10607,6 +10957,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -10867,6 +11219,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -11474,6 +11827,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -11482,6 +11853,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -11506,6 +11878,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -11526,6 +11901,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     name: "Overhead press",
@@ -11633,6 +12011,28 @@ export const fixture = {
       },
     ],
     adding: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 158161. */
   rowMenu: {
@@ -12061,6 +12461,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -12321,6 +12723,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -13032,6 +13435,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -13040,6 +13461,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -13064,6 +13486,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -13084,9 +13509,34 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     rowMenu: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 158387. */
   nothingToCheck: {
@@ -13515,6 +13965,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -13775,6 +14227,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -14266,6 +14719,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -14274,6 +14745,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -14298,6 +14770,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -14318,6 +14793,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     programSessions3: [
@@ -14541,6 +15019,28 @@ export const fixture = {
       },
     ],
     nothingToCheck: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 162555. */
   publishCheck: {
@@ -14969,6 +15469,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -15229,6 +15731,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -15927,6 +16430,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -15935,6 +16456,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -15959,6 +16481,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -15979,6 +16504,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     toCheckItems2: [
@@ -15995,6 +16523,28 @@ export const fixture = {
     ],
     value10: 2,
     publishCheck: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    query: "push",
+    classType: "Bodyweight",
   },
   /** Frame 162781. */
   published: {
@@ -16423,6 +16973,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -16683,6 +17235,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -17394,6 +17947,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -17402,6 +17973,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -17426,6 +17998,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -17446,9 +18021,34 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     published: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 163007. */
   assign: {
@@ -17877,6 +18477,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -18137,6 +18739,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -18826,6 +19429,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -18834,6 +19455,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -18858,6 +19480,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -18878,6 +19503,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     label27: "Week 1 starts",
@@ -18903,6 +19531,28 @@ export const fixture = {
     ],
     summary6: "Published today, 2:15 pm",
     assign: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    classType: "Bodyweight",
+    program: "Bodyweight, term 1",
+    query: "push",
   },
   /** Frame 166044. */
   notSaved: {
@@ -19331,6 +19981,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -19591,6 +20243,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -20302,6 +20955,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -20310,6 +20981,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -20334,6 +21006,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -20354,9 +21029,34 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     notSaved: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
+    time: "2026-12-07T14:12:00",
   },
   /** Frame 166270. */
   unreadable: {
@@ -20785,6 +21485,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -21746,6 +22448,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -21754,6 +22474,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -21778,6 +22499,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -21798,6 +22522,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     sidePanels7: [
@@ -21808,9 +22535,32 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     unreadable: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 166496. */
   longNames: {
@@ -22338,6 +23088,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     sidePanels6: [
@@ -22350,6 +23101,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Single-arm kettlebell overhead press with a pause at the top of each rep",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -23152,6 +23905,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -23160,6 +23931,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -23184,6 +23956,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -23204,6 +23979,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     note2: "Single-arm kettlebell overhead press with a pause at the top of each rep",
@@ -23266,6 +24044,28 @@ export const fixture = {
     label17: "C3",
     name8: "Planche lean",
     longNames: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 165818. */
   newProgram: {
@@ -23694,6 +24494,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -23954,6 +24756,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -24665,6 +25468,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -24673,6 +25494,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -24697,6 +25519,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     sidePanels: [
@@ -24717,9 +25542,34 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     newProgram: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 1,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
   /** Frame 177076. */
   selectedPhone: {
@@ -25015,6 +25865,8 @@ export const fixture = {
           "Stop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.",
         text2: "75% in week 3. 5 × 3 at 80% from week 4.",
         title: "A1 · Overhead press",
+        n: 2,
+        value3: "Everyone does the same",
       },
     ],
     programSessions2: [
@@ -25275,6 +26127,7 @@ export const fixture = {
         value3: "3:00",
         stopARepShortOfA: "Stop a rep short of a grind.",
         title: "A1 · Overhead press",
+        value4: "Everyone does the same",
       },
     ],
     programSessions: [
@@ -25986,6 +26839,24 @@ export const fixture = {
         note: "“Ring support turn out, 3 × 20 s”",
         weeks: "Weeks 1 to 6, Wednesday. Choosing here fixes them all.",
         title: "B3 · Not in the exercise bank",
+        query: "ring support",
+        commandItems: [
+          {
+            id: "1",
+            exerciseName: "Ring support hold, turned out",
+            state: "selected",
+          },
+          {
+            id: "2",
+            exerciseName: "Ring support hold",
+            state: "default",
+          },
+          {
+            id: "3",
+            exerciseName: "Ring support swing",
+            state: "default",
+          },
+        ],
       },
     ],
     sidePanels3: [
@@ -25994,6 +26865,7 @@ export const fixture = {
         name: "“Pike compression lifts”",
         note: "No sets in weeks 2 to 7 either.",
         title: "C2 · Pike compression lift",
+        value: "Everyone does the same",
       },
     ],
     sidePanels2: [
@@ -26018,6 +26890,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value9: "An exercise for each level",
       },
     ],
     phones: [
@@ -26167,6 +27042,9 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+        first: 2,
+        last: 3,
+        value4: "An exercise for each level",
       },
     ],
     value2: "31X1",
@@ -26174,5 +27052,27 @@ export const fixture = {
     stopARepShortOfA: "Stop a rep short of a grind.",
     text: "75% in week 3. 5 × 3 at 80% from week 4.",
     selected: true,
+    commandItems: [
+      {
+        id: "1",
+        exerciseName: "Pike push-up",
+        state: "selected",
+      },
+      {
+        id: "2",
+        exerciseName: "Elevated pike push-up",
+        state: "default",
+      },
+      {
+        id: "3",
+        exerciseName: "Push-up, feet raised",
+        state: "default",
+      },
+    ],
+    n: 2,
+    time: "2026-12-07T14:12:00",
+    program: "Bodyweight, term 1",
+    classType: "Bodyweight",
+    query: "push",
   },
 } satisfies Record<string, Partial<BuilderViewProps>>;

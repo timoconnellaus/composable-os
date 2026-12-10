@@ -2,6 +2,7 @@
 import { Button } from "@composable-os/ui/components/button";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft, TextMessage } from "@composable-os/ui/components/messages";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { PartyCard } from "@composable-os/ui/components/party-card";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -24,6 +25,7 @@ export interface VisitsTextedViewWorkRow2 {
 }
 
 export interface VisitsTextedViewProps {
+  pageCount: ComponentProps<typeof PageCount>["value"];
   callPress?: Partial<ComponentProps<typeof Button>>;
   workOrderNumber: string;
   name: string;
@@ -39,6 +41,7 @@ export interface VisitsTextedViewProps {
 }
 
 export function VisitsTextedView({
+  pageCount,
   callPress,
   workOrderNumber,
   name,
@@ -54,7 +57,11 @@ export function VisitsTextedView({
 }: VisitsTextedViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
+      <PageHeader
+        className="self-stretch"
+        title={"Visits to arrange" /* TODO-words */}
+        count={<PageCount value={pageCount} />}
+      />
       <div className="flex gap-6 px-6 pt-5 pb-8 items-start self-stretch">
         <ListAndItem
           className="min-w-0 flex-1"

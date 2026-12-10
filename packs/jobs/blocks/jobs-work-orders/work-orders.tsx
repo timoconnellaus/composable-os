@@ -44,6 +44,7 @@ export function WorkOrders({ jobs }: { jobs: Pick<JobsHooks, "useOpenJobs" | "us
   return (
     <WorkOrdersView
       empty={groups.length === 0}
+      pageCount={groups.reduce((n, g) => n + g.count, 0)}
       // TODO-words
       title9=""
       title13=""

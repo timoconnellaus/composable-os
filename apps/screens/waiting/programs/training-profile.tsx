@@ -67,7 +67,11 @@ export interface TrainingProfileViewProps {
   note3: string;
   title2: string;
   measure: string;
+  name6: string;
   note4: string;
+  count: number;
+  count2: number;
+  name7: string;
   bars: TrainingProfileViewBar[];
   value: string;
   bars2: TrainingProfileViewBar[];
@@ -81,9 +85,10 @@ export interface TrainingProfileViewProps {
   bars6: TrainingProfileViewBar[];
   value6: string;
   outlineRows: TrainingProfileViewOutlineRow[];
+  name8: string;
   facts6: string;
   note5: string;
-  name6: string;
+  name9: string;
   outlineRows2: TrainingProfileViewOutlineRow2[];
   outlineRows3: TrainingProfileViewOutlineRow3[];
   label: string;
@@ -95,7 +100,7 @@ export interface TrainingProfileViewProps {
   month4: string;
   month5: string;
   weight: ComponentProps<typeof BarColumn>["value"];
-  name10: string;
+  name13: string;
   month6: string;
   month7: string;
   month8: string;
@@ -140,7 +145,11 @@ export function TrainingProfileView({
   note3,
   title2,
   measure,
+  name6,
   note4,
+  count,
+  count2,
+  name7,
   bars,
   value,
   bars2,
@@ -154,9 +163,10 @@ export function TrainingProfileView({
   bars6,
   value6,
   outlineRows,
+  name8,
   facts6,
   note5,
-  name6,
+  name9,
   outlineRows2,
   outlineRows3,
   label,
@@ -168,7 +178,7 @@ export function TrainingProfileView({
   month4,
   month5,
   weight,
-  name10,
+  name13,
   month6,
   month7,
   month8,
@@ -308,7 +318,7 @@ export function TrainingProfileView({
                   <OutlineGroup
                     className="min-w-0 flex-1"
                     hasNote
-                    label={"What she trains" /* TODO-words */}
+                    label={`What ${name6} trains` /* TODO-words */}
                     note={note4}
                     rows={
                       <OutlineBody
@@ -321,15 +331,15 @@ export function TrainingProfileView({
                                 <>
                                   <LegendKey
                                     mark={<Bar tone="main" share={barShare2} />}
-                                    label={"Last 8 weeks" /* TODO-words */}
+                                    label={`Last ${count} weeks` /* TODO-words */}
                                   />
                                   <LegendKey
                                     mark={<RadarMark shape="earlier" />}
-                                    label={"The 8 weeks before" /* TODO-words */}
+                                    label={`The ${count2} weeks before` /* TODO-words */}
                                   />
                                   <LegendKey
                                     mark={<RadarMark shape="intended" />}
-                                    label={"What her goals need" /* TODO-words */}
+                                    label={`What ${name7}'s goals need` /* TODO-words */}
                                   />
                                 </>
                               }
@@ -425,7 +435,7 @@ export function TrainingProfileView({
                   <OutlineGroup
                     className="min-w-0 flex-1"
                     hasNote={false}
-                    label={"Classes and programs for her goals" /* TODO-words */}
+                    label={`Classes and programs for ${name8}'s goals` /* TODO-words */}
                     rows={
                       <>
                         <OutlineRow
@@ -441,7 +451,7 @@ export function TrainingProfileView({
                           hasUnder={false}
                           label=""
                           note={note5}
-                          title={name6}
+                          title={name9}
                         />
                         {outlineRows2.map((outlineRow) => (
                           <OutlineRow
@@ -552,7 +562,7 @@ export function TrainingProfileView({
                   <OutlineGroup
                     className="min-w-0 flex-1"
                     hasNote
-                    label={name10}
+                    label={name13}
                     note={"seconds" /* TODO-words */}
                     rows={
                       <OutlineBody

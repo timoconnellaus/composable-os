@@ -10,7 +10,7 @@ export const fixture = {
     reps: 5,
     load: "67.5",
     setTitle: "Set 3",
-    reps2: "4",
+    reps2: 4,
     weight: 67.5,
     effort: "8",
     n: 3,

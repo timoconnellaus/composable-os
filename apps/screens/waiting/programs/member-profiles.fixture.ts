@@ -18,7 +18,7 @@ export const fixture = {
       {
         id: "2",
         summary: "Handstands, term 4",
-        state: "Training away from his goals",
+        state: "Training away from their goals",
         title: "Callum Reid",
         types: "The Athlete · 2 goals",
         who: "Kai Mercer",

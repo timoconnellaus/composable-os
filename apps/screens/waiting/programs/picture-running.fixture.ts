@@ -44,21 +44,25 @@ export const fixture = {
       {
         id: "1",
         stepName: "Chest to wall",
+        share: 0.22,
         value: "1 member",
       },
       {
         id: "2",
         stepName: "Heel pulls",
+        share: 0.66,
         value: "3 members",
       },
       {
         id: "3",
         stepName: "Kick-up",
+        share: 0.44,
         value: "2 members",
       },
       {
         id: "4",
         stepName: "Freestanding",
+        share: 0.22,
         value: "1 member",
       },
     ],
@@ -69,11 +73,13 @@ export const fixture = {
       {
         id: "1",
         week: "Week 1",
+        share: 0.63,
         value: "4 of 8 held 5 s",
       },
       {
         id: "2",
         week: "Week 4",
+        share: 0.94,
         value: "6 of 8 held 5 s",
       },
     ],
@@ -140,5 +146,13 @@ export const fixture = {
         value: "24",
       },
     ],
+    week3: "Week 1",
+    week4: "Week 2",
+    week5: "Week 3",
+    week6: "Week 4",
+    week7: "Week 5",
+    week8: "Week 6",
+    week9: "Week 7",
+    week10: "Week 8",
   },
 } satisfies Record<string, Partial<PictureRunningViewProps>>;

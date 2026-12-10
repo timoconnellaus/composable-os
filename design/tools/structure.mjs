@@ -11,7 +11,7 @@
 // - Every {field} and word key the page shows is drawn, in the same order within each container
 //   (the layer that holds them).
 
-import { sitePageOf } from "./gen/core.mjs";
+import { heldFor, sitePageOf } from "./gen/core.mjs";
 import { linkOf, readConnect } from "./gen/links.mjs";
 import { children, componentOf, node } from "./gen/read.mjs";
 
@@ -93,6 +93,7 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
   };
   // nested: the nearest part holding n is drawn by another part's code (TileRow in AgencyTilesPhone):
   // its slots and holes are that code's, not the screen's.
+  const heldIds = new Set();
   const walk = (n, inPart, up = new Set(), nested = false) => {
     if (!n || n.visible === false) return;
     // A layer the screen's region names with --draw is the caller's place (the page a sheet is
@@ -130,6 +131,14 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
     // OptionCard's control and its RadioGroupItem) is the part's code's.
     const variants = new Set(Object.keys(own?.values ?? {}));
     const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
+    // A part held deeper for a hole (PageHeader's count={…}: the PageCount in its title row) is the
+    // screen's too, unless a boolean of the hole's name hides it.
+    if (own)
+      for (const attr of given) {
+        if (n.kind?.props?.[attr] === false) continue;
+        const h = heldFor(doc, n, attr);
+        if (h && !children(doc, n).includes(h)) heldIds.add(h.id);
+      }
     // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
     const named = new Set([
       ...up,
@@ -143,7 +152,8 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
     for (const k of children(doc, n))
       walk(
         k,
-        ((kidsGiven || given.has(camelName(k.name))) && k.type === "instance") ||
+        ((kidsGiven || given.has(camelName(k.name)) || heldIds.has(k.id)) &&
+          k.type === "instance") ||
           (named.has(camelName(k.name)) && k.type !== "text")
           ? false
           : inside,
