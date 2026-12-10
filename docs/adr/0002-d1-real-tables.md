@@ -35,3 +35,10 @@ AI creates new objects and fields at runtime. Options were a DO per workspace, D
 > Note, 2026-12-08 ([ADR 1101](1101-postgres-the-only-database.md)): Postgres replaces D1 on every target; the note of 2026-11-26 above is
 > superseded. Real tables and columns, `core_*` by migration and `x_*` by the reconciler, hold on
 > Postgres. Not built (stage 67).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Built: Postgres is the only database since stage 67's switch (step 14, PR #858). A deployment's
+records are a Postgres schema (`host`, or `c_<client id>` on a fleet), with real tables and columns;
+`core_*` change only by migrations in `packages/db/postgres` and `x_*` only by the reconciler. The
+title's "D1" is kept as the record of the decision.

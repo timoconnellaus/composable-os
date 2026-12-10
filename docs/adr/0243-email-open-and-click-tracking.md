@@ -38,3 +38,8 @@ Tracking needs routes reachable without sign-in. Today the only general public p
   the links in mail already sent.
 - Outlook bodies are Markdown, so whether the pixel renders depends on Outlook's Markdown to HTML;
   if it does not, open tracking is unavailable for Outlook.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

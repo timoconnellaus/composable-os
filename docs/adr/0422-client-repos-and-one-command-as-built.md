@@ -150,3 +150,8 @@ The deviation above ("the host keeps the release's names and strings") is closed
 account by default. `product.ts` gains `hosting` (stage 46). For a hosted product the fleet, not
 `platform.version`, decides the host's platform version, and `cos deploy` deploys only what is the
 client's own. A product without `hosting` deploys as described above.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

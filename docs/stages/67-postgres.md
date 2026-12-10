@@ -1666,4 +1666,9 @@ here (CONTRIBUTING.md, Working in parallel).
     secret, `CF_TEST_DATABASE_URL`, and its forced failure is a Postgres migration.
   - Every dropped test, with its reason, and the deviations are in the PR.
 
-- **Step 15** — not built — needs: step 14 — Docs, skills, the docs site, the site and the ADR notes
+- **Step 15** — built — PR #861 — Docs, skills, the docs site, the site and the ADR notes: architecture,
+  CONTEXT, CONTRIBUTING, README, deploying and first-deploy say Postgres through Hyperdrive; a
+  dated note on 124 ADRs that name D1; the skills, the `query.sql` description, `cos` help and the
+  package READMEs; roadmap row 67; the docs site regenerated; the site's developer section and
+  SITE.md row 9. Left: the handle still compiles against `src/schema.ts` (SQLite's shapes), and
+  nothing applies `postgres/migrations/` to a schema built from the baseline yet.

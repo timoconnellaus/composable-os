@@ -105,3 +105,9 @@ and a staff caller's `content.search` matches all of them and reads the records 
 staff-read source (uncached); anyone else's search still matches only the fields the public reads
 (`searchedFields(object, reader)`), so a staff-only field's rows are never a public result. See
 [ADR 0701](0701-staff-read-of-published-versions-and-its-reach-for-pack-roles.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

@@ -78,3 +78,8 @@ client address at the flood level, with the visitor's address the client app pas
 binding. The door itself is still never given an address: the pipeline counts a keyed hash of it in
 the rate limiting binding, and nothing about it is stored by the door or in a submission. The caps
 here stay, and bound guests who name no link.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

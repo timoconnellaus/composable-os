@@ -35,3 +35,8 @@ writes that both read "none yet".
 - The refusal names `rule: "unique"` only for a declared rule: the field registry keeps the
   columns of each rule as D1 names them, and any other unique index (a slug's) keeps the general
   "A record with that value already exists".
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -139,3 +139,12 @@ extension (a crew place's visit) whose start, end, zone and kind the host copies
 triggers on both tables, so the claim of every crew place follows its visit and a move that would
 double-book anyone fails whole, named by the read before the write. See
 [ADR 0751](0751-times-that-follow.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Its triggers are ported to PL/pgSQL with the same rule codes.
+Postgres fires triggers recursively, so a ported trigger guards its re-entry with
+`pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
+(`packages/db/postgres/README.md`, "Porting a trigger"). D1's own limits no longer bind; the bounds
+set from them stay in the code as they are.

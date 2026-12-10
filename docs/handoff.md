@@ -77,9 +77,9 @@ release becomes Apache 2.0 after two years) with a CLA.
 - **Code asks for a model role, never a model id.** Typed judgements of meaning go through the Judge
   seam and Jev (ADR 0230, `docs/jev.md`): place Jev yourself by its placement rule.
 - **Cloudflare cost rules** (`docs/research/cloudflare-cost-audit.md`): `LOADER.get(stableId)` for code
-  that runs more than once; no per-request D1 writes on hot paths; index every query; `rows_read`
-  budget tests.
-- **Keys are never stored in D1.** Worker secrets, or AI Gateway BYOK.
+  that runs more than once; no per-request database writes on hot paths; index every query; statement
+  budget tests (`meterDatabase()`).
+- **Keys are never stored in the database.** Worker secrets, or AI Gateway BYOK.
 - Integrations go only through gatekeepers. The gatekeepers listed in `UPSTREAMS.md` are vendored:
   edit them deliberately and note local changes there.
 - Marketing and docs copy: calm, plain, no em dashes (https://github.com/conorbronsdon/avoid-ai-writing).

@@ -1222,7 +1222,7 @@ async function main(argv) {
     return Object.fromEntries(Object.keys(ROLE_PRESETS).map((n) => [n, modelRolesVar(n)]));
   };
   const { CloudflareClient } = await import("../packages/release/src/cloudflare.ts");
-  const { locateDeployment } = await import("../packages/release/src/operator.ts");
+  const { openPostgresDeployment } = await import("../packages/release/src/postgres-database.ts");
   const cli = join(ROOT, "packages/create-composable-os/dist/cli.js");
   const runCos = (args, env) =>
     new Promise((done) => {
@@ -1262,17 +1262,30 @@ async function main(argv) {
       recorded: async (environment) => {
         const name =
           environment === "staging" ? `${product.names.database}-staging` : product.names.database;
-        const found = await locateDeployment(api(), ENV.CLOUDFLARE_ACCOUNT_ID, name);
-        if (!found?.state) return null;
-        const fleet = found.state.fleet;
+        // A fleet on Postgres (stage 67): found by its Hyperdrive configuration, named as its
+        // database; its state is in the fleet's own database (its deployment schema).
+        const configs = await api().listHyperdrive(ENV.CLOUDFLARE_ACCOUNT_ID);
+        if (!configs.some((c) => c.name === name)) return null;
+        const url = String(taken.FLEET_DATABASE_URL ?? "").trim();
+        if (!url)
+          throw new Error("FLEET_DATABASE_URL is not set: a fleet's state is in its database");
+        const database = openPostgresDeployment(url, { fleet: true });
+        let state;
+        try {
+          state = await database.readState();
+        } finally {
+          await database.close();
+        }
+        if (!state) return null;
+        const fleet = state.fleet;
         return fleet
           ? {
               fleet: true,
-              version: found.state.version,
+              version: state.version,
               domain: fleet.domain,
               callback: fleet.callbackHostname,
-              ai: found.state.ai !== false,
-              modelRoles: recordedModelRoles(found.state.vars, await presetValues()),
+              ai: state.ai !== false,
+              modelRoles: recordedModelRoles(state.vars, await presetValues()),
             }
           : { fleet: false };
       },

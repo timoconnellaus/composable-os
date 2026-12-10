@@ -67,3 +67,8 @@ changes this ADR as follows (the build records it in ADR 0953, block CD):
 5. **The identity seams are not built now.** `Principal.groups`, `external_id`, `managed_by` and
    the group mapping table come with 14b, which waits until a customer needs SSO or SCIM.
 No composed custom roles: grants (ADR 0449) stay the unit, one account and one permission.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -613,3 +613,11 @@ still signs in by the setup link, which needs no mail.
 - **`cos fleet upgrade` refuses**, before anything changes, a release that lacks a client's product
   or one of its additions (step 4). `cos client import --product <id>` reads an export made before
   one carried its product.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+`cos` reaches the registry with the fleet's connection string (`COS_FLEET_DATABASE_URL`), not D1's
+REST API, and clients' schemas through the operator's Worker. `cos fleet upgrade` takes no bookmark:
+it needs `--backup-taken`, and migrates each client in a transaction of its own; one whose migration
+fails is left as it was, paused. `cos install --import` is refused until an export can be installed
+as a single-client deployment on Postgres.

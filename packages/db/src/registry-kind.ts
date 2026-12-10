@@ -17,7 +17,10 @@ export const POSTGRES_REGISTRY = "postgres";
 
 /**
  * Whether a host has a registry (it serves many clients), or null (one client). Fails closed on a
- * deployment that says it has one and cannot reach it (no HYPERDRIVE).
+ * deployment that says it has one and cannot reach it (no HYPERDRIVE). Called at a Worker's load
+ * (the runner's client scope, the app's video host), so it only looks for the binding: reading
+ * Hyperdrive's `connectionString` there is refused by the runtime (fleet staging check
+ * 48428416391); the connection is read on a request's path (`fleetConnection`).
  */
 export function registryKind(env: object): RegistryKind | null {
   const bindings = env as Partial<HostBindings>;
@@ -27,7 +30,7 @@ export function registryKind(env: object): RegistryKind | null {
       `COS_REGISTRY must be "${POSTGRES_REGISTRY}" when set (got ${JSON.stringify(bindings.COS_REGISTRY)})`,
     );
   }
-  if (!bindings.HYPERDRIVE?.connectionString) {
+  if (bindings.HYPERDRIVE === undefined || bindings.HYPERDRIVE === null) {
     throw new Error("COS_REGISTRY is postgres without a HYPERDRIVE binding: no registry to read");
   }
   return "postgres";
