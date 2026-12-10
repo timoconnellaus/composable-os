@@ -515,6 +515,8 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
           ).values.equipment,
       )
       .toEqual(["rings", expect.stringMatching(/^sandbag/)]);
+    // The card names the new piece by its label, not its value.
+    await expect(card.getByText(piece, { exact: true })).toBeVisible();
 
     // A short list (body areas, seven) has an Add button for the admin.
     await card.getByRole("button", { name: "Edit Details" }).click();
