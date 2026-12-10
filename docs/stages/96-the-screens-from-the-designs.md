@@ -432,6 +432,18 @@ parallel).
     data. 89127 (dark), 89599 and 90023 fail on those. The late state (89443) waits on
     `trade.myDay.text.send`'s value. Waiting: the map, the run (a stage for runs) and texting the
     client.
+  - My day wired, in part (the commit naming this line): `MyDayScreen` in the new
+    `jobs-native-my-day` block (screen `myDay`) on myVisits and `myDayOf`: the date, today's count,
+    the visit next (address, job, window); Start driving marks it on the way (markOnTheWay); on the
+    way, the arrived state's Start visit marks it on site (markOnSite). No visits today is the empty
+    state, every visit done is the done state. Generator (28781bfd2): `--optional` draws keyed words
+    only when their first value is given, so "Back at the {depot} …" is left out until runs give it.
+    Left out: the spending limit (the crew sees no prices); the Tenant and Work order facts (with the
+    trade fields). Waiting: runs (the time back at the depot, the stops, the day done's driving and
+    on-site totals, the pulled-up run); when they arrived is not kept (the visit's start stands in);
+    the fixer: Finish visit (markDone) on a visit on site, the late state's two texts. Owner
+    question: the client's name and phone are not in the crew's reach (myVisits has neither), so the
+    text on the way is not drawn; visibility is not widened.
   - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
     adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
     the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps
