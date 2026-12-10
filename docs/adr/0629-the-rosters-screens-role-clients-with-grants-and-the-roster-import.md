@@ -174,3 +174,9 @@ holds the types and balances. Step 4 builds the host's operations they call
 (`staffing.leave.*`); the tools are stage 58 step 5's and the screens step 6's. No block decides a
 balance or who may approve. See
 [ADR 0853](0853-leave-types-requests-the-balance-ledger-and-approved-leave-as-unavailability.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

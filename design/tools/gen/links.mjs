@@ -65,10 +65,25 @@ export function linkOf(doc, comp, set, connect) {
   // for (a count in a nested part) is found through it.
   const repo = connect.get(name);
   const linked = repo && itsRegion && !repo.spec ? { ...repo, spec: itsRegion.spec } : repo;
-  for (const holder of [comp, set]) {
-    const own = (holder?.code_links ?? []).find(
+  const reactLink = (holder) =>
+    (holder?.code_links ?? []).find(
       (l) => !l.language || l.language === "react" || l.language === "raw",
     );
+  // A set's own link is its variants' link: a variant's own is a stale copy FigCraft cannot remove
+  // (Dialog size=wide 307737 without size={size}; Native / Fact pressable=true 310873 without
+  // pressable={pressable}, named Fact where the set's is NativeFact). None in the files means
+  // anything else (each is the set's template less a prop added since).
+  const setLink = set && set !== comp ? reactLink(set) : null;
+  for (const holder of [comp, set]) {
+    const mine = reactLink(holder);
+    // The set's template; its code part's name and file from the variant's when the set's link
+    // gives no file (NativeFact, no source; the variant's Fact in blocks/native-base/fact.tsx).
+    const own =
+      holder === comp && setLink?.name
+        ? setLink.source || !mine?.source
+          ? setLink
+          : { ...setLink, name: mine.name, source: mine.source, import_path: mine.import_path }
+        : mine;
     // A part that has moved out of the app: the library still names it in apps/ until the
     // repository's links are loaded into it (stage 95 step 9), and the repository's link is right.
     if (
@@ -124,6 +139,9 @@ function generatedLink(doc, region, comp, set) {
   }
   for (const [axis, values] of axes)
     if (axis !== "breakpoint" && values.size > 1) attrs.push(` ${camel(axis)}={${axis}}`);
+  // A part drawn at both widths is told its width only where a screen pins it (core.mjs, pinned).
+  const widths = axes.get("breakpoint");
+  if (widths?.size > 1) attrs.push(`{breakpoint ? " breakpoint=…" : ""}`);
   for (const [prop, def] of Object.entries(comp.props ?? {})) {
     if (def.type === "slot" || def.type === "text" || def.type === "boolean")
       attrs.push(` ${camel(prop)}={${prop}}`);
@@ -134,6 +152,9 @@ function generatedLink(doc, region, comp, set) {
     importPath: uiImport(region.file) ?? `./${region.file}`,
     name: region.name,
     template: `<${region.name}${attrs.join("")} />`,
+    ...(widths?.size > 1
+      ? { values: { breakpoint: Object.fromEntries([...widths].map((w) => [w, w])) } }
+      : {}),
     source: region.file,
     generated: true,
     spec: region.spec,

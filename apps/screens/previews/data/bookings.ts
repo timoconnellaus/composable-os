@@ -143,11 +143,12 @@ function memberClass(
   },
 ): MemberClass {
   const date = dayAfter(c.day);
+  const startsAt = at(c.from, date);
   return {
     id: c.id,
     title: c.title,
     classType: c.title,
-    startsAt: at(c.from, date),
+    startsAt,
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
     room: { id: `rm_${c.room}`, name: c.room },
@@ -156,7 +157,18 @@ function memberClass(
     places:
       c.left === 0
         ? { status: "sold_out", available: 0 }
-        : { status: c.left !== null && c.left <= 3 ? "low" : "available", available: c.left },
+        : {
+            status: c.left !== null && c.left <= 3 ? "low" : "available",
+            available: c.left,
+            places: 14,
+          },
+    // A full class has one waiting; the waitlist stops two hours before it starts.
+    waitlist: {
+      waiting: c.left === 0 ? 1 : 0,
+      closesAt: new Date(Date.parse(startsAt) - 2 * 3_600_000).toISOString(),
+    },
+    // A cancel is free until four hours before.
+    cancelBy: new Date(Date.parse(startsAt) - 4 * 3_600_000).toISOString(),
   };
 }
 

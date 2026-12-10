@@ -57,7 +57,12 @@ export async function connectApp(
 
   await page.goto(consent.toString());
   await expect(
-    page.getByRole("heading", { name: `Connect ${name} to ${host.strings.name}?` }),
+    page.getByRole("heading", {
+      // A live run (the install test) meets a real install's product, not the e2e host's.
+      name: process.env.LIVE_BASE_URL
+        ? new RegExp(`^Connect ${name} to .+\\?$`)
+        : `Connect ${name} to ${host.strings.name}?`,
+    }),
   ).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Read/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /Write/ })).toBeChecked();

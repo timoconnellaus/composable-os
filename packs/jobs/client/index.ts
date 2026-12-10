@@ -296,7 +296,8 @@ export interface DayVisit<S extends ScheduleShift = ScheduleShift> {
   endsAt: string | null;
   place: string | null;
   kind: string | null;
-  crew: { account: string; name: string }[];
+  /** Who is on it, each with their crew place (the roster's shift of it: its id is the place's). */
+  crew: { account: string; name: string; placeId: string }[];
   shifts: S[];
 }
 
@@ -336,7 +337,7 @@ export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | 
       };
       visits.set(key, visit);
     }
-    visit.crew.push({ account: shift.account, name: shift.name ?? "" });
+    visit.crew.push({ account: shift.account, name: shift.name ?? "", placeId: shift.id });
     visit.shifts.push(shift);
   }
   const runs = new Map<string, Run<S>>();
@@ -345,7 +346,11 @@ export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | 
     for (const person of visit.crew) {
       let run = runs.get(person.account);
       if (!run) {
-        run = { key: person.account, crew: [person], visits: [] };
+        run = {
+          key: person.account,
+          crew: [{ account: person.account, name: person.name }],
+          visits: [],
+        };
         runs.set(person.account, run);
       }
       run.visits.push(visit);

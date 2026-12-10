@@ -2,7 +2,7 @@
 
 The operations registry and everything an operation needs: ids, the field registry, filter JSON,
 list pagination, the gate, and the invocation pipeline (validate → gate → role → handler → audit +
-timeline, one D1 batch). Decisions: ADR 0003, 0011, 0016, 0017, 0018.
+timeline, one database batch: one Postgres transaction holding the client's lock). Decisions: ADR 0003, 0011, 0016, 0017, 0018.
 
 ```
 src/
@@ -44,8 +44,8 @@ src/
   filter.ts list.ts    filter JSON → SQL; listInputSchema, runListQuery, selectFields
   records/tags.ts      loadTags / queueSetTags (shared by any taggable object)
   records/bulk-tags.ts queueBulkTags (add/remove tags on many records, for *.updateMany)
-  records/common.ts    TRASH_RETENTION_DAYS, BATCH_MAX, chunk and jsonList (D1's 100-parameter
-                       limit), helpers
+  records/common.ts    TRASH_RETENTION_DAYS, BATCH_MAX, chunk and jsonList (bounds kept from
+                       D1's 100-parameter limit), helpers
   records/links.ts     activity/task links: LINK_TARGETS, assertLinkTargets, loadLinks; moving
                        links (merge); the activities/tasks an erase removes
   records/erase.ts     queueErase: hard delete + audit redaction markers (ADR 0019)
@@ -109,7 +109,7 @@ src/
    - Read with `ctx.db` (Kysely over `core_*` tables and `rec_*` views). Throw `NotFoundError`,
      `ValidationError` or `ConflictError` for expected failures.
    - **Queue** writes with `ctx.write(ctx.db.insertInto(…)…)`; never `.execute()` a write. The
-     pipeline commits them, the audit row and timeline activities in one D1 batch, so a failure
+     pipeline commits them, the audit row and timeline activities in one batch, so a failure
      rolls everything back. Queued writes are invisible to your later reads.
    - Use `ctx.now` for timestamps, `ctx.user.id` for `created_by`/`deleted_by`, `newId(kind)` for
      ids (add a prefix to `ID_PREFIXES` for a new kind).
@@ -135,8 +135,8 @@ src/
 
    **Batch operations** (`<object>.updateMany`, `.deleteMany`): risk `bulk-write` or
    `destructive`, `bulkSize: (input) => input.ids.length`, at most `BATCH_MAX` ids, and chunk
-   write statements over groups of ids with `chunk()` (D1 allows 100 bound parameters per
-   statement); for reads prefer `jsonList` (below). One call is one
+   write statements over groups of ids with `chunk()` (a bound kept from D1's 100 bound
+   parameters per statement); for reads prefer `jsonList` (below). One call is one
    batch, so it is atomic; say in the description that larger selections take several calls
    (ADR 0018 amendment).
 
@@ -145,7 +145,7 @@ src/
    `pageSchema(itemSchema.partial().required({ id: true }))` with `selectFields(...)`. Filterable
    and sortable fields come from the field registry; add fields there, not in the handler.
 
-7. **Tests** (`test/<object>.test.ts`, runs in workerd against real D1 with migrations applied):
+7. **Tests** (`test/<object>.test.ts`, runs in workerd against a real Postgres, in a schema of the test file's own built from the baseline):
    call `invoke("organisation.create", input, context(user))` from `test/helpers.ts`, and check the
    result, the audit diffs (`auditChanges(id)`), timeline posts (`timeline("organisation", id)`),
    viewer refusal and conflicts. `test/registry.test.ts` already fails if a definition is
@@ -175,8 +175,8 @@ batch as the change. Tests: `test/approvals.test.ts`.
 
 ## Patterns worth reusing
 
-- **Long id lists**: D1 allows 100 bound parameters per statement, so never spread a list into
-  `IN (?, ?, …)`. Use `where("id", "in", jsonList(ids))` (`records/common.ts`), which binds the list
+- **Long id lists**: never spread a list into `IN (?, ?, …)` (the bound kept from D1's 100
+  parameters per statement). Use `where("id", "in", jsonList(ids))` (`records/common.ts`), which binds the list
   as one JSON parameter.
 - **Bulk writes**: for hundreds or thousands of rows, insert or update from one JSON parameter per
   chunk with `json_each` (see `queueInsert` / `queueUpdate` in `operations/import.ts`) rather than

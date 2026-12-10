@@ -32,3 +32,8 @@ plans or billing. Whether the hosted CRM is sold by sign-up is still not decided
 
 ## Amended 2026-12-08: the control plane is parked
 [ADR 1101](1101-postgres-the-only-database.md): Workers for Platforms is not used, and the stage 10 control plane is parked. Whether the hosted product is sold by sign-up is still not decided.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

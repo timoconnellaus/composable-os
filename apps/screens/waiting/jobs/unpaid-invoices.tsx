@@ -185,7 +185,7 @@ export function UnpaidInvoicesView({
         />
         <PageHeader
           className="self-stretch md:hidden"
-          title={title}
+          title={title2}
           description={description}
           count={false}
           back={
@@ -222,7 +222,7 @@ export function UnpaidInvoicesView({
                   from={from}
                   fromLines={fromLines}
                   number={number}
-                  title={title2}
+                  title={title}
                 />
                 <InvoicePartyPhone
                   className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -530,6 +530,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state={workRow.state}
                         attention={workRow.attention}
                         divider={workRow.divider}
@@ -557,6 +558,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -718,6 +720,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         attention={workRow.attention}
                         divider={workRow.divider}
@@ -745,6 +748,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="default"
                         divider={workRow.divider}
                         fact3={workRow.fact3}
@@ -771,6 +775,7 @@ export function UnpaidInvoicesView({
                       <WorkRow
                         key={workRow.id}
                         className="self-stretch"
+                        breakpoint="phone"
                         state="open"
                         divider={false}
                         fact3={workRow.fact3}
@@ -802,7 +807,7 @@ export function UnpaidInvoicesView({
       {recordPayment && (
         <AtWidth phone={false}>
           <Dialog open onOpenChange={dialogOnOpenChange}>
-            <DialogContent showCloseButton>
+            <DialogContent size="default" showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Record a payment for INV‑1019" /* TODO-words */}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>

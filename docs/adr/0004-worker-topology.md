@@ -12,3 +12,9 @@ Status: accepted, 2026-11-04 (stage 0 architecture interview).
 ## Consequences
 - Untrusted extension execution, retries and cron are isolated from the user-facing Worker.
 - The bundle and Deploy button must provision several Workers. Release tooling handles that (ADR 0012).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Neither Worker binds D1. Both `app` and `runner` bind one Hyperdrive configuration, `HYPERDRIVE`, to
+the deployment's Postgres (on a fleet the operator's Worker and cos-front too), and are placed in
+the database's region. The topology is unchanged.

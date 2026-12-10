@@ -460,7 +460,7 @@ describe("the checks sandbox on a fleet", () => {
         id: "app-1",
         name: "demo-checks-checkscontainer",
         configuration: { image: IMAGE("1.0.0"), instance_type: "standard-1" },
-        max_instances: 20,
+        max_instances: 0,
         durable_objects: { namespace_id: "ns-demo-checks-ChecksContainer" },
         rollouts: [],
       },

@@ -24,3 +24,10 @@ A shipped pack may also declare **Today items** (`todayItems`): read-only SQL un
 guards, checked by the host at install, each returning one `value` (and rows returning only the
 columns they declare). They are not widgets: no spec, no chart, a gate of the pack's own tools. A
 runtime extension declares none.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Postgres has read-only users, and the host uses one: query SQL runs as a role made for each client
+schema that may read only its `rec_*` views, in a `READ ONLY` transaction with a statement timeout
+(`@composable-os/db/query-sql`, stage 67 step 8). The validator and the views are now the first
+fence, not the only one.

@@ -6,7 +6,11 @@ import type { CountingViewProps } from "./counting.tsx";
 export const fixture = {
   /** Frame 126379. */
   main: {
+    stocktakesLine: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
+    differencesLine: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
     title: "Van 1 stocktake",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -139,6 +143,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -152,7 +157,11 @@ export const fixture = {
   },
   /** Frame 126949. */
   differences: {
+    stocktakesLine: "Counted by Pat Marsh, Fri 4 Dec and today",
+    differencesLine: "Counted by Pat Marsh, Fri 4 Dec and today",
     title: "PTFE tape",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -285,6 +294,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -299,7 +309,11 @@ export const fixture = {
   },
   /** Frame 127027. */
   usedAfter: {
+    stocktakesLine: "Counted by Pat Marsh, Fri 4 Dec and today",
+    differencesLine: "Counted by Pat Marsh, Fri 4 Dec and today",
     title: "PTFE tape",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -432,6 +446,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -446,7 +461,11 @@ export const fixture = {
   },
   /** Frame 127107. */
   finished: {
+    stocktakesLine: "Finished today 3:52 pm · counted by Pat Marsh",
+    differencesLine: "Finished today 3:52 pm · counted by Pat Marsh",
     title: "Van 1 stocktake",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -579,6 +598,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     backLabel: "Van 1 stocktake",
     detail: "Recorded 6, counted 5",
@@ -593,6 +613,8 @@ export const fixture = {
   },
   /** Frame 126552. */
   enterCount: {
+    stocktakesLine: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
+    differencesLine: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
     title: "Van 1 stocktake",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -603,6 +625,8 @@ export const fixture = {
     action: "Undo",
     message: "Van 1's stocktake finished",
     backLabel: "Van 1 stocktake",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -735,6 +759,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     enterCount: true,
   },

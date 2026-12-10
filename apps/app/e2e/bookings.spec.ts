@@ -35,6 +35,7 @@ import {
   connectionId,
   fakeAddress,
   openIntegrations,
+  runMinuteCron,
   sentMail,
 } from "./integration-helpers.ts";
 
@@ -304,6 +305,105 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   await expect(page.getByRole("region", { name: "Class list" })).toContainText(given);
 });
 
+// Stage 96 step 7: the desk's class sheet over the week (10589): a booked place cancelled in time
+// (12948), its place going to the first on the waitlist, and someone added to a full class's
+// waitlist (14695), each the host's answer.
+test("the desk cancels a place from a class's sheet, and books someone onto its waitlist", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await setUp(page);
+  // In 3 hours (in time to cancel: late from an hour before), one place.
+  const klass = await oneOff(page, 3 * HOUR);
+  await op(page.request, "record.update", {
+    object: "bookings.class",
+    id: klass.id,
+    values: { places: 1 },
+  });
+  const person = async (given: string) => {
+    const name = unique(given);
+    const made = await op<{ id: string }>(page.request, "person.create", { givenName: name });
+    return { id: made.id, name };
+  };
+  const [booked, first, second, added] = await Promise.all([
+    person("Booked"),
+    person("First"),
+    person("Second"),
+    person("Added"),
+  ]);
+  // Each holds a pass: a booking spends a use of it, a place that comes free too.
+  for (const who of [booked, first, second, added])
+    await op(page.request, "record.create", {
+      object: "bkfixture.pass",
+      values: { name: unique("Pass "), person: who.id, uses: 3, per: "total" },
+    });
+  await op(page.request, "x.bookings.bookFor", { classId: klass.id, personId: booked.id });
+  for (const who of [first, second])
+    await op(page.request, "x.bookings.bookFor", {
+      classId: klass.id,
+      personId: who.id,
+      waitlist: true,
+    });
+  const states = async () =>
+    Object.fromEntries(
+      (
+        await op<{ bookings: { person: { id: string } | null; state: string | null }[] }>(
+          page.request,
+          "x.bookings.classList",
+          { classId: klass.id },
+        )
+      ).bookings.map((b) => [b.person?.id, b.state]),
+    );
+  expect(await states()).toEqual({
+    [booked.id]: "booked",
+    [first.id]: "waiting",
+    [second.id]: "waiting",
+  });
+
+  await openScreen(page, "bookings", "Timetable");
+  const week = page.getByRole("region", { name: "Timetable" });
+  const chip = week.getByRole("button", { name: `Open ${klass.name}` }).first();
+  const openSheet = async () => {
+    await expect(week.getByRole("button", { name: "Next week" })).toBeVisible();
+    // Three hours on may be next week (late on a Sunday).
+    if (!(await chip.isVisible())) await week.getByRole("button", { name: "Next week" }).click();
+    await chip.click();
+  };
+  await openSheet();
+  const sheet = page.getByRole("dialog", { name: klass.name });
+  await sheet.getByRole("button", { name: `${booked.name}: move or cancel` }).click();
+  await page.getByRole("menuitem", { name: "Cancel place" }).click();
+  const ask = page.getByRole("alertdialog", { name: `Cancel ${booked.name}'s place?` });
+  await expect(ask).toContainText(`goes to ${first.name}, 1st on the waitlist`);
+  await ask.getByRole("button", { name: "Cancel place" }).click();
+  await expect(ask).toHaveCount(0);
+  // The host gives the place to the first waiting on its minute cron (local dev has no ticks).
+  await expect
+    .poll(async () => {
+      await runMinuteCron(page.request);
+      return states();
+    })
+    .toEqual({ [booked.id]: "cancelled", [first.id]: "booked", [second.id]: "waiting" });
+
+  // Full again, with someone waiting: book someone onto its waitlist.
+  await page.reload();
+  await openSheet();
+  await expect(sheet.getByText(first.name)).toBeVisible();
+  await sheet.getByRole("button", { name: "Book someone in" }).click();
+  const book = page.getByRole("dialog", { name: `Book someone into ${klass.name}` });
+  await book.getByRole("combobox").click();
+  await page.getByRole("combobox", { name: "Search member" }).fill(added.name);
+  await page.getByRole("option", { name: new RegExp(added.name) }).click();
+  await book.getByRole("button", { name: /to the waitlist/ }).click();
+  await expect(book).toHaveCount(0);
+  await expect.poll(states).toEqual({
+    [booked.id]: "cancelled",
+    [first.id]: "booked",
+    [second.id]: "waiting",
+    [added.id]: "waiting",
+  });
+});
+
 // Stage 79 step 12 (the owner's decisions of 2026-11-30): a coach (the coach role, nothing else)
 // signs in to the admin's small shell and gets their places from the host (`places.mine`), with
 // nothing in them that refuses them (U3): no record lists, no Programs builder or bank yet. They
@@ -388,17 +488,22 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
 
     // Today's class: tick who came.
-    const classList = at("/s/bookings/classList");
-    await openScreen(coach.page, classList.place, classList.tab);
+    // From the week's timetable: its chip opens the class's list (stage 96 step 7).
+    const timetable = at("/s/bookings/timetable");
+    await openScreen(coach.page, timetable.place, timetable.tab);
     await coach.page
-      .getByRole("list", { name: "Today's classes" })
-      .getByRole("button", { name: new RegExp(klass.name) })
+      .getByRole("region", { name: "Timetable" })
+      .getByRole("button", { name: `Open ${klass.name}` })
+      .first()
       .click();
+    await expect(coach.page).toHaveURL(new RegExp(`/s/bookings/classList\\?record=${klass.id}$`));
     const list = coach.page.getByRole("region", { name: "Class list" });
-    await expect(list.getByText(`${name} · Booked`)).toBeVisible();
-    await list.getByRole("button", { name: `Tick ${name}` }).click();
+    // Its own day: the check-in, a box to tick each name (stage 96 step 7, frame 16631).
+    const came = list.getByRole("checkbox", { name: `Came: ${name}` });
+    await expect(came).not.toBeChecked();
+    await came.click();
     await expect(list.getByRole("status")).toHaveText("Ticked: they came.");
-    await expect(list.getByRole("button", { name: `Untick ${name}` })).toBeVisible();
+    await expect(came).toBeChecked();
     // The same name ticked again: once, and the second is told who was first.
     const again = await op<{ result: string; message: string }>(
       page.request,

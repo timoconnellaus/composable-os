@@ -90,3 +90,8 @@ out of records. "Not open" already has a home: time off (`core_staff_away`).
   default) or a live dependant; the public names nobody. It answers each free time with who is
   free and the first free room, never why another is not. A rate limit per address is the pack
   tool's call (the pipeline limits a tool's outside call, not the operations inside it).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

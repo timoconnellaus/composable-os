@@ -1042,12 +1042,24 @@ export class FakeCloudflare {
         ),
       );
       if (!live) return fail(400, 1000, `no Durable Object namespace ${namespace}`);
+      // As the real API answers an application without it (fleet staging check 48434224569).
+      if (b.scheduling_policy !== "durable_object") {
+        return fail(400, 1602, 'scheduling_policy: invalid input: expected "durable_object"');
+      }
+      // Nor does it take a count for such an application (check 48451961791).
+      if (b.instances !== undefined || b.max_instances !== undefined) {
+        return fail(
+          400,
+          1602,
+          "instances, max_instances: is not supported for durable_object scheduling",
+        );
+      }
       const id = `app-${this.containerApplications.size + 1}`;
       const app = {
         id,
         name,
         configuration: b.configuration as { image: string; instance_type: string },
-        max_instances: Number(b.max_instances),
+        max_instances: 0,
         durable_objects: { namespace_id: namespace },
         rollouts: [],
       };
@@ -1061,7 +1073,13 @@ export class FakeCloudflare {
       if (!app) return fail(404, 1000, "application not found");
       if (!m[2] && method === "PATCH") {
         if (b.configuration) app.configuration = b.configuration as typeof app.configuration;
-        if (b.max_instances !== undefined) app.max_instances = Number(b.max_instances);
+        if (b.instances !== undefined || b.max_instances !== undefined) {
+          return fail(
+            400,
+            1602,
+            "instances, max_instances: is not supported for durable_object scheduling",
+          );
+        }
         return ok({ id: app.id });
       }
       if (m[2] && method === "POST") {

@@ -98,6 +98,22 @@ export function valuesIn(template, sample) {
 const MONTH = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
 const DAY = "(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*";
 const CLOCK = "\\d{1,2}(:\\d{2})?\\s?(am|pm)";
+/** A day's options as its sample draws it: a weekday before it, a month's whole name, no year. */
+function dayOptions(s) {
+  const opts = [];
+  const day = s.match(new RegExp(`^(${DAY})`, "i"));
+  if (day) opts.push(`weekday: "${/^[A-Za-z]{3,}day/i.test(day[0]) ? "long" : "short"}"`);
+  if (
+    new RegExp(`\\d ${MONTH}`, "i").test(s) &&
+    /\d (January|February|March|April|June|July|August|September|October|November|December)\b/i.test(
+      s,
+    )
+  )
+    opts.push('month: "long"');
+  if (!/\d{4}/.test(s)) opts.push("year: false");
+  return opts;
+}
+
 export const DATA = [
   {
     kind: "money",
@@ -111,7 +127,8 @@ export const DATA = [
     re: new RegExp(`^${CLOCK}\\s?[–-]\\s?${CLOCK}$`, "i"),
     helper: "formatClockRange",
     type: "string",
-    call: (x) => `formatClockRange(${x}.start, ${x}.end)`,
+    call: (x) => `formatClockRange(${x}.start, ${x}.end, timeZone)`,
+    zoned: true,
     shape: "{ start: string; end: string }",
   },
   {
@@ -119,7 +136,12 @@ export const DATA = [
     re: new RegExp(`^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?,? ${CLOCK}$`, "i"),
     helper: "formatDayTime",
     type: "string",
-    call: (x) => `formatDayTime(${x})`,
+    // Drawn as the sample is: a weekday before it, the year left out when it shows none.
+    call: (x, sample) => {
+      const opts = sample === undefined ? [] : dayOptions(String(sample));
+      return `formatDayTime(${x}, { ${[...opts, "zone: timeZone"].join(", ")} })`;
+    },
+    zoned: true,
   },
   {
     kind: "date",
@@ -135,17 +157,7 @@ export const DATA = [
       // A day without its month (Mon 7, Today) is words the operation gives: formatDay always
       // names the month.
       if (sample !== undefined && !new RegExp(`\\d ${MONTH}`, "i").test(s)) return x;
-      const opts = [];
-      const day = s.match(new RegExp(`^(${DAY})`, "i"));
-      if (day) opts.push(`weekday: "${/^[A-Za-z]{3,}day/i.test(day[0]) ? "long" : "short"}"`);
-      if (
-        new RegExp(`\\d ${MONTH}`, "i").test(s) &&
-        /\d (January|February|March|April|June|July|August|September|October|November|December)\b/i.test(
-          s,
-        )
-      )
-        opts.push('month: "long"');
-      if (!/\d{4}/.test(s)) opts.push("year: false");
+      const opts = dayOptions(s);
       return opts.length ? `formatDay(${x}, { ${opts.join(", ")} })` : `formatDay(${x})`;
     },
   },
@@ -154,7 +166,8 @@ export const DATA = [
     re: new RegExp(`^${CLOCK}$`, "i"),
     helper: "formatClock",
     type: "string",
-    call: (x) => `formatClock(${x})`,
+    call: (x) => `formatClock(${x}, timeZone)`,
+    zoned: true,
   },
   { kind: "count", re: /^\d+$/, helper: null, type: "number", call: (x) => x },
 ];
@@ -298,14 +311,36 @@ function addScreenProp(ctx, wanted, def) {
   if (!ctx.usedIn.has(at)) ctx.usedIn.set(at, new Set());
   const used = ctx.usedIn.get(at);
   const base = camel(wanted);
+  // The same state at the other width (a phone frame's desk frame), drawn at once with this one
+  // (each hidden at the other's width): a name it gave other data is another layer's, which this
+  // one cannot share (the desk's finished stocktakes and the phone's differences to check).
+  const frames = ctx.screenFrames ?? [];
+  const here = frames[at];
+  const twin = here?.values.breakpoint
+    ? frames.findIndex(
+        (f, j) =>
+          j < at &&
+          (f.state ?? null) === (here.state ?? null) &&
+          f.values.breakpoint &&
+          f.values.breakpoint !== here.values.breakpoint,
+      )
+    : -1;
+  const elsewhere = (n) =>
+    twin >= 0 &&
+    def.sample !== undefined &&
+    ctx.samples?.get(twin)?.has(n) &&
+    JSON.stringify(ctx.samples.get(twin).get(n)) !== JSON.stringify(def.sample);
   let name = base;
   for (let i = 2; ; i++) {
     const known = ctx.props.get(name);
     const free =
       !used.has(name) &&
+      !elsewhere(name) &&
       !RESERVED.has(name) &&
       !ctx.stateNames?.has(name) &&
-      (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));
+      (!known ||
+        (JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type) &&
+          (known.helper ?? null) === (def.helper ?? null)));
     if (free) break;
     name = `${base}${i}`;
   }
@@ -391,6 +426,7 @@ const RESERVED = new Set([
   "t",
   "cn",
   "currency",
+  "timeZone",
   "styles",
   "theme",
   "key",
@@ -1905,6 +1941,8 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
         !d?.helper && n?.id != null && ctx.mode === "component" && shownByProp(ctx.doc, n),
       ),
       design: `sample "${sample}"`,
+      // How it is drawn (formatDayTime, or as words): one prop is drawn one way in every state.
+      helper: anyNode ? null : (d?.helper ?? null),
       layer: n?.id,
     });
     // Every variant's layer of the prop, each with its own sources, and the nested part that
@@ -1932,13 +1970,23 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
           sig: "string",
           design: "the money's currency",
         });
-      // The frame's sample is drawn in the business's currency: the designs' businesses are
-      // Australian (en-AU), so a fixture's money is in AUD. (Only money has one: a day has not.)
-      if (ctx.mode === "screen" && d.helper === "formatMinor") {
+      // A moment's clock is read in the zone the screen is given (the place's, from the host),
+      // never the device's: a coach away from the gym sees the gym's times.
+      if (d.zoned)
+        ctx.props.set("timeZone", {
+          type: "string | null",
+          sig: "string | null",
+          design: "the zone its times are in",
+        });
+      // The frame's sample is drawn in the business's currency and zone: the designs' businesses
+      // are Australian (en-AU), so a fixture's money is in AUD and its clock in Sydney's zone. (A
+      // calendar day has neither.)
+      if (ctx.mode === "screen" && (d.helper === "formatMinor" || d.zoned)) {
         const at = ctx.variantAt ?? 0;
         ctx.samples ??= new Map();
         if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
-        ctx.samples.get(at).set("currency", "AUD");
+        if (d.helper === "formatMinor") ctx.samples.get(at).set("currency", "AUD");
+        else ctx.samples.get(at).set("timeZone", "Australia/Sydney");
       }
       return { expr: d.call(prop, sample) };
     }
@@ -2023,6 +2071,18 @@ function sampleOf(d, sample) {
 }
 
 /**
+ * An instance's breakpoint is said only where it pins the part to the width the frame would not
+ * pick (a phone row in a desk's sheet, a desk row on a phone): elsewhere the window's width does.
+ */
+export function pinned(ctx, info) {
+  if (!info?.variant || !("breakpoint" in info.variant)) return info;
+  const at = ctx.mode === "screen" ? ctx.frameWidths?.[ctx.variantAt ?? 0] : null;
+  if (at && at !== info.variant.breakpoint) return info;
+  const { breakpoint: _, ...variant } = info.variant;
+  return { ...info, variant };
+}
+
+/**
  * An instance: our code part through its link, never inlined. With --unwrap, a screen draws a part
  * of its product file's own (a body, a timetable placed on many screens) as its own layers, so the
  * screen's rows in it are the screen's data; the library's parts stay parts.
@@ -2031,7 +2091,7 @@ function buildPart(ctx, n, el, parentLayout) {
   const doc = ctx.doc;
   if (ctx.opts.unwrap && ctx.mode === "screen" && isProductPart(doc, n))
     return build(ctx, { ...n, type: "frame" }, { parentLayout, key: el.key });
-  const info = componentOf(doc, n);
+  const info = pinned(ctx, componentOf(doc, n));
   if (!info) {
     fault(ctx, "unlinked-instance", n, "an instance of a component the file lacks");
     return null;
@@ -2462,7 +2522,8 @@ function buildPart(ctx, n, el, parentLayout) {
     const kids = children(doc, n).filter(
       (k) => k.visible !== false && shownIn(doc, k, n, given, defs),
     );
-    if (kids.length && kids.every((k) => k.type === "instance")) {
+    // A frame among them (a Field's control, its FieldContent) is drawn as the design lays it out.
+    if (kids.length && kids.every((k) => k.type === "instance" || k.type === "frame")) {
       const built = kids
         .map((k, i) =>
           build(ctx, k, {
@@ -2599,15 +2660,20 @@ function buildPart(ctx, n, el, parentLayout) {
       // link leaves its handler to the code already (onPress={…}).
       (CONTROL.test(info.name ?? "") &&
         !/^(Kbd)$/.test(info.name ?? "") &&
-        !/\son[A-Z]\w*=\{…\}/.test(link.template ?? "")))
+        !/\son[A-Z]\w*=\{…\}/.test(link.template ?? "")) ||
+      // A part drawn pressable (a phone number to call) is pressed where the screen draws it.
+      info.variant?.pressable === "true")
   ) {
     // Named for what it does: its words' key (trade.roster.week.previous is previousPress). One
     // pressed by its part's name is named for the part, whatever words it shows: every row of a
     // list of it takes the same press (a week's VisitChips, one with a note).
     const byPart = !(said && ctx.press.has(said)) && Boolean(link.name && ctx.press.has(link.name));
+    // A pressable part with no key of its own is named for the label it shows (Phone is phonePress).
+    const shown =
+      info.variant?.pressable === "true" && typeof given.label === "string" ? given.label : null;
     el.press = addProp(
       ctx,
-      `${byPart ? link.name : said ? said.split(".").at(-1) : n.name} press`,
+      `${byPart ? link.name : said ? said.split(".").at(-1) : (shown ?? n.name)} press`,
       {
         unique: true,
         type: `Partial<ComponentProps<typeof ${link.name}>>`,
@@ -2629,10 +2695,12 @@ function buildPart(ctx, n, el, parentLayout) {
       fieldKey(doc, n) ??
       (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
     if (root !== link.name) el.pressOn = root;
+    // A chooser that cannot draw without its options and value (SearchSelect) takes all of them.
+    const whole = GIVEN_WHOLE.test(root);
     el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
       unique: true,
-      type: `Partial<ComponentProps<typeof ${root}>>`,
-      optional: true,
+      type: whole ? `ComponentProps<typeof ${root}>` : `Partial<ComponentProps<typeof ${root}>>`,
+      optional: !whole,
       design: "the value, its change and its name, from the hand-written export",
     });
     addImport(ctx, "react", "ComponentProps", true);
@@ -2789,7 +2857,13 @@ function overrideTokens(ctx, n) {
   else {
     // (a frame of its own: a part it holds, a Field's Textarea, pads itself)
     const padded = children(ctx.doc, n).filter(
-      (m) => m.type !== "instance" && m.layout && m.overrides?.includes("padding"),
+      (m) =>
+        m.type !== "instance" &&
+        m.layout &&
+        m.overrides?.includes("padding") &&
+        // A slot frame's padding is its held box's (slotHeld), not the part's.
+        !m.overrides.includes("slot") &&
+        !m.prop_refs?.slot,
     );
     if (padded.length === 1) {
       const p = paddingTokens(ctx, padded[0]);
@@ -2836,7 +2910,8 @@ function drawnByAnotherVariant(doc, info, prop) {
 
 /**
  * What a slot holds, as the part is given it: when the instance changes the slot frame's gap (a
- * sheet's fields nearer each other than the part spaces them), held in a box with that gap.
+ * sheet's fields nearer each other than the part spaces them) or its padding (a queue's rows
+ * inset in their card), held in a box with that gap and padding.
  */
 function slotHeld(ctx, frame, kids) {
   const L = frame?.layout;
@@ -2877,13 +2952,17 @@ function slotHeld(ctx, frame, kids) {
       },
     ];
   }
-  if (!L || !frame.overrides?.includes("gap") || ctx.platform === "native" || kids.length < 2)
-    return kids;
-  const g = tokens.space(ctx.doc, L.gap, frame.bound?.gap);
+  if (!L || ctx.platform === "native" || !kids.length) return kids;
+  // One element may be a list the screen maps (a queue's rows): its gap holds between them too.
+  const gapped = frame.overrides?.includes("gap");
+  const padded = frame.overrides?.includes("padding");
+  if (!gapped && !padded) return kids;
+  const g = gapped ? tokens.space(ctx.doc, L.gap, frame.bound?.gap) : { step: null };
   if (g.fault) {
     fault(ctx, "raw-value", frame, `gap: ${g.fault}`);
     return kids;
   }
+  const pad = padded ? paddingTokens(ctx, frame) : [];
   return [
     {
       key: `${kids[0].key}#held`,
@@ -2893,7 +2972,8 @@ function slotHeld(ctx, frame, kids) {
       tokens: [
         "flex",
         ...(L.mode === "vertical" ? ["flex-col"] : []),
-        `gap-${g.step ?? "0"}`,
+        ...(gapped ? [`gap-${g.step ?? "0"}`] : []),
+        ...pad,
         "self-stretch",
       ],
       when: null,
@@ -3080,7 +3160,9 @@ function mirrorChain(doc, k) {
 
 /** The parts a person types in or chooses with: a screen gives each its value and its change. */
 const INPUT =
-  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
+  /^(Input|Textarea|Select|SelectTrigger|SearchSelect|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
+/** Of those, the ones that cannot draw without what the code gives (options, a value, a change). */
+const GIVEN_WHOLE = /^(SearchSelect)$/;
 
 /**
  * What an input holds, for its prop's name: the last word of its Field's label key, else of its
@@ -3278,6 +3360,36 @@ export function buildSet(ctx, set) {
 // ---- printing
 
 /**
+ * Puts `keys` (in place) in an order every variant's children agree with, where one exists,
+ * keeping the first-seen order otherwise: a sheet that one state draws before its dialog is
+ * written before it, though another state drew that dialog first (a later layer is on top).
+ */
+function agreeOrder(keys, perVariant) {
+  const after = new Map(keys.map((k) => [k, new Set()]));
+  const before = new Map(keys.map((k) => [k, 0]));
+  for (const [, el] of perVariant)
+    for (let i = 1; i < el.children.length; i++) {
+      const a = el.children[i - 1].key;
+      const b = el.children[i].key;
+      if (a === b || after.get(a).has(b)) continue;
+      after.get(a).add(b);
+      before.set(b, before.get(b) + 1);
+    }
+  const out = [];
+  const ready = keys.filter((k) => before.get(k) === 0);
+  while (ready.length) {
+    ready.sort((a, b) => keys.indexOf(a) - keys.indexOf(b));
+    const k = ready.shift();
+    out.push(k);
+    for (const b of after.get(k)) {
+      before.set(b, before.get(b) - 1);
+      if (before.get(b) === 0) ready.push(b);
+    }
+  }
+  if (out.length === keys.length) keys.splice(0, keys.length, ...out);
+}
+
+/**
  * Merges one element across variants: {key, per: Map(variant -> element), children}. The children
  * are written in the first variant's order; with `reorder` (the web), a variant that draws another
  * layer first (a phone's side column before its main one) gives that layer `order-first`, which
@@ -3297,6 +3409,7 @@ export function merge(perVariant, { reorder = false } = {}) {
       last = keyOrder.indexOf(ch.key);
     }
   }
+  agreeOrder(keyOrder, perVariant);
   if (reorder)
     for (const [, el] of perVariant) {
       const own = el.children.map((ch) => ch.key);

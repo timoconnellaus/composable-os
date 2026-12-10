@@ -56,6 +56,7 @@ export const fixture = {
   },
   /** Frame 122863. */
   none: {
+    titleAction: { label: "New transfer", onPress: () => undefined },
     itemRows: [
       {
         id: "1",

@@ -1,7 +1,9 @@
 # The Postgres baseline (stage 67 step 3)
 
-The Postgres form of the SQLite migrations in `packages/db/migrations`, built beside them until the
-switch (stage 67 step 14, ADR 1101). Nothing on SQLite or D1 reads these files.
+The core schema, on Postgres, the only database since stage 67's switch (step 14, ADR 1101). It was
+made from the SQLite migrations, which the switch deleted with D1: what this file says about
+SQLite is the record of how each part was ported. A change now is a migration in `migrations/`
+(`../README.md`), never an edit of `baseline.sql`.
 
 | File | What it is | Made by |
 | --- | --- | --- |
@@ -12,9 +14,13 @@ switch (stage 67 step 14, ADR 1101). Nothing on SQLite or D1 reads these files.
 | `views.sql` | The 36 views in their final form, in the map's types | A person |
 | `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
 | `registry.sql` | The registry's own tables, checks and triggers, the `registry` schema of a fleet's database (stage 67 step 10), equal to `registry-migrations/` up to 1738 | A person, by the conventions below |
-| `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite ones in `schema.ts` | The generator, from the map |
+| `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite-shaped ones in `schema.ts` that the handle still uses | The generator, from the map |
 
-## Running the generator
+## Running the generator (retired at the switch)
+
+The generator was deleted with the SQLite migrations at the switch; `baseline.sql` and `seeds.sql`
+are not changed again, and a migration after them updates `types.tsv`,
+`../src/schema.ts` and `../src/schema-postgres.ts` by hand. How it worked:
 
 ```sh
 node packages/db/scripts/postgres-baseline/generate.ts          # rewrite the map, baseline and types
@@ -332,6 +338,9 @@ each pack's `dashboards.ts` at the switch (step 14):
 - ticketing: `by-day` (`substr` of an instant → `to_char(x, 'YYYY-MM-DD')`); 5 others as written.
 
 ## Core during the overlap (stage 67 step 5, until the switch)
+
+The record of how core ran on both databases until the switch; since step 14 core runs only on
+Postgres and the SQLite forms are gone.
 
 **A decision for the coordinator to confirm.** The spec says core's SQL is written once, as
 Postgres SQL, with no dialect module and no second form, and that the switch is one merge

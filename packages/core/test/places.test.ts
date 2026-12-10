@@ -143,18 +143,24 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Sign at the desk",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
-    expect(tabsOf(answer, "members")).toEqual(["Memberships", "Passes"]);
+    // The memberships that need someone (stage 96 step 9) come first, by their pack's place.
+    expect(tabsOf(answer, "members")).toEqual(["To sort", "Memberships", "Passes"]);
     // Routes are today's: links and bookmarks keep working.
     const jobs = answer.places.find((p) => p.key === "jobs");
+    // The work orders (stage 96 step 2) first, by the Jobs pack's place.
     expect(jobs?.tabs.map((t) => t.parts[0]?.route)).toEqual([
+      "/s/jobs/workOrders",
       "/x/jobs.job",
       "/x/jobs.visit",
       "/x/jobs.site",
     ]);
-    // Search finds a tab by the name it had before (U16).
-    expect(answer.places.find((p) => p.key === "bookings")?.tabs[0]).toMatchObject({
-      label: "Timetable",
-      keywords: ["Classes"],
+    // Search finds a tab by the name it had before (U16). The timetable is a screen of that name
+    // (stage 96 step 7); the desk is renamed.
+    const bookingsPlace = answer.places.find((p) => p.key === "bookings");
+    expect(bookingsPlace?.tabs[0]).toMatchObject({ key: "bookings/timetable", label: "Timetable" });
+    expect(bookingsPlace?.tabs.find((t) => t.key === "bookings/desk")).toMatchObject({
+      label: "Book someone in",
+      keywords: ["Front desk"],
     });
     // Nothing twice (U2); no Assistant, Automations, Trash or System status (U14).
     const all = refs(answer);
@@ -241,9 +247,9 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3).
     expect(labels(answer)).toEqual(["Today", "People", "Bookings"]);
-    // The desk's day view is the whole timetable and booking someone in; a small shell has no
-    // record lists (ADR 0660).
-    expect(tabsOf(answer, "bookings")).toEqual(["Class list", "Book someone in"]);
+    // The week's timetable (a screen over the day view, stage 96 step 7), a class's list and
+    // booking someone in; a small shell has no record lists (ADR 0660).
+    expect(tabsOf(answer, "bookings")).toEqual(["Timetable", "Class list", "Book someone in"]);
     // People: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "people")).toEqual(["People"]);
     expect(answer.settings).toEqual([]);

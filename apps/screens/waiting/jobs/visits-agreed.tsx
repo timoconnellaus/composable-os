@@ -17,6 +17,7 @@ export interface VisitsAgreedViewProps {
   title: string;
   phone: string;
   callNumberPress?: Partial<ComponentProps<typeof Button>>;
+  timeZone: string | null;
   bookPress?: Partial<ComponentProps<typeof Button>>;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
   textMessages: VisitsAgreedViewTextMessage[];
@@ -28,6 +29,7 @@ export function VisitsAgreedView({
   title,
   phone,
   callNumberPress,
+  timeZone,
   bookPress,
   offerAnotherPress,
   textMessages,

@@ -108,3 +108,8 @@ alarms" are superseded by [ADR 0340](0340-one-assistant-thread-per-user.md): one
 in-process MCP client, the assistant's column in the presets, the refs for erase and
 `EVAL_VIA=assistant` carry over. The `assistant` model role becomes `assistant.core`
 ([ADR 0351](0351-assistant-model-roles.md)).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -44,7 +44,6 @@ export interface FailedPaymentViewProps {
   count: number;
   workRows: FailedPaymentViewWorkRow[];
   count2: number;
-  title: string;
   workRows2: FailedPaymentViewWorkRow2[];
   count3: number;
   workRows3: FailedPaymentViewWorkRow[];
@@ -59,6 +58,7 @@ export interface FailedPaymentViewProps {
   name2: string;
   endMembershipOfPress?: Partial<ComponentProps<typeof Button>>;
   personName2: string;
+  title3: string;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
@@ -75,7 +75,6 @@ export function FailedPaymentView({
   count,
   workRows,
   count2,
-  title,
   workRows2,
   count3,
   workRows3,
@@ -90,6 +89,7 @@ export function FailedPaymentView({
   name2,
   endMembershipOfPress,
   personName2,
+  title3,
   pageHeaderHref,
   sheetOnOpenChange,
 }: FailedPaymentViewProps) {
@@ -108,7 +108,7 @@ export function FailedPaymentView({
         />
         <PageHeader
           className="self-stretch md:hidden"
-          title={title}
+          title={title3}
           description={summary}
           count={false}
           back={

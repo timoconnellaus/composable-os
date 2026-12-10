@@ -79,7 +79,7 @@ async function mine(
 }
 
 // Today's classes (stage 96 step 7) is for whoever reads the day.
-const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/today"];
+const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/timetable", "bookings/today"];
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -165,7 +165,12 @@ describe("screens.mine (ADR 0660)", () => {
   it("a viewer sees only what reads: no desk, no ticking, no pass given", async () => {
     const viewer = await createUser("viewer");
     // What reads: the day's classes, the memberships queue and the roster.
-    expect(await mine(viewer)).toEqual(["bookings/today", "memberships/queue", "rostering/roster"]);
+    expect(await mine(viewer)).toEqual([
+      "bookings/timetable",
+      "bookings/today",
+      "memberships/queue",
+      "rostering/roster",
+    ]);
   });
 
   it("a granted rosterer sees the rosterers' screens; only a pay holder sees Pay", async () => {

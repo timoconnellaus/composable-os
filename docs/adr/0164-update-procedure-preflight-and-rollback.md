@@ -56,3 +56,12 @@ Because the bookmark is taken after pausing, a restore brings back the "on" stat
 turns it off. The setting is written directly rather than through `automation.killSwitch`, because
 it is a system pause around a human-approved update, not an admin's decision. The update run row
 records it.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+There is no D1 Time Travel bookmark. An update is refused until the admin confirms a backup of the
+database was taken with its provider; every pending migration runs in one transaction, so a failed
+one changes nothing; a failure after it redeploys the installed release and keeps the migrations. A
+rollback after migrations needs the admin's confirmation that the database was restored from the
+backup (`--database-restored`). The kill switch is written in the database through the handle by the
+app, and by `cos` with the connection string.

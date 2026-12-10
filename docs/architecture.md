@@ -25,7 +25,7 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
  Browser ── UI ────────► │  app Worker (TanStack Start + shadcn)                             │
  Claude ── MCP/OAuth ──► │   • UI routes + server functions                                  │
                          │   • /mcp  (OAuth 2.1 server → active identity adapter)            │
-                         │   • operations registry  ──► approval pipeline ──► D1             │
+                         │   • operations registry  ──► approval pipeline ──► Postgres       │
                          │            │ service binding                                      │
                          │            ▼                                                      │
                          │  runner Worker                                                    │
@@ -39,7 +39,7 @@ in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-a
                          └─────────────────────────────┬─────────────────────────────────────┘
                                                        ▼
                                              external services
- D1 (one database) · R2 (files) · Vectorize (record embeddings) · AI Gateway → Workers AI by default / other providers optional (per model role)
+ Postgres via Hyperdrive (a schema per client) · R2 (files) · Vectorize (record embeddings) · AI Gateway → Workers AI by default / other providers optional (per model role)
 ```
 
 ## Layers
@@ -68,7 +68,7 @@ gatekeepers.
  npx @composable-os/cli install / cos upgrade    Settings → Platform → Updates (self-updater, optional COS_UPDATE_TOKEN)
         └───────────┬─────────────┘
           packages/release: Cloudflare REST API (no wrangler) — provision, migrate, stage versions,
-          switch all Workers, smoke-check; bookmark + restore for rollback
+          switch all Workers, smoke-check; a rollback redeploys (the provider's backup restores data)
 ```
 
 - **Release bundle** ([ADR 0160](adr/0160-release-manifest-and-bundle.md)): `scripts/release`
@@ -81,13 +81,14 @@ gatekeepers.
   attestation store; `gh attestation verify` in the CLI when available.
 - **Deploy engine** ([ADR 0163](adr/0163-deploy-engine-over-the-cloudflare-api.md)) and the
   **create-composable-os** CLI ([ADR 0165](adr/0165-installer-cli-and-deployment-state.md)); installer choices
-  live in D1 (`core_install`) so every later deploy matches. One of them is an optional
+  live in the database (`core_install`) so every later deploy matches. One of them is an optional
   **location hint** ([ADR 0580](adr/0580-a-location-hint-on-new-installs.md); `--location`, or
-  `location` in a client's `product.ts`), sent only when the D1 database and R2 buckets are
+  `location` in a client's `product.ts`), sent only when the R2 buckets are
   created: a preference Cloudflare follows best effort, never applied to a store that exists.
 - **Self-updater** ([ADR 0054](adr/0054-self-updater.md), [ADR 0164](adr/0164-update-procedure-preflight-and-rollback.md)):
   `update.*` operations (human admins) behind an `UpdaterRuntime` port; preflight blocks an
-  update that would break a runtime extension; history and bookmarks in `core_update_runs`.
+  update that would break a runtime extension; history in `core_update_runs`; an update needs the admin's confirmation that the database
+  provider's backup was taken, and a rollback after migrations that it was restored.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
   visit; `setup.*` and `sample.*` operations.
 - **Demo data** (`packages/demo-data`, the framework; `products/<id>/demo/`, a product's dataset;
@@ -133,56 +134,51 @@ definition:
 | host module (`codemode:ops`) | extension code in dynamic workers |
 
 Every call passes through the **approval pipeline** before it takes effect. In code that is
-`invoke()` in `packages/core` (ADR 0018): validate → gate → role check → handler → one D1 batch
+`invoke()` in `packages/core` (ADR 0018): validate → gate → role check → handler → one batch
 holding the handler's writes, timeline activities and the audit row with field diffs. Handlers
 read with Kysely and queue writes; list operations take filter JSON validated against the **field
 registry** and compiled to parameterised SQL. `packages/core/README.md` shows how to add one.
 
 ### 3. Data
 
-One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-real-tables.md)).
+**Postgres**, the only database ([ADR 1101](adr/1101-postgres-the-only-database.md), stage 67), with
+real tables ([ADR 0002](adr/0002-d1-real-tables.md)), on Cloudflare through Hyperdrive and the `pg`
+driver. A client is a schema: a single-client deployment's records are the schema `host`, a fleet's
+clients each `c_<client id>` beside the `registry` schema in one database. No table holds a
+client's id.
 
-- **A client's database** (stage 66 step 1, [ADR 0612](adr/0612-clientdb-a-durable-object-behind-the-d1-interface.md)):
-  for a host that serves many clients (ADR 0611), `ClientDb` in `packages/db` is a Durable Object
-  with SQLite storage behind the same `D1Database` interface, one object per client, migrated
-  inside the object. `clientDatabase()` reproduces D1's binding (result shapes, conversions,
-  errors, meta, batch atomicity), makes a stub for every call (a stub cannot cross requests), and
-  sends a batch over Workers RPC's 32 MiB a call in parts committed as one transaction. The core,
-  auth, app and runner suites run on it with `COS_TEST_DB=client-db`, and
-  `@composable-os/db/testing/conformance` probes it against D1. No entry uses it yet: every Worker
-  still opens `createCrmDb(env.DB)` on D1. `apps/client-db-proof` is the Worker that times it
-  against D1 on Cloudflare (docs/deploying.md).
-  Step 2 ([ADR 0614](adr/0614-clientdb-finished.md)) finished it: an answer larger than one call
-  is held by the object and fetched in parts, and one too large to hold rolls its set back, so
-  nothing is committed that cannot be reported; every set that may write (any but a provable
-  read, DDL included) is recorded under its id (`outcome`), so a lost answer is never retried
-  blind, and an outcome that cannot be learned is never retryable. Migrations report what they
-  applied and the schema version (`migrateAndReport`, `level`); bookmarks and restore use the
-  object's point-in-time recovery (30 days, Cloudflare only); `usage()` and a clear refusal before
-  the 10 GB limit, with a reserve an erase can still use; `place()` records the first location
-  hint. `@composable-os/db/sql-export` writes any database (a client's or D1) out as parts of plain
-  SQL, with the database held still throughout, and imports them into an empty one, resumably,
-  running only the statements an export writes and refusing (and emptying the database) unless
-  the resulting schema is what the code's migrations and the reconciler make; a client moves to D1
-  and back with every value the same. `ClientDb` is deployed in its own Worker, `cos-client-db`
-  (`apps/client-db`), so a release of the host does not restart every client's database; the
-  host's Workers are to bind only its query-only entrypoint `ClientDbQueries`
-  (`CLIENT_DB_QUERIES`, `clientDatabaseService`), and the namespace with the operator's methods is
-  bound only where the operator's commands run. No single-client deployment deploys it (a
-  release carries it as a `fleet` Worker since step 7).
+- **The handle** (`CrmDb`, `createPostgresCrmDb` in `@composable-os/db/postgres`): `query` (Kysely
+  over Postgres's dialect), `batch(statements)`, `readOnly()` and `size()`. A unit of work goes to
+  the server as one message group with one Sync: the isolation level (`READ COMMITTED`, `READ ONLY`
+  for a read), for a write the client's advisory lock (keyed on the schema's name), the schema path
+  (transaction-local, never left on a connection), then the statements. Postgres runs the group as
+  one transaction: a failure anywhere rolls it all back. Every write, batched or single, holds the
+  lock; interactive transactions are refused. Booleans, `timestamptz`, `date`, `time` and `jsonb`
+  are Postgres's own types; instants and dates come back as the strings the wire carries, never
+  JavaScript `Date`; money is whole minor units in `bigint`; every `text` column is `COLLATE "C"`.
+- **Errors** are read once into a normal form (`@composable-os/db/errors`: `rule` with the code a
+  trigger raised, `unique`, `foreign_key`, `check`, `not_null`, `serialization`, `connection`),
+  which `errors.ts` in core maps to an operation's error by a table.
+- **The schema** is one baseline (`packages/db/postgres`: `baseline.sql`, `seeds.sql`, `search.sql`,
+  `views.sql`, `triggers/<area>.sql`), then one file per change in `postgres/migrations/`, each
+  applied with every other pending one in one transaction. The rules a trigger enforces raise a
+  rule code (`packages/db/postgres/README.md`). `core_migrations` records the baseline by its
+  version and each file after it by name; `CORE_SCHEMA_VERSION` is generated from the files.
+- **Locally** one Postgres container (`scripts/postgres.mjs`) serves every checkout and test run,
+  each in a schema of its own; `cos ext check` and `cos ext test` in a client's repository run on
+  PGlite.
 
 - **The operator's commands** (stage 66 step 7,
   [ADR 0618](adr/0618-the-operators-commands-for-a-host-of-many-clients.md)): a fleet deployment
   (`DeploymentState.fleet`) is deployed by the same engine with ADR 0615's list of bindings added
-  (`packages/release/src/fleet.ts`: the registry, the query path to cos-client-db with signed props,
-  the fan-out and parking queues with their consumers and DLQs, the parking ledger's class, the
+  (`packages/release/src/fleet.ts`: the database through `HYPERDRIVE` with `COS_REGISTRY`, the fan-out and parking queues with their consumers and DLQs, the parking ledger's class, the
   host's keys from the operator's keys file); staging is a second fleet deployment named
-  `-staging`. `cos` writes the registry over D1's REST API (`@composable-os/db/registry-writes`)
-  and reaches clients' databases through the operator's Worker (`apps/operator`, the only binder of
-  the raw `ClientDb` namespace, answering a token set per command): `cos client add`, `cos fleet
-  upgrade` (pause, bookmark and migrate each client, create what the release declares that the
-  fleet lacks, upload once, smoke, resume; a failed migration restores and uploads nothing), `cos client export`/`import`/`remove` (with the client's extension workspace, through the runner's `WorkspaceTransfer` entry, which only the operator's Worker binds: stage 87 step 11), and `cos install --import`
-  for a client leaving to its own account. Each records its progress in `registry_operations`.
+  `-staging`. `cos` writes the registry with the fleet's connection string (`COS_FLEET_DATABASE_URL`,
+  `@composable-os/db/registry-writes`) and reaches clients' schemas through the operator's Worker
+  (`apps/operator`, answering a token set per command): `cos client add`, `cos fleet upgrade`
+  (after `--backup-taken`: pause, migrate each client in a transaction of its own, create what the
+  release declares that the fleet lacks, upload once, smoke, resume; a client whose migration fails
+  is left as it was, paused), `cos client export`/`import`/`remove` (with the client's extension workspace, through the runner's `WorkspaceTransfer` entry, which only the operator's Worker binds: stage 87 step 11), (`@composable-os/db/postgres-transfer`: a schema's rows in parts, imported only as a new client). Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
   checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
@@ -212,7 +208,7 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
-  release, so its Workers are `composable-app`, `composable-runner`, `composable-client-db`,
+  release, so its Workers are `composable-app`, `composable-runner`,
   `composable-operator`, `composable-front` and `composable-gatekeeper-email-send`; every later `cos fleet` and
   `cos client` command names the product too. A tag's release carries a bundle of every product
   in `hosts/index.ts` (`build-release.ts --hosts all`), each built as it would be alone, with
@@ -226,8 +222,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   Domain each, or one wildcard route at a zone's apex); cos-app serves the staff and desk
   surfaces, and the builder's preview hostname (`<id>-preview.<domain>`, stage 87 step 2,
   [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): the client's draft scope, its
-  preview copy as the database (a second `ClientDb`, `draft:<id>`, filled by cos-client-db's
-  `fillCopy` from a snapshot taken in one pass inside live's object), signed in by a preview ticket only, every gatekeeper refused. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
+  preview copy as the database (a second schema, `d_<client id>`, copied from the client's inside
+  Postgres in one unit holding the client's lock, `@composable-os/db/postgres-draft`), signed in by a preview ticket only, every gatekeeper refused. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
   zone, proved by the client's CNAME and named by its `_cos-client` TXT record, verified in the
   registry only once Cloudflare reports it active and the record names the client,
   then routed to **cos-front** (`apps/front`, `@composable-os/db/front`): a fleet Worker with the
@@ -244,12 +240,12 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
 
 - **The registry and the client's environment** (stage 66 step 3,
   [ADR 0613](adr/0613-the-registry-and-the-clients-environment.md)): a host that serves many
-  clients has one more D1 database, the registry (`REGISTRY`), with its own migrations in
-  `packages/db/registry-migrations` (`registry_*` tables: clients, hostnames, settings, the
+  clients has its registry as the schema `registry` in the fleet's database
+  (`packages/db/postgres/registry.sql`; `registry_*` tables: clients, hostnames, settings, the
   encrypted secrets' columns, a version stamp moved by triggers). Only the operator writes it;
   `@composable-os/db/registry` reads it in one batch whatever the number of clients, and nothing
   in packages/core or a pack names it. `@composable-os/db/client-environment` turns the real `env`
-  and a client into that client's environment: `DB` is `clientDatabaseService(CLIENT_DB_QUERIES, client)` (the query path; the raw namespace is the operator's), the
+  and a client into that client's environment: `DB` is the handle for the client's own schema, through the one `HYPERDRIVE` binding, the
   settings in `CLIENT_SETTINGS` are the client's (or the deployment's), the operator's shared
   values pass through, a shared binding is in only through its wrapper (`BindingWrapper`; rate
   limits have one), and everything else, the host's own names and the secrets and addresses step 6
@@ -260,8 +256,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   (active, of the deployment's `COS_HOST_ENVIRONMENT`, its schema not behind); any other answer is
   a refusal with its reason (`unknown`, `unverified`, `paused`, `moving`, `schema-behind`) and no
   environment, and a failed registry read fails the call. The account's Stream credentials are
-  kept apart (left out of every client's environment; step 5's creator-checked video host uses them). With no `REGISTRY` bound, the client's environment is the real
-  `env`: a single-client deployment is unchanged.
+  kept apart (left out of every client's environment; step 5's creator-checked video host uses them). Without `COS_REGISTRY = "postgres"`, the client's environment is the real
+  `env` with the deployment's own schema as `DB`: a single-client deployment.
 
 - **Every entry decides the client** (stage 66 step 4,
   [ADR 0615](adr/0615-every-entry-decides-the-client.md)): on a many-client host each entry of
@@ -276,7 +272,7 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   (`@composable-os/db/client-bindings`: files and OAuth's key-value by a key prefix, search by a
   namespace and client-hashed ids, queues and Workflows by the stamp, Durable Objects by name,
   the runner by `callAs`), and Worker Loader ids carry the client. `scripts/check-module-env.mjs`
-  refuses the module-level `env` and `CLIENT_DB` in the app's and the runner's code. The two-client
+  refuses the module-level `env` in the app's and the runner's code. The two-client
   suites (`apps/app/test-two-clients`, `apps/runner/test-two-clients`) run through the real
   entries with a registry and every client's database.
 
@@ -339,8 +335,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   writes nothing. Each host step reads whether it has work before it calls its operation, so a
   quiet minute leaves no audit row. Its every-minute reads use indexes that hold only what is due;
   the few reads no index holds run once an hour
-  ([ADR 0130](adr/0130-automation-runtime.md), amended 2026-11-24). Cost tests count statements,
-  rows read and rows written (`apps/runner/test/idle-minute-cost.test.ts`).
+  ([ADR 0130](adr/0130-automation-runtime.md), amended 2026-11-24). Cost tests count statements
+  and round trips (`meterDatabase()`).
 - **Duplicates** ([ADR 0247](adr/0247-duplicate-rules-and-scan.md)): plain rules in code with a
   stated reason, no score. Every write that sets a name writes `name_key`, so `duplicate.check` at
   creation and the scan are indexed lookups. cos-runner's minute cron runs a bounded
@@ -359,7 +355,7 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   `core_blob_deletion`, drained after the commit and by the 10-minute cron). Erased people's
   addresses go on the **erased-address list** (`core_erased_address`, SHA-256 hashes only), which
   `sync.ingest` checks so they are not collected again. Each erase writes an **erase log** entry
-  (hashes) to R2, outside D1, and `erasure.reapply` re-applies erasures after a restore. AI
+  (hashes) to R2, outside the database, and `erasure.reapply` re-applies erasures after a restore. AI
   Gateway calls turn payload logging off (self-hosted Workers AI too, over REST, ADR 0330), and
   errors reach Workers Logs masked (`errorForLog`). An organisation erase drops a shared email's
   body only when no person is left linked to it; otherwise it scrubs the organisation's terms
@@ -389,15 +385,15 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   replies (`core_saved_reply`, migration 1051: a staff member's own or shared, fixed slots the
   host fills) and Settings → Your business → Inbox settings (the categories, in `core_settings` under `inbox`), and a
   Person's Conversations tab. They show only what the operations return.
-- **Storage retention** ([ADR 0090](adr/0090-storage-retention.md)): D1 stops at 10 GB, so the same
-  cron keeps growth bounded. Successful reads by AI, extensions and automations are counted per
+- **Storage retention** ([ADR 0090](adr/0090-storage-retention.md)): the database is kept under a 10 GB
+  cap, so the same cron keeps growth bounded. Successful reads by AI, extensions and automations are counted per
   hour (`core_audit_read_counts`) rather than audited row by row. Write audits are kept forever by
   default; an admin can choose 1, 2 or 7 years, and `audit.purge` then deletes older rows through
   a second sanctioned path (purge markers). Run history goes after 30 days (failures 90), decided
   pending actions are compacted to a summary after 30 days, and Settings → Platform → Storage shows the
   database size against the cap.
 - **Extension schema** (`x_<extension>_*` tables): declared in extension code (`defineObject`) and
-  reconciled into D1 by the host, additive-first. Core migrations never touch `x_` tables.
+  reconciled into the client's schema by the host, additive-first. Core migrations never touch `x_` tables.
 - **`rec_*` views**: generated read views, one per object (`rec_person`, `rec_organisation`, …;
   ADR 0015 amendment). They are what list operations, dashboard SQL and AI queries run against. Since migration 0020 the person,
   organisation, activity and task views are owned by the schema reconciler: core migrations change
@@ -406,10 +402,11 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
 - **R2** holds attachments (and, later, large imports: stage-1 CSV imports arrive inline,
   [ADR 0020](adr/0020-query-sql-validator-and-csv-import.md)).
 
-Core migrations are plain SQL in `packages/db/migrations`. Both Workers point their `DB` binding's
-`migrations_dir` there, so `wrangler d1 migrations apply` and the in-code runner (`applyMigrations`,
-used by tests and upgrades) share one bookkeeping table, `core_migrations`. Each migration also
-bumps `core_meta.schema_version`, which `/api/health` compares with the version the code expects.
+Core migrations are Postgres SQL in `packages/db/postgres`: the baseline, then
+`postgres/migrations/NNNN_name.sql`, which the release carries and the deploy engine and the
+operator apply (every pending file in one transaction, recorded by name in `core_migrations`).
+`core_meta.schema_version` is the highest applied, which `/api/health` compares with the version
+the code expects.
 Typed access to core tables uses Kysely ([ADR 0014](adr/0014-kysely-for-core-schema.md)).
 
 ### 4. Extensions (the AI-built layer)
@@ -433,7 +430,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 
 - **Contract**: `defineExtension({ id, version, contractVersion, permissions, objects, fields,
   views, tools, automations })` in `packages/sdk`, with every field type and a typed formula
-  language compiled to SQLite (`@composable-os/sdk/formula`). See `packages/sdk/README.md`.
+  language compiled to Postgres (`@composable-os/sdk/formula`). See `packages/sdk/README.md`.
 - **Reconciler** (`packages/core/src/extensions/reconciler.ts`): manifest → ordered DDL over
   `x_<ext>_<object>` tables and 1:1 side tables `x_<ext>_<target>`, plus regenerated `rec_*` views,
   dry-run by `extension.check` and applied atomically by `extension.install`.
@@ -754,7 +751,7 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
 - **Integration host**: one Durable Object per **connection** in `cos-runner`
   (`INTEGRATION_HOST.getByName(connectionId)`). It holds the gatekeeper account, one facet per bound
   resource (recreated from its stored class stub after a restart), hook controllers and sync state.
-  D1 (`core_integration_connection`) mirrors connections for the UI. Operations reach it through the
+  The database (`core_integration_connection`) mirrors connections for the UI. Operations reach it through the
   `IntegrationRuntime` port (`packages/core/src/integrations/runtime.ts`), over RPC from `cos-app`.
 - **Connect flow**: `connection.create` → provider popup → `/gatekeeper/<vendor>/*` (proxied by
   `cos-app` to the gatekeeper through `cos-runner`) → `/connect/handoff#ticket` →
@@ -1041,9 +1038,8 @@ app's frame, reached from a Build link the frame draws for `extensions:manage`.
   reason. Going back drafts the reverses of every later change, newest first. Erase redacts the
   build tables (`build/erase.ts`).
 - **The preview copy and draft scope** (step 2,
-  [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): a second database per draft (a
-  second `ClientDb`, `draft:<id>`, filled from a snapshot taken inside live's object; `DRAFT_DB` on
-  a single client), reached by the operations as `ctx.buildPreview`
+  [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): a second schema per client (`d_<client id>`, a copy of
+  the client's schema made inside Postgres in one unit holding the client's lock), reached by the operations as `ctx.buildPreview`
   (`apps/app/src/server/build/preview-port.ts`). `build.change` applies each change to it; Undo,
   `build.refresh` and Publish fill it again and replay the draft and its sample rows
   (`build.sample`); Publish and Discard throw it away. `build.preview` answers a ticket for the
@@ -1149,7 +1145,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
 - **Settings → Platform → AI** (`ai.*` operations, admins): per role provider, model, fallback, capability
   badges, a Test button and a warning when `review` shares the assistant's model (ADR 0031);
   provider keys stored as AI Gateway BYOK (the default with a gateway, through
-  `CloudflareClient.setGatewayProviderKey`) or as Workers secrets, **never in D1** ([ADR 0151](adr/0151-provider-keys-as-workers-secrets-or-byok.md));
+  `CloudflareClient.setGatewayProviderKey`) or as Workers secrets, **never in the database** ([ADR 0151](adr/0151-provider-keys-as-workers-secrets-or-byok.md));
   usage and spend per role from AI Gateway's logs, cached 10 minutes
   ([ADR 0152](adr/0152-usage-and-spend-per-role.md)).
 - **Stage 17 additions** ([ADR 0351](adr/0351-assistant-model-roles.md)): `assistant.core` (the
@@ -1202,9 +1198,9 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
 
   Private and metadata-only synced activities are never embedded; an erase deletes vectors and
   summaries. Changed records are embedded from stage 5's record events by cos-runner's queue
-  consumer; the D1 queue is only the fallback (ADR 0154 amendment).
+  consumer; the database queue is only the fallback (ADR 0154 amendment).
 - **Bindings are optional** ([ADR 0156](adr/0156-optional-ai-bindings-and-local-stand-ins.md)):
-  `pnpm run deploy` adds `ai` (both Workers) and `vectorize` (cos-app). Without them AI features
+  The deploy engine adds `ai` (both Workers) and `vectorize` (cos-app). Without them AI features
   say AI is not configured and search is full-text only. Locally `AI_FAKE_MODEL=true` answers
   every role with deterministic stand-ins and keeps vectors in memory.
 - **The in-app assistant** (stage 17, [spec](stages/17-assistant.md); ADRs
@@ -1220,7 +1216,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
    ├─ turn engine ─ context assembly ─ chatModels("assistant.core") ─ tools = in-process MCP client
    │     └─ approvals (tap · typed · spoken, Jev-checked) ─ change sets ─ adjudicator
    ├─ compaction planner (pure cost model, alarm before cache expiry)
-   ├─ memory writer (inline, Jev-gated) ──► D1 core_memory
+   ├─ memory writer (inline, Jev-gated) ──► core_memory
    ├─ voice (agent-voice: withVoice, own socket per call) ─ AssemblyAI STT + TTS, direct
    └─ spawns ──► AgentJob DO  name job:<jobId>   (assistant.subagent; brief, grant, budget)
                     └─ stages change sets; reports progress to the parent; never chats
@@ -1235,7 +1231,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   request, connected in process, so its tools, descriptions and results are an external client's;
   it acts as actor `assistant` for the signed-in person with origin `{ surface: "assistant",
   sessionId }`, its pending actions group in the session's change set, and it keeps and replays
-  reasoning content (ADR 0201). D1 holds one `core_assistant_thread` row per user, written once
+  reasoning content (ADR 0201). The database holds one `core_assistant_thread` row per user, written once
   per finished turn, and the people, organisations and hashed emails each turn referenced, so an
   erase finds the thread and asks its object to scrub it before it commits (ADR 0019 amendment,
   ADR 0320). `EVAL_VIA=assistant` runs the eval sets through it.
@@ -1244,7 +1240,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   off" note, messages since the compaction) and puts pending memory lines, page context and
   display facts in the tail. **Compaction** is decided by a pure cost model between rails (never
   below 24k tokens, always before 80% of the window), with a cache lifetime published per model or
-  learned from cache hits (ADR 0341). **Memory** lives in D1 (`core_memory`), is read live each
+  learned from cache hits (ADR 0341). **Memory** lives in the database (`core_memory`), is read live each
   turn, is written inline by `memory.propose` and checked by Jev (`memory.write`,
   `memory.condition`), and never holds customer facts: those become a note the person approves
   (`activity.proposeNote`). With the judge off, every save is read back for the person to confirm.
@@ -1371,8 +1367,8 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
 ### 9. Dashboards and views
 
 A view spec rendered by our own shadcn/chart components. Widgets query with read-only SQL over the
-`rec_*` views: the SQL is checked by a SQLite-faithful tokenizer validator (one SELECT/WITH,
-`rec_*` views only), takes bound params, and runs with row and time limits
+`rec_*` views: the SQL is checked by a tokenizer validator (one SELECT/WITH,
+`rec_*` views only, Postgres's functions on a list), takes bound params, and runs with row and time limits
 ([ADR 0020](adr/0020-query-sql-validator-and-csv-import.md); `validateReadOnlySql` in `@composable-os/core`,
 used by `query.sql`). Computed widgets are extension code. Extensions never ship UI
 ([ADR 0010](adr/0010-dashboards-sql-views.md)).
@@ -1441,7 +1437,7 @@ apps/
   screens/             every block drawn with dummy data, for the docs site's pictures (ADR 0930) → not deployed
 packages/
   core/                operations registry, risk classes, policy types, model role registry (ai/), the judge (judge/), schema reconciler
-  db/                  core D1 migrations (incl. core_base_* views), typed core schema
+  db/                  the Postgres handle, baseline and migrations (incl. core_base_* views), typed core schema
   auth/                IdentityProvider interface; better-auth and cloudflare-access adapters
   sdk/                 the extension contract (defineExtension, defineTool), formula language, test harness
   product/             HostDefinition and defineHost (a host's names), and defineClientProduct for a
@@ -1503,12 +1499,13 @@ docs/
                        objects and roles, journeys, and each need met by a pack, the platform, the
                        product or nothing yet
   spikes/              time-boxed experiments and their findings
-  deploying.md         install, secrets, Deploy button, upgrades
+  deploying.md         install, secrets, upgrades, a host of many clients
   guides/              cross-cutting guides, published on the docs site (ADR 0930)
   ui-rules.md          the rules every staff, customer and public screen follows
 scripts/
-  deploy.mjs           deploy both Workers and apply migrations (`pnpm run deploy`)
-  dev-setup.mjs        local .dev.vars + local migrations (runs before `pnpm dev`)
+  deploy.mjs           a dry run of a deploy from a checkout (`pnpm run deploy`)
+  dev-setup.mjs        local .dev.vars + this checkout's schema in the local Postgres (runs before `pnpm dev`)
+  postgres.mjs         the local Postgres container for development and tests
   vendor-gatekeepers.mjs  re-copy the vendored cloudflare-os packages from an upstream checkout
   gatekeeper-worker-types.mjs  `wrangler types` for the gatekeeper Workers (`pnpm types`)
   release/             release build, manifest generator (golden test), changelog
@@ -1932,8 +1929,8 @@ requires (the host checks the parent's states at install and on every upgrade of
 that draws no places may follow a pool, the counter guard is queued only for a follower claiming
 places on the parent, any follower made under the move fails it at commit, and one move moves at
 most 80 records a call, across every following object, every parent the call moves and the
-followers' own cascades (`FOLLOWERS_MAX`, sized from the reads a follower costs against D1's 1,000
-queries; the minute cron's timed moves share one budget a tick), a follower is not restored from
+followers' own cascades (`FOLLOWERS_MAX`, sized from the reads a follower costs against the 1,000
+queries a Worker invocation may make; the minute cron's timed moves share one budget a tick), a follower is not restored from
 the Trash onto a parent that moved it, and a runtime extension cannot follow another's record. A window may sit on a move
 staff alone make when it binds staff, and a spender's `movedFrom.state` is entered only inside the
 new record's create ([ADR 0551](adr/0551-staff-bound-windows-and-a-move-only-by-its-new-record.md)).
@@ -1988,8 +1985,8 @@ overwrite each other, while edits of different records of one series do not cont
 they cover and nothing is made in them (`recurring.close` with the count when they cover booked
 records). Runs and changes are planned from a read and guarded at commit (`core_write_guard`: the
 series' version, each planned record's places), so a race fails as a conflict instead of leaving
-stale or orphaned records. A tick makes at most 100 records, 25 per series run, sized from D1's
-1000 queries per invocation (ADR 0500). `horizonAtLeast` keeps the horizon at least the longest
+stale or orphaned records. A tick makes at most 100 records, 25 per series run, sized from the
+1000 queries a Worker invocation may make (ADR 0500). `horizonAtLeast` keeps the horizon at least the longest
 booking window; a series in Trash is handled as ended. The wall-clock helper is shared with
 subscriptions' `paidUpMoment` and stage 32b's allowances.
 
@@ -2741,7 +2738,9 @@ visit); lines (estimate, variation, material, labour) whose words and numbers ar
 written only when a line is made (`editLine` replaces a draft), approved, voided and billed only by
 tools or the host, a variation's lines following it; variations decided by the office on the
 customer's word (`humanOnly`); rates. The `jobs.crew` role reaches jobs, visits and crew places
-through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`. Booking and crewing
+through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`; of a reached job's
+People, the customer's and the tenant's name and primary phone only (`contacts`, `record.contacts`;
+the owner, 2026-12-10). Booking and crewing
 are `jobs:schedule` and `personApproves`; prices are `jobs:prices`, restricted. `unbilled` and
 `exportUnbilled` read what is owed in one statement, in integer minor units; the CSV is audited on
 every call (`auditReads` on a read tool). It adds no rule. Its lines are `billable` (step 8, ADR
@@ -3376,7 +3375,8 @@ its pool's, and the claim row. A CHECK and a trigger refuse a counter past its p
 batch, order included, is not applied; the refusal is `invalid_input` with the numbers, naming the
 counter that refused. Confirm and release are three statements each, idempotent, with no clock: the
 owner (an order, from stage 25) calls them. Records carry read-only `held`, `taken` and `available`;
-`capacity.get` gives staff the numbers and outsiders only what `show` allows;
+`capacity.get` gives staff the numbers and outsiders only what `show` allows (and, on a record a
+waitlist waits for, how many wait and its cut-off, never who: ADR 0433's 2026-12-10 amendment);
 `rec_capacity` and `rec_capacity_claim` are queryable.
 
 **`stock`** (stage 37, [ADR 0680](adr/0680-the-stock-behaviour.md), `packages/sdk/src/stock.ts`,
@@ -3628,7 +3628,7 @@ holder: the ask, the finish and the end check it before writing, and an end is a
 nothing: `subscription.coolOffRelease`, run by the minute cron in its own batch, moves the bookings
 ahead the membership paid for, and the member's own waiting places it would pay for, into their
 spender's `released` state (`allowance.spends.released`: Bookings' `cancelled_by_us`), 15 a step
-and one step a minute tick (so the scheduled invocation stays under D1's 1,000 statements),
+and one step a minute tick (so the scheduled invocation stays under 1,000 statements),
 then one summary email goes to the member, claimed before it is sent. The minute cron
 asks the gatekeeper for each refund, which waits for a person with `orders:refund` (ADR 0429).
 Nothing refunds a card on its own.
@@ -4016,7 +4016,7 @@ Stage 24; [ADR 0401](adr/0401-platform-packs-screens.md).
 
 One repository per company, started from a template: `apps/web` (TanStack Start), `apps/mobile`
 (Expo) where needed, `extensions/` for the org's own objects, copied blocks, and the product
-definition. The web app is its own Worker with a service binding to the host. It never opens D1.
+definition. The web app is its own Worker with a service binding to the host. It never opens the database.
 The staff admin and the MCP surface are the host's and are not rebuilt per client.
 
 As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
@@ -4160,8 +4160,8 @@ cos ext check <dir>                      extension.check (in a deployment)
   evaluate in Node (no host modules)       evaluate in a Dynamic Worker (no host modules)
   checkEvaluated(db, id, evaluated) ────── checkEvaluated(db, id, evaluated)   packages/core
     contract, formulas, automations          the same
-    dry-run reconcile: an empty local        dry-run reconcile: the deployment's D1
-    SQLite with packages/db/migrations
+    dry-run reconcile: the baseline in       dry-run reconcile: the client's schema
+    PGlite, in memory
 ```
 
 The command evaluates the extension in the caller's Node process, with the caller's authority, as

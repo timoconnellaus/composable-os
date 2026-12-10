@@ -4,14 +4,16 @@ import type { ComponentProps, ReactNode } from "react";
 
 export interface PlaceTabsProps extends Omit<ComponentProps<"nav">, "children"> {
   tabs?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
-export function PlaceTabs({ tabs, className, ...props }: PlaceTabsProps) {
+export function PlaceTabs({ tabs, breakpoint, className, ...props }: PlaceTabsProps) {
   return (
     <nav
+      data-breakpoint={breakpoint}
       className={cn(
-        "flex md:px-6 items-center md:h-9.25 bg-background border-b border-border overflow-hidden max-md:px-4 max-md:h-11.25",
+        "flex desk:px-6 items-center desk:h-9.25 bg-background border-b border-border overflow-hidden phone:px-4 phone:h-11.25",
         className,
       )}
       {...props}
@@ -100,6 +102,7 @@ export interface AppHeaderProps extends Omit<ComponentProps<"header">, "children
   askAI?: ReactNode;
   notificationBell?: ReactNode;
   userMenu?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -109,11 +112,13 @@ export function AppHeader({
   askAI,
   notificationBell,
   userMenu,
+  breakpoint,
   className,
   ...props
 }: AppHeaderProps) {
   return (
     <header
+      data-breakpoint={breakpoint}
       className={cn(
         "flex gap-2 px-4 items-center h-14 bg-background border-b border-border",
         className,
@@ -121,10 +126,10 @@ export function AppHeader({
       {...props}
     >
       <SidebarTrigger />
-      {search && <div className="grid min-w-0 flex-1 h-9 md:max-w-96">{search}</div>}
-      <div className="min-w-0 flex-1 h-px max-md:hidden" />
-      {build && <div className="grid shrink-0 md:h-8 max-md:w-9 max-md:h-11">{build}</div>}
-      {askAI && <div className="grid shrink-0 md:h-8 max-md:w-9 max-md:h-11">{askAI}</div>}
+      {search && <div className="grid min-w-0 flex-1 h-9 desk:max-w-96">{search}</div>}
+      <div className="min-w-0 flex-1 h-px phone:hidden" />
+      {build && <div className="grid shrink-0 desk:h-8 phone:w-9 phone:h-11">{build}</div>}
+      {askAI && <div className="grid shrink-0 desk:h-8 phone:w-9 phone:h-11">{askAI}</div>}
       {notificationBell && <div className="grid w-9 shrink-0 h-9">{notificationBell}</div>}
       {userMenu && <div className="grid shrink-0 h-9">{userMenu}</div>}
     </header>

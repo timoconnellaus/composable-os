@@ -33,3 +33,8 @@ session cookies are `__Host-` prefixed there. A client's own sign-in provider
 only into that client's environment. Auth secrets stay env-only in the sense that matters: the
 root key is a Worker secret of the deployment, never AI-configurable, never readable by an
 operation; a single-client deployment keeps its Worker secrets exactly as before.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

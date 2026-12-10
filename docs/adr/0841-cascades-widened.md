@@ -104,3 +104,9 @@ onto a cancelled parent, and failing a restore planned with the parent's cancel 
 runtime extension refused a follower of another extension's record. Each of these fails with its
 fix taken out. `packages/core/test/bookings-platform.test.ts`: what
 a booking costs its class's cancel, in queries, under 850 at the limit.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

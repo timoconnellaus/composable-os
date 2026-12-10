@@ -3,12 +3,23 @@ import { readFileSync } from "node:fs";
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { framesToCheck, PAGE_MAX, SPARSE, weighted } from "../frames.mjs";
+import { framesToCheck, PAGE_MAX, SPARSE, shellCommands, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText, headingLevel, sampleDay, semanticsOf, valuesIn } from "./core.mjs";
-import { fixtureModule, generate, generateFrom } from "./generate.mjs";
+import {
+  classifyText,
+  DATA,
+  headingLevel,
+  merge,
+  pinned,
+  sampleDay,
+  semanticsOf,
+  valuesIn,
+} from "./core.mjs";
+import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
+import { linkOf } from "./links.mjs";
+import { openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -334,6 +345,15 @@ describe("text", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('{"Work orders" /* TODO-words */}');
   });
+  it("draws a weekday named whole as long, Monday and Friday too", () => {
+    const r = gen(
+      [frame(2, 1, { layout: row() }), text(3, 2, "{weekStart}", "Monday 7 December")],
+      2,
+    );
+    expect(r.code).toContain(
+      'formatDay(weekStart, { weekday: "long", month: "long", year: false })',
+    );
+  });
   it("money, dates and times in sample text go through the display helpers", () => {
     const r = gen(
       [
@@ -349,7 +369,9 @@ describe("text", () => {
     expect(r.code).toContain("{formatMinor(total, currency)}");
     // Drawn as the sample is: its weekday, no year.
     expect(r.code).toContain('{formatDay(due, { weekday: "short", year: false })}');
-    expect(r.code).toContain("{formatClock(at)}");
+    // A moment's clock in the zone the screen is given, never the device's.
+    expect(r.code).toContain("{formatClock(at, timeZone)}");
+    expect(r.code).toContain("timeZone: string | null;");
     expect(r.code).toContain(">·</span>");
     expect(r.code).toContain(
       'import { formatClock, formatDay, formatMinor } from "@composable-os/client";',
@@ -561,16 +583,17 @@ describe("variants", () => {
       child_layout: fixed,
     }),
   ];
-  it("become props and classes: state a prop, breakpoint md:, hover hover:", () => {
+  it("become props and classes: state a prop, breakpoint phone: and desk:, hover hover:", () => {
     const r = gen(layers, 2);
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('state?: "default" | "open";');
-    expect(r.code).toContain("max-md:flex-col");
+    expect(r.code).toContain("phone:flex-col");
+    expect(r.code).toContain("data-breakpoint={breakpoint}");
     expect(r.code).not.toContain("null");
-    // Hover is drawn at the desktop width only, so it is md:hover:.
-    expect(r.code).toContain('state === "default" && "bg-background md:hover:bg-muted"');
+    // Hover is drawn at the desktop width only, so it is desk:hover:.
+    expect(r.code).toContain('state === "default" && "bg-background desk:hover:bg-muted"');
     expect(r.code).toContain('state === "open" && "bg-muted"');
-    expect(r.code).toMatch(/hasNote && \(?<div className="[^"]*max-md:hidden/);
+    expect(r.code).toMatch(/hasNote && \(?<div className="[^"]*phone:hidden/);
   });
 });
 
@@ -1122,7 +1145,7 @@ describe("layers placed by position", () => {
       file: "design/apps/trade.figcraft",
       id: "64881",
       phone: "65955",
-      name: "DayByVanView",
+      name: "DayByPersonView",
       page: true,
       literal: true,
       draw: "run",
@@ -1742,7 +1765,7 @@ describe("a part with a phone's design of its own (--phone)", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("export function Item(");
-    expect(r.code).toContain("max-md:flex-col");
+    expect(r.code).toContain("phone:flex-col");
   });
 });
 
@@ -2448,6 +2471,27 @@ describe("a phone or tablet page that fills its place and centres what it holds"
   });
 });
 
+describe("a part drawn pressable", () => {
+  it("is pressed where a screen draws it, named for its label (My day's Phone)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout,trade.myDay.backAt,startPress,finishPress",
+      states:
+        "onTheWay=88975,arrived=89279,onSite=307828,done=89599,none=89749,noSignal=89867,pulledUp=90023,added=90225",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("phonePress?: Partial<ComponentProps<typeof Fact>>;");
+    expect(r.code).toMatch(/value=\{clientPhone\}[^>]*\{\.\.\.phonePress\}/);
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
@@ -2584,6 +2628,44 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
+  it("presses every instance of a part pressed by its name under one name, so a list stays one", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      page: true,
+      literal: true,
+      unwrap: true,
+      press: "VisitChip",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // A "No class" chip is a chip of the day's list, not a press of its own.
+    expect(r.code).toContain("{...visitChip.visitChipPress}");
+    expect(r.code).not.toContain("noClassPress");
+    expect(r.code).toContain("crewWeeks.map(");
+  });
+
+  it("gives a clock its zone: a prop, and Sydney's in the fixture", () => {
+    const levels = {
+      file: "design/apps/gym.figcraft",
+      id: "106461",
+      name: "ClassLevelsView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-class-today/class-levels-view.tsx",
+    };
+    const r = generate(levels);
+    expect(r.code).toContain("formatClock(time, timeZone)");
+    expect(r.code).not.toMatch(/formatClock\([^,)]*\)/);
+    const fixture = fixtureModule(
+      r,
+      levels,
+      "apps/screens/previews/frames/programs-class-levels.ts",
+    );
+    expect(fixture).toContain('"timeZone": "Australia/Sydney"');
+  });
+
   it("gives a fixture a currency only for money, not for a day drawn through a helper", () => {
     const progress = {
       file: "design/apps/gym.figcraft",
@@ -2658,55 +2740,6 @@ describe("a screen from its frame", () => {
     });
     expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=/);
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
-  });
-
-  it("keeps a row's field that another row's own prop names when a list inside takes one", () => {
-    const r = generate({
-      file: "design/apps/gym.figcraft",
-      id: "152300",
-      name: "BuilderView",
-      page: true,
-      literal: true,
-    });
-    // Each block's note is the block's, though a row's note inside one block is the row list's.
-    const used = new Set([...r.code.matchAll(/\boutlineGroup\.(\w+)/g)].map((m) => m[1]));
-    const types = [
-      ...r.code.matchAll(/export interface (BuilderViewOutlineGroup\d*) \{([^}]*)\}/g),
-    ];
-    for (const f of used)
-      expect(types.some((t) => new RegExp(`\\b${f}\\??:`).test(t[2]))).toBe(true);
-    expect(used.has("note")).toBe(true);
-  });
-
-  it("names a press by its part when --press names the part: every row of a list takes the same", () => {
-    const r = generate({
-      file: "design/apps/trade.figcraft",
-      id: "66282",
-      name: "WeekByPersonView",
-      page: true,
-      literal: true,
-      phone: "66829",
-      press: "VisitChip,PersonBand",
-    });
-    // A chip with a note (its layer keyed for the note) is pressed as every other chip.
-    expect(r.code).not.toMatch(/windowEndsPress/);
-    expect(r.code).toMatch(/\{\.\.\.visitChip\.visitChipPress\}/);
-    expect(r.code).toMatch(/\{\.\.\.crewWeek\.personBandPress\}/);
-  });
-
-  it("presses an instance on a screen by its part's name (a layer named 'ProgramLine / phone')", () => {
-    const r = generate({
-      file: "design/apps/gym.figcraft",
-      id: "162329",
-      name: "ProgramsView",
-      page: true,
-      literal: true,
-      phone: "177073",
-      press: "ProgramLine,ProgramLinePhone",
-    });
-    // Each row at each width takes its own press.
-    expect(r.code).toMatch(/\{\.\.\.phone\.programLinePhonePress\}/);
-    expect(r.code).toMatch(/\{\.\.\.programLine\.programLinePress\}/);
   });
 
   it("draws a part its link places by value (a Tick's at) with the value left to the code", () => {
@@ -2857,74 +2890,46 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("place is cancelled");
     expect(r.code).toContain("{freed && (");
   });
+  it("draws the product file's own parts on the page as its layers with --unwrap", () => {
+    const wrapped = generate(timetable);
+    // The page's body (the gym's BodyDesktopGap0) is a part of the product file's.
+    expect(wrapped.code).toContain("BodyDesktopGap0");
+    const r = generate({ ...timetable, unwrap: true });
+    expect(r.code).not.toContain("BodyDesktopGap0");
+    // The timetable's chips are rows the screen maps from its data.
+    expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
+    expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
+
   it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
-    // Check-in for a class (as gym frame 16631 drew it): each row's tick is on or not
-    // ({checked ? " defaultChecked" : ""}), its name words.
-    const checkRow = {
-      component: "CheckRow",
-      importPath: "@composable-os/ui/components/check-row",
-      name: "CheckRow",
-      template: '<CheckRow name={name}{checked ? " defaultChecked" : ""} />',
-    };
-    const person = (id, name, checked) => [
-      {
-        id,
-        parent: 3,
-        kind: { type: "instance", component: 21, props: { name, checked } },
-        source: 21,
-        name: "CheckRow",
-        child_layout: { sizing_h: "fill", sizing_v: "hug" },
-      },
-      {
-        id: id + 1,
-        parent: id,
-        mirror: true,
-        source: 22,
-        name: "name",
-        overrides: ["characters"],
-        characters: name,
-      },
-    ];
-    const r = gen(
-      [
-        {
-          id: 21,
-          parent: 1,
-          type: "component",
-          name: "CheckRow",
-          layout: row(),
-          props: {
-            name: { type: "text", default: "Name" },
-            checked: { type: "boolean", default: false },
-          },
-        },
-        text(22, 21, "name", "Name", { prop_refs: { characters: "name" } }),
-        frame(2, 1, {
-          name: "Check-in",
-          width: 400,
-          height: 400,
-          layout: row({ mode: "vertical" }),
-        }),
-        frame(3, 2, {
-          name: "rows",
-          width: 400,
-          height: 200,
-          layout: row({ mode: "vertical" }),
-          child_layout: { sizing_h: "fill", sizing_v: "hug" },
-        }),
-        ...person(30, "Mia Chen", true),
-        ...person(40, "Sam Patel", false),
-        ...person(50, "Ava Brown", true),
-      ],
-      2,
-      { name: "CheckInView", literal: true },
-      { connect: [checkRow] },
+    // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "16631",
+      name: "CheckInView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
+    });
+    // Each row is a Field (46f204805): its control and its words are the design's, as laid out.
+    // The rows slot's gap and padding are the instance's (bound to the spacing): a box holds them,
+    // and the QueueGroup keeps its own.
+    expect(r.code).toMatch(
+      /rows=\{\s*<div className="flex flex-col gap-2 px-4 py-3 self-stretch">\s*\{fields\.map\(\(field\) =>/,
     );
-    expect(r.code).toMatch(/\.map\(\(checkRow\) =>/);
-    expect(r.code).toContain("defaultChecked={checkRow.checked}");
+    expect(r.code).toMatch(/<QueueGroup\s+className="self-stretch"\s/);
+    expect(r.code).toContain("defaultChecked={field.checked}");
+    expect(r.code).toMatch(/\{\.\.\.field\.\w+\}/);
+    expect(r.code).toContain("<FieldLabel>{field.name}</FieldLabel>");
+    expect(r.code).not.toContain("{…}");
     expect(r.code).not.toMatch(/checkbox\w*2\b/i);
     expect(r.code).toMatch(/checked: boolean;/);
-  });
+    // The structure check wants what the Field's frames hold: they are the screen's to draw.
+    const doc = readDocument("design/apps/gym.figcraft");
+    const [frame] = framesToCheck(["16631"]);
+    const names = expected(doc, node(doc, Number(frame.box)), {}).parts.map((p) => p.name);
+    expect(names).toEqual(expect.arrayContaining(["Checkbox", "FieldLabel", "FieldDescription"]));
+  }, 60_000);
 
   it("takes a website frame's page from below the site's header, a dialog drawn at one width open at both", () => {
     // The gym's member website: SiteHeader (the website's) over the product file's page part; the
@@ -3013,6 +3018,139 @@ describe("a screen from its frame", () => {
       out: "packages/ui/src/components/paper.tsx",
     });
     expect(r.code).toMatch(/className=\{cn\(\s*"[^"]*\blight\b/);
+  });
+
+  it("has a part drawn chosen in a state say so on its element (VisitChip's state=selected)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "VisitChip",
+      name: "VisitChip",
+      out: "packages/ui/src/components/schedule.tsx",
+    });
+    expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
+  });
+
+  it("has each state a part is drawn chosen in say so (DataTableRow's ticked row and its open one)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "DataTableRow",
+      name: "DataTableRow",
+      out: "packages/ui/src/components/data-table.tsx",
+    });
+    expect(r.code).toMatch(
+      /aria-current=\{state === "selected" \|\| state === "active" \? true : undefined\}/,
+    );
+  });
+
+  it("draws a table's open row in its state, its name the row's data where the open panel keys it (95056)", () => {
+    // The open part's name in its row is keyed as the panel's title that says it too; every other
+    // row draws its name as words, so the rows are one list and the open one's state is its own.
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "95056",
+      name: "PartOpenView",
+      literal: true,
+      page: true,
+      out: "apps/screens/waiting/stock/office-stock.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("state={dataTableRow.state}");
+    const rows = (r.fixture ?? []).flatMap((s) => s.props.dataTableRows ?? []);
+    expect(rows.map((row) => row.state)).toContain("active");
+    expect(rows.find((row) => row.state === "active")?.value).toBe("PVC trap 50 mm");
+  });
+
+  it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    const frames = screenFrames(doc, node(doc, 101865), {
+      phone: "102809",
+      states: "noLoadList=102397,loadList=103122",
+    });
+    expect(frames.find((f) => f.state === "noLoadList").values.breakpoint).toBe("desktop");
+    expect(frames.find((f) => f.state === "loadList").values.breakpoint).toBe("phone");
+  });
+
+  it("names data apart when a state's desk and phone frames draw it differently (one render holds both)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "109861",
+      name: "OfficeStocktakesView",
+      literal: true,
+      phone: "110670",
+      page: true,
+      states: "noDifferences=115995",
+      out: "apps/screens/waiting/stock/office-stocktakes.tsx",
+    });
+    const rowsOf = (label) =>
+      r.code.match(new RegExp(`label=\\{"${label}"[^}]*\\}\\s*rows=\\{(\\w+)\\.map`))?.[1];
+    const toCheck = rowsOf("Stocktake differences to check");
+    const finished = rowsOf("Stocktakes finished");
+    expect(toCheck).toBeTruthy();
+    expect(finished).toBeTruthy();
+    expect(toCheck).not.toBe(finished);
+  });
+
+  it("takes a set's own link over a variant's stale copy, its file from the variant when the set's gives none", () => {
+    const doc = { file: "x.figcraft", fromLibrary: new Map(), libraries: new Map() };
+    const connect = { get: () => undefined, regions: new Map() };
+    const link = (name, template, extra = {}) => ({ language: "react", name, template, ...extra });
+    // Dialog: the same code part, the variant's template without size={size} (trade 307737).
+    const dialogSet = {
+      id: 1,
+      name: "Dialog",
+      code_links: [
+        link("DialogContent", "<DialogContent size={size} />", {
+          source: "packages/ui/src/components/dialog.tsx",
+        }),
+      ],
+    };
+    const wide = {
+      id: 2,
+      name: "size=wide",
+      code_links: [
+        link("DialogContent", "<DialogContent />", {
+          source: "packages/ui/src/components/dialog.tsx",
+        }),
+      ],
+    };
+    expect(linkOf(doc, wide, dialogSet, connect).template).toBe("<DialogContent size={size} />");
+    // Native / Fact: the set's link names NativeFact and no file; the variant's, Fact in its file
+    // without pressable={pressable} (trade 310873).
+    const factSet = {
+      id: 3,
+      name: "Native / Fact",
+      code_links: [link("NativeFact", "<Fact value={value} pressable={pressable} />")],
+    };
+    const pressable = {
+      id: 4,
+      name: "pressable=true",
+      code_links: [
+        link("Fact", "<Fact value={value} />", {
+          source: "blocks/native-base/fact.tsx",
+          import_path: "./native-base/fact.tsx",
+        }),
+      ],
+    };
+    const fact = linkOf(doc, pressable, factSet, connect);
+    expect(fact.template).toBe("<Fact value={value} pressable={pressable} />");
+    expect(fact.source).toBe("blocks/native-base/fact.tsx");
+    // A variant with no set link keeps its own.
+    expect(linkOf(doc, pressable, { id: 5, name: "Bare" }, connect).template).toBe(
+      "<Fact value={value} />",
+    );
+  });
+
+  it("has a group that chooses one over rows take the pressed row's value (a chosen day)", () => {
+    const out = "packs/jobs/blocks/jobs-schedule/week-view.tsx";
+    const [region] = regionsIn(
+      readFileSync(new URL(`../../../${out}`, import.meta.url), "utf8"),
+      out,
+    );
+    const r = generate({ ...region.spec, out });
+    expect(r.code).toMatch(
+      /value=\{toggleGroupItems\d*\.find\(\(item\) => item\.pressed\)\?\.\w+ \?\? ""\}/,
+    );
+    expect(r.code).not.toMatch(/<ToggleGroup[^>]*defaultValue=/);
   });
 
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
@@ -3108,6 +3246,15 @@ describe("the frames check's structure check", () => {
     expect(compare(want, drawn(), names)).toEqual([]);
   });
 
+  it("measures only the sheet over a page the region draws as the caller's (Move a visit, --draw PageHeader,body)", () => {
+    const [move] = framesToCheck(["78124"]);
+    // The sheet alone: the page under it (the week) is the caller's.
+    expect(move.areas).toEqual([{ x: move.width - 384, y: 0, width: 384, height: move.height }]);
+    // A page of the screen's own is still measured with its sheet (the week, a visit open).
+    const [week] = framesToCheck(["67030"]);
+    expect(week.areas).toHaveLength(2);
+  }, 30_000);
+
   it("keeps what a part's variant layer holds to the part's code (OptionCard's control and its RadioGroupItem)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
     // The Book a visit sheet over the page (frame 72007), as the frames check places it.
@@ -3121,6 +3268,14 @@ describe("the frames check's structure check", () => {
     expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
 
+  it("names an icon by what its link draws (Native / Icon / close is lucide's X)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // Van stock's search with words in it (frame 118044): the field's clear press.
+    const { parts } = expected(doc, node(doc, 118044));
+    expect(parts.map((p) => p.name)).toContain("icon X");
+    expect(parts.map((p) => p.name)).not.toContain("icon Close");
+  });
+
   it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {
     const found = drawn({ texts: ["Tue 8", "Mon 7"] });
     found.parts = found.parts
@@ -3132,6 +3287,26 @@ describe("the frames check's structure check", () => {
       "extra ToggleGroupItem after toggles / ToggleGroupItem",
       'out of order "tue 8": toggles / {day}',
     ]);
+  });
+
+  it("takes a part as chosen when its props draw it so (a VisitChip's state), as the design's", () => {
+    const chips = new Set(["VisitChip"]);
+    const chipWant = {
+      parts: [
+        { name: "VisitChip", path: "cell / VisitChip" },
+        { name: "VisitChip (chosen)", path: "cell / VisitChip", props: { state: "selected" } },
+      ],
+      texts: [],
+    };
+    const part = (state) => ({
+      name: "VisitChip",
+      own: true,
+      shown: true,
+      chosen: false,
+      props: { state },
+    });
+    const found = { parts: [part("default"), part("selected")], texts: [] };
+    expect(compare(chipWant, found, chips)).toEqual([]);
   });
 
   it("compares an open menu's content as the menu's own, wherever the code opens it", () => {
@@ -3331,7 +3506,78 @@ describe("the frames check's measure of a sparse picture", () => {
   });
 });
 
+describe("a pressed part's handler", () => {
+  it("goes after the opening tag's own props, past an arrow inside them", () => {
+    const jsx =
+      '<WorkRow key={w.id} action={w.rows.map((r) => (<RowAction label="Book" />))} divider />';
+    const end = openTagEnd(jsx, 0);
+    expect(jsx.slice(end)).toBe("/>");
+    expect(openTagEnd('<Button label="a > b">x</Button>', 0)).toBe('<Button label="a > b"'.length);
+  });
+});
+
+describe("a day and time drawn as its sample is", () => {
+  it("names the weekday and leaves the year out when the sample does (Cancel Bodyweight, Wed 9 Dec, 5:30 pm?)", () => {
+    const dayTime = DATA.find((d) => d.kind === "day and time");
+    expect(dayTime.call("when", "Wed 9 Dec, 5:30 pm")).toBe(
+      'formatDayTime(when, { weekday: "short", year: false, zone: timeZone })',
+    );
+    expect(dayTime.call("when", "9 Dec 2026, 5:30 pm")).toBe(
+      "formatDayTime(when, { zone: timeZone })",
+    );
+  });
+
+  it("keeps a field drawn as words in one state apart from one drawn as a day and time in another", () => {
+    // 10150's states: "From the waitlist, today 2:12 pm" (11437) and "Cancel Bodyweight, Wed 9 Dec,
+    // 5:30 pm?" (13816) both name {when}: one prop would be given words in one and a moment in the other.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      literal: true,
+      page: true,
+      unwrap: true,
+      press: "VisitChip,WorkRow",
+      phone: "16465",
+      states: "freed=11437,cancelClass=13816",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    });
+    const words = r.code.match(/From the waitlist, \$\{(\w+)\}/)?.[1];
+    const moment = r.code.match(/formatDayTime\((\w+), \{ weekday: "short", year: false/)?.[1];
+    expect(words).toBeDefined();
+    expect(moment).toBeDefined();
+    expect(words).not.toBe(moment);
+  }, 60_000);
+});
+
 describe("the frames check's frames", () => {
+  it("pictures a dialog frame's shell without its page and what is drawn over it, the overlay too", () => {
+    // 12271: the gym's shell, the class's sheet, the dialog's overlay and the AlertDialog.
+    const [late] = framesToCheck(["12271"]);
+    expect(late.page).toBeDefined();
+    const doc = readDocument(late.file);
+    const names = late.hide.map((id) => node(doc, Number(id)).name);
+    expect(names).toEqual(["page", "ItemSheet", "DialogOverlay", "AlertDialog"]);
+    const commands = shellCommands([late], "/out");
+    expect(commands.map((c) => c.command)).toEqual(["node.set", "file.export", "edit.undo"]);
+    // Unseen rather than hidden, so an auto layout frame (a website's) keeps its shape.
+    expect(commands[0].params).toEqual({ ids: late.hide, props: { opacity: 0 } });
+    expect(commands[1].params).toMatchObject({
+      ids: [late.shot],
+      path: "/out/design/12271.shell.png",
+    });
+    // A website's header, drawn beside its page, is the shell's: it stays in the picture.
+    const [late2] = framesToCheck(["27290"]);
+    const site = readDocument(late2.file);
+    expect(late2.hide.map((id) => node(site, Number(id)).name)).toEqual([
+      "Website bookings / desktop",
+      "DialogOverlay",
+      "Dialog",
+    ]);
+    // A frame pictured as its page alone has no shell to picture.
+    expect(shellCommands(framesToCheck(["10150"]))).toEqual([]);
+  }, 60_000);
+
   it("names a frame the design no longer has as a failure of its own, and keeps the others", () => {
     const config = {
       screens: {
@@ -3406,6 +3652,34 @@ describe("a brand's button corner (the library's button-radius), web and phone a
     expect(brands.Gym.light.buttonRadius).toBe(999);
     expect(brands["Composable OS"].light.buttonRadius).toBe(8);
     expect(read("blocks/native-base/button.tsx")).toContain("borderRadius: theme.buttonRadius");
+  });
+});
+
+describe("a part pinned to one width (WorkRow's phone rows in a desk's sheet)", () => {
+  it("draws its width classes as the pinnable variants and says its pin on its element", () => {
+    const body = pinnable(
+      '<div className="flex md:gap-4 max-md:flex-col md:max-lg:px-2"><span className="md:hidden" /></div>',
+    );
+    expect(body).toBe(
+      '<div data-breakpoint={breakpoint} className="flex desk:gap-4 phone:flex-col md:max-lg:px-2"><span className="desk:hidden" /></div>',
+    );
+  });
+
+  it("is pinned only where the frame's width would pick the other", () => {
+    const info = { name: "WorkRow", variant: { breakpoint: "phone", state: "default" } };
+    const desk = { mode: "screen", frameWidths: ["desktop", "phone"], variantAt: 0 };
+    expect(pinned(desk, info).variant).toEqual({ breakpoint: "phone", state: "default" });
+    expect(pinned({ ...desk, variantAt: 1 }, info).variant).toEqual({ state: "default" });
+    // Inside a part, the part's own width decides.
+    expect(pinned({ mode: "component" }, info).variant).toEqual({ state: "default" });
+  });
+
+  it("is the visits to arrange, phone rows in the desk's narrow column (207010)", () => {
+    const view = readFileSync(
+      new URL("../../../apps/screens/waiting/jobs/visits-to-arrange.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(view).toContain('breakpoint="phone"');
   });
 });
 
@@ -3521,5 +3795,33 @@ describe("a nested part the part exposes (an exposed instance)", () => {
     const data = JSON.stringify(r.fixture);
     expect(data).toContain('"value":"2 tries"');
     expect(data).toContain('"checked":true');
+  });
+});
+
+describe("children merged across states", () => {
+  const el = (...keys) => ({
+    key: "root",
+    tokens: [],
+    children: keys.map((key) => ({ key, tokens: [], children: [] })),
+  });
+  it("are written in an order every state agrees with: a sheet before the dialog drawn over it", () => {
+    // The week (S, T), the late cancel's dialog alone (D), the in-time cancel's sheet then dialog.
+    const m = merge(
+      new Map([
+        [0, el("S", "T")],
+        [1, el("D")],
+        [2, el("S", "D")],
+      ]),
+    );
+    expect(m.children.map((c) => [...c.per.values()][0].key)).toEqual(["S", "D", "T"]);
+  });
+  it("keep the first-seen order where the states disagree", () => {
+    const m = merge(
+      new Map([
+        [0, el("A", "B")],
+        [1, el("B", "A")],
+      ]),
+    );
+    expect(m.children.map((c) => [...c.per.values()][0].key)).toEqual(["A", "B"]);
   });
 });

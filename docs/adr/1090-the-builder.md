@@ -204,3 +204,7 @@ would be able to do that sort of stuff." So:
   authoring is no longer exposed over MCP or offered to the Assistant; the builder and the
   operator's commands call it. The extension proposals screen goes. A person's own routines stay in
   the Assistant: they are one person's, not the business's setup. Stage 87 step 10 builds this.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The builder's preview copy is a second Postgres schema, not a second D1 database.

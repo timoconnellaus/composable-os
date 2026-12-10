@@ -23,6 +23,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 2,
+    place: "the Warehouse",
     itemRows: [
       {
         id: "1",
@@ -58,6 +60,7 @@ export const fixture = {
   },
   /** Frame 125632. */
   none: {
+    titleAction: { label: "Receive a delivery that is not listed", onPress: () => undefined },
     detail: "Marrickville",
     value: "Reece",
     docketNumber: "D-20931",
@@ -75,6 +78,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 2,
+    place: "the Warehouse",
     itemRows: [
       {
         id: "1",
@@ -160,6 +165,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 2,
+    place: "the Warehouse",
     notListed: true,
   },
 } satisfies Record<string, Partial<DeliveriesViewProps>>;

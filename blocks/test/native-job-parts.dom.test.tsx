@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Camera } from "../native-base/camera.tsx";
 import { CheckRow } from "../native-base/check-row.tsx";
 import { CountRow } from "../native-base/count-row.tsx";
+import { Fact } from "../native-base/fact.tsx";
 import { ItemRow } from "../native-base/item-row.tsx";
 import { Keypad, type KeypadKey, keypadNext } from "../native-base/keypad.tsx";
 import { StopPin } from "../native-base/map-markers.tsx";
@@ -49,6 +50,19 @@ const Viewfinder = () => createElement("rn-camera-view");
 const click = (el: HTMLElement) => act(() => el.click());
 
 describe("rows that are pressed", () => {
+  it("Fact is pressed only when given a press: a phone to call, as a link with its words", () => {
+    let called = 0;
+    draw(<Fact pressable label="Phone" value="0405 555 334" onPress={() => called++} />);
+    expect(presses.map((p) => p.text)).toEqual(["Phone0405 555 334"]);
+    expect(one("[data-role=link]")).toBeTruthy();
+    act(() => presses[0]?.onPress());
+    expect(called).toBe(1);
+    presses.length = 0;
+    draw(<Fact label="Window" value="8 to 10 am" />);
+    expect(presses).toEqual([]);
+    expect(host.querySelector("[data-role=link]")).toBeNull();
+  });
+
   it("CheckRow is a checkbox: not ticked, ticked, and partly for a problem, which it says", () => {
     let pressed = 0;
     const row = (state: "waiting" | "checked" | "problem", mark?: string) => (

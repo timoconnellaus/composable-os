@@ -120,6 +120,13 @@ jobs:
         if: steps.versions.outputs.to != ''
         run: node packages/create-composable-os/dist/cli.js uninstall --yes || true
 
+      # Uninstall leaves the database (a person's records are theirs): the test's own is emptied.
+      - name: Empty the test database
+        if: steps.versions.outputs.to != ''
+        env:
+          INSTALL_TEST_DATABASE: "yes"
+        run: node packages/db/scripts/install-test-reset-db.mjs
+
       - name: Install N (or N+1 when there is no N)
         if: steps.versions.outputs.to != ''
         id: install

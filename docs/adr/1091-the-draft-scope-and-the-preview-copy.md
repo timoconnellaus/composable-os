@@ -181,3 +181,10 @@ reads it (a client's copy is a second `ClientDb`, `COS_PREVIEW_COPY`). The first
 staging fleet to the release that added it (v0.1.0-beta.25) failed because the fleet's upgrade
 made no resource a later release declared; an upgrade, single-client or fleet, now makes each
 such resource as an install does (`provisionDeployment`, `packages/release/src/provision.ts`).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The preview copy is a second schema (`d_<client id>`, or the single client's own draft schema),
+copied from the client's inside Postgres in one unit that holds the client's lock
+(`@composable-os/db/postgres-draft`), and dropped to throw it away; there is no `DRAFT_DB`, no
+`fillCopy` and no bookmark.

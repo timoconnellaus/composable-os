@@ -5,6 +5,9 @@ import { besideBlock, inBlock } from "./blocks.mjs";
 import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
 import { elements, fill, fillHoles } from "./template.mjs";
 
+/** A state a part is drawn chosen in: pressed, checked, selected, active, current or on. */
+const CHOSEN_STATE = /^(pressed|checked|selected|active|current|on)$/;
+
 const JSX_SAFE = /^[^{}<>\n]*$/;
 
 function textOf(t) {
@@ -68,6 +71,9 @@ const isData = (e) => Boolean(e?.link?.entry || e?.list);
 /** One part's JSX for one variant. */
 function partJsx(ctx, set, el) {
   const values = {};
+  // A group that chooses one over a list whose rows say which is pressed (a chosen day): its value
+  // is the pressed row's, not the toggle the design happens to draw pressed.
+  let chosenOf = null;
   for (const [k, v] of Object.entries(el.values ?? {})) {
     // A prop that takes a list of entries (a tab bar's tabs): an array of their objects, or the
     // list part that holds them.
@@ -107,6 +113,14 @@ function partJsx(ctx, set, el) {
         }
         inner = `<Tabs className="contents"${value}><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
       }
+      const chooses = inner.match(
+        /^\{(\w+)\.map\(\((\w+)\)\s*=>\s*\(?\s*<\w+\b[^>]*?\svalue=\{\2\.(\w+)\}/,
+      );
+      if (chooses) {
+        const row = String(ctx.props.get(chooses[1])?.type ?? "").replace(/\[\]$/, "");
+        if (/\bpressed\??:/.test(ctx.rowTypes?.get(row) ?? ""))
+          chosenOf = `${chooses[1]}.find((item) => item.pressed)?.${chooses[3]} ?? ""`;
+      }
       // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
         expr:
@@ -129,6 +143,7 @@ function partJsx(ctx, set, el) {
     return `{/* On the action that raises it: ${call} */}`;
   }
   let jsx = fill(el.template ?? el.link.template, values);
+  if (chosenOf) jsx = jsx.replace(/\sdefaultValue=\{"[^"]*"\}/, ` value={${chosenOf}}`);
   // A chooser a person uses (a Select the screen gives its value) lists its own choices, named for
   // what it holds (workSelect's are workOptions), and shows the chosen one's words once it has a
   // value; until then, the design's.
@@ -255,12 +270,36 @@ function partJsx(ctx, set, el) {
   // does a part the link's Semantics give props.
   for (const given of [el.press, el.spread]) {
     if (!given) continue;
-    const open = new RegExp(
-      `<${(given === el.press && el.pressOn) || el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`,
-    );
-    jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
+    const name = (given === el.press && el.pressOn) || el.link.name;
+    const start = jsx.search(new RegExp(`<${name}(?![\\w.])`));
+    if (start < 0) continue;
+    const end = openTagEnd(jsx, start);
+    const head = jsx.slice(0, end).trimEnd();
+    jsx = `${head} {...${given}}${jsx.slice(head.length)}`;
   }
   return jsx;
+}
+
+/**
+ * Where an opening tag's attributes end (at its `>` or `/>`): a `>` inside an attribute's
+ * braces or quotes (an arrow's `=>` in action={rows.map((row) => …)}) is not the tag's.
+ */
+export function openTagEnd(jsx, start) {
+  let depth = 0;
+  let quote = null;
+  for (let i = start + 1; i < jsx.length; i++) {
+    const c = jsx[i];
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (depth === 0 && c === ">") return jsx[i - 1] === "/" ? i - 1 : i;
+  }
+  return jsx.length;
 }
 
 /**
@@ -642,6 +681,22 @@ export function printMerged(ctx, set, m, present, isRoot) {
       // label, a ref), as a packages/ui part does: after its own, so the caller's hold.
       if (isRoot && ctx.mode === "component" && !pressed) {
         ctx.rest = href ? "a" : heading ? "h2" : (as ?? (isText ? "span" : "div"));
+        // A part drawn chosen in one of its states (a VisitChip's state=selected) says so, as the
+        // parts it is drawn among do (a pressed toggle, a current link): to a screen reader and
+        // to the structure check.
+        const chosen = href
+          ? null
+          : set.props?.find(
+              (a) => /^state$/i.test(a.prop) && a.values.some((v) => CHOSEN_STATE.test(v)),
+            );
+        if (chosen) {
+          // Each chosen state says so (a table row's ticked one and its open one).
+          const is = chosen.values
+            .filter((x) => CHOSEN_STATE.test(x))
+            .map((v) => `${chosen.prop} === ${JSON.stringify(v)}`)
+            .join(" || ");
+          attrs += ` aria-current={${is} ? true : undefined}`;
+        }
         attrs += " {...props}";
       }
     }

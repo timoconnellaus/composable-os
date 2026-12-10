@@ -57,3 +57,7 @@ which is one key for all tenants.
 > `packages/core/src/ai/hosted-admin.ts`, the app's hosted branch of Settings → AI and the
 > `COS_CONTROL_URL` and `COS_CONTROL_KEY` vars. Settings → AI reaches the Cloudflare API on
 > every deployment. This record stays as what was decided then.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The control plane named here is deleted (ADR 1180).

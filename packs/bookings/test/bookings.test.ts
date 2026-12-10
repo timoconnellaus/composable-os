@@ -70,6 +70,9 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
         id: "cls_1",
         status: "available",
         available: 9,
+        places: 14,
+        waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
+        requests: { cancel: "2026-12-02T03:00:00.000Z" },
       }),
       "person.get": (input) =>
         input.id === "per_ann" ? { id: "per_ann", displayName: "Ann" } : null,
@@ -535,7 +538,9 @@ describe("bookings pack (test host)", () => {
         room: { id: "room_1", name: "Main room" },
         staffMember: { id: "coach_1", name: "Robin", photo: null },
         notes: "Bring a towel",
-        places: { status: "available", available: 9 },
+        places: { status: "available", available: 9, places: 14 },
+        waitlist: { waiting: 0, closesAt: "2026-12-02T05:00:00.000Z" },
+        cancelBy: "2026-12-02T03:00:00.000Z",
       },
     ]);
     const asked = h.calls.find((c) => c.operation === "public.list");
@@ -953,8 +958,16 @@ describe("bookings pack (test host)", () => {
     );
   });
 
-  it("classList shows staff the class's bookings with names", async () => {
-    const h = host();
+  it("classList shows staff the class's bookings with names, and until when a cancel is in time", async () => {
+    // The host's answer of until when a cancel is in time, as mine gives a member (12271, 12948).
+    const h = host({
+      "state.resolve": () => ({
+        state: "cancelled",
+        label: "Cancelled",
+        from: "booked",
+        until: "2098-12-31T23:00:00.000Z",
+      }),
+    });
     const out = await h.runTool<{ bookings: unknown[] }>(
       "classList",
       { classId: "cls_1" },
@@ -969,6 +982,7 @@ describe("bookings pack (test host)", () => {
         holderId: null,
         bookedBy: null,
         promotedAt: null,
+        cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
         passedOver: null,
       },

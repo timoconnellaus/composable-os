@@ -61,3 +61,9 @@ start early, so the window is the business's to set. Journeys will use the same 
 | A held row never released; a kind or channel switched off since: `off`; more than one batch a minute | `packages/core/test/routine-messages.test.ts` |
 | An end the clocks skip ends at the jump | `packages/core/test/routine-messages.test.ts` |
 | The zone a human admin's: an MCP client changing the organisation's zone moves nothing; the assistant and MCP cannot set `quietZone` | `apps/runner/test/routine-messages.test.ts`, `packages/core/test/routine-messages.test.ts` |
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

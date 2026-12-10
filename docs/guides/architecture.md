@@ -18,7 +18,7 @@ organisation's data ([ADR 0001](../adr/0001-self-hosted-single-org.md)):
 - the **runner Worker**: extension code, automations and long-running Workflows;
 - the **gatekeeper Workers**: one per external service, holding its credentials.
 
-D1 is the database, R2 holds files, Vectorize holds record embeddings, and model calls go through
+Postgres is the database (reached through Hyperdrive, a schema per client), R2 holds files, Vectorize holds record embeddings, and model calls go through
 AI Gateway by **model role**, never by model id.
 
 ## Operations, the one API
@@ -26,8 +26,8 @@ AI Gateway by **model role**, never by model id.
 Anything a user can do is an **operation** in the registry (`packages/core`): a name, zod input and
 output schemas, a description written for a model, a permission, a risk class and the audiences
 that may call it ([ADR 0003](../adr/0003-operations-registry.md)). The UI, MCP, the HTTP surface
-and extension code all call operations; none of them writes to D1 directly. Each call goes through
-`invoke()`: validate, gate, check the role, run the handler, then commit one D1 batch holding the
+and extension code all call operations; none of them writes to the database directly. Each call goes through
+`invoke()`: validate, gate, check the role, run the handler, then commit one batch holding the
 writes, the timeline and the audit row. Every operation is in the
 [reference](/reference/operations/).
 

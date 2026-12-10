@@ -153,3 +153,8 @@ one host as before, with no creator and no check.
 - The product label stays the deployment's: every client of a host is the same product
   (`COS_PRODUCT_LABEL` is `SHARED`).
 - The whole core suite in its two-client mode is a script, not a CI job: it doubles core's time.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+A client's `DB` is its Postgres schema's handle, on a fleet and on a single client; the second
+client in the tests is a second schema.

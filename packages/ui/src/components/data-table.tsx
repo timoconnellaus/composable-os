@@ -37,6 +37,7 @@ export function DataTableRow({
         state === "active" && "bg-accent inset-ring-2 inset-ring-ring/50",
         className,
       )}
+      aria-current={state === "selected" || state === "active" ? true : undefined}
       {...props}
     >
       {selectable && (

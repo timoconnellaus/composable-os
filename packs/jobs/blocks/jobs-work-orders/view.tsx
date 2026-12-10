@@ -133,7 +133,6 @@ export interface WorkOrdersViewProps {
   empty?: boolean;
   newPress?: Partial<ComponentProps<typeof Button>>;
   pageCount: ComponentProps<typeof PageCount>["value"];
-  title9: string;
   queueGroups: WorkOrdersViewQueueGroup[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   queueGroups2: WorkOrdersViewQueueGroup2[];
@@ -144,6 +143,7 @@ export interface WorkOrdersViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
   offerSelect?: Partial<ComponentProps<typeof Select>>;
   offerSecondSelect?: Partial<ComponentProps<typeof Select>>;
+  queueGroups3: WorkOrdersViewQueueGroup2[];
   sendEmailPress?: Partial<ComponentProps<typeof Button>>;
   addPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -155,7 +155,7 @@ export interface WorkOrdersViewProps {
   tenantInput?: Partial<ComponentProps<typeof Input>>;
   tenantMobileInput?: Partial<ComponentProps<typeof Input>>;
   spendingLimitInput?: Partial<ComponentProps<typeof Input>>;
-  queueGroups3: WorkOrdersViewQueueGroup3[];
+  queueGroups4: WorkOrdersViewQueueGroup3[];
   offerOptions?: ReactNode;
   offerSecondOptions?: ReactNode;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -171,7 +171,6 @@ export function WorkOrdersView({
   empty = false,
   newPress,
   pageCount,
-  title9,
   queueGroups,
   buttonPress,
   queueGroups2,
@@ -182,6 +181,7 @@ export function WorkOrdersView({
   callPress,
   offerSelect,
   offerSecondSelect,
+  queueGroups3,
   sendEmailPress,
   addPress,
   cancelPress,
@@ -193,7 +193,7 @@ export function WorkOrdersView({
   tenantInput,
   tenantMobileInput,
   spendingLimitInput,
-  queueGroups3,
+  queueGroups4,
   offerOptions,
   offerSecondOptions,
   itemSheetOnOpenChange,
@@ -361,8 +361,47 @@ export function WorkOrdersView({
           {((newOpen && !approvalOpen && !typed && !empty) ||
             (!newOpen && approvalOpen && !typed && !empty)) && (
             <Queue
-              className="self-stretch"
+              className="self-stretch max-md:hidden"
               groups={queueGroups2.map((queueGroup) => (
+                <QueueGroup
+                  key={queueGroup.id}
+                  className="self-stretch"
+                  tone="plain"
+                  hasNote={false}
+                  label={queueGroup.label}
+                  rows={queueGroup.workRows.map((workRow) => (
+                    <WorkRow
+                      key={workRow.id}
+                      className="self-stretch"
+                      state={workRow.state}
+                      attention={workRow.attention}
+                      divider={workRow.divider}
+                      fact1={workRow.fact1}
+                      fact2={workRow.fact2}
+                      fact3={workRow.fact3}
+                      hasAction={false}
+                      hasAttention={workRow.hasAttention}
+                      hasFact1
+                      hasFact2
+                      hasFact3
+                      hasLine
+                      hasName
+                      line={workRow.line}
+                      name={workRow.name}
+                      strongFact2={false}
+                      title={workRow.title}
+                    />
+                  ))}
+                  count={queueGroup.count}
+                />
+              ))}
+            />
+          )}
+          {((newOpen && !approvalOpen && !typed && !empty) ||
+            (!newOpen && approvalOpen && !typed && !empty)) && (
+            <Queue
+              className="self-stretch md:hidden"
+              groups={queueGroups3.map((queueGroup) => (
                 <QueueGroup
                   key={queueGroup.id}
                   className="self-stretch"
@@ -400,7 +439,7 @@ export function WorkOrdersView({
           {typed && (
             <Queue
               className="self-stretch md:hidden"
-              groups={queueGroups3.map((queueGroup) => (
+              groups={queueGroups4.map((queueGroup) => (
                 <QueueGroup
                   key={queueGroup.id}
                   className="self-stretch"
@@ -562,7 +601,7 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
-                title={title9}
+                title={title13}
                 description={description}
                 footer={
                   <>
@@ -760,7 +799,7 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
-                title={title9}
+                title={title13}
                 description={description}
                 footer={
                   <>

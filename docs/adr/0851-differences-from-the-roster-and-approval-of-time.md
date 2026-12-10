@@ -163,3 +163,8 @@ anyone else reads their own. `enterFor` is theirs too, against such a record onl
 is installed, its rosterers approve every entry, as decision 12 says, and `readers` only reads
 (`forRecord`).
 
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

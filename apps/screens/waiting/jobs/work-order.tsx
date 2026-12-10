@@ -93,9 +93,8 @@ export interface WorkOrderViewProps {
   morePress?: Partial<ComponentProps<typeof Button>>;
   subtitle: string;
   title4: string;
-  label6: string;
-  label7: string;
   recordTabs: WorkOrderViewRecordTab[];
+  subtitle2: string;
   askToGoOverPress?: Partial<ComponentProps<typeof Button>>;
   amountInput?: Partial<ComponentProps<typeof Input>>;
   messageTextarea?: Partial<ComponentProps<typeof Textarea>>;
@@ -156,9 +155,8 @@ export function WorkOrderView({
   morePress,
   subtitle,
   title4,
-  label6,
-  label7,
   recordTabs,
+  subtitle2,
   askToGoOverPress,
   amountInput,
   messageTextarea,
@@ -189,13 +187,13 @@ export function WorkOrderView({
   return (
     <div className="flex flex-col items-start">
       <>
-        {!askOver && (
+        {!askOver && !approved && !history && (
           <RecordHeader
             className="self-stretch md:hidden md:hidden"
             avatar="square"
             hasAvatar={false}
-            title={title}
-            subtitle={subtitle}
+            title={title4}
+            subtitle={subtitle2}
             backLabel={"Work orders" /* TODO-words */}
             back
             backHref={recordHeaderBackHref}
@@ -219,8 +217,8 @@ export function WorkOrderView({
             className="self-stretch md:hidden md:hidden"
             avatar="square"
             hasAvatar={false}
-            title={title}
-            subtitle={subtitle}
+            title={title4}
+            subtitle={subtitle2}
             backLabel={"Work orders" /* TODO-words */}
             back
             backHref={recordHeaderBackHref}
@@ -245,6 +243,31 @@ export function WorkOrderView({
                   <EllipsisIcon />
                 </Button>
               </>
+            }
+            hasBanner={false}
+          />
+        )}
+        {history && (
+          <RecordHeader
+            className="self-stretch md:hidden md:hidden"
+            avatar="square"
+            hasAvatar={false}
+            title={title}
+            subtitle={subtitle2}
+            backLabel={"Work orders" /* TODO-words */}
+            back
+            backHref={recordHeaderBackHref}
+            hasSubtitle
+            hasBadge={false}
+            actions={
+              <Button
+                className="w-11 shrink-0 h-11"
+                variant="outline"
+                size="icon-touch"
+                {...morePress}
+              >
+                <EllipsisIcon />
+              </Button>
             }
             hasBanner={false}
           />
@@ -380,21 +403,23 @@ export function WorkOrderView({
               className="self-stretch md:hidden"
               label={"Spending limit" /* TODO-words */}
               content={
-                <SpendingLimit
-                  className="self-stretch"
-                  state="over"
-                  cost={"$1,840" /* TODO-words */}
-                  costLabel={"Quoted to fix" /* TODO-words */}
-                  diff={"$1,340" /* TODO-words */}
-                  diffLabel={"Over by" /* TODO-words */}
-                  hasDiff
-                  hasMessage
-                  limit={"$500" /* TODO-words */}
-                  limitLabel={"Spending limit" /* TODO-words */}
-                  message={
-                    "The fix costs more than Inner West Property Co allows. Stop and ask Marcus Reid." /* TODO-words */
-                  }
-                />
+                <div className="flex flex-col gap-3 self-stretch">
+                  <SpendingLimit
+                    className="self-stretch"
+                    state="over"
+                    cost={"$1,840" /* TODO-words */}
+                    costLabel={"Quoted to fix" /* TODO-words */}
+                    diff={"$1,340" /* TODO-words */}
+                    diffLabel={"Over by" /* TODO-words */}
+                    hasDiff
+                    hasMessage
+                    limit={"$500" /* TODO-words */}
+                    limitLabel={"Spending limit" /* TODO-words */}
+                    message={
+                      "The fix costs more than Inner West Property Co allows. Stop and ask Marcus Reid." /* TODO-words */
+                    }
+                  />
+                </div>
               }
             />
           )}
@@ -403,62 +428,64 @@ export function WorkOrderView({
               className="self-stretch md:hidden"
               label={"What has happened" /* TODO-words */}
               content={
-                <History
-                  className="self-stretch *:self-stretch w-auto"
-                  content={
-                    <>
-                      <TimelineEntry
-                        className="self-stretch"
-                        kind="default"
-                        body={body}
-                        hasBody
-                        meta={meta}
-                        what={what}
-                      />
-                      <TimelineEntry
-                        className="self-stretch"
-                        kind="default"
-                        body={body2}
-                        hasBody
-                        meta={meta2}
-                        what={what2}
-                      />
-                      <TimelineEntry
-                        className="self-stretch"
-                        kind="default"
-                        body={body3}
-                        hasBody
-                        meta={meta3}
-                        what={what3}
-                      />
-                      <TimelineEntry
-                        className="self-stretch"
-                        kind="default"
-                        hasBody={false}
-                        meta={"Jo Marsh · Fri 4 Dec, 5:12 pm" /* TODO-words */}
-                        what={
-                          "Visit booked: Mon 7 Dec, 10 am to 12 pm, Sam Okafor in Van 1" /* TODO-words */
-                        }
-                      />
-                      <TimelineEntry
-                        className="self-stretch"
-                        kind="default"
-                        body={body4}
-                        hasBody
-                        meta={meta4}
-                        what={what4}
-                      />
-                      <TimelineEntry
-                        className="self-stretch"
-                        kind="default"
-                        body={body5}
-                        hasBody
-                        meta={meta5}
-                        what={what5}
-                      />
-                    </>
-                  }
-                />
+                <div className="flex flex-col gap-3 self-stretch">
+                  <History
+                    className="self-stretch *:self-stretch w-auto"
+                    content={
+                      <>
+                        <TimelineEntry
+                          className="self-stretch"
+                          kind="default"
+                          body={body}
+                          hasBody
+                          meta={meta}
+                          what={what}
+                        />
+                        <TimelineEntry
+                          className="self-stretch"
+                          kind="default"
+                          body={body2}
+                          hasBody
+                          meta={meta2}
+                          what={what2}
+                        />
+                        <TimelineEntry
+                          className="self-stretch"
+                          kind="default"
+                          body={body3}
+                          hasBody
+                          meta={meta3}
+                          what={what3}
+                        />
+                        <TimelineEntry
+                          className="self-stretch"
+                          kind="default"
+                          hasBody={false}
+                          meta={"Jo Marsh · Fri 4 Dec, 5:12 pm" /* TODO-words */}
+                          what={
+                            "Visit booked: Mon 7 Dec, 10 am to 12 pm, Sam Okafor in Van 1" /* TODO-words */
+                          }
+                        />
+                        <TimelineEntry
+                          className="self-stretch"
+                          kind="default"
+                          body={body4}
+                          hasBody
+                          meta={meta4}
+                          what={what4}
+                        />
+                        <TimelineEntry
+                          className="self-stretch"
+                          kind="default"
+                          body={body5}
+                          hasBody
+                          meta={meta5}
+                          what={what5}
+                        />
+                      </>
+                    }
+                  />
+                </div>
               }
             />
           )}
@@ -469,8 +496,8 @@ export function WorkOrderView({
             label={"What is wrong" /* TODO-words */}
             content={
               <div className="flex flex-col gap-3 self-stretch">
-                <DetailItem className="self-stretch" label={label6} value={fromPropertyManager} />
-                <DetailItem className="self-stretch" label={label7} value={whatTechnicianFound} />
+                <DetailItem className="self-stretch" label={label} value={fromPropertyManager} />
+                <DetailItem className="self-stretch" label={label2} value={whatTechnicianFound} />
               </div>
             }
           />
@@ -578,7 +605,7 @@ export function WorkOrderView({
                       {"Call" /* TODO-words */}
                     </Button>
                   }
-                  detail={detail}
+                  detail={detail5}
                   hasActions
                   hasDetail
                   hasNote
@@ -589,7 +616,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail2}
+                  detail={detail6}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -600,7 +627,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail3}
+                  detail={detail7}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -1051,21 +1078,23 @@ export function WorkOrderView({
                   className="self-stretch"
                   label={"Spending limit" /* TODO-words */}
                   content={
-                    <SpendingLimit
-                      className="self-stretch"
-                      state="over"
-                      cost={"$1,840" /* TODO-words */}
-                      costLabel={"Quoted to fix" /* TODO-words */}
-                      diff={"$1,340" /* TODO-words */}
-                      diffLabel={"Over by" /* TODO-words */}
-                      hasDiff
-                      hasMessage
-                      limit={"$500" /* TODO-words */}
-                      limitLabel={"Spending limit" /* TODO-words */}
-                      message={
-                        "The fix costs more than Inner West Property Co allows. Stop and ask Marcus Reid." /* TODO-words */
-                      }
-                    />
+                    <div className="flex flex-col gap-3 self-stretch">
+                      <SpendingLimit
+                        className="self-stretch"
+                        state="over"
+                        cost={"$1,840" /* TODO-words */}
+                        costLabel={"Quoted to fix" /* TODO-words */}
+                        diff={"$1,340" /* TODO-words */}
+                        diffLabel={"Over by" /* TODO-words */}
+                        hasDiff
+                        hasMessage
+                        limit={"$500" /* TODO-words */}
+                        limitLabel={"Spending limit" /* TODO-words */}
+                        message={
+                          "The fix costs more than Inner West Property Co allows. Stop and ask Marcus Reid." /* TODO-words */
+                        }
+                      />
+                    </div>
                   }
                 />
                 <RecordSection
@@ -1329,21 +1358,23 @@ export function WorkOrderView({
                   className="self-stretch"
                   label={"Spending limit" /* TODO-words */}
                   content={
-                    <SpendingLimit
-                      className="self-stretch"
-                      state="approved"
-                      cost={"$1,840" /* TODO-words */}
-                      costLabel={"Quoted to fix" /* TODO-words */}
-                      diff={"$0" /* TODO-words */}
-                      diffLabel={"Left to spend" /* TODO-words */}
-                      hasDiff
-                      hasMessage
-                      limit={"$1,840" /* TODO-words */}
-                      limitLabel={"Approved by the agency" /* TODO-words */}
-                      message={
-                        "Marcus Reid approved $1,840.00 on Tue 8 Dec, 9:40 am." /* TODO-words */
-                      }
-                    />
+                    <div className="flex flex-col gap-3 self-stretch">
+                      <SpendingLimit
+                        className="self-stretch"
+                        state="approved"
+                        cost={"$1,840" /* TODO-words */}
+                        costLabel={"Quoted to fix" /* TODO-words */}
+                        diff={"$0" /* TODO-words */}
+                        diffLabel={"Left to spend" /* TODO-words */}
+                        hasDiff
+                        hasMessage
+                        limit={"$1,840" /* TODO-words */}
+                        limitLabel={"Approved by the agency" /* TODO-words */}
+                        message={
+                          "Marcus Reid approved $1,840.00 on Tue 8 Dec, 9:40 am." /* TODO-words */
+                        }
+                      />
+                    </div>
                   }
                 />
                 <RecordSection
@@ -1552,68 +1583,72 @@ export function WorkOrderView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <RecordSection
-                className="self-stretch"
-                label={"What has happened" /* TODO-words */}
-                content={
-                  <History
-                    className="self-stretch *:self-stretch w-auto"
-                    content={
-                      <>
-                        <TimelineEntry
-                          className="self-stretch"
-                          kind="default"
-                          body={body}
-                          hasBody
-                          meta={meta}
-                          what={what}
-                        />
-                        <TimelineEntry
-                          className="self-stretch"
-                          kind="default"
-                          body={body2}
-                          hasBody
-                          meta={meta2}
-                          what={what2}
-                        />
-                        <TimelineEntry
-                          className="self-stretch"
-                          kind="default"
-                          body={body3}
-                          hasBody
-                          meta={meta3}
-                          what={what3}
-                        />
-                        <TimelineEntry
-                          className="self-stretch"
-                          kind="default"
-                          hasBody={false}
-                          meta={"Jo Marsh · Fri 4 Dec, 5:12 pm" /* TODO-words */}
-                          what={
-                            "Visit booked: Mon 7 Dec, 10 am to 12 pm, Sam Okafor in Van 1" /* TODO-words */
-                          }
-                        />
-                        <TimelineEntry
-                          className="self-stretch"
-                          kind="default"
-                          body={body4}
-                          hasBody
-                          meta={meta4}
-                          what={what4}
-                        />
-                        <TimelineEntry
-                          className="self-stretch"
-                          kind="default"
-                          body={body5}
-                          hasBody
-                          meta={meta5}
-                          what={what5}
-                        />
-                      </>
-                    }
-                  />
-                }
-              />
+              <div className="flex flex-col gap-6 self-stretch">
+                <RecordSection
+                  className="self-stretch"
+                  label={"What has happened" /* TODO-words */}
+                  content={
+                    <div className="flex flex-col gap-3 self-stretch">
+                      <History
+                        className="self-stretch *:self-stretch w-auto"
+                        content={
+                          <>
+                            <TimelineEntry
+                              className="self-stretch"
+                              kind="default"
+                              body={body}
+                              hasBody
+                              meta={meta}
+                              what={what}
+                            />
+                            <TimelineEntry
+                              className="self-stretch"
+                              kind="default"
+                              body={body2}
+                              hasBody
+                              meta={meta2}
+                              what={what2}
+                            />
+                            <TimelineEntry
+                              className="self-stretch"
+                              kind="default"
+                              body={body3}
+                              hasBody
+                              meta={meta3}
+                              what={what3}
+                            />
+                            <TimelineEntry
+                              className="self-stretch"
+                              kind="default"
+                              hasBody={false}
+                              meta={"Jo Marsh · Fri 4 Dec, 5:12 pm" /* TODO-words */}
+                              what={
+                                "Visit booked: Mon 7 Dec, 10 am to 12 pm, Sam Okafor in Van 1" /* TODO-words */
+                              }
+                            />
+                            <TimelineEntry
+                              className="self-stretch"
+                              kind="default"
+                              body={body4}
+                              hasBody
+                              meta={meta4}
+                              what={what4}
+                            />
+                            <TimelineEntry
+                              className="self-stretch"
+                              kind="default"
+                              body={body5}
+                              hasBody
+                              meta={meta5}
+                              what={what5}
+                            />
+                          </>
+                        }
+                      />
+                    </div>
+                  }
+                />
+              </div>
             }
             side={
               <div className="flex flex-col gap-3 self-stretch">
@@ -1651,7 +1686,7 @@ export function WorkOrderView({
                       {"Call" /* TODO-words */}
                     </Button>
                   }
-                  detail={detail}
+                  detail={detail3}
                   hasActions
                   hasDetail
                   hasNote
@@ -1662,7 +1697,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail2}
+                  detail={detail4}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -1673,7 +1708,7 @@ export function WorkOrderView({
                 <PartyCard
                   className="self-stretch"
                   frame="card"
-                  detail={detail3}
+                  detail={detail5}
                   hasActions={false}
                   hasDetail
                   hasNote
@@ -1733,7 +1768,7 @@ export function WorkOrderView({
       {askOver && (
         <AtWidth phone={false}>
           <Dialog open onOpenChange={dialogOnOpenChange}>
-            <DialogContent showCloseButton>
+            <DialogContent size="default" showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
                 <DialogDescription>{description}</DialogDescription>

@@ -82,7 +82,6 @@ export interface AgencyViewProps {
   detail3: string;
   value3: string;
   attentionLabel3: string;
-  title: string;
   workRows: AgencyViewWorkRow[];
   count: number;
   workRows2: AgencyViewWorkRow2[];
@@ -107,8 +106,10 @@ export interface AgencyViewProps {
   count4: string;
   subtitle: string;
   title10: string;
-  label4: string;
   recordTabs: AgencyViewRecordTab[];
+  subtitle2: string;
+  label6: string;
+  recordTabs2: AgencyViewRecordTab[];
   workRows4: AgencyViewWorkRow4[];
   workRows5: AgencyViewWorkRow5[];
   callPress3?: Partial<ComponentProps<typeof Button>>;
@@ -130,7 +131,6 @@ export function AgencyView({
   detail3,
   value3,
   attentionLabel3,
-  title,
   workRows,
   count,
   workRows2,
@@ -155,8 +155,10 @@ export function AgencyView({
   count4,
   subtitle,
   title10,
-  label4,
   recordTabs,
+  subtitle2,
+  label6,
+  recordTabs2,
   workRows4,
   workRows5,
   callPress3,
@@ -171,8 +173,8 @@ export function AgencyView({
         className="self-stretch md:hidden"
         avatar="square"
         hasAvatar={false}
-        title={title}
-        subtitle={subtitle}
+        title={title10}
+        subtitle={subtitle2}
         backLabel={"Agencies" /* TODO-words */}
         back
         backHref={recordHeaderBackHref}
@@ -199,9 +201,9 @@ export function AgencyView({
         className="self-stretch px-4 md:hidden"
         tabs={
           <>
-            <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
+            <Tabs className="contents" value={recordTabs2.find((tab) => tab.active)?.id}>
               <TabsList variant="line" className="contents">
-                {recordTabs.map((recordTab) => (
+                {recordTabs2.map((recordTab) => (
                   <RecordTab
                     tabsTriggerValue={recordTab.id}
                     key={recordTab.id}
@@ -218,7 +220,7 @@ export function AgencyView({
                   active={false}
                   size="touch"
                   hasCount={false}
-                  label={label4}
+                  label={label6}
                 />
               </TabsList>
             </Tabs>
@@ -326,7 +328,7 @@ export function AgencyView({
                     {"Call" /* TODO-words */}
                   </Button>
                 }
-                detail={detail}
+                detail={detail4}
                 hasActions
                 hasDetail
                 hasNote
@@ -342,7 +344,7 @@ export function AgencyView({
                     {"Call" /* TODO-words */}
                   </Button>
                 }
-                detail={detail2}
+                detail={detail5}
                 hasActions
                 hasDetail
                 hasNote
@@ -353,7 +355,7 @@ export function AgencyView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail3}
+                detail={detail6}
                 hasActions={false}
                 hasDetail
                 hasNote={false}
@@ -363,7 +365,7 @@ export function AgencyView({
               <PartyCard
                 className="self-stretch"
                 frame="card"
-                detail={detail4}
+                detail={detail7}
                 hasActions={false}
                 hasDetail
                 hasNote={false}

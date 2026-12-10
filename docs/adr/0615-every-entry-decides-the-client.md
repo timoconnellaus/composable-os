@@ -496,3 +496,8 @@ admission refuses every call. This is the one exception, and it is narrow:
   consumer settings, and the clients' org extensions written under their prefix
   (`clients/<client>/org-extensions/<hash>.json`); step 8, desk and web hostnames, and the
   standard web app's hostname-passing form of ClientApp.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+`REGISTRY` is no longer a D1 binding: a fleet's host reads the registry from the `registry` schema
+through `HYPERDRIVE` (`COS_REGISTRY = "postgres"`), and every test named here runs on Postgres.

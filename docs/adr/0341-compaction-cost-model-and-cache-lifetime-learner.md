@@ -303,3 +303,8 @@ As built in the live thread. Where this differs from the text above, this sectio
     set. A turn start cancels it only when one is set, so a short thread costs no alarm operations.
 12. **The summary call's output** is cut to 4,000 characters. A failed call or an empty note leaves
     the thread as it is, and the next turn's end plans again.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

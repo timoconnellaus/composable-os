@@ -40,9 +40,25 @@ const timeZone = z
 const places = z.object({
   status: z.enum(["available", "low", "sold_out"]),
   available: z.number().nullable().optional().describe("Places left; null when unlimited"),
+  places: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("How many places the class has; null when unlimited"),
 });
 
 const named = z.object({ id: z.string(), name: z.string().nullable() }).nullable();
+
+const waitlist = z
+  .object({
+    waiting: z.number().int().describe("How many wait for a place (never who)"),
+    closesAt: z
+      .string()
+      .nullable()
+      .describe("When the waitlist stops moving people in (ISO 8601); null when not known"),
+  })
+  .nullable()
+  .describe("The class's waitlist, as the host tells anyone; null when the host gave none");
 
 const classOutput = z.object({
   id: z.string(),
@@ -55,6 +71,14 @@ const classOutput = z.object({
   staffMember: named.and(z.object({ photo: z.string().nullable() }).partial()).nullable(),
   notes: z.string().nullable(),
   places,
+  waitlist,
+  cancelBy: z
+    .string()
+    .nullable()
+    .describe(
+      "Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, " +
+        "as the host works it out); null when not known. Later a cancel is late.",
+    ),
 });
 type ClassOut = z.infer<typeof classOutput>;
 
@@ -75,15 +99,30 @@ async function byIds(
   return new Map(found.items.map((item) => [item.id, item.values]));
 }
 
-/** What the host says of a class's places, as an outsider may be told (`show: "exact"`). */
-async function placesOf(ctx: Ctx, id: string): Promise<ClassOut["places"]> {
+/**
+ * What the host says of a class's places, as an outsider may be told (`show: "exact"`: how many
+ * are left, of how many), of its waitlist (how many wait, never who, and when it stops moving
+ * people in) and until when a place booked now is cancelled in time.
+ */
+async function placesOf(
+  ctx: Ctx,
+  id: string,
+): Promise<Pick<ClassOut, "places" | "waitlist" | "cancelBy">> {
   const view = await ctx.ops.call<{
     status: "available" | "low" | "sold_out";
     available?: number | null;
+    places?: number | null;
+    waitlist?: { waiting: number; closesAt: string | null };
+    requests?: Record<string, string | null>;
   }>("capacity.get", { object: CLASS, id });
   return {
-    status: view.status,
-    ...(view.available === undefined ? {} : { available: view.available }),
+    places: {
+      status: view.status,
+      ...(view.available === undefined ? {} : { available: view.available }),
+      ...(view.places === undefined ? {} : { places: view.places }),
+    },
+    waitlist: view.waitlist ?? null,
+    cancelBy: view.requests?.cancel ?? null,
   };
 }
 
@@ -120,7 +159,7 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
         ? { id: staffMemberId, name: text(staffMember?.name), photo: text(staffMember?.photo) }
         : null,
       notes: text(v.notes),
-      places: await placesOf(ctx, klass.id),
+      ...(await placesOf(ctx, klass.id)),
     });
   }
   return out;
@@ -314,7 +353,9 @@ export const timetable = defineTool({
   description:
     "The gym's timetable: its scheduled classes between two times (default: the next 7 days), " +
     "soonest first, each with its name, class type, start and end in its own time zone, coach, " +
-    "room, notes for members and how many places are left. Filter by class type or coach. Only " +
+    "room, notes for members, how many places are left of how many, how many wait and until " +
+    "when its waitlist moves people in, and until when a place booked now is cancelled in " +
+    "time. Filter by class type or coach. Only " +
     "what the public may read: never who is booked. Booking rules (when booking opens, whether " +
     "the gym books it) are the host's: book answers with them. Read-only.",
   input: z.object({
@@ -350,7 +391,9 @@ export const timetable = defineTool({
 export const classGet = defineTool({
   description:
     "One scheduled class of the timetable: its name, class type, start and end in its own time " +
-    "zone, coach, room, notes for members and how many places are left. Not found once it is " +
+    "zone, coach, room, notes for members, how many places are left of how many, how many " +
+    "wait and until when its waitlist moves people in, and until when a place booked now is " +
+    "cancelled in time. Not found once it is " +
     "not scheduled. Never who is booked. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
   output: z.object({ class: classOutput }),
@@ -1362,7 +1405,8 @@ export const classList = defineTool({
   description:
     "A class's list for staff and coaches: the class (as on the day view) and every booking of " +
     "it with the person's name, its state (booked, waiting, cancelled, cancelled late…), " +
-    "whether they paid at the desk, the membership or pass it spent from, who booked it, and " +
+    "whether they paid at the desk, the membership or pass it spent from, who booked it, until " +
+    "when a booked one's cancel is in time (cancelBy, as mine gives it), and " +
     "for the waitlist when they were moved in or why they were passed over. Waiters are in " +
     "the order they joined. Read-only.",
   input: z.object({ classId: z.string().min(1).max(64) }),
@@ -1377,6 +1421,13 @@ export const classList = defineTool({
         holderId: z.string().nullable(),
         bookedBy: z.string().nullable(),
         promotedAt: z.string().nullable().describe("When they were moved in from the waitlist"),
+        cancelBy: z
+          .string()
+          .nullable()
+          .describe(
+            "While booked: until when a cancel is in time and gives the use back (ISO 8601), as " +
+              "the host says (as on mine); null once a cancel would be late, or when not booked",
+          ),
         healthNote,
         passedOver: z
           .string()
@@ -1390,7 +1441,13 @@ export const classList = defineTool({
   permission: "bookings:desk",
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
-    const notes = await healthNotesOf(ctx, klass.id, names);
+    const booked = bookings.filter((b) => text(b.values.state) === "booked").map((b) => b.id);
+    const [notes, inTimeUntil] = await Promise.all([
+      healthNotesOf(ctx, klass.id, names),
+      // Until when a cancel is in time: the host's answer for each booked one, as mine gives it.
+      Promise.all(booked.map((id) => cancelInTimeUntil(ctx, id))),
+    ]);
+    const cancelBy = new Map(booked.map((id, i) => [id, inTimeUntil[i] ?? null]));
     return {
       class: klass,
       bookings: bookings.map((booking) => {
@@ -1404,6 +1461,7 @@ export const classList = defineTool({
           holderId: text(booking.values.holder),
           bookedBy: text(booking.values.bookedBy),
           promotedAt: text(booking.values.promotedAt),
+          cancelBy: cancelBy.get(booking.id) ?? null,
           passedOver: text(booking.values.passedOverReason),
         };
       }),

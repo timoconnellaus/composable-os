@@ -485,7 +485,10 @@ parallel).
     8 of 9 frames match (89127, dark, is drawn differently);
     the fixer: Finish visit (markDone) on a visit on site, the late state's two texts. Owner
     question: the client's name and phone are not in the crew's reach (myVisits has neither), so the
-    text on the way is not drawn; visibility is not widened.
+    text on the way is not drawn; visibility is not widened. Answered 2026-12-10: the crew see the
+    client's name and phone for their own visits (ADR 0755 and 0756 amended: a reach's `contacts`,
+    `record.contacts`); `myVisits` gives each visit's `client` (the tenant, else the customer)
+    and My day fills the Tenant fact with it. The text on the way still waits on texting.
   - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
     adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
     the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps
@@ -510,10 +513,88 @@ parallel).
   the owner's week of full or nearly empty classes (which are nearly empty is the host's to say),
   check-in times and who came on a row. Generator: `--unwrap`, a product part around an overlay
   opens it, unused display helpers dropped, a text samples only its nearest part's prop; the
-  frames check takes a frame's `box` and walks an instance page's layers. Waiting on design fixes
-  1-4: the staff timetable (10150 and its 8 states) and the class list (16940, 16631).
-  TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
-  Today journey) and today.spec.ts pass.
+  frames check takes a frame's `box` and walks an instance page's layers. Design fixes 1-4 landed; the staff timetable (10150 and its 8 states, 16940 its
+  phone class) and the coach's class list (16631) wait on two more: the gym's week timetable
+  part built from the library's week parts, and the check-in rows' checkbox in the action slot.
+  Built (dd93428ad, a3047a4c2, merged -8 and design/figcraft-gym through e0e9faa48): a staff
+  screen is given `links` (`ScreenLinks`, ADR 0660 amended): its pack's screens, a record's page.
+  The class list (`bookings-class-list`) is generated from 16940 with the check-in 16631 as a
+  state (`ClassListView`), wired to `x.bookings.roster` and the tick (a checkbox per name, on the
+  class's own day); its back goes to the timetable, "Book someone in" to the desk. Frames 16940,
+  16631 pass (worst 2.5%). `bookings.spec.ts` 8 of 8, `agreement-acceptances.spec.ts` 5 of 5.
+  Not designed yet (kept the old way): choosing one of today's classes from the menu, the host's
+  answer after a tick, the health note, and cancelling a class on the phone (button disabled).
+  Built (ea9182e8b, 162dbe03e, 998b0022f, 80a3d3936; generator a7e6701e8: a clock reads its
+  zone, e6e5e4f8a: a whole weekday is long; sdk a3b572ce6: `formatDay` without its month): the
+  staff timetable, a Bookings block `bookings-staff-timetable` (screen `timetable`, the gym's and
+  the fixture's "Timetable"), generated from 10150 with its phone day 16465 and the empty week
+  (`--page --unwrap --press VisitChip`), wired to `x.bookings.day` for each day of the week, each
+  chip's time in its class's zone; a chip opens its class list. `bookings-parts/week-timetable.tsx`
+  is gone (29249 deleted). Frames 10150, 16465, 17536, 19153, 195268, 195723 pass; bookings
+  frames 25411 and 27906 pass on fixtures that say why the gym cancelled. `bookings.spec.ts` 8 of
+  8 (on 4f367a8eb: the local Programs extension carries exercise-options.ts).
+  Built (gym through 85573ab36, stage/screens-gen b01ed6796 merged; 20de63a64, 5a30db3a2,
+  9a86cd492, a39b15bd5): the class sheets of 10150 as states (--states open, freed, cancelLate,
+  cancelInTime, cancelClass, bookFull, move; --press VisitChip,WorkRow). On the desk a chip opens
+  the class's sheet (`x.bookings.classList`); a booked name pressed offers Move (15580, `move`)
+  or Cancel place (12948, `cancelFor`: the host says whether it is late); Book someone in on a
+  class with a waitlist (14695: `findPeople` in the SearchSelect, `bookFor` with waitlist),
+  else the desk; Cancel class (13816, `cancelClass`, a reason). A coach's chip opens the class
+  list (screens are told their reader wherever shown: `viewerOf`). The check-in (16631) is Field
+  rows, checked per person. Generator: pinnable widths (WorkRow `breakpoint`, `phone:`/`desk:`;
+  207010's exemption removed), SearchSelect given whole, a Field's frame children, children merged
+  across states in an order every state agrees with (d06df6f37). Links: AlertDialog's footer
+  slot. SearchSelect `onQueryChange`. The toggle's data default was withdrawn (616afdffc) for
+  -3's a77b2c324. Frames: 10150, 16465, 17536, 19153, 195268, 195723, 16940 pass; the sheet
+  states fail on the chosen chip (design: default, named "chosen") and the dialogs' place (the
+  design draws them at the top). `bookings.spec.ts` 8 of 8.
+  Not designed yet (kept the old way, or not shown): the row menu (Move, Cancel place), the
+  freed toast's undo, a cancel late (the host decides; 12271 not shown), booking into a class
+  with places (the desk), "X of Y came", when check-in opens and when a name booked (the host
+  does not say yet).
+  Faults sent: 16631's QueueGroup rows padding override; the structure check counts a Field's
+  own label and description as extra; jobs-schedule's preview cannot resolve
+  pack-rostering/client from packs/jobs (not this step's). Programs regions drift (Training).
+  Built (stage/screens-11 and design/figcraft-gym through c6142c3f3 merged; 18dd19ea6, bc8ab62f3,
+  d66bf3c7f, c4bf3a339, eee9f1230; generator: a slot's padding override drawn as its gap is,
+  check: a Field's own frames are the screen's, a part chosen by its props): `x.bookings.classList`
+  gives a booked row its `cancelBy` (the host's, as on `mine`); the desk asks the late question
+  (12271) once now is past it, else 12948, and the host still decides. The sheet's Book someone in
+  is its own press. 16631 passes (0.0%); 8 of 13 staff timetable frames pass: 12271, 12948, 13816,
+  14695 and 15580 differ in the harness's dialog place and the page under the overlay, and 13816
+  lacks its title's words. `bookings.spec.ts` 9 of 9, with the desk's sheet: cancel a place (the
+  minute cron moves the first waiter in) and book someone onto the waitlist.
+  Built (gym 1032e6315 merged; 323091cb3, 39a66f67d, 17609b717, 1ac63db7d, 8e1fcc865, 37fdcb7c9,
+  2220aeabf, c2f04ffc9): the frames check lays the design's own shell under a frame pictured whole
+  (page and what is over it unseen), and an AlertDialog centres on the 648 window as a Dialog does;
+  a sheet's scrim gives way to a dialog's over it (one scrim, as the gym draws 12271-15580).
+  Generator: a day and time takes its sample's weekday and no year; a field drawn as words in one
+  state and through a display helper in another is two props (the work orders' details too); a
+  pressed part's handler goes past an arrow in its props. The member website: a timetable row
+  opens its class (26969, Book) or a full class's waitlist question (26648, `x.bookings.book`);
+  My bookings asks the in-time cancel (27610) or the late one (27290) as the host answers. Frames:
+  staff timetable 13 of 13, website timetable and My bookings 10 of 11 (28461: the phone dialog's
+  footer stacks, the design draws it in a row). `bookings.spec.ts` 9 of 9.
+  Built (c346affc2 and after): the shared dialog and alert dialog footers are a row at every width
+  that wraps, their headers left-aligned, as the library draws them (web base regenerated; the
+  full frames check moves no other dialog: 387 of 470, no phone dialog newly failing). 28461's
+  footer now matches. Corners (6ac717bf8): `rounded-sm` to `xl` follow the brand's radius tokens
+  (the library's radius-* roles) where they are set, so a Ghetto dialog is 4 px as drawn; full
+  frames 394 of 470 after. 28461's dialog still sits 27 px lower than drawn: the design places it
+  off-centre (top 200 in the 760 frame; centred would be 283, the harness's 648 window gives 227),
+  raised. parts-links (a012eacfb): a width prop (`breakpoint`) is not a design variant.
+  **A customer-facing field change, for the owner's review:** `capacity.get` now tells everyone
+  who may ask about a class's places how many wait (never who) and when its waitlist stops moving
+  people in (`waitlist: { waiting, closesAt }`, worked out in the host's seam,
+  `visibility/capacity.ts`; ADR 0433 amended). `x.bookings.timetable` and `classGet` pass it
+  on (`waitlist`); the website's full class reads "Full · 1 waiting" and its dialog says how many
+  wait and "a place that comes free before <the cut-off>". The room was already given and said.
+  Also for the owner's review: with `show: "exact"` an outsider is told how many places the
+  record has (`places`), and `requests: { cancel }`, until when a place booked now is cancelled in
+  time; the timetable passes them on (`places.places`, `cancelBy`) and the open class's dialog
+  says "5 of 14 places left. Cancel for free until 2:30 pm today." (ADR 0433 amended).
+  Tests: core `waitlist.test.ts` 20 of 20, `capacity-behaviour.test.ts` 26 of 26, the pack's 37
+  of 37, the runner's `bookings-waitlist.test.ts` 11 of 11 (under load, with a longer timeout).
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
   website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
@@ -556,7 +637,7 @@ parallel).
   …" says "your membership or pass"), the cancel-for-free time of a class not yet booked
   (`state.resolve` answers it for a booking only; ClassView's is empty), why the gym cancelled a
   class, a class's capacity. TODO-words: 6 files (the six views). e2e: `bookings.spec.ts` 8 of 8,
-  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876).
+  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876). The staff week timetable part (`WeekTimetable`, 29249) is regenerated from the library's week parts (5964bca25, design/figcraft-gym through ebf509b4b); its phone day (16465) has no region until step 7's `bookings-staff-timetable` is built. `bookings.spec.ts` 8 of 8 after.
 
 - **Step 9** — in progress — branch `stage/screens-9` — Gym: memberships, my code and the door (with the kiosk).
   Built: the memberships queue (bb5e6245f, efcdd2a37; generator 1eb76fd5e, 75681dee0), a

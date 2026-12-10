@@ -183,3 +183,8 @@ workspace object, each pack's row read twice). Decided:
   bringing every client's up to date in `cos fleet upgrade`, so no person's request finds work to
   do. The operator's Worker binds no runner and the runner's `callAs` answers only cos-app, so
   that needs a new caller of the runner and is left to its own change.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

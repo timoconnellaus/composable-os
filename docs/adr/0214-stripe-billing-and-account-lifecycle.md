@@ -33,3 +33,8 @@ Status: accepted, 2026-11-05 (Stage 10).
 - An R2 bucket must be empty to delete; if the API refuses, the instance stays `deleting` and the
   next sweep retries (an expire-all lifecycle rule is the go-live follow-up).
 - Enterprise accounts are invoiced by contract; Stripe is optional for them.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The control plane named here is deleted (ADR 1180), and the D1 export API with it. A client's export
+is `cos client export` (a schema's rows).
