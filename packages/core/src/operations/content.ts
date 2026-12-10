@@ -493,6 +493,8 @@ export const contentReindex = defineOperation({
   permission: "records:write",
   risk: "write",
   // Nothing in the input names a record or its words: it writes what was published.
+  // The index following the declarations (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   async handler(_input, ctx) {

@@ -222,7 +222,6 @@ describe("a recurring rule's time", () => {
     ).toContain(
       'objects.series.recurring.rule.time: "time" must be a text field (HH:MM) of series',
     );
-    });
   });
 });
 

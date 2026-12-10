@@ -1167,6 +1167,8 @@ export const orderApplyPaymentEvent = defineOperation({
   }),
   permission: "records:write",
   risk: "write",
+  // The host applying what the provider verified (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   // Never the confirmation's token.
@@ -1185,6 +1187,8 @@ export const orderExpireDue = defineOperation({
   output: z.object({ expired: z.array(z.string()) }),
   permission: "records:write",
   risk: "write",
+  // The host carrying out the order's time to pay (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => ({ count: output.expired.length }),
@@ -2096,6 +2100,8 @@ export const orderReleaseUnsettled = defineOperation({
   output: z.object({ released: z.boolean() }),
   permission: "records:write",
   risk: "write",
+  // The host carrying out the class's booking close (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   async handler(input, ctx) {

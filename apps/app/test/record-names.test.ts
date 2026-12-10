@@ -26,6 +26,7 @@ import {
 } from "../src/lib/record-names.ts";
 import type { FieldInfo } from "../src/lib/schema.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 
 function field(name: string, fieldType: string, options: Record<string, unknown> | null = null) {
   const info: FieldInfo = {
@@ -278,11 +279,14 @@ describe("searching people and organisations in the picker", () => {
 
   it("reads when each hit was added, so repeated names can be told apart (4, 10)", async () => {
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'admin')",
-    )
-      .bind(admin.userId, admin.name, admin.email, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'admin')",
+      admin.userId,
+      admin.name,
+      admin.email,
+      now,
+      now,
+    );
     for (const input of [{ displayName: "Sam Lee" }, { displayName: "Sam Lee" }]) {
       expect((await runOperation(env, admin, { name: "person.create", input })).ok).toBe(true);
     }

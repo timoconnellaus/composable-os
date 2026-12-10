@@ -933,6 +933,32 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     expect(Number(refunds?.n)).toBe(0);
   });
 
+  it("under a review floor the host still asks for the refund it owes (COS-51, example 12)", async () => {
+    const who = await member("floored");
+    const id = await klass(yoga, 5 * HOUR);
+    const bought = await buy(id, as(who));
+    await pay(bought, as(who));
+    await waitForBooked(bought.bookingId);
+    await run(
+      "x.bookings.cancel",
+      { bookingId: bought.bookingId, confirm: true, expect: "cancelled" },
+      as(who),
+    );
+    const out = await runRefundsDue(db, {
+      integrations,
+      floor: { automation: { "*": "review" } },
+    });
+    expect(out.failed).toBe(0);
+    expect((await owed(bought.orderId))?.state).toBe("asked");
+    // The refund itself waits for a person, as always: asked once, nothing sent yet.
+    const refund = await rawSql.first<{ status: string; pending_action_id: string | null }>(
+      "SELECT status, pending_action_id FROM core_order_refund WHERE order_id = ?",
+      bought.orderId,
+    );
+    expect(refund?.status).toBe("requested");
+    expect(refund?.pending_action_id).toBeTruthy();
+  });
+
   it("a paid drop-in staff move to another class keeps its refund, once, on the new booking", async () => {
     const who = await member("mover");
     const from = await klass(yoga, 5 * HOUR);
@@ -1127,69 +1153,76 @@ describe("round two (review)", () => {
     }
   });
 
-  it("several People share the address and nobody settles it before booking closes: released, owed", async () => {
-    const shared = `${unique("unsettled")}@dropin.test`.toLowerCase();
-    await run("person.create", { givenName: "U1", emails: [{ email: shared }] }, staff());
-    const second = await run<{ id: string }>(
-      "person.create",
-      { givenName: "U2", emails: [{ email: `${unique("u2")}@dropin.test`.toLowerCase() }] },
-      staff(),
-    );
-    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
-    await rawSql.run(
-      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
-      shared,
-      second.id,
-    );
-    try {
-      const id = await klass(yoga, 2 * HOUR);
-      const bought = await buyAsGuest(id, shared);
-      await pay(bought);
-      await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("paid"), {
-        timeout: 15_000,
-      });
-      expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
-      // More than a tick's scan of other paid orders with no one on them (other packs' guests,
-      // and ones already dealt with) never keeps it from being looked at.
-      const stamp = new Date(Date.now() - DAY).toISOString();
-      for (let n = 0; n < 60; n += 1) {
-        const fake = `ord_FAKEGUEST${String(n).padStart(4, "0")}${unique("x").slice(-8)}`;
-        await rawSql.run(
-          "INSERT INTO core_order (id, person_id, email, currency, total, paid, state, pay, placed_as, refunded, created_at, updated_at, paid_at, version) VALUES (?, NULL, NULL, 'AUD', 1000, 1000, 'paid', 'full', 'public', 0, ?, ?, ?, 1)",
-          fake,
-          stamp,
-          stamp,
-          stamp,
-        );
-        await rawSql.run(
-          "INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) VALUES (?, ?, 0, 'ticketing.tickettype', ?, 'Ticket', 1, 1000, 1000, ?)",
-          `orl_${fake.slice(4)}`,
-          fake,
-          `rec_${fake.slice(4)}`,
-          stamp,
-        );
-      }
-      // Not yet: booking for the class is still open.
-      await runUnsettledGuests(db);
-      expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
-      // After it closes (the class's start), the minute cron releases it.
-      const out = await runUnsettledGuests(db, { clock: () => new Date(Date.now() + 3 * HOUR) });
-      expect(out.released).toBeGreaterThanOrEqual(1);
-      expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
-      expect(await owedRows(bought.orderId)).toEqual([
-        { entered: "unsettled", amount: null, ref: null, state: "due" },
-      ]);
-    } finally {
+  // Under a review floor and under cautious too (COS-51, example 2): the release is a host step.
+  for (const how of ["none", "floor", "cautious"] as const) {
+    it(`several People share the address and nobody settles it before booking closes: released, owed (${how})`, async () => {
+      const shared = `${unique("unsettled")}@dropin.test`.toLowerCase();
+      await run("person.create", { givenName: "U1", emails: [{ email: shared }] }, staff());
+      const second = await run<{ id: string }>(
+        "person.create",
+        { givenName: "U2", emails: [{ email: `${unique("u2")}@dropin.test`.toLowerCase() }] },
+        staff(),
+      );
+      await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
       await rawSql.run(
         "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
-        `${unique("u2")}@dropin.test`.toLowerCase(),
+        shared,
         second.id,
       );
-      await rawSql.run(
-        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
-      );
-    }
-  });
+      try {
+        const id = await klass(yoga, 2 * HOUR);
+        const bought = await buyAsGuest(id, shared);
+        await pay(bought);
+        await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("paid"), {
+          timeout: 15_000,
+        });
+        expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
+        // More than a tick's scan of other paid orders with no one on them (other packs' guests,
+        // and ones already dealt with) never keeps it from being looked at.
+        const stamp = new Date(Date.now() - DAY).toISOString();
+        for (let n = 0; n < 60; n += 1) {
+          const fake = `ord_FAKEGUEST${String(n).padStart(4, "0")}${unique("x").slice(-8)}`;
+          await rawSql.run(
+            "INSERT INTO core_order (id, person_id, email, currency, total, paid, state, pay, placed_as, refunded, created_at, updated_at, paid_at, version) VALUES (?, NULL, NULL, 'AUD', 1000, 1000, 'paid', 'full', 'public', 0, ?, ?, ?, 1)",
+            fake,
+            stamp,
+            stamp,
+            stamp,
+          );
+          await rawSql.run(
+            "INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) VALUES (?, ?, 0, 'ticketing.tickettype', ?, 'Ticket', 1, 1000, 1000, ?)",
+            `orl_${fake.slice(4)}`,
+            fake,
+            `rec_${fake.slice(4)}`,
+            stamp,
+          );
+        }
+        // Not yet: booking for the class is still open.
+        await runUnsettledGuests(db);
+        expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
+        // After it closes (the class's start), the minute cron releases it.
+        if (how === "cautious") await setPreset("cautious");
+        const out = await runUnsettledGuests(db, {
+          clock: () => new Date(Date.now() + 3 * HOUR),
+          ...(how === "floor" ? { floor: { automation: { "*": "review" } } } : {}),
+        }).finally(() => setPreset("balanced"));
+        expect(out.released).toBeGreaterThanOrEqual(1);
+        expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
+        expect(await owedRows(bought.orderId)).toEqual([
+          { entered: "unsettled", amount: null, ref: null, state: "due" },
+        ]);
+      } finally {
+        await rawSql.run(
+          "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+          `${unique("u2")}@dropin.test`.toLowerCase(),
+          second.id,
+        );
+        await rawSql.run(
+          "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
+        );
+      }
+    });
+  }
 
   it("erasing a Person deletes their bookings (booked, a paid drop-in, waiting), places back", async () => {
     const id = await klass(yoga, 5 * HOUR, 2);

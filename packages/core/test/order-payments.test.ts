@@ -20,6 +20,7 @@ import {
   recordPaymentEvent,
   recordTriggerSource,
   runOrderNotices,
+  SYSTEM_USER,
   sendOrderConfirmation,
   type ValidationError,
 } from "../src/index.ts";
@@ -863,6 +864,107 @@ describe("an order's places (stage 26, criterion 5)", () => {
     expect(orders?.n).toBe(100);
     // 500 orders through the whole pipeline: seconds locally, more than the default on a CI runner.
   }, 120_000);
+});
+
+// --- COS-51: the host's steps under a review floor ---------------------------------------------------
+
+describe("the host's order steps under a review floor and under cautious (COS-51, ADR 0520)", () => {
+  const FLOOR = { automation: { "*": "review" as const } };
+  /** As the minute cron calls them: the system user, from the system origin. */
+  const system = (extra: Record<string, unknown> = {}) => ({
+    actor: "automation" as const,
+    user: SYSTEM_USER,
+    origin: { surface: "system" as const, automationId: "system.orders" },
+    db,
+    integrations: runtime,
+    events,
+    ...extra,
+  });
+  const lastGate = async (operation: string) =>
+    (await rawSql.first<{ gate: string; outcome: string }>(
+      "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = ? AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      operation,
+    )) ?? null;
+  const queued = async (operation: string, since: string) =>
+    (
+      await rawSql.first<{ n: number }>(
+        "SELECT count(*) AS n FROM core_pending_action WHERE operation = ? AND created_at >= ?",
+        operation,
+        since,
+      )
+    )?.n;
+
+  for (const how of ["floor", "cautious"] as const) {
+    const gated = () => (how === "floor" ? { floor: FLOOR } : {});
+
+    it(`order.expireDue expires a due unpaid order and gives its place back (${how}, example 1)`, async () => {
+      if (how === "cautious") await setPreset("cautious");
+      const since = new Date().toISOString();
+      const order = await startAsGuest([{ object: SEAT, id: cheap }]);
+      await checkout(order);
+      expect(await claims(order.id)).toEqual(["held"]);
+      const later = new Date(Date.now() + 16 * 60_000);
+      // A batch a call, as the cron runs it: other tests' orders may be due first.
+      const expired: string[] = [];
+      for (let round = 0; round < 20 && !expired.includes(order.id); round += 1) {
+        const swept = await run<{ expired: string[] }>(
+          "order.expireDue",
+          {},
+          system({ clock: () => later, ...gated() }),
+        );
+        expired.push(...swept.expired);
+        if (swept.expired.length === 0) break;
+      }
+      expect(expired).toContain(order.id);
+      expect(await state(order.id)).toBe("expired");
+      expect(await claims(order.id)).toEqual(["released"]);
+      expect(await lastGate("order.expireDue")).toEqual({ gate: "auto", outcome: "ok" });
+      expect(await queued("order.expireDue", since)).toBe(0);
+    });
+
+    it(`order.applyPaymentEvent pays its order and sends the confirmation once (${how}, example 3)`, async () => {
+      if (how === "cautious") await setPreset("cautious");
+      const since = new Date().toISOString();
+      const order = await startAsGuest([{ object: SEAT, id: cheap }]);
+      const opened = await checkout(order);
+      const ref = gw.checkouts.filter((c) => c.orderId === order.id).at(-1)?.ref;
+      const key = await recordPaymentEvent(
+        db,
+        {
+          kind: "payment",
+          provider: "fake",
+          eventId: `fevt_${unique("e")}`,
+          orderId: order.id,
+          checkoutRef: ref,
+          amount: opened.amount,
+          currency: CURRENCY,
+          paymentRef: `fpi_${unique("p")}`,
+          occurredAt: new Date().toISOString(),
+        },
+        payments.connectionId(),
+        new Date().toISOString(),
+      );
+      if (!key) throw new Error("not stored");
+      const deps = {
+        crm: db,
+        integrations: runtime,
+        events,
+        appOrigin: "https://crm.example.com",
+        ...(how === "floor" ? { floor: FLOOR } : {}),
+      };
+      // The host sends the confirmation when, and only when, the step hands one back.
+      const first = await applyStoredPaymentEvent(deps, key);
+      expect(first.outcome).toBe("applied");
+      expect(first.confirmation?.orderId).toBe(order.id);
+      expect(await state(order.id)).toBe("paid");
+      expect(await lastGate("order.applyPaymentEvent")).toEqual({ gate: "auto", outcome: "ok" });
+      // The same event again: nothing changes, and no second confirmation.
+      const again = await applyStoredPaymentEvent(deps, key);
+      expect(again.outcome).toBe("duplicate");
+      expect(again.confirmation).toBeNull();
+      expect(await queued("order.applyPaymentEvent", since)).toBe(0);
+    });
+  }
 });
 
 // --- Over the HTTP surface (stage 23) --------------------------------------------------------------
