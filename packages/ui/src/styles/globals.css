@@ -9,6 +9,29 @@
 @source "../components";
 
 @custom-variant dark (&:is(.dark *));
+/* A part drawn at both widths draws by the window's (phone: under md, desk: from md), unless a
+   screen pins it with data-breakpoint (a phone row in a desk's narrow sheet). Pins do not nest. */
+@custom-variant phone {
+  @media (width < 48rem) {
+    &:not(:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *)) {
+      @slot;
+    }
+  }
+  &:where([data-breakpoint="phone"], [data-breakpoint="phone"] *) {
+    @slot;
+  }
+}
+@custom-variant desk {
+  @media (width >= 48rem) {
+    &:not(:where([data-breakpoint="phone"], [data-breakpoint="phone"] *)) {
+      @slot;
+    }
+  }
+  &:where([data-breakpoint="desktop"], [data-breakpoint="desktop"] *) {
+    @slot;
+  }
+}
+
 
 /* .light: a part drawn light whatever the page's theme (Paper, the generator's theme pin). */
 :root,

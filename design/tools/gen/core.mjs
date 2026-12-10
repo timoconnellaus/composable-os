@@ -1924,6 +1924,18 @@ function sampleOf(d, sample) {
 }
 
 /**
+ * An instance's breakpoint is said only where it pins the part to the width the frame would not
+ * pick (a phone row in a desk's sheet, a desk row on a phone): elsewhere the window's width does.
+ */
+export function pinned(ctx, info) {
+  if (!info?.variant || !("breakpoint" in info.variant)) return info;
+  const at = ctx.mode === "screen" ? ctx.frameWidths?.[ctx.variantAt ?? 0] : null;
+  if (at && at !== info.variant.breakpoint) return info;
+  const { breakpoint: _, ...variant } = info.variant;
+  return { ...info, variant };
+}
+
+/**
  * An instance: our code part through its link, never inlined. With --unwrap, a screen draws a part
  * of its product file's own (a body, a timetable placed on many screens) as its own layers, so the
  * screen's rows in it are the screen's data; the library's parts stay parts.
@@ -1932,7 +1944,7 @@ function buildPart(ctx, n, el, parentLayout) {
   const doc = ctx.doc;
   if (ctx.opts.unwrap && ctx.mode === "screen" && isProductPart(doc, n))
     return build(ctx, { ...n, type: "frame" }, { parentLayout, key: el.key });
-  const info = componentOf(doc, n);
+  const info = pinned(ctx, componentOf(doc, n));
   if (!info) {
     fault(ctx, "unlinked-instance", n, "an instance of a component the file lacks");
     return null;

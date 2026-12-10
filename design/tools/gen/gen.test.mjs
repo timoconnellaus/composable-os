@@ -7,8 +7,8 @@ import { framesToCheck, SPARSE, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
-import { fixtureModule, generate, generateFrom } from "./generate.mjs";
+import { classifyText, headingLevel, pinned, semanticsOf, valuesIn } from "./core.mjs";
+import { fixtureModule, generate, generateFrom, pinnable } from "./generate.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -536,16 +536,17 @@ describe("variants", () => {
       child_layout: fixed,
     }),
   ];
-  it("become props and classes: state a prop, breakpoint md:, hover hover:", () => {
+  it("become props and classes: state a prop, breakpoint phone: and desk:, hover hover:", () => {
     const r = gen(layers, 2);
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('state?: "default" | "open";');
-    expect(r.code).toContain("max-md:flex-col");
+    expect(r.code).toContain("phone:flex-col");
+    expect(r.code).toContain("data-breakpoint={breakpoint}");
     expect(r.code).not.toContain("null");
-    // Hover is drawn at the desktop width only, so it is md:hover:.
-    expect(r.code).toContain('state === "default" && "bg-background md:hover:bg-muted"');
+    // Hover is drawn at the desktop width only, so it is desk:hover:.
+    expect(r.code).toContain('state === "default" && "bg-background desk:hover:bg-muted"');
     expect(r.code).toContain('state === "open" && "bg-muted"');
-    expect(r.code).toMatch(/hasNote && \(?<div className="[^"]*max-md:hidden/);
+    expect(r.code).toMatch(/hasNote && \(?<div className="[^"]*phone:hidden/);
   });
 });
 
@@ -1717,7 +1718,7 @@ describe("a part with a phone's design of its own (--phone)", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("export function Item(");
-    expect(r.code).toContain("max-md:flex-col");
+    expect(r.code).toContain("phone:flex-col");
   });
 });
 
@@ -3237,5 +3238,36 @@ describe("a brand's button corner (the library's button-radius), web and phone a
     expect(brands.Gym.light.buttonRadius).toBe(999);
     expect(brands["Composable OS"].light.buttonRadius).toBe(8);
     expect(read("blocks/native-base/button.tsx")).toContain("borderRadius: theme.buttonRadius");
+  });
+});
+
+describe("a part pinned to one width (WorkRow's phone rows in a desk's sheet)", () => {
+  it("draws its width classes as the pinnable variants and says its pin on its element", () => {
+    const body = pinnable(
+      '<div className="flex md:gap-4 max-md:flex-col md:max-lg:px-2"><span className="md:hidden" /></div>',
+    );
+    expect(body).toBe(
+      '<div data-breakpoint={breakpoint} className="flex desk:gap-4 phone:flex-col md:max-lg:px-2"><span className="desk:hidden" /></div>',
+    );
+  });
+
+  it("is pinned only where the frame's width would pick the other", () => {
+    const info = { name: "WorkRow", variant: { breakpoint: "phone", state: "default" } };
+    const desk = { mode: "screen", frameWidths: ["desktop", "phone"], variantAt: 0 };
+    expect(pinned(desk, info).variant).toEqual({ breakpoint: "phone", state: "default" });
+    expect(pinned({ ...desk, variantAt: 1 }, info).variant).toEqual({ state: "default" });
+    // Inside a part, the part's own width decides.
+    expect(pinned({ mode: "component" }, info).variant).toEqual({ state: "default" });
+  });
+
+  it("is the class list's check-in, a desk row in a phone frame (16631)", () => {
+    const view = readFileSync(
+      new URL(
+        "../../../packs/bookings/blocks/bookings-class-list/class-list-view.tsx",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(view).toContain('breakpoint="desktop"');
   });
 });

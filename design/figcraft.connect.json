@@ -2144,9 +2144,11 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/queue",
       "name": "WorkRow",
-      "template": "<WorkRow state={state} action={action} attention={attention} divider={divider} fact1={fact1} fact2={fact2} fact3={fact3} hasAction={hasAction} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasFact3={hasFact3} hasLine={hasLine} hasName={hasName} line={line} name={name} strongFact2={strongFact2} title={title} />",
+      "supersedes": "<WorkRow state={state} action={action} attention={attention} divider={divider} fact1={fact1} fact2={fact2} fact3={fact3} hasAction={hasAction} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasFact3={hasFact3} hasLine={hasLine} hasName={hasName} line={line} name={name} strongFact2={strongFact2} title={title} />",
+      "template": "<WorkRow{breakpoint ? \" breakpoint=…\" : \"\"} state={state} action={action} attention={attention} divider={divider} fact1={fact1} fact2={fact2} fact3={fact3} hasAction={hasAction} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasFact3={hasFact3} hasLine={hasLine} hasName={hasName} line={line} name={name} strongFact2={strongFact2} title={title} />",
       "source": "packages/ui/src/components/queue.tsx",
       "values": {
+        "breakpoint": { "phone": "phone", "desktop": "desktop" },
         "state": {
           "default": "default",
           "open": "open"
