@@ -2333,6 +2333,25 @@ describe("a slot's rows", () => {
   });
 });
 
+describe('a product file\'s native part, named "… / native"', () => {
+  it("names a list of it by the part, not by the skin", () => {
+    // The member's progress photos (gym 191486) draw rows of "Photo tile / native".
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "191486",
+      name: "ProgressPhotosView",
+      native: true,
+      page: true,
+      literal: true,
+      states: "none=191634,one=191732,deleted=195133",
+      out: "apps/screens/waiting/programs/progress-photos.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("photoTiles: ");
+    expect(r.code).not.toMatch(/\bnatives\b/);
+  });
+});
+
 describe("a phone or tablet page that fills its place and centres what it holds", () => {
   it("fills its place, so what it holds sits in the middle at the width it is drawn", () => {
     // The kiosk's page (gym 89971) fills the tablet's screen slot and centres its PIN pad.

@@ -454,6 +454,7 @@ function usesNative(doc, n, depth = 0) {
 const stripVariant = (s) =>
   String(s)
     .replace(/^Native \/\s*/, "")
+    .replace(/\s*\/\s*native$/i, "")
     .split("/")
     .pop()
     .trim();

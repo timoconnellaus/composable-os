@@ -4,15 +4,13 @@
 import type { ProgressPhotoItemViewProps } from "./progress-photo-item.tsx";
 
 export const fixture = {
-  /** Frame 193027. */
   main: {
-    nativeBackHeaderLine: "Photo · week 6",
     exerciseName: "Front split",
     programName: "Lower strength",
     value: "Mon 2 Nov, week 1",
     value2: "Only you, until you share it",
+    nativeBackHeaderLine: "Photo · week 6",
   },
-  /** Frame 193127. */
   first: {
     exerciseName: "Front split",
     programName: "Lower strength",
@@ -20,16 +18,14 @@ export const fixture = {
     value2: "Only you, until you share it",
     first: true,
   },
-  /** Frame 193232. */
   camera: {
-    takeYourPhotoLine: "Over your photo of Mon 2 Nov",
     exerciseName: "Front split",
     programName: "Lower strength",
     value: "Mon 2 Nov, week 1",
     value2: "Only you, until you share it",
     camera: true,
+    takeYourPhotoLine: "Over your photo of Mon 2 Nov",
   },
-  /** Frame 193327. */
   notSent: {
     exerciseName: "Front split",
     programName: "Lower strength",
@@ -37,7 +33,6 @@ export const fixture = {
     value2: "Only you, until you share it",
     notSent: true,
   },
-  /** Frame 208912. */
   storageFull: {
     exerciseName: "Front split",
     programName: "Lower strength",

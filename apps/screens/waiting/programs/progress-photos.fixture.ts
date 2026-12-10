@@ -4,11 +4,11 @@
 import type { ProgressPhotosViewProps } from "./progress-photos.tsx";
 
 export const fixture = {
-  /** Frame 191486. */
   main: {
     exerciseName: "Front split",
     summary: "Week 1 · Mon 2 Nov",
     summary2: "Week 6 · Mon 7 Dec",
+    coachName: "Tess Walker",
     exerciseName2: "Standing, front",
     photoTiles: [
       {
@@ -21,11 +21,11 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 191634. */
   none: {
     exerciseName: "Front split",
     summary: "Week 1 · Mon 2 Nov",
     summary2: "Week 6 · Mon 7 Dec",
+    coachName: "Tess Walker",
     exerciseName2: "Standing, front",
     photoTiles: [
       {
@@ -39,11 +39,11 @@ export const fixture = {
     ],
     none: true,
   },
-  /** Frame 191732. */
   one: {
     exerciseName: "Front split",
     summary: "Week 1 · Mon 2 Nov",
     summary2: "Week 6 · Mon 7 Dec",
+    coachName: "Tess Walker",
     exerciseName2: "Standing, front",
     photoTiles: [
       {
@@ -57,11 +57,11 @@ export const fixture = {
     ],
     one: true,
   },
-  /** Frame 195133. */
   deleted: {
     exerciseName: "Front split",
     summary: "Week 1 · Mon 2 Nov",
     summary2: "Week 6 · Mon 7 Dec",
+    coachName: "Tess Walker",
     exerciseName2: "Standing, front",
     photoTiles: [
       {

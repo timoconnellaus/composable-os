@@ -4,10 +4,9 @@
 import type { ProgressPhotoViewProps } from "./progress-photo.tsx";
 
 export const fixture = {
-  /** Frame 192438. */
   main: {
-    photosLine: "Week 6 · Mon 7 Dec",
     exerciseName: "Front split",
+    coachName: "Tess Walker",
     value: "You",
     value2: "Only you",
     buttons: [
@@ -20,11 +19,11 @@ export const fixture = {
         shareLabel: "Share with Kai Mercer",
       },
     ],
-  },
-  /** Frame 192546. */
-  shared: {
     photosLine: "Week 6 · Mon 7 Dec",
+  },
+  shared: {
     exerciseName: "Front split",
+    coachName: "Tess Walker",
     value: "You",
     value2: "You and Tess Walker",
     buttons: [
@@ -38,11 +37,11 @@ export const fixture = {
       },
     ],
     shared: true,
+    photosLine: "Week 6 · Mon 7 Dec",
   },
-  /** Frame 192654. */
   coachTook: {
-    photosLine: "Week 1 · Mon 2 Nov",
     exerciseName: "Standing, front",
+    coachName: "Tess Walker",
     value: "Tess Walker, in class",
     value2: "You and Tess Walker",
     buttons: [
@@ -56,13 +55,13 @@ export const fixture = {
       },
     ],
     coachTook: true,
+    photosLine: "Week 1 · Mon 2 Nov",
   },
-  /** Frame 193425. */
   deleting: {
-    deleteThisPhotoLine: "Week 6 · Mon 7 Dec",
     exerciseName: "Front split",
     value: "You",
     value2: "Only you",
+    coachName: "Tess Walker",
     buttons: [
       {
         id: "1",
@@ -74,5 +73,6 @@ export const fixture = {
       },
     ],
     deleting: true,
+    deleteThisPhotoLine: "Week 6 · Mon 7 Dec",
   },
 } satisfies Record<string, Partial<ProgressPhotoViewProps>>;

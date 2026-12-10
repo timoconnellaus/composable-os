@@ -10,8 +10,8 @@ import { Notice } from "../../../../blocks/native-base/notice.tsx";
 import { Photo } from "../../../../blocks/native-base/photo.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
-import { PhotoRow } from "../../../../packs/programs/blocks/programs-parts/photo-row.tsx";
-import { PhotoTile } from "../../../../packs/programs/blocks/programs-parts/photo-tile.tsx";
+import { PhotoRow } from "../../../../packs/programs/blocks/programs-native-parts/photo-row.tsx";
+import { PhotoTile } from "../../../../packs/programs/blocks/programs-native-parts/photo-tile.tsx";
 
 export interface ProgressPhotosViewPhotoTile
   extends Pick<ComponentProps<typeof Photo>, "label" | "uri"> {
@@ -26,6 +26,7 @@ export interface ProgressPhotosViewProps {
   exerciseName: string;
   summary: string;
   summary2: string;
+  coachName: string;
   exerciseName2: string;
   photoTiles: ProgressPhotosViewPhotoTile[];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
@@ -47,6 +48,7 @@ export function ProgressPhotosView({
   exerciseName,
   summary,
   summary2,
+  coachName,
   exerciseName2,
   photoTiles,
   trainingBack,
@@ -123,9 +125,9 @@ export function ProgressPhotosView({
                                   </Text>
                                 </View>
                                 <View style={{ alignSelf: "stretch" }}>
-                                  <Text size="small" tone="muted" weight="regular">
-                                    {"Shared with Tess Walker" /* TODO-words */}
-                                  </Text>
+                                  <Text size="small" tone="muted" weight="regular">{
+                                    `Shared with ${coachName}` /* TODO-words */
+                                  }</Text>
                                 </View>
                               </>
                             }

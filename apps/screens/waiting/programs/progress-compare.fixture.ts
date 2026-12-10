@@ -4,9 +4,7 @@
 import type { ProgressCompareViewProps } from "./progress-compare.tsx";
 
 export const fixture = {
-  /** Frame 192172. */
   main: {
-    photosLine: "5 weeks apart · test 24 cm, then 12 cm",
     exerciseName: "Front split",
     value: "2026-11-02",
     value2: "2026-12-07",
@@ -22,10 +20,9 @@ export const fixture = {
         week: "Week 6",
       },
     ],
+    photosLine: "5 weeks apart · test 24 cm, then 12 cm",
   },
-  /** Frame 192304. */
   body: {
-    photosLine: "5 weeks apart",
     exerciseName: "Standing, front",
     value: "2026-11-02",
     value2: "2026-12-07",
@@ -42,5 +39,6 @@ export const fixture = {
       },
     ],
     body: true,
+    photosLine: "5 weeks apart",
   },
 } satisfies Record<string, Partial<ProgressCompareViewProps>>;
