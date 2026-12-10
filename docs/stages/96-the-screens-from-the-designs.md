@@ -625,6 +625,9 @@ parallel).
   803 across 44 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
   the host); programs-native-session.spec.ts follows the redesigned session (tick a set, the rest,
   a done set's Effort stepper and Save set). Docs pictures re-shot after the phone list fix.
+  After gym 85573ab36 the set editors' Stepper captions are values: SetView and CorrectSetView take
+  unit, unit2 and unit3, and the session and history screens pass "s" for a timed set ("reps"
+  otherwise), "kg" and "RPE"; CorrectSetView's steppers are three props, as SetView's are.
 
 - **Step 12** — not built — needs: step 1 — Gym: progress photos
 
