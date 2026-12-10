@@ -887,7 +887,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/option-card",
       "name": "OptionCard",
-      "template": "<OptionCard control={control} kind={kind} line={line} title={title} value={…} />",
+      "template": "<OptionCard control={control} kind={kind} line={line} title={title} />",
       "source": "packages/ui/src/components/option-card.tsx",
       "values": {
         "control": {
@@ -1126,7 +1126,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanCell",
-      "template": "<PlanCell state={state} hasSecond={hasSecond} second={second} value={value} shaded={shaded} />",
+      "template": "<PlanCell state={state} shaded={shaded} hasSecond={hasSecond} second={second} value={value} />",
       "source": "packages/ui/src/components/plan-grid.tsx",
       "values": {
         "state": {
