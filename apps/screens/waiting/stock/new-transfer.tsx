@@ -373,7 +373,7 @@ export function NewTransferView({
           />
         </View>
       )}
-      {!sent ? (
+      {(!more && !sent && !chooseWhere) || (!more && !sent && chooseWhere) ? (
         <View style={{ alignSelf: "stretch" }}>
           <ActionBar
             hasLine={false}
@@ -381,6 +381,22 @@ export function NewTransferView({
               <View style={{ alignSelf: "stretch" }}>
                 <Button
                   label={"Send 2 parts to Van 3" /* TODO-words */}
+                  size="large"
+                  onPress={sendPress}
+                />
+              </View>
+            }
+          />
+        </View>
+      ) : more ? (
+        <View style={{ alignSelf: "stretch" }}>
+          <ActionBar
+            hasLine={false}
+            actions={
+              <View style={{ alignSelf: "stretch" }}>
+                <Button
+                  label={"Send 2 parts to Van 3" /* TODO-words */}
+                  disabled
                   size="large"
                   onPress={sendPress}
                 />

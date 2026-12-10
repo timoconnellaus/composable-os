@@ -99,8 +99,12 @@ export const mapPalettes = {
 const named: { name: BrandName; mode: "light" | "dark" } | undefined =
   "product" in brand ? (brand.product as { name: BrandName; mode: "light" | "dark" }) : undefined;
 const product = named ? brands[named.name][named.mode] : undefined;
-/** The four brand colours: the named theme's, else brand.ts's own. */
-const own = product ?? brand;
+/**
+ * The four brand colours: the named theme's, else brand.ts's own. Typed as brand.ts's own when it
+ * names no theme, so a client app's colours stay its literals (theme.color.primary is product.ts's).
+ */
+type Own = typeof brand extends { product: unknown } ? NonNullable<typeof product> : typeof brand;
+const own = (product ?? brand) as Own;
 
 const dark = named ? named.mode === "dark" : isDark(own.background);
 const base = product ?? palettes[dark ? "dark" : "light"];

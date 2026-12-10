@@ -4,7 +4,6 @@
 import type { OfficeStocktakesViewProps } from "./office-stocktakes.tsx";
 
 export const fixture = {
-  /** Frame 109861. */
   main: {
     workRows3: [
       {
@@ -260,7 +259,6 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 110670. */
   mainPhone: {
     workRows3: [
       {
@@ -516,7 +514,6 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 110327. */
   nothingOpen: {
     workRows3: [
       {
@@ -773,7 +770,6 @@ export const fixture = {
     ],
     nothingOpen: true,
   },
-  /** Frame 110914. */
   differencePhone: {
     workRows3: [
       {
@@ -1030,7 +1026,6 @@ export const fixture = {
     ],
     difference: true,
   },
-  /** Frame 111138. */
   addToJob: {
     workRows3: [
       {
@@ -1287,7 +1282,6 @@ export const fixture = {
     ],
     addToJob: true,
   },
-  /** Frame 111705. */
   addToJobPhone: {
     workRows3: [
       {
@@ -1544,7 +1538,6 @@ export const fixture = {
     ],
     addToJob: true,
   },
-  /** Frame 113130. */
   finished: {
     workRows3: [
       {
@@ -1801,7 +1794,6 @@ export const fixture = {
     ],
     finished: true,
   },
-  /** Frame 113598. */
   finishedPhone: {
     workRows3: [
       {
@@ -2058,7 +2050,6 @@ export const fixture = {
     ],
     finished: true,
   },
-  /** Frame 114495. */
   newStocktake: {
     workRows3: [
       {
@@ -2315,7 +2306,6 @@ export const fixture = {
     ],
     newStocktake: true,
   },
-  /** Frame 115004. */
   newStocktakePhone: {
     workRows3: [
       {
@@ -2572,7 +2562,6 @@ export const fixture = {
     ],
     newStocktake: true,
   },
-  /** Frame 115238. */
   refused: {
     workRows3: [
       {
@@ -2829,7 +2818,6 @@ export const fixture = {
     ],
     refused: true,
   },
-  /** Frame 115754. */
   refusedPhone: {
     workRows3: [
       {
@@ -3086,7 +3074,6 @@ export const fixture = {
     ],
     refused: true,
   },
-  /** Frame 115995. */
   noDifferences: {
     workRows4: [
       {
@@ -3359,7 +3346,6 @@ export const fixture = {
     ],
     noDifferences: true,
   },
-  /** Frame 116317. */
   noDifferencesPhone: {
     workRows4: [
       {
@@ -3632,7 +3618,6 @@ export const fixture = {
     ],
     noDifferences: true,
   },
-  /** Frame 116539. */
   empty: {
     workRows3: [
       {
@@ -3889,7 +3874,6 @@ export const fixture = {
     ],
     empty: true,
   },
-  /** Frame 116758. */
   emptyPhone: {
     workRows3: [
       {

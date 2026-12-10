@@ -46,12 +46,17 @@ export interface JobReportViewPaperText {
   kind: NonNullable<ComponentProps<typeof PaperText>["kind"]>;
 }
 
+export interface JobReportViewPhoto2 {
+  id: string;
+  caption: string;
+}
+
 export interface JobReportViewReportSection {
   id: string;
   paperTexts: JobReportViewPaperText[];
 }
 
-export interface JobReportViewPhoto2 {
+export interface JobReportViewPhoto3 {
   id: string;
   caption: NonNullable<ComponentProps<typeof Photo>["caption"]>;
 }
@@ -76,12 +81,12 @@ export interface JobReportViewProps {
   yourWorkOrder: string;
   visit: string;
   paperTexts: JobReportViewPaperText[];
-  caption: string;
+  photos2: JobReportViewPhoto2[];
   reportSections: JobReportViewReportSection[];
   subtitle2: string;
-  photos2: JobReportViewPhoto2[];
+  photos3: JobReportViewPhoto3[];
   sendPress2?: Partial<ComponentProps<typeof Button>>;
-  photos3: JobReportViewPhoto2[];
+  photos4: JobReportViewPhoto3[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
@@ -105,12 +110,12 @@ export function JobReportView({
   yourWorkOrder,
   visit,
   paperTexts,
-  caption,
+  photos2,
   reportSections,
   subtitle2,
-  photos2,
-  sendPress2,
   photos3,
+  sendPress2,
+  photos4,
   recordHeaderBackHref,
 }: JobReportViewProps) {
   return (
@@ -249,7 +254,7 @@ export function JobReportView({
                   content={
                     <VisitPhotos
                       className="self-stretch *:self-stretch w-auto"
-                      content={photos2.map((photo) => (
+                      content={photos3.map((photo) => (
                         <Photo
                           key={photo.id}
                           className="w-42 shrink-0"
@@ -425,7 +430,19 @@ export function JobReportView({
                           />
                         ))}
                       />
-                      <ReportPhotos className="h-55 self-stretch" caption={caption} />
+                      <ReportPhotos
+                        className="md:h-auto self-stretch"
+                        photos={photos2.map((photo) => (
+                          <Photo
+                            key={photo.id}
+                            className="min-w-0 flex-1"
+                            size="lg"
+                            pick="none"
+                            caption={photo.caption}
+                            hasCaption
+                          />
+                        ))}
+                      />
                       {reportSections.map((reportSection) => (
                         <ReportSection
                           key={reportSection.id}
@@ -491,7 +508,7 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos2.map((photo) => (
+                        content={photos3.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"
@@ -623,7 +640,7 @@ export function JobReportView({
                       />
                       <VisitPhotos
                         className="md:h-auto self-stretch *:self-stretch w-auto"
-                        content={photos3.map((photo) => (
+                        content={photos4.map((photo) => (
                           <Photo
                             key={photo.id}
                             className="w-42 shrink-0"

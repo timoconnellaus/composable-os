@@ -4,7 +4,6 @@
 import type { WeekByPersonViewProps } from "../../../../packs/jobs/blocks/jobs-schedule/week-view.tsx";
 
 export const fixture = {
-  /** Frame 66282. */
   main: {
     title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
@@ -612,6 +611,7 @@ export const fixture = {
       },
     ],
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -1308,61 +1308,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -1461,12 +1406,49 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -1607,7 +1589,6 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 66829. */
   mainPhone: {
     title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
@@ -2215,6 +2196,7 @@ export const fixture = {
       },
     ],
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -2911,61 +2893,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -3064,12 +2991,49 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -3210,7 +3174,6 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 67030. */
   open: {
     title2: "Blocked kitchen sink",
     title: "Week of Monday 7 December",
@@ -3818,6 +3781,7 @@ export const fixture = {
       },
     ],
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -3827,12 +3791,12 @@ export const fixture = {
       {
         id: "2",
         day: "Tue 8",
-        pressed: true,
+        pressed: false,
       },
       {
         id: "3",
         day: "Wed 9",
-        pressed: false,
+        pressed: true,
       },
       {
         id: "4",
@@ -4638,61 +4602,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -4791,12 +4700,49 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -4814,7 +4760,6 @@ export const fixture = {
     ],
     open: true,
   },
-  /** Frame 67649. */
   openPhone: {
     title2: "Blocked kitchen sink",
     title: "Week of Monday 7 December",
@@ -5422,6 +5367,7 @@ export const fixture = {
       },
     ],
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -5431,12 +5377,12 @@ export const fixture = {
       {
         id: "2",
         day: "Tue 8",
-        pressed: true,
+        pressed: false,
       },
       {
         id: "3",
         day: "Wed 9",
-        pressed: false,
+        pressed: true,
       },
       {
         id: "4",
@@ -6242,10 +6188,12 @@ export const fixture = {
       },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -6262,61 +6210,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -6415,10 +6308,44 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     open: true,
   },
-  /** Frame 67927. */
   choosing: {
     title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
@@ -7026,59 +6953,31 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
+    toggleGroupItems: [
       {
         id: "1",
+        day: "Mon 7",
         pressed: false,
-        label: "Mon 7",
       },
       {
         id: "2",
+        day: "Tue 8",
         pressed: false,
-        label: "Tue 8",
       },
       {
         id: "3",
+        day: "Wed 9",
         pressed: true,
-        label: "Wed 9",
       },
       {
         id: "4",
+        day: "Thu 10",
         pressed: false,
-        label: "Thu 10",
       },
       {
         id: "5",
+        day: "Fri 11",
         pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
       },
     ],
     line4: "Plumber, gasfitter · Van 3",
@@ -7181,14 +7080,51 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     description:
       "No hot water at the kitchen sink · 301 King Street, Newtown · Leo Marchetti agreed Wed 9 Dec, before 7 am · 1 h · needs a gasfitter",
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -7202,33 +7138,6 @@ export const fixture = {
         meta: "By text · Mon 7 Dec, 4:47 pm",
         what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
         hasBody: false,
-      },
-    ],
-    toggleGroupItems: [
-      {
-        id: "1",
-        day: "Mon 7",
-        pressed: false,
-      },
-      {
-        id: "2",
-        day: "Tue 8",
-        pressed: false,
-      },
-      {
-        id: "3",
-        day: "Wed 9",
-        pressed: true,
-      },
-      {
-        id: "4",
-        day: "Thu 10",
-        pressed: false,
-      },
-      {
-        id: "5",
-        day: "Fri 11",
-        pressed: false,
       },
     ],
     visitChips17: [
@@ -7355,6 +7264,7 @@ export const fixture = {
         ],
       },
     ],
+    customer: "Corner Bakehouse",
     visitChips22: [
       {
         id: "1",
@@ -8023,7 +7933,6 @@ export const fixture = {
     ],
     choosing: true,
   },
-  /** Frame 68501. */
   choosingPhone: {
     title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
@@ -8631,59 +8540,31 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
+    toggleGroupItems: [
       {
         id: "1",
+        day: "Mon 7",
         pressed: false,
-        label: "Mon 7",
       },
       {
         id: "2",
+        day: "Tue 8",
         pressed: false,
-        label: "Tue 8",
       },
       {
         id: "3",
+        day: "Wed 9",
         pressed: true,
-        label: "Wed 9",
       },
       {
         id: "4",
+        day: "Thu 10",
         pressed: false,
-        label: "Thu 10",
       },
       {
         id: "5",
+        day: "Fri 11",
         pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
       },
     ],
     line4: "Plumber, gasfitter · Van 3",
@@ -8786,14 +8667,51 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     description:
       "No hot water at the kitchen sink · 301 King Street, Newtown · Leo Marchetti agreed Wed 9 Dec, before 7 am · 1 h · needs a gasfitter",
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -8807,33 +8725,6 @@ export const fixture = {
         meta: "By text · Mon 7 Dec, 4:47 pm",
         what: "Chloe Davies agreed Wed 9 Dec, 8 to 10 am",
         hasBody: false,
-      },
-    ],
-    toggleGroupItems: [
-      {
-        id: "1",
-        day: "Mon 7",
-        pressed: false,
-      },
-      {
-        id: "2",
-        day: "Tue 8",
-        pressed: false,
-      },
-      {
-        id: "3",
-        day: "Wed 9",
-        pressed: true,
-      },
-      {
-        id: "4",
-        day: "Thu 10",
-        pressed: false,
-      },
-      {
-        id: "5",
-        day: "Fri 11",
-        pressed: false,
       },
     ],
     visitChips17: [
@@ -8960,6 +8851,7 @@ export const fixture = {
         ],
       },
     ],
+    customer: "Corner Bakehouse",
     crewWeeks4: [
       {
         id: "1",
@@ -9628,11 +9520,11 @@ export const fixture = {
     ],
     choosing: true,
   },
-  /** Frame 68733. */
   sick: {
     title2: "Week of 7 Dec",
     title: "Week of Monday 7 December",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -10361,61 +10253,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -10514,12 +10351,49 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -11240,9 +11114,7 @@ export const fixture = {
     ],
     sick: true,
   },
-  /** Frame 69284. */
   none: {
-    emptyStateDescription: "8 visits to arrange.",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -11849,6 +11721,7 @@ export const fixture = {
     ],
     title2: "Week of 7 Dec",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -12545,61 +12418,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -12698,12 +12516,49 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -12844,10 +12699,9 @@ export const fixture = {
       },
     ],
     none: true,
+    emptyStateDescription: "8 visits to arrange.",
   },
-  /** Frame 69510. */
   nonePhone: {
-    emptyStateDescription: "8 visits to arrange.",
     title: "Week of Monday 7 December",
     dayHeads: [
       {
@@ -13454,6 +13308,7 @@ export const fixture = {
     ],
     title2: "Week of 7 Dec",
     description: "88 Marion Street, Leichhardt · Belle & Hart BH‑11885",
+    customer: "Corner Bakehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -14150,61 +14005,6 @@ export const fixture = {
       },
     ],
     title3: "Week of 7 Dec",
-    toggleGroupItems2: [
-      {
-        id: "1",
-        pressed: false,
-        label: "Mon 7",
-      },
-      {
-        id: "2",
-        pressed: false,
-        label: "Tue 8",
-      },
-      {
-        id: "3",
-        pressed: true,
-        label: "Wed 9",
-      },
-      {
-        id: "4",
-        pressed: false,
-        label: "Thu 10",
-      },
-      {
-        id: "5",
-        pressed: false,
-        label: "Fri 11",
-      },
-    ],
-    line3: "Apprentice · Van 2",
-    name3: "Liam Kelly",
-    visitChips11: [
-      {
-        id: "1",
-        time: "7 to 9 am",
-        what: "Replace toilet suite",
-        where: "Dulwich Hill",
-      },
-      {
-        id: "2",
-        time: "9 to 11 am",
-        what: "Blocked sewer, jet clean",
-        where: "Lewisham",
-      },
-      {
-        id: "3",
-        time: "10 am to 12 pm",
-        what: "Replace tempering valve",
-        where: "Stanmore",
-      },
-      {
-        id: "4",
-        time: "12 to 2 pm",
-        what: "Replace kitchen mixer",
-        where: "Ashfield",
-      },
-    ],
     visitChips16: [
       {
         id: "1",
@@ -14303,12 +14103,49 @@ export const fixture = {
           },
         ],
       },
+      {
+        id: "3",
+        line: "Apprentice · Van 2",
+        name: "Liam Kelly",
+        visitChips: [
+          {
+            id: "10",
+            time: "7 to 9 am",
+            what: "Replace toilet suite",
+            where: "Dulwich Hill",
+            state: "default",
+          },
+          {
+            id: "11",
+            time: "9 to 11 am",
+            what: "Blocked sewer, jet clean",
+            where: "Lewisham",
+            state: "default",
+          },
+          {
+            id: "12",
+            time: "10 am to 12 pm",
+            what: "Replace tempering valve",
+            where: "Stanmore",
+            state: "default",
+          },
+          {
+            id: "13",
+            time: "12 to 2 pm",
+            what: "Replace kitchen mixer",
+            where: "Ashfield",
+            state: "default",
+          },
+        ],
+      },
     ],
     window: "Wed 9 Dec, 8 to 10 am",
-    crew: "Sam Okafor, Van 1",
+    crewName: "Sam Okafor",
+    van: "Van 1",
     lengthAndLicence: "1 h · Plumber",
     phone: "0405 555 334",
     name5: "Chloe Davies",
+    partyRole: "Tenant",
     timelineEntries: [
       {
         id: "1",
@@ -14449,5 +14286,6 @@ export const fixture = {
       },
     ],
     none: true,
+    emptyStateDescription: "8 visits to arrange.",
   },
 } satisfies Record<string, Partial<WeekByPersonViewProps>>;

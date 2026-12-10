@@ -87,6 +87,8 @@ export function peopleOfWeek(runsByDay: Run[][]): PersonWeek[] {
 /** A visit with a time agreed and nobody on it yet, to give its crew. */
 export interface Choosing {
   visitId: string;
+  /** Whom the visit is for, in the page's note. */
+  customer: string;
   /** Where and for whom, under the page's note. */
   line: string;
 }
@@ -196,10 +198,8 @@ export function ScheduleWeek({
     })),
   }));
   const phone = people.map((p) => ({ ...row(p), visitChips: (p.days[shownAt] ?? []).map(chip) }));
-  // On a phone the last rows are drawn apart (no line under the last): the last one, and in a
-  // visit open the one before it too.
+  // On a phone the last row is drawn apart (no line under it).
   const lastRow = phone[phone.length - 1];
-  const beforeLast = phone[phone.length - 2];
   const book = onBook ? { onClick: onBook } : { disabled: true };
   const open = opened !== null && jobs !== undefined;
   const crewOf = (visit: DayVisit) => visit.crew.map((c) => c.name).join(", ");
@@ -223,8 +223,9 @@ export function ScheduleWeek({
         none={people.length === 0 && !choosing}
         open={open && !choosing}
         choosing={Boolean(choosing)}
+        customer={choosing?.customer ?? ""}
         title={`Week of ${formatDay(first, { weekday: "long", month: "long", year: false })}`}
-        // The phone's page header says the week short; with a visit open, title2 is its sheet's.
+        // The phone's page header says the week short.
         title3={`Week of ${formatDay(first, { year: false })}`}
         previousPress={{ onClick: () => setPicked(addDays(first, -7)) }}
         nextPress={{ onClick: () => setPicked(addDays(first, 7)) }}
@@ -254,37 +255,32 @@ export function ScheduleWeek({
           pressed: day === shownDay,
           toggleGroupItemPress: { onClick: () => setChosenDay(day) },
         }))}
-        toggleGroupItems2={days.map((day) => ({
-          id: day,
-          label: dayName(day),
-          pressed: day === shownDay,
-          toggleGroupItemPress: { onClick: () => setChosenDay(day) },
-        }))}
         crewWeeks2={phone.slice(0, -1)}
         crewWeeks5={phone.slice(0, -1)}
-        crewWeeks3={phone.slice(0, -2)}
-        line3={beforeLast?.line ?? ""}
-        name3={beforeLast?.name ?? ""}
-        personBandPress3={beforeLast?.personBandPress}
-        visitChips11={beforeLast?.visitChips ?? []}
+        crewWeeks3={phone.slice(0, -1)}
         line4={lastRow?.line ?? ""}
         name4={lastRow?.name ?? ""}
         personBandPress4={lastRow?.personBandPress}
         visitChips16={lastRow?.visitChips ?? []}
         visitChips22={lastRow?.visitChips ?? []}
         visitChips17={lastRow?.visitChips ?? []}
-        title2={opened ? opened.title : `Week of ${formatDay(first, { year: false })}`}
+        title2={opened?.title ?? ""}
         window={
           openVisit?.arrivalWindow ??
           (opened
             ? `${formatDay(opened.startsAt, { zone, weekday: "short", year: false })}, ${formatClockRange(opened.startsAt, opened.endsAt, zone)}`
             : "")
         }
-        crew={opened ? crewOf(opened) : ""}
+        crewName={opened ? crewOf(opened) : ""}
+        // A van is not in the roster yet, nor a crew place's id in the day's visits: the van and
+        // taking someone off the visit (removeCrew) wait for them.
+        van=""
+        removeCrewPress={{ disabled: true }}
         lengthAndLicence={[minutes !== null ? plural(minutes, "min") : "", opened?.kind]
           .filter(Boolean)
           .join(" · ")}
         name5={summary?.data?.customer ?? ""}
+        partyRole={"Tenant" /* TODO-words: the party's role is not in the job's summary yet */}
         // The client's phone is not in the job's summary: texting and calling wait for it.
         phone=""
         textPress={{ disabled: true }}

@@ -41,7 +41,7 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    photos2: [
+    photos3: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -72,7 +72,7 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos3: [
+    photos4: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -129,7 +129,16 @@ export const fixture = {
       },
     ],
     cost: "$185.00 including GST, within the $250 limit",
-    caption: "Before: tap dripping at the spindle",
+    photos2: [
+      {
+        id: "1",
+        caption: "Before: tap dripping at the spindle",
+      },
+      {
+        id: "2",
+        caption: "After: new washer and O-ring, no drip",
+      },
+    ],
   },
   mainPhone: {
     subtitle2:
@@ -168,7 +177,7 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    photos2: [
+    photos3: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -199,7 +208,7 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos3: [
+    photos4: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -256,7 +265,16 @@ export const fixture = {
       },
     ],
     cost: "$185.00 including GST, within the $250 limit",
-    caption: "Before: tap dripping at the spindle",
+    photos2: [
+      {
+        id: "1",
+        caption: "Before: tap dripping at the spindle",
+      },
+      {
+        id: "2",
+        caption: "After: new washer and O-ring, no drip",
+      },
+    ],
   },
   noPhoto: {
     subtitle2:
@@ -334,7 +352,7 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos2: [
+    photos3: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -373,8 +391,17 @@ export const fixture = {
       },
     ],
     subtitle: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
-    caption: "Before: tap dripping at the spindle",
-    photos3: [
+    photos2: [
+      {
+        id: "1",
+        caption: "Before: tap dripping at the spindle",
+      },
+      {
+        id: "2",
+        caption: "After: new washer and O-ring, no drip",
+      },
+    ],
+    photos4: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -458,7 +485,7 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos2: [
+    photos3: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",
@@ -497,8 +524,17 @@ export const fixture = {
       },
     ],
     subtitle: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
-    caption: "Before: tap dripping at the spindle",
-    photos3: [
+    photos2: [
+      {
+        id: "1",
+        caption: "Before: tap dripping at the spindle",
+      },
+      {
+        id: "2",
+        caption: "After: new washer and O-ring, no drip",
+      },
+    ],
+    photos4: [
       {
         id: "1",
         caption: "Before: tap dripping at the spindle",

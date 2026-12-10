@@ -37,7 +37,7 @@
       "name": "Button",
       "notes": "variant=quiet is the quiet prop and variant=destructive the destructive prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
       "source": "blocks/native-base/button.tsx",
-      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{variant ? \" destructive\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
+      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{variant ? \" destructive\" : \"\"}{state ? \" disabled\" : \"\"}{state ? \" busy\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
       "values": {
         "size": {
           "large": "large"
@@ -410,6 +410,7 @@
       "language": "react",
       "importPath": "./native-base/photo.tsx",
       "name": "Photo",
+      "notes": "Fills its container: an instance set to fill width and height is the code's size; the picture at uri is cropped to cover, and the figure stays whole and centred.",
       "template": "<Photo subject={subject} uri=… label=… />",
       "source": "blocks/native-base/photo.tsx",
       "values": {

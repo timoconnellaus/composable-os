@@ -137,7 +137,7 @@ export const DATA = [
       if (sample !== undefined && !new RegExp(`\\d ${MONTH}`, "i").test(s)) return x;
       const opts = [];
       const day = s.match(new RegExp(`^(${DAY})`, "i"));
-      if (day) opts.push(`weekday: "${/^[A-Za-z]{4,}day/i.test(day[0]) ? "long" : "short"}"`);
+      if (day) opts.push(`weekday: "${/^[A-Za-z]{3,}day/i.test(day[0]) ? "long" : "short"}"`);
       if (
         new RegExp(`\\d ${MONTH}`, "i").test(s) &&
         /\d (January|February|March|April|June|July|August|September|October|November|December)\b/i.test(

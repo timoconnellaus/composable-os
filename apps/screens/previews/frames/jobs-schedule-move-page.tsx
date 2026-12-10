@@ -35,10 +35,6 @@ function afterTheMove(): Partial<WeekByPersonViewProps> {
       ...t,
       pressed: i === THURSDAY,
     })),
-    toggleGroupItems2: week.main.toggleGroupItems2.map((t, i) => ({
-      ...t,
-      pressed: i === THURSDAY,
-    })),
     crewWeeks2: week.main.crewWeeks2.map((row, i) => ({
       ...row,
       visitChips: dayOf(i),
