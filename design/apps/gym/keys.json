@@ -7885,7 +7885,7 @@
       " / Someone to see, opened / Sheet / header\nSofia Bianchi": "{personName}"
     },
     "Memberships / End a membership · phone": {
-      " / End a membership · phone / Gym shell / Shell / page / body / content / OptionCard / words\nToday": "{title}"
+      " / End a membership · phone / Gym shell / Shell / page / body / content / RadioGroup / items / OptionCard / words\nToday": "{title}"
     },
     "Memberships / Sign someone up": {
       " / Sign someone up / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row\nThe Athlete": "{fact1}"
