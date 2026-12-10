@@ -39,7 +39,7 @@
     "skin": "web",
     "width": 1024,
     "height": 1833,
-    "fingerprint": "13d4ff2117bc88b9"
+    "fingerprint": "636325f40ea8b5f5"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -207,7 +207,7 @@
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "5c6ba9ce03ca49fb"
+    "fingerprint": "188fa88fced99cc0"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -393,13 +393,13 @@
     "skin": "web",
     "width": 880,
     "height": 1519,
-    "fingerprint": "397c052af0096aa9"
+    "fingerprint": "5eccaa2850564adf"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1024,
     "height": 2927,
-    "fingerprint": "a83f669a4c92d2c7"
+    "fingerprint": "f9d2b764a37fe621"
   },
   "programs-class-today": {
     "skin": "web",
@@ -459,7 +459,7 @@
     "skin": "web",
     "width": 1024,
     "height": 355,
-    "fingerprint": "14d778657b2579a2"
+    "fingerprint": "d3b23b1a75ccabce"
   },
   "programs-progress": {
     "skin": "web",
@@ -807,7 +807,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "86a38a20d7f254b2"
+    "fingerprint": "77bda1c50703bc66"
   },
   "ui-label": {
     "skin": "web",
@@ -927,7 +927,7 @@
     "skin": "web",
     "width": 640,
     "height": 528,
-    "fingerprint": "ca7e5c84ef8a76c9"
+    "fingerprint": "7d55e88539848675"
   },
   "ui-side-panel": {
     "skin": "web",
@@ -939,7 +939,7 @@
     "skin": "web",
     "width": 320,
     "height": 168,
-    "fingerprint": "266c687edd86ecfd"
+    "fingerprint": "3f2125b6f27dd67f"
   },
   "ui-skeleton": {
     "skin": "web",
