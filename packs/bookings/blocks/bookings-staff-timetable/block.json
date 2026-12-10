@@ -1,0 +1,22 @@
+{
+  "name": "bookings-staff-timetable",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": ["x.bookings.day"],
+  "files": ["timetable.tsx", "timetable-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-page-layout",
+    "ui-schedule",
+    "ui-separator",
+    "ui-toggle-group",
+    "ui-utils",
+    "ui-week"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

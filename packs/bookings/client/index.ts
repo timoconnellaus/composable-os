@@ -164,6 +164,11 @@ export function classTime(
   return `${day}, ${formatClockRange(klass.startsAt, klass.endsAt, zone)}`;
 }
 
+/** How full a class is, for staff: "7 of 12" (places taken of its places), "7 booked" when unlimited. */
+export function takenLabel(klass: { booked: number; places: number | null }): string {
+  return klass.places == null ? `${klass.booked} booked` : `${klass.booked} of ${klass.places}`;
+}
+
 /** What a class's places say ("5 places left", "Full"), from the host's numbers. */
 export function placesLabel(places: TimetableClass["places"]): string {
   if (places.status === "sold_out") return "Full";

@@ -41,6 +41,11 @@
       "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
       "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
     },
+    "bookings-staff-timetable": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx#StaffTimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-staff-timetable.ts"
+    },
     "bookings-timetable": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
@@ -542,6 +547,38 @@
       "id": "82878",
       "screen": "bookings-my-code",
       "state": "main"
+    },
+    {
+      "id": "10150",
+      "screen": "bookings-staff-timetable",
+      "state": "main"
+    },
+    {
+      "id": "16465",
+      "screen": "bookings-staff-timetable",
+      "state": "mainPhone"
+    },
+    {
+      "id": "17536",
+      "screen": "bookings-staff-timetable",
+      "state": "empty"
+    },
+    {
+      "id": "19153",
+      "screen": "bookings-staff-timetable",
+      "state": "emptyPhone"
+    },
+    {
+      "id": "195268",
+      "screen": "bookings-staff-timetable",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "195723",
+      "screen": "bookings-staff-timetable",
+      "state": "mainPhone",
+      "theme": "dark"
     },
     {
       "id": "26351",

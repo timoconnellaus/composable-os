@@ -62,7 +62,9 @@ The owner's 14 places, in order (the `admin` menu; `member` and `viewer` see the
 down by what they may open):
 
 1. **Today**: what needs doing now: today's page with its checklists, tasks, approvals and the desk.
-2. **Classes**: the timetable, booking someone in, appointments, bookings and weekly classes.
+2. **Classes**: the timetable (the Bookings pack's staff week screen, `bookings/timetable`: a class
+   opens its class list; the classes' own list is reached from its empty week), booking someone
+   in, appointments, bookings and weekly classes.
 3. **Members**: everyone, memberships and passes, people to review, recent activity.
 4. **Programs**: programs, the exercise bank, who has what, the builder.
 5. **Courses**: courses, bundles and students.

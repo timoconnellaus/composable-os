@@ -199,6 +199,12 @@ function PackScreenView({
       screen: (key, record) =>
         `/s/${screen.pack}/${key}${record ? `?record=${encodeURIComponent(record)}` : ""}`,
       record: recordHref,
+      list: (object) =>
+        object === "person"
+          ? "/people"
+          : object === "organisation"
+            ? "/organisations"
+            : `/x/${object}`,
       go: (href) => void navigate({ to: href }),
     }),
     [screen.pack, navigate],

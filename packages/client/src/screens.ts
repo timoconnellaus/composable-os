@@ -9,6 +9,8 @@ export interface ScreenLinks {
   screen(key: string, record?: string): string;
   /** The address of a record's page. */
   record(object: string, id: string): string;
+  /** The address of an object's list (a class's settings: `bookings.class`). */
+  list(object: string): string;
   /** Goes to an address these gave, in the admin. */
   go(href: string): void;
 }

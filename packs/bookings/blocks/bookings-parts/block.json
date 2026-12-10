@@ -10,7 +10,6 @@
     "website-page.tsx",
     "website-timetable-desktop.tsx",
     "website-timetable-phone.tsx",
-    "week-timetable.tsx",
     "LICENSE"
   ],
   "dependsOn": [
@@ -19,10 +18,7 @@
     "ui-page-layout",
     "ui-queue",
     "ui-record",
-    "ui-schedule",
-    "ui-separator",
-    "ui-utils",
-    "ui-week"
+    "ui-utils"
   ],
   "packages": {
     "@composable-os/client": "*"
