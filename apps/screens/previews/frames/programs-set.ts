@@ -10,9 +10,12 @@ export const fixture = {
     reps: 5,
     load: "67.5",
     setTitle: "Set 3",
+    unit: "reps",
     reps2: 4,
+    unit2: "kg",
     weight: 67.5,
-    effort: "8",
+    unit3: "RPE",
+    effort: 8,
     n: 3,
   },
 } satisfies Record<string, Partial<SetViewProps>>;

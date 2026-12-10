@@ -9,23 +9,27 @@ import { Banner } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 
-export interface CorrectSetViewStepper
-  extends Pick<ComponentProps<typeof Stepper>, "onChange" | "label"> {
-  id: string;
-  caption: NonNullable<ComponentProps<typeof Stepper>["caption"]>;
-  value: NonNullable<ComponentProps<typeof Stepper>["value"]>;
-}
-
 export interface CorrectSetViewProps {
   refused?: boolean;
   day: string;
   reps: number;
   load: number;
   setTitle: string;
-  steppers: CorrectSetViewStepper[];
+  unit: string;
+  reps2: ComponentProps<typeof Stepper>["value"];
+  unit2: string;
+  weight: ComponentProps<typeof Stepper>["value"];
+  unit3: string;
+  effort: ComponentProps<typeof Stepper>["value"];
   n: number;
   reason: string;
   loggedBack: ComponentProps<typeof BackHeader>["onBack"];
+  nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
+  nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
+  nativeStepperChange2: ComponentProps<typeof Stepper>["onChange"];
+  nativeStepperLabel2: ComponentProps<typeof Stepper>["label"];
+  nativeStepperChange3: ComponentProps<typeof Stepper>["onChange"];
+  nativeStepperLabel3: ComponentProps<typeof Stepper>["label"];
   saveSetPress: ComponentProps<typeof Button>["onPress"];
   removeThisSetPress: ComponentProps<typeof Button>["onPress"];
 }
@@ -36,10 +40,21 @@ export function CorrectSetView({
   reps,
   load,
   setTitle,
-  steppers,
+  unit,
+  reps2,
+  unit2,
+  weight,
+  unit3,
+  effort,
   n,
   reason,
   loggedBack,
+  nativeStepperChange,
+  nativeStepperLabel,
+  nativeStepperChange2,
+  nativeStepperLabel2,
+  nativeStepperChange3,
+  nativeStepperLabel3,
   saveSetPress,
   removeThisSetPress,
 }: CorrectSetViewProps) {
@@ -58,17 +73,33 @@ export function CorrectSetView({
                     line={`Logged ${reps} reps @ ${load} kg` /* TODO-words */}
                   />
                 </View>
-                {steppers.map((stepper) => (
-                  <View key={stepper.id} style={{ alignSelf: "stretch" }}>
-                    <Stepper
-                      label={stepper.label}
-                      value={stepper.value}
-                      size="large"
-                      caption={stepper.caption}
-                      onChange={stepper.onChange}
-                    />
-                  </View>
-                ))}
+                <View style={{ alignSelf: "stretch" }}>
+                  <Stepper
+                    label={nativeStepperLabel}
+                    value={reps2}
+                    size="large"
+                    caption={unit}
+                    onChange={nativeStepperChange}
+                  />
+                </View>
+                <View style={{ alignSelf: "stretch" }}>
+                  <Stepper
+                    label={nativeStepperLabel2}
+                    value={weight}
+                    size="large"
+                    caption={unit2}
+                    onChange={nativeStepperChange2}
+                  />
+                </View>
+                <View style={{ alignSelf: "stretch" }}>
+                  <Stepper
+                    label={nativeStepperLabel3}
+                    value={effort}
+                    size="large"
+                    caption={unit3}
+                    onChange={nativeStepperChange3}
+                  />
+                </View>
               </>
             }
           </Screen>
@@ -86,17 +117,33 @@ export function CorrectSetView({
                     line={`Logged ${reps} reps @ ${load} kg` /* TODO-words */}
                   />
                 </View>
-                {steppers.map((stepper) => (
-                  <View key={stepper.id} style={{ alignSelf: "stretch" }}>
-                    <Stepper
-                      label={stepper.label}
-                      value={stepper.value}
-                      size="large"
-                      caption={stepper.caption}
-                      onChange={stepper.onChange}
-                    />
-                  </View>
-                ))}
+                <View style={{ alignSelf: "stretch" }}>
+                  <Stepper
+                    label={nativeStepperLabel}
+                    value={reps2}
+                    size="large"
+                    caption={unit}
+                    onChange={nativeStepperChange}
+                  />
+                </View>
+                <View style={{ alignSelf: "stretch" }}>
+                  <Stepper
+                    label={nativeStepperLabel2}
+                    value={weight}
+                    size="large"
+                    caption={unit2}
+                    onChange={nativeStepperChange2}
+                  />
+                </View>
+                <View style={{ alignSelf: "stretch" }}>
+                  <Stepper
+                    label={nativeStepperLabel3}
+                    value={effort}
+                    size="large"
+                    caption={unit3}
+                    onChange={nativeStepperChange3}
+                  />
+                </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <Banner tone="attention" message={reason} />
                 </View>
