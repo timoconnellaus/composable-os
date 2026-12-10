@@ -1575,10 +1575,8 @@ export function ProgramList({
         buttons: [
           {
             id: out.programId,
-            openProgramPress: {
-              onClick: () => onOpen(out.programId),
-              children: `Open ${out.title}`,
-            },
+            program: out.title,
+            openProgramPress: { onClick: () => onOpen(out.programId) },
           },
         ],
       },

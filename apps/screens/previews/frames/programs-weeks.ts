@@ -641,6 +641,8 @@ export const fixture = {
     unit: "kg",
     value82: 12.5,
     value83: "1:30",
+    first: 5,
+    last: 6,
   },
   /** Frame 160902. */
   cellOpen: {
@@ -1280,5 +1282,7 @@ export const fixture = {
     value82: 12.5,
     value83: "1:30",
     cellOpen: true,
+    first: 5,
+    last: 6,
   },
 } satisfies Record<string, Partial<WeeksViewProps>>;

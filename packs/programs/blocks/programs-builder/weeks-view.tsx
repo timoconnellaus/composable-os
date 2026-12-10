@@ -126,6 +126,8 @@ export interface WeeksViewProps {
   valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
   value83: string;
   valueSetCell2?: Partial<ComponentProps<typeof SetCell>>;
+  first: number;
+  last: number;
   copyToWeeksPress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
   openInSessionsPress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
   selectTriggerChildren?: ReactNode;
@@ -192,6 +194,8 @@ export function WeeksView({
   valueSetCell,
   value83,
   valueSetCell2,
+  first,
+  last,
   copyToWeeksPress,
   openInSessionsPress,
   selectTriggerChildren,
@@ -545,9 +549,9 @@ export function WeeksView({
                   hasSet={false}
                 />
                 <DropdownMenuSeparator className="self-stretch" />
-                <DropdownMenuItem className="self-stretch" variant="default" {...copyToWeeksPress}>
-                  {"Copy to weeks 5 and 6" /* TODO-words */}
-                </DropdownMenuItem>
+                <DropdownMenuItem className="self-stretch" variant="default" {...copyToWeeksPress}>{
+                  `Copy to weeks ${first} and ${last}` /* TODO-words */
+                }</DropdownMenuItem>
                 <DropdownMenuItem
                   className="self-stretch"
                   variant="default"
