@@ -516,7 +516,42 @@ export function sizingOf(n) {
 }
 
 /** How a layer sizes in its parent's auto layout. */
+/**
+ * A layer whose proportions the design locks (a photo held to 3:4) keeps them: its height follows
+ * its width (an aspect ratio), not the height its sample was drawn at.
+ */
 function sizeTokens(ctx, n, parentLayout, isRoot) {
+  const out = sizeTokensOf(ctx, n, parentLayout, isRoot);
+  const s = sizingOf(n);
+  if (
+    isRoot ||
+    n.constrain_proportions !== true ||
+    !(n.width > 0 && n.height > 0) ||
+    (s.h === "fill" && s.v === "fill")
+  )
+    return out;
+  const native = ctx.platform === "native";
+  const [w, h] = ratioOf(n.width, n.height);
+  const tall = native ? /^(height|minHeight|maxHeight):/ : /^(h|min-h|max-h|md:h)-/;
+  const grow = native ? /^(flex:1|minHeight:0)$/ : /^(flex-1|min-h-0)$/;
+  // In a column the height is what the ratio sets, so the layer no longer grows into it.
+  const vertical = parentLayout?.mode === "vertical";
+  return [
+    ...out.filter((t) => !tall.test(t) && !(vertical && grow.test(t))),
+    native ? `aspectRatio:${w} / ${h}` : `aspect-[${w}/${h}]`,
+  ];
+}
+
+/** A width and height as their smallest whole ratio (171 by 228 is 3 by 4), else as drawn. */
+function ratioOf(width, height) {
+  const W = Math.round(width);
+  const H = Math.round(height);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const g = gcd(W, H) || 1;
+  return [W / g, H / g];
+}
+
+function sizeTokensOf(ctx, n, parentLayout, isRoot) {
   const out = [];
   const c = { ...(n.child_layout ?? {}), sizing_h: sizingOf(n).h, sizing_v: sizingOf(n).v };
   const native = ctx.platform === "native";
@@ -2634,7 +2669,8 @@ function buildPart(ctx, n, el, parentLayout) {
     ctx.platform === "native" &&
     ctx.mode === "screen" &&
     n.overrides?.includes("resizing") &&
-    sizingOf(n).v === "fixed"
+    sizingOf(n).v === "fixed" &&
+    n.constrain_proportions !== true
   ) {
     const h = typeof n.height === "number" ? n.height : info.comp?.height;
     if (typeof h === "number") {

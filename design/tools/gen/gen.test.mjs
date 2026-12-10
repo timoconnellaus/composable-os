@@ -143,6 +143,34 @@ const row = (extra = {}) => ({
   ...extra,
 });
 
+describe("a layer whose proportions are locked", () => {
+  const layers = [
+    frame(2, 1, {
+      layout: row({ mode: "vertical", gap: 8, padding: [0, 0, 0, 0], cross_align: "min" }),
+      bound: { gap: "V:s2" },
+    }),
+    // A photo held to 3:4, drawn 120 by 160, as wide as its column.
+    frame(3, 2, {
+      child_layout: { sizing_h: "fill", sizing_v: "fixed" },
+      width: 120,
+      height: 160,
+      constrain_proportions: true,
+    }),
+  ];
+  it("keeps its ratio on the web: its height follows its width", () => {
+    const r = gen(layers, 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('className="shrink-0 self-stretch aspect-[3/4]"');
+    expect(r.code).not.toMatch(/h-40/);
+  });
+  it("keeps its ratio on a phone", () => {
+    const r = gen(layers, 2, { native: true });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/aspectRatio: 3 \/ 4/);
+    expect(r.code).not.toMatch(/height: 160/);
+  });
+});
+
 describe("auto layout", () => {
   it("is flex with gap, padding and alignment from the bound steps", () => {
     const r = gen(
