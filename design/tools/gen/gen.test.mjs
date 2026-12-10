@@ -7,7 +7,15 @@ import { framesToCheck, PAGE_MAX, SPARSE, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText, headingLevel, pinned, sampleDay, semanticsOf, valuesIn } from "./core.mjs";
+import {
+  classifyText,
+  headingLevel,
+  merge,
+  pinned,
+  sampleDay,
+  semanticsOf,
+  valuesIn,
+} from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable } from "./generate.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -3416,5 +3424,33 @@ describe("a nested part the part exposes (an exposed instance)", () => {
     const data = JSON.stringify(r.fixture);
     expect(data).toContain('"value":"2 tries"');
     expect(data).toContain('"checked":true');
+  });
+});
+
+describe("children merged across states", () => {
+  const el = (...keys) => ({
+    key: "root",
+    tokens: [],
+    children: keys.map((key) => ({ key, tokens: [], children: [] })),
+  });
+  it("are written in an order every state agrees with: a sheet before the dialog drawn over it", () => {
+    // The week (S, T), the late cancel's dialog alone (D), the in-time cancel's sheet then dialog.
+    const m = merge(
+      new Map([
+        [0, el("S", "T")],
+        [1, el("D")],
+        [2, el("S", "D")],
+      ]),
+    );
+    expect(m.children.map((c) => [...c.per.values()][0].key)).toEqual(["S", "D", "T"]);
+  });
+  it("keep the first-seen order where the states disagree", () => {
+    const m = merge(
+      new Map([
+        [0, el("A", "B")],
+        [1, el("B", "A")],
+      ]),
+    );
+    expect(m.children.map((c) => [...c.per.values()][0].key)).toEqual(["A", "B"]);
   });
 });

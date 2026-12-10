@@ -3211,6 +3211,36 @@ export function buildSet(ctx, set) {
 // ---- printing
 
 /**
+ * Puts `keys` (in place) in an order every variant's children agree with, where one exists,
+ * keeping the first-seen order otherwise: a sheet that one state draws before its dialog is
+ * written before it, though another state drew that dialog first (a later layer is on top).
+ */
+function agreeOrder(keys, perVariant) {
+  const after = new Map(keys.map((k) => [k, new Set()]));
+  const before = new Map(keys.map((k) => [k, 0]));
+  for (const [, el] of perVariant)
+    for (let i = 1; i < el.children.length; i++) {
+      const a = el.children[i - 1].key;
+      const b = el.children[i].key;
+      if (a === b || after.get(a).has(b)) continue;
+      after.get(a).add(b);
+      before.set(b, before.get(b) + 1);
+    }
+  const out = [];
+  const ready = keys.filter((k) => before.get(k) === 0);
+  while (ready.length) {
+    ready.sort((a, b) => keys.indexOf(a) - keys.indexOf(b));
+    const k = ready.shift();
+    out.push(k);
+    for (const b of after.get(k)) {
+      before.set(b, before.get(b) - 1);
+      if (before.get(b) === 0) ready.push(b);
+    }
+  }
+  if (out.length === keys.length) keys.splice(0, keys.length, ...out);
+}
+
+/**
  * Merges one element across variants: {key, per: Map(variant -> element), children}. The children
  * are written in the first variant's order; with `reorder` (the web), a variant that draws another
  * layer first (a phone's side column before its main one) gives that layer `order-first`, which
@@ -3230,6 +3260,7 @@ export function merge(perVariant, { reorder = false } = {}) {
       last = keyOrder.indexOf(ch.key);
     }
   }
+  agreeOrder(keyOrder, perVariant);
   if (reorder)
     for (const [, el] of perVariant) {
       const own = el.children.map((ch) => ch.key);
