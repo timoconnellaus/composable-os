@@ -349,7 +349,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 
 ### classList
 
-A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
+A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
 
 |  |  |
 | --- | --- |
@@ -394,6 +394,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedBy` | string or null | yes |   |   |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
+| `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 
