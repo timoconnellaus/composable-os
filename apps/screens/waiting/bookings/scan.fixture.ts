@@ -175,6 +175,7 @@ export const fixture = {
   /** Frame 87810. */
   cameraOffPhone: {
     scanCamera,
+    emptyStateDescription: "Turn it on for this site in the browser.",
     workRows: [
       {
         id: "1",

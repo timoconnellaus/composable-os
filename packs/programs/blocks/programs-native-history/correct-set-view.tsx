@@ -10,20 +10,20 @@ import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 
 export interface CorrectSetViewStepper
-  extends Pick<ComponentProps<typeof Stepper>, "onChange" | "caption" | "label"> {
+  extends Pick<ComponentProps<typeof Stepper>, "onChange" | "label"> {
   id: string;
+  caption: NonNullable<ComponentProps<typeof Stepper>["caption"]>;
   value: NonNullable<ComponentProps<typeof Stepper>["value"]>;
 }
 
 export interface CorrectSetViewProps {
   refused?: boolean;
   day: string;
-  reps: number;
-  load: number;
   setTitle: string;
   steppers: CorrectSetViewStepper[];
   n: number;
   reason: string;
+  loggedLine: ComponentProps<typeof BackHeader>["line"];
   loggedBack: ComponentProps<typeof BackHeader>["onBack"];
   saveSetPress: ComponentProps<typeof Button>["onPress"];
   removeThisSetPress: ComponentProps<typeof Button>["onPress"];
@@ -32,12 +32,11 @@ export interface CorrectSetViewProps {
 export function CorrectSetView({
   refused = false,
   day,
-  reps,
-  load,
   setTitle,
   steppers,
   n,
   reason,
+  loggedLine,
   loggedBack,
   saveSetPress,
   removeThisSetPress,
@@ -54,7 +53,7 @@ export function CorrectSetView({
                     back={formatDay(day, { weekday: "short", year: false })}
                     onBack={loggedBack}
                     title={setTitle}
-                    line={`Logged ${reps} reps @ ${load} kg` /* TODO-words */}
+                    line={loggedLine}
                   />
                 </View>
                 {steppers.map((stepper) => (
@@ -62,6 +61,7 @@ export function CorrectSetView({
                     <Stepper
                       label={stepper.label}
                       value={stepper.value}
+                      size="large"
                       caption={stepper.caption}
                       onChange={stepper.onChange}
                     />
@@ -81,7 +81,7 @@ export function CorrectSetView({
                     back={formatDay(day, { weekday: "short", year: false })}
                     onBack={loggedBack}
                     title={setTitle}
-                    line={`Logged ${reps} reps @ ${load} kg` /* TODO-words */}
+                    line={loggedLine}
                   />
                 </View>
                 {steppers.map((stepper) => (
@@ -89,6 +89,7 @@ export function CorrectSetView({
                     <Stepper
                       label={stepper.label}
                       value={stepper.value}
+                      size="large"
                       caption={stepper.caption}
                       onChange={stepper.onChange}
                     />

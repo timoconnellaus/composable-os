@@ -182,8 +182,14 @@ function abstractRows(ctx, units, name) {
     dissolved.add(p);
     for (const [r, map] of renames.entries())
       if (map.has(p)) {
-        fields.delete(map.get(p));
-        delete rows[r][map.get(p)];
+        const f = map.get(p);
+        delete rows[r][f];
+        // A field another row's own prop still names (a block's note, where another block's
+        // row note was taken by the list inside) stays.
+        const still = renames.some((m) =>
+          [...m.entries()].some(([q, g]) => g === f && !dissolved.has(q)),
+        );
+        if (!still) fields.delete(f);
       }
   };
   const swap = (expr, r) =>
@@ -294,6 +300,15 @@ function abstractRows(ctx, units, name) {
     // are not one list (two buttons).
     const kinds = new Set(vs.map((x) => x.kind));
     kinds.delete("none");
+    // Keyed words some rows show and others do not (a visit's "Window ends 12 pm") are each row's
+    // to say or leave out: an optional field, the words the key gives.
+    if (kinds.size === 1 && kinds.has("key") && keys.size === 2 && keys.has("none")) {
+      const f = field(wanted, typeOf?.() ?? "string", true);
+      vs.forEach((x, r) => {
+        if (x.kind === "key") rows[r][f] = x.words;
+      });
+      return { expr: `${item}.${f}` };
+    }
     if (kinds.size !== 1 || kinds.has("key") || kinds.has("other")) {
       why(`"${wanted}" differs: ${[...keys].slice(0, 3).join(" / ")}`);
       return null;

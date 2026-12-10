@@ -336,6 +336,7 @@ export function UnpaidInvoicesView({
               </>
             }
             attached={"With invoice INV‑1019" /* TODO-words */}
+            hasActions
             hasAttached
             hasSubject
             subject={
@@ -496,6 +497,7 @@ export function UnpaidInvoicesView({
                       </>
                     }
                     attached={"With invoice INV‑1019" /* TODO-words */}
+                    hasActions
                     hasAttached
                     hasSubject
                     subject={
@@ -798,9 +800,9 @@ export function UnpaidInvoicesView({
                 <DialogDescription>{description}</DialogDescription>
               </DialogHeader>
               {
-                <>
+                <div className="flex flex-col gap-3 self-stretch">
                   <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Amount paid" /* TODO-words */}</FieldLabel>
@@ -812,7 +814,7 @@ export function UnpaidInvoicesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Date paid" /* TODO-words */}</FieldLabel>
@@ -830,7 +832,7 @@ export function UnpaidInvoicesView({
                       }
                     </Field>
                   </div>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"How it was paid" /* TODO-words */}</FieldLabel>
@@ -847,7 +849,7 @@ export function UnpaidInvoicesView({
                       </>
                     }
                   </Field>
-                </>
+                </div>
               }
               <DialogFooter>
                 {

@@ -71,16 +71,31 @@ export function MyResultsView({
                   label={barChartLabel}
                   columns={
                     <>
-                      <BarColumn tone="main" value="55" label={month} share={barColumnShare} />
-                      <BarColumn tone="main" value="60" label={month2} share={barColumnShare2} />
-                      <BarColumn tone="main" value={value} label={month3} share={barColumnShare3} />
-                      <BarColumn tone="main" value="65" label={month4} share={barColumnShare4} />
-                      <BarColumn
-                        tone="main"
-                        value={weight}
-                        label={month5}
-                        share={barColumnShare5}
-                      />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn tone="main" value="55" label={month} share={barColumnShare} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn tone="main" value="60" label={month2} share={barColumnShare2} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn
+                          tone="main"
+                          value={value}
+                          label={month3}
+                          share={barColumnShare3}
+                        />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn tone="main" value="65" label={month4} share={barColumnShare4} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn
+                          tone="main"
+                          value={weight}
+                          label={month5}
+                          share={barColumnShare5}
+                        />
+                      </View>
                     </>
                   }
                 />

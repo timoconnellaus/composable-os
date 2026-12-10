@@ -20,9 +20,11 @@
 // The tools in tools.ts compose the host's operations and add no rules of their own.
 import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
+import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import { LAYOUT_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
 import {
   assign,
+  bankUsage,
   classToday,
   draft,
   history,
@@ -111,52 +113,24 @@ export default defineExtension({
           type: "select",
           label: "Theme",
           editableOptions: true,
-          options: [
-            { value: "mobility", label: "Mobility" },
-            { value: "strength", label: "Strength" },
-            { value: "handstands", label: "Handstands" },
-            { value: "skill", label: "Skill" },
-            { value: "conditioning", label: "Conditioning" },
-          ],
+          options: [...EXERCISE_OPTIONS.theme],
         },
         level: {
           type: "select",
           label: "Level",
-          options: [
-            { value: "beginner", label: "Beginner" },
-            { value: "intermediate", label: "Intermediate" },
-            { value: "advanced", label: "Advanced" },
-          ],
+          options: [...EXERCISE_OPTIONS.level],
         },
         equipment: {
           type: "multiSelect",
           label: "Equipment",
           editableOptions: true,
-          options: [
-            { value: "none", label: "None" },
-            { value: "rings", label: "Rings" },
-            { value: "bar", label: "Bar" },
-            { value: "parallettes", label: "Parallettes" },
-            { value: "kettlebell", label: "Kettlebell" },
-            { value: "dumbbell", label: "Dumbbell" },
-            { value: "barbell", label: "Barbell" },
-            { value: "band", label: "Band" },
-            { value: "box", label: "Box" },
-          ],
+          options: [...EXERCISE_OPTIONS.equipment],
         },
         bodyAreas: {
           type: "multiSelect",
           label: "Body areas",
           editableOptions: true,
-          options: [
-            { value: "shoulders", label: "Shoulders" },
-            { value: "wrists", label: "Wrists" },
-            { value: "spine", label: "Spine" },
-            { value: "hips", label: "Hips" },
-            { value: "legs", label: "Legs" },
-            { value: "core", label: "Core" },
-            { value: "upper", label: "Upper body" },
-          ],
+          options: [...EXERCISE_OPTIONS.bodyAreas],
         },
         measure: {
           type: "select",
@@ -164,12 +138,7 @@ export default defineExtension({
           required: true,
           default: "reps",
           description: "What one set of it records.",
-          options: [
-            { value: "weight_reps", label: "Weight and reps" },
-            { value: "reps", label: "Reps" },
-            { value: "time", label: "Time" },
-            { value: "hold", label: "Hold" },
-          ],
+          options: [...EXERCISE_OPTIONS.measure],
         },
         easier: {
           type: "relation",
@@ -778,6 +747,7 @@ export default defineExtension({
     sessionComplete,
     history,
     progress,
+    bankUsage,
     draft,
     importText,
     screenClass,

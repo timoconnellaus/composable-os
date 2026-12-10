@@ -24,6 +24,18 @@ import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 import { ToCheck, ToCheckItem } from "../ui-to-check/to-check.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
+export interface WeeksViewToCheckItem {
+  id: string;
+  action: string;
+  problem: string;
+  where: string;
+}
+
+export interface WeeksViewPlanHead {
+  id: string;
+  label: string;
+}
+
 export interface WeeksViewPlanColumn {
   id: string;
   label: string;
@@ -37,19 +49,24 @@ export interface WeeksViewSelectTrigger {
 
 export interface WeeksViewPlanCell {
   id: string;
-  second: string;
+  second?: string;
   value: string;
   state: NonNullable<ComponentProps<typeof PlanCell>["state"]>;
+  hasSecond: boolean;
+  shaded: boolean;
 }
 
 export interface WeeksViewPlanCell2 {
   id: string;
+  value: string;
+  shaded: boolean;
 }
 
 export interface WeeksViewPlanCell3 {
   id: string;
   value: string;
   state: NonNullable<ComponentProps<typeof PlanCell>["state"]>;
+  shaded: boolean;
 }
 
 export interface WeeksViewProps {
@@ -64,93 +81,53 @@ export interface WeeksViewProps {
   toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   picturePress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   historyPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
-  problem: string;
-  where: string;
-  problem2: string;
-  where2: string;
+  toCheckItems: WeeksViewToCheckItem[];
   value: number;
+  label: string;
+  label2: string;
+  label3: string;
+  planHeads: WeeksViewPlanHead[];
   planColumns: WeeksViewPlanColumn[];
   selectTriggers: WeeksViewSelectTrigger[];
-  second4: string;
-  value5: string;
-  second5: string;
-  value6: string;
-  second6: string;
-  value7: string;
-  second7: string;
-  value8: string;
   planCells: WeeksViewPlanCell[];
-  label9: string;
+  label14: string;
   name: string;
-  second11: string;
-  value12: string;
-  second12: string;
-  value13: string;
-  second13: string;
-  value14: string;
-  second14: string;
-  value15: string;
   planCells2: WeeksViewPlanCell[];
-  label10: string;
+  label15: string;
+  tagLabel: string;
   name2: string;
   planCells3: WeeksViewPlanCell2[];
-  planCells4: WeeksViewPlanCell2[];
-  label11: string;
-  tagLabel: string;
-  name3: string;
-  value19: string;
-  value20: string;
-  value21: string;
-  value22: string;
-  planCells5: WeeksViewPlanCell3[];
-  label12: string;
-  name4: string;
-  value26: string;
-  value27: string;
-  value28: string;
-  value29: string;
-  planCells6: WeeksViewPlanCell3[];
-  label13: string;
-  name5: string;
-  second18: string;
-  value33: string;
-  second19: string;
-  value34: string;
-  second20: string;
-  value35: string;
-  second21: string;
-  value36: string;
-  planCells7: WeeksViewPlanCell[];
-  label14: string;
-  name6: string;
-  value40: string;
-  value41: string;
-  value42: string;
-  value43: string;
-  planCells8: WeeksViewPlanCell3[];
-  label15: string;
-  name7: string;
-  value47: string;
-  value48: string;
-  value49: string;
-  value50: string;
-  planCells9: WeeksViewPlanCell3[];
   label16: string;
-  name8: string;
-  value51: string;
-  value52: string;
+  tagLabel2: string;
+  name3: string;
+  planCells4: WeeksViewPlanCell3[];
   label17: string;
-  name9: string;
-  value53: string;
-  value54: string;
+  name4: string;
+  planCells5: WeeksViewPlanCell3[];
   label18: string;
+  name5: string;
+  planCells6: WeeksViewPlanCell[];
+  label19: string;
+  name6: string;
+  planCells7: WeeksViewPlanCell3[];
+  label20: string;
+  name7: string;
+  planCells8: WeeksViewPlanCell3[];
+  label21: string;
+  name8: string;
+  planCells9: WeeksViewPlanCell3[];
+  label22: string;
+  tagLabel3: string;
+  name9: string;
+  planCells10: WeeksViewPlanCell3[];
+  label23: string;
   name10: string;
   setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
   setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
   unit: string;
-  value55: ComponentProps<typeof SetCell>["value"];
+  value82: ComponentProps<typeof SetCell>["value"];
   valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
-  value56: string;
+  value83: string;
   valueSetCell2?: Partial<ComponentProps<typeof SetCell>>;
   copyToWeeksPress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
   openInSessionsPress?: Partial<ComponentProps<typeof DropdownMenuItem>>;
@@ -170,93 +147,53 @@ export function WeeksView({
   toggleGroupItemPress,
   picturePress,
   historyPress,
-  problem,
-  where,
-  problem2,
-  where2,
+  toCheckItems,
   value,
+  label,
+  label2,
+  label3,
+  planHeads,
   planColumns,
   selectTriggers,
-  second4,
-  value5,
-  second5,
-  value6,
-  second6,
-  value7,
-  second7,
-  value8,
   planCells,
-  label9,
+  label14,
   name,
-  second11,
-  value12,
-  second12,
-  value13,
-  second13,
-  value14,
-  second14,
-  value15,
   planCells2,
-  label10,
+  label15,
+  tagLabel,
   name2,
   planCells3,
-  planCells4,
-  label11,
-  tagLabel,
-  name3,
-  value19,
-  value20,
-  value21,
-  value22,
-  planCells5,
-  label12,
-  name4,
-  value26,
-  value27,
-  value28,
-  value29,
-  planCells6,
-  label13,
-  name5,
-  second18,
-  value33,
-  second19,
-  value34,
-  second20,
-  value35,
-  second21,
-  value36,
-  planCells7,
-  label14,
-  name6,
-  value40,
-  value41,
-  value42,
-  value43,
-  planCells8,
-  label15,
-  name7,
-  value47,
-  value48,
-  value49,
-  value50,
-  planCells9,
   label16,
-  name8,
-  value51,
-  value52,
+  tagLabel2,
+  name3,
+  planCells4,
   label17,
-  name9,
-  value53,
-  value54,
+  name4,
+  planCells5,
   label18,
+  name5,
+  planCells6,
+  label19,
+  name6,
+  planCells7,
+  label20,
+  name7,
+  planCells8,
+  label21,
+  name8,
+  planCells9,
+  label22,
+  tagLabel3,
+  name9,
+  planCells10,
+  label23,
   name10,
   setCellSetCell,
   setCellSetCell2,
   unit,
-  value55,
+  value82,
   valueSetCell,
-  value56,
+  value83,
   valueSetCell2,
   copyToWeeksPress,
   openInSessionsPress,
@@ -326,726 +263,240 @@ export function WeeksView({
           </ToggleGroup>
         }
       />
-      <>
-        {!cellOpen && (
-          <BodyDesktopGap16
-            className="self-stretch"
-            content={
-              <>
-                <ToCheck
+      <BodyDesktopGap16
+        className="self-stretch"
+        content={
+          <>
+            <ToCheck
+              className="self-stretch"
+              items={toCheckItems.map((toCheckItem) => (
+                <ToCheckItem
+                  key={toCheckItem.id}
                   className="self-stretch"
-                  items={
-                    <>
-                      <ToCheckItem
-                        className="self-stretch"
-                        action={"Add sets" /* TODO-words */}
-                        hasAction
-                        what={problem}
-                        where={where}
-                      />
-                      <ToCheckItem
-                        className="self-stretch"
-                        action={"Choose an exercise" /* TODO-words */}
-                        hasAction
-                        what={problem2}
-                        where={where2}
-                      />
-                    </>
-                  }
-                  title={"To check" /* TODO-words */}
-                  value={value}
+                  action={toCheckItem.action}
+                  hasAction
+                  what={toCheckItem.problem}
+                  where={toCheckItem.where}
                 />
-                <PlanGrid
-                  rows={
-                    <>
-                      <PlanTop
-                        className="w-294"
-                        cells={
-                          <>
-                            <PlanHead className="w-84 shrink-0" label={"Base" /* TODO-words */} />
-                            <PlanHead
-                              className="w-28 shrink-0"
-                              label={"Ease off" /* TODO-words */}
-                            />
-                            <PlanHead className="w-56 shrink-0" label={"Build" /* TODO-words */} />
-                            <PlanHead className="w-28 shrink-0" label={"Peak" /* TODO-words */} />
-                            <PlanHead className="w-28 shrink-0" label={"Test" /* TODO-words */} />
-                          </>
-                        }
-                      />
-                      <PlanTop
-                        className="w-294"
-                        cells={planColumns.map((planColumn) => (
-                          <PlanColumn
-                            key={planColumn.id}
+              ))}
+              title={"To check" /* TODO-words */}
+              value={value}
+            />
+            <PlanGrid
+              rows={
+                <>
+                  <PlanTop
+                    className="w-294"
+                    cells={
+                      <>
+                        <PlanHead className="w-84 shrink-0" label={label} />
+                        <PlanHead className="w-28 shrink-0" label={label2} />
+                        <PlanHead className="w-56 shrink-0" label={label3} />
+                        {planHeads.map((planHead) => (
+                          <PlanHead
+                            key={planHead.id}
                             className="w-28 shrink-0"
-                            label={planColumn.label}
+                            label={planHead.label}
                           />
                         ))}
-                        lead={selectTriggers.map((selectTrigger) => (
-                          <Select
-                            key={selectTrigger.id}
-                            defaultValue={selectTrigger.value}
-                            {...selectTrigger.selectTriggerSelect}
-                          >
-                            <SelectTrigger className="w-66 shrink-0 h-8" size="sm">
-                              <SelectValue>{selectTrigger.value}</SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
-                          </Select>
-                        ))}
+                      </>
+                    }
+                  />
+                  <PlanTop
+                    className="w-294"
+                    cells={planColumns.map((planColumn) => (
+                      <PlanColumn
+                        key={planColumn.id}
+                        className="w-28 shrink-0"
+                        label={planColumn.label}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond
-                                second={planCell.second}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond
-                              second={second4}
-                              value={value5}
-                            />
-                            <PlanCell state="changed" hasSecond second={second5} value={value6} />
-                            <PlanCell state="changed" hasSecond second={second6} value={value7} />
-                            <PlanCell state="changed" hasSecond second={second7} value={value8} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label9}
-                        title={name}
+                    ))}
+                    lead={selectTriggers.map((selectTrigger) => (
+                      <Select
+                        key={selectTrigger.id}
+                        defaultValue={selectTrigger.value}
+                        {...selectTrigger.selectTriggerSelect}
+                      >
+                        <SelectTrigger className="w-66 shrink-0 h-8" size="sm">
+                          <SelectValue>{selectTrigger.value}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>{selectTriggerChildren}</SelectContent>
+                      </Select>
+                    ))}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={planCell.hasSecond}
+                        second={planCell.second}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells2.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond
-                                second={planCell.second}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond
-                              second={second11}
-                              value={value12}
-                            />
-                            <PlanCell state="changed" hasSecond second={second12} value={value13} />
-                            <PlanCell state="same" hasSecond second={second13} value={value14} />
-                            <PlanCell state="changed" hasSecond second={second14} value={value15} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag
-                        label={label10}
-                        tag={"Progression" /* TODO-words */}
-                        title={name2}
+                    ))}
+                    hasTag={false}
+                    label={label14}
+                    title={name}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells2.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={planCell.hasSecond}
+                        second={planCell.second}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells3.map((planCell) => (
-                              <PlanCell key={planCell.id} state="none" hasSecond={false} value="" />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="none"
-                              hasSecond={false}
-                              value=""
-                            />
-                            {planCells4.map((planCell) => (
-                              <PlanCell key={planCell.id} state="none" hasSecond={false} value="" />
-                            ))}
-                          </>
-                        }
-                        hasTag
-                        label={label11}
-                        tag={tagLabel}
-                        title={name3}
+                    ))}
+                    hasTag
+                    label={label15}
+                    tag={tagLabel}
+                    title={name2}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells3.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state="none"
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="sub"
-                        cells={
-                          <>
-                            {planCells5.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond={false}
-                              value={value19}
-                            />
-                            <PlanCell state="changed" hasSecond={false} value={value20} />
-                            <PlanCell state="same" hasSecond={false} value={value21} />
-                            <PlanCell state="changed" hasSecond={false} value={value22} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label12}
-                        title={name4}
+                    ))}
+                    hasTag
+                    label={label16}
+                    tag={tagLabel2}
+                    title={name3}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="sub"
+                    cells={planCells4.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="sub"
-                        cells={
-                          <>
-                            {planCells6.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond={false}
-                              value={value26}
-                            />
-                            <PlanCell state="changed" hasSecond={false} value={value27} />
-                            <PlanCell state="same" hasSecond={false} value={value28} />
-                            <PlanCell state="changed" hasSecond={false} value={value29} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label13}
-                        title={name5}
+                    ))}
+                    hasTag={false}
+                    label={label17}
+                    title={name4}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="sub"
+                    cells={planCells5.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="sub"
-                        cells={
-                          <>
-                            {planCells7.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond
-                                second={planCell.second}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond
-                              second={second18}
-                              value={value33}
-                            />
-                            <PlanCell state="changed" hasSecond second={second19} value={value34} />
-                            <PlanCell state="changed" hasSecond second={second20} value={value35} />
-                            <PlanCell state="changed" hasSecond second={second21} value={value36} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label14}
-                        title={name6}
+                    ))}
+                    hasTag={false}
+                    label={label18}
+                    title={name5}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="sub"
+                    cells={planCells6.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={planCell.hasSecond}
+                        second={planCell.second}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells8.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="same"
-                              hasSecond={false}
-                              value={value40}
-                            />
-                            <PlanCell state="changed" hasSecond={false} value={value41} />
-                            <PlanCell state="same" hasSecond={false} value={value42} />
-                            <PlanCell state="same" hasSecond={false} value={value43} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label15}
-                        title={name7}
+                    ))}
+                    hasTag={false}
+                    label={label19}
+                    title={name6}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells7.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells9.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="same"
-                              hasSecond={false}
-                              value={value47}
-                            />
-                            <PlanCell state="same" hasSecond={false} value={value48} />
-                            <PlanCell state="same" hasSecond={false} value={value49} />
-                            <PlanCell state="same" hasSecond={false} value={value50} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label16}
-                        title={name8}
+                    ))}
+                    hasTag={false}
+                    label={label20}
+                    title={name7}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells8.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            <PlanCell state="changed" hasSecond={false} value={value51} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell
-                              className="bg-muted"
-                              state="none"
-                              hasSecond={false}
-                              value="–"
-                            />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="changed" hasSecond={false} value={value52} />
-                          </>
-                        }
-                        hasTag
-                        label={label17}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name9}
+                    ))}
+                    hasTag={false}
+                    label={label21}
+                    title={name8}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells9.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            <PlanCell state="changed" hasSecond={false} value={value53} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell
-                              className="bg-muted"
-                              state="none"
-                              hasSecond={false}
-                              value="–"
-                            />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="changed" hasSecond={false} value={value54} />
-                          </>
-                        }
-                        hasTag
-                        label={label18}
-                        tag={"Photo" /* TODO-words */}
-                        title={name10}
+                    ))}
+                    hasTag
+                    label={label22}
+                    tag={tagLabel3}
+                    title={name9}
+                  />
+                  <PlanRow
+                    className="w-294"
+                    level="item"
+                    cells={planCells10.map((planCell) => (
+                      <PlanCell
+                        key={planCell.id}
+                        state={planCell.state}
+                        hasSecond={false}
+                        value={planCell.value}
+                        shaded={planCell.shaded}
                       />
-                    </>
-                  }
-                />
-              </>
-            }
-          />
-        )}
-        {cellOpen && (
-          <BodyDesktopGap16
-            className="self-stretch"
-            content={
-              <>
-                <ToCheck
-                  className="self-stretch"
-                  items={
-                    <>
-                      <ToCheckItem
-                        className="self-stretch"
-                        action={"Add sets" /* TODO-words */}
-                        hasAction
-                        what={problem}
-                        where={where}
-                      />
-                      <ToCheckItem
-                        className="self-stretch"
-                        action={"Choose an exercise" /* TODO-words */}
-                        hasAction
-                        what={problem2}
-                        where={where2}
-                      />
-                    </>
-                  }
-                  title={"To check" /* TODO-words */}
-                  value={value}
-                />
-                <PlanGrid
-                  rows={
-                    <>
-                      <PlanTop
-                        className="w-294"
-                        cells={
-                          <>
-                            <PlanHead className="w-84 shrink-0" label={"Base" /* TODO-words */} />
-                            <PlanHead
-                              className="w-28 shrink-0"
-                              label={"Ease off" /* TODO-words */}
-                            />
-                            <PlanHead className="w-56 shrink-0" label={"Build" /* TODO-words */} />
-                            <PlanHead className="w-28 shrink-0" label={"Peak" /* TODO-words */} />
-                            <PlanHead className="w-28 shrink-0" label={"Test" /* TODO-words */} />
-                          </>
-                        }
-                      />
-                      <PlanTop
-                        className="w-294"
-                        cells={planColumns.map((planColumn) => (
-                          <PlanColumn
-                            key={planColumn.id}
-                            className="w-28 shrink-0"
-                            label={planColumn.label}
-                          />
-                        ))}
-                        lead={selectTriggers.map((selectTrigger) => (
-                          <Select
-                            key={selectTrigger.id}
-                            defaultValue={selectTrigger.value}
-                            {...selectTrigger.selectTriggerSelect}
-                          >
-                            <SelectTrigger className="w-66 shrink-0 h-8" size="sm">
-                              <SelectValue>{selectTrigger.value}</SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
-                          </Select>
-                        ))}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond
-                                second={planCell.second}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond
-                              second={second4}
-                              value={value5}
-                            />
-                            <PlanCell state="changed" hasSecond second={second5} value={value6} />
-                            <PlanCell state="changed" hasSecond second={second6} value={value7} />
-                            <PlanCell state="changed" hasSecond second={second7} value={value8} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label9}
-                        title={name}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells2.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond
-                                second={planCell.second}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond
-                              second={second11}
-                              value={value12}
-                            />
-                            <PlanCell state="changed" hasSecond second={second12} value={value13} />
-                            <PlanCell state="same" hasSecond second={second13} value={value14} />
-                            <PlanCell state="changed" hasSecond second={second14} value={value15} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag
-                        label={label10}
-                        tag={"Progression" /* TODO-words */}
-                        title={name2}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells3.map((planCell) => (
-                              <PlanCell key={planCell.id} state="none" hasSecond={false} value="" />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="none"
-                              hasSecond={false}
-                              value=""
-                            />
-                            {planCells4.map((planCell) => (
-                              <PlanCell key={planCell.id} state="none" hasSecond={false} value="" />
-                            ))}
-                          </>
-                        }
-                        hasTag
-                        label={label11}
-                        tag={tagLabel}
-                        title={name3}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="sub"
-                        cells={
-                          <>
-                            {planCells5.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond={false}
-                              value={value19}
-                            />
-                            <PlanCell state="changed" hasSecond={false} value={value20} />
-                            <PlanCell state="same" hasSecond={false} value={value21} />
-                            <PlanCell state="changed" hasSecond={false} value={value22} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label12}
-                        title={name4}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="sub"
-                        cells={
-                          <>
-                            {planCells6.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="changed"
-                              hasSecond={false}
-                              value={value26}
-                            />
-                            <PlanCell state="changed" hasSecond={false} value={value27} />
-                            <PlanCell state="same" hasSecond={false} value={value28} />
-                            <PlanCell state="changed" hasSecond={false} value={value29} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label13}
-                        title={name5}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="sub"
-                        cells={
-                          <>
-                            {planCells7.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond
-                                second={planCell.second}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="selected"
-                              hasSecond
-                              second={second18}
-                              value={value33}
-                            />
-                            <PlanCell state="same" hasSecond second={second19} value={value34} />
-                            <PlanCell state="changed" hasSecond second={second20} value={value35} />
-                            <PlanCell state="changed" hasSecond second={second21} value={value36} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label14}
-                        title={name6}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells8.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="same"
-                              hasSecond={false}
-                              value={value40}
-                            />
-                            <PlanCell state="changed" hasSecond={false} value={value41} />
-                            <PlanCell state="same" hasSecond={false} value={value42} />
-                            <PlanCell state="same" hasSecond={false} value={value43} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label15}
-                        title={name7}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            {planCells9.map((planCell) => (
-                              <PlanCell
-                                key={planCell.id}
-                                state={planCell.state}
-                                hasSecond={false}
-                                value={planCell.value}
-                              />
-                            ))}
-                            <PlanCell
-                              className="bg-muted"
-                              state="same"
-                              hasSecond={false}
-                              value={value47}
-                            />
-                            <PlanCell state="same" hasSecond={false} value={value48} />
-                            <PlanCell state="same" hasSecond={false} value={value49} />
-                            <PlanCell state="same" hasSecond={false} value={value50} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                          </>
-                        }
-                        hasTag={false}
-                        label={label16}
-                        title={name8}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            <PlanCell state="changed" hasSecond={false} value={value51} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell
-                              className="bg-muted"
-                              state="none"
-                              hasSecond={false}
-                              value="–"
-                            />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="changed" hasSecond={false} value={value52} />
-                          </>
-                        }
-                        hasTag
-                        label={label17}
-                        tag={"Assessment" /* TODO-words */}
-                        title={name9}
-                      />
-                      <PlanRow
-                        className="w-294"
-                        level="item"
-                        cells={
-                          <>
-                            <PlanCell state="changed" hasSecond={false} value={value53} />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell
-                              className="bg-muted"
-                              state="none"
-                              hasSecond={false}
-                              value="–"
-                            />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="none" hasSecond={false} value="–" />
-                            <PlanCell state="changed" hasSecond={false} value={value54} />
-                          </>
-                        }
-                        hasTag
-                        label={label18}
-                        tag={"Photo" /* TODO-words */}
-                        title={name10}
-                      />
-                    </>
-                  }
-                />
-              </>
-            }
-          />
-        )}
-      </>
+                    ))}
+                    hasTag
+                    label={label23}
+                    tag={"Photo" /* TODO-words */}
+                    title={name10}
+                  />
+                </>
+              }
+            />
+          </>
+        }
+      />
       {cellOpen && (
         <DropdownMenu open onOpenChange={dropdownMenuOnOpenChange}>
           <DropdownMenuContent>
@@ -1080,7 +531,7 @@ export function WeeksView({
                         hasUnit
                         label={"Load" /* TODO-words */}
                         unit={unit}
-                        value={value55}
+                        value={value82}
                         {...valueSetCell}
                       />
                       <SetCell
@@ -1089,7 +540,7 @@ export function WeeksView({
                         hasLabel
                         hasUnit={false}
                         label={"Rest" /* TODO-words */}
-                        value={value56}
+                        value={value83}
                         {...valueSetCell2}
                       />
                     </>

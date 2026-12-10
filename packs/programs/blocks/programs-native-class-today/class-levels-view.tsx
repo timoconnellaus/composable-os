@@ -31,7 +31,6 @@ export interface ClassLevelsViewItemRow2 extends Pick<ComponentProps<typeof Item
 }
 
 export interface ClassLevelsViewProps {
-  line: string;
   className: string;
   exerciseName: string;
   label: string;
@@ -39,6 +38,7 @@ export interface ClassLevelsViewProps {
   label2: string;
   itemRows2: ClassLevelsViewItemRow2[];
   time: string;
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSegmentsChange: ComponentProps<typeof Segments>["onChange"];
   nativeSegmentsCurrent: ComponentProps<typeof Segments>["current"];
@@ -48,7 +48,6 @@ export interface ClassLevelsViewProps {
 }
 
 export function ClassLevelsView({
-  line,
   className,
   exerciseName,
   label,
@@ -56,6 +55,7 @@ export function ClassLevelsView({
   label2,
   itemRows2,
   time,
+  trainingLine,
   trainingBack,
   nativeSegmentsChange,
   nativeSegmentsCurrent,
@@ -74,7 +74,7 @@ export function ClassLevelsView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={className}
-                  line={line}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

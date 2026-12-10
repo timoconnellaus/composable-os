@@ -20,6 +20,9 @@ let connect = null;
 /** Parts the code wraps others in for their context (a Tabs root and its list). */
 const CONTEXT_ROOTS = new Set(["Tabs", "TabsList"]);
 
+/** The content of a menu opened over the page: what it holds is compared as the menu's own. */
+const MENU = /^(DropdownMenu|ContextMenu|Menubar|Popover)Content$/;
+
 /** A component's name as the check compares it: an icon's without its "Icon". */
 const bare = (name) => String(name ?? "").replace(/Icon$/, "");
 
@@ -75,10 +78,10 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
     );
   };
   connect ??= readConnect();
-  const held = (n) => {
+  const linkHeld = (n) => {
     if (n.type !== "instance") return null;
     const info = componentOf(doc, n);
-    return info ? linkOf(doc, info.comp, info.set, connect)?.template : null;
+    return info ? linkOf(doc, info.comp, info.set, connect) : null;
   };
   const parts = [];
   const texts = [];
@@ -120,13 +123,20 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
     // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
     // and its RecordHeader) is the screen's to draw, as a slot's content is.
     // So is a layer the link fills by its name ({footer}: the Sheet's footer and its buttons).
-    const tpl = drawnByPart || asFrame ? "" : String(held(n) ?? "");
+    const own = drawnByPart || asFrame ? null : linkHeld(n);
+    const tpl = String(own?.template ?? "");
+    // A name the link maps by its values (OptionCard's control={control}: radio or check) is the
+    // part's own variant, not a place the screen fills: what a layer of that name holds (the
+    // OptionCard's control and its RadioGroupItem) is the part's code's.
+    const variants = new Set(Object.keys(own?.values ?? {}));
     const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
     // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
     const named = new Set([
       ...up,
       ...[...tpl.matchAll(/>\{(\w+)\}</g)].map((m) => m[1]),
-      ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)].filter((m) => m[1] === m[2]).map((m) => m[1]),
+      ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)]
+        .filter((m) => m[1] === m[2] && !variants.has(m[1]))
+        .map((m) => m[1]),
     ]);
     // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
     const kidsGiven = />\{…\}</.test(tpl);
@@ -146,6 +156,11 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
   // own layers with --unwrap) holds the page's parts: they are walked, not the part.
   if (page.type === "instance" && placed) walk(page, false);
   else for (const k of children(doc, page)) walk(k, false);
+  // An open menu's content (a row's menu) is the menu's own: the code opens it over the page,
+  // wherever its trigger is, so it is compared on its own, in its own order.
+  const menus = parts.filter((p) => MENU.test(p.name)).map((p) => p.path);
+  for (const p of parts)
+    if (menus.some((m) => p.path === m || p.path.startsWith(`${m} / `))) p.menu = true;
   return { parts, texts };
 }
 
@@ -253,6 +268,8 @@ export function collect() {
             props,
             host,
             own: Boolean(view && owner && owner.type === view.type),
+            // drawn in an open menu's content, over the page (Radix's popper)
+            menu: Boolean(host?.closest?.("[data-radix-popper-content-wrapper]")),
             svg: host?.tagName?.toLowerCase() === "svg",
             shown: shows(host),
             chosen: Boolean(
@@ -326,6 +343,7 @@ export function compare(want, found, names = linkedNames()) {
     .filter((p) => p.shown && !(CONTEXT_ROOTS.has(p.name) && !wanted.has(p.name)))
     .map((p) => ({
       p,
+      menu: Boolean(p.menu),
       name:
         p.svg && p.name !== "Icon" && !names.has(p.name)
           ? `icon ${bare(p.name)}`
@@ -334,33 +352,38 @@ export function compare(want, found, names = linkedNames()) {
             : null,
     }))
     .filter((x) => x.name);
-  const drawn = placed.map((x) => x.name);
-  const pairs = common(
-    want.parts.map((p) => p.name),
-    drawn,
-  );
-  const hitA = new Set(pairs.map((p) => p[0]));
-  const hitB = new Set(pairs.map((p) => p[1]));
-  want.parts.forEach((p, i) => {
-    if (!hitA.has(i)) lines.push(`missing ${p.name}: ${p.path}`);
-  });
-  drawn.forEach((name, j) => {
-    if (hitB.has(j)) return;
-    const before = pairs.filter((p) => p[1] < j).at(-1);
-    lines.push(`extra ${name}${before ? ` after ${want.parts[before[0]].path}` : " first"}`);
-  });
-  // A part drawn in another variant (a row's layout, a button's size, a slot shown or not): each
-  // prop the design's variant gives it, against the one the code passed. One the code leaves out
-  // takes the part's default, which the part's own checks hold to the design's default.
-  for (const [i, j] of pairs) {
-    const w = want.parts[i].props ?? {};
-    const got = placed[j].p.props;
-    if (!got) continue;
-    for (const [k, v] of Object.entries(w))
-      if (k in got && got[k] !== v)
-        lines.push(
-          `variant ${want.parts[i].name} ${k}: design ${v}, code ${got[k]}: ${want.parts[i].path}`,
-        );
+  // The page, and an open menu's content on its own (it is drawn over the page, not in its flow).
+  for (const menu of [false, true]) {
+    const wants = want.parts.filter((p) => Boolean(p.menu) === menu);
+    const here = placed.filter((x) => x.menu === menu);
+    const drawn = here.map((x) => x.name);
+    const pairs = common(
+      wants.map((p) => p.name),
+      drawn,
+    );
+    const hitA = new Set(pairs.map((p) => p[0]));
+    const hitB = new Set(pairs.map((p) => p[1]));
+    wants.forEach((p, i) => {
+      if (!hitA.has(i)) lines.push(`missing ${p.name}: ${p.path}`);
+    });
+    drawn.forEach((name, j) => {
+      if (hitB.has(j)) return;
+      const before = pairs.filter((p) => p[1] < j).at(-1);
+      lines.push(`extra ${name}${before ? ` after ${wants[before[0]].path}` : " first"}`);
+    });
+    // A part drawn in another variant (a row's layout, a button's size, a slot shown or not): each
+    // prop the design's variant gives it, against the one the code passed. One the code leaves out
+    // takes the part's default, which the part's own checks hold to the design's default.
+    for (const [i, j] of pairs) {
+      const w = wants[i].props ?? {};
+      const got = here[j].p.props;
+      if (!got) continue;
+      for (const [k, v] of Object.entries(w))
+        if (k in got && got[k] !== v)
+          lines.push(
+            `variant ${wants[i].name} ${k}: design ${v}, code ${got[k]}: ${wants[i].path}`,
+          );
+    }
   }
   // Words: in each container, in order, each within one element's words.
   const words = found.texts.map(norm);
