@@ -16,7 +16,7 @@
     "x.programs.draft",
     "x.programs.importText"
   ],
-  "files": ["program-builder.tsx", "LICENSE"],
+  "files": ["program-builder.tsx", "programs-view.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",
     "ui-card",
@@ -38,7 +38,6 @@
     "ui-set-line",
     "ui-sheet",
     "ui-side-panel",
-    "ui-step-track",
     "ui-to-check",
     "ui-toggle-group",
     "ui-timeline",

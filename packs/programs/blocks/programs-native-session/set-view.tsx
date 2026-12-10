@@ -18,13 +18,10 @@ export interface SetViewProps {
   n: number;
   plannedBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
   nativeStepperChange2: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption2: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel2: ComponentProps<typeof Stepper>["label"];
   nativeStepperChange3: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption3: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel3: ComponentProps<typeof Stepper>["label"];
   saveSetPress: ComponentProps<typeof Button>["onPress"];
 }
@@ -40,13 +37,10 @@ export function SetView({
   n,
   plannedBack,
   nativeStepperChange,
-  nativeStepperCaption,
   nativeStepperLabel,
   nativeStepperChange2,
-  nativeStepperCaption2,
   nativeStepperLabel2,
   nativeStepperChange3,
-  nativeStepperCaption3,
   nativeStepperLabel3,
   saveSetPress,
 }: SetViewProps) {
@@ -68,7 +62,8 @@ export function SetView({
                 <Stepper
                   label={nativeStepperLabel}
                   value={reps2}
-                  caption={nativeStepperCaption}
+                  size="large"
+                  caption={"reps" /* TODO-words */}
                   onChange={nativeStepperChange}
                 />
               </View>
@@ -76,7 +71,8 @@ export function SetView({
                 <Stepper
                   label={nativeStepperLabel2}
                   value={weight}
-                  caption={nativeStepperCaption2}
+                  size="large"
+                  caption={"kg" /* TODO-words */}
                   onChange={nativeStepperChange2}
                 />
               </View>
@@ -84,7 +80,8 @@ export function SetView({
                 <Stepper
                   label={nativeStepperLabel3}
                   value={effort}
-                  caption={nativeStepperCaption3}
+                  size="large"
+                  caption={"RPE" /* TODO-words */}
                   onChange={nativeStepperChange3}
                 />
               </View>

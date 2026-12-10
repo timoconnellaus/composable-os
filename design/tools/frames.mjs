@@ -57,6 +57,18 @@ const SIZE_SLACK = 2; // pixels each way, as for the parts
 // in a frame taller than this is centred on a window this high, the page below it as drawn.
 const DIALOG_WINDOW = 648;
 const CHANNEL = 24; // out of 255: inspect.compare's own default
+// A picture that draws little (a tablet's few words on its background) is measured against what it
+// draws: below this share of the picture inked, the changes count as a share of the ink.
+export const SPARSE = 20; // percent of the picture
+
+/**
+ * The share that differs, as the check counts it: of the picture, or, when the pictures draw less
+ * than SPARSE of it, of what they draw (so moving a sparse screen's few parts is not lost in its
+ * empty space).
+ */
+export function weighted(changed, ink) {
+  return ink >= SPARSE ? changed : (changed * SPARSE) / Math.max(ink, 0.5);
+}
 const FRAMES = join(ROOT, "design/frames.json");
 const CHECKS = join(ROOT, "design/frames-checks.json");
 const INVENTORY = join(ROOT, "docs/stages/assets/96/screens.md");
@@ -78,15 +90,32 @@ function drawnPlaces(view) {
 }
 
 /** The frames to check: each with its screen, its page's box and how it is drawn. */
-export function framesToCheck(filter = []) {
-  const config = JSON.parse(readFileSync(FRAMES, "utf8"));
+export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAMES, "utf8"))) {
   const out = [];
   for (const f of config.frames) {
     const screen = config.screens[f.screen];
     if (!screen) throw new Error(`design/frames.json: frame ${f.id} names no screen "${f.screen}"`);
     if (filter.length && !filter.includes(f.screen) && !filter.includes(String(f.id))) continue;
     const doc = readDocument(screen.file);
-    const frame = find(doc, String(f.id));
+    let frame = null;
+    try {
+      frame = find(doc, String(f.id));
+    } catch {
+      // Not in the file: below.
+    }
+    // A frame the design no longer has (redrawn under another id, or removed) is a failure of its
+    // own, named, so the other frames are still checked.
+    if (!frame) {
+      out.push({
+        ...f,
+        id: String(f.id),
+        file: screen.file,
+        view: screen.view,
+        name: "(no such frame)",
+        missing: `${screen.file} has no frame ${f.id}: map it to its redrawn id in design/frames.json, or remove it`,
+      });
+      continue;
+    }
     let page;
     if (f.box) {
       // A screen the app draws part of (Today's header is the app's): compared on its own layer.
@@ -103,8 +132,11 @@ export function framesToCheck(filter = []) {
     // pictured whole, in a window its size, with the page at its offset and only the page and
     // what is drawn over the shell compared (the shell is the app's). A toast is a call, said in
     // the screen as a note, and is not drawn by it.
-    const over =
-      page === frame ? [] : overlaysOfFrame(doc, frame).filter((o) => DRAWN.test(o.name));
+    const overlays = page === frame ? [] : overlaysOfFrame(doc, frame);
+    const over = overlays.filter((o) => DRAWN.test(o.name));
+    // An open menu over the page (a row's menu) is pictured with the page; its content is the
+    // structure check's to compare as the menu's own (structure.mjs).
+    const menus = overlays.filter((o) => !DRAWN.test(o.name) && MENUS.test(o.name));
     const at = offsetIn(doc, page, frame);
     const windowed = over.length > 0;
     out.push({
@@ -118,6 +150,7 @@ export function framesToCheck(filter = []) {
       shot: windowed ? frame.id : page.id,
       // The parts drawn over the shell, which the structure check expects after the page's.
       over: over.map((o) => o.id),
+      menus: menus.map((o) => o.id),
       name: frame.name,
       width: Math.round(windowed ? frame.width : page.width),
       height: Math.round(windowed ? frame.height : page.height),
@@ -153,6 +186,8 @@ export function framesToCheck(filter = []) {
 
 /** The parts drawn over a shell that the screen draws itself (open): not a toast, which is a call. */
 const DRAWN = /sheet|dialog|drawer|popover|side ?panel/i;
+/** A menu a frame draws open over its page. */
+const MENUS = /^(DropdownMenu|ContextMenu|Menubar)$/;
 
 /** Where a layer sits in a frame: its offsets from the layers between, added up. */
 function offsetIn(doc, layer, frame) {
@@ -285,8 +320,9 @@ async function openHarness() {
 }
 
 /**
- * The share of the picture that differs by more than CHANNEL once worn down by a pixel. With
- * areas (a frame pictured whole), only they are measured: the share of their pixels.
+ * The share of the picture that differs by more than CHANNEL once worn down by a pixel, weighted
+ * by what the pictures draw (weighted). With areas (a frame pictured whole), only they are
+ * measured: the share of their pixels.
  */
 function changedPercent(design, photograph, background = "white", areas = null) {
   if (areas) {
@@ -310,7 +346,43 @@ function changedPercent(design, photograph, background = "white", areas = null) 
     const changed = measured(design, photograph, background, mask);
     return share > 0 ? changed / share : changed;
   }
-  return measured(design, photograph, background, null);
+  return weighted(
+    measured(design, photograph, background, null),
+    Math.max(inked(design, background, true), inked(photograph, background, false)),
+  );
+}
+
+/** The share of a picture that differs from its background by more than CHANNEL. */
+function inked(path, background, laid) {
+  const { width, height } = sizeOf(path);
+  const out = execFileSync(
+    "magick",
+    [
+      "(",
+      path,
+      ...(laid ? ["-background", background, "-alpha", "remove"] : []),
+      "-alpha",
+      "off",
+      ")",
+      "(",
+      "-size",
+      `${width * 2}x${height * 2}`,
+      `xc:${background}`,
+      ")",
+      "-compose",
+      "difference",
+      "-composite",
+      "-colorspace",
+      "Gray",
+      "-threshold",
+      `${((CHANNEL / 255) * 100).toFixed(2)}%`,
+      "-format",
+      "%[fx:mean*100]",
+      "info:",
+    ],
+    { encoding: "utf8" },
+  );
+  return Number(out.trim());
 }
 
 function measured(design, photograph, background, mask) {
@@ -430,11 +502,12 @@ function designSide(frames, photographs) {
 
 async function check() {
   const started = Date.now();
-  const frames = framesToCheck(only);
+  const all = framesToCheck(only);
+  const frames = all.filter((f) => !f.missing);
   const meant = intended();
   rmSync(join(OUT, "failed"), { recursive: true, force: true });
   for (const d of ["code", "design", "failed"]) mkdirSync(join(OUT, d), { recursive: true });
-  const problems = [];
+  const problems = all.filter((f) => f.missing).map((f) => ({ f, line: f.missing }));
   const measured = [];
   const photographs = new Map();
   const structures = new Map();
@@ -505,6 +578,10 @@ async function check() {
     const wants = [f.box, ...(f.over ?? [])].map((id, i) =>
       expected(doc, node(doc, Number(id)), { placed: i > 0, unwrap: unwraps(f.view), drawn }),
     );
+    for (const id of f.menus ?? []) {
+      const menu = expected(doc, node(doc, Number(id)), { placed: true, drawn });
+      wants.push({ parts: menu.parts.map((p) => ({ ...p, menu: true })), texts: menu.texts });
+    }
     const want = { parts: wants.flatMap((w) => w.parts), texts: wants.flatMap((w) => w.texts) };
     const found = structures.get(f.id);
     // What each side holds, beside the pictures, for reading a failure.
@@ -563,7 +640,7 @@ async function check() {
   if (args.includes("--numbers")) console.log(`${measured.sort().join("\n")}\n`);
   for (const l of failed) console.log(l);
   console.log(
-    `\n${passed} of ${frames.length} frames match (worst ${worst.toFixed(1)}%), ${failed.length} fail` +
+    `\n${passed} of ${all.length} frames match (worst ${worst.toFixed(1)}%), ${failed.length} fail` +
       (apart ? `, ${apart} drawn otherwise as meant (design/frames-checks.json)` : "") +
       ` (${((Date.now() - started) / 1000).toFixed(0)}s). Pictures of the failures: ${join(OUT, "failed")}`,
   );

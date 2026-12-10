@@ -8,6 +8,7 @@
 // a state from its country's list; a postcode typed, checked against its country's format.
 
 import { formatMajor } from "@composable-os/client";
+import type { CoreOutput } from "@composable-os/core";
 import {
   COUNTRY_CODES,
   FIELD_TYPE_REGISTRY,
@@ -36,6 +37,7 @@ import {
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { countryName } from "@composable-os/ui/lib/places";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { HrefLink } from "#/components/href-link";
@@ -51,13 +53,14 @@ import {
   timeInputOf,
   WEEKDAY_NAMES,
 } from "#/lib/format";
-import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
 import { richTextSummary } from "#/lib/rich-text-map";
 import type { FieldInfo } from "#/lib/schema";
 import { recordHref } from "#/lib/schema";
 import { useUserLabel, useUsers } from "#/lib/users-adapter";
 import { ImageFieldEditor } from "./media-picker.tsx";
 import { type AddOption, MultiOptionPicker, SingleOptionPicker } from "./option-picker.tsx";
+import { withAddedChoice } from "./option-picker-model.ts";
 import { RichTextEditor } from "./rich-text-editor.tsx";
 import { VideoFieldEditor } from "./video-picker.tsx";
 
@@ -612,6 +615,7 @@ function ChoiceEditor(props: ChoiceEditorProps) {
 function AddableChoiceEditor(props: ChoiceEditorProps & { object: string }) {
   const { isAdmin } = useRouteContext({ from: "/_app" });
   const save = useOpMutation("fieldOptions.add", { invalidates: ["schema.", "record."] });
+  const client = useQueryClient();
   const { field, object, multiple, value, onChange } = props;
   async function add(option: { value: string; label: string }) {
     let result: Awaited<ReturnType<typeof save.mutateAsync>>;
@@ -623,6 +627,10 @@ function AddableChoiceEditor(props: ChoiceEditorProps & { object: string }) {
       throw new Error(message);
     }
     const picked = result.option.value;
+    // The record shows it by its label at once, before the schema is read again.
+    client.setQueryData<CoreOutput<"schema.objects">>(opKey("schema.objects", {}), (schema) =>
+      schema ? withAddedChoice(schema, object, field.name, result.option) : schema,
+    );
     if (multiple) {
       const current = Array.isArray(value) ? (value as string[]) : [];
       onChange(current.includes(picked) ? current : [...current, picked]);

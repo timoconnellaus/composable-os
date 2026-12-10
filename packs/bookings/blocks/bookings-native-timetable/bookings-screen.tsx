@@ -67,15 +67,7 @@ export function bookingsProps(
     nothingBookedAction: seeClasses,
     // A class the gym cancelled is drawn in the view's own rows, with why: the host does not say
     // why yet, so it is a row with its status.
-    lengthAndCoach: "",
-    status: "",
-    title: "",
-    lengthAndCoach2: "",
-    status2: "",
-    title2: "",
-    reason: "",
-    cancelledByGymPress: undefined,
-    nativeItemRowPress: undefined,
+    itemRows2: [],
   };
 }
 

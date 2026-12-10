@@ -5,6 +5,7 @@
   "operations": [],
   "files": [
     "arrival.tsx",
+    "my-day-view.tsx",
     "next-visit.tsx",
     "trade-app-tabs.tsx",
     "trade-app.tsx",

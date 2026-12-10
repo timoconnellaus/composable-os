@@ -569,6 +569,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Main" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -594,6 +595,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Some" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -635,6 +637,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Main" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -660,6 +663,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Light" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -701,6 +705,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Some" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -726,6 +731,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Light" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -762,6 +768,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Light" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -798,6 +805,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Some" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -829,6 +837,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"None" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -850,6 +859,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Light" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -909,6 +919,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Main" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -934,6 +945,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Main" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -959,6 +971,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Main" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -984,6 +997,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Some" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -1009,6 +1023,7 @@ export function IntendedBalanceView({
                               state="none"
                               hasSecond={false}
                               value={"Light" /* TODO-words */}
+                              shaded={false}
                             />
                           </>
                         }
@@ -1025,7 +1040,7 @@ export function IntendedBalanceView({
         }
       />
       <Sheet open onOpenChange={sheetOnOpenChange}>
-        <SheetContent side="right" showCloseButton>
+        <SheetContent side="right" size="wide" showCloseButton>
           <SheetHeader>
             <SheetTitle>{"Intended balance" /* TODO-words */}</SheetTitle>
             <SheetDescription>

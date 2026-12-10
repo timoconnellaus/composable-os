@@ -77,3 +77,40 @@ export function legacyValues(
 ): readonly string[] {
   return chosen.filter((v) => !options.some((o) => o.value === v));
 }
+
+/** The objects as `schema.objects` answers them, as far as a field's choices go. */
+interface SchemaChoices {
+  objects: {
+    name: string;
+    fields: { name: string; options?: Record<string, unknown> | null }[];
+  }[];
+}
+
+/**
+ * The schema with an option an admin just added put among its field's choices, so a record shows
+ * the option by its label at once, not by its value until the schema is read again. An option
+ * already there is left as it is.
+ */
+export function withAddedChoice<T extends SchemaChoices>(
+  schema: T,
+  object: string,
+  field: string,
+  option: PickerOption,
+): T {
+  return {
+    ...schema,
+    objects: schema.objects.map((o) =>
+      o.name !== object
+        ? o
+        : {
+            ...o,
+            fields: o.fields.map((f) => {
+              if (f.name !== field) return f;
+              const choices = (f.options?.choices as PickerOption[] | undefined) ?? [];
+              if (choices.some((c) => c.value === option.value)) return f;
+              return { ...f, options: { ...f.options, choices: [...choices, option] } };
+            }),
+          },
+    ),
+  };
+}

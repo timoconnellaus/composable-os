@@ -31,6 +31,7 @@ export const brands = {
       headingWeight: "600",
       headingCase: "none",
       sectionHead: 16,
+      buttonRadius: 8,
     },
     dark: {
       background: "#0a0a0a",
@@ -60,6 +61,7 @@ export const brands = {
       headingWeight: "600",
       headingCase: "none",
       sectionHead: 16,
+      buttonRadius: 8,
     },
   },
   Tradies: {
@@ -91,6 +93,7 @@ export const brands = {
       headingWeight: "600",
       headingCase: "none",
       sectionHead: 16,
+      buttonRadius: 8,
     },
     dark: {
       background: "#0e0d0a",
@@ -120,6 +123,7 @@ export const brands = {
       headingWeight: "600",
       headingCase: "none",
       sectionHead: 16,
+      buttonRadius: 8,
     },
   },
   Gym: {
@@ -151,6 +155,7 @@ export const brands = {
       headingWeight: "800",
       headingCase: "uppercase",
       sectionHead: 16,
+      buttonRadius: 999,
     },
     dark: {
       background: "#070b1f",
@@ -180,6 +185,7 @@ export const brands = {
       headingWeight: "800",
       headingCase: "uppercase",
       sectionHead: 16,
+      buttonRadius: 999,
     },
   },
   "Ghetto Movement": {
@@ -211,6 +217,7 @@ export const brands = {
       headingWeight: "400",
       headingCase: "uppercase",
       sectionHead: 20,
+      buttonRadius: 4,
     },
     dark: {
       background: "#0b0b0b",
@@ -240,6 +247,7 @@ export const brands = {
       headingWeight: "400",
       headingCase: "uppercase",
       sectionHead: 20,
+      buttonRadius: 4,
     },
   },
 } as const;

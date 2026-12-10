@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-parts` |
-| Files | `body-desktop-empty-gap-16.tsx`, `body-desktop-gap-0.tsx`, `body-desktop-gap-16.tsx`, `body-phone-gap-12.tsx`, `body-phone-gap-16.tsx`, `body-phone-gap-8.tsx`, `page-band.tsx`, `photo-row.tsx`, `photo-tile.tsx`, `program-line-phone.tsx`, `program-line.tsx`, `program-page.tsx`, `session-title.tsx`, `week-box.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-utils](/reference/blocks/ui-utils/) |
+| Files | `body-desktop-empty-gap-16.tsx`, `body-desktop-gap-0.tsx`, `body-desktop-gap-16.tsx`, `body-phone-gap-12.tsx`, `body-phone-gap-16.tsx`, `body-phone-gap-8.tsx`, `page-band.tsx`, `photo-row.tsx`, `photo-tile.tsx`, `program-line-phone.tsx`, `program-line.tsx`, `program-page.tsx`, `program-session.tsx`, `session-title.tsx`, `week-box.tsx`, `LICENSE` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-inline-edit](/reference/blocks/ui-inline-edit/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `lucide-react` |
 
 ## Operations it calls

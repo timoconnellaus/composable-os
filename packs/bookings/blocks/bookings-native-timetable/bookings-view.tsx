@@ -16,6 +16,19 @@ export interface BookingsViewItemRow extends Pick<ComponentProps<typeof ItemRow>
   divider: boolean;
 }
 
+export interface BookingsViewItemRow2 extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
+  id: string;
+  reason: string;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
+  attention?: NonNullable<ComponentProps<typeof ItemRow>["attention"]>;
+  divider: boolean;
+  hasAttention: boolean;
+  hasStatus: boolean;
+  strongStatus: boolean;
+}
+
 export interface BookingsViewProps {
   placeFree?: boolean;
   cancelledByGym?: boolean;
@@ -25,17 +38,9 @@ export interface BookingsViewProps {
   className: string;
   count: ComponentProps<typeof GroupHeading>["count"];
   day: string;
-  lengthAndCoach: string;
-  status: string;
-  title: string;
-  lengthAndCoach2: string;
-  status2: string;
-  title2: string;
   itemRows: BookingsViewItemRow[];
-  reason: string;
+  itemRows2: BookingsViewItemRow2[];
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
-  cancelledByGymPress: ComponentProps<typeof ItemRow>["onPress"];
-  nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nothingBookedAction: ComponentProps<typeof EmptyState>["action"];
 }
 
@@ -48,17 +53,9 @@ export function BookingsView({
   className,
   count,
   day,
-  lengthAndCoach,
-  status,
-  title,
-  lengthAndCoach2,
-  status2,
-  title2,
   itemRows,
-  reason,
+  itemRows2,
   nativeHeroPress,
-  cancelledByGymPress,
-  nativeItemRowPress,
   nothingBookedAction,
 }: BookingsViewProps) {
   return (
@@ -122,37 +119,22 @@ export function BookingsView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
-                    {
-                      <>
-                        <View style={{ alignSelf: "stretch" }}>
-                          <ItemRow
-                            title={title}
-                            hasAttention
-                            attention={`Cancelled by the gym: ${reason}` /* TODO-words */}
-                            hasDetail
-                            detail={lengthAndCoach}
-                            hasStatus
-                            strongStatus={false}
-                            status={status}
-                            divider={false}
-                            onPress={cancelledByGymPress}
-                          />
-                        </View>
-                        <View style={{ alignSelf: "stretch" }}>
-                          <ItemRow
-                            title={title2}
-                            hasAttention={false}
-                            hasDetail
-                            detail={lengthAndCoach2}
-                            hasStatus={false}
-                            strongStatus
-                            status={status2}
-                            divider
-                            onPress={nativeItemRowPress}
-                          />
-                        </View>
-                      </>
-                    }
+                    {itemRows2.map((itemRow) => (
+                      <View key={itemRow.id} style={{ alignSelf: "stretch" }}>
+                        <ItemRow
+                          title={itemRow.title}
+                          hasAttention={itemRow.hasAttention}
+                          attention={itemRow.attention}
+                          hasDetail
+                          detail={itemRow.lengthAndCoach}
+                          hasStatus={itemRow.hasStatus}
+                          strongStatus={itemRow.strongStatus}
+                          status={itemRow.status}
+                          divider={itemRow.divider}
+                          onPress={itemRow.onPress}
+                        />
+                      </View>
+                    ))}
                   </List>
                 </View>
               </>

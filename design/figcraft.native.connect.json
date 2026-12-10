@@ -388,7 +388,7 @@
       "language": "react",
       "importPath": "./native-base/notice.tsx",
       "name": "NoticeBar",
-      "template": "<NoticeBar message=… action=… onAction={…} />",
+      "template": "<NoticeBar message={message} action={action} noticeOnAction={…} />",
       "source": "blocks/native-base/notice.tsx"
     },
     {
@@ -485,12 +485,13 @@
     },
     {
       "component": "Native / Scrim",
-      "importPath": "./native-base/sheet.tsx",
-      "language": "react",
+      "importPath": "",
+      "language": "raw",
       "name": "Scrim",
-      "notes": "What dims the screen behind a sheet; Sheet draws it.",
-      "source": "blocks/native-base/sheet.tsx",
-      "template": "<Scrim onPress={…} />"
+      "notes": "Drawn by Sheet: there is no code to place for it.",
+      "source": "",
+      "template": "Sheet draws the scrim behind it.",
+      "drawnBy": "sheet"
     },
     {
       "component": "Native / SearchField",
@@ -499,7 +500,7 @@
       "name": "SearchField",
       "notes": "state=empty shows the label in value; state=typed shows what was typed.",
       "source": "blocks/native-base/search-field.tsx",
-      "template": "<SearchField label=… value={value} onChangeText={…} />"
+      "template": "<SearchField label={placeholder} value={value} onChangeText={…} />"
     },
     {
       "component": "Native / Segments",
@@ -553,10 +554,10 @@
       "component": "Native / Sheet",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
-      "name": "SheetPanel",
+      "name": "Sheet",
       "source": "blocks/native-base/sheet.tsx",
-      "template": "<SheetPanel title={title}>…</SheetPanel>",
-      "notes": "The sheet itself; Sheet draws it over a Scrim in a Modal."
+      "template": "<Sheet open={…} title={title} onClose={…}>{content}</Sheet>",
+      "notes": "The sheet over its Scrim in a Modal; Sheet draws both."
     },
     {
       "component": "Native / StatusBar",
@@ -598,7 +599,9 @@
       "name": "Stepper",
       "notes": "size=large is size=\"large\"; size=row leaves size out. least=true is the value at min.",
       "source": "blocks/native-base/stepper.tsx",
-      "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
+      "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"} caption={caption} onChange={…} />",
+      "values": { "size": { "large": "large" } },
+      "supersedes": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
     },
     {
       "component": "Native / StockRow",

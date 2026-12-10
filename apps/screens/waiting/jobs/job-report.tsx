@@ -115,6 +115,7 @@ export function JobReportView({
         <RecordHeader
           className="self-stretch max-md:hidden"
           avatar="square"
+          hasAvatar={false}
           title={title}
           subtitle={subtitle}
           backLabel={"Work orders" /* TODO-words */}
@@ -135,6 +136,7 @@ export function JobReportView({
         <RecordHeader
           className="self-stretch md:hidden"
           avatar="square"
+          hasAvatar={false}
           title={title}
           subtitle={subtitle}
           backLabel={"Work orders" /* TODO-words */}
@@ -267,6 +269,7 @@ export function JobReportView({
                       {"Send text to Dale Nguyen" /* TODO-words */}
                     </Button>
                   }
+                  hasActions
                   hasAttached={false}
                   hasSubject={false}
                   text={
@@ -286,6 +289,7 @@ export function JobReportView({
                       {"Send text to Dale Nguyen" /* TODO-words */}
                     </Button>
                   }
+                  hasActions
                   hasAttached={false}
                   hasSubject={false}
                   text={
@@ -300,7 +304,7 @@ export function JobReportView({
                 className="self-stretch"
                 label={"What we found and did" /* TODO-words */}
                 content={
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <Textarea
@@ -322,7 +326,7 @@ export function JobReportView({
               />
             )}
             {!noPhoto && (
-              <Field className="self-stretch" orientation="vertical">
+              <Field className="self-stretch gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Recommendations" /* TODO-words */}</FieldLabel>
