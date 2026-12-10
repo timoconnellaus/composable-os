@@ -441,7 +441,7 @@ parallel).
   …" says "your membership or pass"), the cancel-for-free time of a class not yet booked
   (`state.resolve` answers it for a booking only; ClassView's is empty), why the gym cancelled a
   class, a class's capacity. TODO-words: 6 files (the six views). e2e: `bookings.spec.ts` 8 of 8,
-  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens).
+  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876).
 
 - **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
 
