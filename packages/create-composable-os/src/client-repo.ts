@@ -1436,15 +1436,16 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   const source = releaseSource(hostFlags, scoped, release);
   const { bundle } = await verified(source, product.platform.version, scoped);
   const manifest = bundle.manifest;
-  const inRelease = kitPacks(bundle.clientFiles);
   // A listed pack brings the packs it requires (Courses: Programs, Bookings and Content): the host
   // installs them too, as the pack cannot install without them.
-  const brought = requiredPacks(bundle.clientFiles, product.packs);
-  const missing = [...product.packs, ...brought].filter((pack) => !inRelease.has(pack));
-  if (missing.length) {
-    io.err(
-      `${release.label} ${product.platform.version} does not carry the pack${missing.length > 1 ? "s" : ""} ${missing.join(", ")} that product.ts lists${brought.some((p) => missing.includes(p)) ? " or its packs require" : ""} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs it in a release first. Nothing was deployed.`,
-    );
+  const { inRelease, brought, refusal } = releasePacks(
+    release.label,
+    product.platform.version,
+    bundle.clientFiles,
+    product.packs,
+  );
+  if (refusal) {
+    io.err(`${refusal} Nothing was deployed.`);
     return 1;
   }
   if (product.menu) {
@@ -1629,7 +1630,7 @@ export async function upgradeRepo(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  const { kit, version, manifest } = await fetchKit(
+  const { kit, version, manifest, release } = await fetchKit(
     flags,
     deps,
     product.platform.release,
@@ -1657,9 +1658,9 @@ export async function upgradeRepo(flags: Flags, deps: Deps): Promise<number> {
     );
     return 1;
   }
-  const missing = product.packs.filter((pack) => !kitPacks(kit).has(pack));
-  if (missing.length) {
-    io.err(`${version} has no pack ${missing.join(", ")}: nothing changed.`);
+  const { refusal } = releasePacks(release.label, version, kit, product.packs);
+  if (refusal) {
+    io.err(`${refusal} Nothing changed.`);
     return 1;
   }
   setPlatformVersion(root, version);
@@ -1748,17 +1749,52 @@ export function requiredPacks(kit: ClientKit, packs: readonly string[]): string[
   return brought;
 }
 
+/**
+ * product.ts's packs against a release, the one check cos client generate, cos deploy and
+ * cos upgrade share (COS-25): the packs the release carries (`kitPacks`), the packs the listed
+ * ones require and product.ts does not list (`requiredPacks`), and, when the release lacks any of
+ * either, the refusal naming them all. Each command adds its own "Nothing was …" sentence.
+ */
+export function releasePacks(
+  label: string,
+  version: string,
+  kit: ClientKit,
+  packs: readonly string[],
+): { inRelease: Set<string>; brought: string[]; refusal: string | null } {
+  const inRelease = kitPacks(kit);
+  const brought = requiredPacks(kit, packs);
+  const unknown = packs.filter((pack) => !inRelease.has(pack));
+  const lacking = brought.filter((pack) => !inRelease.has(pack));
+  if (!unknown.length && !lacking.length) return { inRelease, brought, refusal: null };
+  const named = (ids: string[]) => `the pack${ids.length > 1 ? "s" : ""} ${ids.join(", ")}`;
+  const parts = [
+    ...(unknown.length ? [`${named(unknown)} that product.ts lists`] : []),
+    ...(lacking.length ? [`${named(lacking)} that a pack product.ts lists requires`] : []),
+  ];
+  const them = unknown.length + lacking.length > 1 ? "them" : "it";
+  return {
+    inRelease,
+    brought,
+    refusal: `${label} ${version} does not carry ${parts.join(", or ")} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs ${them} in a release first.`,
+  };
+}
+
 /** `cos client generate` in a client repo: each app's typed client from its release, again. */
 export async function regenerate(flags: Flags, deps: Deps): Promise<number> {
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  const { kit } = await fetchKit(
+  const { kit, version, release } = await fetchKit(
     flags,
     deps,
     product.platform.release,
     product.platform.repository,
     product.platform.version,
   );
+  const { refusal } = releasePacks(release.label, version, kit, product.packs);
+  if (refusal) {
+    deps.io.err(`${refusal} Nothing was written.`);
+    return 1;
+  }
   const written = await generateClients(root, product, kit, deps.io);
   if (!written.length) deps.io.out("product.ts names no app: nothing to generate.");
   return 0;

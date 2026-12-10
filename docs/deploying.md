@@ -382,8 +382,10 @@ is sent. It is a preference, not a guarantee, and a host that exists is never mo
 ### Packs
 A release carries every pack in the platform repository (`packs/*`; ADR 0420 as amended), and its
 client kit lists them in `packs.json`. `product.ts`'s `packs` chooses which the host installs
-(`COS_PACKS`). `cos deploy` checks them against `packs.json` only, before any call to Cloudflare,
-and refuses a pack the release does not carry, naming the pack and the release. A runner told to
+(`COS_PACKS`). `cos deploy`, `cos client generate` and `cos upgrade` share one check of them
+against `packs.json` only, before anything is written or any call to Cloudflare: a pack the
+release does not carry, listed or required by a listed pack (`requires` in `roles.json`), is
+refused, naming every such pack and the release (COS-25). A runner told to
 install a pack it does not carry fails loudly: it logs it at start-up and its ping fails, so the
 host's `/api/health` answers 503 with the reason, and nothing is installed from that list. A CRM
 install (`COS_PACKS` `*`) installs the CRM's own packs, as before.
