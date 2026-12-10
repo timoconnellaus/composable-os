@@ -32,7 +32,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, relative } from "node:path";
 import { overlaysOfFrame } from "./gen/core.mjs";
 import { generate, pageLayer, platformOf } from "./gen/generate.mjs";
-import { find, node, ROOT, readDocument } from "./gen/read.mjs";
+import { children, find, node, ROOT, readDocument } from "./gen/read.mjs";
 import { collect, compare, expected } from "./structure.mjs";
 
 /** Whether a frame's view (path#Export) was generated with --unwrap: its product parts are its own layers. */
@@ -161,6 +161,9 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
       shot: windowed ? frame.id : page.id,
       // The parts drawn over the shell, which the structure check expects after the page's.
       over: over.map((o) => o.id),
+      // What the shell's picture leaves out: the page, and every layer of the frame beside the
+      // one that holds it (what is drawn over the shell, an overlay too).
+      ...(windowed ? { hide: shellHides(doc, frame, page) } : {}),
       menus: menus.map((o) => o.id),
       name: frame.name,
       width: Math.round(windowed ? frame.width : page.width),
@@ -194,6 +197,19 @@ export function framesToCheck(filter = [], config = JSON.parse(readFileSync(FRAM
     });
   }
   return out;
+}
+
+/** The page and the frame's layers beside the one holding it: what a shell's picture hides. */
+export function shellHides(doc, frame, page) {
+  const above = new Set();
+  for (let n = page; n && n.id !== frame.id; n = n.parent != null ? node(doc, n.parent) : null)
+    above.add(n.id);
+  return [
+    page.id,
+    ...children(doc, frame)
+      .filter((k) => !above.has(k.id))
+      .map((k) => k.id),
+  ];
 }
 
 /** The parts drawn over a shell that the screen draws itself (open): not a toast, which is a call. */
@@ -456,6 +472,60 @@ function shortError(error) {
     .slice(0, 200);
 }
 
+/**
+ * The commands that picture the shell of each frame pictured whole: the frame with its page and
+ * what is drawn over it hidden, then shown again. The harness lays that picture under the screen,
+ * so the app's chrome a design draws behind a dialog's overlay is under the code's overlay too
+ * (the shell is the app's, not the screen's: it is the design's own on both sides).
+ */
+export function shellCommands(frames, out = OUT) {
+  return frames
+    .filter((f) => f.page)
+    .flatMap((f) => {
+      const hidden = f.hide ?? [f.box, ...(f.over ?? []), ...(f.menus ?? [])];
+      return [
+        { command: "object.toggleVisible", params: { ids: hidden, visible: false } },
+        {
+          command: "file.export",
+          params: {
+            ids: [f.shot],
+            path: shellPath(f, out),
+            scale: 2,
+            format: "png",
+            includeBoundingBox: true,
+          },
+        },
+        { command: "object.toggleVisible", params: { ids: hidden, visible: true } },
+      ];
+    });
+}
+
+/** Where a frame's shell picture goes. */
+function shellPath(f, out = OUT) {
+  return join(out, "design", `${f.id}.shell.png`);
+}
+
+/** Each frame pictured whole: its shell's picture, as a data address for the harness. */
+function shellPictures(frames) {
+  const pictures = new Map();
+  const byFile = new Map();
+  for (const f of frames.filter((one) => one.page)) {
+    if (!byFile.has(f.file)) byFile.set(f.file, []);
+    byFile.get(f.file).push(f);
+  }
+  for (const [file, list] of byFile) {
+    const script = join(OUT, "shells.json");
+    writeFileSync(script, JSON.stringify(shellCommands(list)));
+    execFileSync(FIGCRAFT, ["run", "--in", join(ROOT, file), script], { maxBuffer: 1 << 28 });
+    for (const f of list) {
+      const path = shellPath(f);
+      if (existsSync(path))
+        pictures.set(f.id, `data:image/png;base64,${readFileSync(path).toString("base64")}`);
+    }
+  }
+  return pictures;
+}
+
 /** FigCraft's pictures of the pages and its comparisons, a file at a time. */
 function designSide(frames, photographs) {
   const results = new Map();
@@ -524,10 +594,12 @@ async function check() {
   const photographs = new Map();
   const structures = new Map();
   const backgrounds = new Map();
+  const shells = shellPictures(frames);
   const harness = await openHarness();
   try {
     for (const f of frames) {
       const spec = {
+        shell: shells.get(f.id),
         view: f.view,
         fixture: f.fixture,
         width: f.width,

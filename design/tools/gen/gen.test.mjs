@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { framesToCheck, PAGE_MAX, SPARSE, weighted } from "../frames.mjs";
+import { framesToCheck, PAGE_MAX, SPARSE, shellCommands, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
@@ -3237,6 +3237,29 @@ describe("the frames check's measure of a sparse picture", () => {
 });
 
 describe("the frames check's frames", () => {
+  it("pictures a dialog frame's shell without its page and what is drawn over it, the overlay too", () => {
+    // 12271: the gym's shell, the class's sheet, the dialog's overlay and the AlertDialog.
+    const [late] = framesToCheck(["12271"]);
+    expect(late.page).toBeDefined();
+    const doc = readDocument(late.file);
+    const names = late.hide.map((id) => node(doc, Number(id)).name);
+    expect(names).toEqual(["page", "ItemSheet", "DialogOverlay", "AlertDialog"]);
+    const commands = shellCommands([late], "/out");
+    expect(commands.map((c) => c.command)).toEqual([
+      "object.toggleVisible",
+      "file.export",
+      "object.toggleVisible",
+    ]);
+    expect(commands[0].params).toEqual({ ids: late.hide, visible: false });
+    expect(commands[1].params).toMatchObject({
+      ids: [late.shot],
+      path: "/out/design/12271.shell.png",
+    });
+    expect(commands[2].params).toEqual({ ids: late.hide, visible: true });
+    // A frame pictured as its page alone has no shell to picture.
+    expect(shellCommands(framesToCheck(["10150"]))).toEqual([]);
+  }, 60_000);
+
   it("names a frame the design no longer has as a failure of its own, and keeps the others", () => {
     const config = {
       screens: {
