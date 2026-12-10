@@ -58,6 +58,7 @@ import {
 } from "@composable-os/release";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { writeBrand, writeTvProperties } from "./app.ts";
+import { notInstalled } from "./app-installs.ts";
 import { lineDiff } from "./diff.ts";
 import { HOST_MODULES, recordHostModules, STATE_FILE, upgradeHostModules } from "./host-modules.ts";
 import type { Io } from "./io.ts";
@@ -374,12 +375,24 @@ export async function generateClients(
   return written;
 }
 
+/** The apps cos type-checks: the web app and the mobile app, where product.ts has them. */
+const productApps = (product: ClientProductDefinition): string[] =>
+  [product.web?.dir, product.mobile?.dir].filter((d): d is string => Boolean(d));
+
+/**
+ * The apps whose packages are not installed, one line each with the install to run (COS-23).
+ * Checked before the type check: an app without its packages would print every import as an error.
+ */
+export function uninstalledApps(root: string, product: ClientProductDefinition): string[] {
+  return notInstalled(root, productApps(product));
+}
+
 /** The type errors in each app, with its own tsconfig, before anything is deployed. */
 export async function typeErrors(
   root: string,
   product: ClientProductDefinition,
 ): Promise<string[]> {
-  const apps = [product.web?.dir, product.mobile?.dir].filter((d): d is string => Boolean(d));
+  const apps = productApps(product);
   const errors: string[] = [];
   let ts: typeof import("typescript");
   try {
@@ -1392,6 +1405,13 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
     io.err("An extension in extensions/ failed cos ext check: nothing was deployed.");
     return 1;
   }
+  // An app without its packages would print every import as a type error: say what to install.
+  const uninstalled = flags["no-typecheck"] ? [] : uninstalledApps(root, product);
+  if (uninstalled.length) {
+    for (const line of uninstalled) io.err(line);
+    io.err("Install the apps' packages, then deploy again: nothing was deployed.");
+    return 1;
+  }
   const errors = flags["no-typecheck"] ? [] : await typeErrors(root, product);
   if (errors.length) {
     for (const e of errors) io.err(e);
@@ -1436,15 +1456,16 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   const source = releaseSource(hostFlags, scoped, release);
   const { bundle } = await verified(source, product.platform.version, scoped);
   const manifest = bundle.manifest;
-  const inRelease = kitPacks(bundle.clientFiles);
   // A listed pack brings the packs it requires (Courses: Programs, Bookings and Content): the host
   // installs them too, as the pack cannot install without them.
-  const brought = requiredPacks(bundle.clientFiles, product.packs);
-  const missing = [...product.packs, ...brought].filter((pack) => !inRelease.has(pack));
-  if (missing.length) {
-    io.err(
-      `${release.label} ${product.platform.version} does not carry the pack${missing.length > 1 ? "s" : ""} ${missing.join(", ")} that product.ts lists${brought.some((p) => missing.includes(p)) ? " or its packs require" : ""} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs it in a release first. Nothing was deployed.`,
-    );
+  const { inRelease, brought, refusal } = releasePacks(
+    release.label,
+    product.platform.version,
+    bundle.clientFiles,
+    product.packs,
+  );
+  if (refusal) {
+    io.err(`${refusal} Nothing was deployed.`);
     return 1;
   }
   if (product.menu) {
@@ -1629,7 +1650,7 @@ export async function upgradeRepo(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  const { kit, version, manifest } = await fetchKit(
+  const { kit, version, manifest, release } = await fetchKit(
     flags,
     deps,
     product.platform.release,
@@ -1657,9 +1678,9 @@ export async function upgradeRepo(flags: Flags, deps: Deps): Promise<number> {
     );
     return 1;
   }
-  const missing = product.packs.filter((pack) => !kitPacks(kit).has(pack));
-  if (missing.length) {
-    io.err(`${version} has no pack ${missing.join(", ")}: nothing changed.`);
+  const { refusal } = releasePacks(release.label, version, kit, product.packs);
+  if (refusal) {
+    io.err(`${refusal} Nothing changed.`);
     return 1;
   }
   setPlatformVersion(root, version);
@@ -1700,6 +1721,15 @@ async function packagesAndTypes(
     );
     io.out(`\nOn ${version}, not yet type-checked. Nothing is deployed.`);
     return 0;
+  }
+  const uninstalled = uninstalledApps(root, product);
+  if (uninstalled.length) {
+    io.err(
+      `\nThe apps were not type-checked against ${version}: their packages are not installed.`,
+    );
+    for (const line of uninstalled) io.err(`  ${line}`);
+    io.err("Install them, then run cos upgrade again to type-check. Nothing was deployed.");
+    return 1;
   }
   const errors = await typeErrors(root, product);
   if (errors.length) {
@@ -1748,17 +1778,52 @@ export function requiredPacks(kit: ClientKit, packs: readonly string[]): string[
   return brought;
 }
 
+/**
+ * product.ts's packs against a release, the one check cos client generate, cos deploy and
+ * cos upgrade share (COS-25): the packs the release carries (`kitPacks`), the packs the listed
+ * ones require and product.ts does not list (`requiredPacks`), and, when the release lacks any of
+ * either, the refusal naming them all. Each command adds its own "Nothing was …" sentence.
+ */
+export function releasePacks(
+  label: string,
+  version: string,
+  kit: ClientKit,
+  packs: readonly string[],
+): { inRelease: Set<string>; brought: string[]; refusal: string | null } {
+  const inRelease = kitPacks(kit);
+  const brought = requiredPacks(kit, packs);
+  const unknown = packs.filter((pack) => !inRelease.has(pack));
+  const lacking = brought.filter((pack) => !inRelease.has(pack));
+  if (!unknown.length && !lacking.length) return { inRelease, brought, refusal: null };
+  const named = (ids: string[]) => `the pack${ids.length > 1 ? "s" : ""} ${ids.join(", ")}`;
+  const parts = [
+    ...(unknown.length ? [`${named(unknown)} that product.ts lists`] : []),
+    ...(lacking.length ? [`${named(lacking)} that a pack product.ts lists requires`] : []),
+  ];
+  const them = unknown.length + lacking.length > 1 ? "them" : "it";
+  return {
+    inRelease,
+    brought,
+    refusal: `${label} ${version} does not carry ${parts.join(", or ")} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs ${them} in a release first.`,
+  };
+}
+
 /** `cos client generate` in a client repo: each app's typed client from its release, again. */
 export async function regenerate(flags: Flags, deps: Deps): Promise<number> {
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  const { kit } = await fetchKit(
+  const { kit, version, release } = await fetchKit(
     flags,
     deps,
     product.platform.release,
     product.platform.repository,
     product.platform.version,
   );
+  const { refusal } = releasePacks(release.label, version, kit, product.packs);
+  if (refusal) {
+    deps.io.err(`${refusal} Nothing was written.`);
+    return 1;
+  }
   const written = await generateClients(root, product, kit, deps.io);
   if (!written.length) deps.io.out("product.ts names no app: nothing to generate.");
   return 0;

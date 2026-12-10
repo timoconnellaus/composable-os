@@ -211,6 +211,8 @@ export const trashPurge = defineOperation({
   // The destructive decision was the delete, which was gated then and promised this purge
   // (restorableUntil). Carrying out that retention is a system write (ADR 0018 amendment).
   risk: "write",
+  // The Trash's promised retention, carried out (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => ({

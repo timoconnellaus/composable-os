@@ -12,7 +12,7 @@ import {
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, createUser, db, refusal } from "./helpers.ts";
+import { context, createUser, db, refusal, setPreset } from "./helpers.ts";
 
 const EXT = extId("cms");
 const POST = `${EXT}.post`;
@@ -290,6 +290,40 @@ describe("states (criterion 2)", () => {
     );
     expect(rows?.n).toBe(0);
   });
+});
+
+describe("the scheduled publish under a review floor and under cautious (COS-51, example 4)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`a record scheduled to publish is published at its time (${how})`, async () => {
+      const start = new Date(
+        how === "floor" ? "2032-05-01T09:00:00.000Z" : "2033-05-01T09:00:00.000Z",
+      );
+      const post = await createPost({ title: `Gated ${how}`, body: doc("On time") });
+      const at = new Date(start.getTime() + 3_600_000).toISOString();
+      await invoke(
+        "record.schedulePublish",
+        { object: POST, id: post.id, at },
+        context(admin, { clock: () => start }),
+      );
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const due = await runPublishDue(db, {
+          clock: () => new Date(start.getTime() + 3_660_000),
+          ...(how === "floor" ? { floor: { automation: { "*": "review" } } } : {}),
+        });
+        expect(due.published).toBeGreaterThanOrEqual(1);
+      } finally {
+        await setPreset("balanced");
+      }
+      const values = (await invoke("record.get", { object: POST, id: post.id }, context(admin)))
+        .values;
+      expect(values).toMatchObject({ publishState: "published", publishedVersion: 1 });
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'record.publishDue' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
 });
 
 describe("versions (criterion 3)", () => {

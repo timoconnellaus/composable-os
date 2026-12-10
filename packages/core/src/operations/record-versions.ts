@@ -444,6 +444,8 @@ export const recordPublishDue = defineOperation({
   risk: "write",
   // Only what a person scheduled (or approved scheduling) is published here: no input names a
   // record or its content.
+  // A person's scheduled publish, carried out (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => ({ count: output.published.length, dropped: output.dropped }),

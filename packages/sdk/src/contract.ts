@@ -124,14 +124,21 @@ interface FieldBase {
   board?: boolean;
   /**
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
-   * number, `order` or `record` (with `refersTo`) on a text holding an id, `region` or `postcode`
-   * (with `countryField`). Storage, validation and filters are the type's.
+   * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
+   * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
+   * `countryField`). Storage, validation and filters are the type's.
    */
   format?: FieldFormat;
   /** With `format: "record"`: the objects whose record the id names. */
   refersTo?: readonly string[];
   /** With a `region` or `postcode` format: this object's `country` field. */
   countryField?: string;
+  /**
+   * A datetime field: the `timezone` field of this object its times are entered and shown in
+   * (ADR 0460, amended 2026-12-08). Needed only when the object has two or more; with one, its
+   * datetimes are in it.
+   */
+  zoneField?: string;
   /** A text that keeps a user's or a related record's name as it was then (ADR 0023). */
   snapshotOf?: string;
   /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */

@@ -221,6 +221,8 @@ function manifestOf(field: FieldDefinition): FieldManifest {
     ...(field.options?.min !== undefined ? { min: field.options.min } : {}),
     ...(field.options?.max !== undefined ? { max: field.options.max } : {}),
     ...(field.options?.step !== undefined ? { step: field.options.step } : {}),
+    // A text time of day is checked as one (COS-61).
+    ...(field.options?.format === "timeOfDay" ? { format: "timeOfDay" as const } : {}),
     ...(field.options?.document
       ? {
           schema: field.options.document.schema,
@@ -426,18 +428,19 @@ async function prepareValues(
     const parsed = spec.schema(manifestOf(field)).safeParse(value);
     if (!parsed.success) {
       // A document's fault is named by its path in the message too (ADR 0445).
-      const first = [
-        "document",
-        "richText",
-        "image",
-        "video",
-        "slug",
-        "number",
-        "currency",
-        "percent",
-      ].includes(storage.type)
-        ? parsed.error.issues[0]
-        : undefined;
+      const first =
+        [
+          "document",
+          "richText",
+          "image",
+          "video",
+          "slug",
+          "number",
+          "currency",
+          "percent",
+        ].includes(storage.type) || field.options?.format === "timeOfDay"
+          ? parsed.error.issues[0]
+          : undefined;
       const where = first
         ? `: ${[name, ...first.path.map(String)].join(".")}: ${first.message}`
         : "";
@@ -2500,6 +2503,14 @@ export const objectInfoSchema = z.object({
   parties: z
     .object({ roles: z.array(z.object({ value: z.string(), label: z.string() })) })
     .nullable(),
+  /**
+   * Which location each record is at (ADR 0911): its relation `field` to one location, or that
+   * field of the `viaObject` record its `via` relation names. Its empty time zone is that
+   * location's, which the record form shows its times in (COS-59). Null: not located.
+   */
+  located: z
+    .object({ field: z.string(), via: z.string().nullable(), viaObject: z.string().nullable() })
+    .nullable(),
 });
 export type ObjectInfo = z.infer<typeof objectInfoSchema>;
 
@@ -2550,6 +2561,13 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
       : null,
     parties: object.parties
       ? { roles: object.parties.roles.map((r) => ({ value: r.value, label: r.label })) }
+      : null,
+    located: object.located
+      ? {
+          field: object.located.field,
+          via: object.located.via ?? null,
+          viaObject: object.located.viaObject ?? null,
+        }
       : null,
     byHand: object.byHand
       ? {

@@ -950,7 +950,10 @@ The human queue is built (stage 2, [ADR 0022](adr/0022-approval-queue-and-simula
 ([ADR 0204](adr/0204-policy-adjudicator.md)), described at the end of this section.
 A `review` decision dry-runs the operation and records a **pending action** (diff preview,
 simulated result, dependencies, the agent's reason) in a **change set**, then returns
-`pending_approval`. The dry run causes no real effect (`approvals/dry-run.ts`, ADR 0022 amendment
+`pending_approval`. A call the host makes as the system user from the system origin is never
+queued, as nobody could approve it (ADR 0520 amendment of 2026-12-08): a host step (`hostStep`) or
+bookkeeping applies, and any other such call the gate would send to review is refused
+(`details.rule` `system_review`), audited and logged. The dry run causes no real effect (`approvals/dry-run.ts`, ADR 0022 amendment
 of 2026-11-22, which lists exactly what is and is not covered): the handler's database handle runs
 only single reads, every other runtime on its context answers only its read methods (anything else
 queues the call as "runs on approval"), an operation it runs through `pipeline.invoke` is

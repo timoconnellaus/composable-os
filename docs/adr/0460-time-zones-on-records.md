@@ -81,3 +81,33 @@ business's zone first; an empty one says what it means ("Same as the business: A
 The same picker sets a person's zone, the organisation's in the setup wizard and the automation
 zone. A text field may become a `timezone` field without losing its values (ADR 0023, note of
 2026-12-01).
+
+## Amended 2026-12-08: the record form and page are in the record's zone (COS-59)
+
+The generic record form (the New dialog and a record's Edit) read and wrote a datetime on the
+device's clock, and the record page showed it there: 06:30 typed for a camp in Bangkok, by someone
+in Los Angeles, was 06:30 in Los Angeles. Now a datetime is entered and shown in the record's zone:
+
+- **Which zone.** An object with exactly one `timezone` field: its datetimes are in it. With none:
+  the business's zone (Settings → General). With two or more: the business's, unless the datetime
+  names its own with the field option `zoneField`, checked like a trigger's (`cos ext check`
+  refuses one that is not a `timezone` field of the same object, or on a field that is not a
+  datetime). An empty zone is the location's for a located record (ADR 0911), else the
+  business's, as `record.create` fills it; `schema.objects` gives each object's `located` path for
+  this. The device's zone is never used.
+- **Changing the zone keeps the clock time**, on a new record and on a saved one: 06:30 in Bangkok
+  moved to Perth is 06:30 in Perth, and saving moves the stored moment.
+- **The zone is said only when it differs** from the business's: a quiet line under the input,
+  "Bangkok time" (the place the time zone picker shows), and the same words beside the time on the
+  record page, "2 Mar 2027, 6:30 am (Bangkok time)". The owner chose this (mockup A) over saying
+  nothing: here the zone is the point, and most forms, in the business's zone, are unchanged.
+- The wall-clock helpers (`clockIn`, `momentAt`) do the arithmetic, so daylight saving is right on
+  both sides of a change of clocks.
+- Ticketing's New event form asks for the zone, before the times.
+- Out of scope: lists and tables, packs' own time inputs and customer screens, which keep theirs.
+
+Proof: `apps/app/test-node/record-zone.test.ts` (the agreed examples with the device in Los Angeles,
+Sydney and UTC), `packages/sdk/test/field-display.test.ts` (a datetime's zone field),
+`packages/core/test/located.test.ts` ("what the record form reads") and
+`apps/app/e2e/record-zone.spec.ts` (an event in Bangkok, moved to Perth and back, from a browser
+in Los Angeles).

@@ -1471,6 +1471,31 @@ async function invokeOnce<O extends AnyOperation>(
     }) as Promise<OperationOutput<O>>;
   }
 
+  // A call the host makes as the system user from the system origin is never queued (COS-51, ADR
+  // 0520 amendment of 2026-12-08): nobody could apply it (approving re-runs it as its user, and the
+  // system user is no one's), so it would sit unseen. Host steps and bookkeeping never get here;
+  // any other such call the gate would queue is refused, saying why, audited and logged.
+  if (
+    decision === "review" &&
+    !ctx.approval &&
+    ctx.origin.surface === "system" &&
+    ctx.user.id === SYSTEM_USER.id
+  ) {
+    const error = new GateDeniedError(
+      `${op.name} was refused: a system step cannot wait for review, because nobody could ` +
+        "approve it. Make it a host step if it carries out what a person or a declaration " +
+        "already set, or change the approval floor or policy that sends it to review.",
+      { rule: "system_review", operation: op.name, source: reviewSource },
+    );
+    await auditAlone({ ...base, gate: "review", outcome: "denied", error });
+    console.error(`system step refused: ${op.name} would wait for review`, {
+      operation: op.name,
+      source: reviewSource,
+      origin: ctx.origin,
+    });
+    throw error;
+  }
+
   if (decision === "review" && !ctx.approval) {
     let queued: Awaited<ReturnType<typeof prepareQueuedAction>>;
     let notices: Compilable[] = [];
