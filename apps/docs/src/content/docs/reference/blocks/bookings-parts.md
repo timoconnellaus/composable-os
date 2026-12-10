@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-parts` |
 | Files | `class-sheet.tsx`, `website-bookings-desktop.tsx`, `website-bookings-phone.tsx`, `website-page.tsx`, `website-timetable-desktop.tsx`, `website-timetable-phone.tsx`, `week-timetable.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-separator](/reference/blocks/ui-separator/), [ui-utils](/reference/blocks/ui-utils/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-separator](/reference/blocks/ui-separator/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls
