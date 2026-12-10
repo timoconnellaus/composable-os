@@ -401,14 +401,19 @@ parallel).
     12 frames match, 85520, 86558 and 213191 are in `frames-checks.json` (drawn by person).
     Waiting on equipment: a van's run, and the van in the day's head.
   - Week by person (after design/figcraft 9c90de6db): `ScheduleWeek` in `jobs-schedule`
-    (`WeekByPersonView`, generated `--page --phone 66829` from #66282 with open, choosing, sick and
-    none), on Rostering's week: Monday to Friday, one row a person, each day's visits from
-    `runsOfDay`; on a phone one day at a time. 5 of 11 frames match; the phone's title and the
-    open visit's chosen chip differ. Not wired yet, waiting on the design: a chip has no press (a
-    visit open), the choosing rows have no press (assignCrew; removeCrew has no place in the frames),
-    "Booking a visit for Corner Bakehouse" and the phone's chosen day are fixed words; someone off
-    sick (68733) is the Move sheet's. Generator (840df7b0f): a link's hole naming a property no
-    layer draws passes through (OptionCard's value).
+    (`WeekByPersonView`, generated `--page --phone 66829 --press VisitChip,PersonBand` from #66282
+    with open, choosing, sick and none), on Rostering's week: Monday to Friday, one row a person,
+    each day's visits from `runsOfDay`; on a phone one day at a time. A visit pressed opens beside
+    the week (its time, crew, length and kind, the job's customer; Move a visit and the work order
+    from there); a visit with a time agreed is given its crew by pressing a person (assignCrew).
+    5 of 11 frames match; the phone's title ("Week of 7 Dec") is other words than the desk's, and
+    the open visit's chosen chip is drawn in another place. Waiting: removeCrew (no frame draws
+    it), the client's phone (texting and calling) and the visit's history, someone off sick (the
+    Move sheet's); with the fixer: "Booking a visit for Corner Bakehouse", the phone's chosen day
+    and "Tenant" are fixed words. Generator: 840df7b0f (a link's hole naming a property no layer
+    draws passes through, OptionCard's value), 61824311c (-11's 34a0c1ca2: a screen presses an
+    instance by its part's name) and the commit naming this line (such a press is named for the
+    part, so every row of a list takes the same).
   - e2e: `jobs-acceptance.spec.ts` passes. TODO-words: 162.
 
 - **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).

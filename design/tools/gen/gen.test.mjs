@@ -2457,6 +2457,22 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("names a press by its part when --press names the part: every row of a list takes the same", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "WeekByPersonView",
+      page: true,
+      literal: true,
+      phone: "66829",
+      press: "VisitChip,PersonBand",
+    });
+    // A chip with a note (its layer keyed for the note) is pressed as every other chip.
+    expect(r.code).not.toMatch(/windowEndsPress/);
+    expect(r.code).toMatch(/\{\.\.\.visitChip\.visitChipPress\}/);
+    expect(r.code).toMatch(/\{\.\.\.crewWeek\.personBandPress\}/);
+  });
+
   it("presses an instance on a screen by its part's name (a layer named 'ProgramLine / phone')", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",

@@ -10,7 +10,8 @@
     "x.jobs.jobSummary",
     "x.jobs.bookVisit",
     "x.jobs.moveVisit",
-    "x.jobs.cancelVisit"
+    "x.jobs.cancelVisit",
+    "x.jobs.assignCrew"
   ],
   "files": [
     "day.tsx",

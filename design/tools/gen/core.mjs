@@ -2368,13 +2368,20 @@ function buildPart(ctx, n, el, parentLayout) {
         !/^(Kbd)$/.test(info.name ?? "") &&
         !/\son[A-Z]\w*=\{…\}/.test(link.template ?? "")))
   ) {
-    // Named for what it does: its words' key (trade.roster.week.previous is previousPress).
-    el.press = addProp(ctx, `${said ? said.split(".").at(-1) : n.name} press`, {
-      unique: true,
-      type: `Partial<ComponentProps<typeof ${link.name}>>`,
-      optional: true,
-      design: "the press, its handler and its accessibility, from the hand-written export",
-    });
+    // Named for what it does: its words' key (trade.roster.week.previous is previousPress). One
+    // pressed by its part's name is named for the part, whatever words it shows: every row of a
+    // list of it takes the same press (a week's VisitChips, one with a note).
+    const byPart = !(said && ctx.press.has(said)) && Boolean(link.name && ctx.press.has(link.name));
+    el.press = addProp(
+      ctx,
+      `${byPart ? link.name : said ? said.split(".").at(-1) : n.name} press`,
+      {
+        unique: true,
+        type: `Partial<ComponentProps<typeof ${link.name}>>`,
+        optional: true,
+        design: "the press, its handler and its accessibility, from the hand-written export",
+      },
+    );
     addImport(ctx, "react", "ComponentProps", true);
   }
   // On a screen a control a person types in or chooses with (an Input, a Select, a Checkbox) takes
