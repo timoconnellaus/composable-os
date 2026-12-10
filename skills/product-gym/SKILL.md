@@ -65,7 +65,7 @@ down by what they may open):
 2. **Classes**: the timetable (the Bookings pack's staff week screen, `bookings/timetable`: a class
    opens its class list; the classes' own list is reached from its empty week), booking someone
    in, appointments, bookings and weekly classes.
-3. **Members**: everyone, memberships and passes, people to review, recent activity.
+3. **Members**: everyone, memberships to sort (failing and first payments, ending, paused), memberships and passes, people to review, recent activity.
 4. **Programs**: programs, the exercise bank, who has what, the builder.
 5. **Courses**: courses, bundles and students.
 6. **Events**: events and their tickets.
