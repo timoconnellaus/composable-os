@@ -78,6 +78,7 @@ export interface RosterWeekViewProps {
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   weekStart: string;
   toggleGroupItems: RosterWeekViewToggleGroupItem[];
+  togglesValue: string;
   crewWeeks2: RosterWeekViewCrewWeek2[];
   toggleGroupItems2: RosterWeekViewToggleGroupItem2[];
 }
@@ -98,6 +99,7 @@ export function RosterWeekView({
   buttonPress,
   weekStart,
   toggleGroupItems,
+  togglesValue,
   crewWeeks2,
   toggleGroupItems2,
 }: RosterWeekViewProps) {
@@ -144,7 +146,7 @@ export function RosterWeekView({
           {!added && (
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-              defaultValue={"Tue 8"}
+              defaultValue={togglesValue}
               type="single"
               variant="outline"
               size="default"
@@ -165,7 +167,7 @@ export function RosterWeekView({
           {added && (
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
-              defaultValue={"Fri 11"}
+              defaultValue={togglesValue}
               type="single"
               variant="outline"
               size="default"

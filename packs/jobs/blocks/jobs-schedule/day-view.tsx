@@ -32,6 +32,7 @@ export interface DayByVanViewProps {
   day: ReactNode;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   toggleGroupItems: DayByVanViewToggleGroupItem[];
+  togglesValue: string;
   run: ReactNode;
 }
 
@@ -45,6 +46,7 @@ export function DayByVanView({
   day,
   buttonPress,
   toggleGroupItems,
+  togglesValue,
   run,
 }: DayByVanViewProps) {
   return (
@@ -91,7 +93,7 @@ export function DayByVanView({
       <div className="flex flex-col gap-3 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-3 max-md:pb-6">
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
-          defaultValue={"Van 1"}
+          defaultValue={togglesValue}
           type="single"
           variant="outline"
           size="default"

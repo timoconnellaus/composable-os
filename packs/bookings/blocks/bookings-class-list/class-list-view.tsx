@@ -2,6 +2,7 @@
 import type { ComponentProps } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
@@ -19,13 +20,12 @@ export interface ClassListViewQueueGroup {
   workRows: ClassListViewWorkRow[];
 }
 
-export interface ClassListViewWorkRow2 {
+export interface ClassListViewField {
   id: string;
   checkboxCheckbox?: Partial<ComponentProps<typeof Checkbox>>;
+  name: string;
   line: string;
-  title: string;
   checked: boolean;
-  divider: boolean;
 }
 
 export interface ClassListViewProps {
@@ -36,7 +36,7 @@ export interface ClassListViewProps {
   bookSomeoneInPress?: Partial<ComponentProps<typeof Button>>;
   cancelClassPress?: Partial<ComponentProps<typeof Button>>;
   queueGroups: ClassListViewQueueGroup[];
-  workRows3: ClassListViewWorkRow2[];
+  fields: ClassListViewField[];
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
@@ -48,7 +48,7 @@ export function ClassListView({
   bookSomeoneInPress,
   cancelClassPress,
   queueGroups,
-  workRows3,
+  fields,
   pageHeaderHref,
 }: ClassListViewProps) {
   return (
@@ -69,36 +69,29 @@ export function ClassListView({
         <div className="flex flex-col gap-2 px-4 pt-3 pb-6 items-start self-stretch">
           {checkIn && (
             <QueueGroup
-              className="self-stretch"
+              className="self-stretch px-4 py-3"
               tone="plain"
               hasNote={false}
               label={"Booked" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  breakpoint="desktop"
-                  state="default"
-                  action={
-                    <Checkbox
-                      className="w-11 shrink-0 h-11"
-                      size="touch"
-                      defaultChecked={workRow.checked}
-                      {...workRow.checkboxCheckbox}
-                    />
+              rows={fields.map((field) => (
+                <Field key={field.id} className="self-stretch" orientation="horizontal">
+                  {
+                    <>
+                      <div className="flex pt-0.5 items-start shrink-0 overflow-hidden">
+                        <Checkbox
+                          className="w-11 shrink-0 h-11"
+                          size="touch"
+                          defaultChecked={field.checked}
+                          {...field.checkboxCheckbox}
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5 items-start min-w-0 flex-1 overflow-hidden">
+                        <FieldLabel>{field.name}</FieldLabel>
+                        <FieldDescription className="self-stretch">{field.line}</FieldDescription>
+                      </div>
+                    </>
                   }
-                  divider={workRow.divider}
-                  hasAction
-                  hasAttention={false}
-                  hasFact1={false}
-                  hasFact2={false}
-                  hasFact3={false}
-                  hasLine
-                  hasName={false}
-                  line={workRow.line}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
+                </Field>
               ))}
               count={count}
             />

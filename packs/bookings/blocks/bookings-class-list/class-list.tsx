@@ -141,14 +141,13 @@ export function classListProps(
           ]
         : []),
     ],
-    workRows3: booked.map((b, i) => ({
+    fields: booked.map((b) => ({
       id: b.id,
-      title: name(b),
+      name: name(b),
       // When they were ticked, in the class's zone.
       line:
         b.state === "attended" && b.markedAt ? formatClock(b.markedAt, zone) : stateWords(b.state),
       checked: b.state === "attended",
-      divider: i > 0,
       checkboxCheckbox: {
         checked: b.state === "attended",
         disabled: on.busy || !on.tick,

@@ -694,6 +694,41 @@
       "state": "main"
     },
     {
+      "id": "10589",
+      "screen": "bookings-staff-timetable",
+      "state": "open"
+    },
+    {
+      "id": "11437",
+      "screen": "bookings-staff-timetable",
+      "state": "freed"
+    },
+    {
+      "id": "12271",
+      "screen": "bookings-staff-timetable",
+      "state": "cancelLate"
+    },
+    {
+      "id": "12948",
+      "screen": "bookings-staff-timetable",
+      "state": "cancelInTime"
+    },
+    {
+      "id": "13816",
+      "screen": "bookings-staff-timetable",
+      "state": "cancelClass"
+    },
+    {
+      "id": "14695",
+      "screen": "bookings-staff-timetable",
+      "state": "bookFull"
+    },
+    {
+      "id": "15580",
+      "screen": "bookings-staff-timetable",
+      "state": "move"
+    },
+    {
       "id": "16465",
       "screen": "bookings-staff-timetable",
       "state": "mainPhone"

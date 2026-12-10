@@ -4,68 +4,9 @@
 import type { ClassListViewProps } from "../../../../packs/bookings/blocks/bookings-class-list/class-list-view.tsx";
 
 export const fixture = {
-  /** Frame 16940. */
   main: {
     summary: "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker",
     title: "Bodyweight",
-    workRows3: [
-      {
-        id: "1",
-        line: "The Athlete · 5:14 pm",
-        title: "Aroha Ngata",
-        checked: true,
-        divider: false,
-      },
-      {
-        id: "2",
-        line: "The Athlete",
-        title: "Callum Reid",
-        checked: false,
-        divider: true,
-      },
-      {
-        id: "3",
-        line: "The Mover",
-        title: "Imogen Brandt",
-        checked: false,
-        divider: true,
-      },
-      {
-        id: "4",
-        line: "The Master · 5:17 pm",
-        title: "Mei-Ling Zhou",
-        checked: true,
-        divider: true,
-      },
-      {
-        id: "5",
-        line: "The Athlete",
-        title: "Nina Kowalski",
-        checked: false,
-        divider: true,
-      },
-      {
-        id: "6",
-        line: "The Athlete",
-        title: "Noah Petrovic",
-        checked: false,
-        divider: true,
-      },
-      {
-        id: "7",
-        line: "The Master",
-        title: "Jarrah Simmons",
-        checked: false,
-        divider: true,
-      },
-      {
-        id: "8",
-        line: "21 Day Reset · 5:20 pm",
-        title: "Tom Ferreira",
-        checked: true,
-        divider: true,
-      },
-    ],
     count: 8,
     queueGroups: [
       {
@@ -179,8 +120,57 @@ export const fixture = {
         ],
       },
     ],
+    fields: [
+      {
+        id: "1",
+        name: "Aroha Ngata",
+        line: "The Athlete · 5:14 pm",
+        checked: true,
+      },
+      {
+        id: "2",
+        name: "Callum Reid",
+        line: "The Athlete",
+        checked: false,
+      },
+      {
+        id: "3",
+        name: "Imogen Brandt",
+        line: "The Mover",
+        checked: false,
+      },
+      {
+        id: "4",
+        name: "Mei-Ling Zhou",
+        line: "The Master · 5:17 pm",
+        checked: true,
+      },
+      {
+        id: "5",
+        name: "Nina Kowalski",
+        line: "The Athlete",
+        checked: false,
+      },
+      {
+        id: "6",
+        name: "Noah Petrovic",
+        line: "The Athlete",
+        checked: false,
+      },
+      {
+        id: "7",
+        name: "Jarrah Simmons",
+        line: "The Master",
+        checked: false,
+      },
+      {
+        id: "8",
+        name: "Tom Ferreira",
+        line: "21 Day Reset · 5:20 pm",
+        checked: true,
+      },
+    ],
   },
-  /** Frame 16631. */
   checkIn: {
     summary: "Today, 5:30 to 6:30 pm · Kai Mercer",
     title: "Handstands",
@@ -296,65 +286,57 @@ export const fixture = {
         ],
       },
     ],
-    workRows3: [
+    count: 8,
+    checkIn: true,
+    fields: [
       {
         id: "1",
+        name: "Aroha Ngata",
         line: "The Athlete · 5:14 pm",
-        title: "Aroha Ngata",
         checked: true,
-        divider: false,
       },
       {
         id: "2",
+        name: "Callum Reid",
         line: "The Athlete",
-        title: "Callum Reid",
         checked: false,
-        divider: true,
       },
       {
         id: "3",
+        name: "Imogen Brandt",
         line: "The Mover",
-        title: "Imogen Brandt",
         checked: false,
-        divider: true,
       },
       {
         id: "4",
+        name: "Mei-Ling Zhou",
         line: "The Master · 5:17 pm",
-        title: "Mei-Ling Zhou",
         checked: true,
-        divider: true,
       },
       {
         id: "5",
+        name: "Nina Kowalski",
         line: "The Athlete",
-        title: "Nina Kowalski",
         checked: false,
-        divider: true,
       },
       {
         id: "6",
+        name: "Noah Petrovic",
         line: "The Athlete",
-        title: "Noah Petrovic",
         checked: false,
-        divider: true,
       },
       {
         id: "7",
+        name: "Jarrah Simmons",
         line: "The Master",
-        title: "Jarrah Simmons",
         checked: false,
-        divider: true,
       },
       {
         id: "8",
+        name: "Tom Ferreira",
         line: "21 Day Reset · 5:20 pm",
-        title: "Tom Ferreira",
         checked: true,
-        divider: true,
       },
     ],
-    count: 8,
-    checkIn: true,
   },
 } satisfies Record<string, Partial<ClassListViewProps>>;
