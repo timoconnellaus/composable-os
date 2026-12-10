@@ -14,7 +14,8 @@
       "language": "react",
       "name": "AlertDialogContent",
       "source": "packages/ui/src/components/alert-dialog.tsx",
-      "template": "<AlertDialogContent size={size}>\n  <AlertDialogHeader>\n    <AlertDialogTitle>{title}</AlertDialogTitle>\n    <AlertDialogDescription>{description}</AlertDialogDescription>\n  </AlertDialogHeader>\n  <AlertDialogFooter>\n    <AlertDialogCancel>Keep it</AlertDialogCancel>\n    <AlertDialogAction variant={action}>Continue</AlertDialogAction>\n  </AlertDialogFooter>\n</AlertDialogContent>"
+      "supersedes": "<AlertDialogContent size={size}>\n  <AlertDialogHeader>\n    <AlertDialogTitle>{title}</AlertDialogTitle>\n    <AlertDialogDescription>{description}</AlertDialogDescription>\n  </AlertDialogHeader>\n  <AlertDialogFooter>\n    <AlertDialogCancel>Keep it</AlertDialogCancel>\n    <AlertDialogAction variant={action}>Continue</AlertDialogAction>\n  </AlertDialogFooter>\n</AlertDialogContent>",
+      "template": "<AlertDialogContent size={size}>\n  <AlertDialogHeader>\n    <AlertDialogTitle>{title}</AlertDialogTitle>\n    <AlertDialogDescription>{description}</AlertDialogDescription>\n  </AlertDialogHeader>\n  <AlertDialogFooter>{footer}</AlertDialogFooter>\n</AlertDialogContent>"
     },
     {
       "component": "AlertDialogMedia",
