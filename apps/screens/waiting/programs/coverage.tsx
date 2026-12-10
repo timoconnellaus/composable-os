@@ -289,7 +289,11 @@ export function CoverageView({
                                     label={"All four programs" /* TODO-words */}
                                   />
                                   <LegendKey
-                                    mark={<RadarMark shape="intended" />}
+                                    mark={
+                                      <div className="flex items-center h-2 self-stretch">
+                                        <RadarMark shape="intended" />
+                                      </div>
+                                    }
                                     label={"Intended balance" /* TODO-words */}
                                   />
                                 </>
@@ -326,7 +330,11 @@ export function CoverageView({
                                     label={"All four programs" /* TODO-words */}
                                   />
                                   <LegendKey
-                                    mark={<RadarMark shape="intended" />}
+                                    mark={
+                                      <div className="flex items-center h-2 self-stretch">
+                                        <RadarMark shape="intended" />
+                                      </div>
+                                    }
                                     label={"Intended balance" /* TODO-words */}
                                   />
                                 </>

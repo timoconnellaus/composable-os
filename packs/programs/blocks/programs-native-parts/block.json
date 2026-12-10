@@ -1,0 +1,9 @@
+{
+  "name": "programs-native-parts",
+  "pack": "programs",
+  "skin": "native",
+  "operations": [],
+  "files": ["photo-row.tsx", "photo-tile.tsx", "LICENSE"],
+  "dependsOn": ["native-base"],
+  "noPurchase": true
+}

@@ -57,7 +57,10 @@ function plural(word) {
 /** The part a row is named by: its first part, or its first layer's name. */
 function rowName(unit) {
   const part = unit.find((e) => e.tag === "part" && !/separator/i.test(e.component ?? ""));
-  const name = (part?.component ?? unit[0].name ?? "row").replace(/^Native \/\s*/, "");
+  // "Native / Fact" and a product file's "Photo tile / native" are named by the part: fact, photoTile.
+  const name = (part?.component ?? unit[0].name ?? "row")
+    .replace(/^Native \/\s*/, "")
+    .replace(/\s*\/\s*native$/i, "");
   return camel(name.split("/").pop());
 }
 
@@ -399,6 +402,7 @@ function abstractRows(ctx, units, name) {
     const inner = camel(
       part
         .replace(/^Native \/\s*/, "")
+        .replace(/\s*\/\s*native$/i, "")
         .split("/")
         .pop(),
     );
