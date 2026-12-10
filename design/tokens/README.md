@@ -9,7 +9,7 @@ the code reads them yet: this is the map of what matches and what does not. Comp
 | `tokens.dtcg.json` | Base, Brand, Theme and Radius as design tokens (DTCG 2025.10), every mode's value under `$extensions` |
 | `tokens.css` | The same as CSS custom properties: the default on `:root`, each other mode on `[data-brand="…"]` and `[data-theme="Dark"]` |
 | `tokens.tailwind.css` | The same as a Tailwind v4 stylesheet (`@theme`) |
-| `type.json` | The 22 text styles, each naming its Base family, weight, size and line height |
+| `type.json` | The 17 text styles, each naming its Base family, weight, size and line height |
 | `modes.md` | Proof that each of the eight modes Theme had before resolves to the same values now |
 
 Made with `variable.export {collections: ["Base","Brand","Theme","Radius"], format: "dtcg" | "css" | "tailwind", path}`
@@ -76,8 +76,9 @@ light then dark. "brand" is a value the app's `brand.ts` supplies.
 | `warning` | #f59e0b | #f59e0b | #f59e0b | #f59e0b | `amber/520` |
 | `scrim` | rgba(0,0,0,0.3) | #000000@30 | rgba(0,0,0,0.6) | #000000@60 | `black-a30-2` |
 | `codeBackground` | brand | #ffffff | brand | #ffffff | `white` |
+| `onImage` | #ffffff | #ffffff | #ffffff | #ffffff | `white` |
 
-- **Names that match:** all 16 colours.
+- **Names that match:** all 17 colours.
 - **Values that differ:** none since stage 95 step 7: `muted`, `border`, `danger` and `success` take
   the library's values, and `brand.ts`'s default `text` and `primary` are the library's (#0a0a0a
   and #171717).

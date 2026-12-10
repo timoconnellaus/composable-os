@@ -651,6 +651,14 @@
           "unit": "px",
           "value": 32.0
         }
+      },
+      "relaxed-14": {
+        "$description": "14 × 1.625: the code's leading-relaxed under text-sm",
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 22.75
+        }
       }
     },
     "lime": {
@@ -4833,6 +4841,19 @@
         },
         "$type": "color",
         "$value": "{Theme.muted-foreground}"
+      },
+      "onImage": {
+        "$description": "Words and marks over a picture: light in every theme.",
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Dark": "{Base.white}",
+              "Light": "{Base.white}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.white}"
       },
       "onPrimary": {
         "$extensions": {

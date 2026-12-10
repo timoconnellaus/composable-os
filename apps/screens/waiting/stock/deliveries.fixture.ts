@@ -23,6 +23,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 2,
+    place: "the Warehouse",
     itemRows: [
       {
         id: "1",
@@ -75,6 +77,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 2,
+    place: "the Warehouse",
     itemRows: [
       {
         id: "1",
@@ -160,6 +164,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 2,
+    place: "the Warehouse",
     notListed: true,
   },
 } satisfies Record<string, Partial<DeliveriesViewProps>>;

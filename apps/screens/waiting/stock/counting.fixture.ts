@@ -7,6 +7,8 @@ export const fixture = {
   /** Frame 126379. */
   main: {
     title: "Van 1 stocktake",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -139,6 +141,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -153,6 +156,8 @@ export const fixture = {
   /** Frame 126949. */
   differences: {
     title: "PTFE tape",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -285,6 +290,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -300,6 +306,8 @@ export const fixture = {
   /** Frame 127027. */
   usedAfter: {
     title: "PTFE tape",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -432,6 +440,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     detail: "Recorded 6, counted 5",
     mark: "1 short",
@@ -447,6 +456,8 @@ export const fixture = {
   /** Frame 127107. */
   finished: {
     title: "Van 1 stocktake",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -579,6 +590,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     backLabel: "Van 1 stocktake",
     detail: "Recorded 6, counted 5",
@@ -603,6 +615,8 @@ export const fixture = {
     action: "Undo",
     message: "Van 1's stocktake finished",
     backLabel: "Van 1 stocktake",
+    counted: 13,
+    total: 16,
     countRows: [
       {
         id: "1",
@@ -735,6 +749,7 @@ export const fixture = {
         hasDetail: false,
       },
     ],
+    count: 3,
     title18: "PVC trap 50 mm",
     enterCount: true,
   },

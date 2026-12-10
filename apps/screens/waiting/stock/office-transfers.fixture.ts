@@ -141,6 +141,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -174,6 +176,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -441,6 +445,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -474,6 +480,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -741,6 +749,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -774,6 +784,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -1042,6 +1054,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -1075,6 +1089,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -1410,6 +1426,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -1443,6 +1461,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -1712,9 +1732,13 @@ export const fixture = {
         divider: true,
       },
     ],
+    from: "Warehouse",
+    to: "Van 2",
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -1947,6 +1971,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -1980,6 +2006,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -2248,6 +2276,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -2281,6 +2311,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -2549,6 +2581,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -2582,6 +2616,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -2850,6 +2886,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -2883,6 +2921,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -3125,6 +3165,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -3158,6 +3200,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -3426,6 +3470,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -3459,6 +3505,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -3753,6 +3801,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -3786,6 +3836,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
@@ -4054,6 +4106,8 @@ export const fixture = {
     ],
     count3: 3,
     description: "Dale Nguyen and Liam Kelly · last restocked Fri 4 Dec",
+    from: "Warehouse",
+    to: "Van 2",
     workRows7: [
       {
         id: "1",
@@ -4087,6 +4141,8 @@ export const fixture = {
     detail: "Jo Marsh, today 9:14 am",
     detail2: "Pat Marsh to send",
     detail3: "Dale Nguyen to receive",
+    from2: "Warehouse",
+    to2: "Van 2",
     dataTableRows2: [
       {
         id: "1",
