@@ -143,10 +143,14 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Sign at the desk",
     ]);
     expect(tabsOf(answer, "sales")).toEqual(["Leads", "Deals"]);
-    expect(tabsOf(answer, "members")).toEqual(["Memberships", "Passes"]);
+    // The memberships queue (stage 96 step 9) comes first, by its pack's place; it shares its label
+    // with the list for now (raised with the coordinator).
+    expect(tabsOf(answer, "members")).toEqual(["Memberships", "Memberships", "Passes"]);
     // Routes are today's: links and bookmarks keep working.
     const jobs = answer.places.find((p) => p.key === "jobs");
+    // The work orders (stage 96 step 2) first, by the Jobs pack's place.
     expect(jobs?.tabs.map((t) => t.parts[0]?.route)).toEqual([
+      "/s/jobs/workOrders",
       "/x/jobs.job",
       "/x/jobs.visit",
       "/x/jobs.site",
