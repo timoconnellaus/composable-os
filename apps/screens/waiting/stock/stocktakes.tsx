@@ -9,7 +9,7 @@ import { ItemRow } from "../../../../blocks/native-base/item-row.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { OptionRow } from "../../../../blocks/native-base/option-row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
 export interface StocktakesViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
@@ -40,6 +40,7 @@ export interface StocktakesViewProps {
   titleAction: ComponentProps<typeof EmptyState>["action"];
   newPress: ComponentProps<typeof Button>["onPress"];
   startPress: ComponentProps<typeof Button>["onPress"];
+  newStocktakeClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function StocktakesView({
@@ -54,6 +55,7 @@ export function StocktakesView({
   titleAction,
   newPress,
   startPress,
+  newStocktakeClose,
 }: StocktakesViewProps) {
   return (
     <View style={styles.root}>
@@ -149,7 +151,7 @@ export function StocktakesView({
         </View>
       )}
       {newStocktake && (
-        <SheetPanel title={"New stocktake" /* TODO-words */}>
+        <Sheet open title={"New stocktake" /* TODO-words */} onClose={newStocktakeClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -182,7 +184,7 @@ export function StocktakesView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

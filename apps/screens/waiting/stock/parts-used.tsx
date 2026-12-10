@@ -8,7 +8,7 @@ import { EmptyState } from "../../../../blocks/native-base/empty-state.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner, NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 
@@ -29,6 +29,7 @@ export interface PartsUsedViewProps {
   action: string;
   message: string;
   title3: string;
+  partsUsedLine: ComponentProps<typeof BackHeader>["line"];
   partsUsedBack: ComponentProps<typeof BackHeader>["onBack"];
   titleAction: ComponentProps<typeof EmptyState>["action"];
   nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
@@ -37,10 +38,10 @@ export interface PartsUsedViewProps {
   nativeNoticeBarAction3: ComponentProps<typeof NoticeBar>["action"];
   addPress: ComponentProps<typeof Button>["onPress"];
   onJobChange: ComponentProps<typeof Stepper>["onChange"];
-  onJobCaption: ComponentProps<typeof Stepper>["caption"];
   onJobLabel: ComponentProps<typeof Stepper>["label"];
   savePress: ComponentProps<typeof Button>["onPress"];
   removePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function PartsUsedView({
@@ -53,6 +54,7 @@ export function PartsUsedView({
   action,
   message,
   title3,
+  partsUsedLine,
   partsUsedBack,
   titleAction,
   nativeNoticeBarAction,
@@ -61,10 +63,10 @@ export function PartsUsedView({
   nativeNoticeBarAction3,
   addPress,
   onJobChange,
-  onJobCaption,
   onJobLabel,
   savePress,
   removePress,
+  sheetClose,
 }: PartsUsedViewProps) {
   return (
     <View style={styles.root}>
@@ -80,7 +82,7 @@ export function PartsUsedView({
                     back={backLabel}
                     onBack={partsUsedBack}
                     title={"Parts used" /* TODO-words */}
-                    line={"70 Palace Street, Petersham · Zoe Hartley" /* TODO-words */}
+                    line={partsUsedLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -115,7 +117,7 @@ export function PartsUsedView({
                     back={backLabel}
                     onBack={partsUsedBack}
                     title={"Parts used" /* TODO-words */}
-                    line={"70 Palace Street, Petersham · Zoe Hartley" /* TODO-words */}
+                    line={partsUsedLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -138,7 +140,7 @@ export function PartsUsedView({
                     back={backLabel}
                     onBack={partsUsedBack}
                     title={"Parts used" /* TODO-words */}
-                    line={"70 Palace Street, Petersham · Zoe Hartley" /* TODO-words */}
+                    line={partsUsedLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -203,14 +205,15 @@ export function PartsUsedView({
         </View>
       )}
       {change && (
-        <SheetPanel title={title3}>
+        <Sheet open title={title3} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
                   label={onJobLabel}
                   value="2"
-                  caption={onJobCaption}
+                  size="large"
+                  caption={"rolls on this job · 5 left in Van 1" /* TODO-words */}
                   onChange={onJobChange}
                 />
               </View>
@@ -231,7 +234,7 @@ export function PartsUsedView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

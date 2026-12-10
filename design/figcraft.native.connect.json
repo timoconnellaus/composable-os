@@ -485,12 +485,14 @@
     },
     {
       "component": "Native / Scrim",
-      "importPath": "./native-base/sheet.tsx",
-      "language": "react",
+      "importPath": "",
+      "language": "raw",
       "name": "Scrim",
-      "notes": "What dims the screen behind a sheet; Sheet draws it.",
-      "source": "blocks/native-base/sheet.tsx",
-      "template": "<Scrim onPress={…} />"
+      "notes": "What dims the screen behind a sheet: Sheet draws it, so there is no code for it.",
+      "source": "",
+      "template": "The sheet draws its own scrim.",
+      "drawnBy": "sheet",
+      "supersedes": "<Scrim onPress={…} />"
     },
     {
       "component": "Native / SearchField",
@@ -553,10 +555,11 @@
       "component": "Native / Sheet",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
-      "name": "SheetPanel",
+      "name": "Sheet",
       "source": "blocks/native-base/sheet.tsx",
-      "template": "<SheetPanel title={title}>{content}</SheetPanel>",
-      "notes": "The sheet itself; Sheet draws it over a Scrim in a Modal."
+      "template": "<Sheet open title={title} onClose={…}>{content}</Sheet>",
+      "supersedes": "<SheetPanel title={title}>{content}</SheetPanel>",
+      "notes": "A sheet open over the screen: Sheet draws it over its Scrim in a Modal."
     },
     {
       "component": "Native / StatusBar",
@@ -598,7 +601,9 @@
       "name": "Stepper",
       "notes": "size=large is size=\"large\"; size=row leaves size out. least=true is the value at min.",
       "source": "blocks/native-base/stepper.tsx",
-      "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
+      "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"} caption={caption} onChange={…} />",
+      "values": { "size": { "large": "large" } },
+      "supersedes": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
     },
     {
       "component": "Native / StockRow",

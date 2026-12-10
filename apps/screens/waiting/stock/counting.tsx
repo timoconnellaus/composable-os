@@ -10,7 +10,7 @@ import { Keypad } from "../../../../blocks/native-base/keypad.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner, NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
@@ -42,7 +42,9 @@ export interface CountingViewProps {
   action: string;
   message: string;
   title18: string;
+  stocktakesLine: ComponentProps<typeof BackHeader>["line"];
   stocktakesBack: ComponentProps<typeof BackHeader>["onBack"];
+  differencesLine: ComponentProps<typeof BackHeader>["line"];
   differencesBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
   nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
@@ -50,11 +52,11 @@ export interface CountingViewProps {
   reviewPress: ComponentProps<typeof Button>["onPress"];
   finishPress: ComponentProps<typeof Button>["onPress"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
-  nativeStepperCaption: ComponentProps<typeof Stepper>["caption"];
   nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
   nativeKeypadDeleteLabel: ComponentProps<typeof Keypad>["deleteLabel"];
   nativeKeypadKey: ComponentProps<typeof Keypad>["onKey"];
   savePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function CountingView({
@@ -74,7 +76,9 @@ export function CountingView({
   action,
   message,
   title18,
+  stocktakesLine,
   stocktakesBack,
+  differencesLine,
   differencesBack,
   nativeNoticeBarAction,
   nativeNoticeBarAction2,
@@ -82,11 +86,11 @@ export function CountingView({
   reviewPress,
   finishPress,
   nativeStepperChange,
-  nativeStepperCaption,
   nativeStepperLabel,
   nativeKeypadDeleteLabel,
   nativeKeypadKey,
   savePress,
+  sheetClose,
 }: CountingViewProps) {
   return (
     <View style={styles.root}>
@@ -101,7 +105,7 @@ export function CountingView({
                     back={"Stocktakes" /* TODO-words */}
                     onBack={stocktakesBack}
                     title={title}
-                    line={"Started Fri 4 Dec, 3:40 pm by Pat Marsh" /* TODO-words */}
+                    line={stocktakesLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -140,7 +144,7 @@ export function CountingView({
                     back={backLabel}
                     onBack={differencesBack}
                     title={"Differences" /* TODO-words */}
-                    line={"Counted by Pat Marsh, Fri 4 Dec and today" /* TODO-words */}
+                    line={differencesLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -216,7 +220,7 @@ export function CountingView({
                     back={backLabel}
                     onBack={differencesBack}
                     title={"Differences" /* TODO-words */}
-                    line={"Counted by Pat Marsh, Fri 4 Dec and today" /* TODO-words */}
+                    line={differencesLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -300,7 +304,7 @@ export function CountingView({
                     back={"Stocktakes" /* TODO-words */}
                     onBack={stocktakesBack}
                     title={title}
-                    line={"Finished today 3:52 pm · counted by Pat Marsh" /* TODO-words */}
+                    line={stocktakesLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -408,14 +412,15 @@ export function CountingView({
           </View>
         ))}
       {enterCount && (
-        <SheetPanel title={title18}>
+        <Sheet open title={title18} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
                   label={nativeStepperLabel}
                   value="1"
-                  caption={nativeStepperCaption}
+                  size="large"
+                  caption={"counted in Van 1" /* TODO-words */}
                   onChange={nativeStepperChange}
                 />
               </View>
@@ -431,7 +436,7 @@ export function CountingView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

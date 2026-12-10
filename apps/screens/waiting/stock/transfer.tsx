@@ -10,7 +10,7 @@ import { ItemRow } from "../../../../blocks/native-base/item-row.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 
 export interface TransferViewCheckRow extends Pick<ComponentProps<typeof CheckRow>, "onPress"> {
@@ -52,6 +52,7 @@ export interface TransferViewProps {
   action: string;
   message: string;
   title5: string;
+  transfersLine: ComponentProps<typeof BackHeader>["line"];
   transfersBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
@@ -61,9 +62,9 @@ export interface TransferViewProps {
   receiveShortPress: ComponentProps<typeof Button>["onPress"];
   newPress: ComponentProps<typeof Button>["onPress"];
   ofChange: ComponentProps<typeof Stepper>["onChange"];
-  ofCaption: ComponentProps<typeof Stepper>["caption"];
   ofLabel: ComponentProps<typeof Stepper>["label"];
   savePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function TransferView({
@@ -79,6 +80,7 @@ export function TransferView({
   action,
   message,
   title5,
+  transfersLine,
   transfersBack,
   nativeItemRowPress,
   nativeNoticeBarAction,
@@ -88,9 +90,9 @@ export function TransferView({
   receiveShortPress,
   newPress,
   ofChange,
-  ofCaption,
   ofLabel,
   savePress,
+  sheetClose,
 }: TransferViewProps) {
   return (
     <View style={styles.root}>
@@ -104,7 +106,7 @@ export function TransferView({
                     back={"Transfers" /* TODO-words */}
                     onBack={transfersBack}
                     title={title}
-                    line={"Sent by Pat Marsh, today 1:15 pm" /* TODO-words */}
+                    line={transfersLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -137,7 +139,7 @@ export function TransferView({
                     back={"Transfers" /* TODO-words */}
                     onBack={transfersBack}
                     title={title}
-                    line={"Sent by Pat Marsh, today 1:15 pm" /* TODO-words */}
+                    line={transfersLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -279,11 +281,17 @@ export function TransferView({
         </View>
       )}
       {setArrived && (
-        <SheetPanel title={title5}>
+        <Sheet open title={title5} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
-                <Stepper label={ofLabel} value="2" caption={ofCaption} onChange={ofChange} />
+                <Stepper
+                  label={ofLabel}
+                  value="2"
+                  size="large"
+                  caption={"arrived of 3 sent" /* TODO-words */}
+                  onChange={ofChange}
+                />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Button
@@ -294,7 +302,7 @@ export function TransferView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

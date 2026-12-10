@@ -1837,11 +1837,6 @@
       "state": "setNumber"
     },
     {
-      "id": "119974",
-      "screen": "waiting-stock-add-part",
-      "state": "more"
-    },
-    {
       "id": "121035",
       "screen": "waiting-stock-transfer",
       "state": "setArrived"

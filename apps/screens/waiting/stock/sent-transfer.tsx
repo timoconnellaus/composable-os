@@ -18,6 +18,7 @@ export interface SentTransferViewStockRow {
 export interface SentTransferViewProps {
   title: string;
   stockRows: SentTransferViewStockRow[];
+  transfersLine: ComponentProps<typeof BackHeader>["line"];
   transfersBack: ComponentProps<typeof BackHeader>["onBack"];
   cancelPress: ComponentProps<typeof Button>["onPress"];
 }
@@ -25,6 +26,7 @@ export interface SentTransferViewProps {
 export function SentTransferView({
   title,
   stockRows,
+  transfersLine,
   transfersBack,
   cancelPress,
 }: SentTransferViewProps) {
@@ -39,7 +41,7 @@ export function SentTransferView({
                   back={"Transfers" /* TODO-words */}
                   onBack={transfersBack}
                   title={title}
-                  line={"Sent today 4:10 pm · Priya Shah to receive" /* TODO-words */}
+                  line={transfersLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

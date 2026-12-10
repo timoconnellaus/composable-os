@@ -42,6 +42,7 @@ export interface LoadListViewProps {
   itemRows2: LoadListViewItemRow[];
   action: string;
   message: string;
+  transfersLine: ComponentProps<typeof BackHeader>["line"];
   transfersBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
@@ -62,6 +63,7 @@ export function LoadListView({
   itemRows2,
   action,
   message,
+  transfersLine,
   transfersBack,
   nativeItemRowPress,
   nativeNoticeBarAction,
@@ -82,9 +84,7 @@ export function LoadListView({
                     back={"Transfers" /* TODO-words */}
                     onBack={transfersBack}
                     title={title}
-                    line={
-                      "Van 2's load list · asked for by Jo Marsh, today 9:14 am" /* TODO-words */
-                    }
+                    line={transfersLine}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
