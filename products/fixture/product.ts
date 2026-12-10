@@ -86,7 +86,7 @@ export const fixture = defineProduct({
         label: "Bookings",
         icon: "calendar-days",
         holds: [
-          { list: "bookings.class", label: "Timetable" },
+          { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
           { list: "bookings.appointment" },

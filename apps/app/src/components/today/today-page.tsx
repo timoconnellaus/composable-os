@@ -16,7 +16,13 @@ import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
-import { isBuiltScreen, ScreenView, type ScreenViewer, useMyScreens } from "../screens/screens.tsx";
+import {
+  isBuiltScreen,
+  ScreenView,
+  type ScreenViewer,
+  useMyScreens,
+  viewerOf,
+} from "../screens/screens.tsx";
 import { TodayItems, WAITING_SECTION_ID } from "./today-items.tsx";
 import { TodaySection } from "./today-section.tsx";
 import { TodayTasks } from "./today-tasks.tsx";
@@ -59,13 +65,7 @@ export function TodayPage({
 }) {
   const fixedRole = packRole !== null;
   // Whose Today it is: a screen on it may be drawn for its reader (the owner's, a coach's).
-  const viewer: ScreenViewer = packRole
-    ? packRole.endsWith(".staffmember")
-      ? "coach"
-      : "staff"
-    : isAdmin
-      ? "owner"
-      : "staff";
+  const viewer: ScreenViewer = viewerOf(packRole, isAdmin);
   const today = useToday();
   const { screens, isPending: screensPending } = useTodayScreens();
 

@@ -658,16 +658,20 @@ export function PlanDayView({
               </>
             }
           >
-            {toldCards2.map((toldCard) => (
-              <ToldCard
-                key={toldCard.id}
-                className="self-stretch"
-                told
-                how={toldCard.how}
-                who={toldCard.who}
-                words={toldCard.words}
-              />
-            ))}
+            {
+              <div className="flex flex-col gap-2 self-stretch">
+                {toldCards2.map((toldCard) => (
+                  <ToldCard
+                    key={toldCard.id}
+                    className="self-stretch"
+                    told
+                    how={toldCard.how}
+                    who={toldCard.who}
+                    words={toldCard.words}
+                  />
+                ))}
+              </div>
+            }
           </ItemSheet>
         </AtWidth>
       )}
@@ -683,16 +687,20 @@ export function PlanDayView({
                   }
                 </DialogDescription>
               </DialogHeader>
-              {toldCards.map((toldCard) => (
-                <ToldCard
-                  key={toldCard.id}
-                  className="self-stretch"
-                  told
-                  how={toldCard.how}
-                  who={toldCard.who}
-                  words={toldCard.words}
-                />
-              ))}
+              {
+                <div className="flex flex-col gap-2 self-stretch">
+                  {toldCards.map((toldCard) => (
+                    <ToldCard
+                      key={toldCard.id}
+                      className="self-stretch"
+                      told
+                      how={toldCard.how}
+                      who={toldCard.who}
+                      words={toldCard.words}
+                    />
+                  ))}
+                </div>
+              }
               <DialogFooter>
                 {
                   <>

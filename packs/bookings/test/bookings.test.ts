@@ -953,8 +953,16 @@ describe("bookings pack (test host)", () => {
     );
   });
 
-  it("classList shows staff the class's bookings with names", async () => {
-    const h = host();
+  it("classList shows staff the class's bookings with names, and until when a cancel is in time", async () => {
+    // The host's answer of until when a cancel is in time, as mine gives a member (12271, 12948).
+    const h = host({
+      "state.resolve": () => ({
+        state: "cancelled",
+        label: "Cancelled",
+        from: "booked",
+        until: "2098-12-31T23:00:00.000Z",
+      }),
+    });
     const out = await h.runTool<{ bookings: unknown[] }>(
       "classList",
       { classId: "cls_1" },
@@ -969,6 +977,7 @@ describe("bookings pack (test host)", () => {
         holderId: null,
         bookedBy: null,
         promotedAt: null,
+        cancelBy: "2098-12-31T23:00:00.000Z",
         healthNote: true,
         passedOver: null,
       },

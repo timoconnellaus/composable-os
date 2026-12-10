@@ -114,7 +114,7 @@ export function VisitsNoAnswerView({
                   "BH‑11893: tenant at 2/9 Livingstone Road is not answering" /* TODO-words */
                 }
                 text={
-                  "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted him on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, and he has not answered. Could you ask him to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you." /* TODO-words */
+                  "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted Mohammed on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, with no answer. Could you ask Mohammed to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you." /* TODO-words */
                 }
                 to={
                   "Email to Tom Petrakis, property manager at Belle & Hart Real Estate" /* TODO-words */
@@ -133,6 +133,7 @@ export function VisitsNoAnswerView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={workRow.divider}
                     fact3={workRow.fact3}
@@ -159,6 +160,7 @@ export function VisitsNoAnswerView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={false}
                     fact3={workRow.fact3}
@@ -185,6 +187,7 @@ export function VisitsNoAnswerView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="open"
                     attention={"Not answering" /* TODO-words */}
                     divider={false}
@@ -212,6 +215,7 @@ export function VisitsNoAnswerView({
                   <WorkRow
                     key={workRow.id}
                     className="self-stretch"
+                    breakpoint="phone"
                     state="default"
                     divider={workRow.divider}
                     fact3={workRow.fact3}

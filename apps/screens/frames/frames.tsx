@@ -42,6 +42,8 @@ export interface FrameSpec {
   height: number;
   /** A frame pictured whole (a sheet over its shell): where the page sits in it, and its size. */
   page?: { x: number; y: number; width: number; height: number };
+  /** With `page`: the design's picture of the frame's shell (the app's chrome), laid under it. */
+  shell?: string;
   native: boolean;
   /** The page's --page-max, as its page in the app sets it (design/frames.json pageWidth). */
   pageMax?: string;
@@ -147,6 +149,8 @@ async function renderFrame(spec: FrameSpec): Promise<{ ok: boolean; error?: stri
       )
     : content;
   if (spec.page) style.position = "relative";
+  if (spec.page && spec.shell)
+    style.background = `url(${spec.shell}) 0 0 / ${spec.width}px ${spec.height}px no-repeat, var(--background)`;
   await new Promise<void>((resolve) => {
     root.render(
       createElement(

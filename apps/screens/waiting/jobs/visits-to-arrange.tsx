@@ -82,6 +82,7 @@ export interface VisitsToArrangeViewProps {
   pageCount: ComponentProps<typeof PageCount>["value"];
   callPress?: Partial<ComponentProps<typeof Button>>;
   workOrderNumber: string;
+  timeZone: string | null;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
   label: string;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -130,6 +131,7 @@ export function VisitsToArrangeView({
   pageCount,
   callPress,
   workOrderNumber,
+  timeZone,
   offerAnotherPress,
   label,
   buttonPress,
@@ -894,6 +896,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact3={workRow.fact3}
@@ -920,6 +923,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact3={workRow.fact3}
@@ -946,6 +950,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           attention={"Not answering" /* TODO-words */}
                           divider={false}
@@ -973,6 +978,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact3={workRow.fact3}
@@ -1009,6 +1015,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact3={workRow.fact3}
@@ -1035,6 +1042,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact3={workRow.fact3}
@@ -1061,6 +1069,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           attention={"Not answering" /* TODO-words */}
                           divider={false}
@@ -1088,6 +1097,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact3={workRow.fact3}
@@ -1196,6 +1206,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact3={workRow.fact3}
@@ -1222,6 +1233,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact3={workRow.fact3}
@@ -1248,6 +1260,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           attention={"Not answering" /* TODO-words */}
                           divider={false}
@@ -1275,6 +1288,7 @@ export function VisitsToArrangeView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact3={workRow.fact3}

@@ -6,6 +6,7 @@ import type { DoorViewProps } from "./door.tsx";
 export const fixture = {
   /** Frame 83673. */
   main: {
+    timeZone: "Australia/Sydney",
     queueGroups: [
       {
         id: "1",
@@ -114,6 +115,7 @@ export const fixture = {
   },
   /** Frame 85035. */
   mainPhone: {
+    timeZone: "Australia/Sydney",
     queueGroups: [
       {
         id: "1",
@@ -222,6 +224,7 @@ export const fixture = {
   },
   /** Frame 84127. */
   someone: {
+    timeZone: "Australia/Sydney",
     queueGroups: [
       {
         id: "1",
@@ -331,6 +334,7 @@ export const fixture = {
   },
   /** Frame 84581. */
   nobody: {
+    timeZone: "Australia/Sydney",
     queueGroups: [
       {
         id: "1",
@@ -440,6 +444,7 @@ export const fixture = {
   },
   /** Frame 86270. */
   checkIn: {
+    timeZone: "Australia/Sydney",
     queueGroups: [
       {
         id: "1",

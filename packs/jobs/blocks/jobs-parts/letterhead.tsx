@@ -8,6 +8,7 @@ export interface LetterheadProps extends Omit<ComponentProps<"div">, "children" 
   fromLines: string;
   number: string;
   title: string;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -16,11 +17,16 @@ export function Letterhead({
   fromLines,
   number,
   title,
+  breakpoint,
   className,
   ...props
 }: LetterheadProps) {
   return (
-    <div className={cn("flex flex-col items-start", className)} {...props}>
+    <div
+      data-breakpoint={breakpoint}
+      className={cn("flex flex-col items-start", className)}
+      {...props}
+    >
       <PaperHead
         className="self-stretch"
         from={from}

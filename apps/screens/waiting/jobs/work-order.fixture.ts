@@ -109,7 +109,8 @@ export const fixture = {
     title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
   },
   /** Frame 29809. */
   mainPhone: {
@@ -216,7 +217,8 @@ export const fixture = {
     title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
   },
   /** Frame 30232. */
   askOver: {
@@ -323,7 +325,8 @@ export const fixture = {
     title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     askOver: true,
   },
   /** Frame 30785. */
@@ -431,7 +434,8 @@ export const fixture = {
     title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     askOver: true,
   },
   /** Frame 32199. */
@@ -531,7 +535,8 @@ export const fixture = {
       },
     ],
     count2: 3,
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     detail4: "Tue 9:40 am",
     label: "From Marcus Reid, Fri 4 Dec",
     label2: "What Sam found, Mon 7 Dec",
@@ -629,7 +634,8 @@ export const fixture = {
     title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     body: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend. Not to exceed $500 without approval.",
     meta: "Marcus Reid · Fri 4 Dec, 4:02 pm",
     what: "Work order WO‑48177 came by email from Inner West Property Co",
@@ -737,7 +743,8 @@ export const fixture = {
     title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
+    description:
+      "Helen Zhou is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     body: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend. Not to exceed $500 without approval.",
     meta: "Marcus Reid · Fri 4 Dec, 4:02 pm",
     what: "Work order WO‑48177 came by email from Inner West Property Co",

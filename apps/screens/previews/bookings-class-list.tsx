@@ -12,7 +12,7 @@ const bookings = createBookingsHooks(
   fakeClient<BookingsOperations>(BOOKINGS_HOOKS_CALL, { "x.bookings.roster": hiitRoster }),
 );
 
-export const width = 720;
+export const width = 390;
 
 export default function Preview() {
   return <ClassList bookings={bookings} classId="cls_1" />;

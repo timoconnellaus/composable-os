@@ -531,8 +531,7 @@ export function OfficeStocktakesView({
                   className="self-stretch min-h-10"
                   state="default"
                   selectable={false}
-                >
-                  {
+                  cells={
                     <>
                       <DataTableCell
                         className="w-22.5 shrink-0 min-h-10"
@@ -560,7 +559,7 @@ export function OfficeStocktakesView({
                       />
                     </>
                   }
-                </DataTableRow>
+                />
               ))}
               selectionBar={dataTableSelectionBar}
             />
@@ -583,8 +582,7 @@ export function OfficeStocktakesView({
                   className="self-stretch min-h-10"
                   state="default"
                   selectable={false}
-                >
-                  {
+                  cells={
                     <>
                       <DataTableCell
                         className="w-22.5 shrink-0 min-h-10"
@@ -612,9 +610,120 @@ export function OfficeStocktakesView({
                       />
                     </>
                   }
-                </DataTableRow>
+                />
               ))}
               selectionBar={dataTableSelectionBar}
+            />
+          )}
+        </>
+        <>
+          {((!nothingOpen &&
+            !difference &&
+            !addToJob &&
+            !finished &&
+            !newStocktake &&
+            !refused &&
+            !noDifferences &&
+            !empty) ||
+            (!nothingOpen &&
+              !difference &&
+              !addToJob &&
+              !finished &&
+              newStocktake &&
+              !refused &&
+              !noDifferences &&
+              !empty) ||
+            (!nothingOpen &&
+              !difference &&
+              !addToJob &&
+              !finished &&
+              !newStocktake &&
+              refused &&
+              !noDifferences &&
+              !empty)) && (
+            <QueueGroup
+              className="self-stretch md:hidden"
+              tone="plain"
+              hasNote={false}
+              label={"Stocktake differences to check" /* TODO-words */}
+              rows={workRows3.map((workRow) => (
+                <WorkRow
+                  key={workRow.id}
+                  className="self-stretch"
+                  state="default"
+                  divider={workRow.divider}
+                  fact1={workRow.fact1}
+                  fact2={workRow.fact2}
+                  hasAction={false}
+                  hasAttention={false}
+                  hasFact1
+                  hasFact2
+                  hasFact3={false}
+                  hasLine
+                  hasName={false}
+                  line={workRow.line}
+                  strongFact2={false}
+                  title={workRow.title}
+                />
+              ))}
+              count={count}
+            />
+          )}
+          {finished && (
+            <QueueGroup
+              className="self-stretch md:hidden"
+              tone="plain"
+              hasNote={false}
+              label={"Differences" /* TODO-words */}
+              rows={workRows6.map((workRow) => (
+                <WorkRow
+                  key={workRow.id}
+                  className="self-stretch"
+                  state="default"
+                  divider={workRow.divider}
+                  fact3={workRow.fact3}
+                  hasAction={false}
+                  hasAttention={false}
+                  hasFact1={false}
+                  hasFact2={false}
+                  hasFact3
+                  hasLine
+                  hasName={false}
+                  line={workRow.line}
+                  strongFact2={false}
+                  title={workRow.title}
+                />
+              ))}
+              count={count}
+            />
+          )}
+          {noDifferences && (
+            <QueueGroup
+              className="self-stretch"
+              tone="plain"
+              hasNote={false}
+              label={"Stocktakes finished" /* TODO-words */}
+              rows={workRows3.map((workRow) => (
+                <WorkRow
+                  key={workRow.id}
+                  className="self-stretch"
+                  state="default"
+                  divider={workRow.divider}
+                  fact1={workRow.fact1}
+                  fact2={workRow.fact2}
+                  hasAction={false}
+                  hasAttention={false}
+                  hasFact1
+                  hasFact2
+                  hasFact3={false}
+                  hasLine
+                  hasName={false}
+                  line={workRow.line}
+                  strongFact2={false}
+                  title={workRow.title}
+                />
+              ))}
+              count={count}
             />
           )}
         </>
@@ -624,19 +733,21 @@ export function OfficeStocktakesView({
               className="self-stretch max-md:hidden"
               label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
               content={
-                <History
-                  className="self-stretch *:self-stretch w-auto"
-                  content={timelineEntries.map((timelineEntry) => (
-                    <TimelineEntry
-                      key={timelineEntry.id}
-                      className="self-stretch"
-                      kind={timelineEntry.kind}
-                      hasBody={false}
-                      meta={timelineEntry.meta}
-                      what={timelineEntry.what}
-                    />
-                  ))}
-                />
+                <div className="flex flex-col gap-3 self-stretch">
+                  <History
+                    className="self-stretch *:self-stretch w-auto"
+                    content={timelineEntries.map((timelineEntry) => (
+                      <TimelineEntry
+                        key={timelineEntry.id}
+                        className="self-stretch"
+                        kind={timelineEntry.kind}
+                        hasBody={false}
+                        meta={timelineEntry.meta}
+                        what={timelineEntry.what}
+                      />
+                    ))}
+                  />
+                </div>
               }
             />
           )}
@@ -645,19 +756,21 @@ export function OfficeStocktakesView({
               className="self-stretch md:hidden"
               label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
               content={
-                <History
-                  className="self-stretch *:self-stretch w-auto"
-                  content={timelineEntries.map((timelineEntry) => (
-                    <TimelineEntry
-                      key={timelineEntry.id}
-                      className="self-stretch"
-                      kind={timelineEntry.kind}
-                      hasBody={false}
-                      meta={timelineEntry.meta}
-                      what={timelineEntry.what}
-                    />
-                  ))}
-                />
+                <div className="flex flex-col gap-3 self-stretch">
+                  <History
+                    className="self-stretch *:self-stretch w-auto"
+                    content={timelineEntries.map((timelineEntry) => (
+                      <TimelineEntry
+                        key={timelineEntry.id}
+                        className="self-stretch"
+                        kind={timelineEntry.kind}
+                        hasBody={false}
+                        meta={timelineEntry.meta}
+                        what={timelineEntry.what}
+                      />
+                    ))}
+                  />
+                </div>
               }
             />
           )}
@@ -666,19 +779,21 @@ export function OfficeStocktakesView({
               className="self-stretch md:hidden"
               label={"Stocktake history" /* TODO-words */}
               content={
-                <History
-                  className="self-stretch *:self-stretch w-auto"
-                  content={timelineEntries2.map((timelineEntry) => (
-                    <TimelineEntry
-                      key={timelineEntry.id}
-                      className="self-stretch"
-                      kind="default"
-                      hasBody={false}
-                      meta={timelineEntry.meta}
-                      what={timelineEntry.what}
-                    />
-                  ))}
-                />
+                <div className="flex flex-col gap-3 self-stretch">
+                  <History
+                    className="self-stretch *:self-stretch w-auto"
+                    content={timelineEntries2.map((timelineEntry) => (
+                      <TimelineEntry
+                        key={timelineEntry.id}
+                        className="self-stretch"
+                        kind="default"
+                        hasBody={false}
+                        meta={timelineEntry.meta}
+                        what={timelineEntry.what}
+                      />
+                    ))}
+                  />
+                </div>
               }
             />
           )}
@@ -750,117 +865,6 @@ export function OfficeStocktakesView({
                   </Button>
                 </>
               }
-            />
-          )}
-        </>
-        <>
-          {((!nothingOpen &&
-            !difference &&
-            !addToJob &&
-            !finished &&
-            !newStocktake &&
-            !refused &&
-            !noDifferences &&
-            !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              newStocktake &&
-              !refused &&
-              !noDifferences &&
-              !empty) ||
-            (!nothingOpen &&
-              !difference &&
-              !addToJob &&
-              !finished &&
-              !newStocktake &&
-              refused &&
-              !noDifferences &&
-              !empty)) && (
-            <QueueGroup
-              className="self-stretch md:hidden"
-              tone="plain"
-              hasNote={false}
-              label={"Stocktake differences to check" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2
-                  hasFact3={false}
-                  hasLine
-                  hasName={false}
-                  line={workRow.line}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count}
-            />
-          )}
-          {finished && (
-            <QueueGroup
-              className="self-stretch order-first md:hidden"
-              tone="plain"
-              hasNote={false}
-              label={"Differences" /* TODO-words */}
-              rows={workRows6.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact3={workRow.fact3}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1={false}
-                  hasFact2={false}
-                  hasFact3
-                  hasLine
-                  hasName={false}
-                  line={workRow.line}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count}
-            />
-          )}
-          {noDifferences && (
-            <QueueGroup
-              className="self-stretch"
-              tone="plain"
-              hasNote={false}
-              label={"Stocktakes finished" /* TODO-words */}
-              rows={workRows3.map((workRow) => (
-                <WorkRow
-                  key={workRow.id}
-                  className="self-stretch"
-                  state="default"
-                  divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
-                  hasAction={false}
-                  hasAttention={false}
-                  hasFact1
-                  hasFact2
-                  hasFact3={false}
-                  hasLine
-                  hasName={false}
-                  line={workRow.line}
-                  strongFact2={false}
-                  title={workRow.title}
-                />
-              ))}
-              count={count}
             />
           )}
         </>
@@ -1058,8 +1062,7 @@ export function OfficeStocktakesView({
                           className="self-stretch min-h-10"
                           state="default"
                           selectable={false}
-                        >
-                          {
+                          cells={
                             <>
                               {dataTableRow.dataTableCells.map((dataTableCell) => (
                                 <DataTableCell
@@ -1078,7 +1081,7 @@ export function OfficeStocktakesView({
                               />
                             </>
                           }
-                        </DataTableRow>
+                        />
                       ))}
                       selectionBar={dataTableSelectionBar2}
                     />
@@ -1086,19 +1089,21 @@ export function OfficeStocktakesView({
                       className="self-stretch"
                       label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
                       content={
-                        <History
-                          className="self-stretch *:self-stretch w-auto"
-                          content={timelineEntries.map((timelineEntry) => (
-                            <TimelineEntry
-                              key={timelineEntry.id}
-                              className="self-stretch"
-                              kind={timelineEntry.kind}
-                              hasBody={false}
-                              meta={timelineEntry.meta}
-                              what={timelineEntry.what}
-                            />
-                          ))}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <History
+                            className="self-stretch *:self-stretch w-auto"
+                            content={timelineEntries.map((timelineEntry) => (
+                              <TimelineEntry
+                                key={timelineEntry.id}
+                                className="self-stretch"
+                                kind={timelineEntry.kind}
+                                hasBody={false}
+                                meta={timelineEntry.meta}
+                                what={timelineEntry.what}
+                              />
+                            ))}
+                          />
+                        </div>
                       }
                     />
                     <PaneActions
@@ -1133,6 +1138,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1160,6 +1166,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1187,6 +1194,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1224,6 +1232,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1251,6 +1260,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1278,6 +1288,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1334,8 +1345,7 @@ export function OfficeStocktakesView({
                           className="self-stretch min-h-10"
                           state="default"
                           selectable={false}
-                        >
-                          {
+                          cells={
                             <>
                               {dataTableRow.dataTableCells.map((dataTableCell) => (
                                 <DataTableCell
@@ -1354,7 +1364,7 @@ export function OfficeStocktakesView({
                               />
                             </>
                           }
-                        </DataTableRow>
+                        />
                       ))}
                       selectionBar={dataTableSelectionBar2}
                     />
@@ -1362,19 +1372,21 @@ export function OfficeStocktakesView({
                       className="self-stretch"
                       label={"Stock movements in Van 3 since Fri 30 Oct" /* TODO-words */}
                       content={
-                        <History
-                          className="self-stretch *:self-stretch w-auto"
-                          content={timelineEntries.map((timelineEntry) => (
-                            <TimelineEntry
-                              key={timelineEntry.id}
-                              className="self-stretch"
-                              kind={timelineEntry.kind}
-                              hasBody={false}
-                              meta={timelineEntry.meta}
-                              what={timelineEntry.what}
-                            />
-                          ))}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <History
+                            className="self-stretch *:self-stretch w-auto"
+                            content={timelineEntries.map((timelineEntry) => (
+                              <TimelineEntry
+                                key={timelineEntry.id}
+                                className="self-stretch"
+                                kind={timelineEntry.kind}
+                                hasBody={false}
+                                meta={timelineEntry.meta}
+                                what={timelineEntry.what}
+                              />
+                            ))}
+                          />
+                        </div>
                       }
                     />
                     <PaneActions
@@ -1409,6 +1421,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1436,6 +1449,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1463,6 +1477,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1519,8 +1534,7 @@ export function OfficeStocktakesView({
                           className="self-stretch min-h-10"
                           state="default"
                           selectable={false}
-                        >
-                          {
+                          cells={
                             <>
                               <DataTableCell
                                 className="w-47 shrink-0 min-h-10"
@@ -1554,7 +1568,7 @@ export function OfficeStocktakesView({
                               />
                             </>
                           }
-                        </DataTableRow>
+                        />
                       ))}
                       selectionBar={dataTableSelectionBar2}
                     />
@@ -1562,19 +1576,21 @@ export function OfficeStocktakesView({
                       className="self-stretch"
                       label={"Stocktake history" /* TODO-words */}
                       content={
-                        <History
-                          className="self-stretch *:self-stretch w-auto"
-                          content={timelineEntries2.map((timelineEntry) => (
-                            <TimelineEntry
-                              key={timelineEntry.id}
-                              className="self-stretch"
-                              kind="default"
-                              hasBody={false}
-                              meta={timelineEntry.meta}
-                              what={timelineEntry.what}
-                            />
-                          ))}
-                        />
+                        <div className="flex flex-col gap-3 self-stretch">
+                          <History
+                            className="self-stretch *:self-stretch w-auto"
+                            content={timelineEntries2.map((timelineEntry) => (
+                              <TimelineEntry
+                                key={timelineEntry.id}
+                                className="self-stretch"
+                                kind="default"
+                                hasBody={false}
+                                meta={timelineEntry.meta}
+                                what={timelineEntry.what}
+                              />
+                            ))}
+                          />
+                        </div>
                       }
                     />
                   </>
@@ -1590,6 +1606,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1617,6 +1634,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state="default"
                           divider={false}
                           fact1={workRow.fact1}
@@ -1644,6 +1662,7 @@ export function OfficeStocktakesView({
                         <WorkRow
                           key={workRow.id}
                           className="self-stretch"
+                          breakpoint="phone"
                           state={workRow.state}
                           divider={workRow.divider}
                           fact1={workRow.fact1}
@@ -1723,34 +1742,37 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <QueueGroup
-                    className="self-stretch"
-                    tone="plain"
-                    hasNote={false}
-                    label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
-                    rows={workRows5.map((workRow) => (
-                      <WorkRow
-                        key={workRow.id}
-                        className="self-stretch"
-                        state={workRow.state}
-                        divider={workRow.divider}
-                        fact1={workRow.fact1}
-                        fact2={workRow.fact2}
-                        fact3={workRow.fact3}
-                        hasAction={false}
-                        hasAttention={false}
-                        hasFact1
-                        hasFact2
-                        hasFact3
-                        hasLine
-                        hasName={false}
-                        line={workRow.line}
-                        strongFact2={false}
-                        title={workRow.title}
-                      />
-                    ))}
-                    count={count4}
-                  />
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <QueueGroup
+                      className="self-stretch"
+                      tone="plain"
+                      hasNote={false}
+                      label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
+                      rows={workRows5.map((workRow) => (
+                        <WorkRow
+                          key={workRow.id}
+                          className="self-stretch"
+                          breakpoint="phone"
+                          state={workRow.state}
+                          divider={workRow.divider}
+                          fact1={workRow.fact1}
+                          fact2={workRow.fact2}
+                          fact3={workRow.fact3}
+                          hasAction={false}
+                          hasAttention={false}
+                          hasFact1
+                          hasFact2
+                          hasFact3
+                          hasLine
+                          hasName={false}
+                          line={workRow.line}
+                          strongFact2={false}
+                          title={workRow.title}
+                        />
+                      ))}
+                      count={count4}
+                    />
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1784,34 +1806,36 @@ export function OfficeStocktakesView({
                 }
               >
                 {
-                  <QueueGroup
-                    className="self-stretch"
-                    tone="plain"
-                    hasNote={false}
-                    label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
-                    rows={workRows5.map((workRow) => (
-                      <WorkRow
-                        key={workRow.id}
-                        className="self-stretch"
-                        state={workRow.state}
-                        divider={workRow.divider}
-                        fact1={workRow.fact1}
-                        fact2={workRow.fact2}
-                        fact3={workRow.fact3}
-                        hasAction={false}
-                        hasAttention={false}
-                        hasFact1
-                        hasFact2
-                        hasFact3
-                        hasLine
-                        hasName={false}
-                        line={workRow.line}
-                        strongFact2={false}
-                        title={workRow.title}
-                      />
-                    ))}
-                    count={count}
-                  />
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <QueueGroup
+                      className="self-stretch"
+                      tone="plain"
+                      hasNote={false}
+                      label={"Van 3's jobs since Fri 27 Nov" /* TODO-words */}
+                      rows={workRows5.map((workRow) => (
+                        <WorkRow
+                          key={workRow.id}
+                          className="self-stretch"
+                          state={workRow.state}
+                          divider={workRow.divider}
+                          fact1={workRow.fact1}
+                          fact2={workRow.fact2}
+                          fact3={workRow.fact3}
+                          hasAction={false}
+                          hasAttention={false}
+                          hasFact1
+                          hasFact2
+                          hasFact3
+                          hasLine
+                          hasName={false}
+                          line={workRow.line}
+                          strongFact2={false}
+                          title={workRow.title}
+                        />
+                      ))}
+                      count={count}
+                    />
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>

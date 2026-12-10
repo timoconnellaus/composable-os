@@ -86,6 +86,7 @@ export function classesProps(
     nativeHeroPress: next ? () => open(next) : undefined,
     // Not built yet: classes kept from the last read while there is no signal (its time).
     time: "",
+    timeZone: next?.timeZone ?? null,
     groupHeadings: byDay(classes).map((day) => ({
       id: day.date,
       day: day.label,

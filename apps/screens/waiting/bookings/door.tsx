@@ -49,6 +49,7 @@ export interface DoorViewProps {
   nobody?: boolean;
   checkIn?: boolean;
   checkSomeoneInPress?: Partial<ComponentProps<typeof Button>>;
+  timeZone: string | null;
   queueGroups: DoorViewQueueGroup[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   value: string;
@@ -71,6 +72,7 @@ export function DoorView({
   nobody = false,
   checkIn = false,
   checkSomeoneInPress,
+  timeZone,
   queueGroups,
   buttonPress,
   value,
@@ -139,7 +141,7 @@ export function DoorView({
                     state="default"
                     divider={workRow.divider}
                     fact1={workRow.fact1}
-                    fact2={formatClock(workRow.fact2)}
+                    fact2={formatClock(workRow.fact2, timeZone)}
                     hasAction={false}
                     hasAttention={false}
                     hasFact1
@@ -232,6 +234,7 @@ export function DoorView({
                           <WorkRow
                             key={workRow.id}
                             className="self-stretch"
+                            breakpoint="phone"
                             state={workRow.state}
                             divider
                             fact1={workRow.fact1}

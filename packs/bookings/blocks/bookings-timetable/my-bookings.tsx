@@ -117,6 +117,8 @@ export function myBookingsProps(
       if (!open) on?.close();
     },
     queueGroups: groups,
+    // The gym's cancelled classes are drawn by the view's own groups (27906): the host does not
+    // say why yet, so they are rows of the groups above with their status.
     queueGroups2: [],
   };
 }

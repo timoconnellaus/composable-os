@@ -64,6 +64,7 @@ export interface MessageDraftProps extends Omit<ComponentProps<"div">, "children
   attached?: string;
   hasActions?: boolean;
   actions?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -76,11 +77,16 @@ export function MessageDraft({
   attached,
   hasActions = true,
   actions,
+  breakpoint,
   className,
   ...props
 }: MessageDraftProps) {
   return (
-    <div className={cn("flex flex-col gap-2.5 items-start", className)} {...props}>
+    <div
+      data-breakpoint={breakpoint}
+      className={cn("flex flex-col gap-2.5 items-start", className)}
+      {...props}
+    >
       <span className="self-stretch text-xs text-muted-foreground">{to}</span>
       <div className="flex flex-col gap-1.5 px-3 py-2.5 items-start self-stretch bg-background border border-input rounded-md">
         {hasSubject && (
@@ -92,7 +98,7 @@ export function MessageDraft({
         )}
       </div>
       {hasActions && (
-        <div className="flex gap-2 md:justify-end items-start self-stretch max-md:flex-col">
+        <div className="flex gap-2 desk:justify-end items-start self-stretch phone:flex-col">
           {actions}
         </div>
       )}

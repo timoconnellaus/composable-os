@@ -2,7 +2,7 @@
 // 8): from the host's bookedAt and cancelBy, in the class's zone.
 import { formatClock } from "@composable-os/client";
 import { describe, expect, it } from "vitest";
-import { bookedAtLabel, cancelByLabel } from "../client/index.ts";
+import { bookedAtLabel, cancelByLabel, takenLabel } from "../client/index.ts";
 
 describe("booking labels", () => {
   it("says when a booking was made, by its day near today", () => {
@@ -28,5 +28,12 @@ describe("booking labels", () => {
       "Late cancellation now",
     );
     expect(cancelByLabel({ state: "waiting", cancelBy: null, timeZone: "UTC" })).toBe("");
+  });
+});
+
+describe("how full a class is, for staff", () => {
+  it("says places taken of its places, or how many booked when it has no limit", () => {
+    expect(takenLabel({ booked: 7, places: 12 })).toBe("7 of 12");
+    expect(takenLabel({ booked: 7, places: null })).toBe("7 booked");
   });
 });

@@ -14,6 +14,7 @@ const lines = {
 export const fixture = {
   /** Frame 101944. */
   main: {
+    timeZone: "Australia/Sydney",
     day2: "2027-01-05",
     day: "2027-01-05",
     time: "2026-12-08T14:05:00+11:00",
@@ -50,6 +51,7 @@ export const fixture = {
   },
   /** Frame 101948. */
   cancel: {
+    timeZone: "Australia/Sydney",
     day2: "2027-01-05",
     day: "2027-01-05",
     time: "2026-12-08T14:05:00+11:00",
@@ -87,6 +89,7 @@ export const fixture = {
   },
   /** Frame 101950. */
   none: {
+    timeZone: "Australia/Sydney",
     day2: "2027-01-05",
     day: "2027-01-05",
     time: "2026-12-08T14:05:00+11:00",
@@ -124,6 +127,7 @@ export const fixture = {
   },
   /** Frame 101951. */
   noSignal: {
+    timeZone: "Australia/Sydney",
     day2: "2027-01-05",
     day: "2027-01-05",
     time: "2026-12-08T14:05:00+11:00",
