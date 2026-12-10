@@ -1087,21 +1087,7 @@ describe("layers placed by position", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
-  it("a phone's sheet is drawn open over the screen, its scrim its own; a stepper's caption its words", () => {
-    const r = generate({
-      file: "design/apps/trade.figcraft",
-      id: "117385",
-      name: "VanStockView",
-      native: true,
-      page: true,
-      literal: true,
-      states: "partOpen=117599",
-      out: "apps/screens/waiting/stock/van-stock.tsx",
-    });
-    expect(r.faults).toEqual([]);
-    expect(r.code).toMatch(/<Sheet open title=\{\w+\} onClose=\{sheetClose\}>/);
-    expect(r.code).not.toContain("SheetPanel");
-    expect(r.code).not.toContain("<Scrim");
+  it("a stepper's caption is its words", () => {
     const t = generate({
       file: "design/apps/trade.figcraft",
       id: "121035",

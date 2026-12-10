@@ -11,7 +11,7 @@ import { List } from "../../../../blocks/native-base/list.tsx";
 import { NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { QuantityRow } from "../../../../blocks/native-base/quantity-row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
@@ -65,7 +65,6 @@ export interface DeliveryViewProps {
   damagedStepperLabel: ComponentProps<typeof QuantityRow>["stepperLabel"];
   damagedValue: ComponentProps<typeof QuantityRow>["value"];
   savePress: ComponentProps<typeof Button>["onPress"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function DeliveryView({
@@ -97,7 +96,6 @@ export function DeliveryView({
   damagedStepperLabel,
   damagedValue,
   savePress,
-  sheetClose,
 }: DeliveryViewProps) {
   return (
     <View style={styles.root}>
@@ -255,7 +253,7 @@ export function DeliveryView({
         </View>
       )}
       {line && (
-        <Sheet open title={title11} onClose={sheetClose}>
+        <SheetPanel title={title11}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -295,7 +293,7 @@ export function DeliveryView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

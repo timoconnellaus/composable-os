@@ -421,7 +421,30 @@ parallel).
 
 - **Step 5** — not built — needs: step 1 — Tradies: stock in the office
 
-- **Step 6** — not built — needs: step 1 — Tradies: the crew and storeperson phone app
+- **Step 6** — in progress — branch `stage/screens-6` — Tradies: the crew and storeperson phone app.
+  The coordinator changed My day from waiting to built (wired on myVisits, myJob and the marks).
+  - Jobs client (03538aff1): the crew's hooks `useMyVisits`, `useMyJob`, `useMarkOnTheWay`,
+    `useMarkOnSite`, `useMarkDone`, `useAddMaterial` (a part used, a line only), and `myDayOf`
+    (today's open visits, the current one, those done).
+  - My day: `MyDayView` (1551fb368), generated from 88827 with seven states into
+    `jobs-native-parts`; 6 of 9 frames match. Not wired yet: the visit's facts and sentences are
+    drawn as fixed words (design fixes 16 and 17), so wiring would show a crew the design's sample
+    data. 89127 (dark), 89599 and 90023 fail on those. The late state (89443) waits on
+    `trade.myDay.text.send`'s value. Waiting: the map, the run (a stage for runs) and texting the
+    client.
+  - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
+    adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
+    the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps
+    14 and 16; 27 of 65 frames match. The rest wait on design fixes: NoticeBar and SearchField have no
+    properties for their words, a Field's `{docketNumber}`; 119974 is left out
+    (`trade.usePart.number.inVan` shows two texts); 124944, 125379 and 126773 are refused (keyed
+    sentences without values).
+  - Native links (18c542bb4, gen test): Native / Sheet is `Sheet`, open over the screen with its own
+    scrim (Native / Scrim drawn by it); Native / Stepper takes its caption. Generator: -8's 183a19a9c
+    (a hole named by its prop inside a switched piece).
+  - e2e: `jobs-crew-day.spec.ts` (new: a crew account sees today's visit and marks it on the way,
+    on site and done, on the operations the app calls) passes. The native app has no e2e harness:
+    its views are covered by the frames check and typecheck. TODO-words: 15 files.
 
 - **Step 7** — in progress — branch `stage/screens-7` — Gym: the staff timetable, a class and Today.
   Built (e3a9ca43f, 33ca20cf7, then the owner's view): Today's classes, a Bookings block

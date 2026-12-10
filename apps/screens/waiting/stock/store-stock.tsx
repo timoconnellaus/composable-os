@@ -8,7 +8,7 @@ import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../../blocks/native-base/search-field.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
@@ -63,7 +63,6 @@ export interface StoreStockViewProps {
   nativeSearchFieldChangeText: ComponentProps<typeof SearchField>["onChangeText"];
   nativeSearchFieldLabel: ComponentProps<typeof SearchField>["label"];
   titleAction: ComponentProps<typeof EmptyState>["action"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function StoreStockView({
@@ -86,7 +85,6 @@ export function StoreStockView({
   nativeSearchFieldChangeText,
   nativeSearchFieldLabel,
   titleAction,
-  sheetClose,
 }: StoreStockViewProps) {
   return (
     <View style={styles.root}>
@@ -357,7 +355,7 @@ export function StoreStockView({
         </View>
       )}
       {partOpen && (
-        <Sheet open title={title20} onClose={sheetClose}>
+        <SheetPanel title={title20}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -381,7 +379,7 @@ export function StoreStockView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

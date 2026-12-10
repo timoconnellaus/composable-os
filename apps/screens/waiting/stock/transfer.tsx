@@ -10,7 +10,7 @@ import { ItemRow } from "../../../../blocks/native-base/item-row.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 
 export interface TransferViewCheckRow extends Pick<ComponentProps<typeof CheckRow>, "onPress"> {
@@ -64,7 +64,6 @@ export interface TransferViewProps {
   ofChange: ComponentProps<typeof Stepper>["onChange"];
   ofLabel: ComponentProps<typeof Stepper>["label"];
   savePress: ComponentProps<typeof Button>["onPress"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function TransferView({
@@ -92,7 +91,6 @@ export function TransferView({
   ofChange,
   ofLabel,
   savePress,
-  sheetClose,
 }: TransferViewProps) {
   return (
     <View style={styles.root}>
@@ -281,7 +279,7 @@ export function TransferView({
         </View>
       )}
       {setArrived && (
-        <Sheet open title={title5} onClose={sheetClose}>
+        <SheetPanel title={title5}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -302,7 +300,7 @@ export function TransferView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

@@ -9,7 +9,7 @@ import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../../blocks/native-base/search-field.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
@@ -55,7 +55,6 @@ export interface VanStockViewProps {
   nativeSearchFieldLabel: ComponentProps<typeof SearchField>["label"];
   titleAction: ComponentProps<typeof EmptyState>["action"];
   receivePress: ComponentProps<typeof Button>["onPress"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function VanStockView({
@@ -85,7 +84,6 @@ export function VanStockView({
   nativeSearchFieldLabel,
   titleAction,
   receivePress,
-  sheetClose,
 }: VanStockViewProps) {
   return (
     <View style={styles.root}>
@@ -381,7 +379,7 @@ export function VanStockView({
         </View>
       )}
       {partOpen && (
-        <Sheet open title={title18} onClose={sheetClose}>
+        <SheetPanel title={title18}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -423,7 +421,7 @@ export function VanStockView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

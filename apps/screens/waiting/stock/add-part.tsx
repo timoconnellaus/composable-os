@@ -7,7 +7,7 @@ import { GroupHeading } from "../../../../blocks/native-base/group-heading.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../../blocks/native-base/search-field.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 
@@ -58,7 +58,6 @@ export interface AddPartViewProps {
   inVanChange: ComponentProps<typeof Stepper>["onChange"];
   inVanLabel: ComponentProps<typeof Stepper>["label"];
   usePress: ComponentProps<typeof Button>["onPress"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function AddPartView({
@@ -77,7 +76,6 @@ export function AddPartView({
   inVanChange,
   inVanLabel,
   usePress,
-  sheetClose,
 }: AddPartViewProps) {
   return (
     <View style={styles.root}>
@@ -182,7 +180,7 @@ export function AddPartView({
         </View>
       )}
       {setNumber && (
-        <Sheet open title={title17} onClose={sheetClose}>
+        <SheetPanel title={title17}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -203,7 +201,7 @@ export function AddPartView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

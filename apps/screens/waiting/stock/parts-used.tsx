@@ -8,7 +8,7 @@ import { EmptyState } from "../../../../blocks/native-base/empty-state.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner, NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 
@@ -41,7 +41,6 @@ export interface PartsUsedViewProps {
   onJobLabel: ComponentProps<typeof Stepper>["label"];
   savePress: ComponentProps<typeof Button>["onPress"];
   removePress: ComponentProps<typeof Button>["onPress"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function PartsUsedView({
@@ -66,7 +65,6 @@ export function PartsUsedView({
   onJobLabel,
   savePress,
   removePress,
-  sheetClose,
 }: PartsUsedViewProps) {
   return (
     <View style={styles.root}>
@@ -205,7 +203,7 @@ export function PartsUsedView({
         </View>
       )}
       {change && (
-        <Sheet open title={title3} onClose={sheetClose}>
+        <SheetPanel title={title3}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -234,7 +232,7 @@ export function PartsUsedView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

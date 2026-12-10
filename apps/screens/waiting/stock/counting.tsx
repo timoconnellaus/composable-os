@@ -10,7 +10,7 @@ import { Keypad } from "../../../../blocks/native-base/keypad.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner, NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
@@ -56,7 +56,6 @@ export interface CountingViewProps {
   nativeKeypadDeleteLabel: ComponentProps<typeof Keypad>["deleteLabel"];
   nativeKeypadKey: ComponentProps<typeof Keypad>["onKey"];
   savePress: ComponentProps<typeof Button>["onPress"];
-  sheetClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function CountingView({
@@ -90,7 +89,6 @@ export function CountingView({
   nativeKeypadDeleteLabel,
   nativeKeypadKey,
   savePress,
-  sheetClose,
 }: CountingViewProps) {
   return (
     <View style={styles.root}>
@@ -412,7 +410,7 @@ export function CountingView({
           </View>
         ))}
       {enterCount && (
-        <Sheet open title={title18} onClose={sheetClose}>
+        <SheetPanel title={title18}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -436,7 +434,7 @@ export function CountingView({
               </View>
             </>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );

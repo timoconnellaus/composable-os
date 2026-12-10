@@ -12,7 +12,7 @@ import { OptionRow } from "../../../../blocks/native-base/option-row.tsx";
 import { PickRow } from "../../../../blocks/native-base/pick-row.tsx";
 import { QuantityRow } from "../../../../blocks/native-base/quantity-row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
+import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
 
 export interface NewTransferViewQuantityRow
   extends Pick<
@@ -89,7 +89,6 @@ export interface NewTransferViewProps {
   nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
   sendPress: ComponentProps<typeof Button>["onPress"];
   newPress: ComponentProps<typeof Button>["onPress"];
-  sendToClose: ComponentProps<typeof Sheet>["onClose"];
 }
 
 export function NewTransferView({
@@ -121,7 +120,6 @@ export function NewTransferView({
   nativeNoticeBarMessage,
   sendPress,
   newPress,
-  sendToClose,
 }: NewTransferViewProps) {
   return (
     <View style={styles.root}>
@@ -403,7 +401,7 @@ export function NewTransferView({
         </View>
       )}
       {chooseWhere && (
-        <Sheet open title={"Send to" /* TODO-words */} onClose={sendToClose}>
+        <SheetPanel title={"Send to" /* TODO-words */}>
           {
             <View style={{ alignSelf: "stretch" }}>
               <List>
@@ -422,7 +420,7 @@ export function NewTransferView({
               </List>
             </View>
           }
-        </Sheet>
+        </SheetPanel>
       )}
     </View>
   );
