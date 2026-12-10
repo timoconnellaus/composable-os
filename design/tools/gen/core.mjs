@@ -1967,12 +1967,6 @@ function buildPart(ctx, n, el, parentLayout) {
   let template = link.template;
   // So does a variant property (tone=…). Inside a quoted piece ({hasCaption ? " caption=…" : ""})
   // the hole stays, and becomes a prop of the part being written.
-  // A link may name the hole inside a quoted piece by its prop ({hasLine ? " line={line}" : ""}):
-  // that is the hole it always was (" line=…"), which the screen or the part being written names.
-  template = template
-    .split('"')
-    .map((piece, i) => (i % 2 ? piece.replace(/(\s([A-Za-z_]\w*))=\{\2\}/g, "$1=…") : piece))
-    .join('"');
   for (const prop of [...Object.keys(defs), ...Object.keys(info.variant)]) {
     // On a screen, a variant that picks one of the part's entries by its place (Segments'
     // current=…, drawn 1, 2 or 3) is the screen's data, not the design's place number: the hole

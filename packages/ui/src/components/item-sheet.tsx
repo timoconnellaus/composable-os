@@ -44,7 +44,7 @@ export function ItemSheet({
         {...(description ? {} : { "aria-describedby": undefined })}
         // On a phone the sheet hugs what it holds, at most the window below the top bar (3.5rem), as
         // the designs draw it: a long form fills it, a short one sits at the bottom.
-        className={cn(side === "right" ? "sm:max-w-110" : "max-h-[calc(100dvh-3.5rem)]", className)}
+        className={cn(side === "right" ? "sm:max-w-96" : "max-h-[calc(100dvh-3.5rem)]", className)}
       >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>

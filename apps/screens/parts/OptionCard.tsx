@@ -11,7 +11,6 @@ export default function Preview({ values }: { values: Record<string, string> }) 
       value="priya-shah"
       title="Priya Shah, Van 3"
       line="Free then. 12 min from home, her first visit of the day."
-      value="…"
     />
   );
   // A radio sits in its group, which holds what is chosen.

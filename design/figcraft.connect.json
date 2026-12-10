@@ -452,8 +452,14 @@
       "language": "react",
       "name": "DialogContent",
       "source": "packages/ui/src/components/dialog.tsx",
-      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>{footer}</DialogFooter>\n</DialogContent>",
-      "supersedes": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+      "template": "<DialogContent size={size} showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>{footer}</DialogFooter>\n</DialogContent>",
+      "supersedes": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>",
+      "values": {
+        "size": {
+          "default": "default",
+          "wide": "wide"
+        }
+      }
     },
     {
       "component": "DialogClose",

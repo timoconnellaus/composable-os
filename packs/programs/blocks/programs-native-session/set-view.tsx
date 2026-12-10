@@ -9,12 +9,13 @@ import { Stepper } from "../native-base/stepper.tsx";
 
 export interface SetViewProps {
   exerciseName: string;
+  reps: number;
+  load: string;
   setTitle: string;
-  reps: ComponentProps<typeof Stepper>["value"];
+  reps2: ComponentProps<typeof Stepper>["value"];
   weight: ComponentProps<typeof Stepper>["value"];
   effort: ComponentProps<typeof Stepper>["value"];
   n: number;
-  plannedLine: ComponentProps<typeof BackHeader>["line"];
   plannedBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
   nativeStepperLabel: ComponentProps<typeof Stepper>["label"];
@@ -27,12 +28,13 @@ export interface SetViewProps {
 
 export function SetView({
   exerciseName,
-  setTitle,
   reps,
+  load,
+  setTitle,
+  reps2,
   weight,
   effort,
   n,
-  plannedLine,
   plannedBack,
   nativeStepperChange,
   nativeStepperLabel,
@@ -53,13 +55,13 @@ export function SetView({
                   back={exerciseName}
                   onBack={plannedBack}
                   title={setTitle}
-                  line={plannedLine}
+                  line={`Planned ${reps} reps @ ${load} kg` /* TODO-words */}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
                   label={nativeStepperLabel}
-                  value={reps}
+                  value={reps2}
                   size="large"
                   caption={"reps" /* TODO-words */}
                   onChange={nativeStepperChange}
