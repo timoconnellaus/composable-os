@@ -6547,10 +6547,10 @@
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Belle & Hart BH‑11885": "{value}",
       "Blocked kitchen sink": "{job}",
-      "Chloe Davies, 0405 555 334": "{value}",
+      "Chloe Davies": "{client.name}",
       "Dog in the back yard. The side gate is locked: knock at the front door.": "{crewNotes}",
       "Start visit": "trade.myDay.visit.start",
-      "Tenant": "trade.myDay.fact.tenant",
+      "Tenant": "{role}",
       "Visit 2 of 5 · arrived 7:59 am": "trade.myDay.visitArrived: Visit {n} of {total} · arrived {time}",
       "Window": "trade.myDay.fact.window",
       "Work order": "trade.myDay.fact.workOrder"
@@ -7706,10 +7706,10 @@
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Belle & Hart BH‑11885": "{value}",
       "Blocked kitchen sink": "{job}",
-      "Chloe Davies, 0405 555 334": "{value}",
+      "Chloe Davies": "{client.name}",
       "Dog in the back yard. The side gate is locked: knock at the front door.": "{crewNotes}",
       "Finish visit": "trade.myDay.visit.finish",
-      "Tenant": "trade.myDay.fact.tenant",
+      "Tenant": "{role}",
       "Visit 2 of 5 · arrived 7:59 am": "trade.myDay.visitArrived: Visit {n} of {total} · arrived {time}",
       "Window": "trade.myDay.fact.window",
       "Work order": "trade.myDay.fact.workOrder"
@@ -10188,7 +10188,6 @@
       "Minimum": "trade.stock.part.head.minimum",
       "On hand": "trade.stock.part.head.onHand",
       "On hand in each place": "trade.stock.part.onHandByPlace",
-      "PVC trap 50 mm": "trade.stock.part.title",
       "Part": "trade.stock.head.part",
       "Place": "trade.stock.part.head.place",
       "Stock movements, last 14 days": "trade.stock.part.movements",
@@ -12791,7 +12790,6 @@
       "Minimum": "trade.stock.part.head.minimum",
       "On hand": "trade.stock.part.head.onHand",
       "On hand in each place": "trade.stock.part.onHandByPlace",
-      "PVC trap 50 mm": "trade.stock.part.title",
       "Part": "trade.stock.head.part",
       "Place": "trade.stock.part.head.place",
       "Stock movements, last 14 days": "trade.stock.part.movements",
@@ -14137,6 +14135,7 @@
     },
     "Stock / A part open beside the table": {
       " / A part open beside the table / ItemSheet / Sheet / content / QueueGroup / heading / Badge\n1": "{count}",
+      " / A part open beside the table / ItemSheet / Sheet / header\nPVC trap 50 mm": "trade.stock.part.title",
       " / A part open beside the table / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStock": "trade.stock.title",
       " / A part open beside the table / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock / content\nStock": "trade.shell.menu.stock"
     },
@@ -14466,6 +14465,7 @@
     },
     "Stock / Transfer made from the part, with undo": {
       " / Transfer made from the part, with undo / ItemSheet / Sheet / content / QueueGroup / heading / Badge\n1": "{count}",
+      " / Transfer made from the part, with undo / ItemSheet / Sheet / header\nPVC trap 50 mm": "trade.stock.part.title",
       " / Transfer made from the part, with undo / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nStock": "trade.stock.title",
       " / Transfer made from the part, with undo / Trade shell / Shell / under / SliceSidebar / own / menu / Trade shell desktop · menu / Stock / content\nStock": "trade.shell.menu.stock"
     },
