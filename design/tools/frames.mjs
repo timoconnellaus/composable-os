@@ -334,7 +334,9 @@ async function openHarness() {
             tag.id = "dialog-window";
             document.head.append(tag);
           }
-          tag.textContent = top ? `[data-slot="dialog-content"]{top:${top}px}` : "";
+          tag.textContent = top
+            ? `[data-slot="dialog-content"],[data-slot="alert-dialog-content"]{top:${top}px}`
+            : "";
         },
         spec.page && !spec.native && spec.height > DIALOG_WINDOW ? DIALOG_WINDOW / 2 : 0,
       );
