@@ -1104,6 +1104,19 @@ export function build(
     const over = n.type === "instance" ? overlayKind(ctx.doc, n) : null;
     if (over === "scrim") return null;
     if (over === "part") return openPart(ctx, { ...n, child_layout: undefined }, key);
+    // A plain fill pinned to every side of its box (a cell's shade a boolean shows) is a layer
+    // over the box's background, under what the box holds.
+    const pin = n.constraints ?? {};
+    if (
+      ctx.platform !== "native" &&
+      (n.type === "rectangle" || (n.type === "frame" && !n.children?.length)) &&
+      pin.horizontal === "leftRight" &&
+      pin.vertical === "topBottom"
+    ) {
+      el.tokens = ["absolute", "inset-0", "-z-10", ...surfaceTokens(ctx, n)];
+      el.pinned = true;
+      return el;
+    }
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
@@ -1382,6 +1395,9 @@ export function build(
     }),
   );
   if (when) ctx.shown.pop();
+  // A layer pinned to every side under the others (a cell's shade) draws in this box's own
+  // stacking context, above its background and below its content.
+  if (el.children.some((k) => k?.pinned)) el.tokens.push("relative", "isolate");
   return el;
 }
 
@@ -2093,7 +2109,7 @@ function buildPart(ctx, n, el, parentLayout) {
           frame,
           `"${info.name}"'s link has no {${prop}} for the slot's content`,
         );
-      values[prop] = { elements: kids, slotFrame: frame };
+      values[prop] = { elements: slotHeld(ctx, frame, kids), slotFrame: frame };
     }
   }
   // A part this tool wrote shows data its design gives no property for (a count in a nested part):
@@ -2203,7 +2219,7 @@ function buildPart(ctx, n, el, parentLayout) {
       },
       `${hostInfo.name}:${p.prop}`,
     );
-    if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
+    if (kids.length) values[p.prop] = { elements: slotHeld(ctx, frame, kids), slotFrame: frame };
   }
   // A hole the link leaves to the code ({…}) that names a part the instance holds (RecordLayout's
   // recordHeader={…} and its RecordHeader): that instance, as the design fills it, is the value.
@@ -2264,7 +2280,7 @@ function buildPart(ctx, n, el, parentLayout) {
         }),
       )
       .filter(Boolean);
-    if (built.length) values[p.prop] = { elements: built, slotFrame: layer };
+    if (built.length) values[p.prop] = { elements: slotHeld(ctx, layer, built), slotFrame: layer };
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];
@@ -2516,6 +2532,12 @@ function overrideTokens(ctx, n) {
       else if (r.cls) out.push(`rounded-${r.cls}`);
     }
   }
+  // An instance that changes its part's gap (a sheet's Field, label nearer its input) says the new one.
+  if (changed.has("gap") && n.layout && !/^space/.test(n.layout.main_align ?? "")) {
+    const g = tokens.space(ctx.doc, n.layout.gap, b.gap);
+    if (g.fault) fault(ctx, "raw-value", n, `gap: ${g.fault}`);
+    else out.push(`gap-${g.step ?? "0"}`);
+  }
   if (changed.has("padding") && n.layout) out.push(...paddingTokens(ctx, n));
   // A part that is one frame under its own (a line tab's trigger over its underline) is padded
   // on that frame: the instance changes the padding there.
@@ -2565,6 +2587,39 @@ function drawnByAnotherVariant(doc, info, prop) {
       (k) => k.prop_refs?.characters === prop || (k.type !== "instance" && has(k)),
     );
   return children(doc, info.set).some((v) => v.id !== info.comp.id && has(v));
+}
+
+/**
+ * What a slot holds, as the part is given it: when the instance changes the slot frame's gap (a
+ * sheet's fields nearer each other than the part spaces them), held in a box with that gap.
+ */
+function slotHeld(ctx, frame, kids) {
+  const L = frame?.layout;
+  if (!L || !frame.overrides?.includes("gap") || ctx.platform === "native" || kids.length < 2)
+    return kids;
+  const g = tokens.space(ctx.doc, L.gap, frame.bound?.gap);
+  if (g.fault) {
+    fault(ctx, "raw-value", frame, `gap: ${g.fault}`);
+    return kids;
+  }
+  return [
+    {
+      key: `${kids[0].key}#held`,
+      id: frame.id,
+      name: frame.name ?? "slot",
+      tag: "box",
+      tokens: [
+        "flex",
+        ...(L.mode === "vertical" ? ["flex-col"] : []),
+        `gap-${g.step ?? "0"}`,
+        "self-stretch",
+      ],
+      when: null,
+      children: kids,
+      text: null,
+      part: null,
+    },
+  ];
 }
 
 /** The slot frames inside an instance, through the instances it holds, with what fills them. */
