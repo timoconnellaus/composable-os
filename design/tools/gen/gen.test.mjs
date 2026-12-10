@@ -2,6 +2,7 @@
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
+import { SPARSE, weighted } from "../frames.mjs";
 import { compare, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
@@ -2230,6 +2231,25 @@ describe("a slot's rows", () => {
   });
 });
 
+describe("a phone or tablet page that fills its place and centres what it holds", () => {
+  it("fills its place, so what it holds sits in the middle at the width it is drawn", () => {
+    // The kiosk's page (gym 89971) fills the tablet's screen slot and centres its PIN pad.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "89971",
+      name: "KioskView",
+      page: true,
+      literal: true,
+      states: "notFound=89972,off=89973",
+      out: "apps/screens/waiting/bookings/kiosk.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/root: \{[^}]*flex: 1/);
+    // Its keypad keeps the width it is drawn at: the page centres it, and does not stretch it.
+    expect(r.code).toContain("<View style={{ width: 420 }}>");
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
@@ -2955,5 +2975,17 @@ describe("a variant that counts what is entered (stage 96 step 9)", () => {
       out: "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx",
     });
     expect(r.code).toContain("<PinDots entered={pinDotsEntered} />");
+  });
+});
+
+describe("the frames check's measure of a sparse picture", () => {
+  it("counts a sparse picture's changes against what it draws, a full one's against the picture", () => {
+    // The kiosk (89971): its words and keypad ink 0.65% of the tablet; drawn elsewhere, 0.94% differs.
+    expect(weighted(0.94, 0.65)).toBeGreaterThan(5);
+    // A screen that fills its picture is measured as before.
+    expect(weighted(1.2, 40)).toBe(1.2);
+    expect(weighted(1.2, SPARSE)).toBe(1.2);
+    // A blank picture is not divided by nothing.
+    expect(Number.isFinite(weighted(0, 0))).toBe(true);
   });
 });

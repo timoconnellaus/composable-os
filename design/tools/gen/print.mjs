@@ -229,8 +229,12 @@ function partJsx(ctx, set, el) {
     if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
     // A phone's part this tool wrote takes no style: one that fills its place sits in a view that
     // does (a hand-written part of the base layer places itself).
-    const fills = el.tokens.filter((t) =>
-      /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t),
+    // On a screen, a part drawn at a fixed width (a keypad whose keys share its width, in the
+    // middle of a tablet) keeps it: its place is the design's, which does not stretch it.
+    const fills = el.tokens.filter(
+      (t) =>
+        /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t) ||
+        (ctx.mode === "screen" && /^width:/.test(t)),
     );
     // On a screen this tool writes, a hand-written part that fills its place sits in such a view
     // too: the screen's own layout is the design's, which may not stretch what it holds.

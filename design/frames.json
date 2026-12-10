@@ -1374,6 +1374,11 @@
       "state": "notFound"
     },
     {
+      "id": "89973",
+      "screen": "waiting-bookings-kiosk",
+      "state": "off"
+    },
+    {
       "id": "86724",
       "screen": "waiting-bookings-scan",
       "state": "main"

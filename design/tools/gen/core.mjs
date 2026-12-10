@@ -514,10 +514,12 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     // its place's.
     if (native) {
       // A phone screen one of whose layers fills its height (its body between the header and the
-      // action bar) fills its place, so the bar sits at the foot of the phone.
+      // action bar) fills its place, so the bar sits at the foot of the phone. So does a page that
+      // fills its place and centres what it holds (a kiosk's PIN pad, in the middle of the tablet).
       if (ctx.mode === "screen")
-        return n.layout?.mode === "vertical" &&
-          children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill")
+        return (n.layout?.mode === "vertical" &&
+          children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill")) ||
+          (sizingOf(n).v === "fill" && ["center", "max"].includes(n.layout?.main_align))
           ? ["flex:1"]
           : [];
       if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
