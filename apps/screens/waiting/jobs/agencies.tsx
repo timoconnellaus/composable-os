@@ -257,8 +257,8 @@ export function AgenciesView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-3 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Agency name" /* TODO-words */}</FieldLabel>
@@ -270,7 +270,7 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Suburb" /* TODO-words */}</FieldLabel>
@@ -283,7 +283,7 @@ export function AgenciesView({
                     }
                   </Field>
                   <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Payment terms" /* TODO-words */}</FieldLabel>
@@ -300,7 +300,7 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Usual spending limit" /* TODO-words */}</FieldLabel>
@@ -313,7 +313,7 @@ export function AgenciesView({
                       }
                     </Field>
                   </div>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Accounts email" /* TODO-words */}</FieldLabel>
@@ -325,7 +325,7 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Property manager" /* TODO-words */}</FieldLabel>
@@ -338,7 +338,7 @@ export function AgenciesView({
                     }
                   </Field>
                   <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Property manager's mobile" /* TODO-words */}</FieldLabel>
@@ -350,7 +350,7 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Property manager's email" /* TODO-words */}</FieldLabel>
@@ -363,7 +363,7 @@ export function AgenciesView({
                       }
                     </Field>
                   </div>
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>
@@ -394,8 +394,8 @@ export function AgenciesView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-3 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Agency name" /* TODO-words */}</FieldLabel>
@@ -407,7 +407,7 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Suburb" /* TODO-words */}</FieldLabel>
@@ -420,7 +420,7 @@ export function AgenciesView({
                     }
                   </Field>
                   <div className="flex gap-3 items-start self-stretch">
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Payment terms" /* TODO-words */}</FieldLabel>
@@ -437,7 +437,7 @@ export function AgenciesView({
                         </>
                       }
                     </Field>
-                    <Field className="min-w-0 flex-1" orientation="vertical">
+                    <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Usual spending limit" /* TODO-words */}</FieldLabel>
@@ -450,7 +450,7 @@ export function AgenciesView({
                       }
                     </Field>
                   </div>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Accounts email" /* TODO-words */}</FieldLabel>
@@ -462,7 +462,7 @@ export function AgenciesView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Property manager" /* TODO-words */}</FieldLabel>
@@ -478,7 +478,7 @@ export function AgenciesView({
                     className="self-stretch *:self-stretch w-auto"
                     content={
                       <>
-                        <Field className="self-stretch" orientation="vertical">
+                        <Field className="self-stretch gap-1.5" orientation="vertical">
                           {
                             <>
                               <FieldLabel>
@@ -492,7 +492,7 @@ export function AgenciesView({
                             </>
                           }
                         </Field>
-                        <Field className="self-stretch" orientation="vertical">
+                        <Field className="self-stretch gap-1.5" orientation="vertical">
                           {
                             <>
                               <FieldLabel>{"Property manager's email" /* TODO-words */}</FieldLabel>
@@ -507,7 +507,7 @@ export function AgenciesView({
                       </>
                     }
                   />
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>

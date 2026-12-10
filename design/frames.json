@@ -785,7 +785,7 @@
       "state": "onePhone"
     },
     {
-      "id": "209593",
+      "id": "305412",
       "screen": "waiting-jobs-invoices",
       "state": "main",
       "theme": "dark"
@@ -834,11 +834,6 @@
       "state": "main"
     },
     {
-      "id": "56712",
-      "screen": "waiting-jobs-job-report-email",
-      "state": "mainPhone"
-    },
-    {
       "id": "63965",
       "screen": "waiting-jobs-no-invoices",
       "state": "main"
@@ -869,7 +864,7 @@
       "state": "mainPhone"
     },
     {
-      "id": "225335",
+      "id": "305828",
       "screen": "waiting-jobs-paid-invoices",
       "state": "main",
       "theme": "dark"

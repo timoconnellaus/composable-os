@@ -84,8 +84,8 @@ export function NewPropertyView({
         }
       >
         {
-          <>
-            <Field className="self-stretch" orientation="vertical">
+          <div className="flex flex-col gap-3 self-stretch">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Address" /* TODO-words */}</FieldLabel>
@@ -97,7 +97,7 @@ export function NewPropertyView({
                 </>
               }
             </Field>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Agency" /* TODO-words */}</FieldLabel>
@@ -117,7 +117,7 @@ export function NewPropertyView({
                 </>
               }
             </Field>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Landlord" /* TODO-words */}</FieldLabel>
@@ -130,7 +130,7 @@ export function NewPropertyView({
               }
             </Field>
             <div className="flex gap-3 items-start self-stretch">
-              <Field className="min-w-0 flex-1" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Tenant" /* TODO-words */}</FieldLabel>
@@ -142,7 +142,7 @@ export function NewPropertyView({
                   </>
                 }
               </Field>
-              <Field className="min-w-0 flex-1" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Tenant's mobile" /* TODO-words */}</FieldLabel>
@@ -151,7 +151,7 @@ export function NewPropertyView({
                 }
               </Field>
             </div>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Getting in" /* TODO-words */}</FieldLabel>
@@ -163,7 +163,7 @@ export function NewPropertyView({
                 </>
               }
             </Field>
-          </>
+          </div>
         }
       </ItemSheet>
     </div>

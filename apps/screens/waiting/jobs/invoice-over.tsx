@@ -101,6 +101,7 @@ export function InvoiceOverView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -125,6 +126,7 @@ export function InvoiceOverView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}

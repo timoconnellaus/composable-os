@@ -18,7 +18,7 @@ export function FieldPairTenant({
 }: FieldPairTenantProps) {
   return (
     <div className={cn("flex gap-3 items-start", className)} {...props}>
-      <Field className="min-w-0 flex-1" orientation="vertical">
+      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
         {
           <>
             <FieldLabel>{"Window" /* TODO-words */}</FieldLabel>
@@ -36,7 +36,7 @@ export function FieldPairTenant({
           </>
         }
       </Field>
-      <Field className="w-28 shrink-0" orientation="vertical">
+      <Field className="w-28 shrink-0 gap-1.5" orientation="vertical">
         {
           <>
             <FieldLabel>{"Length" /* TODO-words */}</FieldLabel>

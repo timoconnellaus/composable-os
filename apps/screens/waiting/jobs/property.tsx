@@ -113,6 +113,7 @@ export function PropertyView({
       <RecordHeader
         className="self-stretch md:hidden"
         avatar="square"
+        hasAvatar={false}
         title={title}
         subtitle={subtitle}
         backLabel={"Properties" /* TODO-words */}
@@ -218,7 +219,7 @@ export function PropertyView({
           className="self-stretch"
           label={"People at this property" /* TODO-words */}
           content={
-            <>
+            <div className="flex flex-col gap-3 self-stretch">
               <PartyCard
                 className="self-stretch"
                 frame="card"
@@ -272,7 +273,7 @@ export function PropertyView({
                 name={"Key in the lockbox by the gas meter" /* TODO-words */}
                 partyRole={"Getting in" /* TODO-words */}
               />
-            </>
+            </div>
           }
         />
       </div>
@@ -281,7 +282,7 @@ export function PropertyView({
           <RecordLayout
             className="min-h-0 flex-1 self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <QueueGroup
                   className="self-stretch"
                   tone="attention"
@@ -337,10 +338,10 @@ export function PropertyView({
                   ))}
                   count={count2}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -394,12 +395,13 @@ export function PropertyView({
                   name={"Key in the lockbox by the gas meter" /* TODO-words */}
                   partyRole={"Getting in" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title7}
                 subtitle={subtitle}
                 backLabel={"Properties" /* TODO-words */}
@@ -485,7 +487,7 @@ export function PropertyView({
               />
             ))}
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -536,12 +538,13 @@ export function PropertyView({
                   name={"Nothing written yet" /* TODO-words */}
                   partyRole={"Getting in" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title}
                 subtitle={subtitle}
                 backLabel={"Properties" /* TODO-words */}

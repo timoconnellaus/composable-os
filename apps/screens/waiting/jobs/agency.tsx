@@ -170,6 +170,7 @@ export function AgencyView({
       <RecordHeader
         className="self-stretch md:hidden"
         avatar="square"
+        hasAvatar={false}
         title={title}
         subtitle={subtitle}
         backLabel={"Agencies" /* TODO-words */}
@@ -316,7 +317,7 @@ export function AgencyView({
           className="self-stretch"
           label={"People and terms" /* TODO-words */}
           content={
-            <>
+            <div className="flex flex-col gap-3 self-stretch">
               <PartyCard
                 className="self-stretch"
                 frame="card"
@@ -369,7 +370,7 @@ export function AgencyView({
                 name={name4}
                 partyRole={"Usual spending limit" /* TODO-words */}
               />
-            </>
+            </div>
           }
         />
       </div>
@@ -378,7 +379,7 @@ export function AgencyView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <TileRow
                   className="self-stretch"
                   tiles={
@@ -502,10 +503,10 @@ export function AgencyView({
                   ))}
                   count={count3}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -558,12 +559,13 @@ export function AgencyView({
                   name={name4}
                   partyRole={"Usual spending limit" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title10}
                 subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}
@@ -619,7 +621,7 @@ export function AgencyView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <TileRow
                   className="self-stretch"
                   tiles={
@@ -713,10 +715,10 @@ export function AgencyView({
                   ))}
                   count={count2}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -785,12 +787,13 @@ export function AgencyView({
                   name={name5}
                   partyRole={"Usual spending limit" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title8}
                 subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}

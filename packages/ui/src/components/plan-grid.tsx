@@ -131,6 +131,7 @@ import { Pressable, type PressProps } from "@composable-os/ui/components/pressab
 interface PlanCellLookProps {
   state?: "changed" | "same" | "none" | "selected" | "check";
   rootPress?: PressProps;
+  shaded?: boolean;
   value: string;
   hasSecond?: boolean;
   second?: string;
@@ -140,6 +141,7 @@ interface PlanCellLookProps {
 function PlanCellLook({
   state = "changed",
   rootPress,
+  shaded = false,
   value,
   hasSecond = false,
   second,
@@ -148,7 +150,7 @@ function PlanCellLook({
   return (
     <Pressable
       className={cn(
-        "flex flex-col px-2.5 py-1.5 justify-center items-start h-11",
+        "flex flex-col px-2.5 py-1.5 justify-center items-start h-11 relative isolate",
         state !== "selected" && "border-l border-border",
         (state === "none" || state === "check") && "bg-muted/30",
         state === "selected" && "bg-background border-2 border-ring",
@@ -156,6 +158,7 @@ function PlanCellLook({
       )}
       press={rootPress}
     >
+      {shaded && <span className="absolute inset-0 -z-10 bg-muted" />}
       <span
         className={cn(
           "text-[13px] leading-4.5 tabular-nums",

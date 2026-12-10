@@ -200,7 +200,7 @@ export function WorkOrderFromEmailView({
         }
       >
         {
-          <>
+          <div className="flex flex-col gap-3 self-stretch">
             <Item className="h-17.75 self-stretch" variant="muted" size="sm">
               <ItemContent>
                 <ItemTitle>
@@ -209,7 +209,7 @@ export function WorkOrderFromEmailView({
                 <ItemDescription>{itemChildren}</ItemDescription>
               </ItemContent>
             </Item>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Agency" /* TODO-words */}</FieldLabel>
@@ -230,7 +230,7 @@ export function WorkOrderFromEmailView({
               }
             </Field>
             <div className="flex gap-3 items-start self-stretch">
-              <Field className="min-w-0 flex-1" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Property manager" /* TODO-words */}</FieldLabel>
@@ -247,7 +247,7 @@ export function WorkOrderFromEmailView({
                   </>
                 }
               </Field>
-              <Field className="min-w-0 flex-1" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Agency's number" /* TODO-words */}</FieldLabel>
@@ -260,7 +260,7 @@ export function WorkOrderFromEmailView({
                 }
               </Field>
             </div>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Property" /* TODO-words */}</FieldLabel>
@@ -280,7 +280,7 @@ export function WorkOrderFromEmailView({
                 </>
               }
             </Field>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"What is wrong" /* TODO-words */}</FieldLabel>
@@ -295,7 +295,7 @@ export function WorkOrderFromEmailView({
               }
             </Field>
             <div className="flex gap-3 items-start self-stretch">
-              <Field className="min-w-0 flex-1" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Tenant" /* TODO-words */}</FieldLabel>
@@ -307,7 +307,7 @@ export function WorkOrderFromEmailView({
                   </>
                 }
               </Field>
-              <Field className="min-w-0 flex-1" orientation="vertical">
+              <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Tenant's mobile" /* TODO-words */}</FieldLabel>
@@ -320,7 +320,7 @@ export function WorkOrderFromEmailView({
                 }
               </Field>
             </div>
-            <Field className="self-stretch" orientation="vertical">
+            <Field className="self-stretch gap-1.5" orientation="vertical">
               {
                 <>
                   <FieldLabel>{"Spending limit" /* TODO-words */}</FieldLabel>
@@ -335,7 +335,7 @@ export function WorkOrderFromEmailView({
                 </>
               }
             </Field>
-          </>
+          </div>
         }
       </ItemSheet>
     </div>

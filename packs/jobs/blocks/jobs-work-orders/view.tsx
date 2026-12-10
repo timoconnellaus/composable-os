@@ -466,7 +466,7 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3.5 self-stretch">
                     <DetailItem
                       className="self-stretch"
                       label={
@@ -492,7 +492,7 @@ export function WorkOrdersView({
                       partyRole={"Tenant" /* TODO-words */}
                     />
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Time to offer" /* TODO-words */}</FieldLabel>
@@ -515,7 +515,7 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Second time to offer" /* TODO-words */}</FieldLabel>
@@ -548,7 +548,7 @@ export function WorkOrdersView({
                       }
                       to={"Text to Jack Morrison, 0423 555 761" /* TODO-words */}
                     />
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -582,7 +582,7 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3.5 self-stretch">
                     <DetailItem
                       className="self-stretch"
                       label={
@@ -613,7 +613,7 @@ export function WorkOrdersView({
                       partyRole={"Tenant" /* TODO-words */}
                     />
                     <div className="flex flex-col gap-3 items-start self-stretch">
-                      <Field className="self-stretch" orientation="vertical">
+                      <Field className="self-stretch gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Time to offer" /* TODO-words */}</FieldLabel>
@@ -636,7 +636,7 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="self-stretch" orientation="vertical">
+                      <Field className="self-stretch gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Second time to offer" /* TODO-words */}</FieldLabel>
@@ -669,7 +669,7 @@ export function WorkOrdersView({
                       }
                       to={"Text to Jack Morrison, 0423 555 761" /* TODO-words */}
                     />
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -703,7 +703,7 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3.5 self-stretch">
                     <SpendingLimit
                       className="self-stretch"
                       state="asked"
@@ -744,7 +744,7 @@ export function WorkOrdersView({
                         "Second email to Nadia Haddad, property manager at Cooks River Realty" /* TODO-words */
                       }
                     />
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -778,7 +778,7 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <>
+                  <div className="flex flex-col gap-3.5 self-stretch">
                     <SpendingLimit
                       className="self-stretch"
                       state="asked"
@@ -819,7 +819,7 @@ export function WorkOrdersView({
                         "Second email to Nadia Haddad, property manager at Cooks River Realty" /* TODO-words */
                       }
                     />
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -853,8 +853,8 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Agency" /* TODO-words */}</FieldLabel>
@@ -875,7 +875,7 @@ export function WorkOrdersView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Property manager" /* TODO-words */}</FieldLabel>
@@ -895,7 +895,7 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Agency's number" /* TODO-words */}</FieldLabel>
@@ -908,7 +908,7 @@ export function WorkOrdersView({
                         }
                       </Field>
                     </div>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Property" /* TODO-words */}</FieldLabel>
@@ -923,7 +923,7 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"What is wrong" /* TODO-words */}</FieldLabel>
@@ -936,7 +936,7 @@ export function WorkOrdersView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Tenant" /* TODO-words */}</FieldLabel>
@@ -948,7 +948,7 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Tenant's mobile" /* TODO-words */}</FieldLabel>
@@ -961,7 +961,7 @@ export function WorkOrdersView({
                         }
                       </Field>
                     </div>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Spending limit" /* TODO-words */}</FieldLabel>
@@ -976,7 +976,7 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>
@@ -1010,8 +1010,8 @@ export function WorkOrdersView({
                 }
               >
                 {
-                  <>
-                    <Field className="self-stretch" orientation="vertical">
+                  <div className="flex flex-col gap-3 self-stretch">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Agency" /* TODO-words */}</FieldLabel>
@@ -1032,7 +1032,7 @@ export function WorkOrdersView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Property manager" /* TODO-words */}</FieldLabel>
@@ -1052,7 +1052,7 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Agency's number" /* TODO-words */}</FieldLabel>
@@ -1065,7 +1065,7 @@ export function WorkOrdersView({
                         }
                       </Field>
                     </div>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Property" /* TODO-words */}</FieldLabel>
@@ -1080,7 +1080,7 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"What is wrong" /* TODO-words */}</FieldLabel>
@@ -1093,7 +1093,7 @@ export function WorkOrdersView({
                       }
                     </Field>
                     <div className="flex gap-3 items-start self-stretch">
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Tenant" /* TODO-words */}</FieldLabel>
@@ -1105,7 +1105,7 @@ export function WorkOrdersView({
                           </>
                         }
                       </Field>
-                      <Field className="min-w-0 flex-1" orientation="vertical">
+                      <Field className="min-w-0 flex-1 gap-1.5" orientation="vertical">
                         {
                           <>
                             <FieldLabel>{"Tenant's mobile" /* TODO-words */}</FieldLabel>
@@ -1118,7 +1118,7 @@ export function WorkOrdersView({
                         }
                       </Field>
                     </div>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Spending limit" /* TODO-words */}</FieldLabel>
@@ -1133,7 +1133,7 @@ export function WorkOrdersView({
                         </>
                       }
                     </Field>
-                  </>
+                  </div>
                 }
               </ItemSheet>
             </AtWidth>

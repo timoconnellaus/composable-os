@@ -554,7 +554,7 @@ export function VisitsToArrangeView({
                         }
                       </AlertDescription>
                     </Alert>
-                    <Field className="self-stretch" orientation="vertical">
+                    <Field className="self-stretch gap-1.5" orientation="vertical">
                       {
                         <>
                           <FieldLabel>{"Karen Whitfield's mobile" /* TODO-words */}</FieldLabel>

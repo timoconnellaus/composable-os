@@ -193,6 +193,7 @@ export function WorkOrderView({
           <RecordHeader
             className="self-stretch md:hidden md:hidden"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -217,6 +218,7 @@ export function WorkOrderView({
           <RecordHeader
             className="self-stretch md:hidden md:hidden"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -315,7 +317,7 @@ export function WorkOrderView({
               className="self-stretch md:hidden"
               label={"Spending limit" /* TODO-words */}
               content={
-                <>
+                <div className="flex flex-col gap-3 self-stretch">
                   <SpendingLimit
                     className="self-stretch"
                     state="asked"
@@ -368,7 +370,7 @@ export function WorkOrderView({
                       "Second email to Marcus Reid, property manager at Inner West Property Co" /* TODO-words */
                     }
                   />
-                </>
+                </div>
               }
             />
           )}
@@ -465,10 +467,10 @@ export function WorkOrderView({
             className="self-stretch md:hidden"
             label={"What is wrong" /* TODO-words */}
             content={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <DetailItem className="self-stretch" label={label6} value={fromPropertyManager} />
                 <DetailItem className="self-stretch" label={label7} value={whatTechnicianFound} />
-              </>
+              </div>
             }
           />
         )}
@@ -535,7 +537,7 @@ export function WorkOrderView({
             className="self-stretch md:hidden"
             label={"People on this work order" /* TODO-words */}
             content={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -605,7 +607,7 @@ export function WorkOrderView({
                   note={note3}
                   partyRole={"Property" /* TODO-words */}
                 />
-              </>
+              </div>
             }
           />
         )}
@@ -639,8 +641,8 @@ export function WorkOrderView({
             }
           >
             {
-              <>
-                <Field className="self-stretch" orientation="vertical">
+              <div className="flex flex-col gap-3 self-stretch">
+                <Field className="self-stretch gap-1.5" orientation="vertical">
                   {
                     <>
                       <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
@@ -655,7 +657,7 @@ export function WorkOrderView({
                     </>
                   }
                 </Field>
-                <Field className="self-stretch" orientation="vertical">
+                <Field className="self-stretch gap-1.5" orientation="vertical">
                   {
                     <>
                       <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
@@ -669,7 +671,7 @@ export function WorkOrderView({
                     </>
                   }
                 </Field>
-              </>
+              </div>
             }
           </ItemSheet>
         </AtWidth>
@@ -679,7 +681,7 @@ export function WorkOrderView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <WorkOrderSteps
                   className="self-stretch *:self-stretch w-auto"
                   content={
@@ -737,7 +739,7 @@ export function WorkOrderView({
                   className="self-stretch"
                   label={"Spending limit" /* TODO-words */}
                   content={
-                    <>
+                    <div className="flex flex-col gap-3 self-stretch">
                       <SpendingLimit
                         className="self-stretch"
                         state="asked"
@@ -792,14 +794,14 @@ export function WorkOrderView({
                           "Second email to Marcus Reid, property manager at Inner West Property Co" /* TODO-words */
                         }
                       />
-                    </>
+                    </div>
                   }
                 />
                 <RecordSection
                   className="self-stretch"
                   label={"What is wrong" /* TODO-words */}
                   content={
-                    <>
+                    <div className="flex flex-col gap-3 self-stretch">
                       <DetailItem
                         className="self-stretch"
                         label={label}
@@ -810,7 +812,7 @@ export function WorkOrderView({
                         label={label2}
                         value={whatTechnicianFound}
                       />
-                    </>
+                    </div>
                   }
                 />
                 <QueueGroup
@@ -867,10 +869,10 @@ export function WorkOrderView({
                   ))}
                   count={count2}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -935,12 +937,13 @@ export function WorkOrderView({
                   note={note3}
                   partyRole={"Property" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title4}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -986,7 +989,7 @@ export function WorkOrderView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <WorkOrderSteps
                   className="self-stretch *:self-stretch w-auto"
                   content={
@@ -1065,7 +1068,7 @@ export function WorkOrderView({
                   className="self-stretch"
                   label={"What is wrong" /* TODO-words */}
                   content={
-                    <>
+                    <div className="flex flex-col gap-3 self-stretch">
                       <DetailItem
                         className="self-stretch"
                         label={label}
@@ -1076,7 +1079,7 @@ export function WorkOrderView({
                         label={label2}
                         value={whatTechnicianFound}
                       />
-                    </>
+                    </div>
                   }
                 />
                 <QueueGroup
@@ -1133,10 +1136,10 @@ export function WorkOrderView({
                   ))}
                   count={count2}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -1201,12 +1204,13 @@ export function WorkOrderView({
                   note={note3}
                   partyRole={"Property" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title4}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -1262,7 +1266,7 @@ export function WorkOrderView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <WorkOrderSteps
                   className="self-stretch *:self-stretch w-auto"
                   content={
@@ -1342,7 +1346,7 @@ export function WorkOrderView({
                   className="self-stretch"
                   label={"What is wrong" /* TODO-words */}
                   content={
-                    <>
+                    <div className="flex flex-col gap-3 self-stretch">
                       <DetailItem
                         className="self-stretch"
                         label={label}
@@ -1353,7 +1357,7 @@ export function WorkOrderView({
                         label={label2}
                         value={whatTechnicianFound}
                       />
-                    </>
+                    </div>
                   }
                 />
                 <QueueGroup
@@ -1410,10 +1414,10 @@ export function WorkOrderView({
                   ))}
                   count={count2}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -1478,12 +1482,13 @@ export function WorkOrderView({
                   note={note3}
                   partyRole={"Property" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title4}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -1607,7 +1612,7 @@ export function WorkOrderView({
               />
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -1672,12 +1677,13 @@ export function WorkOrderView({
                   note={note3}
                   partyRole={"Property" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -1729,8 +1735,8 @@ export function WorkOrderView({
                 <DialogDescription>{description}</DialogDescription>
               </DialogHeader>
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-3 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
@@ -1747,7 +1753,7 @@ export function WorkOrderView({
                       </>
                     }
                   </Field>
-                  <Field className="self-stretch" orientation="vertical">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
@@ -1761,7 +1767,7 @@ export function WorkOrderView({
                       </>
                     }
                   </Field>
-                </>
+                </div>
               }
               <DialogFooter>
                 {
