@@ -337,7 +337,9 @@ place. `product.ts` names the platform release the host is deployed from, its pa
 ```sh
 npm create composable-os shop -- --label "Shop" [--with-mobile] [--with-tv]
 cd shop && pnpm install
-CLOUDFLARE_API_TOKEN=... pnpm cos deploy     # checks extensions/ and the apps first, then deploys
+CLOUDFLARE_API_TOKEN=... pnpm cos deploy     # checks extensions/ and the apps first, then deploys;
+                                             # the database's connection string from
+                                             # COS_DATABASE_URL, or asked for, hidden
 pnpm cos add web-sign-in                     # copies a block; pnpm cos diff web-sign-in later
 pnpm cos diff web-sign-in --accept           # after merging its upstream changes by hand
 pnpm cos upgrade                             # moves to a newer platform version; deploys nothing

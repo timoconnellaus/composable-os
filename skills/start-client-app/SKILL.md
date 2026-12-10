@@ -164,7 +164,9 @@ a live host side by side in one account, `environments` in `product.ts`): each i
    (`host.ts`, `secure-store.ts`, `secure-random.ts`) to the new template: one nobody edited is
    replaced; an edited one is left and its diff shown, to merge by hand. Commit
    `composable-os.lock.json`: it records what cos wrote.
-8. **Deploy:** `CLOUDFLARE_API_TOKEN=... pnpm cos deploy`. Before anything in the account changes
+8. **Deploy:** `CLOUDFLARE_API_TOKEN=... pnpm cos deploy`. The host needs a Postgres database
+   (ADR 1101): `cos deploy` reads its connection string from `COS_DATABASE_URL` or asks for it,
+   hidden; never pass it as a flag or write it in a file the repo tracks. Before anything in the account changes
    it runs `cos ext check` on every extension, type-checks every app that has a `tsconfig.json`
    (an app without one is not checked), and builds and checks the web app (a template web app
    must build to `dist/server/`; an adopted one with `web.deploy: "own"` is left to its own

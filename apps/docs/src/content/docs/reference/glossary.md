@@ -122,7 +122,7 @@ _Avoid_: product repo for one product, products monorepo
 
 The neutral product a host of many clients is installed as, defined in
 `hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is
-`composable-app`, `composable-runner`, `composable-client-db` and so on. It offers every built pack;
+`composable-app`, `composable-runner`, `composable-operator` and so on. It offers every built pack;
 each client has its product's packs and its additions (`COS_PRODUCT`, which `cos client add`
 requires, and `COS_ADDITIONS`; stage 81), never the whole catalogue. Every client sees the label "Composable OS" today:
 the label is one for the whole host until a client's own is held in the registry (PR #552). The
@@ -313,7 +313,7 @@ _Avoid_: blocklist, suppression list (that is email sending)
 ### Erase log
 
 One R2 object per erase (and per allowed address) holding only hashes of the erased ids and
-addresses, outside the restorable database. `erasure.reapply` reads it after a D1 restore and erases
+addresses, outside the restorable database. `erasure.reapply` reads it after a database restore and erases
 again whatever came back.
 _Avoid_: purge (that is retention), delete (that is soft)
 
@@ -956,7 +956,7 @@ _Avoid_: connected app (that is an MCP client), account (the provider's side)
 
 The Durable Object in cos-runner, one per connection, that implements the Workshop side of the
 gatekeeper interface: it owns the connection's account, facets and hooks, runs the connect handoff,
-decides outbound actions and observations, and runs sync. D1 only mirrors its state for the UI.
+decides outbound actions and observations, and runs sync. The database only mirrors its state for the UI.
 
 ### Sharing level
 
@@ -1280,7 +1280,7 @@ output" is met by JSON mode (`json_object`) or a JSON schema; no role sends a sc
 (ADR 0192). Calls run through the AI SDK and AI Gateway: Workers AI over the binding, other
 providers through the unified endpoint as `provider/model`, custom providers as
 `custom-<slug>/<model>` (ADR 0150, ADR 0203). Provider keys are AI Gateway BYOK or Workers
-secrets, never D1 (ADR 0151). On a hosted deployment Workers AI roles run as **Platform AI**.
+secrets, never the database (ADR 0151). On a hosted deployment Workers AI roles run as **Platform AI**.
 _Avoid_: model config, LLM settings
 
 ### Judge
@@ -1405,7 +1405,7 @@ only together with every record that uses it (`location.relocate`).
 
 ### Location hint
 
-Where a new install asks Cloudflare to create its D1 database and R2 buckets (`oc` is Oceania),
+Where a new install asks Cloudflare to create its R2 buckets (`oc` is Oceania),
 chosen at the first install (`--location`, or `location` in a client's `product.ts`) and kept in
 the deployment state. A preference Cloudflare follows best effort, sent only on create: never a
 guarantee of where data is kept, and an existing install is never moved. Not a **jurisdiction**
@@ -1421,9 +1421,10 @@ secrets or inputs. A **blocker** refuses the update and says what to do. See ADR
 ### Self-updater
 
 Settings → Platform → Updates: a deployment updating itself from GitHub Releases with an optional scoped API
-token (`COS_UPDATE_TOKEN`). It runs the same procedure as `cos upgrade`: pause automations, take a D1
-Time Travel bookmark, migrate, switch all Workers together, smoke-check, resume; **rollback**
-redeploys the previous bundle and restores the bookmark. See ADR 0054 and ADR 0164.
+token (`COS_UPDATE_TOKEN`). It runs the same procedure as `cos upgrade`: once an admin confirms a backup of the database
+was taken with its provider, pause automations, migrate (every pending migration in one
+transaction), switch all Workers together, smoke-check, resume; **rollback** redeploys the previous
+bundle, and the database is restored from that backup first when the update migrated it. See ADR 0054 and ADR 0164.
 
 ### Setup wizard
 
@@ -1477,31 +1478,26 @@ _Avoid_: tenant, multi-tenant (in prose and UI copy)
 
 ### Client's database
 
-(stage 66; `ClientDb`, ADR 0612)
+(stage 67; ADR 1101)
 
-A Durable Object with SQLite storage, one per client, that the host opens by client and uses
-through the same interface as D1. A deployment with one client uses D1 itself. The class is
-`ClientDb` (`@composable-os/db/client-db`) and `clientDatabase(namespace, client)` stands where a
-D1 binding stands, with D1's results, errors and limits; the test suites run on it with
-`COS_TEST_DB=client-db`. Since step 2 (ADR 0614) it reports its migrations (`migrateAndReport`),
-takes bookmarks and is restored to them (`restoreClientDb`), reports its size against the 10 GB
-limit (`usage`), records where it was first placed (`place`), and is exported and imported as SQL
-(`@composable-os/db/sql-export`); a set is committed only with an answer it can return. The class
-lives in a Worker of its own, `cos-client-db` (`apps/client-db`), so a release of the host does
-not restart it; the host's Workers are to reach it only through that Worker's query-only entrypoint
-`ClientDbQueries` (`CLIENT_DB_QUERIES`), never the namespace with its operator methods. No Worker
-of the host binds it yet.
+A schema of its own in the fleet's Postgres database, `c_<client id>` (hyphens as underscores),
+made from the baseline when the client is added. The host reaches the database through one
+Hyperdrive binding and gives each client's environment a handle for its schema alone
+(`clientDatabase`, `@composable-os/db/postgres-fleet`): every unit of work sets the schema path
+itself, and every write holds the client's lock. No table holds a client's id. A deployment with
+one client has one schema, `host`. The handle (`CrmDb`) is the same for both.
+_Avoid_: tenant database, ClientDb (stage 66's Durable Object, replaced by ADR 1101)
 
 ### Client export
 
-(stage 66 step 2; ADR 0614)
+(stage 66 step 2, ADR 0614; on Postgres since stage 67)
 
-A database written out as plain SQL in parts (`cos-sql-export/1`), every table, value, index,
-trigger and view exactly, taken from a client's database or D1 and imported into either, but only
-into an empty one. The database is held still while it is exported (a client's database refuses
-writes until the export ends). An import runs only the statements an export writes and, after the
-last part, compares the whole schema with what the code's migrations and the reconciler make,
-emptying the database on any difference. What a move between hosts and the leaving promise rest
+A client's schema written out in parts (`@composable-os/db/postgres-transfer`), each a table's rows
+as Postgres wrote them, with the schema version, every migration recorded and the extension tables'
+definitions, and imported only as a new client with no schema. The client is held still (served
+nowhere) while it is exported. An import makes the schema from this code's baseline and the
+recorded migrations, loads every part in a transaction of its own, then checks every foreign key
+and every table's count, keeping nothing of the last part on any difference. What a move between hosts and the leaving promise rest
 on. `cos client export` writes it beside the client's files and its extension workspace (each of
 its own extensions' git repository; stage 87 step 11).
 _Avoid_: dump, backup
@@ -1510,10 +1506,10 @@ _Avoid_: dump, backup
 
 (stage 66; ADR 0613)
 
-The host's own database of its clients: their hostnames, per-client settings and secrets. Only
-the operator writes it; no operation, extension or assistant reaches it. A D1 database of its own
-(the `REGISTRY` binding, bound only on a host that serves many clients) with its own migrations
-(`packages/db/registry-migrations`), read by `@composable-os/db/registry`: clients, their
+The host's own record of its clients: their hostnames, per-client settings and secrets. Only
+the operator writes it; no operation, extension or assistant reaches it. The schema `registry` in
+the fleet's Postgres database (`packages/db/postgres/registry.sql`), beside the clients' schemas,
+read by `@composable-os/db/registry`: clients, their
 verified hostnames (looked up exactly, never derived; one marked as each surface's address), their
 settings by env name, their given secrets sealed under the host's key, and a version stamp every
 write moves. Built in steps 3 and 6; written by the operator's commands since step 7 (ADR 0618,
@@ -1524,8 +1520,8 @@ write moves. Built in steps 3 and 6; written by the operator's commands since st
 
 (stage 66 step 7; ADR 0618)
 
-`cos-operator`: the one Worker that binds the raw `ClientDb` namespace and a client's part of the
-shared stores, through which `cos` adds, updates, exports, imports and removes clients. It answers
+`cos-operator`: the one Worker that reaches every client's schema and the registry's for writing, and a
+client's part of the shared stores, through which `cos` adds, updates, exports, imports and removes clients. It answers
 only the token `cos` sets on it for one command; no Worker of the host binds it.
 
 ### Fleet deployment
@@ -1730,7 +1726,7 @@ _Avoid_: built-in AI, credits
 
 On a hosted deployment, a provider key the customer adds in Settings → Platform → AI, stored as a
 secret on the deployment's Workers; calls with it go directly to the provider (or through the customer's own AI Gateway, if connected),
-never through the platform gateway. Shown in the workspace's usage, never billed, never in D1.
+never through the platform gateway. Shown in the workspace's usage, never billed, never in the database.
 On a self-hosted install "BYOK" means keys stored in its own AI Gateway (ADR 0151, ADR 0180).
 
 ### Paused / suspended
