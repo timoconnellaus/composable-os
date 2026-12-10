@@ -1158,6 +1158,66 @@ describe("layers placed by position", () => {
     expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
+  it("a stepper's caption is its words", () => {
+    const t = generate({
+      file: "design/apps/trade.figcraft",
+      id: "121035",
+      name: "SetArrivedView",
+      native: true,
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/stock/transfer.tsx",
+    });
+    expect(t.code).toMatch(/caption=\{"arrived of 3 sent"/);
+  });
+
+  it("draws words --optional names only when their data is given (My day's back at the depot)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout",
+    });
+    expect(r.code).toMatch(/depot\?: string;/);
+    expect(r.code).toMatch(/\{depot !== undefined && \(/);
+  });
+
+  it("draws a phone control whose press --optional names only when the press is given", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "startPress",
+    });
+    // Never a button that does nothing: no press, no button.
+    expect(r.code).toMatch(/startPress\?: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toMatch(/\{startPress !== undefined && \(/);
+  });
+
+  it("data named as a state takes another name: the state is its prop (My day's done count)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      page: true,
+      literal: true,
+      draw: "map",
+      states: "done=89599,pulledUp=90023",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.code).toContain("done?: boolean;");
+    expect(r.code).toMatch(/done2: number;/);
+  });
+
   it("keyed words some rows show and others do not are an optional field of each row", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
