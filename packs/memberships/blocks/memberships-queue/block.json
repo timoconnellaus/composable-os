@@ -14,7 +14,8 @@
     "ui-queue",
     "ui-record",
     "ui-sheet",
-    "ui-side-panel"
+    "ui-side-panel",
+    "ui-textarea"
   ],
   "packages": {
     "@composable-os/client": "*",

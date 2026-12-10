@@ -6,6 +6,7 @@ import type { MyResultsViewProps } from "./my-results.tsx";
 export const fixture = {
   /** Frame 191326. */
   main: {
+    goalsLine: "Up 12.5 kg since August",
     goalName: "Back squat, best set of 5",
     month: "Aug",
     month2: "Sep",

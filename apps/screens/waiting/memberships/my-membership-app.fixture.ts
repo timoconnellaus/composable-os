@@ -7,7 +7,7 @@ import type { MyMembershipAppViewProps } from "./my-membership-app.tsx";
 // button.
 const lines = {
   accountLine: "$65 a week",
-  cancelMembershipLine: "4 weeks' notice",
+  weeks: 4,
   noMembershipAction: { label: "See memberships", onPress: () => undefined },
 };
 
