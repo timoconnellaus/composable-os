@@ -31,6 +31,7 @@ export function parseSpec(text) {
     draw: opt("--draw"),
     phone: opt("--phone"),
     needs: opt("--needs"),
+    optional: opt("--optional"),
     page: words.includes("--page") || undefined,
     unwrap: words.includes("--unwrap") || undefined,
     states: opt("--states"),
@@ -51,6 +52,7 @@ export function specLine(spec) {
   if (spec.draw) parts.push("--draw", spec.draw);
   if (spec.phone) parts.push("--phone", spec.phone);
   if (spec.needs) parts.push("--needs", spec.needs);
+  if (spec.optional) parts.push("--optional", spec.optional);
   if (spec.page) parts.push("--page");
   if (spec.unwrap) parts.push("--unwrap");
   if (spec.states) parts.push("--states", spec.states);

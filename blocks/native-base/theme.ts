@@ -174,6 +174,8 @@ export const theme = {
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24 },
   radius: 8,
+  /** A button's corner, the brand's (the library's button-radius): 8 unless a theme says; 999 is round. */
+  buttonRadius: product?.buttonRadius ?? 8,
   /**
    * Inter, the font every app screen is drawn in (packages/ui's theme, and the designs). The app
    * bundles it (app.config.ts, the expo-font plugin, family "Inter"); a company's own brand font

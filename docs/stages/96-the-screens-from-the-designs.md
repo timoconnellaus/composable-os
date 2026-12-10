@@ -446,9 +446,59 @@ parallel).
   frames (EmptyState's action slot). TODO-words: 4 files (home-view, time-view, away-view,
   week-view). e2e: rostering-blocks.spec.ts passes.
 
-- **Step 5** — not built — needs: step 1 — Tradies: stock in the office
+- **Step 5** — in progress — branch `stage/screens-5` — Tradies: stock in the office.
+  Generated into `apps/screens/waiting/stock` (the Stock pack is not the host's: stage 78 step 14),
+  each with its desk and phone frames: Stock (`office-stock`, 93963), the Stock home
+  (`office-stock-home`, 98915), Transfers (`office-transfers`, 101865), Stocktakes
+  (`office-stocktakes`, 109861) and Stock settings (`office-stock-settings`, 221347). None is wired:
+  the host's stock.get and stock.movements read one record of an object that declares stock, and
+  there is no part object yet; Stock settings' places would be location.list and location.create,
+  but the rest of that screen (minimums, load lists, stocktakes, parts on jobs) is the Stock pack's.
+  26 of 58 frames match. Most of the rest fail because DataTableRow's link gives its cells as
+  children, which the generated row does not draw (its cells are a prop; a link fix, sent). Left
+  out, refused for keys that show two texts: 98213 and 98443 (no part matches), 104638 and 105146
+  (a transfer not received yet), 112007-112904 (written off) and 113810 and 114273 (a stocktake not
+  finished). TODO-words: 5 files. e2e: not run (no screen a user reaches).
 
-- **Step 6** — not built — needs: step 1 — Tradies: the crew and storeperson phone app
+- **Step 6** — in progress — branch `stage/screens-6` — Tradies: the crew and storeperson phone app.
+  The coordinator changed My day from waiting to built (wired on myVisits, myJob and the marks).
+  - Jobs client (03538aff1): the crew's hooks `useMyVisits`, `useMyJob`, `useMarkOnTheWay`,
+    `useMarkOnSite`, `useMarkDone`, `useAddMaterial` (a part used, a line only), and `myDayOf`
+    (today's open visits, the current one, those done).
+  - My day: `MyDayView` (1551fb368), generated from 88827 with seven states into
+    `jobs-native-parts`; 6 of 9 frames match. Not wired yet: the visit's facts and sentences are
+    drawn as fixed words (design fixes 16 and 17), so wiring would show a crew the design's sample
+    data. 89127 (dark), 89599 and 90023 fail on those. The late state (89443) waits on
+    `trade.myDay.text.send`'s value. Waiting: the map, the run (a stage for runs) and texting the
+    client.
+  - My day wired, in part (the commit naming this line): `MyDayScreen` in the new
+    `jobs-native-my-day` block (screen `myDay`) on myVisits and `myDayOf`: the date, today's count,
+    the visit next (address, job, window); Start driving marks it on the way (markOnTheWay); on the
+    way, the arrived state's Start visit marks it on site (markOnSite). No visits today is the empty
+    state, every visit done is the done state. Generator (28781bfd2): `--optional` draws keyed words
+    only when their first value is given, so "Back at the {depot} …" is left out until runs give it.
+    Left out: the spending limit (the crew sees no prices); the Tenant and Work order facts (with the
+    trade fields). Waiting: runs (the time back at the depot, the stops, the day done's driving and
+    on-site totals, the pulled-up run); when they arrived is not kept (the visit's start stands in).
+    No silent buttons: `--optional startPress` draws Start driving / Start visit only when given,
+    so a visit on site has no button until Finish visit lands; the run's handle is disabled.
+    8 of 9 frames match (89127, dark, is drawn differently);
+    the fixer: Finish visit (markDone) on a visit on site, the late state's two texts. Owner
+    question: the client's name and phone are not in the crew's reach (myVisits has neither), so the
+    text on the way is not drawn; visibility is not widened.
+  - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
+    adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
+    the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps
+    14 and 16; the rest wait on design fixes: the Sheet link, NoticeBar and SearchField have no
+    properties for their words, a Field's `{docketNumber}`; 119974 is left out
+    (`trade.usePart.number.inVan` shows two texts); 124944, 125379 and 126773 are refused (keyed
+    sentences without values).
+  - Native links (gen test): Native / Stepper takes its caption. Native / Sheet stays the library's
+    SheetPanel link, so an open sheet is drawn under the screen with no scrim (10 frames; a design
+    fix). Generator: -8's 183a19a9c (a hole named by its prop inside a switched piece).
+  - e2e: `jobs-crew-day.spec.ts` (new: a crew account sees today's visit and marks it on the way,
+    on site and done, on the operations the app calls) passes. The native app has no e2e harness:
+    its views are covered by the frames check and typecheck. TODO-words: 15 files.
 
 - **Step 7** — in progress — branch `stage/screens-7` — Gym: the staff timetable, a class and Today.
   Built (e3a9ca43f, 33ca20cf7, then the owner's view): Today's classes, a Bookings block

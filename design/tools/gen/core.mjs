@@ -231,6 +231,13 @@ export function createContext(doc, opts) {
         .split(",")
         .filter(Boolean),
     ),
+    // The words a screen draws only when their data is given (--optional, by word key): data a
+    // later stage gives, left out until then.
+    optional: new Set(
+      String(opts.optional ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
     // The props of the parts inside that this part cannot leave out (--needs).
     needs: new Set(
       String(opts.needs ?? "")
@@ -277,7 +284,8 @@ function addProp(ctx, wanted, def) {
     JSON.stringify(ctx.props.get(name).sig) === JSON.stringify(def.sig ?? def.type)
   )
     return name;
-  for (let i = 2; ctx.props.has(name) || RESERVED.has(name); i++) name = `${camel(wanted)}${i}`;
+  for (let i = 2; ctx.props.has(name) || RESERVED.has(name) || ctx.stateNames?.has(name); i++)
+    name = `${camel(wanted)}${i}`;
   ctx.props.set(name, { ...def, sig: def.sig ?? def.type });
   return name;
 }
@@ -294,6 +302,7 @@ function addScreenProp(ctx, wanted, def) {
     const free =
       !used.has(name) &&
       !RESERVED.has(name) &&
+      !ctx.stateNames?.has(name) &&
       (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));
     if (free) break;
     name = `${base}${i}`;
@@ -1163,7 +1172,15 @@ export function build(
     el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
     return drawnPlace(ctx, el, n);
   }
-  if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
+  if (n.type === "instance") {
+    const part = buildPart(ctx, n, el, parentLayout);
+    // Words drawn only when their data is given (--optional): the part is drawn when it is there.
+    const when = ctx.optionalOf
+      ? [n, ...descendants(ctx.doc, n)].map((m) => ctx.optionalOf.get(m.id)).find(Boolean)
+      : null;
+    if (part && when) part.when = part.when ? `${part.when} && ${when}` : when;
+    return part;
+  }
   if (SHAPES.has(n.type)) {
     if (n.type === "ellipse" && !n.children?.length) {
       el.tokens = [...sizeTokens(ctx, n, parentLayout, isRoot), ...surfaceTokens(ctx, n)];
@@ -1727,6 +1744,15 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
       return [name, w.expr ?? JSON.stringify(w.literal ?? "")];
     });
     const unique = [...new Map(args).entries()];
+    // Words drawn only when their data is given (--optional): their first value is optional, and
+    // the part showing them is drawn when it is there.
+    const firstExpr = args[0]?.[1];
+    if (ctx.mode === "screen" && n && ctx.optional?.has(k.key) && ctx.props.has(firstExpr)) {
+      ctx.props.get(firstExpr).optional = true;
+      ctx.optionalOf ??= new Map();
+      // Not "" (a phone draws a bare string outside its Text as a fault).
+      ctx.optionalOf.set(n.id, `${firstExpr} !== undefined`);
+    }
     // Before the product has a words module, --literal writes the words with the values in, marked.
     if (!ctx.opts.words && ctx.opts.literal) {
       const at = new Map(unique);

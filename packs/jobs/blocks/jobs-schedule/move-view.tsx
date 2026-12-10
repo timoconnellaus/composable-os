@@ -126,8 +126,8 @@ export function MoveVisitView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-4 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Reason" /* TODO-words */}</FieldLabel>
@@ -195,7 +195,7 @@ export function MoveVisitView({
                       />
                     ))}
                   </div>
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>
@@ -227,8 +227,8 @@ export function MoveVisitView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-4 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Reason" /* TODO-words */}</FieldLabel>
@@ -296,7 +296,7 @@ export function MoveVisitView({
                       />
                     ))}
                   </div>
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>
@@ -328,8 +328,8 @@ export function MoveVisitView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-4 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Reason" /* TODO-words */}</FieldLabel>
@@ -388,7 +388,7 @@ export function MoveVisitView({
                       />
                     ))}
                   </div>
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>
@@ -420,8 +420,8 @@ export function MoveVisitView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-4 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Reason" /* TODO-words */}</FieldLabel>
@@ -480,7 +480,7 @@ export function MoveVisitView({
                       />
                     ))}
                   </div>
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>
@@ -512,8 +512,8 @@ export function MoveVisitView({
               }
             >
               {
-                <>
-                  <Field className="self-stretch" orientation="vertical">
+                <div className="flex flex-col gap-4 self-stretch">
+                  <Field className="self-stretch gap-1.5" orientation="vertical">
                     {
                       <>
                         <FieldLabel>{"Reason" /* TODO-words */}</FieldLabel>
@@ -572,7 +572,7 @@ export function MoveVisitView({
                       />
                     ))}
                   </div>
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>

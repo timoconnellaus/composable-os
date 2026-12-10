@@ -130752,12 +130752,72 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
       ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.bankUsage",
+      "description": "How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "exerciseIds": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "usage": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string"
+                },
+                "programs": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "exerciseId",
+                "programs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "capped": {
+            "type": "boolean",
+            "description": "More programs than were read: the counts may be low"
+          }
+        },
+        "required": [
+          "usage",
+          "capped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
       "pack": "programs"
     },
     {
@@ -131104,6 +131164,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -131505,6 +131566,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -131733,6 +131795,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -131809,6 +131872,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -132015,6 +132079,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
@@ -132334,6 +132399,7 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
         "x.programs.progress",
