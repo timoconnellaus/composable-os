@@ -853,6 +853,9 @@ export async function dropRunDatabase(db, prefix, clientIds = Object.values(CLIE
   for (const role of [...readers].sort()) {
     try {
       if (!(await db.query(PLAIN_READER, [role])).length) continue;
+      // DROP OWNED needs the reader's privileges: on Neon (Postgres 16 and later) the role that
+      // made it holds it with ADMIN only, so it takes membership first (run 48443790364).
+      await db.query(`GRANT ${ident(role)} TO CURRENT_USER`);
       await db.query(`DROP OWNED BY ${ident(role)}`);
       await db.query(`DROP ROLE ${ident(role)}`);
       roles.push(role);
