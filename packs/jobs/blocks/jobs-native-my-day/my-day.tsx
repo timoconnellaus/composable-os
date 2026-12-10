@@ -15,7 +15,7 @@ import { Text } from "../native-base/text.tsx";
 
 type Hooks = Pick<JobsHooks, "useMyVisits" | "useMarkOnTheWay" | "useMarkOnSite">;
 
-/** A press in a state not drawn yet: nothing to do. */
+/** A press in a state this screen does not draw yet (texting, the run): never shown. */
 const idle = () => {};
 
 /** The data the screen leaves out until its stage gives it: drawn empty in the states not shown. */
@@ -66,8 +66,8 @@ const NOT_YET = {
   drive5: "",
   texts: [],
   minutes: 0,
-  startPress: idle,
-  nativePullUpSheetHandle: idle,
+  startPress: undefined,
+  nativePullUpSheetHandle: undefined,
   nativePullUpSheetHandleLabel: undefined,
   sendPress: idle,
   cancelPress: idle,
@@ -141,8 +141,10 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
           total={day.visits.length}
           // When they got there is not kept yet: the visit's start stands in.
           time={current.starts ?? ""}
-          // On site there is nothing to press until Finish visit is drawn.
-          startPress={current.state === "on_the_way" ? () => void mark(onSite, current.id) : idle}
+          // On site there is nothing to press until Finish visit is drawn: no button.
+          startPress={
+            current.state === "on_the_way" ? () => void mark(onSite, current.id) : undefined
+          }
         />
       )}
     </>

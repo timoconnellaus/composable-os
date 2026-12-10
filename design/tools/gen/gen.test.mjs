@@ -1168,6 +1168,22 @@ describe("layers placed by position", () => {
     expect(r.code).toMatch(/\{depot !== undefined && \(/);
   });
 
+  it("draws a phone control whose press --optional names only when the press is given", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "startPress",
+    });
+    // Never a button that does nothing: no press, no button.
+    expect(r.code).toMatch(/startPress\?: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toMatch(/\{startPress !== undefined && \(/);
+  });
+
   it("data named as a state takes another name: the state is its prop (My day's done count)", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

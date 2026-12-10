@@ -440,7 +440,10 @@ parallel).
     only when their first value is given, so "Back at the {depot} …" is left out until runs give it.
     Left out: the spending limit (the crew sees no prices); the Tenant and Work order facts (with the
     trade fields). Waiting: runs (the time back at the depot, the stops, the day done's driving and
-    on-site totals, the pulled-up run); when they arrived is not kept (the visit's start stands in);
+    on-site totals, the pulled-up run); when they arrived is not kept (the visit's start stands in).
+    No silent buttons: `--optional startPress` draws Start driving / Start visit only when given,
+    so a visit on site has no button until Finish visit lands; the run's handle is disabled.
+    8 of 9 frames match (89127, dark, is drawn differently);
     the fixer: Finish visit (markDone) on a visit on site, the late state's two texts. Owner
     question: the client's name and phone are not in the crew's reach (myVisits has neither), so the
     text on the way is not drawn; visibility is not widened.

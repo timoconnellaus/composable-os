@@ -167,9 +167,15 @@ function partJsx(ctx, set, el) {
       // instance no key names is told apart by its place (nativeStepperChange2).
       if (ctx.platform === "native" && isElement && h.element === el.link.name) {
         const what = /^on[A-Z]/.test(h.attr) ? h.attr.slice(2) : pascal(h.attr);
-        return addProp(ctx, instanceName(ctx, el, what), {
+        const name = instanceName(ctx, el, what);
+        // A press --optional names (one a later stage gives) may be left out, and the control is
+        // drawn only when it is given: never a control that does nothing.
+        const later = ctx.optional?.has(name);
+        if (later)
+          el.when = el.when ? `(${el.when}) && ${name} !== undefined` : `${name} !== undefined`;
+        return addProp(ctx, name, {
           type,
-          optional: false,
+          optional: Boolean(later),
           design: `what ${el.component}'s link leaves to the code`,
         });
       }
