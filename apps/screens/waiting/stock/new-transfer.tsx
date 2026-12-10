@@ -12,7 +12,7 @@ import { OptionRow } from "../../../../blocks/native-base/option-row.tsx";
 import { PickRow } from "../../../../blocks/native-base/pick-row.tsx";
 import { QuantityRow } from "../../../../blocks/native-base/quantity-row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 
 export interface NewTransferViewQuantityRow
   extends Pick<
@@ -84,11 +84,11 @@ export interface NewTransferViewProps {
   addPress: ComponentProps<typeof Button>["onPress"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nativeItemRowPress2: ComponentProps<typeof ItemRow>["onPress"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   sendPress: ComponentProps<typeof Button>["onPress"];
   newPress: ComponentProps<typeof Button>["onPress"];
+  sendToClose: ComponentProps<typeof Sheet>["onClose"];
+  sendToOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function NewTransferView({
@@ -115,11 +115,11 @@ export function NewTransferView({
   addPress,
   nativeItemRowPress,
   nativeItemRowPress2,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
+  nativeNoticeBarNoticeOnAction,
   sendPress,
   newPress,
+  sendToClose,
+  sendToOpenChange,
 }: NewTransferViewProps) {
   return (
     <View style={styles.root}>
@@ -367,9 +367,9 @@ export function NewTransferView({
       {sent && (
         <View style={{ alignSelf: "stretch" }}>
           <NoticeBar
-            message={nativeNoticeBarMessage}
-            action={nativeNoticeBarAction2}
-            onAction={nativeNoticeBarAction}
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
           />
         </View>
       )}
@@ -401,7 +401,12 @@ export function NewTransferView({
         </View>
       )}
       {chooseWhere && (
-        <SheetPanel title={"Send to" /* TODO-words */}>
+        <Sheet
+          open
+          onOpenChange={sendToOpenChange}
+          title={"Send to" /* TODO-words */}
+          onClose={sendToClose}
+        >
           {
             <View style={{ alignSelf: "stretch" }}>
               <List>
@@ -420,7 +425,7 @@ export function NewTransferView({
               </List>
             </View>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

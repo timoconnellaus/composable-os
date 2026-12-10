@@ -11,7 +11,7 @@ import { List } from "../../../../blocks/native-base/list.tsx";
 import { NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { QuantityRow } from "../../../../blocks/native-base/quantity-row.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
@@ -53,9 +53,7 @@ export interface DeliveryViewProps {
   deliveriesBack: ComponentProps<typeof BackHeader>["onBack"];
   addPartPress: ComponentProps<typeof Button>["onPress"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   receivePress: ComponentProps<typeof Button>["onPress"];
   unlistedPress: ComponentProps<typeof Button>["onPress"];
   ofChange: ComponentProps<typeof Stepper>["onChange"];
@@ -65,6 +63,8 @@ export interface DeliveryViewProps {
   damagedStepperLabel: ComponentProps<typeof QuantityRow>["stepperLabel"];
   damagedValue: ComponentProps<typeof QuantityRow>["value"];
   savePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function DeliveryView({
@@ -84,9 +84,7 @@ export function DeliveryView({
   deliveriesBack,
   addPartPress,
   nativeItemRowPress,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
+  nativeNoticeBarNoticeOnAction,
   receivePress,
   unlistedPress,
   ofChange,
@@ -96,6 +94,8 @@ export function DeliveryView({
   damagedStepperLabel,
   damagedValue,
   savePress,
+  sheetClose,
+  sheetOpenChange,
 }: DeliveryViewProps) {
   return (
     <View style={styles.root}>
@@ -214,9 +214,9 @@ export function DeliveryView({
       {received && (
         <View style={{ alignSelf: "stretch" }}>
           <NoticeBar
-            message={nativeNoticeBarMessage}
-            action={nativeNoticeBarAction2}
-            onAction={nativeNoticeBarAction}
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
           />
         </View>
       )}
@@ -253,7 +253,7 @@ export function DeliveryView({
         </View>
       )}
       {line && (
-        <SheetPanel title={title11}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title11} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -293,7 +293,7 @@ export function DeliveryView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

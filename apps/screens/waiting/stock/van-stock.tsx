@@ -9,7 +9,7 @@ import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../../blocks/native-base/search-field.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
 
@@ -50,11 +50,11 @@ export interface VanStockViewProps {
   detail7: string;
   title18: string;
   placeholderChangeText: ComponentProps<typeof SearchField>["onChangeText"];
-  placeholderLabel: ComponentProps<typeof SearchField>["label"];
   nativeSearchFieldChangeText: ComponentProps<typeof SearchField>["onChangeText"];
-  nativeSearchFieldLabel: ComponentProps<typeof SearchField>["label"];
   titleAction: ComponentProps<typeof EmptyState>["action"];
   receivePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function VanStockView({
@@ -79,11 +79,11 @@ export function VanStockView({
   detail7,
   title18,
   placeholderChangeText,
-  placeholderLabel,
   nativeSearchFieldChangeText,
-  nativeSearchFieldLabel,
   titleAction,
   receivePress,
+  sheetClose,
+  sheetOpenChange,
 }: VanStockViewProps) {
   return (
     <View style={styles.root}>
@@ -122,8 +122,7 @@ export function VanStockView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -169,8 +168,7 @@ export function VanStockView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -210,11 +208,7 @@ export function VanStockView({
             {
               <>
                 <View style={{ alignSelf: "stretch" }}>
-                  <SearchField
-                    label={nativeSearchFieldLabel}
-                    value={query}
-                    onChangeText={nativeSearchFieldChangeText}
-                  />
+                  <SearchField value={query} onChangeText={nativeSearchFieldChangeText} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <GroupHeading
@@ -251,11 +245,7 @@ export function VanStockView({
             {
               <>
                 <View style={{ alignSelf: "stretch" }}>
-                  <SearchField
-                    label={nativeSearchFieldLabel}
-                    value={query}
-                    onChangeText={nativeSearchFieldChangeText}
-                  />
+                  <SearchField value={query} onChangeText={nativeSearchFieldChangeText} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <Text size="body" tone="default" weight="regular">
@@ -332,8 +322,7 @@ export function VanStockView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -379,7 +368,7 @@ export function VanStockView({
         </View>
       )}
       {partOpen && (
-        <SheetPanel title={title18}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title18} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -421,7 +410,7 @@ export function VanStockView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

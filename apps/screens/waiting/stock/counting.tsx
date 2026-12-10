@@ -10,7 +10,7 @@ import { Keypad } from "../../../../blocks/native-base/keypad.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Banner, NoticeBar } from "../../../../blocks/native-base/notice.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 import { Text } from "../../../../blocks/native-base/text.tsx";
@@ -46,9 +46,7 @@ export interface CountingViewProps {
   stocktakesBack: ComponentProps<typeof BackHeader>["onBack"];
   differencesLine: ComponentProps<typeof BackHeader>["line"];
   differencesBack: ComponentProps<typeof BackHeader>["onBack"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   reviewPress: ComponentProps<typeof Button>["onPress"];
   finishPress: ComponentProps<typeof Button>["onPress"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
@@ -56,6 +54,8 @@ export interface CountingViewProps {
   nativeKeypadDeleteLabel: ComponentProps<typeof Keypad>["deleteLabel"];
   nativeKeypadKey: ComponentProps<typeof Keypad>["onKey"];
   savePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function CountingView({
@@ -79,9 +79,7 @@ export function CountingView({
   stocktakesBack,
   differencesLine,
   differencesBack,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
+  nativeNoticeBarNoticeOnAction,
   reviewPress,
   finishPress,
   nativeStepperChange,
@@ -89,6 +87,8 @@ export function CountingView({
   nativeKeypadDeleteLabel,
   nativeKeypadKey,
   savePress,
+  sheetClose,
+  sheetOpenChange,
 }: CountingViewProps) {
   return (
     <View style={styles.root}>
@@ -367,9 +367,9 @@ export function CountingView({
       {finished && (
         <View style={{ alignSelf: "stretch" }}>
           <NoticeBar
-            message={nativeNoticeBarMessage}
-            action={nativeNoticeBarAction2}
-            onAction={nativeNoticeBarAction}
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
           />
         </View>
       )}
@@ -410,7 +410,7 @@ export function CountingView({
           </View>
         ))}
       {enterCount && (
-        <SheetPanel title={title18}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title18} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -434,7 +434,7 @@ export function CountingView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );

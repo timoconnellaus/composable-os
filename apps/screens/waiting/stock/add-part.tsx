@@ -7,7 +7,7 @@ import { GroupHeading } from "../../../../blocks/native-base/group-heading.tsx";
 import { List } from "../../../../blocks/native-base/list.tsx";
 import { Screen } from "../../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../../blocks/native-base/search-field.tsx";
-import { SheetPanel } from "../../../../blocks/native-base/sheet.tsx";
+import { Sheet } from "../../../../blocks/native-base/sheet.tsx";
 import { Stepper } from "../../../../blocks/native-base/stepper.tsx";
 import { StockRow } from "../../../../blocks/native-base/stock-row.tsx";
 
@@ -48,16 +48,18 @@ export interface AddPartViewProps {
   groupHeadings: AddPartViewGroupHeading[];
   query: string;
   stockRows3: AddPartViewStockRow3[];
+  count: number;
+  van: string;
   title17: string;
   partsUsedLine: ComponentProps<typeof BackHeader>["line"];
   partsUsedBack: ComponentProps<typeof BackHeader>["onBack"];
   placeholderChangeText: ComponentProps<typeof SearchField>["onChangeText"];
-  placeholderLabel: ComponentProps<typeof SearchField>["label"];
   nativeSearchFieldChangeText: ComponentProps<typeof SearchField>["onChangeText"];
-  nativeSearchFieldLabel: ComponentProps<typeof SearchField>["label"];
   inVanChange: ComponentProps<typeof Stepper>["onChange"];
   inVanLabel: ComponentProps<typeof Stepper>["label"];
   usePress: ComponentProps<typeof Button>["onPress"];
+  sheetClose: ComponentProps<typeof Sheet>["onClose"];
+  sheetOpenChange: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function AddPartView({
@@ -66,16 +68,18 @@ export function AddPartView({
   groupHeadings,
   query,
   stockRows3,
+  count,
+  van,
   title17,
   partsUsedLine,
   partsUsedBack,
   placeholderChangeText,
-  placeholderLabel,
   nativeSearchFieldChangeText,
-  nativeSearchFieldLabel,
   inVanChange,
   inVanLabel,
   usePress,
+  sheetClose,
+  sheetOpenChange,
 }: AddPartViewProps) {
   return (
     <View style={styles.root}>
@@ -94,8 +98,7 @@ export function AddPartView({
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <SearchField
-                    label={placeholderLabel}
-                    value={"Search parts" /* TODO-words */}
+                    label={"Search parts" /* TODO-words */}
                     onChangeText={placeholderChangeText}
                   />
                 </View>
@@ -143,11 +146,7 @@ export function AddPartView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <SearchField
-                    label={nativeSearchFieldLabel}
-                    value={query}
-                    onChangeText={nativeSearchFieldChangeText}
-                  />
+                  <SearchField value={query} onChangeText={nativeSearchFieldChangeText} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <GroupHeading
@@ -180,7 +179,7 @@ export function AddPartView({
         </View>
       )}
       {setNumber && (
-        <SheetPanel title={title17}>
+        <Sheet open onOpenChange={sheetOpenChange} title={title17} onClose={sheetClose}>
           {
             <>
               <View style={{ alignSelf: "stretch" }}>
@@ -188,7 +187,7 @@ export function AddPartView({
                   label={inVanLabel}
                   value="1"
                   size="large"
-                  caption={"2 in Van 1" /* TODO-words */}
+                  caption={`${count} in ${van}` /* TODO-words */}
                   onChange={inVanChange}
                 />
               </View>
@@ -201,7 +200,7 @@ export function AddPartView({
               </View>
             </>
           }
-        </SheetPanel>
+        </Sheet>
       )}
     </View>
   );
