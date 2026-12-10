@@ -55,6 +55,8 @@
 //              the library's parts stay parts.
 //   --phone    (a screen) the same screen's frame at a phone's width: one region, drawn by the
 //              window's width.
+//   --draw     (a screen) the named layers, by name or id, are drawings (a code's pattern): each
+//              is a place, as a map is, filled by a part written by hand.
 //   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);
 //              name@phone=id is that state's phone frame.
 //   A control a screen draws (a Button, a tab, a toggle) takes its press from a prop named for

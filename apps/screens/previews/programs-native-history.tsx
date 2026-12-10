@@ -16,5 +16,5 @@ const programs = createProgramsHooks(
 );
 
 export default function Preview() {
-  return <HistoryScreen programs={programs} until={TODAY} />;
+  return <HistoryScreen programs={programs} until={TODAY} onBack={() => undefined} />;
 }

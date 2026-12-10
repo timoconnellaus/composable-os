@@ -1107,8 +1107,14 @@ export function build(
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
-  // A part --draw names (the page a sheet is opened over) is the caller's place, as a drawing is.
-  if (n.type === "instance" && ctx.mode === "screen" && !isRoot && ctx.draw.has(name)) {
+  // A part or a shape --draw names (the page a sheet is opened over, a code's pattern) is the
+  // caller's place, as a drawing is.
+  if (
+    (n.type === "instance" || SHAPES.has(n.type)) &&
+    ctx.mode === "screen" &&
+    !isRoot &&
+    ctx.draw.has(name)
+  ) {
     el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
     return drawnPlace(ctx, el, n);
   }
@@ -1919,9 +1925,16 @@ function buildPart(ctx, n, el, parentLayout) {
   // : ""}) names the part's default.
   for (const p of parseTemplate(template)) {
     if (p.yes === undefined || !/^<[A-Z]\w*Icon \/>$/.test(p.yes)) continue;
-    const layer = children(doc, n).find(
-      (m) => m.type === "instance" && (m.prop_refs?.visible === p.prop || m.name === p.prop),
+    const shown = children(doc, n).find(
+      (m) =>
+        (m.type === "instance" || m.type === "frame") &&
+        (m.prop_refs?.visible === p.prop || m.name === p.prop),
     );
+    // The property may show a frame that holds the icon (an Alert's icon-slot): its one instance.
+    const layer =
+      shown?.type === "frame"
+        ? children(doc, shown).find((k) => k.type === "instance" && k.visible !== false)
+        : shown;
     const icon = layer ? componentOf(doc, layer) : null;
     const iconLink = icon ? linkOf(doc, icon.comp, icon.set, ctx.opts.connect) : null;
     if (!iconLink?.name || !/Icon$/.test(iconLink.name) || p.yes === `<${iconLink.name} />`)
@@ -1977,7 +1990,15 @@ function buildPart(ctx, n, el, parentLayout) {
         // as its content (a label), with no layer for them (an icon-only button), are its
         // accessible name.
         const to = placed[prop] === "attr" ? prop : "ariaLabel";
-        if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
+        // Words written as their key and words in the value ("gym.set.target: Target {weight}")
+        // are keyed by the value, so two words with values sit on one instance (a SetRow's tick
+        // and target labels); each {name} is data, as in a layer's name.
+        const own = String(v).match(/^([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9-]+)+): (.*)$/s);
+        if (own)
+          values[to] = KEYED.test(String(v))
+            ? wordsExpr(ctx, n, String(v), own[2])
+            : wordsExpr(ctx, n, own[1], own[2]);
+        else if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
         else if (ctx.opts.literal) values[to] = { literal: String(v), todo: true };
         else {
           fault(
@@ -2674,7 +2695,8 @@ export function buildSet(ctx, set) {
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.setName = set.name;
-  ctx.given = givenOf(ownLink);
+  // A hole the link's values fill ({…} keyed by a variant) is the part's own variant, not a place.
+  ctx.given = new Set([...givenOf(ownLink)].filter((name) => !ownLink?.values?.[name]));
   ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();
   ctx.dataSeen = new Map();

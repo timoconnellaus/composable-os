@@ -6,30 +6,18 @@ import type { BookingsViewProps } from "../../../../packs/bookings/blocks/bookin
 export const fixture = {
   /** Frame 25263. */
   main: {
+    when: "Today",
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
-    itemRows2: [
-      {
-        id: "1",
-        lengthAndCoach: "60 min · Tess Walker",
-        status: "You were 2nd on the waitlist",
-        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
-        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
-        divider: false,
-        hasAttention: true,
-        hasStatus: true,
-        strongStatus: false,
-      },
-      {
-        id: "2",
-        lengthAndCoach: "60 min · Kai Mercer",
-        status: "Booked",
-        title: "Thu 10 Dec, 6:00 am · Bodyweight",
-        divider: true,
-        hasAttention: false,
-        hasStatus: false,
-        strongStatus: true,
-      },
-    ],
+    reason: "Tess is unwell and no coach can cover",
+    lengthAndCoach: "60 min · Tess Walker",
+    status: "You were 2nd on the waitlist",
+    title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    lengthAndCoach2: "60 min · Kai Mercer",
+    status2: "Booked",
+    title2: "Thu 10 Dec, 6:00 am · Bodyweight",
     itemRows: [
       {
         id: "1",
@@ -49,30 +37,18 @@ export const fixture = {
   },
   /** Frame 25337. */
   placeFree: {
+    when: "Today",
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
-    itemRows2: [
-      {
-        id: "1",
-        lengthAndCoach: "60 min · Tess Walker",
-        status: "You were 2nd on the waitlist",
-        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
-        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
-        divider: false,
-        hasAttention: true,
-        hasStatus: true,
-        strongStatus: false,
-      },
-      {
-        id: "2",
-        lengthAndCoach: "60 min · Kai Mercer",
-        status: "Booked",
-        title: "Thu 10 Dec, 6:00 am · Bodyweight",
-        divider: true,
-        hasAttention: false,
-        hasStatus: false,
-        strongStatus: true,
-      },
-    ],
+    reason: "Tess is unwell and no coach can cover",
+    lengthAndCoach: "60 min · Tess Walker",
+    status: "You were 2nd on the waitlist",
+    title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    lengthAndCoach2: "60 min · Kai Mercer",
+    status2: "Booked",
+    title2: "Thu 10 Dec, 6:00 am · Bodyweight",
     itemRows: [
       {
         id: "1",
@@ -93,6 +69,10 @@ export const fixture = {
   },
   /** Frame 25411. */
   cancelledByGym: {
+    when: "Today",
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
     itemRows: [
       {
@@ -110,57 +90,29 @@ export const fixture = {
         divider: true,
       },
     ],
-    itemRows2: [
-      {
-        id: "1",
-        lengthAndCoach: "60 min · Tess Walker",
-        status: "You were 2nd on the waitlist",
-        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
-        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
-        divider: false,
-        hasAttention: true,
-        hasStatus: true,
-        strongStatus: false,
-      },
-      {
-        id: "2",
-        lengthAndCoach: "60 min · Kai Mercer",
-        status: "Booked",
-        title: "Thu 10 Dec, 6:00 am · Bodyweight",
-        divider: true,
-        hasAttention: false,
-        hasStatus: false,
-        strongStatus: true,
-      },
-    ],
+    reason: "Tess is unwell and no coach can cover",
+    lengthAndCoach: "60 min · Tess Walker",
+    status: "You were 2nd on the waitlist",
+    title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    lengthAndCoach2: "60 min · Kai Mercer",
+    status2: "Booked",
+    title2: "Thu 10 Dec, 6:00 am · Bodyweight",
     cancelledByGym: true,
   },
   /** Frame 25621. */
   empty: {
+    when: "Today",
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
-    itemRows2: [
-      {
-        id: "1",
-        lengthAndCoach: "60 min · Tess Walker",
-        status: "You were 2nd on the waitlist",
-        title: "Wed 9 Dec, 5:30 pm · Bodyweight",
-        attention: "Cancelled by the gym: Tess is unwell and no coach can cover",
-        divider: false,
-        hasAttention: true,
-        hasStatus: true,
-        strongStatus: false,
-      },
-      {
-        id: "2",
-        lengthAndCoach: "60 min · Kai Mercer",
-        status: "Booked",
-        title: "Thu 10 Dec, 6:00 am · Bodyweight",
-        divider: true,
-        hasAttention: false,
-        hasStatus: false,
-        strongStatus: true,
-      },
-    ],
+    reason: "Tess is unwell and no coach can cover",
+    lengthAndCoach: "60 min · Tess Walker",
+    status: "You were 2nd on the waitlist",
+    title: "Wed 9 Dec, 5:30 pm · Bodyweight",
+    lengthAndCoach2: "60 min · Kai Mercer",
+    status2: "Booked",
+    title2: "Thu 10 Dec, 6:00 am · Bodyweight",
     itemRows: [
       {
         id: "1",
@@ -178,5 +130,7 @@ export const fixture = {
       },
     ],
     empty: true,
+    // The empty state's action is a slot the screen fills (the library's EmptyState link).
+    nothingBookedAction: { label: "See classes", onPress: () => {} },
   },
 } satisfies Record<string, Partial<BookingsViewProps>>;

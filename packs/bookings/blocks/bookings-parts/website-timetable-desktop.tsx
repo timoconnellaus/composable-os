@@ -4,8 +4,13 @@ import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
-export interface WebsiteTimetableDesktopProps extends Omit<ComponentProps<"div">, "children"> {
+export interface WebsiteTimetableDesktopProps
+  extends Omit<ComponentProps<"div">, "children" | "title"> {
   summary?: string;
+  day: string;
+  lengthAndCoach?: string;
+  status?: string;
+  title: string;
   label: string;
   count: number;
   className?: string;
@@ -13,6 +18,10 @@ export interface WebsiteTimetableDesktopProps extends Omit<ComponentProps<"div">
 
 export function WebsiteTimetableDesktop({
   summary,
+  day,
+  lengthAndCoach,
+  status,
+  title,
   label,
   count,
   className,
@@ -33,15 +42,15 @@ export function WebsiteTimetableDesktop({
         className="self-stretch"
         tone="plain"
         hasNote={false}
-        label={"Today, Tue 8 Dec" /* TODO-words */}
+        label={day}
         rows={
           <>
             <WorkRow
               className="self-stretch"
               state="default"
               divider={false}
-              fact1={"45 min · Rosa Delgado" /* TODO-words */}
-              fact2={"Not covered" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -50,14 +59,14 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"3:30 pm · Longevity (60+)" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact1={"60 min · Tess Walker" /* TODO-words */}
-              fact2={"Not covered" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -66,14 +75,14 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"4:30 pm · SPT - Lift & Build" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact1={"60 min · Kai Mercer" /* TODO-words */}
-              fact2={"Booked" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -82,15 +91,15 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2
-              title={"5:30 pm · Handstands" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               action={<RowAction touch={false} state="ready" label={label} />}
               divider
-              fact1={"60 min · Tess Walker" /* TODO-words */}
-              fact2={"5 places left" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction
               hasAttention={false}
               hasFact1
@@ -99,7 +108,7 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"6:30 pm · Lift & Build" /* TODO-words */}
+              title={title}
             />
           </>
         }
@@ -109,7 +118,7 @@ export function WebsiteTimetableDesktop({
         className="self-stretch"
         tone="plain"
         hasNote={false}
-        label={"Tomorrow, Wed 9 Dec" /* TODO-words */}
+        label={day}
         rows={
           <>
             <WorkRow
@@ -117,8 +126,8 @@ export function WebsiteTimetableDesktop({
               state="default"
               action={<RowAction touch={false} state="ready" label={label} />}
               divider={false}
-              fact1={"60 min · Kai Mercer" /* TODO-words */}
-              fact2={"6 places left" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction
               hasAttention={false}
               hasFact1
@@ -127,15 +136,15 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"6:00 am · Strength x Mobility" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               action={<RowAction touch={false} state="ready" label={label} />}
               divider
-              fact1={"60 min · Tess Walker" /* TODO-words */}
-              fact2={"9 places left" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction
               hasAttention={false}
               hasFact1
@@ -144,14 +153,14 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"9:30 am · Mobility" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact1={"45 min · Rosa Delgado" /* TODO-words */}
-              fact2={"Not covered" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -160,14 +169,14 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"10:30 am · Longevity (60+)" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact1={"60 min · Kai Mercer" /* TODO-words */}
-              fact2={"Not covered" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -176,14 +185,14 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"4:30 pm · SPT - Strength x Mobility" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact1={"60 min · Tess Walker" /* TODO-words */}
-              fact2={"Full · you are 2nd on the waitlist" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -192,15 +201,15 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2
-              title={"5:30 pm · Bodyweight" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               action={<RowAction touch={false} state="ready" label={label} />}
               divider
-              fact1={"60 min · Kai Mercer" /* TODO-words */}
-              fact2={"8 places left" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction
               hasAttention={false}
               hasFact1
@@ -209,7 +218,7 @@ export function WebsiteTimetableDesktop({
               hasLine={false}
               hasName={false}
               strongFact2={false}
-              title={"6:30 pm · Spine and Shoulders" /* TODO-words */}
+              title={title}
             />
           </>
         }

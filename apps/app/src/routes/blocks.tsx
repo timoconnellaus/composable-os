@@ -174,12 +174,16 @@ function usePortalSections(account: AccountHooks, returnUrl: string): PackSectio
         const pack = section.pack ?? "";
         const web = section.web;
         const load = PACK_HOOKS[pack];
-        const path = Object.keys(files).find((p) =>
+        // The block's files: the section's export is in one of them (a block holds its views too).
+        const paths = Object.keys(files).filter((p) =>
           p.includes(`/packs/${pack}/blocks/${web?.block}/`),
         );
-        if (!load || !path || !web) return null;
-        const [module, { createHooks, calls }] = await Promise.all([files[path]?.(), load()]);
-        const component = module?.[web.export] as
+        if (!load || !paths.length || !web) return null;
+        const [modules, { createHooks, calls }] = await Promise.all([
+          Promise.all(paths.map((p) => files[p]?.())),
+          load(),
+        ]);
+        const component = modules.map((m) => m?.[web.export]).find(Boolean) as
           | ComponentType<Record<string, unknown>>
           | undefined;
         if (!component) return null;
