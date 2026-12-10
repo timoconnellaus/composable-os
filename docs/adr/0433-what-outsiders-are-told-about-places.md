@@ -50,4 +50,5 @@ full class's dialog and row ("Full · 1 waiting"). With `show: "exact"` an outsi
 how many places the record has (`places`: "5 of 14 places left"), never held, taken or the
 pool's. And when what takes the record's places declares requests (a booking's `cancel`), until
 when each, made by one holding a place, enters its first state (`requests: { cancel }`: until
-when a place booked now is cancelled in time). Customer-facing fields: for the owner's review.
+when a place booked now is cancelled in time). Customer-facing fields: the owner agreed on
+2026-12-11 that the public may see a class's places ("5 of 14 places left").
