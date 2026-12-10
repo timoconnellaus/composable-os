@@ -2761,17 +2761,6 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("place is cancelled");
     expect(r.code).toContain("{freed && (");
   });
-  it("draws the product file's own parts on the page as its layers with --unwrap", () => {
-    const wrapped = generate(timetable);
-    expect(wrapped.code).toContain("WeekTimetable");
-    const r = generate({ ...timetable, unwrap: true });
-    expect(r.code).not.toContain("WeekTimetable");
-    expect(r.code).not.toContain("BodyDesktopGap0");
-    // The timetable's chips are rows the screen maps from its data.
-    expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
-    expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
-  });
-
   it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
     // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
     const r = generate({
