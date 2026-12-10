@@ -441,7 +441,7 @@ parallel).
   …" says "your membership or pass"), the cancel-for-free time of a class not yet booked
   (`state.resolve` answers it for a booking only; ClassView's is empty), why the gym cancelled a
   class, a class's capacity. TODO-words: 6 files (the six views). e2e: `bookings.spec.ts` 8 of 8,
-  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876).
+  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876). The staff week timetable part (`WeekTimetable`, 29249) is regenerated from the library's week parts (5964bca25, design/figcraft-gym through ebf509b4b); its phone day (16465) has no region until step 7's `bookings-staff-timetable` is built. `bookings.spec.ts` 8 of 8 after.
 
 - **Step 9** — in progress — branch `stage/screens-9` — Gym: memberships, my code and the door (with the kiosk).
   Built: the memberships queue (bb5e6245f, efcdd2a37; generator 1eb76fd5e, 75681dee0), a
