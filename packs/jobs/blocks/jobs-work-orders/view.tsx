@@ -8,6 +8,7 @@ import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageDraft } from "../ui-messages/messages.tsx";
+import { PageCount } from "../ui-page-header/page-header.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { PartyCard } from "../ui-party-card/party-card.tsx";
 import { Queue, QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
@@ -131,6 +132,7 @@ export interface WorkOrdersViewProps {
   typed?: boolean;
   empty?: boolean;
   newPress?: Partial<ComponentProps<typeof Button>>;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   title9: string;
   queueGroups: WorkOrdersViewQueueGroup[];
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -168,6 +170,7 @@ export function WorkOrdersView({
   typed = false,
   empty = false,
   newPress,
+  pageCount,
   title9,
   queueGroups,
   buttonPress,
@@ -205,7 +208,7 @@ export function WorkOrdersView({
           <PageHeader
             className="self-stretch max-md:hidden"
             title={"Work orders" /* TODO-words */}
-            count
+            count={<PageCount value={pageCount} />}
             actions={
               <Button className="h-9" variant="default" size="default" {...newPress}>
                 <PlusIcon />
@@ -218,7 +221,7 @@ export function WorkOrdersView({
           <PageHeader
             className="self-stretch md:hidden"
             title={"Work orders" /* TODO-words */}
-            count
+            count={<PageCount value={pageCount} />}
             actions={
               <Button
                 className="w-11 shrink-0 h-11"

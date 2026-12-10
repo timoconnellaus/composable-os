@@ -27,7 +27,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "1188ffd76b68cacc"
+    "fingerprint": "dc24527f84900472"
   },
   "bookings-native-class-list": {
     "skin": "native",
@@ -45,13 +45,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "5db30d75f265b4f9"
+    "fingerprint": "f8aff6dd284ee216"
   },
   "bookings-parts": {
     "skin": "web",
     "width": 1024,
-    "height": 1875,
-    "fingerprint": "ee3a1ccff8d7fb17"
+    "height": 1319,
+    "fingerprint": "e6a885fa7e48590b"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -231,7 +231,7 @@
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "7b9d8697c80717da"
+    "fingerprint": "f8d17e82f7f5be22"
   },
   "knowledge-help-centre": {
     "skin": "web",

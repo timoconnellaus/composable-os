@@ -5,5 +5,5 @@ import type { NewPropertyViewProps } from "./new-property.tsx";
 
 export const fixture = {
   /** Frame 45652. */
-  main: {},
+  main: { pageCount: 8 },
 } satisfies Record<string, Partial<NewPropertyViewProps>>;

@@ -6,6 +6,7 @@ import type { WorkOrdersViewProps } from "../../../../packs/jobs/blocks/jobs-wor
 export const fixture = {
   /** Frame 12265. */
   main: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -419,6 +420,7 @@ export const fixture = {
   },
   /** Frame 12804. */
   mainPhone: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -832,6 +834,7 @@ export const fixture = {
   },
   /** Frame 13228. */
   newOpen: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -1246,6 +1249,7 @@ export const fixture = {
   },
   /** Frame 14472. */
   newOpenPhone: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -1598,6 +1602,7 @@ export const fixture = {
   },
   /** Frame 13856. */
   approvalOpen: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -2012,6 +2017,7 @@ export const fixture = {
   },
   /** Frame 14880. */
   approvalOpenPhone: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -2364,6 +2370,7 @@ export const fixture = {
   },
   /** Frame 15276. */
   typed: {
+    pageCount: 12,
     queueGroups2: [
       {
         id: "1",
@@ -2778,6 +2785,7 @@ export const fixture = {
   },
   /** Frame 16549. */
   typedPhone: {
+    pageCount: 12,
     queueGroups2: [
       {
         id: "1",
@@ -3192,6 +3200,7 @@ export const fixture = {
   },
   /** Frame 17368. */
   empty: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",
@@ -3606,6 +3615,7 @@ export const fixture = {
   },
   /** Frame 17590. */
   emptyPhone: {
+    pageCount: 12,
     queueGroups3: [
       {
         id: "1",

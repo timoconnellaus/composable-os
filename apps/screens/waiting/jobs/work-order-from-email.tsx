@@ -4,6 +4,7 @@ import { Field, FieldDescription, FieldLabel } from "@composable-os/ui/component
 import { Input } from "@composable-os/ui/components/input";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@composable-os/ui/components/item";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { Queue, QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import {
@@ -85,6 +86,7 @@ export interface WorkOrderFromEmailViewQueueGroup {
 
 export interface WorkOrderFromEmailViewProps {
   newPress?: Partial<ComponentProps<typeof Button>>;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   queueGroups: WorkOrderFromEmailViewQueueGroup[];
   description: string;
   addPress?: Partial<ComponentProps<typeof Button>>;
@@ -106,6 +108,7 @@ export interface WorkOrderFromEmailViewProps {
 
 export function WorkOrderFromEmailView({
   newPress,
+  pageCount,
   queueGroups,
   description,
   addPress,
@@ -129,7 +132,7 @@ export function WorkOrderFromEmailView({
       <PageHeader
         className="self-stretch"
         title={"Work orders" /* TODO-words */}
-        count
+        count={<PageCount value={pageCount} />}
         actions={
           <Button className="h-9" variant="default" size="default" {...newPress}>
             <PlusIcon />

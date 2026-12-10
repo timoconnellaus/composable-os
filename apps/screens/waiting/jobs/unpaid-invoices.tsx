@@ -14,6 +14,7 @@ import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft } from "@composable-os/ui/components/messages";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
@@ -74,6 +75,7 @@ export interface UnpaidInvoicesViewWorkRow4 {
 export interface UnpaidInvoicesViewProps {
   recordPayment?: boolean;
   recorded?: boolean;
+  pageCount: ComponentProps<typeof PageCount>["value"];
   invoiceTo: string;
   from: string;
   fromLines: string;
@@ -124,6 +126,7 @@ export interface UnpaidInvoicesViewProps {
 export function UnpaidInvoicesView({
   recordPayment = false,
   recorded = false,
+  pageCount,
   invoiceTo,
   from,
   fromLines,
@@ -176,7 +179,7 @@ export function UnpaidInvoicesView({
         <PageHeader
           className="self-stretch max-md:hidden"
           title={"Unpaid invoices" /* TODO-words */}
-          count
+          count={<PageCount value={pageCount} />}
         />
         <PageHeader
           className="self-stretch md:hidden"

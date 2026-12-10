@@ -6,6 +6,7 @@ import type { VisitsNoAnswerViewProps } from "./visits-no-answer.tsx";
 export const fixture = {
   /** Frame 37779. */
   main: {
+    pageCount: 8,
     workOrderNumber: "Belle & Hart BH‑11893",
     workRows: [
       {

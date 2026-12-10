@@ -5,9 +5,13 @@ import type { CheckInPinViewProps } from "../../../../packs/bookings/blocks/book
 
 export const fixture = {
   /** Frame 82875. */
-  main: { pinDotsEntered: "2" },
+  main: {
+    count: 10,
+    pinDotsEntered: "2",
+  },
   /** Frame 82876. */
   turnedOff: {
+    count: 10,
     pinDotsEntered: "0",
     turnedOff: true,
   },

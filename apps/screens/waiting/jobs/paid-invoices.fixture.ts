@@ -6,6 +6,7 @@ import type { PaidInvoicesViewProps } from "./paid-invoices.tsx";
 export const fixture = {
   /** Frame 218772. */
   main: {
+    pageCount: 6,
     workRows2: [
       {
         id: "1",
@@ -122,6 +123,7 @@ export const fixture = {
   },
   /** Frame 219323. */
   mainPhone: {
+    pageCount: 6,
     invoiceTo: "$251.90 · WO‑48108 · leaking basin tap replaced at 17 Albermarle Street, Newtown",
     from: "Marsh Plumbing & Gas",
     fromLines:

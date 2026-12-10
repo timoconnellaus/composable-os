@@ -12,6 +12,7 @@
     "ui-input",
     "ui-item-sheet",
     "ui-messages",
+    "ui-page-header",
     "ui-page-layout",
     "ui-party-card",
     "ui-queue",

@@ -3,6 +3,7 @@ import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/component
 import { Button } from "@composable-os/ui/components/button";
 import { ItemSheet } from "@composable-os/ui/components/item-sheet";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
+import { PageCount } from "@composable-os/ui/components/page-header";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { ToldCard } from "@composable-os/ui/components/told-card";
@@ -25,6 +26,7 @@ export interface TextNotSentViewWorkRow2 {
 }
 
 export interface TextNotSentViewProps {
+  pageCount: ComponentProps<typeof PageCount>["value"];
   workRows: TextNotSentViewWorkRow[];
   count: number;
   workRows2: TextNotSentViewWorkRow2[];
@@ -41,6 +43,7 @@ export interface TextNotSentViewProps {
 }
 
 export function TextNotSentView({
+  pageCount,
   workRows,
   count,
   workRows2,
@@ -57,7 +60,11 @@ export function TextNotSentView({
 }: TextNotSentViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
+      <PageHeader
+        className="self-stretch"
+        title={"Visits to arrange" /* TODO-words */}
+        count={<PageCount value={pageCount} />}
+      />
       <div className="flex flex-col gap-4 px-6 pt-5 pb-8 items-start self-stretch">
         <ListAndItem
           className="self-stretch"

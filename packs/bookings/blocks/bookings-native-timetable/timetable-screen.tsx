@@ -84,6 +84,8 @@ export function classesProps(
     // The hero's kicker: the day of the next one ("Today", "Tomorrow", "Thu 10 Dec").
     when: next?.startsAt ? nearDay(next.startsAt, next.timeZone) : "",
     nativeHeroPress: next ? () => open(next) : undefined,
+    // Not built yet: classes kept from the last read while there is no signal (its time).
+    time: "",
     groupHeadings: byDay(classes).map((day) => ({
       id: day.date,
       day: day.label,
