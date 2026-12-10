@@ -303,6 +303,7 @@ class FakePostgres {
       for (const r of this.roles.values()) if (r.owns === schema) r.owns = null;
       return [];
     }
+    if (/^GRANT \S+ TO CURRENT_USER$/.test(t)) return [];
     if (/^DROP OWNED BY /.test(t)) return [];
     const role = /^DROP ROLE (\S+)$/.exec(t);
     if (role) {
