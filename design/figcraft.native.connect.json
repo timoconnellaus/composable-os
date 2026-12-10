@@ -555,7 +555,7 @@
       "language": "react",
       "name": "SheetPanel",
       "source": "blocks/native-base/sheet.tsx",
-      "template": "<SheetPanel title={title}>…</SheetPanel>",
+      "template": "<SheetPanel title={title}>{content}</SheetPanel>",
       "notes": "The sheet itself; Sheet draws it over a Scrim in a Modal."
     },
     {
