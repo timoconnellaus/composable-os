@@ -2971,6 +2971,7 @@
       "Weighted pulls, then time upside down": "{focus}",
       "Weighted ring dip": "{name}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}",
+      "push": "{query}",
       "“Ring support turn out”": "{name}",
       "“Ring support turn out” is not in the exercise bank": "{problem}"
     },
@@ -6154,7 +6155,8 @@
       "Weeks 1 to 6, Wednesday. Choosing here fixes them all.": "{weeks}",
       "Weighted pull-up": "{name}",
       "Weighted pulls, then time upside down": "{focus}",
-      "“Ring support turn out, 3 × 20 s”": "{ringSupportTurnOut}",
+      "ring support": "{query}",
+      "“Ring support turn out, 3 × 20 s”": "{note}",
       "“Ring support turn out”": "{name}",
       "“Ring support turn out” is not in the exercise bank": "{problem}"
     },
