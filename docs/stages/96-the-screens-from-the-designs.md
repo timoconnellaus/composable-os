@@ -616,10 +616,10 @@ parallel).
   line height follows the brand's size, and a list leaves the divider to a row that draws its own.
   The builder is a wide working surface: ProgramBuilder sets `--page-max: 100%` (PageLayout's fluid
   width), so its page header runs the page's width; ProgramPage is generated, so the builder screen
-  holds the setting. Frames: 81 of 87 programs frames match; 153882 and 157935 wait on library 136's
-  Command input in gym.figcraft, 207337 on its DropdownMenuRadio copy, 152526 and 160676 (1440) on
-  PlanCell filling (library) and the page width in the frames check, 185919 on the BarChart rule
-  for its columns (gym). TODO-words:
+  holds the setting; the frames check draws those two screens at the same width (frames.json
+  `"pageWidth": "fluid"`). Frames: 83 of 87 programs frames match; 153882 and 157935 wait on library
+  136's Command input in gym.figcraft, 207337 on its DropdownMenuRadio copy, 185919 on the BarChart
+  rule for its columns (gym). Weeks' cells fill once the library's PlanCell does. TODO-words:
   701 across 37 files. e2e: programs.spec.ts passes (4 journeys; the equipment save now waits for
   the host).
 

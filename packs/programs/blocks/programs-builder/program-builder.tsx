@@ -138,7 +138,8 @@ export function ProgramBuilder({
 
   return (
     // A wide working surface: its page header runs the page's whole width, as PageLayout's
-    // fluid width does (--page-max), not centred to 80rem over a full-width grid.
+    // fluid width does (--page-max), not centred to 80rem over a full-width grid. It must match
+    // design/frames.json ("pageWidth": "fluid" on programs-builder and programs-weeks).
     <div
       className="grid gap-6"
       style={{ "--page-max": "100%" } as CSSProperties}

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { framesToCheck, SPARSE, weighted } from "../frames.mjs";
+import { framesToCheck, PAGE_MAX, SPARSE, weighted } from "../frames.mjs";
 import { brandsModule } from "../native-brands.mjs";
 import { compare, expected, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
@@ -3215,6 +3215,30 @@ describe("the frames check's frames", () => {
     expect(frames[0].missing).toMatch(/has no frame 209593/);
     expect(frames[1].missing).toBeUndefined();
     expect(frames[1].width).toBeGreaterThan(0);
+  }, 60_000);
+  it("sets a screen's page width (pageWidth) as PageLayout sets it, and refuses one it lacks", () => {
+    const screen = (pageWidth) => ({
+      screens: {
+        "programs-weeks": {
+          file: "design/apps/gym.figcraft",
+          view: "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
+          fixture: "apps/screens/previews/frames/programs-weeks.ts",
+          ...(pageWidth ? { pageWidth } : {}),
+        },
+      },
+      frames: [{ id: "160676", screen: "programs-weeks", state: "main" }],
+    });
+    expect(framesToCheck([], screen("fluid"))[0].pageMax).toBe("100%");
+    expect(framesToCheck([], screen())[0].pageMax).toBeUndefined();
+    expect(() => framesToCheck([], screen("wide"))).toThrow(/pageWidth "wide"/);
+    // The same value PageLayout gives its fluid width, and the builder screen sets.
+    const read = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+    expect(read("packages/ui/src/components/page-layout.tsx")).toContain(
+      `fluid: "${PAGE_MAX.fluid}"`,
+    );
+    expect(read("packs/programs/blocks/programs-builder/program-builder.tsx")).toContain(
+      `"--page-max": "${PAGE_MAX.fluid}"`,
+    );
   }, 60_000);
 });
 
