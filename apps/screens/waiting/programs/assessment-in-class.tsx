@@ -39,6 +39,7 @@ export interface AssessmentInClassViewProps {
   label7: string;
   exerciseName4: string;
   line: string;
+  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSessionItemToggle: ComponentProps<typeof SessionItem>["onToggle"];
   progressionToggle: ComponentProps<typeof SessionItem>["onToggle"];
@@ -66,6 +67,7 @@ export function AssessmentInClassView({
   label7,
   exerciseName4,
   line,
+  trainingLine,
   trainingBack,
   nativeSessionItemToggle,
   progressionToggle,
@@ -84,7 +86,7 @@ export function AssessmentInClassView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={className}
-                  line={"Today 5:30 pm · Kai Mercer · week 6 of term 4" /* TODO-words */}
+                  line={trainingLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

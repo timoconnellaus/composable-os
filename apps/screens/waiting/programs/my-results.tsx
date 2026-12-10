@@ -23,6 +23,7 @@ export interface MyResultsViewProps {
   month5: string;
   weight: ComponentProps<typeof BarColumn>["value"];
   facts: MyResultsViewFact[];
+  goalsLine: ComponentProps<typeof BackHeader>["line"];
   goalsBack: ComponentProps<typeof BackHeader>["onBack"];
   barColumnShare: ComponentProps<typeof BarColumn>["share"];
   barColumnShare2: ComponentProps<typeof BarColumn>["share"];
@@ -42,6 +43,7 @@ export function MyResultsView({
   month5,
   weight,
   facts,
+  goalsLine,
   goalsBack,
   barColumnShare,
   barColumnShare2,
@@ -61,7 +63,7 @@ export function MyResultsView({
                   back={"Goals" /* TODO-words */}
                   onBack={goalsBack}
                   title={goalName}
-                  line={"Up 12.5 kg since August" /* TODO-words */}
+                  line={goalsLine}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -69,16 +71,31 @@ export function MyResultsView({
                   label={barChartLabel}
                   columns={
                     <>
-                      <BarColumn tone="main" value="55" label={month} share={barColumnShare} />
-                      <BarColumn tone="main" value="60" label={month2} share={barColumnShare2} />
-                      <BarColumn tone="main" value={value} label={month3} share={barColumnShare3} />
-                      <BarColumn tone="main" value="65" label={month4} share={barColumnShare4} />
-                      <BarColumn
-                        tone="main"
-                        value={weight}
-                        label={month5}
-                        share={barColumnShare5}
-                      />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn tone="main" value="55" label={month} share={barColumnShare} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn tone="main" value="60" label={month2} share={barColumnShare2} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn
+                          tone="main"
+                          value={value}
+                          label={month3}
+                          share={barColumnShare3}
+                        />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn tone="main" value="65" label={month4} share={barColumnShare4} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <BarColumn
+                          tone="main"
+                          value={weight}
+                          label={month5}
+                          share={barColumnShare5}
+                        />
+                      </View>
                     </>
                   }
                 />

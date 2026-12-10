@@ -6,6 +6,17 @@ import type { AddGoalViewProps } from "./add-goal.tsx";
 export const fixture = {
   /** Frame 184661. */
   main: {
+    // Each column's value over the chart's largest, as the design draws the bars.
+    barColumnShare: 55 / 67.5,
+    barColumnShare2: 60 / 67.5,
+    barColumnShare3: 62.5 / 67.5,
+    barColumnShare4: 65 / 67.5,
+    barColumnShare5: 1,
+    barColumnShare6: 18 / 32,
+    barColumnShare7: 24 / 32,
+    barColumnShare8: 28 / 32,
+    barColumnShare9: 30 / 32,
+    barColumnShare10: 1,
     summary: "The Athlete · member since Mon 3 Aug · coach Tess Walker",
     personName: "Nina Kowalski",
     facts: "No progress in 6 weeks",
@@ -134,33 +145,11 @@ export const fixture = {
     month5: "Dec",
     weight: 67.5,
     name6: "Chest-to-wall handstand, longest hold",
-    barColumns: [
-      {
-        id: "1",
-        month: "Aug",
-        value: "18",
-      },
-      {
-        id: "2",
-        month: "Sep",
-        value: "24",
-      },
-      {
-        id: "3",
-        month: "Oct",
-        value: "28",
-      },
-      {
-        id: "4",
-        month: "Nov",
-        value: "30",
-      },
-      {
-        id: "5",
-        month: "Dec",
-        value: "32",
-      },
-    ],
+    month6: "Aug",
+    month7: "Sep",
+    month8: "Oct",
+    month9: "Nov",
+    month10: "Dec",
     detail: "With Tess Walker, today",
     personName2: "Nina Kowalski",
   },

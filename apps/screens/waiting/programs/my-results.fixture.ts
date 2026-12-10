@@ -7,6 +7,12 @@ export const fixture = {
   /** Frame 191326. */
   main: {
     goalsLine: "Up 12.5 kg since August",
+    // Each month's best over the largest, as the design draws the bars.
+    barColumnShare: 55 / 67.5,
+    barColumnShare2: 60 / 67.5,
+    barColumnShare3: 62.5 / 67.5,
+    barColumnShare4: 65 / 67.5,
+    barColumnShare5: 1,
     goalName: "Back squat, best set of 5",
     month: "Aug",
     month2: "Sep",
@@ -15,12 +21,6 @@ export const fixture = {
     month4: "Nov",
     month5: "Dec",
     weight: 67.5,
-    // Each month's best over the largest, as the design draws the bars.
-    barColumnShare: 55 / 67.5,
-    barColumnShare2: 60 / 67.5,
-    barColumnShare3: 62.5 / 67.5,
-    barColumnShare4: 65 / 67.5,
-    barColumnShare5: 1,
     facts: [
       {
         id: "1",

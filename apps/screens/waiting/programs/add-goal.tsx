@@ -51,12 +51,6 @@ export interface AddGoalViewOutlineRow {
   title: string;
 }
 
-export interface AddGoalViewBarColumn extends Pick<ComponentProps<typeof BarColumn>, "share"> {
-  id: string;
-  month: string;
-  value: NonNullable<ComponentProps<typeof BarColumn>["value"]>;
-}
-
 export interface AddGoalViewProps {
   addAGoalPress?: Partial<ComponentProps<typeof Button>>;
   summary: string;
@@ -97,7 +91,11 @@ export interface AddGoalViewProps {
   month5: string;
   weight: ComponentProps<typeof BarColumn>["value"];
   name6: string;
-  barColumns: AddGoalViewBarColumn[];
+  month6: string;
+  month7: string;
+  month8: string;
+  month9: string;
+  month10: string;
   inputInput?: Partial<ComponentProps<typeof Input>>;
   selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
   setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
@@ -123,6 +121,11 @@ export interface AddGoalViewProps {
   barColumnShare4?: ComponentProps<typeof BarColumn>["share"];
   barColumnShare5?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel?: ComponentProps<typeof BarChart>["label"];
+  barColumnShare6?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare7?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare8?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare9?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare10?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel2?: ComponentProps<typeof BarChart>["label"];
   selectTriggerOptions?: ReactNode;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
@@ -168,7 +171,11 @@ export function AddGoalView({
   month5,
   weight,
   name6,
-  barColumns,
+  month6,
+  month7,
+  month8,
+  month9,
+  month10,
   inputInput,
   selectTriggerSelect,
   setCellSetCell,
@@ -194,6 +201,11 @@ export function AddGoalView({
   barColumnShare4,
   barColumnShare5,
   barChartLabel,
+  barColumnShare6,
+  barColumnShare7,
+  barColumnShare8,
+  barColumnShare9,
+  barColumnShare10,
   barChartLabel2,
   selectTriggerOptions,
   sheetOnOpenChange,
@@ -447,26 +459,36 @@ export function AddGoalView({
                       label={barChartLabel}
                       columns={
                         <>
-                          <BarColumn tone="main" value="55" label={month} share={barColumnShare} />
                           <BarColumn
+                            className="min-w-0 flex-1 h-32"
+                            tone="main"
+                            value="55"
+                            label={month}
+                            share={barColumnShare}
+                          />
+                          <BarColumn
+                            className="min-w-0 flex-1 h-34"
                             tone="main"
                             value="60"
                             label={month2}
                             share={barColumnShare2}
                           />
                           <BarColumn
+                            className="min-w-0 flex-1 h-35"
                             tone="main"
                             value={value7}
                             label={month3}
                             share={barColumnShare3}
                           />
                           <BarColumn
+                            className="min-w-0 flex-1 h-36"
                             tone="main"
                             value="65"
                             label={month4}
                             share={barColumnShare4}
                           />
                           <BarColumn
+                            className="min-w-0 flex-1 h-37"
                             tone="main"
                             value={weight}
                             label={month5}
@@ -491,15 +513,45 @@ export function AddGoalView({
                     <BarChart
                       className="self-stretch"
                       label={barChartLabel2}
-                      columns={barColumns.map((barColumn) => (
-                        <BarColumn
-                          key={barColumn.id}
-                          tone="main"
-                          value={barColumn.value}
-                          label={barColumn.month}
-                          share={barColumn.share}
-                        />
-                      ))}
+                      columns={
+                        <>
+                          <BarColumn
+                            className="min-w-0 flex-1 h-23.5"
+                            tone="main"
+                            value="18"
+                            label={month6}
+                            share={barColumnShare6}
+                          />
+                          <BarColumn
+                            className="min-w-0 flex-1 h-28"
+                            tone="main"
+                            value="24"
+                            label={month7}
+                            share={barColumnShare7}
+                          />
+                          <BarColumn
+                            className="min-w-0 flex-1 h-31"
+                            tone="main"
+                            value="28"
+                            label={month8}
+                            share={barColumnShare8}
+                          />
+                          <BarColumn
+                            className="min-w-0 flex-1 h-32.5"
+                            tone="main"
+                            value="30"
+                            label={month9}
+                            share={barColumnShare9}
+                          />
+                          <BarColumn
+                            className="min-w-0 flex-1 h-34"
+                            tone="main"
+                            value="32"
+                            label={month10}
+                            share={barColumnShare10}
+                          />
+                        </>
+                      }
                     />
                   }
                 />
