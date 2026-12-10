@@ -64,7 +64,7 @@ export function ProgressPhotoView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <View style={styles.body}>
+              <>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Photos" /* TODO-words */}
@@ -87,7 +87,7 @@ export function ProgressPhotoView({
                     <Button label={button.shareLabel} quiet onPress={button.onPress} />
                   </View>
                 ))}
-              </View>
+              </>
             }
           </Screen>
         </View>
@@ -95,7 +95,7 @@ export function ProgressPhotoView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <View style={styles.body2}>
+              <View style={styles.body}>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Photos" /* TODO-words */}
@@ -128,7 +128,7 @@ export function ProgressPhotoView({
         <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
           <Screen>
             {
-              <View style={styles.body3}>
+              <View style={styles.body2}>
                 <View style={{ alignSelf: "stretch" }}>
                   <BackHeader
                     back={"Photos" /* TODO-words */}
@@ -244,14 +244,6 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   body2: {
-    flexDirection: "column",
-    gap: theme.space.md,
-    alignItems: "stretch",
-    flex: 1,
-    minHeight: 0,
-    alignSelf: "stretch",
-  },
-  body3: {
     flexDirection: "column",
     gap: theme.space.md,
     alignItems: "stretch",
