@@ -446,7 +446,19 @@ parallel).
   frames (EmptyState's action slot). TODO-words: 4 files (home-view, time-view, away-view,
   week-view). e2e: rostering-blocks.spec.ts passes.
 
-- **Step 5** — not built — needs: step 1 — Tradies: stock in the office
+- **Step 5** — in progress — branch `stage/screens-5` — Tradies: stock in the office.
+  Generated into `apps/screens/waiting/stock` (the Stock pack is not the host's: stage 78 step 14),
+  each with its desk and phone frames: Stock (`office-stock`, 93963), the Stock home
+  (`office-stock-home`, 98915), Transfers (`office-transfers`, 101865), Stocktakes
+  (`office-stocktakes`, 109861) and Stock settings (`office-stock-settings`, 221347). None is wired:
+  the host's stock.get and stock.movements read one record of an object that declares stock, and
+  there is no part object yet; Stock settings' places would be location.list and location.create,
+  but the rest of that screen (minimums, load lists, stocktakes, parts on jobs) is the Stock pack's.
+  26 of 58 frames match. Most of the rest fail because DataTableRow's link gives its cells as
+  children, which the generated row does not draw (its cells are a prop; a link fix, sent). Left
+  out, refused for keys that show two texts: 98213 and 98443 (no part matches), 104638 and 105146
+  (a transfer not received yet), 112007-112904 (written off) and 113810 and 114273 (a stocktake not
+  finished). TODO-words: 5 files. e2e: not run (no screen a user reaches).
 
 - **Step 6** — in progress — branch `stage/screens-6` — Tradies: the crew and storeperson phone app.
   The coordinator changed My day from waiting to built (wired on myVisits, myJob and the marks).
