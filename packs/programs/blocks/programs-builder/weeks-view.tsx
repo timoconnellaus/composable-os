@@ -32,6 +32,7 @@ export interface WeeksViewPlanColumn {
 export interface WeeksViewSelectTrigger {
   id: string;
   selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
+  value: string;
 }
 
 export interface WeeksViewPlanCell {
@@ -384,11 +385,11 @@ export function WeeksView({
                         lead={selectTriggers.map((selectTrigger) => (
                           <Select
                             key={selectTrigger.id}
-                            defaultValue="Monday · Push and planche"
+                            defaultValue={selectTrigger.value}
                             {...selectTrigger.selectTriggerSelect}
                           >
                             <SelectTrigger className="w-66 shrink-0 h-8" size="sm">
-                              <SelectValue>Monday · Push and planche</SelectValue>
+                              <SelectValue>{selectTrigger.value}</SelectValue>
                             </SelectTrigger>
                             <SelectContent>{selectTriggerChildren}</SelectContent>
                           </Select>
@@ -743,11 +744,11 @@ export function WeeksView({
                         lead={selectTriggers.map((selectTrigger) => (
                           <Select
                             key={selectTrigger.id}
-                            defaultValue="Monday · Push and planche"
+                            defaultValue={selectTrigger.value}
                             {...selectTrigger.selectTriggerSelect}
                           >
                             <SelectTrigger className="w-66 shrink-0 h-8" size="sm">
-                              <SelectValue>Monday · Push and planche</SelectValue>
+                              <SelectValue>{selectTrigger.value}</SelectValue>
                             </SelectTrigger>
                             <SelectContent>{selectTriggerChildren}</SelectContent>
                           </Select>

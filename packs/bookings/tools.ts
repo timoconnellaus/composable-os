@@ -15,6 +15,7 @@ interface RecordShape {
   id: string;
   title?: string | null;
   values: Record<string, unknown>;
+  createdAt?: string | null;
 }
 
 interface ListShape {
@@ -851,12 +852,32 @@ export const cancel = defineTool({
   },
 });
 
+/**
+ * Until when cancelling a booked booking is in time, as the host would decide it now (the class's
+ * start less its late-cancel time): null once a cancel would be late, or when it cannot be
+ * cancelled at all.
+ */
+async function cancelInTimeUntil(ctx: Ctx, bookingId: string): Promise<string | null> {
+  try {
+    const resolved = await ctx.ops.call<{ state: string; until?: string | null }>("state.resolve", {
+      object: BOOKING,
+      id: bookingId,
+      request: "cancel",
+    });
+    return resolved.state === "cancelled" ? (resolved.until ?? null) : null;
+  } catch (error) {
+    if (error instanceof OpsCallError) return null;
+    throw error;
+  }
+}
+
 export const mine = defineTool({
   description:
     "The signed-in member's own bookings, soonest class first: each with its state (booked, " +
     "waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the " +
     "membership or pass it spent from, and its class (name, start and end in its own time " +
-    "zone, coach, room, whether it still runs). With personId, a child's the gym linked to " +
+    "zone, coach, room, whether it still runs), when it was booked and, while cancelling is in " +
+    "time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to " +
     "them instead (see family). Only their own and their children's bookings exist here. " +
     "Read-only.",
   input: z.object({
@@ -883,6 +904,14 @@ export const mine = defineTool({
           .nullable()
           .describe("While waiting: their place on the waitlist (1 is next); otherwise null"),
         holderId: z.string().nullable(),
+        bookedAt: z.string().nullable().describe("When the booking was made (ISO 8601)"),
+        cancelBy: z
+          .string()
+          .nullable()
+          .describe(
+            "While booked: until when a cancel is in time and gives the class back (ISO 8601), as " +
+              "the host says; null once a cancel would be late, or when not booked",
+          ),
         dropInOrderId: z
           .string()
           .nullable()
@@ -922,7 +951,8 @@ export const mine = defineTool({
       page.items.map((b) => text(b.values.class)),
     );
     const waitingIds = page.items.filter((b) => b.values.state === "waiting").map((b) => b.id);
-    const [staffMembers, rooms, waitingAt] = await Promise.all([
+    const bookedIds = page.items.filter((b) => b.values.state === "booked").map((b) => b.id);
+    const [staffMembers, rooms, waitingAt, inTimeUntil] = await Promise.all([
       byIds(
         ctx,
         "public.list",
@@ -936,7 +966,10 @@ export const mine = defineTool({
         [...classes.values()].map((c) => text(c.room)),
       ),
       Promise.all(waitingIds.map((id) => positionOf(ctx, id))),
+      // Until when a cancel is in time: the host's answer for each booked one (its windows).
+      Promise.all(bookedIds.map((id) => cancelInTimeUntil(ctx, id))),
     ]);
+    const cancelBy = new Map(bookedIds.map((id, i) => [id, inTimeUntil[i] ?? null]));
     const now = Date.now();
     const positions = new Map(waitingIds.map((id, i) => [id, waitingAt[i]?.position ?? null]));
     const bookings = page.items
@@ -951,6 +984,8 @@ export const mine = defineTool({
           state: text(booking.values.state),
           position: positions.get(booking.id) ?? null,
           holderId: text(booking.values.holder),
+          bookedAt: text(booking.createdAt),
+          cancelBy: cancelBy.get(booking.id) ?? null,
           dropInOrderId: text(booking.values.dropInOrder),
           classId,
           title: text(klass.title),

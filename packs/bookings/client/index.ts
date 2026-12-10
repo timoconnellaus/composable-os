@@ -9,12 +9,16 @@
 // booked by the gym, the places left and what a booking spends are the host's: a block shows the
 // host's answer (`book`'s and `cancel`'s), never works one out.
 import {
+  addDays,
   type ClientHolding,
+  dateIn,
   formatClock,
   formatClockRange,
   formatDay,
+  formatMinutes,
   type PackClient,
   packHooks,
+  todayIn,
   type UseMutation,
   type UseQuery,
 } from "@composable-os/client";
@@ -189,6 +193,113 @@ export function bookingFor(
   bookings: readonly MyBooking[] | undefined,
 ): MyBooking | undefined {
   return bookings?.find((b) => b.classId === classId && b.state === "booked");
+}
+
+/** The member's place on a class's waitlist, if they wait for one. */
+export function waitingFor(
+  classId: string,
+  bookings: readonly MyBooking[] | undefined,
+): MyBooking | undefined {
+  return bookings?.find((b) => b.classId === classId && b.state === "waiting");
+}
+
+/** A day's heading over its classes: "Today, Tue 8 Dec", "Tomorrow, Wed 9 Dec", "Thu 10 Dec". */
+export function dayHeading(date: string, zone: string | null, locale?: string): string {
+  const today = todayIn(zone);
+  const day = formatDay(date, { weekday: "short", year: false, locale });
+  if (date === today) return `Today, ${day}`;
+  if (date === addDays(today, 1)) return `Tomorrow, ${day}`;
+  return day;
+}
+
+/** A moment's day near today in a zone: "Today", "Tomorrow", "Yesterday", else "Thu 10 Dec". */
+export function nearDay(iso: string, zone: string | null, locale?: string): string {
+  const date = dateIn(iso, zone);
+  const today = todayIn(zone);
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
+  if (date === addDays(today, -1)) return "Yesterday";
+  return formatDay(date, { weekday: "short", year: false, locale });
+}
+
+/** When a booking was made, in its class's zone: "Today, 2:06 pm", "Mon 7 Dec, 9:15 am". */
+export function bookedAtLabel(
+  booking: { bookedAt: string | null; timeZone: string | null },
+  locale?: string,
+): string {
+  if (!booking.bookedAt) return "";
+  const day = nearDay(booking.bookedAt, booking.timeZone, locale);
+  return `${day}, ${formatClock(booking.bookedAt, booking.timeZone)}`;
+}
+
+/**
+ * Until when cancelling a booking gives the class back, as the host said (`cancelBy`): "Until
+ * 2:30 pm today", "Until 2:00 am tomorrow", "Until Thu 10 Dec, 2:00 am"; "Late cancellation now"
+ * once a cancel keeps the class. Empty for a booking that is not booked.
+ */
+export function cancelByLabel(
+  booking: { state: string | null; cancelBy: string | null; timeZone: string | null },
+  locale?: string,
+): string {
+  if (booking.state !== "booked") return "";
+  if (!booking.cancelBy) return "Late cancellation now";
+  const zone = booking.timeZone;
+  const clock = formatClock(booking.cancelBy, zone);
+  const day = nearDay(booking.cancelBy, zone, locale);
+  if (day === "Today" || day === "Tomorrow") return `Until ${clock} ${day.toLowerCase()}`;
+  return `Until ${day}, ${clock}`;
+}
+
+/** A place in a queue: 1st, 2nd, 3rd, 4th, 11th, 21st. */
+export function ordinal(n: number): string {
+  const rest = n % 100;
+  if (rest >= 11 && rest <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+}
+
+/** "2nd on the waitlist". */
+export function waitlistPlace(position: number | null): string {
+  return position === null ? "On the waitlist" : `${ordinal(position)} on the waitlist`;
+}
+
+/** "60 min · Tess Walker": how long a class runs and who coaches it. */
+export function lengthAndCoach(
+  klass: { startsAt: string | null; endsAt: string | null },
+  coach: string | null | undefined,
+): string {
+  const minutes =
+    klass.startsAt && klass.endsAt
+      ? (Date.parse(klass.endsAt) - Date.parse(klass.startsAt)) / 60_000
+      : null;
+  return [formatMinutes(minutes), coach].filter(Boolean).join(" · ");
+}
+
+/** "6:30 pm · Lift & Build": when a class starts, in its own zone, and what it is. */
+export function timeAndTitle(klass: {
+  startsAt: string | null;
+  timeZone: string | null;
+  title: string | null;
+}): string {
+  return [formatClock(klass.startsAt, klass.timeZone), klass.title ?? "Class"]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Classes (or bookings) by the day they are on, in their own zone, in the order given. */
+export function byDay<T extends { startsAt: string | null; timeZone: string | null }>(
+  items: readonly T[],
+): { date: string; label: string; items: T[] }[] {
+  const days: { date: string; label: string; items: T[] }[] = [];
+  for (const item of items) {
+    const date = dateIn(item.startsAt, item.timeZone);
+    let day = days.find((d) => d.date === date);
+    if (!day) {
+      day = { date, label: dayHeading(date, item.timeZone), items: [] };
+      days.push(day);
+    }
+    day.items.push(item);
+  }
+  return days;
 }
 
 // --- Hooks ---------------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-queue` |
 | Files | `queue-view.tsx`, `queue-rows.ts`, `LICENSE` |
-| Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-side-panel](/reference/blocks/ui-side-panel/) |
+| Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-side-panel](/reference/blocks/ui-side-panel/), [ui-textarea](/reference/blocks/ui-textarea/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls

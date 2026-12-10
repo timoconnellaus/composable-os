@@ -3,13 +3,13 @@
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
 import { SPARSE, weighted } from "../frames.mjs";
-import { compare, isField } from "../structure.mjs";
+import { compare, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
-import { fill, holes, parseTemplate } from "./template.mjs";
+import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
@@ -700,6 +700,27 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill a row's words with values from the row (a set row's tick label)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "176224",
+      name: "ClassSessionView",
+      page: true,
+      literal: true,
+    });
+    expect(r.code).toMatch(/tickLabel=\{`Set \$\{setRow\.n\d?\} done`/);
+  });
+
+  it("fill the placeholders in what a condition puts in, and place them", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    expect(placements(parseTemplate(t))).toMatchObject({ hasLine: "cond", line: "attr" });
+    expect(
+      fill(t, { title: { expr: "name" }, hasLine: { bool: true }, line: { expr: "when" } }),
+    ).toBe("<BackHeader title={name} line={when} />");
+    expect(
+      fill(t, { title: { expr: "name" }, hasLine: { bool: false }, line: { expr: "when" } }),
+    ).toBe("<BackHeader title={name} />");
+  });
   it("fill the placeholders inside an object a call is given, and keep other braces", () => {
     const call =
       'toast.message("{title}", { description: "{description}"{action ? ", action: undo" : ""} })';
@@ -786,6 +807,25 @@ describe("parts and overlays", () => {
     );
     expect(keyed.faults).toEqual([]);
     expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
+  });
+
+  it("key words with no layer by their value when it is written as its key and words", () => {
+    const plain = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.empty: No jobs" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(plain.faults).toEqual([]);
+    expect(plain.code).toContain('empty={t("trade.jobs.empty")}');
+    const withValues = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.emptyIn: No jobs in {place}" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(withValues.faults).toEqual([]);
+    expect(withValues.code).toContain('empty={t("trade.jobs.emptyIn", { place })}');
   });
 
   it("leave a slot of a part in a library part to its caller, the sample a picture of a use", () => {
@@ -2271,6 +2311,19 @@ describe("a screen from its frame", () => {
     expect(fixture).toContain('"name": "Dale Nguyen"');
     expect(fixture).toContain("satisfies Record<string, Partial<RosterWeekViewProps>>");
   });
+  it("takes a hole a link names by its prop inside a quoted piece as the hole it was (BackHeader's line)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "25553",
+      name: "BookingView",
+      literal: true,
+      page: true,
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('bookingsLine: ComponentProps<typeof BackHeader>["line"];');
+    expect(r.code).toContain("line={bookingsLine}");
+  });
+
   it("lists a phone screen's groups and their rows, with a count as the part takes it", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2682,6 +2735,44 @@ describe("the frames check's structure check", () => {
       "extra ToggleGroupItem after toggles / ToggleGroupItem",
       'out of order "tue 8": toggles / {day}',
     ]);
+  });
+
+  it("names a part drawn in another variant than the design's, by the prop its link passes", () => {
+    const rows = {
+      parts: [
+        { name: "WorkRow", path: "rows / WorkRow", props: { state: "open", hasAction: "false" } },
+        { name: "WorkRow", path: "rows / WorkRow", props: { state: "default" } },
+      ],
+      texts: [],
+    };
+    const found = {
+      parts: [
+        {
+          name: "WorkRow",
+          own: true,
+          shown: true,
+          props: { state: "default", hasAction: "false" },
+        },
+        // A prop the code leaves to the part's default is not compared.
+        { name: "WorkRow", own: true, shown: true, props: {} },
+      ],
+      texts: [],
+    };
+    expect(compare(rows, found, new Set(["WorkRow"]))).toEqual([
+      "variant WorkRow state: design open, code default: rows / WorkRow",
+    ]);
+  });
+
+  it("reads the props an instance gives its part through its link", () => {
+    const link = {
+      template: "<RowAction touch={touch} state={state} label={label} />",
+      values: { touch: { false: false, true: true } },
+    };
+    const info = {
+      variant: { touch: "true", state: "done", breakpoint: "phone" },
+      comp: { props: { hasUndo: { type: "boolean", default: true } } },
+    };
+    expect(propsOf({ kind: { props: {} } }, info, link)).toEqual({ touch: "true", state: "done" });
   });
 });
 

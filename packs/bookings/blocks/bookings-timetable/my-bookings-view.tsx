@@ -11,24 +11,31 @@ import {
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
-import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
+import { QueueGroup, RowAction, WorkRow } from "../ui-queue/queue.tsx";
 
 export interface MyBookingsViewWorkRow {
   id: string;
+  label: string;
+  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
 }
 
 export interface MyBookingsViewWorkRow2 {
   id: string;
+  label: string;
+  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
   divider: boolean;
-  fact1: NonNullable<ComponentProps<typeof WorkRow>["fact1"]>;
-  fact2: NonNullable<ComponentProps<typeof WorkRow>["fact2"]>;
-  title: NonNullable<ComponentProps<typeof WorkRow>["title"]>;
 }
 
 export interface MyBookingsViewQueueGroup {
   id: string;
+  day: string;
   count: number;
-  label: NonNullable<ComponentProps<typeof QueueGroup>["label"]>;
   workRows: MyBookingsViewWorkRow2[];
 }
 
@@ -37,15 +44,27 @@ export interface MyBookingsViewProps {
   late?: boolean;
   cancelledByGym?: boolean;
   summary: string;
+  day: string;
   workRows: MyBookingsViewWorkRow[];
   count: number;
+  day2: string;
+  label2: string;
+  rowActionPress2?: Partial<ComponentProps<typeof RowAction>>;
+  lengthAndCoach2: string;
+  status2: string;
+  title2: string;
+  lengthAndCoach3: string;
+  status3: string;
+  title3: string;
   count2: number;
   queueGroups: MyBookingsViewQueueGroup[];
   summary2: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
-  actionPress?: Partial<ComponentProps<typeof Button>>;
-  cancelPress2?: Partial<ComponentProps<typeof Button>>;
-  state: string;
+  leaveWaitlistPress?: Partial<ComponentProps<typeof Button>>;
+  className: string;
+  cancelLatePress?: Partial<ComponentProps<typeof Button>>;
+  when: string;
+  reason: string;
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
@@ -54,15 +73,27 @@ export function MyBookingsView({
   late = false,
   cancelledByGym = false,
   summary,
+  day,
   workRows,
   count,
+  day2,
+  label2,
+  rowActionPress2,
+  lengthAndCoach2,
+  status2,
+  title2,
+  lengthAndCoach3,
+  status3,
+  title3,
   count2,
   queueGroups,
   summary2,
   cancelPress,
-  actionPress,
-  cancelPress2,
-  state,
+  leaveWaitlistPress,
+  className,
+  cancelLatePress,
+  when,
+  reason,
   dialogOnOpenChange,
 }: MyBookingsViewProps) {
   return (
@@ -78,16 +109,24 @@ export function MyBookingsView({
           className="self-stretch max-md:hidden"
           tone="plain"
           hasNote={false}
-          label={"Today" /* TODO-words */}
+          label={day}
           rows={workRows.map((workRow) => (
             <WorkRow
               key={workRow.id}
               className="self-stretch"
               state="default"
+              action={
+                <RowAction
+                  touch={false}
+                  state="ready"
+                  label={workRow.label}
+                  {...workRow.rowActionPress}
+                />
+              }
               divider={false}
-              fact1="60 min · Kai Mercer"
-              fact2="Booked"
-              hasAction={false}
+              fact1={workRow.lengthAndCoach}
+              fact2={workRow.status}
+              hasAction
               hasAttention={false}
               hasFact1
               hasFact2={false}
@@ -95,7 +134,7 @@ export function MyBookingsView({
               hasLine={false}
               hasName={false}
               strongFact2
-              title="5:30 pm · Handstands"
+              title={workRow.title}
             />
           ))}
           count={count}
@@ -106,18 +145,16 @@ export function MyBookingsView({
           className="self-stretch max-md:hidden"
           tone="plain"
           hasNote={false}
-          label={"Coming up" /* TODO-words */}
+          label={day2}
           rows={
             <>
               <WorkRow
                 className="self-stretch"
                 state="default"
-                attention={
-                  "Cancelled by the gym: Tess is unwell and no coach can cover" /* TODO-words */
-                }
+                attention={`Cancelled by the gym: ${reason}` /* TODO-words */}
                 divider={false}
-                fact1={"60 min · Tess Walker" /* TODO-words */}
-                fact2={state}
+                fact1={lengthAndCoach2}
+                fact2={status2}
                 hasAction={false}
                 hasAttention
                 hasFact1
@@ -126,15 +163,18 @@ export function MyBookingsView({
                 hasLine={false}
                 hasName={false}
                 strongFact2={false}
-                title={"Wed 9 Dec, 5:30 pm · Bodyweight" /* TODO-words */}
+                title={title2}
               />
               <WorkRow
                 className="self-stretch"
                 state="default"
+                action={
+                  <RowAction touch={false} state="ready" label={label2} {...rowActionPress2} />
+                }
                 divider
-                fact1={"60 min · Kai Mercer" /* TODO-words */}
-                fact2={"Booked" /* TODO-words */}
-                hasAction={false}
+                fact1={lengthAndCoach3}
+                fact2={status3}
+                hasAction
                 hasAttention={false}
                 hasFact1
                 hasFact2={false}
@@ -142,43 +182,96 @@ export function MyBookingsView({
                 hasLine={false}
                 hasName={false}
                 strongFact2
-                title={"Thu 10 Dec, 6:00 am · Bodyweight" /* TODO-words */}
+                title={title3}
               />
             </>
           }
           count={count2}
         />
       )}
-      {!cancelledByGym &&
-        queueGroups.map((queueGroup) => (
-          <QueueGroup
-            key={queueGroup.id}
-            className="self-stretch"
-            tone="plain"
-            hasNote={false}
-            label={queueGroup.label}
-            rows={queueGroup.workRows.map((workRow) => (
-              <WorkRow
-                key={workRow.id}
+      {!cancelledByGym && (
+        <>
+          <div className="contents max-md:hidden">
+            {queueGroups.map((queueGroup) => (
+              <QueueGroup
+                key={queueGroup.id}
                 className="self-stretch"
-                state="default"
-                divider={workRow.divider}
-                fact1={workRow.fact1}
-                fact2={workRow.fact2}
-                hasAction={false}
-                hasAttention={false}
-                hasFact1
-                hasFact2={false}
-                hasFact3={false}
-                hasLine={false}
-                hasName={false}
-                strongFact2
-                title={workRow.title}
+                tone="plain"
+                hasNote={false}
+                label={queueGroup.day}
+                rows={queueGroup.workRows.map((workRow) => (
+                  <WorkRow
+                    key={workRow.id}
+                    className="self-stretch"
+                    state="default"
+                    action={
+                      <RowAction
+                        touch={false}
+                        state="ready"
+                        label={workRow.label}
+                        {...workRow.rowActionPress}
+                      />
+                    }
+                    divider={workRow.divider}
+                    fact1={workRow.lengthAndCoach}
+                    fact2={workRow.status}
+                    hasAction
+                    hasAttention={false}
+                    hasFact1
+                    hasFact2={false}
+                    hasFact3={false}
+                    hasLine={false}
+                    hasName={false}
+                    strongFact2
+                    title={workRow.title}
+                  />
+                ))}
+                count={queueGroup.count}
               />
             ))}
-            count={queueGroup.count}
-          />
-        ))}
+          </div>
+          <div className="contents md:hidden">
+            {queueGroups.map((queueGroup) => (
+              <QueueGroup
+                key={queueGroup.id}
+                className="self-stretch"
+                tone="plain"
+                hasNote={false}
+                label={queueGroup.day}
+                rows={queueGroup.workRows.map((workRow) => (
+                  <WorkRow
+                    key={workRow.id}
+                    className="self-stretch"
+                    state="default"
+                    action={
+                      <RowAction
+                        className="self-stretch"
+                        touch
+                        state="ready"
+                        label={workRow.label}
+                        {...workRow.rowActionPress}
+                      />
+                    }
+                    divider={workRow.divider}
+                    fact1={workRow.lengthAndCoach}
+                    fact2={workRow.status}
+                    hasAction
+                    hasAttention={false}
+                    hasFact1
+                    hasFact2={false}
+                    hasFact3={false}
+                    hasLine={false}
+                    hasName={false}
+                    strongFact2
+                    title={workRow.title}
+                  />
+                ))}
+                count={queueGroup.count}
+              />
+            ))}
+          </div>
+        </>
+      )}
       {(leave || late) && (
         <>
           {leave && (
@@ -186,7 +279,7 @@ export function MyBookingsView({
               <Dialog open onOpenChange={dialogOnOpenChange}>
                 <DialogContent showCloseButton>
                   <DialogHeader>
-                    <DialogTitle>{"Leave the Bodyweight waitlist?" /* TODO-words */}</DialogTitle>
+                    <DialogTitle>{`Leave the ${className} waitlist?` /* TODO-words */}</DialogTitle>
                     <DialogDescription>{summary2}</DialogDescription>
                   </DialogHeader>
 
@@ -200,7 +293,7 @@ export function MyBookingsView({
                           className="h-9"
                           variant="destructive"
                           size="default"
-                          {...actionPress}
+                          {...leaveWaitlistPress}
                         >
                           {"Leave the waitlist" /* TODO-words */}
                         </Button>
@@ -216,9 +309,7 @@ export function MyBookingsView({
               <Dialog open onOpenChange={dialogOnOpenChange}>
                 <DialogContent showCloseButton>
                   <DialogHeader>
-                    <DialogTitle>
-                      {"Cancel Handstands, today 5:30 pm?" /* TODO-words */}
-                    </DialogTitle>
+                    <DialogTitle>{`Cancel ${className}, ${when}?` /* TODO-words */}</DialogTitle>
                     <DialogDescription>{summary2}</DialogDescription>
                   </DialogHeader>
 
@@ -232,7 +323,7 @@ export function MyBookingsView({
                           className="h-9"
                           variant="destructive"
                           size="default"
-                          {...cancelPress2}
+                          {...cancelLatePress}
                         >
                           {"Cancel booking late" /* TODO-words */}
                         </Button>
@@ -247,7 +338,7 @@ export function MyBookingsView({
             <Dialog open onOpenChange={dialogOnOpenChange}>
               <DialogContent showCloseButton>
                 <DialogHeader>
-                  <DialogTitle>{"Cancel Handstands, today 5:30 pm?" /* TODO-words */}</DialogTitle>
+                  <DialogTitle>{`Cancel ${className}, ${when}?` /* TODO-words */}</DialogTitle>
                   <DialogDescription>{summary2}</DialogDescription>
                 </DialogHeader>
 
@@ -257,7 +348,12 @@ export function MyBookingsView({
                       <Button className="h-11" variant="outline" size="touch" {...cancelPress}>
                         {"Keep booking" /* TODO-words */}
                       </Button>
-                      <Button className="h-11" variant="destructive" size="touch" {...actionPress}>
+                      <Button
+                        className="h-11"
+                        variant="destructive"
+                        size="touch"
+                        {...cancelLatePress}
+                      >
                         {"Cancel booking late" /* TODO-words */}
                       </Button>
                     </>

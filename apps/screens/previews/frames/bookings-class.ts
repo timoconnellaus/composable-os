@@ -12,5 +12,6 @@ export const fixture = {
     value2: "The floor",
     value3: "5 of 14",
     value4: "Until 2:30 pm today",
+    membershipName: "The Athlete",
   },
 } satisfies Record<string, Partial<ClassViewProps>>;

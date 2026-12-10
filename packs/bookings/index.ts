@@ -2093,11 +2093,19 @@ export default defineExtension({
       selfSelect: true,
     },
   },
-  // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child
-  // linked to them has one (a booking opens to guardians), the timetable with their bookings.
+  // Its sections of My account (stage 48, ADR 0710): shown to a member with a booking, or whose
+  // child linked to them has one (a booking opens to guardians). What they are booked into, first
+  // (stage 96 step 8), then the timetable to book from.
   portal: {
+    mine: {
+      label: "My bookings",
+      web: { block: "bookings-timetable", export: "MyBookings" },
+      native: { block: "bookings-native-timetable", export: "BookingsScreen" },
+      order: 9,
+      has: ["bookings.booking"],
+    },
     bookings: {
-      label: "Bookings",
+      label: "Timetable",
       web: { block: "bookings-timetable", export: "Timetable" },
       native: { block: "bookings-native-timetable", export: "TimetableScreen" },
       order: 10,

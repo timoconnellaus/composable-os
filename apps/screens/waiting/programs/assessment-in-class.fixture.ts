@@ -6,6 +6,7 @@ import type { AssessmentInClassViewProps } from "./assessment-in-class.tsx";
 export const fixture = {
   /** Frame 186805. */
   main: {
+    trainingLine: "Today 5:30 pm · Kai Mercer · week 6 of term 4",
     className: "Handstands",
     label: "A",
     facts: "5 min",

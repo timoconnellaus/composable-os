@@ -66,6 +66,13 @@ export function placements(pieces) {
     if (p.text !== undefined) before += p.text;
     else {
       out[p.prop] = p.yes !== undefined ? "cond" : /=\s*$/.test(before) ? "attr" : "children";
+      // What a condition puts in (` line={line}`) places props of its own.
+      if (p.yes !== undefined)
+        for (const [prop, how] of Object.entries({
+          ...placements(parseTemplate(p.no)),
+          ...placements(parseTemplate(p.yes)),
+        }))
+          out[prop] ??= how;
       before += "{}";
     }
   }
@@ -94,10 +101,12 @@ export function fill(template, values, { deep = false } = {}) {
     if (v?.expr !== undefined && /^0\d+$/.test(v.expr)) v = { literal: v.expr };
     if (p.yes !== undefined) {
       // A placeholder in the words the condition gives (" line={line}") is filled as one outside
-      // it; with no value for it, it is a hole the caller names, as " line=…" is.
+      // it: the design's words (keyed) or data. With no value, or a sample no key or field names
+      // (a next class's "5:30 pm Handstands"), it is a hole the caller names, as " line=…" is.
       out += (v?.bool ? p.yes : p.no).replace(/=\{([A-Za-z_]\w*)\}/g, (m, name) => {
         const inner = values[name];
         if (inner?.expr === undefined && inner?.literal === undefined) return "=…";
+        if (!inner.wordKey && (inner.todo || /TODO-words/.test(inner.expr ?? ""))) return "=…";
         return fill(` a${m}`, { [name]: inner }).slice(2);
       });
       continue;

@@ -111,6 +111,56 @@
       "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
       "fixture": "apps/screens/previews/frames/programs-builder.ts"
     },
+    "programs-class-levels": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-class-today/class-levels-view.tsx#ClassLevelsView",
+      "fixture": "apps/screens/previews/frames/programs-class-levels.ts"
+    },
+    "programs-class-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-class-today/class-session-view.tsx#ClassSessionView",
+      "fixture": "apps/screens/previews/frames/programs-class-session.ts"
+    },
+    "programs-client-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-coach-client/client-session-view.tsx#ClientSessionView",
+      "fixture": "apps/screens/previews/frames/programs-client-session.ts"
+    },
+    "programs-coach-client": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-coach-client/coach-client-view.tsx#CoachClientView",
+      "fixture": "apps/screens/previews/frames/programs-coach-client.ts"
+    },
+    "programs-correct-set": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-history/correct-set-view.tsx#CorrectSetView",
+      "fixture": "apps/screens/previews/frames/programs-correct-set.ts"
+    },
+    "programs-done": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/done-view.tsx#DoneView",
+      "fixture": "apps/screens/previews/frames/programs-done.ts"
+    },
+    "programs-exercise": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/exercise-view.tsx#ExerciseView",
+      "fixture": "apps/screens/previews/frames/programs-exercise.ts"
+    },
+    "programs-exercise-progress": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx#ExerciseProgressView",
+      "fixture": "apps/screens/previews/frames/programs-exercise-progress.ts"
+    },
+    "programs-finish": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/finish-view.tsx#FinishView",
+      "fixture": "apps/screens/previews/frames/programs-finish.ts"
+    },
+    "programs-history": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-history/history-view.tsx#HistoryView",
+      "fixture": "apps/screens/previews/frames/programs-history.ts"
+    },
     "programs-history-web": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/history-view.tsx#HistoryView",
@@ -120,6 +170,46 @@
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/programs-view.tsx#ProgramsView",
       "fixture": "apps/screens/previews/frames/programs-list.ts"
+    },
+    "programs-log-set": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-coach-client/log-set-view.tsx#LogSetView",
+      "fixture": "apps/screens/previews/frames/programs-log-set.ts"
+    },
+    "programs-past-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-history/past-session-view.tsx#PastSessionView",
+      "fixture": "apps/screens/previews/frames/programs-past-session.ts"
+    },
+    "programs-progress": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-progress/progress-view.tsx#ProgressView",
+      "fixture": "apps/screens/previews/frames/programs-progress.ts"
+    },
+    "programs-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/session-view.tsx#SessionView",
+      "fixture": "apps/screens/previews/frames/programs-session.ts"
+    },
+    "programs-set": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/set-view.tsx#SetView",
+      "fixture": "apps/screens/previews/frames/programs-set.ts"
+    },
+    "programs-timed": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/timed-view.tsx#TimedView",
+      "fixture": "apps/screens/previews/frames/programs-timed.ts"
+    },
+    "programs-timed-running": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/timed-running-view.tsx#TimedRunningView",
+      "fixture": "apps/screens/previews/frames/programs-timed-running.ts"
+    },
+    "programs-training": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-today/training-view.tsx#TrainingView",
+      "fixture": "apps/screens/previews/frames/programs-training.ts"
     },
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
@@ -881,6 +971,128 @@
       "theme": "dark"
     },
     {
+      "id": "106461",
+      "screen": "programs-class-levels",
+      "state": "main"
+    },
+    {
+      "id": "176224",
+      "screen": "programs-class-session",
+      "state": "main"
+    },
+    {
+      "id": "176225",
+      "screen": "programs-class-session",
+      "state": "main"
+    },
+    {
+      "id": "176226",
+      "screen": "programs-class-session",
+      "state": "main"
+    },
+    {
+      "id": "108210",
+      "screen": "programs-client-session",
+      "state": "main"
+    },
+    {
+      "id": "108664",
+      "screen": "programs-client-session",
+      "state": "log"
+    },
+    {
+      "id": "111078",
+      "screen": "programs-client-session",
+      "state": "mainPhone"
+    },
+    {
+      "id": "112398",
+      "screen": "programs-client-session",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "112876",
+      "screen": "programs-client-session",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "107756",
+      "screen": "programs-coach-client",
+      "state": "main"
+    },
+    {
+      "id": "109118",
+      "screen": "programs-coach-client",
+      "state": "noProgram"
+    },
+    {
+      "id": "110920",
+      "screen": "programs-coach-client",
+      "state": "mainPhone"
+    },
+    {
+      "id": "106464",
+      "screen": "programs-correct-set",
+      "state": "main"
+    },
+    {
+      "id": "214446",
+      "screen": "programs-correct-set",
+      "state": "refused"
+    },
+    {
+      "id": "105374",
+      "screen": "programs-done",
+      "state": "main"
+    },
+    {
+      "id": "105367",
+      "screen": "programs-exercise",
+      "state": "main"
+    },
+    {
+      "id": "105368",
+      "screen": "programs-exercise",
+      "state": "rest"
+    },
+    {
+      "id": "106468",
+      "screen": "programs-exercise",
+      "state": "noSignal"
+    },
+    {
+      "id": "106469",
+      "screen": "programs-exercise",
+      "state": "notSaved"
+    },
+    {
+      "id": "106470",
+      "screen": "programs-exercise",
+      "state": "main"
+    },
+    {
+      "id": "106471",
+      "screen": "programs-exercise",
+      "state": "rest"
+    },
+    {
+      "id": "106466",
+      "screen": "programs-exercise-progress",
+      "state": "main"
+    },
+    {
+      "id": "105373",
+      "screen": "programs-finish",
+      "state": "main"
+    },
+    {
+      "id": "106462",
+      "screen": "programs-history",
+      "state": "main"
+    },
+    {
       "id": "163233",
       "screen": "programs-history-web",
       "state": "main"
@@ -914,6 +1126,56 @@
       "id": "177073",
       "screen": "programs-list",
       "state": "mainPhone"
+    },
+    {
+      "id": "111236",
+      "screen": "programs-log-set",
+      "state": "main"
+    },
+    {
+      "id": "106463",
+      "screen": "programs-past-session",
+      "state": "main"
+    },
+    {
+      "id": "106465",
+      "screen": "programs-progress",
+      "state": "main"
+    },
+    {
+      "id": "105366",
+      "screen": "programs-session",
+      "state": "main"
+    },
+    {
+      "id": "105369",
+      "screen": "programs-set",
+      "state": "main"
+    },
+    {
+      "id": "105370",
+      "screen": "programs-timed",
+      "state": "main"
+    },
+    {
+      "id": "105371",
+      "screen": "programs-timed",
+      "state": "getReady"
+    },
+    {
+      "id": "105372",
+      "screen": "programs-timed-running",
+      "state": "main"
+    },
+    {
+      "id": "105365",
+      "screen": "programs-training",
+      "state": "main"
+    },
+    {
+      "id": "106467",
+      "screen": "programs-training",
+      "state": "empty"
     },
     {
       "id": "160450",
