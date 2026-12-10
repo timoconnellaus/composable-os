@@ -86,7 +86,7 @@ export function MessageDraft({
         {hasSubject && (
           <span className="self-stretch text-sm font-medium text-foreground">{subject}</span>
         )}
-        <span className="self-stretch text-sm text-foreground">{text}</span>
+        <span className="self-stretch text-sm text-foreground whitespace-pre-line">{text}</span>
         {hasAttached && (
           <span className="self-stretch text-xs text-muted-foreground">{attached}</span>
         )}

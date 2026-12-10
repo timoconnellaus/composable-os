@@ -41,12 +41,20 @@ export const presses: { text: string; onPress: () => void; disabled: boolean }[]
 /** Each adjustable element last drawn, by its label: its value in words, and its actions. */
 export const adjustables = new Map<string, { value: string; act: (actionName: string) => void }>();
 
-/** What a screen reader hears of an element's state: ticked (or partly), selected, open. */
-function stateOf(state: Props["accessibilityState"]): Record<string, string> {
+/**
+ * What a screen reader hears of an element's state: ticked (or partly), selected, open. A phone
+ * part says it as aria-* props (react-native-web 0.21 ignores accessibilityState); an older one as
+ * accessibilityState. Both are heard.
+ */
+function stateOf(props: Props): Record<string, string> {
+  const state = props.accessibilityState;
   const said: Record<string, string> = {};
-  if (state?.checked !== undefined) said["data-checked"] = String(state.checked);
-  if (state?.selected !== undefined) said["data-selected"] = String(state.selected);
-  if (state?.expanded !== undefined) said["data-expanded"] = String(state.expanded);
+  const checked = props["aria-checked"] ?? state?.checked;
+  const selected = props["aria-selected"] ?? state?.selected;
+  const expanded = props["aria-expanded"] ?? state?.expanded;
+  if (checked !== undefined) said["data-checked"] = String(checked);
+  if (selected !== undefined) said["data-selected"] = String(selected);
+  if (expanded !== undefined) said["data-expanded"] = String(expanded);
   return said;
 }
 
@@ -67,7 +75,7 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
       ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
-      ...stateOf(props.accessibilityState),
+      ...stateOf(props),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),
     },
     children,

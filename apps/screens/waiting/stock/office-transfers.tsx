@@ -144,9 +144,13 @@ export interface OfficeTransfersViewProps {
   attention2: string;
   label: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
+  from: string;
+  to: string;
   detail: string;
   detail2: string;
   detail3: string;
+  from2: string;
+  to2: string;
   dataTableRows2: OfficeTransfersViewDataTableRow2[];
   markSentPress?: Partial<ComponentProps<typeof Button>>;
   workRows6: OfficeTransfersViewWorkRow4[];
@@ -207,9 +211,13 @@ export function OfficeTransfersView({
   attention2,
   label,
   cancelPress,
+  from,
+  to,
   detail,
   detail2,
   detail3,
+  from2,
+  to2,
   dataTableRows2,
   markSentPress,
   workRows6,
@@ -279,7 +287,7 @@ export function OfficeTransfersView({
         {loadListSent && (
           <PageHeader
             className="self-stretch md:hidden"
-            title={"Warehouse to Van 2" /* TODO-words */}
+            title={`${from} to ${to}` /* TODO-words */}
             description={description}
             count={false}
             back={
@@ -1121,7 +1129,7 @@ export function OfficeTransfersView({
                       }
                       hasSubtitle
                       subtitle={"Van 2's load list · 4 parts, 7 items" /* TODO-words */}
-                      title={"Warehouse to Van 2" /* TODO-words */}
+                      title={`${from} to ${to}` /* TODO-words */}
                     />
                     <WorkOrderSteps
                       className="md:h-auto self-stretch *:self-stretch w-auto"
@@ -1158,8 +1166,8 @@ export function OfficeTransfersView({
                         <>
                           <DataTableHead sort="off" label={"Part" /* TODO-words */} />
                           <DataTableHead sort="off" label={"To send" /* TODO-words */} />
-                          <DataTableHead sort="off" label={"In the Warehouse" /* TODO-words */} />
-                          <DataTableHead sort="off" label={"In Van 2" /* TODO-words */} />
+                          <DataTableHead sort="off" label={`In ${from2}` /* TODO-words */} />
+                          <DataTableHead sort="off" label={`In ${to2}` /* TODO-words */} />
                         </>
                       }
                       rows={dataTableRows2.map((dataTableRow) => (
@@ -1647,7 +1655,7 @@ export function OfficeTransfersView({
                         }
                       </Field>
                       <Field
-                        className="w-101.75 gap-1.5"
+                        className="self-stretch gap-1.5"
                         orientation="vertical"
                         data-invalid="true"
                       >
