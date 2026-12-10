@@ -1,8 +1,8 @@
 {
   "$comment": "Frames a code screen draws otherwise on purpose, each with why (design/tools/frames.mjs counts them apart), as parts-checks.json's intended. One line a frame, sorted by id.",
   "intended": {
-    "64881": "Day by van: the visits are the roster's crew places; the vans, drives, breaks, arrival windows and notes the design draws wait for runs (Plan the day)",
-    "65955": "Day by van on a phone: as 64881 (vans, drives, breaks and windows wait for runs)",
+    "64881": "Day by person: the visits are the roster's crew places; the vans, drives, breaks, arrival windows and notes the design draws wait for runs (Plan the day)",
+    "65955": "Day by person on a phone: as 64881 (vans, drives, breaks and windows wait for runs)",
     "85520": "Plan the day on a phone: the run is drawn by hand, one person's (the day by person); the order, drives and the van wait for an operation that plans runs and for equipment",
     "86558": "Send the runs: the day behind the dialog is drawn by hand by person, as 85520",
     "213191": "Plan the day on a phone, dark: as 85520"

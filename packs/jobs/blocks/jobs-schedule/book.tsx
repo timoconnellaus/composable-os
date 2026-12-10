@@ -1,6 +1,6 @@
 // Book a visit (stage 96 step 3): the sheet that books a job's visit at a time with its crew. The
 // sheet is generated from the design (book-view.tsx); the page it opens over is whichever page
-// opened it (the day by van, the visits to arrange), so the view's page places are left empty and
+// opened it (the day by person, the visits to arrange), so the view's page places are left empty and
 // only the sheet, drawn in a portal, shows.
 //
 // What is booked is the host's answer: x.jobs.bookVisit refuses the whole booking when anyone would

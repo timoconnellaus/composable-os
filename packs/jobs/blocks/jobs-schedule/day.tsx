@@ -29,7 +29,7 @@ import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rosterin
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { HourRow, NowLine, RunHead, VisitBlock } from "../ui-schedule/schedule.tsx";
-import { DayByVanView } from "./day-view.tsx";
+import { DayByPersonView } from "./day-view.tsx";
 import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
@@ -158,8 +158,8 @@ export function RunList({
     <>
       <RunHead
         className="self-stretch"
-        van={crewNames(run)}
-        crew=""
+        crew={crewNames(run)}
+        van=""
         licence={kindsOf(run)}
         start={startOf(run, zone)}
       />
@@ -182,7 +182,7 @@ function startOf(run: Run, zone: string): string {
   return first ? `First visit at ${formatClock(first.startsAt, zone)}` : "";
 }
 
-/** The day by crew, from the roster. */
+/** The day by person, from the roster. */
 export function ScheduleDay({
   rostering,
   jobs,
@@ -249,7 +249,7 @@ export function ScheduleDay({
           onMoved={onMoved}
         />
       )}
-      <DayByVanView
+      <DayByPersonView
         title={date}
         previousPress={{ onClick: () => setPicked(addDays(date, -1)) }}
         nextPress={{ onClick: () => setPicked(addDays(date, 1)) }}
@@ -259,14 +259,15 @@ export function ScheduleDay({
         buttonPress={{ ...book, "aria-label": "Book a visit" }}
         runHeads={runs.map((run) => ({
           id: run.key,
-          van: crewNames(run),
-          crew: "",
+          // The head leads with the person; their van waits for equipment.
+          crew: crewNames(run),
+          van: "",
           licence: kindsOf(run),
           start: startOf(run, zone),
         }))}
         toggleGroupItems={runs.map((run) => ({
           id: run.key,
-          van: crewNames(run),
+          person: crewNames(run),
           pressed: run.key === shown?.key,
           toggleGroupItemPress: { onClick: () => setChosen(run.key) },
         }))}

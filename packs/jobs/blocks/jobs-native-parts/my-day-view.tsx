@@ -44,9 +44,12 @@ export interface MyDayViewProps {
   phone: string;
   n: number;
   total: number;
+  role: string;
+  clientName: string;
+  clientPhone: string;
+  phonePress?: Partial<ComponentProps<typeof Fact>>;
   value: string;
   value2: string;
-  value3: string;
   crewNotes: string;
   day: string;
   day2: string;
@@ -117,9 +120,12 @@ export function MyDayView({
   phone,
   n,
   total,
+  role,
+  clientName,
+  clientPhone,
+  phonePress,
   value,
   value2,
-  value3,
   crewNotes,
   day,
   day2,
@@ -285,13 +291,19 @@ export function MyDayView({
                       {
                         <>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Tenant" /* TODO-words */} value={value} divider={false} />
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            {...phonePress}
+                          />
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={"Window" /* TODO-words */} value={value} divider />
                           </View>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Window" /* TODO-words */} value={value2} divider />
-                          </View>
-                          <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Work order" /* TODO-words */} value={value3} divider />
+                            <Fact label={"Work order" /* TODO-words */} value={value2} divider />
                           </View>
                         </>
                       }
@@ -342,13 +354,19 @@ export function MyDayView({
                       {
                         <>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Tenant" /* TODO-words */} value={value} divider={false} />
+                            <Fact label={role} value={clientName} divider={false} />
+                          </View>
+                          <Fact
+                            label={"Phone" /* TODO-words */}
+                            value={clientPhone}
+                            divider
+                            {...phonePress}
+                          />
+                          <View style={{ alignSelf: "stretch" }}>
+                            <Fact label={"Window" /* TODO-words */} value={value} divider />
                           </View>
                           <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Window" /* TODO-words */} value={value2} divider />
-                          </View>
-                          <View style={{ alignSelf: "stretch" }}>
-                            <Fact label={"Work order" /* TODO-words */} value={value3} divider />
+                            <Fact label={"Work order" /* TODO-words */} value={value2} divider />
                           </View>
                         </>
                       }

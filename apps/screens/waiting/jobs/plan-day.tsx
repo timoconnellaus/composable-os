@@ -40,7 +40,7 @@ export interface PlanDayViewRunHead {
 
 export interface PlanDayViewToggleGroupItem {
   id: string;
-  van: string;
+  person: string;
   toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   pressed: boolean;
 }
@@ -89,6 +89,8 @@ export interface PlanDayViewProps {
   sum2: string;
   start3: string;
   sum3: string;
+  start4: string;
+  sum4: string;
   runHeads: PlanDayViewRunHead[];
   day2: ReactNode;
   detail: string;
@@ -101,7 +103,7 @@ export interface PlanDayViewProps {
   count: number;
   day3: ReactNode;
   address: string;
-  van4: string;
+  van5: string;
   day4: ReactNode;
   day5: ReactNode;
   toldCards: PlanDayViewToldCard[];
@@ -140,6 +142,8 @@ export function PlanDayView({
   sum2,
   start3,
   sum3,
+  start4,
+  sum4,
   runHeads,
   day2,
   detail,
@@ -152,7 +156,7 @@ export function PlanDayView({
   count,
   day3,
   address,
-  van4,
+  van5,
   day4,
   day5,
   toldCards,
@@ -187,7 +191,7 @@ export function PlanDayView({
             back={
               <PageBack href={pageHeaderHref}>
                 <PageBackMark />
-                {"Day by van" /* TODO-words */}
+                {"Day by person" /* TODO-words */}
               </PageBack>
             }
             actions={
@@ -204,7 +208,7 @@ export function PlanDayView({
           back={
             <PageBack href={pageHeaderHref}>
               <PageBackMark />
-              {"Day by van" /* TODO-words */}
+              {"Day by person" /* TODO-words */}
             </PageBack>
           }
         />
@@ -218,7 +222,7 @@ export function PlanDayView({
             back={
               <PageBack href={pageHeaderHref}>
                 <PageBackMark />
-                {"Day by van" /* TODO-words */}
+                {"Day by person" /* TODO-words */}
               </PageBack>
             }
             actions={
@@ -239,7 +243,7 @@ export function PlanDayView({
             back={
               <PageBack href={pageHeaderHref}>
                 <PageBackMark />
-                {"Day by van" /* TODO-words */}
+                {"Day by person" /* TODO-words */}
               </PageBack>
             }
           />
@@ -285,10 +289,10 @@ export function PlanDayView({
         {before && (
           <div className="flex flex-col gap-2.5 items-start self-stretch max-md:hidden">
             <span className="self-stretch text-sm font-semibold text-foreground">
-              {"Vans" /* TODO-words */}
+              {"People" /* TODO-words */}
             </span>
             <div className="flex gap-3 items-start self-stretch">
-              <div className="flex flex-col gap-4 p-3 items-start min-w-0 flex-1 bg-card border border-border rounded-md">
+              <div className="flex flex-col gap-4 p-3 items-start w-58.75 shrink-0 bg-card border border-border rounded-md">
                 <RunHead
                   className="self-stretch"
                   crew={"Sam Okafor" /* TODO-words */}
@@ -299,10 +303,10 @@ export function PlanDayView({
                   van={"Van 1" /* TODO-words */}
                 />
               </div>
-              <div className="flex flex-col gap-4 p-3 items-start min-w-0 flex-1 bg-card border border-border rounded-md">
+              <div className="flex flex-col gap-4 p-3 items-start w-58.75 shrink-0 bg-card border border-border rounded-md">
                 <RunHead
                   className="self-stretch"
-                  crew={"Dale Nguyen with Liam Kelly" /* TODO-words */}
+                  crew={"Dale Nguyen" /* TODO-words */}
                   hasSum
                   licence={"Plumber" /* TODO-words */}
                   start={start2}
@@ -310,14 +314,25 @@ export function PlanDayView({
                   van={"Van 2" /* TODO-words */}
                 />
               </div>
-              <div className="flex flex-col gap-4 p-3 items-start min-w-0 flex-1 bg-card border border-border rounded-md">
+              <div className="flex flex-col gap-4 p-3 items-start w-58.75 shrink-0 bg-card border border-border rounded-md">
+                <RunHead
+                  className="self-stretch"
+                  crew={"Liam Kelly" /* TODO-words */}
+                  hasSum
+                  licence={"Plumber" /* TODO-words */}
+                  start={start3}
+                  sum={sum3}
+                  van={"Van 2" /* TODO-words */}
+                />
+              </div>
+              <div className="flex flex-col gap-4 p-3 items-start w-58.75 shrink-0 bg-card border border-border rounded-md">
                 <RunHead
                   className="self-stretch"
                   crew={"Priya Shah" /* TODO-words */}
                   hasSum
                   licence={"Plumber, gasfitter" /* TODO-words */}
-                  start={start3}
-                  sum={sum3}
+                  start={start4}
+                  sum={sum4}
                   van={"Van 3" /* TODO-words */}
                 />
               </div>
@@ -521,7 +536,7 @@ export function PlanDayView({
         )}
         <ToggleGroup
           className="self-stretch *:self-stretch w-auto md:hidden"
-          value={toggleGroupItems.find((item) => item.pressed)?.van ?? ""}
+          value={toggleGroupItems.find((item) => item.pressed)?.person ?? ""}
           type="single"
           variant="outline"
           size="default"
@@ -531,10 +546,10 @@ export function PlanDayView({
             <ToggleGroupItem
               key={toggleGroupItem.id}
               className="h-11 min-w-11"
-              value={toggleGroupItem.van}
+              value={toggleGroupItem.person}
               {...toggleGroupItem.toggleGroupItemPress}
             >
-              {toggleGroupItem.van}
+              {toggleGroupItem.person}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -566,7 +581,7 @@ export function PlanDayView({
                   content={runHeads.map((runHead) => (
                     <RunHead
                       key={runHead.id}
-                      className="w-75 shrink-0"
+                      className="w-56.25 shrink-0"
                       crew={runHead.crew}
                       hasSum
                       licence={runHead.licence}
@@ -583,7 +598,7 @@ export function PlanDayView({
                   {runHeads.map((runHead) => (
                     <RunHead
                       key={runHead.id}
-                      className="min-w-0 flex-1"
+                      className="w-56.25 shrink-0"
                       crew={runHead.crew}
                       hasSum
                       licence={runHead.licence}
@@ -644,9 +659,7 @@ export function PlanDayView({
                   variant="default"
                   size="touch"
                   {...sendRunsPress}
-                >
-                  {"Send 3 runs" /* TODO-words */}
-                </Button>
+                >{`Send ${count} runs` /* TODO-words */}</Button>
                 <Button
                   className="h-11 self-stretch w-auto"
                   variant="outline"
@@ -707,9 +720,9 @@ export function PlanDayView({
                     <Button className="h-9" variant="outline" size="default" {...cancelPress}>
                       {"Cancel" /* TODO-words */}
                     </Button>
-                    <Button className="h-9" variant="default" size="default" {...sendRunsPress}>
-                      {"Send 3 runs" /* TODO-words */}
-                    </Button>
+                    <Button className="h-9" variant="default" size="default" {...sendRunsPress}>{
+                      `Send ${count} runs` /* TODO-words */
+                    }</Button>
                   </>
                 }
               </DialogFooter>
@@ -723,12 +736,12 @@ export function PlanDayView({
         <>
           {moved && (
             <div className="contents max-md:hidden max-md:hidden">
-              {/* On the action that raises it: toast.message("{`${address} moved to ${van4}` /* TODO-words * /}", { description: "Driving is up 2 min. Every visit is still inside its window." /* TODO-words * /, action: undoAction }) */}
+              {/* On the action that raises it: toast.message("{`${address} moved to ${van5}` /* TODO-words * /}", { description: "Driving is up 2 min. Every visit is still inside its window." /* TODO-words * /, action: undoAction }) */}
             </div>
           )}
           {refused && (
             <div className="contents max-md:hidden max-md:hidden">
-              {/* On the action that raises it: toast.error("{`${address} can't go on ${van4}` /* TODO-words * /}", { description: "Gas heater service needs a gasfitter. Dale Nguyen and Liam Kelly are not licensed for gas work." /* TODO-words * / }) */}
+              {/* On the action that raises it: toast.error("{`${address} can't go on ${van5}` /* TODO-words * /}", { description: "Gas heater service needs a gasfitter. Dale Nguyen and Liam Kelly are not licensed for gas work." /* TODO-words * / }) */}
             </div>
           )}
           {sent && (

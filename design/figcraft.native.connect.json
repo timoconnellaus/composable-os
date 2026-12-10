@@ -138,7 +138,7 @@
       "language": "react",
       "importPath": "./native-base/fact.tsx",
       "name": "Fact",
-      "template": "<Fact label={label} value={value} divider={divider} />",
+      "template": "<Fact label={label} value={value} divider={divider} pressable={pressable} />",
       "source": "blocks/native-base/fact.tsx"
     },
     {

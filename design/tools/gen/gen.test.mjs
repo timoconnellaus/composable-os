@@ -1144,7 +1144,7 @@ describe("layers placed by position", () => {
       file: "design/apps/trade.figcraft",
       id: "64881",
       phone: "65955",
-      name: "DayByVanView",
+      name: "DayByPersonView",
       page: true,
       literal: true,
       draw: "run",
@@ -2470,6 +2470,27 @@ describe("a phone or tablet page that fills its place and centres what it holds"
   });
 });
 
+describe("a part drawn pressable", () => {
+  it("is pressed where a screen draws it, named for its label (My day's Phone)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "88827",
+      name: "MyDayView",
+      native: true,
+      literal: true,
+      page: true,
+      draw: "map",
+      optional: "trade.myDay.backAbout,trade.myDay.backAt,startPress,finishPress",
+      states:
+        "onTheWay=88975,arrived=89279,onSite=307828,done=89599,none=89749,noSignal=89867,pulledUp=90023,added=90225",
+      out: "packs/jobs/blocks/jobs-native-parts/my-day-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("phonePress?: Partial<ComponentProps<typeof Fact>>;");
+    expect(r.code).toMatch(/value=\{clientPhone\}[^>]*\{\.\.\.phonePress\}/);
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
@@ -3006,6 +3027,36 @@ describe("a screen from its frame", () => {
       out: "packages/ui/src/components/schedule.tsx",
     });
     expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
+  });
+
+  it("has each state a part is drawn chosen in say so (DataTableRow's ticked row and its open one)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "DataTableRow",
+      name: "DataTableRow",
+      out: "packages/ui/src/components/data-table.tsx",
+    });
+    expect(r.code).toMatch(
+      /aria-current=\{state === "selected" \|\| state === "active" \? true : undefined\}/,
+    );
+  });
+
+  it("draws a table's open row in its state, its name the row's data where the open panel keys it (95056)", () => {
+    // The open part's name in its row is keyed as the panel's title that says it too; every other
+    // row draws its name as words, so the rows are one list and the open one's state is its own.
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "95056",
+      name: "PartOpenView",
+      literal: true,
+      page: true,
+      out: "apps/screens/waiting/stock/office-stock.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("state={dataTableRow.state}");
+    const rows = (r.fixture ?? []).flatMap((s) => s.props.dataTableRows ?? []);
+    expect(rows.map((row) => row.state)).toContain("active");
+    expect(rows.find((row) => row.state === "active")?.value).toBe("PVC trap 50 mm");
   });
 
   it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {

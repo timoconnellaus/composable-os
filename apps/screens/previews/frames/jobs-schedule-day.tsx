@@ -1,4 +1,4 @@
-// The sample data of DayByVanView's frames (design/apps/trade.figcraft#64881), written by design/tools/gen.mjs
+// The sample data of DayByPersonView's frames (design/apps/trade.figcraft#64881), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json). The
 // day is drawn by hand (day.tsx): its runs are the design's visits, as the roster gives them.
@@ -8,7 +8,7 @@ import {
   DayDrawing,
   RunList,
 } from "../../../../packs/jobs/blocks/jobs-schedule/day.tsx";
-import type { DayByVanViewProps } from "../../../../packs/jobs/blocks/jobs-schedule/day-view.tsx";
+import type { DayByPersonViewProps } from "../../../../packs/jobs/blocks/jobs-schedule/day-view.tsx";
 
 const ZONE = "Australia/Sydney";
 const DATE = "2026-12-08";
@@ -123,12 +123,12 @@ const shared = {
   title: DATE,
   runHeads: runs.map((r) => ({
     id: r.key,
-    van: crewNames(r),
-    crew: "",
+    crew: crewNames(r),
+    van: "",
     licence: [...new Set(r.visits.map((v) => v.kind))].join(", "),
     start: `First visit at ${r.visits[0]?.startsAt.slice(11, 16)}`,
   })),
-  toggleGroupItems: runs.map((r, i) => ({ id: r.key, van: crewNames(r), pressed: i === 0 })),
+  toggleGroupItems: runs.map((r, i) => ({ id: r.key, person: crewNames(r), pressed: i === 0 })),
   day: <DayDrawing runs={runs} zone={ZONE} now={NOW} />,
   run: <RunList run={runs[0]} zone={ZONE} now={NOW} />,
 };
@@ -138,4 +138,4 @@ export const fixture = {
   main: shared,
   /** Frame 65955. */
   mainPhone: shared,
-} satisfies Record<string, Partial<DayByVanViewProps>>;
+} satisfies Record<string, Partial<DayByPersonViewProps>>;
