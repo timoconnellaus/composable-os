@@ -2543,6 +2543,32 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/\brole\d*: string;/);
   });
 
+  it("gives a part the gap its instance changes, and a slot whose gap it changes a box with it (a sheet's fields)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "45652",
+      name: "NewPropertyView",
+      literal: true,
+      page: true,
+      out: "apps/screens/waiting/jobs/new-property.tsx",
+    });
+    expect(r.code).toMatch(/<Field className="self-stretch gap-1\.5"/);
+    expect(r.code).toMatch(/<div className="flex flex-col gap-3 self-stretch">\s*<Field/);
+  });
+
+  it("draws a fill pinned to every side of its box as a layer under what the box holds (PlanCell's shade)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "PlanCell",
+      name: "PlanCellLook",
+      local: true,
+      press: "root",
+      out: "packages/ui/src/components/plan-grid.tsx",
+    });
+    expect(r.code).toMatch(/\{shaded && <(div|span) className="absolute inset-0 -z-10 bg-[\w/-]+"/);
+    expect(r.code).toMatch(/relative isolate/);
+  });
+
   it("gives an open sheet one close, when its link leaves it to the code too", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
