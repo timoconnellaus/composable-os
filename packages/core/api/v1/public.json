@@ -113,7 +113,7 @@
     },
     {
       "name": "capacity.get",
-      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. Read-only; claims nothing.",
+      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in. Read-only; claims nothing.",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -199,6 +199,24 @@
                 "type": "null"
               }
             ]
+          },
+          "waitlist": {
+            "description": "Only on a record something can wait for (a class whose bookings have a waitlist)",
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many wait for a place (never who)"
+              },
+              "closesAt": {
+                "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["waiting", "closesAt"],
+            "additionalProperties": false
           }
         },
         "required": ["object", "id", "status"],
@@ -3319,7 +3337,7 @@
     },
     {
       "name": "x.bookings.classGet",
-      "description": "One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Not found once it is not scheduled. Never who is booked. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left, and how many wait and until when its waitlist moves people in. Not found once it is not scheduled. Never who is booked. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -3439,6 +3457,31 @@
                 },
                 "required": ["status"],
                 "additionalProperties": false
+              },
+              "waitlist": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "waiting": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many wait for a place (never who)"
+                      },
+                      "closesAt": {
+                        "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["waiting", "closesAt"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
               }
             },
             "required": [
@@ -3451,7 +3494,8 @@
               "room",
               "staffMember",
               "notes",
-              "places"
+              "places",
+              "waitlist"
             ],
             "additionalProperties": false
           }
@@ -3464,7 +3508,7 @@
     },
     {
       "name": "x.bookings.timetable",
-      "description": "The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left, and how many wait and until when its waitlist moves people in. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["public"],
       "kind": "query",
@@ -3620,6 +3664,31 @@
                   },
                   "required": ["status"],
                   "additionalProperties": false
+                },
+                "waitlist": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "How many wait for a place (never who)"
+                        },
+                        "closesAt": {
+                          "description": "When the waitlist stops moving people in (ISO 8601); null when not known",
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["waiting", "closesAt"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The class's waitlist, as the host tells anyone; null when the host gave none"
                 }
               },
               "required": [
@@ -3632,7 +3701,8 @@
                 "room",
                 "staffMember",
                 "notes",
-                "places"
+                "places",
+                "waitlist"
               ],
               "additionalProperties": false
             }

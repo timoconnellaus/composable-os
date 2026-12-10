@@ -3376,7 +3376,8 @@ its pool's, and the claim row. A CHECK and a trigger refuse a counter past its p
 batch, order included, is not applied; the refusal is `invalid_input` with the numbers, naming the
 counter that refused. Confirm and release are three statements each, idempotent, with no clock: the
 owner (an order, from stage 25) calls them. Records carry read-only `held`, `taken` and `available`;
-`capacity.get` gives staff the numbers and outsiders only what `show` allows;
+`capacity.get` gives staff the numbers and outsiders only what `show` allows (and, on a record a
+waitlist waits for, how many wait and its cut-off, never who: ADR 0433's 2026-12-10 amendment);
 `rec_capacity` and `rec_capacity_claim` are queryable.
 
 **`stock`** (stage 37, [ADR 0680](adr/0680-the-stock-behaviour.md), `packages/sdk/src/stock.ts`,

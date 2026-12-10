@@ -176,6 +176,26 @@ export function placesLabel(places: TimetableClass["places"]): string {
   return places.available === 1 ? "1 place left" : `${places.available} places left`;
 }
 
+/** "Full · 1 waiting": a class's places and, once it is full, how many wait (the host's count). */
+export function placesAndWaiting(klass: Pick<TimetableClass, "places" | "waitlist">): string {
+  const waiting = klass.waitlist?.waiting ?? 0;
+  const places = placesLabel(klass.places);
+  return klass.places.status === "sold_out" && waiting > 0
+    ? `${places} · ${waiting} waiting`
+    : places;
+}
+
+/** "Wed 9 Dec, 3:30 pm": until when a class's waitlist moves people in, in its own zone. */
+export function waitlistCloses(
+  klass: Pick<TimetableClass, "waitlist" | "timeZone">,
+  locale?: string,
+): string {
+  const at = klass.waitlist?.closesAt;
+  if (!at) return "";
+  const zone = klass.timeZone;
+  return `${formatDay(at, { zone, weekday: "short", year: false, locale })}, ${formatClock(at, zone)}`;
+}
+
 /** The message to show for a refusal the host gave (with when booking opens, if it said). */
 export function refusalMessage(
   result: { message: string; opensAt: string | null; reason: string },

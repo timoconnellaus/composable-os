@@ -25237,7 +25237,7 @@
     },
     {
       "name": "capacity.get",
-      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. Read-only; claims nothing.",
+      "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. A record something can wait for (a class) also says how many wait, never who, and when its waitlist stops moving people in. Read-only; claims nothing.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -25358,6 +25358,30 @@
                 "type": "null"
               }
             ]
+          },
+          "waitlist": {
+            "description": "Only on a record something can wait for (a class whose bookings have a waitlist)",
+            "type": "object",
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many wait for a place (never who)"
+              },
+              "closesAt": {
+                "description": "When the waitlist stops moving people in (ISO 8601); null when it cannot be worked out",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "waiting",
+              "closesAt"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -119296,7 +119320,7 @@
     },
     {
       "name": "x.bookings.classList",
-      "description": "A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -119498,6 +119522,13 @@
                     "null"
                   ]
                 },
+                "cancelBy": {
+                  "description": "While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "healthNote": {
                   "description": "A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown.",
                   "type": [
@@ -119521,6 +119552,7 @@
                 "holderId",
                 "bookedBy",
                 "promotedAt",
+                "cancelBy",
                 "healthNote",
                 "passedOver"
               ],
