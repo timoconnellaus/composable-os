@@ -503,11 +503,18 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     await card.getByRole("button", { name: "Save" }).click();
     await expect(card).toContainText(piece);
 
-    const saved = await op<{ values: { equipment: string[] } }>(page.request, "record.get", {
-      object: "programs.exercise",
-      id: bank.row,
-    });
-    expect(saved.values.equipment).toEqual(["rings", expect.stringMatching(/^sandbag/)]);
+    // The save is done when the host holds it (the card shows the edit before then).
+    await expect
+      .poll(
+        async () =>
+          (
+            await op<{ values: { equipment: string[] | null } }>(page.request, "record.get", {
+              object: "programs.exercise",
+              id: bank.row,
+            })
+          ).values.equipment,
+      )
+      .toEqual(["rings", expect.stringMatching(/^sandbag/)]);
 
     // A short list (body areas, seven) has an Add button for the admin.
     await card.getByRole("button", { name: "Edit Details" }).click();
