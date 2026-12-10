@@ -62,6 +62,7 @@ export interface MessageDraftProps extends Omit<ComponentProps<"div">, "children
   text: string;
   hasAttached?: boolean;
   attached?: string;
+  hasActions?: boolean;
   actions?: ReactNode;
   className?: string;
 }
@@ -73,6 +74,7 @@ export function MessageDraft({
   text,
   hasAttached = false,
   attached,
+  hasActions = true,
   actions,
   className,
   ...props
@@ -89,9 +91,11 @@ export function MessageDraft({
           <span className="self-stretch text-xs text-muted-foreground">{attached}</span>
         )}
       </div>
-      <div className="flex gap-2 md:justify-end items-start self-stretch max-md:flex-col">
-        {actions}
-      </div>
+      {hasActions && (
+        <div className="flex gap-2 md:justify-end items-start self-stretch max-md:flex-col">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

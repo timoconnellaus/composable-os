@@ -255,7 +255,7 @@
       "language": "react",
       "name": "Command",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<Command>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><CalendarIcon />Calendar</CommandItem>\n      <CommandItem><UsersIcon />Find a member</CommandItem>\n      <CommandItem><InboxIcon />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><UserIcon />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCardIcon />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</Command>"
+      "template": "<Command>\n  {input}\n  <CommandList>{content}</CommandList>\n</Command>"
     },
     {
       "component": "CommandDialog",
@@ -287,7 +287,7 @@
       "language": "react",
       "name": "CommandInput",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<CommandInput placeholder={placeholder} />"
+      "template": "<CommandInput placeholder={placeholder} value={…} onValueChange={…} />"
     },
     {
       "component": "CommandItem",
@@ -518,7 +518,7 @@
       "language": "react",
       "name": "DropdownMenuRadioItem",
       "source": "packages/ui/src/components/dropdown-menu.tsx",
-      "template": "<DropdownMenuRadioItem value={label}{disabled ? \" disabled\" : \"\"}>{label}</DropdownMenuRadioItem>"
+      "template": "<DropdownMenuRadioItem value={…}{disabled ? \" disabled\" : \"\"}>{label}</DropdownMenuRadioItem>"
     },
     {
       "component": "DropdownMenuSeparator",
@@ -856,7 +856,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/messages",
       "name": "MessageDraft",
-      "template": "<MessageDraft actions={actions} attached={attached} hasAttached={hasAttached} hasSubject={hasSubject} subject={subject} text={text} to={to} />",
+      "template": "<MessageDraft actions={actions} attached={attached} hasActions={hasActions} hasAttached={hasAttached} hasSubject={hasSubject} subject={subject} text={text} to={to} />",
       "source": "packages/ui/src/components/messages.tsx"
     },
     {
@@ -1126,7 +1126,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanCell",
-      "template": "<PlanCell state={state} hasSecond={hasSecond} second={second} value={value} shaded={shaded} />",
+      "template": "<PlanCell state={state} shaded={shaded} hasSecond={hasSecond} second={second} value={value} />",
       "source": "packages/ui/src/components/plan-grid.tsx",
       "values": {
         "state": {
@@ -2773,6 +2773,14 @@
       "language": "react",
       "name": "XIcon",
       "template": "<XIcon />"
+    },
+    {
+      "component": "DropdownMenuRadioGroup",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuRadioGroup",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuRadioGroup value={…}>{items}</DropdownMenuRadioGroup>"
     }
   ],
   "version": 1

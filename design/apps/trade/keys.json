@@ -5323,7 +5323,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -5406,13 +5406,11 @@
       "Tempe": "{where}",
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Visit booked, Chloe Davies texted": "{what}",
       "Wed 9 Dec, 8 to 10 am": "{window}",
       "Week of Monday 7 December": "{title}",
       "Window": "trade.schedule.visit.window",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / A visit open · phone": {
       "0405 555 334": "{phone}",
@@ -5464,12 +5462,10 @@
       "Summer Hill": "{where}",
       "Tempe": "{where}",
       "Text": "trade.common.text",
-      "Van 2": "{what}",
       "Visit booked, Chloe Davies texted": "{what}",
       "Wed 9 Dec, 8 to 10 am": "{window}",
       "Week of 7 Dec": "{title}",
-      "Window": "trade.schedule.visit.window",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window": "trade.schedule.visit.window"
     },
     "Scheduling / A week with someone on leave": {
       "4 h": "{what}",
@@ -5559,7 +5555,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -5640,11 +5636,9 @@
       "Thu 10 Dec, 10 am to 12 pm": "{title}",
       "Thu 10 Dec, 8 to 10 am": "{title}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Week of Monday 7 December": "{title}",
       "Who is told": "trade.moveVisit.told",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / A · A sheet, the new time then who is told · phone": {
       "10 am to 12 pm": "{time}",
@@ -5689,10 +5683,8 @@
       "Tempe": "{where}",
       "Thu 10 Dec, 10 am to 12 pm": "{title}",
       "Thu 10 Dec, 8 to 10 am": "{title}",
-      "Van 2": "{what}",
       "Week of 7 Dec": "{title}",
-      "Who is told": "trade.moveVisit.told",
-      "With Dale": "trade.schedule.away.withDale"
+      "Who is told": "trade.moveVisit.told"
     },
     "Scheduling / A · Each van's run on the clock": {
       "10 min drive": "trade.schedule.drive",
@@ -5824,6 +5816,7 @@
       "Apprentice · 32 h": "{line}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -5902,10 +5895,10 @@
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
       "Van 1": "{where}",
+      "Van 2": "{where}",
       "Van 3": "{where}",
       "Warehouse": "{where}",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / A · Week, one row per person · phone": {
       "10 am to 12 pm": "{time}",
@@ -5957,11 +5950,11 @@
       "Thu 10": "{day}",
       "Tue 8": "{day}",
       "Van 1": "{where}",
+      "Van 2": "{where}",
       "Van 3": "{where}",
       "Warehouse": "{where}",
       "Wed 9": "{day}",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / Add a shift": {
       "11:30 am": "{finishes}",
@@ -6587,15 +6580,20 @@
     "Scheduling / Arrived at a visit": {
       "$300": "{value}",
       "8 to 10 am": "{value}",
-      "88 Marion Street, Leichhardt": "{text}",
+      "88 Marion Street, Leichhardt": "{address}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Belle & Hart BH‑11885": "{value}",
-      "Blocked kitchen sink": "{text}",
+      "Blocked kitchen sink": "{job}",
       "Chloe Davies, 0405 555 334": "{value}",
+      "Dog in the back yard. The side gate is locked: knock at the front door.": "{crewNotes}",
+      "Spending limit": "trade.myDay.fact.spendingLimit",
       "Start visit": "trade.myDay.visit.start",
-      "Visit 2 of 5 · arrived 7:59 am": "{text}"
+      "Tenant": "trade.myDay.fact.tenant",
+      "Visit 2 of 5 · arrived 7:59 am": "trade.myDay.visitArrived: Visit {n} of {total} · arrived {time}",
+      "Window": "trade.myDay.fact.window",
+      "Work order": "trade.myDay.fact.workOrder"
     },
     "Scheduling / B · Day, one column per van": {
       "10 min drive": "trade.schedule.drive",
@@ -6727,7 +6725,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -6799,12 +6797,10 @@
       "Tempe": "{where}",
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Was 8 to 10 am": "trade.schedule.chip.free",
       "Week by person": "trade.shell.tab.weekByPerson",
       "Who is told": "trade.moveVisit.told",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / B · On the schedule, with who is told across the top · phone": {
       "10 am to 12 pm": "{time}",
@@ -6814,7 +6810,7 @@
       "9 to 11 am": "{time}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Blocked kitchen sink · Belle & Hart BH‑11885 · from Wed 9 Dec, 8 to 10 am to Thu 10 Dec, 10 am to 12 pm, Sam": "{description}",
       "Dale Nguyen": "{name}",
       "Dulwich Hill": "{where}",
@@ -6892,7 +6888,7 @@
       "8 h": "{what}",
       "Apprentice · 30 h, and 8 h at TAFE": "{line}",
       "Approve all 5": "trade.time.action.approveAll",
-      "At TAFE": "trade.roster.away.atTafe",
+      "At TAFE": "{time}",
       "Dale Nguyen": "{name}",
       "Fri 4 Dec": "{day}",
       "Home": "trade.shell.menu.home",
@@ -7288,7 +7284,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -7369,11 +7365,9 @@
       "Thu 10 Dec, 10 am to 12 pm": "{title}",
       "Thu 10 Dec, 8 to 10 am": "{title}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Week of Monday 7 December": "{title}",
       "Who is told": "trade.moveVisit.told",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / Move a visit, the client can't make it · dark": {
       "10 am to 12 pm": "{time}",
@@ -7386,7 +7380,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -7467,11 +7461,9 @@
       "Thu 10 Dec, 10 am to 12 pm": "{title}",
       "Thu 10 Dec, 8 to 10 am": "{title}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Week of Monday 7 December": "{title}",
       "Who is told": "trade.moveVisit.told",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / Move a visit, the client can't make it · dark · phone": {
       "10 am to 12 pm": "{time}",
@@ -7516,10 +7508,8 @@
       "Tempe": "{where}",
       "Thu 10 Dec, 10 am to 12 pm": "{title}",
       "Thu 10 Dec, 8 to 10 am": "{title}",
-      "Van 2": "{what}",
       "Week of 7 Dec": "{title}",
-      "Who is told": "trade.moveVisit.told",
-      "With Dale": "trade.schedule.away.withDale"
+      "Who is told": "trade.moveVisit.told"
     },
     "Scheduling / Move a visit, the client can't make it · phone": {
       "10 am to 12 pm": "{time}",
@@ -7564,10 +7554,8 @@
       "Tempe": "{where}",
       "Thu 10 Dec, 10 am to 12 pm": "{title}",
       "Thu 10 Dec, 8 to 10 am": "{title}",
-      "Van 2": "{what}",
       "Week of 7 Dec": "{title}",
-      "Who is told": "trade.moveVisit.told",
-      "With Dale": "trade.schedule.away.withDale"
+      "Who is told": "trade.moveVisit.told"
     },
     "Scheduling / Move a visit, the crew is off sick": {
       "1": "{count}",
@@ -7712,17 +7700,17 @@
       "Window 12 to 2 pm · 1 h · Gasfitter": "{fact}"
     },
     "Scheduling / My day before the first drive": {
-      "301 King Street, Newtown": "{text}",
-      "5 visits today": "{text}",
+      "301 King Street, Newtown": "{address}",
+      "5 visits today": "trade.myDay.visitsToday: {count} visits today",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Back at the Warehouse about 1:43 pm": "{text}",
-      "First visit · arrive by 6:27 am": "{text}",
-      "No hot water at the kitchen sink · Leo Marchetti": "{text}",
-      "Start driving to 301 King Street": "trade.myDay.drive.start",
-      "Wednesday 9 December": "{text}",
-      "Window before 7 am · 12 min drive": "{text}"
+      "Back at the Warehouse about 1:43 pm": "trade.myDay.backAbout: Back at the {depot} about {time}",
+      "First visit · arrive by 6:27 am": "trade.myDay.firstVisit: First visit · arrive by {time}",
+      "No hot water at the kitchen sink · Leo Marchetti": "{job}",
+      "Start driving to 301 King Street": "trade.myDay.drive.start: Start driving to {address}",
+      "Wednesday 9 December": "{date}",
+      "Window before 7 am · 12 min drive": "{window}"
     },
     "Scheduling / No shifts set for the week": {
       "Copy the shifts from 14 December": "trade.roster.empty.action",
@@ -7740,7 +7728,11 @@
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Cancel the text to Chloe": "trade.myDay.text.cancel"
+      "Cancel the text to Chloe": "trade.myDay.text.cancel",
+      "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
+      "No signal. The run as it was at 7:41 am.": "trade.myDay.noSignal.runAsAt: No signal. The run as it was at {time}.",
+      "Text not sent: no signal. It sends when the signal is back.": "trade.myDay.noSignal.textNotSent",
+      "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
     "Scheduling / No time off asked for or booked": {
       "Home": "trade.shell.menu.home",
@@ -7774,24 +7766,31 @@
     "Scheduling / No visits today": {
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
-      "@Native / Tab: Van stock": "trade.app.tab.vanStock"
+      "@Native / Tab: Van stock": "trade.app.tab.vanStock",
+      "No visits today": "trade.myDay.empty.title",
+      "The office has not sent a run for Wednesday 9 December.": "trade.myDay.empty.line: The office has not sent a run for {day}."
     },
     "Scheduling / On the way to a visit": {
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Send text to Chloe": "trade.myDay.text.send"
+      "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
+      "Send text to Chloe": "trade.myDay.text.send",
+      "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
     "Scheduling / On the way to a visit · Dark": {
-      "8 min away": "{text}",
-      "88 Marion Street, Leichhardt": "{text}",
+      "8 min away": "trade.myDay.minAway: {minutes} min away",
+      "88 Marion Street, Leichhardt": "{address}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Arriving 8:00 am": "{text}",
-      "Blocked kitchen sink · Chloe Davies, tenant": "{text}",
+      "Arriving 8:00 am": "trade.myDay.arriving: Arriving {time}",
+      "Blocked kitchen sink · Chloe Davies, tenant": "{job}",
+      "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
       "Send text to Chloe": "trade.myDay.text.send",
-      "Window 8 to 10 am": "{text}"
+      "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}",
+      "Visit 2 of 5": "trade.myDay.visitOf: Visit {n} of {total}",
+      "Window 8 to 10 am": "{window}"
     },
     "Scheduling / One visit fits no run": {
       "1 visit fits no run": "trade.planDay.alert.title",
@@ -8214,15 +8213,20 @@
       "Week of 7 Dec": "trade.roster.week.titlePhone: Week of {weekStart}"
     },
     "Scheduling / Running late for a window": {
-      "11 min away": "{text}",
-      "15 Crystal Street, Petersham": "{text}",
+      "11 min away": "trade.myDay.minAway: {minutes} min away",
+      "15 Crystal Street, Petersham": "{address}",
+      "5 min after the window ends": "trade.myDay.lateBy: {minutes} min after the window ends",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Arriving 11:05 am": "{text}",
-      "Gas heater service · Margaret Doyle": "{text}",
+      "Arriving 11:05 am": "trade.myDay.arriving: Arriving {time}",
+      "Gas heater service · Margaret Doyle": "{job}",
+      "Hi Margaret, your plumber from Marsh Plumbing & Gas is running late and will arrive about 11:05 am, just after the 9 to 11 am window. Reply here if that no longer suits.": "{message}",
+      "Jo Marsh at the office was told at 10:54 am.": "trade.myDay.late.officeTold: {name} at the office was told at {time}.",
       "Send text to Margaret": "trade.myDay.text.send",
-      "Window 9 to 11 am": "{text}"
+      "Text to Margaret Doyle · 0416 555 247": "trade.myDay.textTo: Text to {name} · {phone}",
+      "Visit 3 of 5": "trade.myDay.visitOf: Visit {n} of {total}",
+      "Window 9 to 11 am": "{window}"
     },
     "Scheduling / Runs planned": {
       "10 min drive": "trade.schedule.drive",
@@ -8371,7 +8375,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -8443,10 +8447,8 @@
       "Tempe": "{where}",
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Week of Monday 7 December": "{title}",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / Schedule week · dark": {
       "10 am to 12 pm": "{time}",
@@ -8459,7 +8461,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -8531,10 +8533,8 @@
       "Tempe": "{where}",
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Week of Monday 7 December": "{title}",
-      "Window ends 12 pm": "trade.schedule.chip.windowEnds",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "trade.schedule.chip.windowEnds"
     },
     "Scheduling / Schedule week · dark · phone": {
       "10 am to 12 pm": "{time}",
@@ -8573,11 +8573,9 @@
       "Tempe": "{where}",
       "Thu 10": "{day}",
       "Tue 8": "{day}",
-      "Van 2": "{what}",
       "Wed 9": "{day}",
       "Week of 7 Dec": "{title}",
-      "Window ends 12 pm": "{note}",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "{note}"
     },
     "Scheduling / Schedule week · phone": {
       "10 am to 12 pm": "{time}",
@@ -8616,11 +8614,9 @@
       "Tempe": "{where}",
       "Thu 10": "{day}",
       "Tue 8": "{day}",
-      "Van 2": "{what}",
       "Wed 9": "{day}",
       "Week of 7 Dec": "{title}",
-      "Window ends 12 pm": "{note}",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "{note}"
     },
     "Scheduling / Send the runs": {
       "10 min drive": "trade.schedule.drive",
@@ -8763,7 +8759,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -8835,10 +8831,8 @@
       "Tempe": "{where}",
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Visit to move": "trade.schedule.chip.visitToMove",
-      "Week of Monday 7 December": "{title}",
-      "With Dale": "trade.schedule.away.withDale"
+      "Week of Monday 7 December": "{title}"
     },
     "Scheduling / Someone is off sick, no visit open": {
       "1": "{count}",
@@ -9105,33 +9099,40 @@
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "All 5 visits done": "{text}",
-      "Back at the Warehouse 1:43 pm": "{text}",
-      "Wednesday 9 December": "{text}"
+      "All 5 visits done": "trade.myDay.allDone: All {count} visits done",
+      "Back at the Warehouse 1:43 pm": "trade.myDay.backAt: Back at the {depot} {time}",
+      "Driving": "trade.myDay.done.driving",
+      "On site": "trade.myDay.done.onSite",
+      "Thursday's run has not been sent yet.": "trade.myDay.runNotSent: {day}'s run has not been sent yet.",
+      "Wednesday 9 December": "{date}"
     },
     "Scheduling / The office added a visit": {
-      "17 Albermarle Street, Newtown": "{text}",
-      "9 Australia Street moves from 12:00 pm to 12:08 pm.": "{text}",
+      "17 Albermarle Street, Newtown": "{address}",
+      "9 Australia Street moves from 12:00 pm to 12:08 pm.": "{effect}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
-      "Back at the Warehouse about 1:51 pm, 8 min later.": "{text}",
-      "Fifth visit, after 27 Cavendish Street.": "{text}",
-      "Hot water system leaking at the base · Jack Morrison, tenant": "{text}",
-      "Run changed by Jo Marsh at 9:02 am": "{text}",
+      "Back at the Warehouse about 1:51 pm, 8 min later.": "trade.myDay.backAbout: Back at the {depot} about {time}",
+      "Fifth visit, after 27 Cavendish Street.": "{effect}",
+      "Hot water system leaking at the base · Jack Morrison, tenant": "{job}",
+      "Next visit: 15 Crystal Street, Petersham · 7 min away": "trade.myDay.nextVisit: Next visit: {address} · {minutes} min away",
+      "Run changed by Jo Marsh at 9:02 am": "trade.myDay.runChanged: Run changed by {name} at {time}",
       "Show the run": "trade.myDay.run.show",
-      "Visit added at 11:14 am": "{text}",
-      "Window 11 am to 1 pm": "{text}"
+      "Visit added at 11:14 am": "trade.myDay.visitAdded: Visit added at {time}",
+      "Window 11 am to 1 pm": "{window}"
     },
     "Scheduling / The run pulled up": {
       "10 min drive": "{drive}",
       "10:06 am": "{time}",
       "11 min drive": "{drive}",
       "12:00 pm": "{time}",
+      "13 min drive · back at the warehouse about 1:43 pm": "{drive}",
       "14 min drive · 8 min away": "{drive}",
       "15 Crystal Street, Petersham": "{place}",
       "27 Cavendish Street, Stanmore": "{place}",
-      "5 visits, 1 done": "{text}",
+      "301 King Street, Newtown": "{place}",
+      "5 visits, 1 done": "trade.myDay.visitsDone: {count} visits, {done} done",
+      "6:27 am": "{time}",
       "9 Australia Street, Camperdown": "{place}",
       "9:11 am": "{time}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
@@ -9139,11 +9140,13 @@
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Gas heater service · Margaret Doyle": "{detail}",
       "Install gas cooktop · Priscilla Yeo": "{detail}",
+      "No hot water at the kitchen sink · Leo Marchetti": "{detail}",
       "Replace tempering valve · Arjun Mehta": "{detail}",
-      "Wednesday 9 December": "{text}",
-      "Window 10 am to 12 pm": "{status}",
-      "Window 12 to 2 pm": "{status}",
-      "Window 9 to 11 am": "{status}"
+      "Visit done 7:24 am": "trade.myDay.stop.done: Visit done {time}",
+      "Wednesday 9 December": "{date}",
+      "Window 10 am to 12 pm": "{window}",
+      "Window 12 to 2 pm": "{window}",
+      "Window 9 to 11 am": "{window}"
     },
     "Scheduling / The text did not send": {
       "1": "{count}",
@@ -9949,7 +9952,7 @@
       "Annandale": "{where}",
       "Apprentice · Van 2": "{line}",
       "Ashfield": "{where}",
-      "At TAFE": "trade.schedule.away.atTafe",
+      "At TAFE": "{time}",
       "Balmain": "{where}",
       "Bathroom fit-off": "{what}",
       "Bathroom rough-in": "{what}",
@@ -10021,11 +10024,9 @@
       "Tempe": "{where}",
       "Thu 10 Dec": "{day}",
       "Tue 8 Dec (today)": "{day}",
-      "Van 2": "{what}",
       "Visit moved to Thu 10 Dec, 10 am to 12 pm": "trade.moveVisit.toast.title",
       "Week of Monday 7 December": "{title}",
-      "Window ends 12 pm": "{note}",
-      "With Dale": "trade.schedule.away.withDale"
+      "Window ends 12 pm": "{note}"
     },
     "Scheduling / Visit moved, with undo · 320 by 568": {
       "10 am to 12 pm": "{time}",
@@ -10617,7 +10618,7 @@
       "Van 3": "{value}"
     },
     "Stock / A · Pick the part, then set the number on a sheet": {
-      "2 in Van 1": "trade.usePart.number.inVan",
+      "2 in Van 1": "trade.usePart.number.inVan: {count} in {van}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
@@ -12285,7 +12286,7 @@
       "arrived of 3 sent": "trade.transfer.arrived.of"
     },
     "Stock / Set the number": {
-      "2 in Van 1": "trade.usePart.number.inVan",
+      "2 in Van 1": "trade.usePart.number.inVan: {count} in {van}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
@@ -13872,14 +13873,6 @@
       " / A · Time off by whether it is answered · phone / Trade shell / Shell / page / body / QueueGroup / heading / Badge\n1": "{count}",
       " / A · Time off by whether it is answered · phone / Trade shell / Shell / page / body / tiles / row / tiles / TodayTile / label row\nTo answer": "trade.timeOff.tile.toAnswer"
     },
-    "Scheduling / A · Week, one row per person": {
-      " / A · Week, one row per person / Trade shell / Shell / under / SidebarInset / page / body / week / person / content / cells / content / cell / content / VisitChip\nVan 2": "{what}",
-      " / A · Week, one row per person / Trade shell / Shell / under / SidebarInset / page / body / week / person / content / cells / content / cell / content / VisitChip / top\nVan 2": "{where}"
-    },
-    "Scheduling / A · Week, one row per person · phone": {
-      " / A · Week, one row per person · phone / Trade shell / Shell / page / body / week / person / content / cell / content / VisitChip\nVan 2": "{what}",
-      " / A · Week, one row per person · phone / Trade shell / Shell / page / body / week / person / content / cell / content / VisitChip / top\nVan 2": "{where}"
-    },
     "Scheduling / Add a shift": {
       " / Add a shift / ItemSheet / Sheet / content / Field / SelectTrigger\nPat Marsh": "{who}",
       " / Add a shift / ItemSheet / Sheet / content / told / ToldCard / who and how\nPat Marsh": "{who}",
@@ -14121,6 +14114,10 @@
       " / Team home · phone / Trade shell / Shell / page / body / tiles / row / tiles / TodayTile / label row\nTime off to answer": "trade.teamHome.tile.timeOffToAnswer",
       " / Team home · phone / Trade shell / Shell / page / body / tiles / row / tiles / TodayTile / label row\nTimesheets to approve": "trade.teamHome.tile.timesheetsToApprove"
     },
+    "Scheduling / The run pulled up": {
+      " / The run pulled up / Trade app / screen / body / Native / PullUpSheet / content / run / Native / RunStop / badge\n4": "{number}",
+      " / The run pulled up / Trade app / screen / body / Native / PullUpSheet / content / run / Native / RunStop / badge\n5": "{number}"
+    },
     "Scheduling / Time off": {
       " / Time off / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nTime off": "trade.timeOff.title",
       " / Time off / Trade shell / Shell / under / SidebarInset / page / body / QueueGroup / heading\nTo answer": "trade.timeOff.group.toAnswer",
@@ -14317,7 +14314,7 @@
       " / More than the van has / Trade app / screen / Native / Screen / body / Native / List / rows / Native / PickRow / row / words\nVan 1": "{value}"
     },
     "Stock / More than the van shows": {
-      " / More than the van shows / Sheet / content / Native / Stepper / number\nNone left in Van 1": "trade.usePart.number.inVan",
+      " / More than the van shows / Sheet / content / Native / Stepper / number\nNone left in Van 1": "trade.usePart.number.noneLeft: None left in {van}",
       " / More than the van shows / Trade app / screen / Native / Screen / body / Native / List / rows / Native / StockRow / row / words\nNone left in Van 1": "{mark}"
     },
     "Stock / New stocktake": {
@@ -14953,7 +14950,6 @@
     "126297": "{status}",
     "126308": "{status}",
     "126319": "{status}",
-    "132683": "trade.schedule.away.atTafe",
     "205355": "{fact2}",
     "205379": "{fact2}",
     "205410": "{fact2}",
@@ -15100,7 +15096,6 @@
     "228032": "{weekTitle}",
     "228048": "trade.roster.week.previous",
     "228055": "trade.roster.week.next",
-    "228320": "trade.roster.away.atTafe",
     "228919": "trade.roster.week.titlePhone: Week of {weekStart}",
     "236658": "{fact2}",
     "236689": "{fact2}",
