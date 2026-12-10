@@ -130,6 +130,7 @@ import { Pressable, type PressProps } from "../ui-pressable/pressable.tsx";
 
 interface PlanCellLookProps {
   state?: "changed" | "same" | "none" | "selected" | "check";
+  shaded?: boolean;
   rootPress?: PressProps;
   value: string;
   hasSecond?: boolean;
@@ -139,6 +140,7 @@ interface PlanCellLookProps {
 
 function PlanCellLook({
   state = "changed",
+  shaded = false,
   rootPress,
   value,
   hasSecond = false,
@@ -150,8 +152,10 @@ function PlanCellLook({
       className={cn(
         "flex flex-col px-2.5 py-1.5 justify-center items-start h-11",
         state !== "selected" && "border-l border-border",
-        (state === "none" || state === "check") && "bg-muted/30",
-        state === "selected" && "bg-background border-2 border-ring",
+        shaded && "bg-muted",
+        ((state === "none" && !shaded) || (state === "check" && !shaded)) && "bg-muted/30",
+        state === "selected" && !shaded && "bg-background",
+        state === "selected" && "border-2 border-ring",
         className,
       )}
       press={rootPress}

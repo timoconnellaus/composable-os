@@ -7,6 +7,7 @@ import type { ComponentProps } from "react";
 export interface OptionCardProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   control?: "radio" | "check";
   kind?: "open" | "chosen" | "blocked";
+  value: string;
   title: string;
   line: string;
   className?: string;
@@ -15,6 +16,7 @@ export interface OptionCardProps extends Omit<ComponentProps<"div">, "children" 
 export function OptionCard({
   control = "radio",
   kind = "open",
+  value,
   title,
   line,
   className,
@@ -40,7 +42,7 @@ export function OptionCard({
             ) : (
               <Checkbox className="h-4 shrink-0 w-4" defaultChecked />
             ))}
-          {control === "radio" && <RadioGroupItem className="h-4 shrink-0 w-4" value="…" />}
+          {control === "radio" && <RadioGroupItem className="h-4 shrink-0 w-4" value={value} />}
         </div>
       )}
       <div className="flex flex-col gap-px items-start min-w-0 flex-1">

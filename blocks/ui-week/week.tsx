@@ -9,8 +9,8 @@ export interface WeekHeadProps extends Omit<ComponentProps<"div">, "children" | 
 
 export function WeekHead({ content, className, ...props }: WeekHeadProps) {
   return (
-    <div className={cn("flex flex-col items-start w-fit overflow-hidden", className)} {...props}>
-      <div className="flex gap-2 pb-2.5 items-start">{content}</div>
+    <div className={cn("flex flex-col items-start overflow-hidden", className)} {...props}>
+      <div className="flex gap-2 pb-2.5 items-start self-stretch">{content}</div>
     </div>
   );
 }
@@ -25,8 +25,8 @@ export interface WeekDaysProps extends Omit<ComponentProps<"div">, "children" | 
 
 export function WeekDays({ content, className, ...props }: WeekDaysProps) {
   return (
-    <div className={cn("flex flex-col items-start w-fit overflow-hidden", className)} {...props}>
-      <div className="flex gap-2 items-start">{content}</div>
+    <div className={cn("flex flex-col items-start overflow-hidden", className)} {...props}>
+      <div className="flex gap-2 items-start self-stretch">{content}</div>
     </div>
   );
 }
