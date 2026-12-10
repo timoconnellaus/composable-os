@@ -24,9 +24,7 @@ export interface CheckInOpenViewProps {
   action: string;
   message: string;
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
-  nativeNoticeBarAction: ComponentProps<typeof NoticeBar>["onAction"];
-  nativeNoticeBarAction2: ComponentProps<typeof NoticeBar>["action"];
-  nativeNoticeBarMessage: ComponentProps<typeof NoticeBar>["message"];
+  nativeNoticeBarNoticeOnAction: ComponentProps<typeof NoticeBar>["noticeOnAction"];
   showMyCodePress: ComponentProps<typeof Button>["onPress"];
 }
 
@@ -36,9 +34,7 @@ export function CheckInOpenView({
   action,
   message,
   nativeHeroPress,
-  nativeNoticeBarAction,
-  nativeNoticeBarAction2,
-  nativeNoticeBarMessage,
+  nativeNoticeBarNoticeOnAction,
   showMyCodePress,
 }: CheckInOpenViewProps) {
   return (
@@ -137,9 +133,9 @@ export function CheckInOpenView({
       {checkedIn && (
         <View style={{ alignSelf: "stretch" }}>
           <NoticeBar
-            message={nativeNoticeBarMessage}
-            action={nativeNoticeBarAction2}
-            onAction={nativeNoticeBarAction}
+            message={message}
+            action={action}
+            noticeOnAction={nativeNoticeBarNoticeOnAction}
           />
         </View>
       )}

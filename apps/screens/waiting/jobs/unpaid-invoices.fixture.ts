@@ -6,6 +6,7 @@ import type { UnpaidInvoicesViewProps } from "./unpaid-invoices.tsx";
 export const fixture = {
   /** Frame 61369. */
   main: {
+    pageCount: 9,
     invoiceTo:
       "$512.00 · M‑2231 · blocked stormwater drain cleared at 104 Illawarra Road, Marrickville",
     from: "Marsh Plumbing & Gas",
@@ -156,6 +157,7 @@ export const fixture = {
   },
   /** Frame 63748. */
   mainPhone: {
+    pageCount: 9,
     invoiceTo:
       "$512.00 · M‑2231 · blocked stormwater drain cleared at 104 Illawarra Road, Marrickville",
     from: "Marsh Plumbing & Gas",
@@ -306,6 +308,7 @@ export const fixture = {
   },
   /** Frame 61914. */
   recordPayment: {
+    pageCount: 9,
     invoiceTo:
       "$512.00 · M‑2231 · blocked stormwater drain cleared at 104 Illawarra Road, Marrickville",
     from: "Marsh Plumbing & Gas",
@@ -457,6 +460,7 @@ export const fixture = {
   },
   /** Frame 62509. */
   recorded: {
+    pageCount: 8,
     invoiceTo:
       "$512.00 · M‑2231 · blocked stormwater drain cleared at 104 Illawarra Road, Marrickville",
     from: "Marsh Plumbing & Gas",

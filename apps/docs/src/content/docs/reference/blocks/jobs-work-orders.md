@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-work-orders` |
 | Files | `work-orders.tsx`, `view.tsx`, `customer-jobs-view.tsx`, `LICENSE` |
-| Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-spending-limit](/reference/blocks/ui-spending-limit/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/) |
+| Depends on | [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-page-header](/reference/blocks/ui-page-header/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-queue](/reference/blocks/ui-queue/), [ui-record](/reference/blocks/ui-record/), [ui-select](/reference/blocks/ui-select/), [ui-spending-limit](/reference/blocks/ui-spending-limit/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-timeline](/reference/blocks/ui-timeline/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-jobs` |
 
 ## Operations it calls

@@ -33,7 +33,6 @@ export interface ClassesViewProps {
   className: string;
   groupHeadings: ClassesViewGroupHeading[];
   time: string;
-  timeZone: string | null;
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
 }
 
@@ -44,7 +43,6 @@ export function ClassesView({
   className,
   groupHeadings,
   time,
-  timeZone,
   nativeHeroPress,
 }: ClassesViewProps) {
   return (
@@ -107,7 +105,7 @@ export function ClassesView({
                   <Banner
                     tone="quiet"
                     message={
-                      `No signal. Classes as they were at ${formatClock(time, timeZone)}. Booking needs signal.` /* TODO-words */
+                      `No signal. Classes as they were at ${formatClock(time)}. Booking needs signal.` /* TODO-words */
                     }
                   />
                 </View>

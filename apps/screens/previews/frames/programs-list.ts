@@ -80,6 +80,7 @@ export const fixture = {
         buttons: [
           {
             id: "1",
+            program: "Bodyweight, term 1",
           },
         ],
       },
@@ -207,6 +208,7 @@ export const fixture = {
         buttons: [
           {
             id: "1",
+            program: "Bodyweight, term 1",
           },
         ],
       },
@@ -334,6 +336,7 @@ export const fixture = {
         buttons: [
           {
             id: "1",
+            program: "Bodyweight, term 1",
           },
         ],
       },
@@ -463,6 +466,7 @@ export const fixture = {
         buttons: [
           {
             id: "1",
+            program: "Bodyweight, term 1",
           },
         ],
       },
@@ -637,6 +641,7 @@ export const fixture = {
         buttons: [
           {
             id: "1",
+            program: "Bodyweight, term 1",
           },
         ],
       },

@@ -6,6 +6,7 @@ import type { InvoicesViewProps } from "./invoices.tsx";
 export const fixture = {
   /** Frame 59168. */
   main: {
+    pageCount: 4,
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
     title: "Running toilet, inlet valve replaced",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
@@ -117,6 +118,7 @@ export const fixture = {
   },
   /** Frame 63065. */
   mainPhone: {
+    pageCount: 4,
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
     title: "Running toilet, inlet valve replaced",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
@@ -228,6 +230,7 @@ export const fixture = {
   },
   /** Frame 59577. */
   noneOpen: {
+    pageCount: 4,
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
     title: "Running toilet, inlet valve replaced",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
@@ -340,6 +343,7 @@ export const fixture = {
   },
   /** Frame 59897. */
   sent: {
+    pageCount: 3,
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
     title: "Running toilet, inlet valve replaced",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
@@ -445,6 +449,7 @@ export const fixture = {
   },
   /** Frame 60309. */
   waitingReport: {
+    pageCount: 4,
     description: "17 Albermarle Street, Newtown · Inner West WO‑48152",
     title: "Running toilet, inlet valve replaced",
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
@@ -557,6 +562,7 @@ export const fixture = {
   },
   /** Frame 63279. */
   onePhone: {
+    pageCount: 4,
     label: "Garden tap leaking at the wall",
     value: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266 · $185.00 including GST",
     label2: "Write the job report for M‑2266",

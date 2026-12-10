@@ -43,6 +43,8 @@ export interface FrameSpec {
   /** A frame pictured whole (a sheet over its shell): where the page sits in it, and its size. */
   page?: { x: number; y: number; width: number; height: number };
   native: boolean;
+  /** The page's --page-max, as its page in the app sets it (design/frames.json pageWidth). */
+  pageMax?: string;
   theme: "light" | "dark";
   /** The Brand mode the frame is drawn in (design/tokens/tokens.css); "Composable OS" is the default. */
   brand: string;
@@ -122,6 +124,7 @@ async function renderFrame(spec: FrameSpec): Promise<{ ok: boolean; error?: stri
     flexDirection: "column",
     background: "var(--background)",
   };
+  if (spec.pageMax) style["--page-max"] = spec.pageMax;
   // A frame pictured whole: the window is the frame, the page sits at its offset in it, and what
   // the screen opens over it (a sheet, in a portal) covers the window as it covers the frame.
   const content = createElement(Boundary, { onError }, element);

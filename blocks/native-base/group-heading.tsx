@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: theme.font.headingFamily,
     fontSize: theme.font.sectionHead,
-    lineHeight: 19,
+    lineHeight: Math.round(theme.font.sectionHead * 1.21),
     fontWeight: theme.font.headingWeight,
     textTransform: theme.font.headingCase,
     color: theme.color.text,

@@ -6,6 +6,7 @@ import type { TextNotSentViewProps } from "./text-not-sent.tsx";
 export const fixture = {
   /** Frame 75941. */
   main: {
+    pageCount: 7,
     workRows: [
       {
         id: "1",

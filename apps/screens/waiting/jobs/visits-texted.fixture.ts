@@ -6,6 +6,7 @@ import type { VisitsTextedViewProps } from "./visits-texted.tsx";
 export const fixture = {
   /** Frame 37303. */
   main: {
+    pageCount: 8,
     workOrderNumber: "Inner West WO‑48190",
     name: "Sofia Rossi",
     workRows: [
