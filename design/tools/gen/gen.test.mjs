@@ -2147,6 +2147,25 @@ describe("a slot's rows", () => {
   });
 });
 
+describe("a phone or tablet page that fills its place and centres what it holds", () => {
+  it("fills its place, so what it holds sits in the middle at the width it is drawn", () => {
+    // The kiosk's page (gym 89971) fills the tablet's screen slot and centres its PIN pad.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "89971",
+      name: "KioskView",
+      page: true,
+      literal: true,
+      states: "notFound=89972,off=89973",
+      out: "apps/screens/waiting/bookings/kiosk.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/root: \{[^}]*flex: 1/);
+    // Its keypad keeps the width it is drawn at: the page centres it, and does not stretch it.
+    expect(r.code).toContain("<View style={{ width: 420 }}>");
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
