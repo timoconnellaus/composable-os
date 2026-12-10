@@ -114,4 +114,4 @@ Web. One session to do (stage 41): the workout logger, built on the web base lay
 
 Web. A member's day (stage 41): their own sessions on a date, each opened to do it. [The block](/reference/blocks/programs-today/).
 
-<img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="1708" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="212" loading="lazy" decoding="async" />
