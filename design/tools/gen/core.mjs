@@ -204,15 +204,30 @@ export function createContext(doc, opts) {
         : (opts.webRoles ?? tokens.webColours()),
     // The phone's shadows are the theme's own (theme.shadow), read when a layer has one.
     shadows: opts.platform === "native" ? (opts.nativeShadows ?? null) : null,
-    // The layers a press lands on (--press), by layer name; "root" is the part itself.
+    // The layers a press lands on (--press), by layer name; "root" is the part itself. One given
+    // a name (root=onPress) takes only the handler, a prop of that name (the part's API is named
+    // for what it does, not for its layer).
     press: new Set(
       String(opts.press ?? "")
         .split(",")
-        .filter(Boolean),
+        .filter(Boolean)
+        .map((p) => p.split("=")[0]),
+    ),
+    pressNames: new Map(
+      String(opts.press ?? "")
+        .split(",")
+        .filter((p) => p.includes("="))
+        .map((p) => p.split("=")),
     ),
     // The text layers a person types in (--edit), by layer name: each takes its field from a prop.
     edit: new Set(
       String(opts.edit ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
+    // The layers on a screen drawn by hand (--draw), by layer name: each is a place, as a drawing is.
+    draw: new Set(
+      String(opts.draw ?? "")
         .split(",")
         .filter(Boolean),
     ),
@@ -1047,6 +1062,9 @@ function drawnPlace(ctx, el, n) {
     design: `drawn by hand: ${pathOf(ctx.doc, n.id)}`,
   });
   addImport(ctx, "react", "ReactNode", true);
+  // A place --draw names is the caller's own (the page a sheet opens over): marked, so the frames
+  // check's structure leaves what the caller draws there out.
+  if (ctx.draw.has(n.name ?? "")) el.callers = true;
   ctx.drawn ??= [];
   ctx.drawn.push({ id: n.id, prop: el.slot, path: pathOf(ctx.doc, n.id) });
   return el;
@@ -1088,6 +1106,17 @@ export function build(
     if (over === "part") return openPart(ctx, { ...n, child_layout: undefined }, key);
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
+  }
+  // A part or a shape --draw names (the page a sheet is opened over, a code's pattern) is the
+  // caller's place, as a drawing is.
+  if (
+    (n.type === "instance" || SHAPES.has(n.type)) &&
+    ctx.mode === "screen" &&
+    !isRoot &&
+    ctx.draw.has(name)
+  ) {
+    el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
+    return drawnPlace(ctx, el, n);
   }
   if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
   if (SHAPES.has(n.type)) {
@@ -1214,7 +1243,12 @@ export function build(
     (k) => k.visible !== false || (k.prop_refs?.visible && ctx.mode === "component"),
   );
   // A drawing on a screen (a map, a chart) drawn in the design's own layers: the caller's place.
-  if (ctx.mode === "screen" && !isRoot && n.type !== "instance" && DRAWING.test(name))
+  if (
+    ctx.mode === "screen" &&
+    !isRoot &&
+    n.type !== "instance" &&
+    (DRAWING.test(name) || ctx.draw.has(name))
+  )
     return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
   const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
@@ -1432,13 +1466,14 @@ const SCRIM = /overlay$|scrim|backdrop/i;
  * The parts drawn over a screen: the first layer covers the frame from its corner, and every other
  * layer is an instance of an overlay part (a scrim is the open part's own). Null when it is not so.
  */
-function overlaysOver(doc, n, kids) {
+function overlaysOver(doc, n, kids, { below = false } = {}) {
   if (kids.length < 2) return null;
   const [base, ...rest] = kids;
   if (base.type === "text") return null;
   const t = base.transform ?? [1, 0, 0, 1, 0, 0];
-  // The screen beneath starts at the corner and is as wide as the frame (it may run longer).
-  if (t[4] || t[5] || Math.abs(base.width - n.width) > 1) return null;
+  // The screen beneath starts at the corner (on a website, below the site's header) and is as
+  // wide as the frame (it may run longer).
+  if (t[4] || (t[5] && !below) || Math.abs(base.width - n.width) > 1) return null;
   const parts = [];
   for (const k of rest) {
     const kind = k.type === "instance" ? overlayKind(doc, k) : null;
@@ -1462,7 +1497,23 @@ function overlayKind(doc, k) {
  */
 export function overlaysOfFrame(doc, frame) {
   const kids = children(doc, frame).filter((k) => k.visible !== false);
+  if (sitePageOf(doc, frame)) return overlaysOver(doc, frame, kids.slice(1), { below: true }) ?? [];
   return overlaysOver(doc, frame, kids) ?? [];
+}
+
+/**
+ * A website's frame (the gym's member website) has no shell with a page slot: the site's header
+ * (the library's SiteHeader, which the website draws) sits on top, the page below it is one of the
+ * product file's parts, and a dialog, a sheet or a toast may be drawn over both. The page part, or
+ * null when the frame is not so.
+ */
+export function sitePageOf(doc, frame) {
+  const [header, page] = children(doc, frame).filter((k) => k.visible !== false);
+  if (header?.type !== "instance" || !page || !isProductPart(doc, page)) return null;
+  const info = componentOf(doc, header);
+  if (!info || (!doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id)))
+    return null;
+  return /^SiteHeader\b/.test(info.set?.name ?? info.comp.name ?? "") ? page : null;
 }
 
 /** Whether an instance shows one of the product file's own parts (not the library's). */
@@ -1485,22 +1536,31 @@ export function openPart(ctx, n, key) {
   const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
   if (!part) return null;
   part.tokens = [];
+  // Its change is given once: a link that takes onOpenChange on its root already (an ItemSheet)
+  // keeps its own.
+  const change = (t) => (/^<[^>]*\sonOpenChange=/.test(t) ? " open" : " open onOpenChange={…}");
   if (
     part.template &&
     /(Sheet|Dialog|Popover|Drawer|DropdownMenu)$/.test(part.link?.name ?? "") &&
     !/\sopen\b/.test(part.template)
   )
-    part.template = part.template.replace(/^<([\w.]+)/, "<$1 open");
+    part.template = part.template.replace(
+      /^<([\w.]+)/,
+      (_, tag) => `<${tag}${change(part.template)}`,
+    );
   // Open is what the frame draws: a link that leaves it to the code (open={…}) is given it; the
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
-    part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open");
+    part.template = part.template.replace(
+      /^(<[\w.]+) open=\{…\}/,
+      (_, open) => `${open}${change(part.template)}`,
+    );
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
-  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover|DropdownMenu|Select)Content$/.exec(
     part.link?.name ?? "",
   )?.[1];
   if (part.template && root && !part.template.startsWith(`<${root} `))
-    part.template = `<${root} open>${part.template}</${root}>`;
+    part.template = `<${root} open onOpenChange={…}>${part.template}</${root}>`;
   return part;
 }
 
@@ -1541,6 +1601,21 @@ function pressOf(ctx, el, layer) {
   if (ctx.mode !== "component" || !ctx.press.has(layer)) return;
   const native = ctx.platform === "native";
   if (native && el.tag === "text") return;
+  const named = ctx.pressNames?.get(layer);
+  if (named) {
+    el.press = addProp(ctx, named, {
+      type: native ? 'PressableProps["onPress"]' : 'PressProps["onClick"]',
+      optional: true,
+      design: "what pressing it does",
+    });
+    el.pressHandler = true;
+    if (native) addImport(ctx, "react-native", "PressableProps", true);
+    else {
+      addImport(ctx, WEB_PRESSABLE, "Pressable");
+      addImport(ctx, WEB_PRESSABLE, "PressProps", true);
+    }
+    return;
+  }
   el.press = addProp(ctx, `${layer}Press`, {
     type: native ? 'Omit<PressableProps, "style" | "children">' : "PressProps",
     optional: true,
@@ -1811,6 +1886,9 @@ function buildPart(ctx, n, el, parentLayout) {
       !(prop in defs)
     )
       continue;
+    // A variant the link maps to "…" (RadarChart's axes=types, a sample set of names) is data the
+    // code gives: the hole stays, a prop of the screen.
+    if (Object.values(link.values?.[prop] ?? {}).includes("…")) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')
@@ -1841,9 +1919,16 @@ function buildPart(ctx, n, el, parentLayout) {
   // : ""}) names the part's default.
   for (const p of parseTemplate(template)) {
     if (p.yes === undefined || !/^<[A-Z]\w*Icon \/>$/.test(p.yes)) continue;
-    const layer = children(doc, n).find(
-      (m) => m.type === "instance" && (m.prop_refs?.visible === p.prop || m.name === p.prop),
+    const shown = children(doc, n).find(
+      (m) =>
+        (m.type === "instance" || m.type === "frame") &&
+        (m.prop_refs?.visible === p.prop || m.name === p.prop),
     );
+    // The property may show a frame that holds the icon (an Alert's icon-slot): its one instance.
+    const layer =
+      shown?.type === "frame"
+        ? children(doc, shown).find((k) => k.type === "instance" && k.visible !== false)
+        : shown;
     const icon = layer ? componentOf(doc, layer) : null;
     const iconLink = icon ? linkOf(doc, icon.comp, icon.set, ctx.opts.connect) : null;
     if (!iconLink?.name || !/Icon$/.test(iconLink.name) || p.yes === `<${iconLink.name} />`)
@@ -1899,7 +1984,15 @@ function buildPart(ctx, n, el, parentLayout) {
         // as its content (a label), with no layer for them (an icon-only button), are its
         // accessible name.
         const to = placed[prop] === "attr" ? prop : "ariaLabel";
-        if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
+        // Words written as their key and words in the value ("gym.set.target: Target {weight}")
+        // are keyed by the value, so two words with values sit on one instance (a SetRow's tick
+        // and target labels); each {name} is data, as in a layer's name.
+        const own = String(v).match(/^([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9-]+)+): (.*)$/s);
+        if (own)
+          values[to] = KEYED.test(String(v))
+            ? wordsExpr(ctx, n, String(v), own[2])
+            : wordsExpr(ctx, n, own[1], own[2]);
+        else if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
         else if (ctx.opts.literal) values[to] = { literal: String(v), todo: true };
         else {
           fault(
@@ -1945,6 +2038,13 @@ function buildPart(ctx, n, el, parentLayout) {
         if (!(prop in placed))
           fault(ctx, "link-incomplete", n, `"${info.name}"'s link has no {${prop}} for the slot`);
         values[prop] = { expr: givenProp(ctx, camel(prop)) };
+        continue;
+      }
+      // A part of the library leaves what a nested part's slot holds to its caller, as it does the
+      // nested part's other properties: the sample in the slot (an ErrorState's "Try again") is a
+      // picture of a use, not words of the part's own.
+      if (ctx.mode === "component" && ctx.doc.file?.endsWith("library.figcraft")) {
+        values[prop] = { expr: "…" };
         continue;
       }
       const frame = mirrors.find(
@@ -2395,7 +2495,10 @@ function overrideTokens(ctx, n) {
   // A part that is one frame under its own (a line tab's trigger over its underline) is padded
   // on that frame: the instance changes the padding there.
   else {
-    const padded = children(ctx.doc, n).filter((m) => m.layout && m.overrides?.includes("padding"));
+    // (a frame of its own: a part it holds, a Field's Textarea, pads itself)
+    const padded = children(ctx.doc, n).filter(
+      (m) => m.type !== "instance" && m.layout && m.overrides?.includes("padding"),
+    );
     if (padded.length === 1) {
       const p = paddingTokens(ctx, padded[0]);
       // No padding at all is said too: the part's own would stay otherwise.
@@ -2487,7 +2590,7 @@ function mirrorChain(doc, k) {
 
 /** The parts a person types in or chooses with: a screen gives each its value and its change. */
 const INPUT =
-  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP)$/;
+  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
 
 /**
  * What an input holds, for its prop's name: the last word of its Field's label key, else of its
@@ -2586,7 +2689,8 @@ export function buildSet(ctx, set) {
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.setName = set.name;
-  ctx.given = givenOf(ownLink);
+  // A hole the link's values fill ({…} keyed by a variant) is the part's own variant, not a place.
+  ctx.given = new Set([...givenOf(ownLink)].filter((name) => !ownLink?.values?.[name]));
   ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();
   ctx.dataSeen = new Map();

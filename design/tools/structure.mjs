@@ -5,9 +5,13 @@
 // - Every part instance and every icon in the page (its code link's component) has its rendered
 //   component, found by the part's root in React's tree (its function's name; a lucide icon's name
 //   without "Icon"), in the same order. What is missing or extra is named by layer path.
+// - Every part drawn in both is drawn in the design's variant: each prop the instance's variant and
+//   its true or false properties give the part through its link (WorkRow's state, hasAction)
+//   against the prop the code passed.
 // - Every {field} and word key the page shows is drawn, in the same order within each container
 //   (the layer that holds them).
 
+import { sitePageOf } from "./gen/core.mjs";
 import { linkOf, readConnect } from "./gen/links.mjs";
 import { children, componentOf, node } from "./gen/read.mjs";
 
@@ -57,7 +61,19 @@ const pascal = (s) =>
  * A part is the page's own: what a part draws inside itself is its own code's (the parts checks
  * check that), but for what its slots hold and the icons it shows.
  */
-export function expected(doc, page, { placed = false } = {}) {
+export function expected(doc, page, { placed = false, unwrap = false, drawn = new Set() } = {}) {
+  // A part of the product file's own the screen draws as its own layers: every one with --unwrap,
+  // and a website's page under its SiteHeader (gen/core.mjs, buildPart and sitePageOf).
+  const sitePage = page.type === "instance" ? null : sitePageOf(doc, page);
+  const ownLayers = (n) => {
+    if (n.type !== "instance") return false;
+    if (sitePage && n.id === sitePage.id) return true;
+    if (!unwrap) return false;
+    const info = componentOf(doc, n);
+    return (
+      Boolean(info) && !doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id)
+    );
+  };
   connect ??= readConnect();
   const held = (n) => {
     if (n.type !== "instance") return null;
@@ -72,10 +88,17 @@ export function expected(doc, page, { placed = false } = {}) {
       names.unshift(m.name);
     return names.join(" / ");
   };
-  const walk = (n, inPart, up = new Set()) => {
+  // nested: the nearest part holding n is drawn by another part's code (TileRow in AgencyTilesPhone):
+  // its slots and holes are that code's, not the screen's.
+  const walk = (n, inPart, up = new Set(), nested = false) => {
     if (!n || n.visible === false) return;
-    let inside = n.prop_refs?.slot ? false : inPart;
-    if (n.type === "instance") {
+    // A layer the screen's region names with --draw is the caller's place (the page a sheet is
+    // opened over): what it holds is not this screen's.
+    if (drawn.has(n.name)) return;
+    let inside = n.prop_refs?.slot && !nested ? false : inPart;
+    const asFrame = ownLayers(n);
+    const drawnByPart = n.type === "instance" && !asFrame && inPart;
+    if (n.type === "instance" && !asFrame) {
       const info = componentOf(doc, n);
       const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
       // A part only the design draws (the phone's status bar) is no code of ours.
@@ -85,7 +108,11 @@ export function expected(doc, page, { placed = false } = {}) {
       else if (link?.name && /Icon$/.test(link.name))
         parts.push({ name: `icon ${bare(link.name)}`, path: trail(n) });
       else if (link?.name && !inside)
-        parts.push({ name: link.name + (chosen(info.variant) ? " (chosen)" : ""), path: trail(n) });
+        parts.push({
+          name: link.name + (chosen(info.variant) ? " (chosen)" : ""),
+          path: trail(n),
+          props: propsOf(n, info, link),
+        });
       if (link?.name) inside = true;
     }
     if (n.type === "text" && isField(n.name) && String(n.characters ?? "").trim())
@@ -93,7 +120,7 @@ export function expected(doc, page, { placed = false } = {}) {
     // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
     // and its RecordHeader) is the screen's to draw, as a slot's content is.
     // So is a layer the link fills by its name ({footer}: the Sheet's footer and its buttons).
-    const tpl = String(held(n) ?? "");
+    const tpl = drawnByPart || asFrame ? "" : String(held(n) ?? "");
     const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
     // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
     const named = new Set([
@@ -102,7 +129,7 @@ export function expected(doc, page, { placed = false } = {}) {
       ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)].filter((m) => m[1] === m[2]).map((m) => m[1]),
     ]);
     // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
-    const kidsGiven = />\{…\}</.test(String(held(n) ?? ""));
+    const kidsGiven = />\{…\}</.test(tpl);
     for (const k of children(doc, n))
       walk(
         k,
@@ -110,7 +137,8 @@ export function expected(doc, page, { placed = false } = {}) {
           (named.has(camelName(k.name)) && k.type !== "text")
           ? false
           : inside,
-        n.type === "instance" ? named : new Set(),
+        n.type === "instance" && !asFrame ? named : new Set(),
+        n.type === "instance" && !asFrame ? drawnByPart : nested,
       );
   };
   // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
@@ -119,6 +147,35 @@ export function expected(doc, page, { placed = false } = {}) {
   if (page.type === "instance" && placed) walk(page, false);
   else for (const k of children(doc, page)) walk(k, false);
   return { parts, texts };
+}
+
+/**
+ * The props an instance's variant and its true or false properties give its part, as its link
+ * passes them (`layout={layout}`, through the link's values): what the code must draw it with. A
+ * property the link does not pass (a breakpoint the part draws by the window's width) is the
+ * part's own; a template that switches on it ({checked ? " defaultChecked" : ""}) says its own way.
+ */
+export function propsOf(n, info, link) {
+  const tpl = String(link?.template ?? "");
+  const passed = new Map(
+    [...tpl.matchAll(/\s([A-Za-z][\w-]*)=\{(\w+)\}/g)].map((m) => [m[2], m[1]]),
+  );
+  const out = {};
+  const give = (key, value) => {
+    const prop = passed.get(key);
+    if (!prop) return;
+    const mapped = link.values?.[key]?.[String(value)];
+    out[prop] = String(mapped === undefined ? value : mapped);
+  };
+  for (const [k, v] of Object.entries(info?.variant ?? {})) give(k, v);
+  // The instance's own values (kind.props) over its component's defaults, as the generator reads them.
+  const given = n.kind?.props ?? {};
+  for (const [k, d] of Object.entries(info?.comp?.props ?? {}))
+    if (d?.type === "boolean") {
+      const v = given[k] ?? d.default;
+      give(k, v === true || v === "true");
+    }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A layer's name as a prop's: "RecordHeader" -> "recordHeader". */
@@ -181,9 +238,19 @@ export function collect() {
         if (name === "Boundary") view = c.child;
         else if (name && c !== view) {
           const host = hostOf(c);
+          // What the caller draws in a place of its own (data-callers: the page a sheet opens
+          // over) is not the screen's.
+          if (host?.closest?.("[data-callers]")) {
+            walk(c.child);
+            continue;
+          }
           const owner = c._debugOwner;
+          const props = {};
+          for (const [k, v] of Object.entries(c.memoizedProps ?? {}))
+            if (["string", "number", "boolean"].includes(typeof v)) props[k] = String(v);
           parts.push({
             name,
+            props,
             host,
             own: Boolean(view && owner && owner.type === view.type),
             svg: host?.tagName?.toLowerCase() === "svg",
@@ -255,16 +322,19 @@ export function compare(want, found, names = linkedNames()) {
   // A context root the code adds for its parts (tab triggers' Tabs and list) is no part of the
   // design's, unless the design draws one.
   const wanted = new Set(want.parts.map((p) => p.name));
-  const drawn = found.parts
+  const placed = found.parts
     .filter((p) => p.shown && !(CONTEXT_ROOTS.has(p.name) && !wanted.has(p.name)))
-    .map((p) =>
-      p.svg && p.name !== "Icon" && !names.has(p.name)
-        ? `icon ${bare(p.name)}`
-        : p.own && names.has(p.name)
-          ? p.name + (p.chosen ? " (chosen)" : "")
-          : null,
-    )
-    .filter(Boolean);
+    .map((p) => ({
+      p,
+      name:
+        p.svg && p.name !== "Icon" && !names.has(p.name)
+          ? `icon ${bare(p.name)}`
+          : p.own && names.has(p.name)
+            ? p.name + (p.chosen ? " (chosen)" : "")
+            : null,
+    }))
+    .filter((x) => x.name);
+  const drawn = placed.map((x) => x.name);
   const pairs = common(
     want.parts.map((p) => p.name),
     drawn,
@@ -279,6 +349,19 @@ export function compare(want, found, names = linkedNames()) {
     const before = pairs.filter((p) => p[1] < j).at(-1);
     lines.push(`extra ${name}${before ? ` after ${want.parts[before[0]].path}` : " first"}`);
   });
+  // A part drawn in another variant (a row's layout, a button's size, a slot shown or not): each
+  // prop the design's variant gives it, against the one the code passed. One the code leaves out
+  // takes the part's default, which the part's own checks hold to the design's default.
+  for (const [i, j] of pairs) {
+    const w = want.parts[i].props ?? {};
+    const got = placed[j].p.props;
+    if (!got) continue;
+    for (const [k, v] of Object.entries(w))
+      if (k in got && got[k] !== v)
+        lines.push(
+          `variant ${want.parts[i].name} ${k}: design ${v}, code ${got[k]}: ${want.parts[i].path}`,
+        );
+  }
   // Words: in each container, in order, each within one element's words.
   const words = found.texts.map(norm);
   const byContainer = new Map();

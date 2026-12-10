@@ -204,9 +204,11 @@ function abstractRows(ctx, units, name) {
     if (v.bool !== undefined) return { kind: "bool", value: v.bool, key: String(v.bool) };
     if (v.wordKey) {
       const todo = String(v.expr ?? "").match(TODO);
+      // Words with values in them (`Set ${n} done`) take each value from the row.
+      const e = v.expr !== undefined && !todo ? swap(v.expr, r) : v.expr;
       return {
         kind: "key",
-        v,
+        v: e === v.expr ? v : { ...v, expr: e },
         words: v.literal ?? (todo ? JSON.parse(todo[1]) : undefined),
         key: `k:${v.wordKey}`,
       };
@@ -261,9 +263,10 @@ function abstractRows(ctx, units, name) {
     }
     // Words no key names, the same in every row the frame draws, are still each row's data (a
     // set's "Not done", a day's "8 h"): the sample happens to agree. A control's words are not.
+    // A list of one row (a queue's group holding one person) is the same: its words are its data.
     const sampled =
       keys.size === 1 &&
-      vs.length > 1 &&
+      (vs.length > 1 || units.length === 1) &&
       vs[0].kind === "words" &&
       (vs[0].todo || vs[0].field) &&
       !CONTROL.test(layers?.part ?? "") &&
@@ -472,10 +475,31 @@ function abstractRows(ctx, units, name) {
           continue;
         }
         const vs = els.map((e, r) => valueAt(e.values?.[key], r));
-        const attr = first.template?.match(new RegExp(`\\s([A-Za-z][\\w-]*)=\\{${key}\\}`))?.[1];
+        // The part's own prop it fills, when it is on the part's tag: one a wrapper around it takes
+        // (a Select's defaultValue around its SelectTrigger) is not the part's to type.
+        const attr = first.link?.name
+          ? first.template?.match(
+              new RegExp(
+                `<${first.link.name.replace(".", "\\.")}\\b[^>]*?\\s([A-Za-z][\\w-]*)=\\{${key}\\}`,
+              ),
+            )?.[1]
+          : undefined;
         // A property a template switches on by itself ({p ? "a" : "b"}) cannot come from data.
         const switched = new RegExp(`\\{\\s*${key}\\s*\\?`).test(first.template ?? "");
         if (switched && new Set(vs.map((x) => x.key)).size > 1) {
+          // A true or false that only adds an attribute ({checked ? " defaultChecked" : ""}) is
+          // each row's: the attribute takes the row's field (a checklist's ticked rows).
+          const flag = new RegExp(`\\{\\s*${key}\\s*\\?\\s*" ([A-Za-z][\\w-]*)"\\s*:\\s*""\\s*\\}`);
+          const attrOf = first.template?.match(flag)?.[1];
+          if (attrOf && vs.every((x) => x.kind === "bool" || x.kind === "none")) {
+            const f = field(key, "boolean", false);
+            vs.forEach((x, r) => {
+              rows[r][f] = x.kind === "bool" ? x.value : false;
+            });
+            out.template = out.template.replace(flag, ` ${attrOf}={${key}}`);
+            out.values[key] = { expr: `${item}.${f}` };
+            continue;
+          }
           why(`"${key}" switches the template`);
           continue;
         }

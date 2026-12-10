@@ -273,7 +273,9 @@ function weightOf(styleName = "") {
 export function webFont(doc, f) {
   const classes = [];
   const faults = [];
-  if (f.family && !/^Inter/.test(f.family)) {
+  // A heading bound to the brand's heading roles takes the theme's face, weight and case (font-heading).
+  if (f.brand?.family) classes.push("font-heading");
+  else if (f.family && !/^Inter/.test(f.family)) {
     if (/Menlo|mono/i.test(f.family)) classes.push("font-mono");
     else faults.push(`font "${f.family}" is not Inter and has no class`);
   }
@@ -290,13 +292,13 @@ export function webFont(doc, f) {
   }
   const w = WEIGHTS[f.weight];
   if (w === undefined) faults.push(`font weight ${f.weight} has no class`);
-  else if (w) classes.push(`font-${w}`);
+  else if (w && !(f.brand?.family && f.brand?.weight)) classes.push(`font-${w}`);
   if (f.tracking) {
     if (Math.abs(f.tracking + 2.5) < 0.01) classes.push("tracking-tight");
     else if (Math.abs(f.tracking - 2.5) < 0.01) classes.push("tracking-wide");
     else faults.push(`letter spacing ${f.tracking}% has no class`);
   }
-  if (f.upper) classes.push("uppercase");
+  if (f.upper && !(f.brand?.family && f.brand?.upper)) classes.push("uppercase");
   if (f.italic) classes.push("italic");
   if (f.strike) classes.push("line-through");
   if (f.underline) classes.push("underline");

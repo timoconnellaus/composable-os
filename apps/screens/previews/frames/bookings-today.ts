@@ -74,41 +74,50 @@ export const fixture = {
   },
   /** Frame 117222: a coach's classes, today's and tomorrow's. */
   coach: {
-    count: 2,
-    workRows: [
+    queueGroups: [
       {
         id: "1",
-        fact1: "3 of 4 booked",
-        line: "Check-in opens 3:30 pm",
-        title: "4:30 pm · SPT - Lift & Build",
-        divider: false,
+        count: 2,
+        label: "Your classes still to run",
+        workRows: [
+          {
+            id: "1",
+            fact1: "3 of 4 booked",
+            line: "Check-in opens 3:30 pm",
+            title: "4:30 pm · SPT - Lift & Build",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "9 of 14 booked",
+            line: "Check-in opens 5:30 pm",
+            title: "6:30 pm · Lift & Build",
+            divider: true,
+          },
+        ],
       },
       {
         id: "2",
-        fact1: "9 of 14 booked",
-        line: "Check-in opens 5:30 pm",
-        title: "6:30 pm · Lift & Build",
-        divider: true,
+        count: 2,
+        label: "Your classes tomorrow",
+        workRows: [
+          {
+            id: "3",
+            fact1: "5 of 14 booked",
+            line: "Wed 9 Dec",
+            title: "9:30 am · Mobility",
+            divider: false,
+          },
+          {
+            id: "4",
+            fact1: "14 of 14 booked",
+            line: "Wed 9 Dec · 2 on the waitlist",
+            title: "5:30 pm · Bodyweight",
+            divider: true,
+          },
+        ],
       },
     ],
-    count2: 2,
-    workRows3: [
-      {
-        id: "3",
-        fact1: "5 of 14 booked",
-        day: "Wed 9 Dec",
-        title: "9:30 am · Mobility",
-        divider: false,
-      },
-      {
-        id: "4",
-        fact1: "14 of 14 booked",
-        day: "Wed 9 Dec · 2 on the waitlist",
-        title: "5:30 pm · Bodyweight",
-        divider: true,
-      },
-    ],
-    queueGroups: [],
     coach: true,
   },
   /** Frame 117224. */

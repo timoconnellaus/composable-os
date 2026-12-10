@@ -74,7 +74,12 @@ export const fixture = defineProduct({
         key: "jobs",
         label: "Jobs",
         icon: "wrench",
-        holds: [{ list: "jobs.job" }, { list: "jobs.visit" }, { list: "jobs.site" }],
+        holds: [
+          { screen: "jobs/workOrders" },
+          { list: "jobs.job" },
+          { list: "jobs.visit" },
+          { list: "jobs.site" },
+        ],
       },
       {
         key: "bookings",
@@ -93,7 +98,11 @@ export const fixture = defineProduct({
         key: "members",
         label: "Members",
         icon: "contact",
-        holds: [{ list: "memberships.membership" }, { list: "memberships.pass" }],
+        holds: [
+          { screen: "memberships/queue" },
+          { list: "memberships.membership" },
+          { list: "memberships.pass" },
+        ],
       },
       {
         key: "payments",

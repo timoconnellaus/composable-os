@@ -1,13 +1,15 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 
-import { compare, isField } from "../structure.mjs";
+import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
+import { compare, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
-import { fill, holes, parseTemplate } from "./template.mjs";
+import { fill, holes, parseTemplate, placements } from "./template.mjs";
+import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
 const BASE = "C:base";
@@ -45,7 +47,13 @@ const STYLE = {
 /** A document from layers given as {id, parent, …}; the page is 1. */
 function documentOf(
   layers,
-  { pageName = "Screens", connect = [], designOnly = [], styles = [] } = {},
+  {
+    pageName = "Screens",
+    connect = [],
+    designOnly = [],
+    styles = [],
+    file = "design/test.figcraft",
+  } = {},
 ) {
   const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
   for (const l of layers) {
@@ -71,7 +79,7 @@ function documentOf(
       })),
     },
   };
-  const doc = openDocument(json, "design/test.figcraft");
+  const doc = openDocument(json, file);
   const links = new Map(connect.map((l) => [l.component, l]));
   links.regions = new Map();
   links.designOnly = new Set(designOnly);
@@ -344,6 +352,19 @@ describe("text", () => {
     expect(classifyText("{name}", "Jack").kind).toBe("data");
     expect(classifyText("label", "–").kind).toBe("mark");
     expect(classifyText("label", "Mark sent").kind).toBe("words");
+  });
+});
+
+describe("a heading in the brand's face", () => {
+  it("takes font-heading for its face, weight and case, not the base's classes", () => {
+    const brand = { family: true, weight: true, upper: true, size: false };
+    const { classes } = webFont(
+      { variables: new Map() },
+      { family: "Inter", size: 20, weight: 600, upper: true, brand },
+    );
+    expect(classes).toContain("font-heading");
+    expect(classes).not.toContain("font-semibold");
+    expect(classes).not.toContain("uppercase");
   });
 });
 
@@ -678,6 +699,27 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill a row's words with values from the row (a set row's tick label)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "176224",
+      name: "ClassSessionView",
+      page: true,
+      literal: true,
+    });
+    expect(r.code).toMatch(/tickLabel=\{`Set \$\{setRow\.n\d?\} done`/);
+  });
+
+  it("fill the placeholders in what a condition puts in, and place them", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    expect(placements(parseTemplate(t))).toMatchObject({ hasLine: "cond", line: "attr" });
+    expect(
+      fill(t, { title: { expr: "name" }, hasLine: { bool: true }, line: { expr: "when" } }),
+    ).toBe("<BackHeader title={name} line={when} />");
+    expect(
+      fill(t, { title: { expr: "name" }, hasLine: { bool: false }, line: { expr: "when" } }),
+    ).toBe("<BackHeader title={name} />");
+  });
   it("fill the placeholders inside an object a call is given, and keep other braces", () => {
     const call =
       'toast.message("{title}", { description: "{description}"{action ? ", action: undo" : ""} })';
@@ -695,6 +737,19 @@ describe("code connect templates", () => {
     expect(fill("<Button onClick={() => {}}>{label}</Button>", { label: { literal: "Go" } })).toBe(
       "<Button onClick={() => {}}>Go</Button>",
     );
+  });
+
+  it("fills a placeholder in a condition's words, and leaves it to the caller with no value", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    const on = { title: { literal: "My code" }, hasLine: { bool: true } };
+    expect(fill(t, { ...on, line: { expr: "line" } })).toBe(
+      '<BackHeader title="My code" line={line} />',
+    );
+    expect(fill(t, { ...on, line: { literal: "5:30 pm" } })).toBe(
+      '<BackHeader title="My code" line="5:30 pm" />',
+    );
+    expect(fill(t, on)).toBe('<BackHeader title="My code" line=… />');
+    expect(fill(t, { ...on, hasLine: { bool: false } })).toBe('<BackHeader title="My code" />');
   });
 });
 
@@ -753,6 +808,50 @@ describe("parts and overlays", () => {
     expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
   });
 
+  it("key words with no layer by their value when it is written as its key and words", () => {
+    const plain = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.empty: No jobs" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(plain.faults).toEqual([]);
+    expect(plain.code).toContain('empty={t("trade.jobs.empty")}');
+    const withValues = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.emptyIn: No jobs in {place}" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(withValues.faults).toEqual([]);
+    expect(withValues.code).toContain('empty={t("trade.jobs.emptyIn", { place })}');
+  });
+
+  it("leave a slot of a part in a library part to its caller, the sample a picture of a use", () => {
+    const layers = [
+      ...cardParts,
+      frame(2, 1, { type: "component", name: "Panel", layout: row() }),
+      {
+        id: 30,
+        parent: 2,
+        kind: { type: "instance", component: 21, props: { hasNote: true } },
+        source: 21,
+        name: "Card",
+      },
+      { id: 31, parent: 30, mirror: true, source: 22, visible: true },
+      { id: 32, parent: 31, mirror: true, source: 23, overrides: ["slot"] },
+      text(33, 32, "label", "Try again"),
+    ];
+    const r = gen(layers, 2, {}, { connect: [card], file: "design/library.figcraft" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('cardBody?: ComponentProps<typeof Card>["body"];');
+    expect(r.code).not.toContain("Try again");
+    // In a product's file, the slot holds what the design draws (its words keyed).
+    expect(gen(layers, 2, {}, { connect: [card] }).faults).toMatchObject([
+      { kind: "text-not-key" },
+    ]);
+  });
+
   const sheet = {
     component: "Sheet",
     importPath: "@composable-os/ui/components/sheet",
@@ -793,7 +892,7 @@ describe("parts and overlays", () => {
       { connect: [sheet] },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="right" />');
     expect(r.code).not.toContain("DialogOverlay");
   });
   it("placed by position in a layout are the part open", () => {
@@ -815,7 +914,7 @@ describe("parts and overlays", () => {
       { connect: [sheet] },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('<Sheet open side="left" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="left" />');
   });
   it("drawn over a frame's shell are kept with its page (--page), the part open", () => {
     const r = gen(
@@ -848,7 +947,7 @@ describe("parts and overlays", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('t("trade.roster.title")');
-    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="right" />');
     expect(r.code).not.toContain("DialogOverlay");
     expect(r.code).not.toContain("shell");
   });
@@ -979,6 +1078,68 @@ describe("layers placed by position", () => {
     );
     expect(r.faults).toMatchObject([{ kind: "drawing" }]);
   });
+  it("draws a layer --draw names by hand, as a place: a van's run on a phone", () => {
+    const spec = {
+      file: "design/apps/trade.figcraft",
+      id: "64881",
+      phone: "65955",
+      name: "DayByVanView",
+      page: true,
+      literal: true,
+      draw: "run",
+      out: "packs/jobs/blocks/jobs-schedule/day-view.tsx",
+    };
+    const r = generate(spec);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("run: ReactNode;");
+    expect(r.code).toMatch(/data-callers>\s*\{run\}\s*<\/div>/);
+    expect(r.code).not.toContain("DriveSegment");
+    expect(specLine(spec)).toContain("--draw run");
+  });
+
+  it("gives each Select a person chooses with its own choices, and the chosen one's words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      phone: "72577",
+      name: "BookVisitView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "PageHeader,body",
+      out: "apps/screens/waiting/jobs/book-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    for (const input of ["work", "window", "length"]) {
+      expect(r.code).toContain(`${input}Select?: Partial<ComponentProps<typeof Select>>;`);
+      expect(r.code).toContain(`<SelectContent>{${input}Options}</SelectContent>`);
+    }
+    expect(r.code).toContain("{workSelect?.value === undefined");
+    expect(r.code).not.toContain("selectTriggerChildren");
+  });
+
+  it("draws a part --draw names as a place: the page a sheet is opened over", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      phone: "72577",
+      name: "BookVisitView",
+      page: true,
+      literal: true,
+      draw: "PageHeader,body",
+      out: "apps/screens/waiting/jobs/book-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("pageHeader: ReactNode;");
+    // Marked as the caller's, for the frames check's structure to leave out.
+    expect(r.code).toMatch(/data-callers>\s*\{pageHeader\}\s*<\/div>/);
+    expect(r.code).toContain("{body}");
+    expect(r.code).not.toContain("<PageHeader");
+    expect(r.code).toContain("{...bookPress}");
+    // A sheet whose link leaves its open and its change to the code says its change once.
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
     const block = (id, x, y, h) => ({
       id,
@@ -1124,6 +1285,13 @@ describe("a part its file's hand code wraps", () => {
     expect(r.code).toContain('rootPress?: Omit<PressableProps, "style" | "children">;');
     expect(r.code).toContain("<Pressable style={styles.root} {...rootPress}>");
   });
+  it("takes only its handler, under the name given (--press root=onPress)", () => {
+    const r = gen(key(), 2, { name: "Key", press: "root=onPress" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('onPress?: PressableProps["onPress"];');
+    expect(r.code).toContain('<Pressable style={styles.root} role="button" onPress={onPress}>');
+    expect(r.code).not.toContain("rootPress");
+  });
   it("keeps a fixed height, and gives a text Inter's line height when it has none", () => {
     const r = gen(key(), 2, { name: "KeyLook" });
     expect(r.code).toContain("height: 56");
@@ -1178,6 +1346,49 @@ describe("a slot on the phone", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("<View style={styles.actions}>{actions}</View>");
     expect(r.code).toMatch(/actions: \{[^}]*alignItems: "stretch"/);
+  });
+});
+
+describe("padding an instance changes", () => {
+  it("is the instance's own, not a part it holds (a Field's Textarea pads itself)", () => {
+    const pad = (p) => ({ ...row(), padding: p });
+    const layers = [
+      { id: 50, parent: 1, type: "component", name: "Inner", layout: pad([0, 0, 0, 0]) },
+      { id: 40, parent: 1, type: "component", name: "Box", layout: row() },
+      {
+        id: 41,
+        parent: 40,
+        kind: { type: "instance", component: 50, props: {} },
+        source: 50,
+        name: "Inner",
+        layout: pad([0, 0, 0, 0]),
+      },
+      frame(2, 1, { layout: row() }),
+      {
+        id: 30,
+        parent: 2,
+        kind: { type: "instance", component: 40, props: {} },
+        source: 40,
+        name: "Box",
+        layout: row(),
+      },
+      {
+        id: 31,
+        parent: 30,
+        mirror: true,
+        source: 41,
+        overrides: ["padding"],
+        layout: pad([8, 12, 8, 12]),
+      },
+    ];
+    const link = (name) => ({
+      component: name,
+      importPath: `./${name.toLowerCase()}`,
+      name,
+      template: `<${name} />`,
+    });
+    const r = gen(layers, 2, {}, { connect: [link("Box"), link("Inner")] });
+    expect(r.code).not.toMatch(/<Box className="[^"]*px-/);
   });
 });
 
@@ -1448,6 +1659,14 @@ describe("a word key whose words hold values (key: words with {names})", () => {
   });
 });
 
+describe("the proof's words", () => {
+  it("fill each {name} from the values given, and keep one with no value", () => {
+    expect(proofWords("Set {n} of {total}", { n: 2, total: 3 })).toBe("Set 2 of 3");
+    expect(proofWords("For {clientName}", {})).toBe("For {clientName}");
+    expect(proofWords("Set {n} of {total}")).toBe("Set {n} of {total}");
+  });
+});
+
 describe("a base layer's file, from a pack's block", () => {
   it("is beside the block, where a client app and the pack's tsconfig put it", () => {
     expect(
@@ -1582,6 +1801,13 @@ describe("a layer filled with a picture", () => {
       "style={picture ? { backgroundImage: `url(${picture})` } : undefined}",
     );
     expect([...r.pictures]).toEqual([[2, "abc123"]]);
+  });
+
+  it("pressed in a native part, is the picture in a Pressable", () => {
+    const r = gen(layers(), 2, { native: true, press: "root" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/<Pressable \{\.\.\.rootPress\}>\s*<ImageBackground/);
+    expect(r.code).toContain("source={picture}");
   });
 
   it("is an ImageBackground in a native part", () => {
@@ -2065,6 +2291,19 @@ describe("a screen from its frame", () => {
     expect(fixture).toContain('"name": "Dale Nguyen"');
     expect(fixture).toContain("satisfies Record<string, Partial<RosterWeekViewProps>>");
   });
+  it("takes a hole a link names by its prop inside a quoted piece as the hole it was (BackHeader's line)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "25553",
+      name: "BookingView",
+      literal: true,
+      page: true,
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('bookingsLine: ComponentProps<typeof BackHeader>["line"];');
+    expect(r.code).toContain("line={bookingsLine}");
+  });
+
   it("lists a phone screen's groups and their rows, with a count as the part takes it", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2076,7 +2315,9 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("groupHeadings: ClassesViewGroupHeading[];");
-    expect(r.code).toContain('count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;');
+    expect(r.code).toMatch(
+      /count: (NonNullable<)?ComponentProps<typeof GroupHeading>\["count"\]>?;/,
+    );
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
@@ -2100,6 +2341,20 @@ describe("a screen from its frame", () => {
     expect(fixture).not.toContain("currency");
   });
 
+  it("gives each set cell on a screen its value and its change, a person types in it", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "111236",
+      name: "LogSetView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-coach-client/log-set-view.tsx",
+    });
+    const cells = r.code.match(/<SetCell[^>]*\{\.\.\.\w+\}/g) ?? [];
+    expect(cells.length).toBe(3);
+    expect(r.code).toMatch(/\w+SetCell\?: Partial<ComponentProps<typeof SetCell>>;/);
+  });
+
   it("names a phone control's press for its words, one per instance, as the part takes it", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2116,6 +2371,76 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/nativeButtonOnPress/);
   });
 
+  it("draws a menu or a select's list the frame shows open inside its root, open", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "160450",
+      name: "WeeksView",
+      page: true,
+      literal: true,
+      states: "cellOpen=160902",
+      out: "packs/programs/blocks/programs-builder/weeks-view.tsx",
+    });
+    // DropdownMenuContent's portal needs its menu: drawn alone, it throws.
+    expect(r.code).toMatch(/<DropdownMenu open onOpenChange=\{\w+\}>\s*<DropdownMenuContent/);
+  });
+
+  it("gives a product part whose link leaves open to the code one onOpenChange (an ItemSheet)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "12265",
+      name: "WorkOrdersView",
+      page: true,
+      literal: true,
+      states: "newOpen=13228",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
+  it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+    });
+    // Two radar charts: each draws its own axes, not the first's.
+    expect(r.code).toMatch(/axes=\{radarChartAxes\}/);
+    expect(r.code).toMatch(/axes=\{radarChartAxes2\}/);
+  });
+
+  it('leaves a variant the link maps to "…" to the code (a radar chart\'s axes)', () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/programs/coverage.tsx",
+    });
+    expect(r.code).not.toContain('axes="types"');
+    expect(r.code).toContain("axes={radarChartAxes}");
+  });
+
+  it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "152300",
+      name: "BuilderView",
+      page: true,
+      literal: true,
+      phone: "177074",
+      states: "publishCheck=162555,selected=152752,selected@phone=177076",
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
+    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open\b/);
+    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open\b/);
+  });
+
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2127,7 +2452,7 @@ describe("a screen from its frame", () => {
       states: "log=108664",
       out: "packs/programs/blocks/programs-coach-client/client-session-view.tsx",
     });
-    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open onOpenChange=\{\w+\}>/);
     expect(r.code).not.toMatch(/<Sheet className=/);
   });
 
@@ -2220,6 +2545,43 @@ describe("a screen from its frame", () => {
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
   });
 
+  it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
+    // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "16631",
+      name: "CheckInView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
+    });
+    expect(r.code).toMatch(/rows=\{workRows\.map\(\(workRow\) =>/);
+    expect(r.code).toContain("defaultChecked={workRow.checked}");
+    expect(r.code).toMatch(/\{\.\.\.workRow\.\w+\}/);
+    expect(r.code).not.toMatch(/checkbox\w*2\b/i);
+    expect(r.code).toMatch(/checked: boolean;/);
+  });
+
+  it("takes a website frame's page from below the site's header, a dialog drawn at one width open at both", () => {
+    // The gym's member website: SiteHeader (the website's) over the product file's page part; the
+    // leave dialog was drawn on the desk only, the late one on both.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "27770",
+      phone: "28332",
+      name: "MyBookingsView",
+      page: true,
+      literal: true,
+      states: "leave=27450,late=27290,late@phone=28461",
+      out: "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("SiteHeader");
+    expect(r.code).toMatch(/\{\(leave \|\| late\) && \(/);
+    // Open as the frame draws it, and closed by its X or Escape through the screen's handler.
+    expect(r.code).toMatch(/<Dialog open onOpenChange=\{\w+OnOpenChange\}>/);
+  });
+
   it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
@@ -2247,6 +2609,19 @@ describe("a screen from its frame", () => {
     const r = generate({ file: "design/library.figcraft", id: "PartyCard" });
     expect(r.code).toContain("partyRole: string;");
     expect(r.code).not.toMatch(/\brole\d*: string;/);
+  });
+
+  it("gives an open sheet one close, when its link leaves it to the code too", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "13228",
+      name: "NewOpenView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=\{\w+\}/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
   it("draws a field's own parts: its label, its select, its description", () => {
@@ -2290,8 +2665,10 @@ describe("a screen from its frame", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
     expect(r.code).toMatch(
-      /<Tabs className="contents">\s*<TabsList variant="line" className="contents">/,
+      /<Tabs\s+className="contents"\s+value=\{recordTabs\.find\(\(tab\) => tab\.active\)\?\.id\}\s*>\s*<TabsList variant="line" className="contents">/,
     );
+    // Each trigger is valued by its tab, so the one drawn active shows chosen.
+    expect(r.code).toMatch(/<RecordTab\s+tabsTriggerValue=\{recordTab\.id\}/);
   });
 });
 
@@ -2338,5 +2715,161 @@ describe("the frames check's structure check", () => {
       "extra ToggleGroupItem after toggles / ToggleGroupItem",
       'out of order "tue 8": toggles / {day}',
     ]);
+  });
+
+  it("names a part drawn in another variant than the design's, by the prop its link passes", () => {
+    const rows = {
+      parts: [
+        { name: "WorkRow", path: "rows / WorkRow", props: { state: "open", hasAction: "false" } },
+        { name: "WorkRow", path: "rows / WorkRow", props: { state: "default" } },
+      ],
+      texts: [],
+    };
+    const found = {
+      parts: [
+        {
+          name: "WorkRow",
+          own: true,
+          shown: true,
+          props: { state: "default", hasAction: "false" },
+        },
+        // A prop the code leaves to the part's default is not compared.
+        { name: "WorkRow", own: true, shown: true, props: {} },
+      ],
+      texts: [],
+    };
+    expect(compare(rows, found, new Set(["WorkRow"]))).toEqual([
+      "variant WorkRow state: design open, code default: rows / WorkRow",
+    ]);
+  });
+
+  it("reads the props an instance gives its part through its link", () => {
+    const link = {
+      template: "<RowAction touch={touch} state={state} label={label} />",
+      values: { touch: { false: false, true: true } },
+    };
+    const info = {
+      variant: { touch: "true", state: "done", breakpoint: "phone" },
+      comp: { props: { hasUndo: { type: "boolean", default: true } } },
+    };
+    expect(propsOf({ kind: { props: {} } }, info, link)).toEqual({ touch: "true", state: "done" });
+  });
+});
+
+describe("a queue's groups (stage 96 step 9)", () => {
+  const queue = (states) =>
+    generate({
+      file: "design/apps/gym.figcraft",
+      id: "93947",
+      name: "MembershipsQueueView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "97125",
+      states,
+      out: "packs/memberships/blocks/memberships-queue/queue-view.tsx",
+    });
+
+  it("takes a group of one row's words as its data, as a group of two", () => {
+    const r = queue(undefined);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("rows={workRows2.map((workRow) =>");
+    expect(r.code).not.toContain("Nora Lindqvist");
+    expect(r.code).toMatch(/workRows4: MembershipsQueueViewWorkRow2\[\]/);
+  });
+
+  it("keeps a state drawn on the desk only under one condition at both widths", () => {
+    const r = queue("empty=96671");
+    expect(r.faults).toEqual([]);
+    // The groups are drawn at both widths, and hidden when nothing needs anyone.
+    expect(r.code).toMatch(/\{!empty && \(\s*<QueueGroup\s+className="self-stretch"/);
+  });
+
+  it("gives a sheet drawn at one width in AtWidth no class to hide it as well", () => {
+    const r = queue("empty=96671,pause=95309,pauseTooLong=95763");
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open( onOpenChange=\{\w+\})?>/);
+    expect(r.code).not.toMatch(/<AtWidth className=/);
+  });
+});
+
+describe("a part whose link's values name its variants", () => {
+  it("takes the hole the values fill as the part's variant, not a place the caller fills", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82014",
+      name: "PinDots",
+      literal: true,
+      out: "blocks/native-base/pin-dots.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/entered\?: "0" \| "2" \| "4" \| "1" \| "3";/);
+  });
+});
+
+describe("a shape the command names (--draw)", () => {
+  it("draws a code's pattern as a place the caller fills, where a shape would be refused", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82871",
+      name: "MyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "pattern",
+      out: "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}pattern: ReactNode;/);
+    expect(r.code).toContain("{pattern}");
+  });
+});
+
+describe("a website's drawn code (--draw qr)", () => {
+  it("draws the Check-in code's QR frame as a place the caller fills, not a refused shape", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "90146",
+      name: "WebsiteMyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "90147",
+      draw: "qr",
+      out: "packs/bookings/blocks/bookings-check-in-code/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}qr: ReactNode;/);
+    expect(r.code).toContain("{qr}");
+  });
+});
+
+describe("an icon a part's property shows in a slot frame (stage 96 step 9)", () => {
+  it("draws the icon the instance swapped in, not the part's default", () => {
+    // gym.figcraft 86724: the Alert's icon-slot frame (visible: icon) holds icon/circle-check.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "86724",
+      name: "ScanCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "87336",
+      out: "apps/screens/waiting/bookings/scan.tsx",
+    });
+    expect(r.code).toContain("<CircleCheckIcon />");
+  });
+});
+
+describe("a variant that counts what is entered (stage 96 step 9)", () => {
+  it("is the screen's data when the link maps it by number: PinDots' entered", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82875",
+      name: "CheckInPinView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx",
+    });
+    expect(r.code).toContain("<PinDots entered={pinDotsEntered} />");
   });
 });

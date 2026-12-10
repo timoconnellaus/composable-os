@@ -14,7 +14,7 @@
       "language": "react",
       "name": "BackHeader",
       "source": "blocks/native-base/back-header.tsx",
-      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
+      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line={line}\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
     },
     {
       "component": "Native / Banner",
@@ -131,7 +131,7 @@
       "language": "react",
       "name": "EmptyState",
       "source": "blocks/native-base/empty-state.tsx",
-      "template": "<EmptyState{hasIcon ? \" icon=…\" : \"\"} title={title}{hasLine ? \" line=…\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
+      "template": "<EmptyState{hasIcon ? \" icon=…\" : \"\"} title={title} line={line}{hasAction ? \" action=…\" : \"\"} />"
     },
     {
       "component": "Native / Fact",
@@ -555,7 +555,7 @@
       "language": "react",
       "name": "SheetPanel",
       "source": "blocks/native-base/sheet.tsx",
-      "template": "<SheetPanel title={title}>…</SheetPanel>",
+      "template": "<SheetPanel title={title}>{content}</SheetPanel>",
       "notes": "The sheet itself; Sheet draws it over a Scrim in a Modal."
     },
     {
@@ -675,8 +675,17 @@
       "importPath": "./native-base/pin-dots.tsx",
       "name": "PinDots",
       "notes": "The dots of a PIN entry (the gym's kiosk): how many of four are entered.",
-      "template": "<PinDots entered={entered} />",
-      "source": "blocks/native-base/pin-dots.tsx"
+      "template": "<PinDots entered={…} />",
+      "source": "blocks/native-base/pin-dots.tsx",
+      "values": {
+        "entered": {
+          "0": "0",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4"
+        }
+      }
     },
     {
       "component": "Native / VanMarker",
@@ -707,11 +716,11 @@
     {
       "component": "Classes list",
       "language": "react",
-      "importPath": "./bookings-native-class-list/class-list-screen.tsx",
-      "name": "ClassListScreen",
-      "source": "packs/bookings/blocks/bookings-native-class-list/class-list-screen.tsx",
-      "notes": "The coach's classes of a day, read from the host.",
-      "template": "<ClassListScreen bookings={…} date={…} timeZone={…} />"
+      "importPath": "./bookings-native-timetable/timetable-screen.tsx",
+      "name": "TimetableScreen",
+      "source": "packs/bookings/blocks/bookings-native-timetable/timetable-screen.tsx",
+      "notes": "The member's timetable: book and cancel a class with what they hold.",
+      "template": "<TimetableScreen bookings={…} agreements={…} />"
     }
   ],
   "version": 1

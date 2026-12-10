@@ -232,6 +232,19 @@
   --color-kind-indigo: var(--kind-indigo);
 }
 
+/* A heading bound to the brand's heading roles (the design's heading-family, -weight and -case):
+   a brand's face, weight and case where the theme sets them (design/tokens), else the base's. */
+@utility font-heading {
+  font-family: var(--heading-family, var(--font-sans));
+  font-weight: var(--heading-weight, 600);
+  text-transform: var(--heading-transform);
+}
+@container style(--heading-case: "upper") {
+  :where(*) {
+    --heading-transform: uppercase;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

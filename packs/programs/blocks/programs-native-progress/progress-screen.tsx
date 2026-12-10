@@ -1,42 +1,157 @@
-// History and progress, for the mobile app (stage 41): sessions done per program, and per
-// exercise the sets and bests the host worked out; pressing an exercise shows its sets.
+// A person's progress, for the mobile app (stage 41; its look stage 96 step 10): sessions done of
+// those planned, this week's, and per exercise the best the host worked out; pressing an exercise
+// shows its trend and each day's heaviest set. The views are generated from the design
+// (design/apps/gym.figcraft#106465, #106466); this file holds their data: the host's reads
+// (x.programs.progress, x.programs.history, the person's sessions this week), nothing worked out
+// here that the host decides.
+import { addDays, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
 import {
-  describeDone,
-  exerciseSetTitle,
+  type HistoryOut,
+  type PastSession,
+  type PastSessionsHooks,
   type ProgramsHooks,
+  type ProgressOut,
+  pastSessionsHook,
 } from "@composable-os/pack-programs/client";
 import { useState } from "react";
-import { List } from "../native-base/list.tsx";
-import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
+import { ExerciseProgressView, type ExerciseProgressViewProps } from "./exercise-progress-view.tsx";
+import { ProgressView, type ProgressViewProps } from "./progress-view.tsx";
 
-const best = (b: { load: number | null; reps: number | null; seconds: number | null }) =>
-  [
-    b.load !== null ? `${b.load} kg` : null,
-    b.reps !== null ? `${b.reps} reps` : null,
-    b.seconds !== null ? `${b.seconds} s` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ") || "—";
+type Hooks = PastSessionsHooks & Pick<ProgramsHooks, "useHistory" | "useProgress">;
+
+/** A day near today, as a row says it: "Tue 8 Dec". */
+const shortDay = (date: string | null) => formatDay(date, { weekday: "short", year: false });
+
+/** A best, as one number: the heaviest load, else the longest time, else the most reps. */
+const bestText = (b: { load: number | null; reps: number | null; seconds: number | null }) =>
+  b.load !== null
+    ? `${b.load} kg`
+    : b.seconds !== null
+      ? `${b.seconds} s`
+      : b.reps !== null
+        ? plural(b.reps, "rep")
+        : "";
+
+/** Progress's props from the host's answers. */
+export function progressProps(
+  {
+    progress,
+    week,
+    today,
+  }: { progress: ProgressOut; week: readonly PastSession[] | undefined; today: string },
+  { onOpen, onBack }: { onOpen: (exerciseId: string) => void; onBack: () => void },
+): ProgressViewProps {
+  const sum = (pick: (a: ProgressOut["assignments"][number]) => number) =>
+    progress.assignments.reduce((n, a) => n + pick(a), 0);
+  const monday = weekOf(today);
+  const thisWeek = (week ?? []).filter((s) => s.date !== null && s.date >= monday);
+  return {
+    value: `${sum((a) => a.done)} of ${sum((a) => a.sessions)}`,
+    value2: `${thisWeek.filter((s) => s.state === "done").length} of ${thisWeek.length}`,
+    // The first session the member has: progress counts from there.
+    since: shortDay(
+      (week ?? []).reduce<string | null>(
+        (first, s) => (s.date !== null && (first === null || s.date < first) ? s.date : first),
+        null,
+      ),
+    ),
+    trainingBack: onBack,
+    itemRows: progress.exercises.map((e, i) => ({
+      id: e.id,
+      exerciseName: e.name ?? "Exercise",
+      detail: [bestText(e.best), shortDay(e.last)].filter(Boolean).join(" · "),
+      status: plural(e.sets, "set"),
+      divider: i > 0,
+      onPress: () => onOpen(e.id),
+    })),
+  };
+}
+
+/** The heaviest (else longest, else most) set of each day an exercise was done, oldest first. */
+function bestPerDay(sets: HistoryOut["sets"]) {
+  const days = new Map<string, HistoryOut["sets"][number]>();
+  const measure = (s: HistoryOut["sets"][number]) =>
+    s.actual.load ?? s.actual.seconds ?? s.actual.reps ?? 0;
+  for (const s of sets) {
+    if (!s.date) continue;
+    const best = days.get(s.date);
+    if (!best || measure(s) > measure(best)) days.set(s.date, s);
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, set]) => ({ date, set, value: measure(set) }));
+}
+
+/** What a set did, short: "5 @ 67.5 kg", "32 s", "8 reps". */
+const setText = (a: { reps: number | null; seconds: number | null; load: number | null }) =>
+  a.load !== null
+    ? `${a.reps ?? a.seconds ?? ""}${a.seconds !== null && a.reps === null ? " s" : ""} @ ${a.load} kg`
+    : a.seconds !== null
+      ? `${a.seconds} s`
+      : plural(a.reps ?? 0, "rep");
+
+/** One exercise's props: its trend over the days it was done and each day's best set. */
+export function exerciseProgressProps(
+  history: HistoryOut,
+  { onBack }: { onBack: () => void },
+): ExerciseProgressViewProps {
+  const days = bestPerDay(history.sets);
+  const first = days[0];
+  const last = days.at(-1);
+  const unit = (v: number, at: (typeof days)[number]) =>
+    at.set.actual.load !== null ? `${v} kg` : at.set.actual.seconds !== null ? `${v} s` : `${v}`;
+  return {
+    exerciseName: history.exercise.name ?? "Exercise",
+    line: plural(history.sets.length, "set") + " logged",
+    progressBack: onBack,
+    trendLineValues: days.map((d) => d.value),
+    trendLineLabel:
+      first && last
+        ? `Best set each day, from ${unit(first.value, first)} to ${unit(last.value, last)}`
+        : "Nothing logged yet",
+    facts: [...days].reverse().map((d, i) => ({
+      id: d.date,
+      label: d.date,
+      value: setText(d.set.actual),
+      divider: i > 0,
+    })),
+  };
+}
 
 export function ProgressScreen({
   programs,
   personId,
+  today,
+  onBack,
 }: {
-  programs: Pick<ProgramsHooks, "useHistory" | "useProgress">;
+  programs: Hooks;
   personId?: string;
+  /** The person's local date. Default the device's. */
+  today?: string;
+  /** Back to where progress was opened from (Training). */
+  onBack: () => void;
 }) {
+  const day = today ?? todayIn();
   const progress = programs.useProgress(personId ? { personId } : {});
+  const usePastPage = pastSessionsHook(programs, personId);
+  const week = usePastPage({ until: addDays(weekOf(day), 6) });
   const [exercise, setExercise] = useState<string | null>(null);
   const history = programs.useHistory({
     exerciseId: exercise ?? "none",
     ...(personId ? { personId } : {}),
   });
-  if (!progress.data)
+  if (exercise && history.data)
+    return (
+      <ExerciseProgressView
+        {...exerciseProgressProps(history.data, { onBack: () => setExercise(null) })}
+      />
+    );
+  if (!progress.data || (exercise && history.error))
     return (
       <Screen title="Progress">
-        {progress.error ? (
+        {progress.error || history.error ? (
           <Text tone="danger" accessibilityRole="alert">
             We could not load your progress. Check the connection and try again.
           </Text>
@@ -48,34 +163,11 @@ export function ProgressScreen({
       </Screen>
     );
   return (
-    <Screen title="Progress">
-      <List empty="No program yet.">
-        {progress.data.assignments.map((a) => (
-          <Row key={a.id} title={a.title ?? "Program"} detail={`${a.done} of ${a.sessions} done`} />
-        ))}
-      </List>
-      <List empty="Nothing logged yet.">
-        {progress.data.exercises.map((e) => (
-          <Row
-            key={e.id}
-            title={e.name ?? "Exercise"}
-            detail={`${e.sets} sets · best ${best(e.best)}`}
-            onPress={() => setExercise(e.id)}
-          />
-        ))}
-      </List>
-      {exercise && history.error ? (
-        <Text tone="danger" accessibilityRole="alert">
-          We could not load the sets. Check the connection and try again.
-        </Text>
-      ) : null}
-      {exercise && history.data ? (
-        <List>
-          {history.data.sets.map((s) => (
-            <Row key={s.id} title={exerciseSetTitle(s)} detail={describeDone(s)} />
-          ))}
-        </List>
-      ) : null}
-    </Screen>
+    <ProgressView
+      {...progressProps(
+        { progress: progress.data, week: week.data?.sessions, today: day },
+        { onOpen: setExercise, onBack },
+      )}
+    />
   );
 }

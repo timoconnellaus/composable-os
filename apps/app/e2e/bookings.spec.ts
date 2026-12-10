@@ -253,7 +253,14 @@ test("the owner sees today's classes still to run on Today", async ({ page }) =>
   await expect(classes.getByText("Still to run today")).toBeVisible();
   // A row draws its facts once for a phone and once for a desk: the one this width shows.
   await expect(classes.getByText(klass.name).filter({ visible: true }).first()).toBeVisible();
-  await expect(classes.getByText("0 of 6 booked").filter({ visible: true })).toBeVisible();
+  // Its own row's count: other tests' classes run today too, with the same count.
+  const row = classes
+    .locator("div")
+    .filter({ hasText: klass.name })
+    .filter({ hasText: "0 of 6 booked" })
+    .filter({ visible: true })
+    .last();
+  await expect(row).toBeVisible();
 });
 
 test("staff book a walk-in into a class only staff book, paid at the desk", async ({ page }) => {
@@ -688,8 +695,9 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   const screen = await coach.newPage();
   await openScreen(screen, "bookings", "Book someone in");
   const zone = await screen.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // Exactly "Day": the day's class list ("Today's classes") holds the word too.
   await screen
-    .getByLabel("Day")
+    .getByLabel("Day", { exact: true })
     .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(klass.startsAt)));
   const front = screen.getByRole("region", { name: "Front desk" });
   await expect(front.getByText(klass.name).first()).toBeVisible();

@@ -354,11 +354,32 @@ parallel).
   roster imports the Jobs pack's week parts (move them to the shared parts in step 4); the Button
   link draws no icon for `icon-touch`.
 
-- **Step 2** — not built — needs: step 1 — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
+- **Step 2** — in progress — branch `stage/screens-2` — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
+  (built locally to da0bc8da6; generator fixes on `stage/screens-2-gen`). Generated views: work orders,
+  a work order, properties, agencies, Jobs settings (`packs/jobs/blocks/jobs-*`); 75 of 95 frames match
+  (worst 46.0%, the job report's old design). Wired: Work orders (`WorkOrders`, the pack's
+  `workOrders` screen gated by `jobSummary`) over the Jobs client's `record.list` reads (open jobs
+  by stage, `workOrderGroups`); its new-order sheet waits on agency and property choices. Waiting
+  (`apps/screens/waiting/jobs`, no operation yet): agency-statement, approval-email-again, invoice-over, invoices, job-report-email, job-report, no-invoices, paid-invoices, tenant-texted, unpaid-invoices, visits-agreed, visits-emailed, visits-no-answer, visits-not-contacted, visits-texted, visits-to-arrange, work-order-from-email, work-order-over-limit. TODO-words: 1028. Found: step 3's
+  `JobsHooks` named no hook (fixed, 914e998b9); design fixes sent (TodayTile on the agency phone, the
+  job report's edit fields, PageHeader back on invoices, dark invoices on the old layout).
 
 - **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
 
-- **Step 4** — not built — needs: step 1 — Tradies: the team (Home, roster, time, time off)
+- **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).
+  Built (f7a89c86e, ba2918619, 598ea295c): Team home, a block `rostering-home` (`TeamHome` over
+  me, week, timeWaiting, leavePending, awayList; the client gains `useTimeWaiting` and
+  `useLeavePending`); Timesheets, a block `rostering-time` (`Timesheets` over timeWaiting, a
+  row a person sorted into longer, shorter and as rostered); Time off's view (`TimeOffView`, main
+  and added) beside `TimeOff`. Frames 220436, 220948, 226587, 227013, 236402, 236828, 240607,
+  240985, 242757, 243183, 256186, 256588, 246797, 247199 pass (worst 1.0%). Team home is in the
+  menu (c5e75c85d; its tiles' values the host's); Timesheets and Time off wait for theirs (41, 42). Generator:
+  the week parts in packages/ui (`ui-week`), overlays kept open with `AtWidth`, a slot's lone row
+  a list, a screen's presses and inputs named for their keys (0205356ac). Waiting on design fixes
+  (sheets 50-53): the roster's leave, open and the person rows (RosterWeek keeps its markup), Time's open,
+  approved and done, Time off's adding, open, approved (TimeOff keeps its markup) and its empty
+  frames (EmptyState's action slot). TODO-words: 4 files (home-view, time-view, away-view,
+  week-view). e2e: rostering-blocks.spec.ts passes.
 
 - **Step 5** — not built — needs: step 1 — Tradies: stock in the office
 
@@ -380,11 +401,95 @@ parallel).
   TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
   Today journey) and today.spec.ts pass.
 
-- **Step 8** — not built — needs: step 1 — Gym: the member's bookings (phone app and website)
+- **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
+  website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
+  the part under its `SiteHeader`, and a state drawn at one width alone takes one condition at
+  both): six generated views in Bookings, `ClassesView`, `ClassView`, `BookingsView`,
+  `BookingView` (`bookings-native-timetable`) and `TimetableView`, `MyBookingsView`
+  (`bookings-timetable`), with their fixtures. Frames 24219, 24370, 24991, 25263, 25337, 25411,
+  25621, 25553, 26351, 28042, 27770, 28332, 27906 pass both checks (13, worst 1.5%). Parts fixed on
+  the way: RowAction takes its press on its button (a35cfffac); an open dialog or sheet closes by
+  its X (c35c673fe); a heading bound to the brand's heading roles takes its face (2d678a545); the
+  structure check compares each part's variant props (48b922ddd); a checklist's rows are one list
+  (fcfee9908); a part whose link passes onOpenChange is not given it twice (e1e9ba402). Wired
+  on the gym editor's fixes (design/figcraft-gym 5c4ef6224, regions and fixtures regenerated): the
+  website's `Timetable` draws `TimetableView` (`timetableProps`) and the new `MyBookings` draws
+  `MyBookingsView` (`myBookingsProps`); the phone's `TimetableScreen` draws `ClassesView`,
+  `ClassView` and `BookingView` (`classesProps`), and the new `BookingsScreen` draws
+  `BookingsView` and `BookingView` (`bookingsProps`). The shared mapping (`byDay`, `dayHeading`,
+  `timeAndTitle`, `lengthAndCoach`, `waitlistPlace`, `waitingFor`) is in the Bookings client.
+  The old markup is gone. Reached (5ae5c2e8f): My account lists My bookings (`bookings.mine`:
+  `MyBookings` on the website, `BookingsScreen` in the app's Account tab) before the timetable,
+  now labelled Timetable. The host gives when a booking was made (`x.bookings.mine` `bookedAt`)
+  and, while booked and in time, until when a cancel is free (`cancelBy`, from `state.resolve`'s
+  new `until`: the class's start less its late-cancel time); `BookingView` shows both. Merged
+  stage/screens 4eb58bc9e and design/figcraft-gym e6eaaa4c6: the Hero's kicker is the next class's
+  day, My bookings' rows open the drawn Cancel booking (in time or late, as the host answers) and
+  Leave the waitlist dialogs. Generator fix 183a19a9c: a link's hole named by its prop inside a
+  quoted piece (BackHeader's `line={line}`) is the hole it was. Not designed yet (the old
+  screen's way stays, shown around the views until drawn): booking for a child, the agreements
+  step before booking or paying, paying for one class (Pay in a website row), the host's answer
+  after a press, cancelling from the website timetable (Cancel in a booked row, then Confirm
+  cancel or Keep it) and the phone's cancel question (in time or late, as the host says it), the
+  website's My bookings with nothing booked, and loading and a failed load. The views' fixed-row
+  states (a class the gym cancelled, a place came free) are not used: a cancelled class is a row
+  with its status. Design faults, sent to the coordinator: a group's count and the cancelled row
+  on the phone are literal; `gym.app.class.action`, `gym.app.booking.cancel` and
+  `gym.bookings.cancelNamed` show several texts; `Classes list` is linked to the coach's
+  `ClassListScreen` (the undo frames). Waiting on those: 24523, 24679, 24835, 25059, 25127,
+  25195, 25485, 26648, 26969, 27290, 27450, 27610, 28461, 28614, 28920. Waiting on data the
+  operations do not give (listed, not added): what a membership covers (ClassView's "Booked with
+  …" says "your membership or pass"), the cancel-for-free time of a class not yet booked
+  (`state.resolve` answers it for a booking only; ClassView's is empty), why the gym cancelled a
+  class, a class's capacity. TODO-words: 6 files (the six views). e2e: `bookings.spec.ts` 8 of 8,
+  `agreement-blocks.spec.ts` 7 of 7 (on the wired screens), `my-account.spec.ts` 6 of 6 (b030ce876). The staff week timetable part (`WeekTimetable`, 29249) is regenerated from the library's week parts (5964bca25, design/figcraft-gym through ebf509b4b); its phone day (16465) has no region until step 7's `bookings-staff-timetable` is built. `bookings.spec.ts` 8 of 8 after.
 
-- **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
+- **Step 9** — in progress — branch `stage/screens-9` — Gym: memberships, my code and the door (with the kiosk).
+  Built: the memberships queue (bb5e6245f, efcdd2a37; generator 1eb76fd5e, 75681dee0), a
+  Memberships block `memberships-queue` (screen `queue`, the gym's Members menu), generated from
+  93947 (phone 97125; empty 96671, pause 95309, pause too long 95763; `--unwrap`) and wired to
+  `subscription.list` and `person.list`: payment failed, waiting to join, leaving, paused. Frames
+  93947, 97125, 103803, 104196, 96671, 95763 pass (worst 4.9%); 95309 waits on the gym editor
+  (the library's Sheet is 440 wide, code's 384). My code and the check-in PIN (d98b14efc, docs
+  b4360f765; generator a0d8d6af2), a Bookings block `bookings-native-check-in`: `MyCodeScreen`
+  over `me.code` (the pack's new `useMyCode`, asked again at `refreshAt`) and the next class today
+  from `x.bookings.mine`, the QR the app's (`--draw pattern`); `CheckInPinScreen` over
+  `me.pin.set` (`useSetPin`). Frames 82871, 82873, 82877, 82878, 82875, 82876 pass (worst 0.3%).
+  Waiting (`apps/screens/waiting`, frames pass, worst 5.0%): the Bookings tab with check-in open
+  and checked in (82870, 82872) and the door's Scan a code (86724, 87178, 87336, 87494, 87652,
+  87810, 87968), on stage 51 step 4; the member's membership in the app (101944, 101948, 101950,
+  101951, 101952, 101953) and on the website (103049, 103051; cancel 103050, 103052), whose card
+  and payments are not the host's and whose notice is the owner's (question 3), so
+  `memberships-native-mine` and `memberships-mine` keep their hand-written markup; a failed
+  payment opened (94401, 100408): tries, next try and card are not the host's. The PIN row shows
+  no state and 82876 is not drawn by the app (whether a PIN is set or turned off is not the
+  host's); a refused PIN has no words in the design. After the gym editor's fixes (merged 7cd5dbdec,
+  9fbcdcc31; regenerated e92adee87, 41e9ef841, 0c27e1b57; generator 98bc12a24, 581a146c5,
+  5844ed1d9, 26f817dbb): the pause sheet 95309 passes; PinDots draws 1 to 4; the Kiosk part has its
+  screen slot. The website's My code (9ad889675, docs ba37a0049), a Bookings block
+  `bookings-check-in-code`: `WebsiteMyCode` over `me.code`, its QR the site's (`--draw qr`);
+  frames 90146, 90147 pass (0.0%). Waiting (frames pass): the door (85632a861: 83673, 85035,
+  84127, 84581, 86270, dark 90266 and 90694; worst 0.4%) and the kiosk (c370b371f: 89971, 89972;
+  89973 waits on its design: its words are drawn white on white). Not built: signing someone up
+  (94855, OptionCard's radio group) and ending (96217, 100566: the owner's notice). TODO-words:
+  13 files (adds bookings-check-in-code, door, kiosk). e2e: memberships.spec.ts.
 
-- **Step 10** — not built — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
+- **Step 10** — in progress — branch `stage/screens-10` — Gym: training (the member's app, the coach, a class's session).
+  18 regions generated (`--literal --page`) with fixtures: Training, Session,
+  Exercise (and rest, no signal, not saved), Timed, Timed running, Set, Finish, Done, History, Past
+  session, Correct set, Progress, Exercise progress, Class session, Class levels, Coach's client,
+  Client session (and its log sheet), Log set. Wired to their operations: Today (TodayScreen:
+  x.programs.today, the member's sessions this week, x.programs.progress), History (past
+  sessions, a session set by set, a set corrected or removed: x.programs.logUpdate, logRemove
+  through a new `useRemoveSet`), Progress (x.programs.progress, x.programs.history). The session
+  log, Done and the coach's log wait on design items 1-8 (words with values, blocks as a group).
+  Generator (stage/screens-10-gen): 529da242f phone presses, f94bbb0fb a sheet one width opens in
+  AtWidth, e1fd37913 currency only for money, 43bb71a4d words with values (`key: words {name}`),
+  45577b16d t(key, values), db439d6f2 a pressed picture and `--press root=onPress`, ebeca8e04 a
+  set cell is typed in. Parts: Hero pressable (onPress), BackHeader without its left pull. Frames:
+  25 of 33 match; the rest wait on the BackHeader/EmptyState line link (fixer 73) and the Sheet's
+  width. TODO-words: 86 across the 18 regions. e2e: not yet run (the session spec waits on the
+  session log).
 
 - **Step 11** — not built — needs: step 1 — Gym: programs (the builder, the bank, publishing)
 

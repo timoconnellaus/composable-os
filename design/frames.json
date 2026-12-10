@@ -1,32 +1,542 @@
 {
   "$comment": "The frames check (design/tools/frames.mjs, stage 96): each code screen's view and fixture, and each frame drawn by it, in a state of its fixture and a theme. Sorted by screen, then frame.",
   "screens": {
+    "bookings-booking": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/booking-view.tsx#BookingView",
+      "fixture": "apps/screens/previews/frames/bookings-booking.ts"
+    },
+    "bookings-bookings": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/bookings-view.tsx#BookingsView",
+      "fixture": "apps/screens/previews/frames/bookings-bookings.ts"
+    },
+    "bookings-check-in-pin": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx#CheckInPinView",
+      "fixture": "apps/screens/previews/frames/bookings-check-in-pin.ts"
+    },
+    "bookings-class": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/class-view.tsx#ClassView",
+      "fixture": "apps/screens/previews/frames/bookings-class.ts"
+    },
     "bookings-classes": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
       "fixture": "apps/screens/previews/frames/bookings-classes.ts"
+    },
+    "bookings-my-bookings": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx#MyBookingsView",
+      "fixture": "apps/screens/previews/frames/bookings-my-bookings.ts"
+    },
+    "bookings-my-code": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
+      "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
+    },
+    "bookings-timetable": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-timetable.ts"
     },
     "bookings-today": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-today/today-classes.tsx#TodayClassesView",
       "fixture": "apps/screens/previews/frames/bookings-today.ts"
     },
-    "rostering-week": {
+    "bookings-website-my-code": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-check-in-code/my-code-view.tsx#WebsiteMyCodeView",
+      "fixture": "apps/screens/previews/frames/bookings-website-my-code.ts"
+    },
+    "jobs-agencies": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
-      "fixture": "apps/screens/previews/frames/rostering-week.ts"
+      "view": "packs/jobs/blocks/jobs-agencies/view.tsx#AgenciesView",
+      "fixture": "apps/screens/previews/frames/jobs-agencies.ts"
+    },
+    "jobs-agency": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-agencies/agency-view.tsx#AgencyView",
+      "fixture": "apps/screens/previews/frames/jobs-agency.ts"
+    },
+    "jobs-customer-jobs": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-work-orders/customer-jobs-view.tsx#CustomerJobsView",
+      "fixture": "apps/screens/previews/frames/jobs-customer-jobs.ts"
+    },
+    "jobs-new-property": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-properties/new-property-view.tsx#NewPropertyView",
+      "fixture": "apps/screens/previews/frames/jobs-new-property.ts"
+    },
+    "jobs-properties-empty": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-properties/empty-view.tsx#NoPropertiesView",
+      "fixture": "apps/screens/previews/frames/jobs-properties-empty.ts"
+    },
+    "jobs-property": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-properties/property-view.tsx#PropertyView",
+      "fixture": "apps/screens/previews/frames/jobs-property.ts"
+    },
+    "jobs-settings": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-settings/view.tsx#JobsSettingsView",
+      "fixture": "apps/screens/previews/frames/jobs-settings.ts"
+    },
+    "jobs-work-order": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-work-order/view.tsx#WorkOrderView",
+      "fixture": "apps/screens/previews/frames/jobs-work-order.ts"
+    },
+    "jobs-work-orders": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-work-orders/view.tsx#WorkOrdersView",
+      "fixture": "apps/screens/previews/frames/jobs-work-orders.ts"
+    },
+    "memberships-queue": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/memberships/blocks/memberships-queue/queue-view.tsx#MembershipsQueueView",
+      "fixture": "apps/screens/previews/frames/memberships-queue.ts"
+    },
+    "programs-bank": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-bank/bank-view.tsx#BankView",
+      "fixture": "apps/screens/previews/frames/programs-bank.ts"
+    },
+    "programs-builder": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
+      "fixture": "apps/screens/previews/frames/programs-builder.ts"
+    },
+    "programs-class-levels": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-class-today/class-levels-view.tsx#ClassLevelsView",
+      "fixture": "apps/screens/previews/frames/programs-class-levels.ts"
+    },
+    "programs-class-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-class-today/class-session-view.tsx#ClassSessionView",
+      "fixture": "apps/screens/previews/frames/programs-class-session.ts"
+    },
+    "programs-client-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-coach-client/client-session-view.tsx#ClientSessionView",
+      "fixture": "apps/screens/previews/frames/programs-client-session.ts"
+    },
+    "programs-coach-client": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-coach-client/coach-client-view.tsx#CoachClientView",
+      "fixture": "apps/screens/previews/frames/programs-coach-client.ts"
+    },
+    "programs-correct-set": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-history/correct-set-view.tsx#CorrectSetView",
+      "fixture": "apps/screens/previews/frames/programs-correct-set.ts"
+    },
+    "programs-done": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/done-view.tsx#DoneView",
+      "fixture": "apps/screens/previews/frames/programs-done.ts"
+    },
+    "programs-exercise": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/exercise-view.tsx#ExerciseView",
+      "fixture": "apps/screens/previews/frames/programs-exercise.ts"
+    },
+    "programs-exercise-progress": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx#ExerciseProgressView",
+      "fixture": "apps/screens/previews/frames/programs-exercise-progress.ts"
+    },
+    "programs-finish": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/finish-view.tsx#FinishView",
+      "fixture": "apps/screens/previews/frames/programs-finish.ts"
+    },
+    "programs-history": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-history/history-view.tsx#HistoryView",
+      "fixture": "apps/screens/previews/frames/programs-history.ts"
+    },
+    "programs-history-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/history-view.tsx#HistoryView",
+      "fixture": "apps/screens/previews/frames/programs-history-web.ts"
+    },
+    "programs-list": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/programs-view.tsx#ProgramsView",
+      "fixture": "apps/screens/previews/frames/programs-list.ts"
+    },
+    "programs-log-set": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-coach-client/log-set-view.tsx#LogSetView",
+      "fixture": "apps/screens/previews/frames/programs-log-set.ts"
+    },
+    "programs-past-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-history/past-session-view.tsx#PastSessionView",
+      "fixture": "apps/screens/previews/frames/programs-past-session.ts"
+    },
+    "programs-progress": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-progress/progress-view.tsx#ProgressView",
+      "fixture": "apps/screens/previews/frames/programs-progress.ts"
+    },
+    "programs-session": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/session-view.tsx#SessionView",
+      "fixture": "apps/screens/previews/frames/programs-session.ts"
+    },
+    "programs-set": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/set-view.tsx#SetView",
+      "fixture": "apps/screens/previews/frames/programs-set.ts"
+    },
+    "programs-timed": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/timed-view.tsx#TimedView",
+      "fixture": "apps/screens/previews/frames/programs-timed.ts"
+    },
+    "programs-timed-running": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-session/timed-running-view.tsx#TimedRunningView",
+      "fixture": "apps/screens/previews/frames/programs-timed-running.ts"
+    },
+    "programs-training": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-native-today/training-view.tsx#TrainingView",
+      "fixture": "apps/screens/previews/frames/programs-training.ts"
+    },
+    "programs-weeks": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
+      "fixture": "apps/screens/previews/frames/programs-weeks.ts"
+    },
+    "rostering-away": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-away/away-view.tsx#TimeOffView",
+      "fixture": "apps/screens/previews/frames/rostering-away.ts"
     },
     "rostering-home": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
       "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
+    "rostering-time": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-time/time-view.tsx#TimesheetsView",
+      "fixture": "apps/screens/previews/frames/rostering-time.ts"
+    },
+    "rostering-week": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
+      "fixture": "apps/screens/previews/frames/rostering-week.ts"
+    },
+    "waiting-bookings-check-in-open": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/check-in-open.tsx#CheckInOpenView",
+      "fixture": "apps/screens/waiting/bookings/check-in-open.fixture.ts"
+    },
+    "waiting-bookings-door": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/door.tsx#DoorView",
+      "fixture": "apps/screens/waiting/bookings/door.fixture.ts"
+    },
+    "waiting-bookings-kiosk": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/kiosk.tsx#KioskView",
+      "fixture": "apps/screens/waiting/bookings/kiosk.fixture.ts"
+    },
+    "waiting-bookings-scan": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/scan.tsx#ScanCodeView",
+      "fixture": "apps/screens/waiting/bookings/scan.fixture.ts"
+    },
+    "waiting-jobs-agency-statement": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/agency-statement.tsx#AgencyStatementView",
+      "fixture": "apps/screens/waiting/jobs/agency-statement.fixture.ts"
+    },
+    "waiting-jobs-approval-email-again": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/approval-email-again.tsx#ApprovalEmailAgainView",
+      "fixture": "apps/screens/waiting/jobs/approval-email-again.fixture.ts"
+    },
+    "waiting-jobs-invoice-over": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/invoice-over.tsx#InvoiceOverView",
+      "fixture": "apps/screens/waiting/jobs/invoice-over.fixture.ts"
+    },
+    "waiting-jobs-invoices": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/invoices.tsx#InvoicesView",
+      "fixture": "apps/screens/waiting/jobs/invoices.fixture.ts"
+    },
+    "waiting-jobs-job-report": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/job-report.tsx#JobReportView",
+      "fixture": "apps/screens/waiting/jobs/job-report.fixture.ts"
+    },
+    "waiting-jobs-job-report-email": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/job-report-email.tsx#JobReportEmailView",
+      "fixture": "apps/screens/waiting/jobs/job-report-email.fixture.ts"
+    },
+    "waiting-jobs-no-invoices": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/no-invoices.tsx#NoInvoicesView",
+      "fixture": "apps/screens/waiting/jobs/no-invoices.fixture.ts"
+    },
+    "waiting-jobs-over-limit": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/work-order-over-limit.tsx#WorkOrderOverLimitView",
+      "fixture": "apps/screens/waiting/jobs/work-order-over-limit.fixture.ts"
+    },
+    "waiting-jobs-paid-invoices": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/paid-invoices.tsx#PaidInvoicesView",
+      "fixture": "apps/screens/waiting/jobs/paid-invoices.fixture.ts"
+    },
+    "waiting-jobs-tenant-texted": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/tenant-texted.tsx#TenantTextedView",
+      "fixture": "apps/screens/waiting/jobs/tenant-texted.fixture.ts"
+    },
+    "waiting-jobs-unpaid-invoices": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/unpaid-invoices.tsx#UnpaidInvoicesView",
+      "fixture": "apps/screens/waiting/jobs/unpaid-invoices.fixture.ts"
+    },
+    "waiting-jobs-visits-agreed": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/visits-agreed.tsx#VisitsAgreedView",
+      "fixture": "apps/screens/waiting/jobs/visits-agreed.fixture.ts"
+    },
+    "waiting-jobs-visits-emailed": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/visits-emailed.tsx#VisitsEmailedView",
+      "fixture": "apps/screens/waiting/jobs/visits-emailed.fixture.ts"
+    },
+    "waiting-jobs-visits-noAnswer": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/visits-no-answer.tsx#VisitsNoAnswerView",
+      "fixture": "apps/screens/waiting/jobs/visits-no-answer.fixture.ts"
+    },
+    "waiting-jobs-visits-notContacted": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/visits-not-contacted.tsx#VisitsNotContactedView",
+      "fixture": "apps/screens/waiting/jobs/visits-not-contacted.fixture.ts"
+    },
+    "waiting-jobs-visits-texted": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/visits-texted.tsx#VisitsTextedView",
+      "fixture": "apps/screens/waiting/jobs/visits-texted.fixture.ts"
+    },
+    "waiting-jobs-visits-to-arrange": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/visits-to-arrange.tsx#VisitsToArrangeView",
+      "fixture": "apps/screens/waiting/jobs/visits-to-arrange.fixture.ts"
+    },
+    "waiting-jobs-work-order-from-email": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
+      "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
+    },
+    "waiting-memberships-cancel-membership-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/cancel-membership-web.tsx#CancelMembershipWebView",
+      "fixture": "apps/screens/waiting/memberships/cancel-membership-web.fixture.ts"
+    },
+    "waiting-memberships-failed-payment": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/failed-payment.tsx#FailedPaymentView",
+      "fixture": "apps/screens/waiting/memberships/failed-payment.fixture.ts"
+    },
+    "waiting-memberships-my-membership-app": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/my-membership-app.tsx#MyMembershipAppView",
+      "fixture": "apps/screens/waiting/memberships/my-membership-app.fixture.ts"
+    },
+    "waiting-memberships-my-membership-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/my-membership-web.tsx#MyMembershipWebView",
+      "fixture": "apps/screens/waiting/memberships/my-membership-web.fixture.ts"
+    },
+    "waiting-programs-add-goal-app": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/add-goal-app.tsx#AddGoalAppView",
+      "fixture": "apps/screens/waiting/programs/add-goal-app.fixture.ts"
+    },
+    "waiting-programs-assessment-in-class": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-in-class.tsx#AssessmentInClassView",
+      "fixture": "apps/screens/waiting/programs/assessment-in-class.fixture.ts"
+    },
+    "waiting-programs-assessment-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-item.tsx#AssessmentItemView",
+      "fixture": "apps/screens/waiting/programs/assessment-item.fixture.ts"
+    },
+    "waiting-programs-assessment-records": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-records.tsx#AssessmentRecordsView",
+      "fixture": "apps/screens/waiting/programs/assessment-records.fixture.ts"
+    },
+    "waiting-programs-assessment-results": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-results.tsx#AssessmentResultsView",
+      "fixture": "apps/screens/waiting/programs/assessment-results.fixture.ts"
+    },
+    "waiting-programs-assistant-checks": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assistant-checks.tsx#AssistantChecksView",
+      "fixture": "apps/screens/waiting/programs/assistant-checks.fixture.ts"
+    },
+    "waiting-programs-coaches": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/coaches.tsx#CoachesView",
+      "fixture": "apps/screens/waiting/programs/coaches.fixture.ts"
+    },
+    "waiting-programs-coverage": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/coverage.tsx#CoverageView",
+      "fixture": "apps/screens/waiting/programs/coverage.fixture.ts"
+    },
+    "waiting-programs-goals": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/goals.tsx#GoalsView",
+      "fixture": "apps/screens/waiting/programs/goals.fixture.ts"
+    },
+    "waiting-programs-intended-balance": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/intended-balance.tsx#IntendedBalanceView",
+      "fixture": "apps/screens/waiting/programs/intended-balance.fixture.ts"
+    },
+    "waiting-programs-member-profiles": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/member-profiles.tsx#MemberProfilesView",
+      "fixture": "apps/screens/waiting/programs/member-profiles.fixture.ts"
+    },
+    "waiting-programs-my-results": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/my-results.tsx#MyResultsView",
+      "fixture": "apps/screens/waiting/programs/my-results.fixture.ts"
+    },
+    "waiting-programs-photo-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/photo-item.tsx#PhotoItemView",
+      "fixture": "apps/screens/waiting/programs/photo-item.fixture.ts"
+    },
+    "waiting-programs-picture-running": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/picture-running.tsx#PictureRunningView",
+      "fixture": "apps/screens/waiting/programs/picture-running.fixture.ts"
+    },
+    "waiting-programs-progression-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/progression-item.tsx#ProgressionItemView",
+      "fixture": "apps/screens/waiting/programs/progression-item.fixture.ts"
     }
   },
   "frames": [
     {
+      "id": "25553",
+      "screen": "bookings-booking",
+      "state": "main"
+    },
+    {
+      "id": "25263",
+      "screen": "bookings-bookings",
+      "state": "main"
+    },
+    {
+      "id": "25337",
+      "screen": "bookings-bookings",
+      "state": "placeFree"
+    },
+    {
+      "id": "25411",
+      "screen": "bookings-bookings",
+      "state": "cancelledByGym"
+    },
+    {
+      "id": "25621",
+      "screen": "bookings-bookings",
+      "state": "empty"
+    },
+    {
+      "id": "82875",
+      "screen": "bookings-check-in-pin",
+      "state": "main"
+    },
+    {
+      "id": "82876",
+      "screen": "bookings-check-in-pin",
+      "state": "turnedOff"
+    },
+    {
+      "id": "24991",
+      "screen": "bookings-class",
+      "state": "main"
+    },
+    {
       "id": "24219",
       "screen": "bookings-classes",
       "state": "main"
+    },
+    {
+      "id": "24370",
+      "screen": "bookings-classes",
+      "state": "noSignal"
+    },
+    {
+      "id": "27770",
+      "screen": "bookings-my-bookings",
+      "state": "main"
+    },
+    {
+      "id": "27906",
+      "screen": "bookings-my-bookings",
+      "state": "cancelledByGym"
+    },
+    {
+      "id": "28332",
+      "screen": "bookings-my-bookings",
+      "state": "mainPhone"
+    },
+    {
+      "id": "82871",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "82873",
+      "screen": "bookings-my-code",
+      "state": "noSignal"
+    },
+    {
+      "id": "82877",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "82878",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "26351",
+      "screen": "bookings-timetable",
+      "state": "main"
+    },
+    {
+      "id": "28042",
+      "screen": "bookings-timetable",
+      "state": "mainPhone"
     },
     {
       "id": "17758",
@@ -45,6 +555,734 @@
       "screen": "bookings-today",
       "state": "owner",
       "box": "117224"
+    },
+    {
+      "id": "90146",
+      "screen": "bookings-website-my-code",
+      "state": "main"
+    },
+    {
+      "id": "90147",
+      "screen": "bookings-website-my-code",
+      "state": "mainPhone"
+    },
+    {
+      "id": "49242",
+      "screen": "jobs-agencies",
+      "state": "main"
+    },
+    {
+      "id": "51965",
+      "screen": "jobs-agencies",
+      "state": "newOpen"
+    },
+    {
+      "id": "52344",
+      "screen": "jobs-agencies",
+      "state": "mainPhone"
+    },
+    {
+      "id": "53553",
+      "screen": "jobs-agencies",
+      "state": "newOpenPhone"
+    },
+    {
+      "id": "53825",
+      "screen": "jobs-agencies",
+      "state": "empty"
+    },
+    {
+      "id": "54048",
+      "screen": "jobs-agencies",
+      "state": "emptyPhone"
+    },
+    {
+      "id": "208555",
+      "screen": "jobs-agencies",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "208851",
+      "screen": "jobs-agencies",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "49536",
+      "screen": "jobs-agency",
+      "state": "main"
+    },
+    {
+      "id": "50134",
+      "screen": "jobs-agency",
+      "state": "nothingOverdue"
+    },
+    {
+      "id": "52531",
+      "screen": "jobs-agency",
+      "state": "mainPhone"
+    },
+    {
+      "id": "217821",
+      "screen": "jobs-customer-jobs",
+      "state": "main"
+    },
+    {
+      "id": "218361",
+      "screen": "jobs-customer-jobs",
+      "state": "mainPhone"
+    },
+    {
+      "id": "224803",
+      "screen": "jobs-customer-jobs",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "225130",
+      "screen": "jobs-customer-jobs",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "45652",
+      "screen": "jobs-new-property",
+      "state": "main"
+    },
+    {
+      "id": "45829",
+      "screen": "jobs-properties-empty",
+      "state": "main"
+    },
+    {
+      "id": "46055",
+      "screen": "jobs-properties-empty",
+      "state": "mainPhone"
+    },
+    {
+      "id": "43372",
+      "screen": "jobs-property",
+      "state": "main"
+    },
+    {
+      "id": "43855",
+      "screen": "jobs-property",
+      "state": "firstOrder"
+    },
+    {
+      "id": "45283",
+      "screen": "jobs-property",
+      "state": "mainPhone"
+    },
+    {
+      "id": "219525",
+      "screen": "jobs-settings",
+      "state": "main"
+    },
+    {
+      "id": "220037",
+      "screen": "jobs-settings",
+      "state": "mainPhone"
+    },
+    {
+      "id": "248023",
+      "screen": "jobs-settings",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "248510",
+      "screen": "jobs-settings",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "29265",
+      "screen": "jobs-work-order",
+      "state": "main"
+    },
+    {
+      "id": "29809",
+      "screen": "jobs-work-order",
+      "state": "mainPhone"
+    },
+    {
+      "id": "30232",
+      "screen": "jobs-work-order",
+      "state": "askOver"
+    },
+    {
+      "id": "30785",
+      "screen": "jobs-work-order",
+      "state": "askOverPhone"
+    },
+    {
+      "id": "32199",
+      "screen": "jobs-work-order",
+      "state": "approved"
+    },
+    {
+      "id": "33245",
+      "screen": "jobs-work-order",
+      "state": "history"
+    },
+    {
+      "id": "33654",
+      "screen": "jobs-work-order",
+      "state": "historyPhone"
+    },
+    {
+      "id": "206052",
+      "screen": "jobs-work-order",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "206599",
+      "screen": "jobs-work-order",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "12265",
+      "screen": "jobs-work-orders",
+      "state": "main"
+    },
+    {
+      "id": "12804",
+      "screen": "jobs-work-orders",
+      "state": "mainPhone"
+    },
+    {
+      "id": "13228",
+      "screen": "jobs-work-orders",
+      "state": "newOpen"
+    },
+    {
+      "id": "13856",
+      "screen": "jobs-work-orders",
+      "state": "approvalOpen"
+    },
+    {
+      "id": "14472",
+      "screen": "jobs-work-orders",
+      "state": "newOpenPhone"
+    },
+    {
+      "id": "14880",
+      "screen": "jobs-work-orders",
+      "state": "approvalOpenPhone"
+    },
+    {
+      "id": "15276",
+      "screen": "jobs-work-orders",
+      "state": "typed"
+    },
+    {
+      "id": "16549",
+      "screen": "jobs-work-orders",
+      "state": "typedPhone"
+    },
+    {
+      "id": "17368",
+      "screen": "jobs-work-orders",
+      "state": "empty"
+    },
+    {
+      "id": "17590",
+      "screen": "jobs-work-orders",
+      "state": "emptyPhone"
+    },
+    {
+      "id": "205102",
+      "screen": "jobs-work-orders",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "205642",
+      "screen": "jobs-work-orders",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "93947",
+      "screen": "memberships-queue",
+      "state": "main"
+    },
+    {
+      "id": "95309",
+      "screen": "memberships-queue",
+      "state": "pause"
+    },
+    {
+      "id": "95763",
+      "screen": "memberships-queue",
+      "state": "pauseTooLong"
+    },
+    {
+      "id": "96671",
+      "screen": "memberships-queue",
+      "state": "empty"
+    },
+    {
+      "id": "97125",
+      "screen": "memberships-queue",
+      "state": "mainPhone"
+    },
+    {
+      "id": "103803",
+      "screen": "memberships-queue",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "104196",
+      "screen": "memberships-queue",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "182997",
+      "screen": "programs-bank",
+      "state": "empty"
+    },
+    {
+      "id": "183619",
+      "screen": "programs-bank",
+      "state": "main"
+    },
+    {
+      "id": "183845",
+      "screen": "programs-bank",
+      "state": "open"
+    },
+    {
+      "id": "152300",
+      "screen": "programs-builder",
+      "state": "main"
+    },
+    {
+      "id": "152526",
+      "screen": "programs-builder",
+      "state": "main"
+    },
+    {
+      "id": "152752",
+      "screen": "programs-builder",
+      "state": "selected"
+    },
+    {
+      "id": "152978",
+      "screen": "programs-builder",
+      "state": "eachSet"
+    },
+    {
+      "id": "153656",
+      "screen": "programs-builder",
+      "state": "noSets"
+    },
+    {
+      "id": "153882",
+      "screen": "programs-builder",
+      "state": "notInBank"
+    },
+    {
+      "id": "157709",
+      "screen": "programs-builder",
+      "state": "phaseBegins"
+    },
+    {
+      "id": "157935",
+      "screen": "programs-builder",
+      "state": "adding"
+    },
+    {
+      "id": "158161",
+      "screen": "programs-builder",
+      "state": "rowMenu"
+    },
+    {
+      "id": "158387",
+      "screen": "programs-builder",
+      "state": "nothingToCheck"
+    },
+    {
+      "id": "162555",
+      "screen": "programs-builder",
+      "state": "publishCheck"
+    },
+    {
+      "id": "162781",
+      "screen": "programs-builder",
+      "state": "published"
+    },
+    {
+      "id": "163007",
+      "screen": "programs-builder",
+      "state": "assign"
+    },
+    {
+      "id": "165818",
+      "screen": "programs-builder",
+      "state": "newProgram"
+    },
+    {
+      "id": "166044",
+      "screen": "programs-builder",
+      "state": "notSaved"
+    },
+    {
+      "id": "166270",
+      "screen": "programs-builder",
+      "state": "unreadable"
+    },
+    {
+      "id": "166496",
+      "screen": "programs-builder",
+      "state": "longNames"
+    },
+    {
+      "id": "166722",
+      "screen": "programs-builder",
+      "state": "selected",
+      "theme": "dark"
+    },
+    {
+      "id": "177074",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "177075",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "177076",
+      "screen": "programs-builder",
+      "state": "selectedPhone"
+    },
+    {
+      "id": "195876",
+      "screen": "programs-builder",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "106461",
+      "screen": "programs-class-levels",
+      "state": "main"
+    },
+    {
+      "id": "176224",
+      "screen": "programs-class-session",
+      "state": "main"
+    },
+    {
+      "id": "176225",
+      "screen": "programs-class-session",
+      "state": "main"
+    },
+    {
+      "id": "176226",
+      "screen": "programs-class-session",
+      "state": "main"
+    },
+    {
+      "id": "108210",
+      "screen": "programs-client-session",
+      "state": "main"
+    },
+    {
+      "id": "108664",
+      "screen": "programs-client-session",
+      "state": "log"
+    },
+    {
+      "id": "111078",
+      "screen": "programs-client-session",
+      "state": "mainPhone"
+    },
+    {
+      "id": "112398",
+      "screen": "programs-client-session",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "112876",
+      "screen": "programs-client-session",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "107756",
+      "screen": "programs-coach-client",
+      "state": "main"
+    },
+    {
+      "id": "109118",
+      "screen": "programs-coach-client",
+      "state": "noProgram"
+    },
+    {
+      "id": "110920",
+      "screen": "programs-coach-client",
+      "state": "mainPhone"
+    },
+    {
+      "id": "106464",
+      "screen": "programs-correct-set",
+      "state": "main"
+    },
+    {
+      "id": "214446",
+      "screen": "programs-correct-set",
+      "state": "refused"
+    },
+    {
+      "id": "105374",
+      "screen": "programs-done",
+      "state": "main"
+    },
+    {
+      "id": "105367",
+      "screen": "programs-exercise",
+      "state": "main"
+    },
+    {
+      "id": "105368",
+      "screen": "programs-exercise",
+      "state": "rest"
+    },
+    {
+      "id": "106468",
+      "screen": "programs-exercise",
+      "state": "noSignal"
+    },
+    {
+      "id": "106469",
+      "screen": "programs-exercise",
+      "state": "notSaved"
+    },
+    {
+      "id": "106470",
+      "screen": "programs-exercise",
+      "state": "main"
+    },
+    {
+      "id": "106471",
+      "screen": "programs-exercise",
+      "state": "rest"
+    },
+    {
+      "id": "106466",
+      "screen": "programs-exercise-progress",
+      "state": "main"
+    },
+    {
+      "id": "105373",
+      "screen": "programs-finish",
+      "state": "main"
+    },
+    {
+      "id": "106462",
+      "screen": "programs-history",
+      "state": "main"
+    },
+    {
+      "id": "163233",
+      "screen": "programs-history-web",
+      "state": "main"
+    },
+    {
+      "id": "163459",
+      "screen": "programs-history-web",
+      "state": "publishChanges"
+    },
+    {
+      "id": "162329",
+      "screen": "programs-list",
+      "state": "main"
+    },
+    {
+      "id": "163685",
+      "screen": "programs-list",
+      "state": "empty"
+    },
+    {
+      "id": "163911",
+      "screen": "programs-list",
+      "state": "longName"
+    },
+    {
+      "id": "171586",
+      "screen": "programs-list",
+      "state": "assistant"
+    },
+    {
+      "id": "177073",
+      "screen": "programs-list",
+      "state": "mainPhone"
+    },
+    {
+      "id": "111236",
+      "screen": "programs-log-set",
+      "state": "main"
+    },
+    {
+      "id": "106463",
+      "screen": "programs-past-session",
+      "state": "main"
+    },
+    {
+      "id": "106465",
+      "screen": "programs-progress",
+      "state": "main"
+    },
+    {
+      "id": "105366",
+      "screen": "programs-session",
+      "state": "main"
+    },
+    {
+      "id": "105369",
+      "screen": "programs-set",
+      "state": "main"
+    },
+    {
+      "id": "105370",
+      "screen": "programs-timed",
+      "state": "main"
+    },
+    {
+      "id": "105371",
+      "screen": "programs-timed",
+      "state": "getReady"
+    },
+    {
+      "id": "105372",
+      "screen": "programs-timed-running",
+      "state": "main"
+    },
+    {
+      "id": "105365",
+      "screen": "programs-training",
+      "state": "main"
+    },
+    {
+      "id": "106467",
+      "screen": "programs-training",
+      "state": "empty"
+    },
+    {
+      "id": "160450",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "160676",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "160902",
+      "screen": "programs-weeks",
+      "state": "cellOpen"
+    },
+    {
+      "id": "166948",
+      "screen": "programs-weeks",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "242757",
+      "screen": "rostering-away",
+      "state": "main"
+    },
+    {
+      "id": "243183",
+      "screen": "rostering-away",
+      "state": "mainPhone"
+    },
+    {
+      "id": "244998",
+      "screen": "rostering-away",
+      "state": "empty"
+    },
+    {
+      "id": "245424",
+      "screen": "rostering-away",
+      "state": "emptyPhone"
+    },
+    {
+      "id": "246797",
+      "screen": "rostering-away",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "247199",
+      "screen": "rostering-away",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "256186",
+      "screen": "rostering-away",
+      "state": "added"
+    },
+    {
+      "id": "256588",
+      "screen": "rostering-away",
+      "state": "addedPhone"
+    },
+    {
+      "id": "220436",
+      "screen": "rostering-home",
+      "state": "main"
+    },
+    {
+      "id": "220948",
+      "screen": "rostering-home",
+      "state": "mainPhone"
+    },
+    {
+      "id": "226587",
+      "screen": "rostering-home",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "227013",
+      "screen": "rostering-home",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "236402",
+      "screen": "rostering-time",
+      "state": "main"
+    },
+    {
+      "id": "236828",
+      "screen": "rostering-time",
+      "state": "mainPhone"
+    },
+    {
+      "id": "240607",
+      "screen": "rostering-time",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "240985",
+      "screen": "rostering-time",
+      "state": "mainPhone",
+      "theme": "dark"
     },
     {
       "id": "229369",
@@ -79,26 +1317,484 @@
       "state": "addedPhone"
     },
     {
-      "id": "220436",
-      "screen": "rostering-home",
+      "id": "82870",
+      "screen": "waiting-bookings-check-in-open",
       "state": "main"
     },
     {
-      "id": "220948",
-      "screen": "rostering-home",
+      "id": "82872",
+      "screen": "waiting-bookings-check-in-open",
+      "state": "checkedIn"
+    },
+    {
+      "id": "83673",
+      "screen": "waiting-bookings-door",
+      "state": "main"
+    },
+    {
+      "id": "84127",
+      "screen": "waiting-bookings-door",
+      "state": "someone"
+    },
+    {
+      "id": "84581",
+      "screen": "waiting-bookings-door",
+      "state": "nobody"
+    },
+    {
+      "id": "85035",
+      "screen": "waiting-bookings-door",
       "state": "mainPhone"
     },
     {
-      "id": "226587",
-      "screen": "rostering-home",
+      "id": "86270",
+      "screen": "waiting-bookings-door",
+      "state": "checkIn"
+    },
+    {
+      "id": "90266",
+      "screen": "waiting-bookings-door",
       "state": "main",
       "theme": "dark"
     },
     {
-      "id": "227013",
-      "screen": "rostering-home",
+      "id": "90694",
+      "screen": "waiting-bookings-door",
       "state": "mainPhone",
       "theme": "dark"
+    },
+    {
+      "id": "89971",
+      "screen": "waiting-bookings-kiosk",
+      "state": "main"
+    },
+    {
+      "id": "89972",
+      "screen": "waiting-bookings-kiosk",
+      "state": "notFound"
+    },
+    {
+      "id": "86724",
+      "screen": "waiting-bookings-scan",
+      "state": "main"
+    },
+    {
+      "id": "87178",
+      "screen": "waiting-bookings-scan",
+      "state": "scanningPhone"
+    },
+    {
+      "id": "87336",
+      "screen": "waiting-bookings-scan",
+      "state": "mainPhone"
+    },
+    {
+      "id": "87494",
+      "screen": "waiting-bookings-scan",
+      "state": "notInPhone"
+    },
+    {
+      "id": "87652",
+      "screen": "waiting-bookings-scan",
+      "state": "notFoundPhone"
+    },
+    {
+      "id": "87810",
+      "screen": "waiting-bookings-scan",
+      "state": "cameraOffPhone"
+    },
+    {
+      "id": "87968",
+      "screen": "waiting-bookings-scan",
+      "state": "noSignalPhone"
+    },
+    {
+      "id": "50699",
+      "screen": "waiting-jobs-agency-statement",
+      "state": "main"
+    },
+    {
+      "id": "51358",
+      "screen": "waiting-jobs-agency-statement",
+      "state": "emailed"
+    },
+    {
+      "id": "53011",
+      "screen": "waiting-jobs-agency-statement",
+      "state": "mainPhone"
+    },
+    {
+      "id": "32705",
+      "screen": "waiting-jobs-approval-email-again",
+      "state": "main"
+    },
+    {
+      "id": "60649",
+      "screen": "waiting-jobs-invoice-over",
+      "state": "main"
+    },
+    {
+      "id": "61021",
+      "screen": "waiting-jobs-invoice-over",
+      "state": "approved"
+    },
+    {
+      "id": "59168",
+      "screen": "waiting-jobs-invoices",
+      "state": "main"
+    },
+    {
+      "id": "59577",
+      "screen": "waiting-jobs-invoices",
+      "state": "noneOpen"
+    },
+    {
+      "id": "59897",
+      "screen": "waiting-jobs-invoices",
+      "state": "sent"
+    },
+    {
+      "id": "60309",
+      "screen": "waiting-jobs-invoices",
+      "state": "waitingReport"
+    },
+    {
+      "id": "63065",
+      "screen": "waiting-jobs-invoices",
+      "state": "mainPhone"
+    },
+    {
+      "id": "63279",
+      "screen": "waiting-jobs-invoices",
+      "state": "onePhone"
+    },
+    {
+      "id": "209593",
+      "screen": "waiting-jobs-invoices",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "210009",
+      "screen": "waiting-jobs-invoices",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "55690",
+      "screen": "waiting-jobs-job-report",
+      "state": "main"
+    },
+    {
+      "id": "56330",
+      "screen": "waiting-jobs-job-report",
+      "state": "noPhoto"
+    },
+    {
+      "id": "56766",
+      "screen": "waiting-jobs-job-report",
+      "state": "mainPhone"
+    },
+    {
+      "id": "57000",
+      "screen": "waiting-jobs-job-report",
+      "state": "noPhotoPhone"
+    },
+    {
+      "id": "209025",
+      "screen": "waiting-jobs-job-report",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "209365",
+      "screen": "waiting-jobs-job-report",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "56658",
+      "screen": "waiting-jobs-job-report-email",
+      "state": "main"
+    },
+    {
+      "id": "56712",
+      "screen": "waiting-jobs-job-report-email",
+      "state": "mainPhone"
+    },
+    {
+      "id": "63965",
+      "screen": "waiting-jobs-no-invoices",
+      "state": "main"
+    },
+    {
+      "id": "64191",
+      "screen": "waiting-jobs-no-invoices",
+      "state": "mainPhone"
+    },
+    {
+      "id": "31218",
+      "screen": "waiting-jobs-over-limit",
+      "state": "main"
+    },
+    {
+      "id": "31769",
+      "screen": "waiting-jobs-over-limit",
+      "state": "mainPhone"
+    },
+    {
+      "id": "218772",
+      "screen": "waiting-jobs-paid-invoices",
+      "state": "main"
+    },
+    {
+      "id": "219323",
+      "screen": "waiting-jobs-paid-invoices",
+      "state": "mainPhone"
+    },
+    {
+      "id": "225335",
+      "screen": "waiting-jobs-paid-invoices",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "225796",
+      "screen": "waiting-jobs-paid-invoices",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "16820",
+      "screen": "waiting-jobs-tenant-texted",
+      "state": "main"
+    },
+    {
+      "id": "61369",
+      "screen": "waiting-jobs-unpaid-invoices",
+      "state": "main"
+    },
+    {
+      "id": "61914",
+      "screen": "waiting-jobs-unpaid-invoices",
+      "state": "recordPayment"
+    },
+    {
+      "id": "62509",
+      "screen": "waiting-jobs-unpaid-invoices",
+      "state": "recorded"
+    },
+    {
+      "id": "63748",
+      "screen": "waiting-jobs-unpaid-invoices",
+      "state": "mainPhone"
+    },
+    {
+      "id": "39553",
+      "screen": "waiting-jobs-visits-agreed",
+      "state": "main"
+    },
+    {
+      "id": "38263",
+      "screen": "waiting-jobs-visits-emailed",
+      "state": "main"
+    },
+    {
+      "id": "37779",
+      "screen": "waiting-jobs-visits-noAnswer",
+      "state": "main"
+    },
+    {
+      "id": "36812",
+      "screen": "waiting-jobs-visits-notContacted",
+      "state": "main"
+    },
+    {
+      "id": "37303",
+      "screen": "waiting-jobs-visits-texted",
+      "state": "main"
+    },
+    {
+      "id": "35904",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "main"
+    },
+    {
+      "id": "36386",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "noneOpen"
+    },
+    {
+      "id": "38743",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "notSent"
+    },
+    {
+      "id": "39233",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "mainPhone"
+    },
+    {
+      "id": "40005",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "nobody"
+    },
+    {
+      "id": "40231",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "nobodyPhone"
+    },
+    {
+      "id": "207010",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "207495",
+      "screen": "waiting-jobs-visits-to-arrange",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "15904",
+      "screen": "waiting-jobs-work-order-from-email",
+      "state": "main"
+    },
+    {
+      "id": "103050",
+      "screen": "waiting-memberships-cancel-membership-web",
+      "state": "main"
+    },
+    {
+      "id": "103052",
+      "screen": "waiting-memberships-cancel-membership-web",
+      "state": "mainPhone"
+    },
+    {
+      "id": "94401",
+      "screen": "waiting-memberships-failed-payment",
+      "state": "main"
+    },
+    {
+      "id": "100408",
+      "screen": "waiting-memberships-failed-payment",
+      "state": "mainPhone"
+    },
+    {
+      "id": "101944",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "main"
+    },
+    {
+      "id": "101948",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "cancel"
+    },
+    {
+      "id": "101950",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "none"
+    },
+    {
+      "id": "101951",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "noSignal"
+    },
+    {
+      "id": "101952",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "main"
+    },
+    {
+      "id": "101953",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "cancel"
+    },
+    {
+      "id": "103049",
+      "screen": "waiting-memberships-my-membership-web",
+      "state": "main"
+    },
+    {
+      "id": "103051",
+      "screen": "waiting-memberships-my-membership-web",
+      "state": "mainPhone"
+    },
+    {
+      "id": "176229",
+      "screen": "waiting-programs-add-goal-app",
+      "state": "main"
+    },
+    {
+      "id": "186805",
+      "screen": "waiting-programs-assessment-in-class",
+      "state": "main"
+    },
+    {
+      "id": "153430",
+      "screen": "waiting-programs-assessment-item",
+      "state": "main"
+    },
+    {
+      "id": "207337",
+      "screen": "waiting-programs-assessment-records",
+      "state": "main"
+    },
+    {
+      "id": "186145",
+      "screen": "waiting-programs-assessment-results",
+      "state": "main"
+    },
+    {
+      "id": "191012",
+      "screen": "waiting-programs-assistant-checks",
+      "state": "main"
+    },
+    {
+      "id": "171360",
+      "screen": "waiting-programs-coaches",
+      "state": "main"
+    },
+    {
+      "id": "170230",
+      "screen": "waiting-programs-coverage",
+      "state": "main"
+    },
+    {
+      "id": "176228",
+      "screen": "waiting-programs-goals",
+      "state": "main"
+    },
+    {
+      "id": "189569",
+      "screen": "waiting-programs-intended-balance",
+      "state": "main"
+    },
+    {
+      "id": "170682",
+      "screen": "waiting-programs-member-profiles",
+      "state": "main"
+    },
+    {
+      "id": "191326",
+      "screen": "waiting-programs-my-results",
+      "state": "main"
+    },
+    {
+      "id": "194458",
+      "screen": "waiting-programs-photo-item",
+      "state": "main"
+    },
+    {
+      "id": "185919",
+      "screen": "waiting-programs-picture-running",
+      "state": "main"
+    },
+    {
+      "id": "153204",
+      "screen": "waiting-programs-progression-item",
+      "state": "main"
     }
   ]
 }

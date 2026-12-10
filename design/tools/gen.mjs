@@ -16,7 +16,7 @@
 //   node design/tools/gen.mjs <file.figcraft>#<layer id or name> --out <file.tsx> [--name Export]
 //        [--native | --web] [--literal] [--words <module exporting t>]
 //        [--shared] [--local] [--press <layer,layer>] [--edit <layer,layer>]
-//        [--phone <layer id>] [--needs <prop,prop>]
+//        [--phone <layer id>] [--needs <prop,prop>] [--draw <layer,layer>]
 //        [--page] [--unwrap] [--states <name=id,name@phone=id>] [--fixture <file.ts>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
@@ -55,6 +55,8 @@
 //              the library's parts stay parts.
 //   --phone    (a screen) the same screen's frame at a phone's width: one region, drawn by the
 //              window's width.
+//   --draw     (a screen) the named layers, by name or id, are drawings (a code's pattern): each
+//              is a place, as a map is, filled by a part written by hand.
 //   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);
 //              name@phone=id is that state's phone frame.
 //   A control a screen draws (a Button, a tab, a toggle) takes its press from a prop named for
@@ -66,6 +68,8 @@
 //   A drawing on the screen (parts placed by position, a day by the clock; a map or chart frame)
 //              is a place: a required ReactNode prop named for its layer (day), which the
 //              caller fills with the part written by hand from the design.
+//   --draw     (a screen) the named layers are drawn by hand, as a drawing is: each a place (a
+//              van's run on a phone, its visits by the clock with drives and breaks between).
 //   --fixture  writes each frame's sample data (its rows, its {field} data, its state) to this
 //              file, once, for the step to edit into the operation's output shape. A list's rows
 //              (the instances of one part side by side) are mapped over an array prop.

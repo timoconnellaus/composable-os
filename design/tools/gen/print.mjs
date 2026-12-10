@@ -87,7 +87,25 @@ function partJsx(ctx, set, el) {
         const from = importFrom(ctx, { ...el.link, importPath: TABS_MODULE });
         addImport(ctx, from, "Tabs");
         addImport(ctx, from, "TabsList");
-        inner = `<Tabs className="contents"><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
+        // The chosen tab is the root's value: each trigger is valued by its tab (a list's by its
+        // id, a tab the design places by its place), so the one drawn active shows chosen.
+        let value = "";
+        const list = inner.match(/\{(\w+)\.map\(\((\w+)\)\s*=>\s*\(?\s*<(\w+)\b/);
+        if (list && new RegExp(`active=\\{${list[2]}\\.active\\}`).test(inner)) {
+          const [, items, item, tag] = list;
+          inner = inner.replace(`<${tag}`, `<${tag} tabsTriggerValue={${item}.id}`);
+          value = ` value={${items}.find((tab) => tab.active)?.id}`;
+        } else {
+          let i = 0;
+          let chosen = null;
+          inner = inner.replace(/<RecordTab\b([^>]*?)(\/?)>/g, (all, attrs, close) => {
+            i += 1;
+            if (/\sactive(?:=\{true\})?(?=[\s/>]|$)/.test(attrs) && chosen === null) chosen = i;
+            return `<RecordTab tabsTriggerValue="${i}"${attrs}${close}>`;
+          });
+          if (chosen !== null) value = ` value="${chosen}"`;
+        }
+        inner = `<Tabs className="contents"${value}><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
       }
       // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
@@ -111,7 +129,24 @@ function partJsx(ctx, set, el) {
     return `{/* On the action that raises it: ${call} */}`;
   }
   let jsx = fill(el.template ?? el.link.template, values);
+  // A chooser a person uses (a Select the screen gives its value) lists its own choices, named for
+  // what it holds (workSelect's are workOptions), and shows the chosen one's words once it has a
+  // value; until then, the design's.
+  const chooser = el.press && !el.press.includes(".") && /Select$/.test(el.press) ? el.press : null;
+  if (chooser)
+    jsx = jsx.replace(
+      /(<SelectValue\b[^>]*>)\{([\s\S]*?)\}(<\/SelectValue>)/,
+      `$1{${chooser}?.value === undefined ? $2 : undefined}$3`,
+    );
   jsx = fillHoles(jsx, (h) => {
+    if (chooser && !h.attr && h.element === "SelectContent") {
+      addImport(ctx, "react", "ReactNode", true);
+      return addProp(ctx, `${chooser.replace(/Select$/, "")} options`, {
+        type: "ReactNode",
+        optional: true,
+        design: "the choices (SelectItems), from the hand-written export",
+      });
+    }
     const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
     const isElement = h.element && /^[A-Z]/.test(h.element);
     const type =
@@ -138,6 +173,18 @@ function partJsx(ctx, set, el) {
           design: `what ${el.component}'s link leaves to the code`,
         });
       }
+    }
+    // On a screen, the data one instance's link leaves to the code (a chart's axes and shapes, a
+    // select's items) is that instance's: a second instance of the part (a second chart) is named
+    // as its press is (step 4), by its words' key or its layer's name, and by its place only when
+    // that is taken too (radarChartAxes2). The first keeps the part's name.
+    if (ctx.mode === "screen" && h.attr && !/^on[A-Z]/.test(h.attr) && !ctx.rowStack?.length) {
+      const name = holeName(ctx, el, base, pascal(h.attr));
+      return addProp(ctx, name, {
+        type,
+        optional: !ctx.needs?.has(name),
+        design: `what ${el.component}'s link leaves to the code`,
+      });
     }
     return addProp(ctx, base, {
       type,
@@ -221,6 +268,31 @@ function instanceName(ctx, el, what) {
   }
   // A keyed instance drawn again (at the other width) is the same press.
   return camel(`${base} ${what}${el.said || k === 0 ? "" : k + 1}`);
+}
+
+/**
+ * The screen prop for data one instance's link leaves to the code: the part's name (base) for the
+ * first instance that takes it, and every instance its words' key names alike; another instance's
+ * by its words' key or its layer's name, then by its place.
+ */
+function holeName(ctx, el, base, what) {
+  ctx.holeNames ??= new Map();
+  // An instance its words' key names is the same one at each width (a desk's and a phone's header).
+  const who = el.said ? `key:${el.said}` : el.key;
+  const owner = ctx.holeNames.get(base);
+  if (owner === undefined || owner === who) {
+    ctx.holeNames.set(base, who);
+    return base;
+  }
+  const own = camel(`${el.said ?? camel(el.name)} ${what}`);
+  for (let k = 1; ; k++) {
+    const name = k === 1 ? own : `${own}${k}`;
+    const taken = ctx.holeNames.get(name);
+    if (taken === undefined || taken === who) {
+      ctx.holeNames.set(name, who);
+      return name;
+    }
+  }
 }
 
 /** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
@@ -356,6 +428,17 @@ function tokensOf(ctx, set, m, present) {
   return { base, conditional: [...cond] };
 }
 
+/** Whether merged elements are drawn by one component (a tag, a part, a slot). */
+function sameKind(els) {
+  const first = els[0];
+  return els.every(
+    (e) =>
+      e.tag === first.tag &&
+      (e.tag !== "part" || e.component === first.component) &&
+      e.slot === first.slot,
+  );
+}
+
 /** One merged element as JSX. present: the variants its parent is drawn in. */
 export function printMerged(ctx, set, m, present, isRoot) {
   const has = new Set(m.per.keys());
@@ -363,6 +446,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
   const first = els[0];
   const conds = set.conditionsFor(has, present);
   let wrapPred = null;
+  let split = false;
   const hide = [];
   if (!(conds.length === 1 && conds[0].pred === null && conds[0].prefix === "")) {
     const preds = [...new Set(conds.map((c) => c.pred))];
@@ -376,6 +460,15 @@ export function printMerged(ctx, set, m, present, isRoot) {
         hide.push("md:hidden");
     } else if (conds.every((c) => c.prefix === ""))
       wrapPred = conds.map((c) => c.pred).join(" || ");
+    else if (
+      ctx.mode === "screen" &&
+      ctx.platform !== "native" &&
+      (first.tag === "part" || first.tag === "list" || !sameKind(els))
+    )
+      // A part drawn in some states at one width and others at the other (a sheet a desk opens
+      // to publish and a phone opens for an item): each way is drawn under its own condition,
+      // hidden at the other width, below.
+      split = true;
     else {
       fault(
         ctx,
@@ -385,12 +478,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
       );
     }
   }
-  const same = els.every(
-    (e) =>
-      e.tag === first.tag &&
-      (e.tag !== "part" || e.component === first.component) &&
-      e.slot === first.slot,
-  );
+  const same = sameKind(els);
   let out;
   if (!same || first.tag === "part" || first.tag === "list") {
     // Alternatives: each group of variants that print the same.
@@ -425,10 +513,11 @@ export function printMerged(ctx, set, m, present, isRoot) {
       groups.clear();
       for (const [jsx, H] of hidden) groups.set(jsx, H);
     }
-    if (groups.size === 1) out = [...groups.keys()][0];
+    if (groups.size === 1 && !split) out = [...groups.keys()][0];
     else {
       const list = [...groups];
-      const conds2 = list.map(([, H]) => set.conditionsFor(H, has));
+      // Split: the conditions are the parent's, as no wrap says when the layer is drawn.
+      const conds2 = list.map(([, H]) => set.conditionsFor(H, split ? present : has));
       // A screen's layer drawn one way on a phone and another on a desk (a header's actions, a
       // list's rows): both, each hidden at the other width.
       const byWidth =
@@ -502,7 +591,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
     const tag = native
       ? isText
         ? "Text"
-        : pressed
+        : pressed && !picture
           ? "Pressable"
           : picture
             ? "ImageBackground"
@@ -544,15 +633,24 @@ export function printMerged(ctx, set, m, present, isRoot) {
         attrs += " {...props}";
       }
     }
+    // A press given only its handler (--press root=onPress) is the handler, and a button.
+    const pressAttrs = first.pressHandler
+      ? native
+        ? ` role="button" onPress={${first.press}}`
+        : ` press={{ onClick: ${first.press} }}${isText ? " inline" : ""}`
+      : native
+        ? ` {...${first.press}}`
+        : ` press={${first.press}}${isText ? " inline" : ""}`;
     const lines =
       native && isText && first.lines
         ? ` numberOfLines={${first.lines}}`
         : pressed
-          ? native
-            ? ` {...${first.press}}`
-            : ` press={${first.press}}${isText ? " inline" : ""}`
+          ? native && picture
+            ? ""
+            : pressAttrs
           : "";
     let inner = "";
+    const callers = first.callers && !native ? " data-callers" : "";
     if (first.slot) inner = `{${first.slot}}`;
     else if (isText) {
       const texts = new Map();
@@ -592,8 +690,14 @@ export function printMerged(ctx, set, m, present, isRoot) {
     if (first.slot && els.some((e) => e.bare)) out = inner;
     else
       out = inner
-        ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
-        : `<${tag}${link}${attrs}${shows}${lines} />`;
+        ? `<${tag}${link}${attrs}${callers}${shows}${lines}>${inner}</${tag}>`
+        : `<${tag}${link}${attrs}${callers}${shows}${lines} />`;
+    // On the phone a pressed layer filled with a picture is the picture in a Pressable: a
+    // Pressable draws no picture of its own.
+    if (native && pressed && picture) {
+      addImport(ctx, "react-native", "Pressable");
+      out = `<Pressable${pressAttrs}>${out}</Pressable>`;
+    }
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();
@@ -624,7 +728,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
 /** A part's JSX with more classes on its first element. */
 function withClass(jsx, classes) {
   const open = jsx.match(/^<[A-Za-z][\w.]*/);
-  if (!open) return jsx;
+  // AtWidth draws its part at one width only already, and takes no class.
+  if (!open || open[0] === "<AtWidth") return jsx;
   const rest = jsx.slice(open[0].length);
   const has = rest.match(/^ className="([^"]*)"/);
   if (has)
