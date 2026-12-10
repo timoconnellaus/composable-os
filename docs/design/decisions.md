@@ -30,3 +30,12 @@ changed, and their reason in their own words. A reason that comes up twice becom
 - 2026-12-08, the door scanner's result card (COS-17): **B, the amount owing in its own panel**. The
   amount is what the person at the door must act on, so it reads as its own block after the
   verdict, without a new colour.
+- 2026-12-07, how an untitled record shows in the record picker, the board's columns, the
+  automation test's picker and the merge dialog (COS-63): **A, the usual name, a date only when
+  names repeat**. A record is named as record pages name it (its title, else the record it is
+  about, else the kind of record), never by its id; "Added 3 Dec, 9:14 am" shows only when two
+  choices share a name, over B (a detail line on every choice, which "doubled every list for
+  little gain") and C (name only, which left duplicates looking identical): "lists stay short and
+  calm, and the date appears only where two names collide." The merge dialog's line under each
+  record is its subtitle, else "Added 3 Dec · last changed today", because merging is choosing
+  between near-duplicates and "last changed" hints which one people use.
