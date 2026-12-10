@@ -112,7 +112,6 @@ export const fixture = {
   },
   /** Frame 125531. */
   notListed: {
-    docketNumber: "D-20931",
     itemRows: [
       {
         id: "1",
