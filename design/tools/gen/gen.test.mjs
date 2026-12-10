@@ -2775,9 +2775,12 @@ describe("a screen from its frame", () => {
       literal: true,
       out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
     });
-    expect(r.code).toMatch(/rows=\{workRows\.map\(\(workRow\) =>/);
-    expect(r.code).toContain("defaultChecked={workRow.checked}");
-    expect(r.code).toMatch(/\{\.\.\.workRow\.\w+\}/);
+    // Each row is a Field (46f204805): its control and its words are the design's, as laid out.
+    expect(r.code).toMatch(/rows=\{fields\.map\(\(field\) =>/);
+    expect(r.code).toContain("defaultChecked={field.checked}");
+    expect(r.code).toMatch(/\{\.\.\.field\.\w+\}/);
+    expect(r.code).toContain("<FieldLabel>{field.name}</FieldLabel>");
+    expect(r.code).not.toContain("{…}");
     expect(r.code).not.toMatch(/checkbox\w*2\b/i);
     expect(r.code).toMatch(/checked: boolean;/);
   });
@@ -3260,14 +3263,23 @@ describe("a part pinned to one width (WorkRow's phone rows in a desk's sheet)", 
     expect(pinned({ mode: "component" }, info).variant).toEqual({ state: "default" });
   });
 
-  it("is the class list's check-in, a desk row in a phone frame (16631)", () => {
+  it("is the visits to arrange, phone rows in the desk's narrow column (207010)", () => {
     const view = readFileSync(
-      new URL(
-        "../../../packs/bookings/blocks/bookings-class-list/class-list-view.tsx",
-        import.meta.url,
-      ),
+      new URL("../../../apps/screens/waiting/jobs/visits-to-arrange.tsx", import.meta.url),
       "utf8",
     );
-    expect(view).toContain('breakpoint="desktop"');
+    expect(view).toContain('breakpoint="phone"');
+  });
+});
+
+describe("a toggle group's first choice on a screen", () => {
+  const view = (path) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+  it("is data when its words are no key (a day, a van): the chosen item's value", () => {
+    const week = view("packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx");
+    expect(week).toContain("defaultValue={toggleGroupValue}");
+    expect(week).not.toContain('defaultValue={"Tue 8"}');
+    expect(view("packs/jobs/blocks/jobs-schedule/day-view.tsx")).toContain(
+      "defaultValue={togglesValue}",
+    );
   });
 });
