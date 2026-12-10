@@ -860,7 +860,7 @@ export function WeekByPersonView({
               }
             >
               {
-                <>
+                <div className="flex flex-col gap-3.5 self-stretch">
                   <DetailItem
                     className="self-stretch"
                     label={"Window" /* TODO-words */}
@@ -910,7 +910,7 @@ export function WeekByPersonView({
                       />
                     ))}
                   />
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>
@@ -942,7 +942,7 @@ export function WeekByPersonView({
               }
             >
               {
-                <>
+                <div className="flex flex-col gap-3.5 self-stretch">
                   <DetailItem
                     className="self-stretch"
                     label={"Window" /* TODO-words */}
@@ -992,7 +992,7 @@ export function WeekByPersonView({
                       />
                     ))}
                   />
-                </>
+                </div>
               }
             </ItemSheet>
           </AtWidth>

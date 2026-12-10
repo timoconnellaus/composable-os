@@ -107,6 +107,7 @@
         "x.knowledge.confirm",
         "x.knowledge.toRead",
         "x.programs.assign",
+        "x.programs.bankUsage",
         "x.programs.history",
         "x.programs.logAdd",
         "x.programs.logRemove",

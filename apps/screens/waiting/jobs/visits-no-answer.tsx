@@ -100,6 +100,7 @@ export function VisitsNoAnswerView({
                     {"Email Tom Petrakis" /* TODO-words */}
                   </Button>
                 }
+                hasActions
                 hasAttached={false}
                 hasSubject
                 subject={

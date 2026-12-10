@@ -120,7 +120,7 @@ export function ApprovalEmailAgainView({
       <RecordLayout
         className="md:h-auto self-stretch"
         main={
-          <>
+          <div className="flex flex-col gap-6 self-stretch">
             <WorkOrderSteps
               className="self-stretch *:self-stretch w-auto"
               content={
@@ -178,7 +178,7 @@ export function ApprovalEmailAgainView({
               className="self-stretch"
               label={"Spending limit" /* TODO-words */}
               content={
-                <>
+                <div className="flex flex-col gap-3 self-stretch">
                   <SpendingLimit
                     className="self-stretch"
                     state="asked"
@@ -205,17 +205,17 @@ export function ApprovalEmailAgainView({
                       what={timelineEntry.what}
                     />
                   ))}
-                </>
+                </div>
               }
             />
             <RecordSection
               className="self-stretch"
               label={"What is wrong" /* TODO-words */}
               content={
-                <>
+                <div className="flex flex-col gap-3 self-stretch">
                   <DetailItem className="self-stretch" label={label} value={fromPropertyManager} />
                   <DetailItem className="self-stretch" label={label2} value={whatTechnicianFound} />
-                </>
+                </div>
               }
             />
             <QueueGroup
@@ -272,10 +272,10 @@ export function ApprovalEmailAgainView({
               ))}
               count={count2}
             />
-          </>
+          </div>
         }
         side={
-          <>
+          <div className="flex flex-col gap-3 self-stretch">
             <PartyCard
               className="self-stretch"
               frame="card"
@@ -340,7 +340,7 @@ export function ApprovalEmailAgainView({
               note={note3}
               partyRole={"Property" /* TODO-words */}
             />
-          </>
+          </div>
         }
         recordHeader={
           <RecordHeader

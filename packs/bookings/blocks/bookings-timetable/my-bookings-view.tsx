@@ -39,24 +39,54 @@ export interface MyBookingsViewQueueGroup {
   workRows: MyBookingsViewWorkRow2[];
 }
 
+export interface MyBookingsViewRowAction {
+  id: string;
+  label: string;
+  rowActionPress?: Partial<ComponentProps<typeof RowAction>>;
+}
+
+export interface MyBookingsViewWorkRow3 {
+  id: string;
+  reason: string;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
+  attention?: NonNullable<ComponentProps<typeof WorkRow>["attention"]>;
+  divider: boolean;
+  hasAction: boolean;
+  hasAttention: boolean;
+  hasFact2: boolean;
+  strongFact2: boolean;
+  rowActions: MyBookingsViewRowAction[];
+}
+
+export interface MyBookingsViewWorkRow4 {
+  id: string;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
+  reason: string;
+  rowActions: MyBookingsViewRowAction[];
+  divider: boolean;
+  hasAction: boolean;
+  hasAttention: boolean;
+  hasFact2: boolean;
+  strongFact2: boolean;
+  attention?: NonNullable<ComponentProps<typeof WorkRow>["attention"]>;
+}
+
+export interface MyBookingsViewQueueGroup2 {
+  id: string;
+  day: string;
+  count: number;
+  workRows: MyBookingsViewWorkRow4[];
+}
+
 export interface MyBookingsViewProps {
   leave?: boolean;
   late?: boolean;
   cancelledByGym?: boolean;
   summary: string;
-  day: string;
-  workRows: MyBookingsViewWorkRow[];
-  count: number;
-  day2: string;
-  label2: string;
-  rowActionPress2?: Partial<ComponentProps<typeof RowAction>>;
-  lengthAndCoach2: string;
-  status2: string;
-  title2: string;
-  lengthAndCoach3: string;
-  status3: string;
-  title3: string;
-  count2: number;
   queueGroups: MyBookingsViewQueueGroup[];
   summary2: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
@@ -64,7 +94,7 @@ export interface MyBookingsViewProps {
   className: string;
   cancelLatePress?: Partial<ComponentProps<typeof Button>>;
   when: string;
-  reason: string;
+  queueGroups2: MyBookingsViewQueueGroup2[];
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
@@ -73,19 +103,6 @@ export function MyBookingsView({
   late = false,
   cancelledByGym = false,
   summary,
-  day,
-  workRows,
-  count,
-  day2,
-  label2,
-  rowActionPress2,
-  lengthAndCoach2,
-  status2,
-  title2,
-  lengthAndCoach3,
-  status3,
-  title3,
-  count2,
   queueGroups,
   summary2,
   cancelPress,
@@ -93,7 +110,7 @@ export function MyBookingsView({
   className,
   cancelLatePress,
   when,
-  reason,
+  queueGroups2,
   dialogOnOpenChange,
 }: MyBookingsViewProps) {
   return (
@@ -104,93 +121,8 @@ export function MyBookingsView({
         description={summary}
         count={false}
       />
-      {cancelledByGym && (
-        <QueueGroup
-          className="self-stretch max-md:hidden"
-          tone="plain"
-          hasNote={false}
-          label={day}
-          rows={workRows.map((workRow) => (
-            <WorkRow
-              key={workRow.id}
-              className="self-stretch"
-              state="default"
-              action={
-                <RowAction
-                  touch={false}
-                  state="ready"
-                  label={workRow.label}
-                  {...workRow.rowActionPress}
-                />
-              }
-              divider={false}
-              fact1={workRow.lengthAndCoach}
-              fact2={workRow.status}
-              hasAction
-              hasAttention={false}
-              hasFact1
-              hasFact2={false}
-              hasFact3={false}
-              hasLine={false}
-              hasName={false}
-              strongFact2
-              title={workRow.title}
-            />
-          ))}
-          count={count}
-        />
-      )}
-      {cancelledByGym && (
-        <QueueGroup
-          className="self-stretch max-md:hidden"
-          tone="plain"
-          hasNote={false}
-          label={day2}
-          rows={
-            <>
-              <WorkRow
-                className="self-stretch"
-                state="default"
-                attention={`Cancelled by the gym: ${reason}` /* TODO-words */}
-                divider={false}
-                fact1={lengthAndCoach2}
-                fact2={status2}
-                hasAction={false}
-                hasAttention
-                hasFact1
-                hasFact2
-                hasFact3={false}
-                hasLine={false}
-                hasName={false}
-                strongFact2={false}
-                title={title2}
-              />
-              <WorkRow
-                className="self-stretch"
-                state="default"
-                action={
-                  <RowAction touch={false} state="ready" label={label2} {...rowActionPress2} />
-                }
-                divider
-                fact1={lengthAndCoach3}
-                fact2={status3}
-                hasAction
-                hasAttention={false}
-                hasFact1
-                hasFact2={false}
-                hasFact3={false}
-                hasLine={false}
-                hasName={false}
-                strongFact2
-                title={title3}
-              />
-            </>
-          }
-          count={count2}
-        />
-      )}
-      {!cancelledByGym && (
-        <>
+      <>
+        {!cancelledByGym && (
           <div className="contents max-md:hidden">
             {queueGroups.map((queueGroup) => (
               <QueueGroup
@@ -230,8 +162,50 @@ export function MyBookingsView({
               />
             ))}
           </div>
-          <div className="contents md:hidden">
-            {queueGroups.map((queueGroup) => (
+        )}
+        <div className="contents md:hidden">
+          {queueGroups.map((queueGroup) => (
+            <QueueGroup
+              key={queueGroup.id}
+              className="self-stretch"
+              tone="plain"
+              hasNote={false}
+              label={queueGroup.day}
+              rows={queueGroup.workRows.map((workRow) => (
+                <WorkRow
+                  key={workRow.id}
+                  className="self-stretch"
+                  state="default"
+                  action={
+                    <RowAction
+                      className="self-stretch"
+                      touch
+                      state="ready"
+                      label={workRow.label}
+                      {...workRow.rowActionPress}
+                    />
+                  }
+                  divider={workRow.divider}
+                  fact1={workRow.lengthAndCoach}
+                  fact2={workRow.status}
+                  hasAction
+                  hasAttention={false}
+                  hasFact1
+                  hasFact2={false}
+                  hasFact3={false}
+                  hasLine={false}
+                  hasName={false}
+                  strongFact2
+                  title={workRow.title}
+                />
+              ))}
+              count={queueGroup.count}
+            />
+          ))}
+        </div>
+        {cancelledByGym && (
+          <div className="contents max-md:hidden">
+            {queueGroups2.map((queueGroup) => (
               <QueueGroup
                 key={queueGroup.id}
                 className="self-stretch"
@@ -243,26 +217,27 @@ export function MyBookingsView({
                     key={workRow.id}
                     className="self-stretch"
                     state="default"
-                    action={
+                    action={workRow.rowActions.map((rowAction) => (
                       <RowAction
-                        className="self-stretch"
-                        touch
+                        key={rowAction.id}
+                        touch={false}
                         state="ready"
-                        label={workRow.label}
-                        {...workRow.rowActionPress}
+                        label={rowAction.label}
+                        {...rowAction.rowActionPress}
                       />
-                    }
+                    ))}
+                    attention={workRow.attention}
                     divider={workRow.divider}
                     fact1={workRow.lengthAndCoach}
                     fact2={workRow.status}
-                    hasAction
-                    hasAttention={false}
+                    hasAction={workRow.hasAction}
+                    hasAttention={workRow.hasAttention}
                     hasFact1
-                    hasFact2={false}
+                    hasFact2={workRow.hasFact2}
                     hasFact3={false}
                     hasLine={false}
                     hasName={false}
-                    strongFact2
+                    strongFact2={workRow.strongFact2}
                     title={workRow.title}
                   />
                 ))}
@@ -270,8 +245,8 @@ export function MyBookingsView({
               />
             ))}
           </div>
-        </>
-      )}
+        )}
+      </>
       {(leave || late) && (
         <>
           {leave && (

@@ -44,7 +44,7 @@ export function ClassSheet({
         }
       >
         {
-          <>
+          <div className="flex flex-col gap-3.5 self-stretch">
             <DetailItem
               className="self-stretch"
               label={"Check-in" /* TODO-words */}
@@ -328,7 +328,7 @@ export function ClassSheet({
               }
               count={count}
             />
-          </>
+          </div>
         }
       </ItemSheet>
     </div>

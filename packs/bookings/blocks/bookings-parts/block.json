@@ -21,7 +21,8 @@
     "ui-record",
     "ui-schedule",
     "ui-separator",
-    "ui-utils"
+    "ui-utils",
+    "ui-week"
   ],
   "packages": {
     "@composable-os/client": "*"

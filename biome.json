@@ -121,11 +121,7 @@
         "apps/screens/src/**",
         "apps/screens/previews/**",
         "apps/screens/parts/**",
-        "packs/jobs/blocks/jobs-agencies/**",
         "packs/jobs/blocks/jobs-native-parts/**",
-        "packs/jobs/blocks/jobs-properties/**",
-        "packs/jobs/blocks/jobs-settings/**",
-        "packs/jobs/blocks/jobs-work-order/**",
         "packs/jobs/blocks/jobs-work-orders/**",
         "apps/screens/waiting/**"
       ],

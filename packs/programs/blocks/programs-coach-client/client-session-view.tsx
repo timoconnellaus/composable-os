@@ -328,7 +328,7 @@ export function ClientSessionView({
       {log && (
         <AtWidth phone={false}>
           <Sheet open onOpenChange={sheetOnOpenChange}>
-            <SheetContent side="right" showCloseButton>
+            <SheetContent side="right" size="default" showCloseButton>
               <SheetHeader>
                 <SheetTitle>{setTitle}</SheetTitle>
                 <SheetDescription>{`For ${clientName2}` /* TODO-words */}</SheetDescription>

@@ -30,7 +30,7 @@ export const fixture = {
     text2: "The tap body is worn. It will need replacing within a year or two.",
     text3: "$185.00 including GST, within your $250 limit. Our invoice follows.",
   },
-  /** Frame 56712. */
+  /** Frame 305356. */
   mainPhone: {
     from: "Jo Marsh, Marsh Plumbing & Gas",
     to: "Nadia Haddad, Cooks River Realty",

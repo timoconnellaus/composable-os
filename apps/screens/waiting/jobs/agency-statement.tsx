@@ -328,7 +328,7 @@ export function AgencyStatementView({
           className="self-stretch"
           label={"People and terms" /* TODO-words */}
           content={
-            <>
+            <div className="flex flex-col gap-3 self-stretch">
               <PartyCard
                 className="self-stretch"
                 frame="card"
@@ -381,7 +381,7 @@ export function AgencyStatementView({
                 name={name4}
                 partyRole={"Usual spending limit" /* TODO-words */}
               />
-            </>
+            </div>
           }
         />
       </div>
@@ -412,7 +412,7 @@ export function AgencyStatementView({
           }
         >
           {
-            <>
+            <div className="flex flex-col gap-1 self-stretch">
               {timelineEntries2.map((timelineEntry) => (
                 <TimelineEntry
                   key={timelineEntry.id}
@@ -426,6 +426,7 @@ export function AgencyStatementView({
               <MessageDraft
                 className="self-stretch"
                 attached={"With the 3 invoices" /* TODO-words */}
+                hasActions={false}
                 hasAttached
                 hasSubject
                 subject={"Statement from Marsh Plumbing & Gas: $1,243.50 overdue" /* TODO-words */}
@@ -436,7 +437,7 @@ export function AgencyStatementView({
                   "Email to accounts at Cooks River Realty, copy to Nadia Haddad" /* TODO-words */
                 }
               />
-            </>
+            </div>
           }
         </ItemSheet>
       </AtWidth>
@@ -445,7 +446,7 @@ export function AgencyStatementView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <TileRow
                   className="self-stretch"
                   tiles={
@@ -569,10 +570,10 @@ export function AgencyStatementView({
                   ))}
                   count={count3}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -625,7 +626,7 @@ export function AgencyStatementView({
                   name={name4}
                   partyRole={"Usual spending limit" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
@@ -687,7 +688,7 @@ export function AgencyStatementView({
           <RecordLayout
             className="md:h-auto self-stretch max-md:hidden max-md:hidden"
             main={
-              <>
+              <div className="flex flex-col gap-6 self-stretch">
                 <TileRow
                   className="self-stretch"
                   tiles={
@@ -811,10 +812,10 @@ export function AgencyStatementView({
                   ))}
                   count={count3}
                 />
-              </>
+              </div>
             }
             side={
-              <>
+              <div className="flex flex-col gap-3 self-stretch">
                 <PartyCard
                   className="self-stretch"
                   frame="card"
@@ -867,7 +868,7 @@ export function AgencyStatementView({
                   name={name4}
                   partyRole={"Usual spending limit" /* TODO-words */}
                 />
-              </>
+              </div>
             }
             recordHeader={
               <RecordHeader
@@ -940,7 +941,7 @@ export function AgencyStatementView({
                 <DialogDescription></DialogDescription>
               </DialogHeader>
               {
-                <>
+                <div className="flex flex-col gap-1 self-stretch">
                   {timelineEntries.map((timelineEntry) => (
                     <TimelineEntry
                       key={timelineEntry.id}
@@ -954,6 +955,7 @@ export function AgencyStatementView({
                   <MessageDraft
                     className="self-stretch"
                     attached={attached}
+                    hasActions={false}
                     hasAttached
                     hasSubject
                     subject={subject}
@@ -962,7 +964,7 @@ export function AgencyStatementView({
                       "Email to accounts at Cooks River Realty, copy to Nadia Haddad" /* TODO-words */
                     }
                   />
-                </>
+                </div>
               }
               <DialogFooter>
                 {

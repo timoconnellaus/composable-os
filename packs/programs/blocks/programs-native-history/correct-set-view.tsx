@@ -10,8 +10,9 @@ import { Screen } from "../native-base/screen.tsx";
 import { Stepper } from "../native-base/stepper.tsx";
 
 export interface CorrectSetViewStepper
-  extends Pick<ComponentProps<typeof Stepper>, "onChange" | "caption" | "label"> {
+  extends Pick<ComponentProps<typeof Stepper>, "onChange" | "label"> {
   id: string;
+  caption: NonNullable<ComponentProps<typeof Stepper>["caption"]>;
   value: NonNullable<ComponentProps<typeof Stepper>["value"]>;
 }
 
@@ -62,6 +63,7 @@ export function CorrectSetView({
                     <Stepper
                       label={stepper.label}
                       value={stepper.value}
+                      size="large"
                       caption={stepper.caption}
                       onChange={stepper.onChange}
                     />
@@ -89,6 +91,7 @@ export function CorrectSetView({
                     <Stepper
                       label={stepper.label}
                       value={stepper.value}
+                      size="large"
                       caption={stepper.caption}
                       onChange={stepper.onChange}
                     />

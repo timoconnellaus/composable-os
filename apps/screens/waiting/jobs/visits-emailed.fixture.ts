@@ -6,7 +6,7 @@ import type { VisitsEmailedViewProps } from "./visits-emailed.tsx";
 export const fixture = {
   /** Frame 38263. */
   main: {
-    role: "Tenant · Belle & Hart BH‑11893",
+    workOrderNumber: "Belle & Hart BH‑11893",
     timelineEntries: [
       {
         id: "1",

@@ -63,7 +63,7 @@ export function TextNotSentView({
           className="self-stretch"
           listWidth="wide"
           list={
-            <>
+            <div className="flex flex-col gap-5 self-stretch">
               <QueueGroup
                 className="self-stretch"
                 tone="plain"
@@ -169,7 +169,7 @@ export function TextNotSentView({
                 ))}
                 count={count4}
               />
-            </>
+            </div>
           }
         />
       </div>
@@ -200,7 +200,7 @@ export function TextNotSentView({
         }
       >
         {
-          <>
+          <div className="flex flex-col gap-4 self-stretch">
             <Alert className="self-stretch" variant="destructive">
               <CircleAlertIcon />
               <AlertTitle>{"Grace O'Neill did not get the text" /* TODO-words */}</AlertTitle>
@@ -219,7 +219,7 @@ export function TextNotSentView({
                 "Hi Grace, you're booked: Marsh Plumbing & Gas will come Thu 10 Dec between 12 and 2 pm and fix the leak under your bathroom vanity in the same visit as the shower head. Your plumber will text when they are on the way. Reply here if you need to change it." /* TODO-words */
               }
             />
-          </>
+          </div>
         }
       </ItemSheet>
     </div>

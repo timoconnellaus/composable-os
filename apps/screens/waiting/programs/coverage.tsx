@@ -474,7 +474,12 @@ export function CoverageView({
                                 <Bar key={bar.id} tone="strong" share={bar.share} />
                               ))}
                             />
-                            <PlanCell state="none" hasSecond={false} value={value5} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value5}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -495,7 +500,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value11} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value11}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -532,7 +542,12 @@ export function CoverageView({
                                 <Bar key={bar.id} tone="strong" share={bar.share} />
                               ))}
                             />
-                            <PlanCell state="none" hasSecond={false} value={value16} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value16}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -553,7 +568,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value22} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value22}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -590,7 +610,12 @@ export function CoverageView({
                                 <Bar key={bar.id} tone="strong" share={bar.share} />
                               ))}
                             />
-                            <PlanCell state="none" hasSecond={false} value={value27} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value27}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -611,7 +636,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value33} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value33}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -643,7 +673,12 @@ export function CoverageView({
                                 <Bar key={bar.id} tone="strong" share={bar.share} />
                               ))}
                             />
-                            <PlanCell state="none" hasSecond={false} value={value37} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value37}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -675,7 +710,12 @@ export function CoverageView({
                                 <Bar key={bar.id} tone="strong" share={bar.share} />
                               ))}
                             />
-                            <PlanCell state="none" hasSecond={false} value={value41} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value41}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -702,7 +742,12 @@ export function CoverageView({
                                 <Bar key={bar.id} tone="strong" share={bar.share} />
                               ))}
                             />
-                            <PlanCell state="none" hasSecond={false} value={value44} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value44}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -719,7 +764,12 @@ export function CoverageView({
                             <BarCell value="–" />
                             <BarCell value="–" />
                             <BarCell value={value45} />
-                            <PlanCell state="none" hasSecond={false} value={value46} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value46}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -774,7 +824,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value52} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value52}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -795,7 +850,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value58} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value58}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -816,7 +876,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value64} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value64}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -837,7 +902,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value70} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value70}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}
@@ -858,7 +928,12 @@ export function CoverageView({
                                 ))}
                               />
                             ))}
-                            <PlanCell state="none" hasSecond={false} value={value76} />
+                            <PlanCell
+                              state="none"
+                              hasSecond={false}
+                              value={value76}
+                              shaded={false}
+                            />
                           </>
                         }
                         hasTag={false}

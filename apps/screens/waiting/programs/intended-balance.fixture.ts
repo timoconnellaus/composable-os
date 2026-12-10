@@ -6,6 +6,28 @@ import type { IntendedBalanceViewProps } from "./intended-balance.tsx";
 export const fixture = {
   /** Frame 189569. */
   main: {
+    radarChartAxes: [
+      "Strength",
+      "Power",
+      "Muscle",
+      "Muscular endurance",
+      "Conditioning",
+      "Aerobic endurance",
+      "Skill",
+      "Mobility",
+      "Stability and balance",
+    ],
+    radarChartIntended: {
+      label: "Intended",
+      values: [1, 0.33, 0.67, 0.33, 0.67, 0.33, 1, 0.67, 0.33],
+    },
+    radarChartCurrent: {
+      label: "All programs",
+      values: [1.1, 0.12, 0.37, 0.21, 0.12, 0.02, 0.75, 0.83, 0.46],
+    },
+    radarChartAxes2: ["Push", "Pull", "Legs", "Core", "Full body"],
+    radarChartIntended2: { label: "Intended", values: [1, 1, 1, 0.67, 0.33] },
+    radarChartCurrent2: { label: "All programs", values: [0.63, 0.6, 1.1, 0.6, 0.37] },
     note: "Share of sets in the 4 running programs",
     note2: "Share of sets in the 4 running programs",
     facts: "3% of sets, intended some",

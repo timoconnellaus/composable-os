@@ -231,6 +231,13 @@ export function createContext(doc, opts) {
         .split(",")
         .filter(Boolean),
     ),
+    // The words a screen draws only when their data is given (--optional, by word key): data a
+    // later stage gives, left out until then.
+    optional: new Set(
+      String(opts.optional ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
     // The props of the parts inside that this part cannot leave out (--needs).
     needs: new Set(
       String(opts.needs ?? "")
@@ -277,7 +284,8 @@ function addProp(ctx, wanted, def) {
     JSON.stringify(ctx.props.get(name).sig) === JSON.stringify(def.sig ?? def.type)
   )
     return name;
-  for (let i = 2; ctx.props.has(name) || RESERVED.has(name); i++) name = `${camel(wanted)}${i}`;
+  for (let i = 2; ctx.props.has(name) || RESERVED.has(name) || ctx.stateNames?.has(name); i++)
+    name = `${camel(wanted)}${i}`;
   ctx.props.set(name, { ...def, sig: def.sig ?? def.type });
   return name;
 }
@@ -294,6 +302,7 @@ function addScreenProp(ctx, wanted, def) {
     const free =
       !used.has(name) &&
       !RESERVED.has(name) &&
+      !ctx.stateNames?.has(name) &&
       (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));
     if (free) break;
     name = `${base}${i}`;
@@ -514,10 +523,12 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     // its place's.
     if (native) {
       // A phone screen one of whose layers fills its height (its body between the header and the
-      // action bar) fills its place, so the bar sits at the foot of the phone.
+      // action bar) fills its place, so the bar sits at the foot of the phone. So does a page that
+      // fills its place and centres what it holds (a kiosk's PIN pad, in the middle of the tablet).
       if (ctx.mode === "screen")
-        return n.layout?.mode === "vertical" &&
-          children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill")
+        return (n.layout?.mode === "vertical" &&
+          children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill")) ||
+          (sizingOf(n).v === "fill" && ["center", "max"].includes(n.layout?.main_align))
           ? ["flex:1"]
           : [];
       if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
@@ -641,6 +652,20 @@ const SHADOWS = [
   ],
   ["shadow-2xl", [[0, 25, 50, -12, 0.25]]],
 ];
+
+/** The Theme mode a component pins its own layer to ("light" or "dark"), or null. */
+function themePin(doc, n) {
+  if (n.type !== "component" || !n.var_modes) return null;
+  for (const c of doc.json?.variables?.collections ?? []) {
+    if (c.name !== "Theme") continue;
+    const key = Object.keys(n.var_modes).find((k) => k === c.id || k.endsWith(`:${c.id}`));
+    const mode =
+      key &&
+      c.modes?.find((m) => m.id === n.var_modes[key] || n.var_modes[key].endsWith(`:${m.id}`));
+    if (mode && /^(light|dark)$/i.test(mode.name)) return mode.name.toLowerCase();
+  }
+  return null;
+}
 
 function surfaceTokens(ctx, n, { text = false } = {}) {
   const out = [];
@@ -1070,6 +1095,14 @@ function drawnPlace(ctx, el, n) {
   return el;
 }
 
+/** An instance whose link places it by a value the code gives (`<Tick at=… />`). */
+function placedByValue(ctx, n) {
+  const info = componentOf(ctx.doc, n);
+  if (!info) return false;
+  const link = linkOf(ctx.doc, info.comp, info.set, ctx.opts.connect);
+  return /\sat=(…|\{…\})/.test(link?.template ?? "");
+}
+
 export function build(
   ctx,
   n,
@@ -1117,6 +1150,14 @@ export function build(
       el.pinned = true;
       return el;
     }
+    // A part its link places by value (a Tick's at, along a MeasureRow's track): where the design
+    // drew it is data, which the code gives.
+    if (n.type === "instance" && placedByValue(ctx, n))
+      return build(
+        ctx,
+        { ...n, child_layout: { ...c, absolute: false } },
+        { parentLayout, key, inSlot },
+      );
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
@@ -1131,7 +1172,15 @@ export function build(
     el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
     return drawnPlace(ctx, el, n);
   }
-  if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
+  if (n.type === "instance") {
+    const part = buildPart(ctx, n, el, parentLayout);
+    // Words drawn only when their data is given (--optional): the part is drawn when it is there.
+    const when = ctx.optionalOf
+      ? [n, ...descendants(ctx.doc, n)].map((m) => ctx.optionalOf.get(m.id)).find(Boolean)
+      : null;
+    if (part && when) part.when = part.when ? `${part.when} && ${when}` : when;
+    return part;
+  }
   if (SHAPES.has(n.type)) {
     if (n.type === "ellipse" && !n.children?.length) {
       el.tokens = [...sizeTokens(ctx, n, parentLayout, isRoot), ...surfaceTokens(ctx, n)];
@@ -1218,6 +1267,11 @@ export function build(
       ...surfaceTokens(ctx, n),
     ].filter(Boolean),
   );
+  // A part drawn in one theme whatever the page's (Paper: a sheet stays light in the dark) says so.
+  if (isRoot && ctx.mode === "component" && ctx.platform !== "native") {
+    const pin = themePin(ctx.doc, n);
+    if (pin) el.tokens.push(pin);
+  }
   if (ctx.pictures.has(n.id)) {
     const native = ctx.platform === "native";
     el.picture = addProp(ctx, "picture", {
@@ -1690,6 +1744,15 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
       return [name, w.expr ?? JSON.stringify(w.literal ?? "")];
     });
     const unique = [...new Map(args).entries()];
+    // Words drawn only when their data is given (--optional): their first value is optional, and
+    // the part showing them is drawn when it is there.
+    const firstExpr = args[0]?.[1];
+    if (ctx.mode === "screen" && n && ctx.optional?.has(k.key) && ctx.props.has(firstExpr)) {
+      ctx.props.get(firstExpr).optional = true;
+      ctx.optionalOf ??= new Map();
+      // Not "" (a phone draws a bare string outside its Text as a fault).
+      ctx.optionalOf.set(n.id, `${firstExpr} !== undefined`);
+    }
     // Before the product has a words module, --literal writes the words with the values in, marked.
     if (!ctx.opts.words && ctx.opts.literal) {
       const at = new Map(unique);
@@ -2404,9 +2467,13 @@ function buildPart(ctx, n, el, parentLayout) {
   // its value and its change from the hand-written export, named for what it holds: its Field's
   // label key (trade.timeOff.form.from is fromInput), else its own key or {field}.
   if (ctx.mode === "screen" && !el.press && INPUT.test(info.name ?? "")) {
-    const said = fieldKey(doc, n);
     // A chooser drawn by its trigger (Select's) takes its value on the part its link opens with.
     const root = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
+    // A chooser with no label of its own is named for the words it shows until chosen
+    // (gym.programs.bank.allEquipment is allEquipmentSelect).
+    const said =
+      fieldKey(doc, n) ??
+      (root === "Select" ? (pressKey(doc, n)?.split(".").at(-1) ?? null) : null);
     if (root !== link.name) el.pressOn = root;
     el.press = addProp(ctx, `${said ?? n.name} ${root}`, {
       unique: true,

@@ -114,13 +114,25 @@ describe("the record", () => {
   it("an option that is blocked has no control to choose it with", () => {
     const open = renderToStaticMarkup(
       <RadioGroup>
-        <OptionCard control="radio" kind="open" title="Priya Shah, Van 3" line="Free then." />
+        <OptionCard
+          control="radio"
+          kind="open"
+          title="Priya Shah, Van 3"
+          line="Free then."
+          value="priya"
+        />
       </RadioGroup>,
     );
     expect(open).toContain('role="radio"');
     const blocked = renderToStaticMarkup(
       <RadioGroup>
-        <OptionCard control="radio" kind="blocked" title="Priya Shah, Van 3" line="On leave." />
+        <OptionCard
+          control="radio"
+          kind="blocked"
+          title="Priya Shah, Van 3"
+          line="On leave."
+          value="priya"
+        />
       </RadioGroup>,
     );
     expect(blocked).not.toContain('role="radio"');

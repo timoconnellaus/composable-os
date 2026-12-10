@@ -182,8 +182,14 @@ function abstractRows(ctx, units, name) {
     dissolved.add(p);
     for (const [r, map] of renames.entries())
       if (map.has(p)) {
-        fields.delete(map.get(p));
-        delete rows[r][map.get(p)];
+        const f = map.get(p);
+        delete rows[r][f];
+        // A field another row's own prop still names (a block's note, where another block's
+        // row note was taken by the list inside) stays.
+        const still = renames.some((m) =>
+          [...m.entries()].some(([q, g]) => g === f && !dissolved.has(q)),
+        );
+        if (!still) fields.delete(f);
       }
   };
   const swap = (expr, r) =>
