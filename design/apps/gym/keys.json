@@ -101,7 +101,7 @@
       "Today, 6:30 to 7:30 pm with Tess Walker, on the floor. 5 of 14 places left. Cancel for free until 2:30 pm today.": "{summary}",
       "Tue 8 Dec": "{day}",
       "Until 2:30 pm today": "{value}",
-      "Week of Monday 7 December": "{title}",
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}",
       "Where": "gym.bookings.where"
     },
     "Bookings / A class opened · phone": {
@@ -266,7 +266,7 @@
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
       "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor": "{description}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Account · Ghetto Movement": {
       "@Native / Tab: Account": "gym.app.tab.account",
@@ -367,7 +367,7 @@
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
       "Wed 9 Dec, 5:30 pm. The class is full, so Sofia Bianchi joins the waitlist, 3rd. Her membership, The Master, covers it.": "{summary}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Bookings": {
       "2": "{count}",
@@ -536,7 +536,7 @@
       "Thu 10 Dec": "{day}",
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Cancel a place, in time": {
       "10 of 12": "{where}",
@@ -607,7 +607,7 @@
       "Thu 10 Dec": "{day}",
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Cancel a place, late": {
       "8": "{count}",
@@ -680,7 +680,7 @@
       "Timetable": "gym.shell.menu.timetable",
       "Today, 5:30 to 6:30 pm · Kai Mercer · The floor": "{description}",
       "Tue 8 Dec": "{day}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Check-in for a class · phone": {
       "8": "{count}",
@@ -961,7 +961,7 @@
       "Thu 10 Dec": "{day}",
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / My bookings": {
       "Ghetto Movement": "{gymName}",
@@ -1089,7 +1089,7 @@
       "Sat 12": "{day}",
       "Thu 10": "{day}",
       "Tue 8": "{day}",
-      "Tue 8 Dec": "{title}",
+      "Tue 8 Dec": "{day}",
       "Wed 9": "{day}"
     },
     "Bookings / Timetable, a day · phone · dark": {
@@ -1123,7 +1123,7 @@
       "Sat 12": "{day}",
       "Thu 10": "{day}",
       "Tue 8": "{day}",
-      "Tue 8 Dec": "{title}",
+      "Tue 8 Dec": "{day}",
       "Wed 9": "{day}"
     },
     "Bookings / Timetable, the week": {
@@ -1193,7 +1193,7 @@
       "Thu 10 Dec": "{day}",
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Timetable, the week · dark": {
       "10 of 12": "{where}",
@@ -1262,7 +1262,7 @@
       "Thu 10 Dec": "{day}",
       "Timetable": "gym.shell.menu.timetable",
       "Tue 8 Dec": "{day}",
-      "Week of Monday 7 December": "{title}"
+      "Week of Monday 7 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / Today, a coach": {
       "2": "{count}",
