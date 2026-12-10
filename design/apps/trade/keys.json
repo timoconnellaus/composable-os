@@ -7634,14 +7634,17 @@
       "Window 12 to 2 pm · 1 h · Gasfitter": "{fact}"
     },
     "Scheduling / My day before the first drive": {
+      "0420 555 384": "{client.phone}",
       "301 King Street, Newtown": "{address}",
       "5 visits today": "trade.myDay.visitsToday: {count} visits today",
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Back at the Warehouse about 1:43 pm": "trade.myDay.backAbout: Back at the {depot} about {time}",
+      "Customer": "{role}",
       "First visit · arrive by 6:27 am": "trade.myDay.firstVisit: First visit · arrive by {time}",
-      "No hot water at the kitchen sink · Leo Marchetti": "{job}",
+      "Leo Marchetti": "{client.name}",
+      "No hot water at the kitchen sink": "{job}",
       "Start driving to 301 King Street": "trade.myDay.drive.start: Start driving to {address}",
       "Wednesday 9 December": "{date}",
       "Window before 7 am · 12 min drive": "{window}"
@@ -7661,9 +7664,12 @@
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
+      "Blocked kitchen sink": "{summary}",
       "Cancel the text to Chloe": "trade.myDay.text.cancel",
+      "Chloe Davies": "{client.name}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
       "No signal. The run as it was at 7:41 am.": "trade.myDay.noSignal.runAsAt: No signal. The run as it was at {time}.",
+      "Tenant": "{role}",
       "Text not sent: no signal. It sends when the signal is back.": "trade.myDay.noSignal.textNotSent",
       "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
@@ -7718,16 +7724,22 @@
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
+      "Blocked kitchen sink": "{summary}",
+      "Chloe Davies": "{client.name}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
       "Send text to Chloe": "trade.myDay.text.send",
+      "Tenant": "{role}",
       "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
     "Scheduling / On the way to a visit · Dark": {
       "@Native / Tab: My day": "trade.app.tab.myDay",
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
+      "Blocked kitchen sink": "{summary}",
+      "Chloe Davies": "{client.name}",
       "Hi Chloe, your plumber from Marsh Plumbing & Gas is on the way to 88 Marion Street and will arrive about 8:00 am.": "{message}",
       "Send text to Chloe": "trade.myDay.text.send",
+      "Tenant": "{role}",
       "Text to Chloe Davies · 0405 555 334": "trade.myDay.textTo: Text to {name} · {phone}"
     },
     "Scheduling / One visit fits no run": {
@@ -8142,6 +8154,7 @@
       "Week of 7 Dec": "trade.roster.week.titlePhone: Week of {weekStart}"
     },
     "Scheduling / Running late for a window": {
+      "0416 555 247": "{client.phone}",
       "11 min away": "trade.myDay.minAway: {minutes} min away",
       "15 Crystal Street, Petersham": "{address}",
       "5 min after the window ends": "trade.myDay.lateBy: {minutes} min after the window ends",
@@ -8149,9 +8162,11 @@
       "@Native / Tab: Transfers": "trade.app.tab.transfers",
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Arriving 11:05 am": "trade.myDay.arriving: Arriving {time}",
-      "Gas heater service · Margaret Doyle": "{job}",
+      "Customer": "{role}",
+      "Gas heater service": "{job}",
       "Hi Margaret, your plumber from Marsh Plumbing & Gas is running late and will arrive about 11:05 am, just after the 9 to 11 am window. Reply here if that no longer suits.": "{message}",
       "Jo Marsh at the office was told at 10:54 am.": "trade.myDay.late.officeTold: {name} at the office was told at {time}.",
+      "Margaret Doyle": "{client.name}",
       "Send text to Margaret": "trade.myDay.text.send: Send text to {name}",
       "Text to Margaret Doyle · 0416 555 247": "trade.myDay.textTo: Text to {name} · {phone}",
       "Visit 3 of 5": "trade.myDay.visitOf: Visit {n} of {total}",
@@ -9017,6 +9032,7 @@
       "Wednesday 9 December": "{date}"
     },
     "Scheduling / The office added a visit": {
+      "0423 555 761": "{client.phone}",
       "17 Albermarle Street, Newtown": "{address}",
       "9 Australia Street moves from 12:00 pm to 12:08 pm.": "{effect}",
       "@Native / Tab: My day": "trade.app.tab.myDay",
@@ -9024,10 +9040,12 @@
       "@Native / Tab: Van stock": "trade.app.tab.vanStock",
       "Back at the Warehouse about 1:51 pm, 8 min later.": "trade.myDay.backAbout: Back at the {depot} about {time}",
       "Fifth visit, after 27 Cavendish Street.": "{effect}",
-      "Hot water system leaking at the base · Jack Morrison, tenant": "{job}",
+      "Hot water system leaking at the base": "{job}",
+      "Jack Morrison": "{client.name}",
       "Next visit: 15 Crystal Street, Petersham · 7 min away": "trade.myDay.nextVisit: Next visit: {address} · {minutes} min away",
       "Run changed by Jo Marsh at 9:02 am": "trade.myDay.runChanged: Run changed by {name} at {time}",
       "Show the run": "trade.myDay.run.show",
+      "Tenant": "{role}",
       "Visit added at 11:14 am": "trade.myDay.visitAdded: Visit added at {time}",
       "Window 11 am to 1 pm": "{window}"
     },
