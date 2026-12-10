@@ -18,6 +18,7 @@ import {
   valuesIn,
 } from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable } from "./generate.mjs";
+import { openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -3237,6 +3238,16 @@ describe("the frames check's measure of a sparse picture", () => {
   });
 });
 
+describe("a pressed part's handler", () => {
+  it("goes after the opening tag's own props, past an arrow inside them", () => {
+    const jsx =
+      '<WorkRow key={w.id} action={w.rows.map((r) => (<RowAction label="Book" />))} divider />';
+    const end = openTagEnd(jsx, 0);
+    expect(jsx.slice(end)).toBe("/>");
+    expect(openTagEnd('<Button label="a > b">x</Button>', 0)).toBe('<Button label="a > b"'.length);
+  });
+});
+
 describe("a day and time drawn as its sample is", () => {
   it("names the weekday and leaves the year out when the sample does (Cancel Bodyweight, Wed 9 Dec, 5:30 pm?)", () => {
     const dayTime = DATA.find((d) => d.kind === "day and time");
@@ -3280,17 +3291,21 @@ describe("the frames check's frames", () => {
     const names = late.hide.map((id) => node(doc, Number(id)).name);
     expect(names).toEqual(["page", "ItemSheet", "DialogOverlay", "AlertDialog"]);
     const commands = shellCommands([late], "/out");
-    expect(commands.map((c) => c.command)).toEqual([
-      "object.toggleVisible",
-      "file.export",
-      "object.toggleVisible",
-    ]);
-    expect(commands[0].params).toEqual({ ids: late.hide, visible: false });
+    expect(commands.map((c) => c.command)).toEqual(["node.set", "file.export", "edit.undo"]);
+    // Unseen rather than hidden, so an auto layout frame (a website's) keeps its shape.
+    expect(commands[0].params).toEqual({ ids: late.hide, props: { opacity: 0 } });
     expect(commands[1].params).toMatchObject({
       ids: [late.shot],
       path: "/out/design/12271.shell.png",
     });
-    expect(commands[2].params).toEqual({ ids: late.hide, visible: true });
+    // A website's header, drawn beside its page, is the shell's: it stays in the picture.
+    const [late2] = framesToCheck(["27290"]);
+    const site = readDocument(late2.file);
+    expect(late2.hide.map((id) => node(site, Number(id)).name)).toEqual([
+      "Website bookings / desktop",
+      "DialogOverlay",
+      "Dialog",
+    ]);
     // A frame pictured as its page alone has no shell to picture.
     expect(shellCommands(framesToCheck(["10150"]))).toEqual([]);
   }, 60_000);
