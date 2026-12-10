@@ -204,6 +204,11 @@ export interface ContainerApplicationRequest {
   /** Deprecated by the API in favour of `max_instances`; wrangler still sends 0. */
   instances: 0;
   durable_objects: { namespace_id: string };
+  /**
+   * How its containers are placed: by the Durable Object that runs each. The API requires it on a
+   * new application ("expected \"durable_object\"", fleet staging check 48434224569, 2026-12-10).
+   */
+  scheduling_policy: "durable_object";
 }
 
 /** A Postgres origin as Hyperdrive takes it. The password is sent, and never read back. */

@@ -1042,6 +1042,10 @@ export class FakeCloudflare {
         ),
       );
       if (!live) return fail(400, 1000, `no Durable Object namespace ${namespace}`);
+      // As the real API answers an application without it (fleet staging check 48434224569).
+      if (b.scheduling_policy !== "durable_object") {
+        return fail(400, 1602, 'scheduling_policy: invalid input: expected "durable_object"');
+      }
       const id = `app-${this.containerApplications.size + 1}`;
       const app = {
         id,
