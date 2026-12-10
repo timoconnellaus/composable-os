@@ -309,6 +309,25 @@ function abstractRows(ctx, units, name) {
       });
       return { expr: `${item}.${f}` };
     }
+    // A row's data the design keys in one row only, where the same words elsewhere are keyed (a
+    // part's name in a table's chosen row, keyed as the open panel's title that says it too), is
+    // still the row's data when every other row draws it as words: the words it shows.
+    const plain = vs.filter((x) => x.kind === "words");
+    if (
+      kinds.size === 2 &&
+      kinds.has("words") &&
+      kinds.has("key") &&
+      plain.length >= 2 &&
+      plain.length > vs.length - plain.length &&
+      vs.every((x) => x.kind !== "key" || typeof x.words === "string") &&
+      !CONTROL.test(layers?.part ?? "")
+    ) {
+      const f = field(plain.find((x) => x.field)?.field ?? wanted, typeOf?.() ?? "string", false);
+      vs.forEach((x, r) => {
+        rows[r][f] = x.kind === "key" ? x.words : x.value;
+      });
+      return { expr: `${item}.${f}` };
+    }
     if (kinds.size !== 1 || kinds.has("key") || kinds.has("other")) {
       why(`"${wanted}" differs: ${[...keys].slice(0, 3).join(" / ")}`);
       return null;

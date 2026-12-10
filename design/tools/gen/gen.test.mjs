@@ -2929,6 +2929,36 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/aria-current=\{state === "selected" \? true : undefined\}/);
   });
 
+  it("has each state a part is drawn chosen in say so (DataTableRow's ticked row and its open one)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "DataTableRow",
+      name: "DataTableRow",
+      out: "packages/ui/src/components/data-table.tsx",
+    });
+    expect(r.code).toMatch(
+      /aria-current=\{state === "selected" \|\| state === "active" \? true : undefined\}/,
+    );
+  });
+
+  it("draws a table's open row in its state, its name the row's data where the open panel keys it (95056)", () => {
+    // The open part's name in its row is keyed as the panel's title that says it too; every other
+    // row draws its name as words, so the rows are one list and the open one's state is its own.
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "95056",
+      name: "PartOpenView",
+      literal: true,
+      page: true,
+      out: "apps/screens/waiting/stock/office-stock.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("state={dataTableRow.state}");
+    const rows = (r.fixture ?? []).flatMap((s) => s.props.dataTableRows ?? []);
+    expect(rows.map((row) => row.state)).toContain("active");
+    expect(rows.find((row) => row.state === "active")?.value).toBe("PVC trap 50 mm");
+  });
+
   it("takes a state's frame drawn at the phone's width as its phone frame (a load list only the phone draws)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
     const frames = screenFrames(doc, node(doc, 101865), {
@@ -2966,7 +2996,7 @@ describe("a screen from its frame", () => {
       out,
     );
     const r = generate({ ...region.spec, out });
-    expect(r.code).toContain('value={toggleGroupItems2.find((item) => item.pressed)?.label ?? ""}');
+    expect(r.code).toContain('value={toggleGroupItems.find((item) => item.pressed)?.day ?? ""}');
     expect(r.code).not.toMatch(/<ToggleGroup[^>]*defaultValue=/);
   });
 

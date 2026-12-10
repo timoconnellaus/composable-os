@@ -4,7 +4,6 @@
 import type { OfficeStockViewProps } from "./office-stock.tsx";
 
 export const fixture = {
-  /** Frame 93963. */
   main: {
     pageCount: 17,
     workRows: [
@@ -50,7 +49,7 @@ export const fixture = {
       },
     ],
     count: 5,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -193,7 +192,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -245,337 +244,494 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -1162,7 +1318,6 @@ export const fixture = {
       },
     ],
   },
-  /** Frame 94536. */
   mainPhone: {
     pageCount: 17,
     workRows: [
@@ -1208,7 +1363,7 @@ export const fixture = {
       },
     ],
     count: 5,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -1351,7 +1506,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -1403,337 +1558,494 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -2320,7 +2632,6 @@ export const fixture = {
     ],
     count2: 12,
   },
-  /** Frame 95056. */
   partOpen: {
     pageCount: 17,
     workRows: [
@@ -2366,7 +2677,7 @@ export const fixture = {
       },
     ],
     count: 1,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -2509,7 +2820,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -2561,337 +2872,494 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -3479,7 +3947,6 @@ export const fixture = {
     label: "Transfer 2 from the Warehouse to Van 1",
     partOpen: true,
   },
-  /** Frame 95806. */
   partOpenPhone: {
     pageCount: 17,
     workRows: [
@@ -3525,7 +3992,7 @@ export const fixture = {
       },
     ],
     count: 1,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -3668,7 +4135,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -3720,337 +4187,494 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -4638,7 +5262,6 @@ export const fixture = {
     label: "Transfer 2 from the Warehouse to Van 1",
     partOpen: true,
   },
-  /** Frame 96066. */
   transferred: {
     pageCount: 17,
     workRows: [
@@ -4684,7 +5307,7 @@ export const fixture = {
       },
     ],
     count: 1,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -4827,7 +5450,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -4885,337 +5508,494 @@ export const fixture = {
       },
     ],
     label: "Transfer 2 from the Warehouse to Van 1",
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -5807,7 +6587,6 @@ export const fixture = {
     ],
     transferred: true,
   },
-  /** Frame 96833. */
   transferredPhone: {
     pageCount: 17,
     workRows: [
@@ -5853,7 +6632,7 @@ export const fixture = {
       },
     ],
     count: 1,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -5996,7 +6775,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -6054,337 +6833,494 @@ export const fixture = {
       },
     ],
     label: "Transfer 2 from the Warehouse to Van 1",
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -6976,11 +7912,9 @@ export const fixture = {
     ],
     transferred: true,
   },
-  /** Frame 97619. */
   belowMinimum: {
-    pageCount: 17,
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -7033,337 +7967,495 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    pageCount: 17,
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -7991,7 +9083,7 @@ export const fixture = {
         value3: "9",
       },
     ],
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -8135,11 +9227,9 @@ export const fixture = {
     ],
     belowMinimum: true,
   },
-  /** Frame 97976. */
   belowMinimumPhone: {
-    pageCount: 17,
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -8192,337 +9282,495 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    pageCount: 17,
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -9150,7 +10398,7 @@ export const fixture = {
         value3: "9",
       },
     ],
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -9294,7 +10542,6 @@ export const fixture = {
     ],
     belowMinimum: true,
   },
-  /** Frame 98573. */
   empty: {
     pageCount: 17,
     workRows: [
@@ -9340,7 +10587,7 @@ export const fixture = {
       },
     ],
     count: 5,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -9483,7 +10730,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -9535,337 +10782,494 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [
@@ -10453,7 +11857,6 @@ export const fixture = {
     ],
     empty: true,
   },
-  /** Frame 98792. */
   emptyPhone: {
     pageCount: 17,
     workRows: [
@@ -10499,7 +11902,7 @@ export const fixture = {
       },
     ],
     count: 5,
-    dataTableRows3: [
+    dataTableRows4: [
       {
         id: "1",
         value: "Ceramic disc cartridge 35 mm",
@@ -10642,7 +12045,7 @@ export const fixture = {
       },
     ],
     description: "Each · 21 in all places",
-    dataTableRows2: [
+    dataTableRows3: [
       {
         id: "1",
         value: "Warehouse",
@@ -10694,337 +12097,494 @@ export const fixture = {
         what: "Sam Okafor used 2 from Van 1",
       },
     ],
-    dataTableCells: [
+    dataTableRows2: [
       {
         id: "1",
-        content: "text",
-        value: "14",
+        state: "default",
+        value: "Ceramic disc cartridge 35 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "1",
+            content: "text",
+            value: "14",
+          },
+          {
+            id: "2",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "3",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "4",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "19",
       },
       {
         id: "2",
-        content: "text",
-        value: "3",
+        state: "default",
+        value: "Copper tube 15 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "5",
+            content: "text",
+            value: "24",
+          },
+          {
+            id: "6",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "7",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "8",
+            content: "destructive",
+            value: "1, minimum 2",
+          },
+        ],
+        value3: "32",
       },
       {
         id: "3",
-        content: "destructive",
-        value: "None, minimum 2",
+        state: "default",
+        value: "Flexi hose 450 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "9",
+            content: "destructive",
+            value: "8, minimum 20",
+          },
+          {
+            id: "10",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "11",
+            content: "destructive",
+            value: "1, minimum 4",
+          },
+          {
+            id: "12",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "18",
       },
       {
         id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells2: [
-      {
-        id: "1",
-        content: "text",
-        value: "24",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "4",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "destructive",
-        value: "1, minimum 2",
-      },
-    ],
-    dataTableCells3: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "8, minimum 20",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "5",
-      },
-      {
-        id: "3",
-        content: "destructive",
-        value: "1, minimum 4",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "4",
-      },
-    ],
-    dataTableCells4: [
-      {
-        id: "1",
-        content: "text",
-        value: "16",
-      },
-      {
-        id: "2",
-        content: "destructive",
-        value: "None, minimum 2",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "3",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells5: [
-      {
-        id: "1",
-        content: "destructive",
-        value: "3, minimum 4",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "1",
-      },
-    ],
-    dataTableCells6: [
-      {
-        id: "1",
-        value: "4",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells7: [
-      {
-        id: "1",
-        value: "18",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "3",
-      },
-      {
-        id: "4",
-        value: "3",
-      },
-    ],
-    dataTableCells8: [
-      {
-        id: "1",
-        value: "11",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells9: [
-      {
-        id: "1",
-        content: "text",
-        value: "6",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "text",
-        value: "2",
-      },
-    ],
-    dataTableCells10: [
-      {
-        id: "1",
-        value: "12",
-      },
-      {
-        id: "2",
-        value: "2",
-      },
-      {
-        id: "3",
-        value: "2",
-      },
-      {
-        id: "4",
-        value: "2",
-      },
-    ],
-    dataTableCells11: [
-      {
-        id: "1",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "2",
-        content: "empty",
-      },
-      {
-        id: "3",
-        content: "empty",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells12: [
-      {
-        id: "1",
-        value: "30",
-      },
-      {
-        id: "2",
-        value: "5",
-      },
-      {
-        id: "3",
-        value: "5",
-      },
-      {
-        id: "4",
-        value: "4",
-      },
-    ],
-    dataTableCells13: [
-      {
-        id: "1",
-        value: "40",
-      },
-      {
-        id: "2",
-        value: "6",
-      },
-      {
-        id: "3",
-        value: "7",
-      },
-      {
-        id: "4",
-        value: "5",
-      },
-    ],
-    dataTableCells14: [
-      {
-        id: "1",
-        value: "5",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
-      },
-    ],
-    dataTableCells15: [
-      {
-        id: "1",
-        value: "60",
-      },
-      {
-        id: "2",
-        value: "7",
-      },
-      {
-        id: "3",
-        value: "6",
-      },
-      {
-        id: "4",
-        value: "9",
-      },
-    ],
-    dataTableCells16: [
-      {
-        id: "1",
-        content: "text",
-        value: "9",
-      },
-      {
-        id: "2",
-        content: "text",
-        value: "1",
-      },
-      {
-        id: "3",
-        content: "text",
-        value: "2",
-      },
-      {
-        id: "4",
-        content: "empty",
-      },
-    ],
-    dataTableCells17: [
-      {
-        id: "1",
-        value: "6",
-      },
-      {
-        id: "2",
-        value: "1",
-      },
-      {
-        id: "3",
-        value: "1",
-      },
-      {
-        id: "4",
-        value: "1",
+        state: "active",
+        value: "PVC trap 50 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "13",
+            content: "text",
+            value: "16",
+          },
+          {
+            id: "14",
+            content: "destructive",
+            value: "None, minimum 2",
+          },
+          {
+            id: "15",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "16",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "21",
+      },
+      {
+        id: "5",
+        state: "default",
+        value: "Tempering valve 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "17",
+            content: "destructive",
+            value: "3, minimum 4",
+          },
+          {
+            id: "18",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "19",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "20",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "6",
+      },
+      {
+        id: "6",
+        state: "default",
+        value: "Basin mixer, chrome",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "21",
+            content: "text",
+            value: "4",
+          },
+          {
+            id: "22",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "23",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "24",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "7",
+      },
+      {
+        id: "7",
+        state: "default",
+        value: "Cistern inlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "25",
+            content: "text",
+            value: "18",
+          },
+          {
+            id: "26",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "27",
+            content: "text",
+            value: "3",
+          },
+          {
+            id: "28",
+            content: "text",
+            value: "3",
+          },
+        ],
+        value3: "26",
+      },
+      {
+        id: "8",
+        state: "default",
+        value: "Cistern outlet valve",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "29",
+            content: "text",
+            value: "11",
+          },
+          {
+            id: "30",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "31",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "32",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "17",
+      },
+      {
+        id: "9",
+        state: "default",
+        value: "Cooktop thermocouple",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "33",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "34",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "35",
+            content: "empty",
+          },
+          {
+            id: "36",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "10",
+      },
+      {
+        id: "10",
+        state: "default",
+        value: "Copper tube 20 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "37",
+            content: "text",
+            value: "12",
+          },
+          {
+            id: "38",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "39",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "40",
+            content: "text",
+            value: "2",
+          },
+        ],
+        value3: "18",
+      },
+      {
+        id: "11",
+        state: "default",
+        value: "Electric hot water unit 250 L",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "41",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "42",
+            content: "empty",
+          },
+          {
+            id: "43",
+            content: "empty",
+          },
+          {
+            id: "44",
+            content: "empty",
+          },
+        ],
+        value3: "2",
+      },
+      {
+        id: "12",
+        state: "default",
+        value: "Flexi hose 300 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "45",
+            content: "text",
+            value: "30",
+          },
+          {
+            id: "46",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "47",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "48",
+            content: "text",
+            value: "4",
+          },
+        ],
+        value3: "44",
+      },
+      {
+        id: "13",
+        state: "default",
+        value: "Mini cistern cock 15 mm",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "49",
+            content: "text",
+            value: "40",
+          },
+          {
+            id: "50",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "51",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "52",
+            content: "text",
+            value: "5",
+          },
+        ],
+        value3: "58",
+      },
+      {
+        id: "14",
+        state: "default",
+        value: "Pressure limiting valve 500 kPa",
+        value2: "each",
+        dataTableCells: [
+          {
+            id: "53",
+            content: "text",
+            value: "5",
+          },
+          {
+            id: "54",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "55",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "56",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "8",
+      },
+      {
+        id: "15",
+        state: "default",
+        value: "PTFE tape",
+        value2: "roll",
+        dataTableCells: [
+          {
+            id: "57",
+            content: "text",
+            value: "60",
+          },
+          {
+            id: "58",
+            content: "text",
+            value: "7",
+          },
+          {
+            id: "59",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "60",
+            content: "text",
+            value: "9",
+          },
+        ],
+        value3: "82",
+      },
+      {
+        id: "16",
+        state: "default",
+        value: "PVC pipe 100 mm, 3 m",
+        value2: "length",
+        dataTableCells: [
+          {
+            id: "61",
+            content: "text",
+            value: "9",
+          },
+          {
+            id: "62",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "63",
+            content: "text",
+            value: "2",
+          },
+          {
+            id: "64",
+            content: "empty",
+          },
+        ],
+        value3: "12",
+      },
+      {
+        id: "17",
+        state: "default",
+        value: "Tap washers 12 mm",
+        value2: "box of 50",
+        dataTableCells: [
+          {
+            id: "65",
+            content: "text",
+            value: "6",
+          },
+          {
+            id: "66",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "67",
+            content: "text",
+            value: "1",
+          },
+          {
+            id: "68",
+            content: "text",
+            value: "1",
+          },
+        ],
+        value3: "9",
       },
     ],
     timelineEntries: [

@@ -664,8 +664,12 @@ export function printMerged(ctx, set, m, present, isRoot) {
               (a) => /^state$/i.test(a.prop) && a.values.some((v) => CHOSEN_STATE.test(v)),
             );
         if (chosen) {
-          const v = chosen.values.find((x) => CHOSEN_STATE.test(x));
-          attrs += ` aria-current={${chosen.prop} === ${JSON.stringify(v)} ? true : undefined}`;
+          // Each chosen state says so (a table row's ticked one and its open one).
+          const is = chosen.values
+            .filter((x) => CHOSEN_STATE.test(x))
+            .map((v) => `${chosen.prop} === ${JSON.stringify(v)}`)
+            .join(" || ");
+          attrs += ` aria-current={${is} ? true : undefined}`;
         }
         attrs += " {...props}";
       }
