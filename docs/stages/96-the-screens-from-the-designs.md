@@ -521,10 +521,19 @@ parallel).
   16631 pass (worst 2.5%). `bookings.spec.ts` 8 of 8, `agreement-acceptances.spec.ts` 5 of 5.
   Not designed yet (kept the old way): choosing one of today's classes from the menu, the host's
   answer after a tick, the health note, and cancelling a class on the phone (button disabled).
-  Waiting: the staff timetable (10150, its phone day 16465, the class sheets' states), on the gym
-  editor detaching WeekTimetable (29249) in its nine screens; then `bookings-parts/week-timetable.tsx`
-  goes. The phone day's bands are two fixed slots with a literal chip state per band, its chip
-  time takes no zone, and a chip takes no press.
+  Built (ea9182e8b, 162dbe03e, 998b0022f, 80a3d3936; generator a7e6701e8: a clock reads its
+  zone, e6e5e4f8a: a whole weekday is long; sdk a3b572ce6: `formatDay` without its month): the
+  staff timetable, a Bookings block `bookings-staff-timetable` (screen `timetable`, the gym's and
+  the fixture's "Timetable"), generated from 10150 with its phone day 16465 and the empty week
+  (`--page --unwrap --press VisitChip`), wired to `x.bookings.day` for each day of the week, each
+  chip's time in its class's zone; a chip opens its class list. `bookings-parts/week-timetable.tsx`
+  is gone (29249 deleted). Frames 10150, 16465, 17536, 19153, 195268, 195723 pass; bookings
+  frames 25411 and 27906 pass on fixtures that say why the gym cancelled. `bookings.spec.ts` 8 of
+  8 (on 4f367a8eb: the local Programs extension carries exercise-options.ts).
+  Not designed yet (kept the old way, or not shown): the class sheets on the week (book, move,
+  cancel; a chip opens the class list instead), "X of Y came" on a done class, the toggle's first
+  day, the empty week's words.
+  Faults sent: 16631's checkbox draws 44px below its name (2 of 3 fail on content and colour).
   TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
   Today journey) and today.spec.ts pass.
 
