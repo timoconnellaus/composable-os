@@ -165,6 +165,7 @@ export function generateFrom(
       doc,
       frames.flatMap((f) => [f.page, ...(f.overlays ?? [])]),
     );
+    ctx.screenFrames = frames;
     const trees = frames.map((f, i) => {
       ctx.variantAt = i;
       const tree = build(ctx, f.page, { isRoot: true, key: "root" });
@@ -274,10 +275,18 @@ export function screenFrames(doc, root, spec) {
     const [state, at] = key.split("@");
     if (!/^[a-z][A-Za-z0-9]*$/.test(state ?? "") || !id)
       throw new Error(`--states takes name=id[,name@phone=id]: "${entry}"`);
+    const frame = find(doc, id);
+    // A state's frame drawn at the phone frame's width, not the main frame's, is its phone frame
+    // whether or not the list says @phone (a load list drawn only on the phone).
+    const phoneWide =
+      Boolean(spec.phone) &&
+      at === undefined &&
+      Math.round(frame.width) === Math.round(out[1].frame.width) &&
+      Math.round(frame.width) !== Math.round(root.width);
     out.push({
-      frame: find(doc, id),
+      frame,
       state,
-      values: phone ? { breakpoint: at === "phone" ? "phone" : "desktop" } : {},
+      values: phone ? { breakpoint: at === "phone" || phoneWide ? "phone" : "desktop" } : {},
     });
   }
   const states = [...new Set(out.flatMap((f) => f.state ?? []))];

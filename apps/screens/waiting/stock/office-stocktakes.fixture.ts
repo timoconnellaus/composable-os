@@ -25,6 +25,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -36,6 +54,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -107,7 +126,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -130,6 +151,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -173,6 +195,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -181,8 +204,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -213,25 +257,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
   },
@@ -240,6 +265,25 @@ export const fixture = {
     workRows3: [
       {
         id: "1",
+        fact1: "15 parts counted",
+        fact2: "3 differences, all checked",
+        line: "Counted Fri 27 Nov by Pat Marsh",
+        title: "Van 2",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "17 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
+        title: "Warehouse",
+        divider: true,
+      },
+    ],
+    count: 2,
+    workRows4: [
+      {
+        id: "1",
         fact1: "Recorded 2, counted 1",
         fact2: "$21.60 at cost",
         line: "Van 3 · 1 short",
@@ -255,7 +299,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 2,
     workRows2: [
       {
         id: "1",
@@ -267,6 +310,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -338,7 +382,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -361,6 +407,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -404,6 +451,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -412,8 +460,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -444,25 +513,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
   },
@@ -487,6 +537,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "15 parts counted",
+        fact2: "3 differences, all checked",
+        line: "Counted Fri 27 Nov by Pat Marsh",
+        title: "Van 2",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "17 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
+        title: "Warehouse",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -498,6 +566,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -569,7 +638,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -592,6 +663,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -635,6 +707,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -643,8 +716,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -677,29 +771,10 @@ export const fixture = {
         title: "Gas heater service",
       },
     ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
-      },
-    ],
     nothingOpen: true,
   },
   /** Frame 110914. */
-  difference: {
+  differencePhone: {
     workRows3: [
       {
         id: "1",
@@ -719,6 +794,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -730,6 +823,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -801,7 +895,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -824,6 +920,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -867,6 +964,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -875,8 +973,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -907,25 +1026,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     difference: true,
@@ -951,6 +1051,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -962,6 +1080,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "$21.60 at cost, added to the job's materials",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -1033,7 +1152,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -1056,6 +1177,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -1106,27 +1228,31 @@ export const fixture = {
         value2: "$21.60",
       },
     ],
-    workRows4: [
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    label: "Write off 1 Copper tube 15 mm, 3 m",
+    label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
       {
         id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
+        state: "open",
         divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
       },
       {
         id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
+        state: "default",
         divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
       },
     ],
-    label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
-    label2: "Add to the job at 104 Illawarra Road",
     workRows5: [
       {
         id: "1",
@@ -1159,7 +1285,6 @@ export const fixture = {
         title: "Gas heater service",
       },
     ],
-    count4: 3,
     addToJob: true,
   },
   /** Frame 111705. */
@@ -1183,6 +1308,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -1193,7 +1336,8 @@ export const fixture = {
       },
     ],
     count2: 1,
-    description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    description: "$21.60 at cost, added to the job's materials",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -1265,7 +1409,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -1288,6 +1434,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -1338,24 +1485,6 @@ export const fixture = {
         value2: "$21.60",
       },
     ],
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
-      },
-    ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
     label2: "Add to the job at 104 Illawarra Road",
     workRows5: [
@@ -1379,9 +1508,40 @@ export const fixture = {
         line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
         title: "Replace kitchen isolation valves",
       },
+      {
+        id: "3",
+        state: "default",
+        divider: true,
+        fact1: "Tue 1 Dec",
+        fact2: "Priya Shah",
+        fact3: "Invoice sent",
+        line: "301 King Street, Newtown · Corner Bakehouse",
+        title: "Gas heater service",
+      },
     ],
-    count4: 3,
-    description2: "$21.60 at cost, added to the job's materials",
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     addToJob: true,
   },
   /** Frame 113130. */
@@ -1405,6 +1565,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -1416,6 +1594,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Counted by Pat Marsh, 2:50 to 3:25 pm · 15 parts, 3 differences, all checked",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -1487,6 +1666,7 @@ export const fixture = {
       },
     ],
     count3: 2,
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -1495,8 +1675,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -1530,25 +1731,9 @@ export const fixture = {
       },
     ],
     count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
-      },
-    ],
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -1636,7 +1821,25 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 3,
+    count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -1648,6 +1851,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Counted by Pat Marsh, 2:50 to 3:25 pm · 15 parts, 3 differences, all checked",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -1719,6 +1923,7 @@ export const fixture = {
       },
     ],
     count3: 2,
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -1727,8 +1932,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -1762,24 +1988,8 @@ export const fixture = {
       },
     ],
     count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
-      },
-    ],
+    place: "Van 2",
+    date: "2026-11-27",
     dataTableRows3: [
       {
         id: "1",
@@ -1823,7 +2033,7 @@ export const fixture = {
         what: "Jo Marsh wrote off 2 Flexi hose 300 mm and 3 PTFE tape",
       },
     ],
-    workRows6: [
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -1869,6 +2079,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -1880,6 +2108,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "17 parts kept in the Warehouse",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -1951,7 +2180,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -1974,6 +2205,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -2017,6 +2249,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -2025,8 +2258,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -2057,25 +2311,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     newStocktake: true,
@@ -2085,6 +2320,25 @@ export const fixture = {
     workRows3: [
       {
         id: "1",
+        fact1: "15 parts counted",
+        fact2: "3 differences, all checked",
+        line: "Counted Fri 27 Nov by Pat Marsh",
+        title: "Van 2",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "17 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
+        title: "Warehouse",
+        divider: true,
+      },
+    ],
+    count: 2,
+    workRows4: [
+      {
+        id: "1",
         fact1: "Recorded 2, counted 1",
         fact2: "$21.60 at cost",
         line: "Van 3 · 1 short",
@@ -2100,7 +2354,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 2,
     workRows2: [
       {
         id: "1",
@@ -2112,6 +2365,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "17 parts kept in the Warehouse",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -2183,7 +2437,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -2206,6 +2462,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -2249,6 +2506,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -2257,8 +2515,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -2289,25 +2568,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     newStocktake: true,
@@ -2333,6 +2593,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -2344,6 +2622,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "16 parts kept in Van 1",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -2415,7 +2694,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -2438,6 +2719,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -2481,6 +2763,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -2489,8 +2772,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -2521,25 +2825,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     refused: true,
@@ -2549,6 +2834,25 @@ export const fixture = {
     workRows3: [
       {
         id: "1",
+        fact1: "15 parts counted",
+        fact2: "3 differences, all checked",
+        line: "Counted Fri 27 Nov by Pat Marsh",
+        title: "Van 2",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "17 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
+        title: "Warehouse",
+        divider: true,
+      },
+    ],
+    count: 2,
+    workRows4: [
+      {
+        id: "1",
         fact1: "Recorded 2, counted 1",
         fact2: "$21.60 at cost",
         line: "Van 3 · 1 short",
@@ -2564,7 +2868,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 2,
     workRows2: [
       {
         id: "1",
@@ -2576,6 +2879,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "16 parts kept in Van 1",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -2647,7 +2951,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -2670,6 +2976,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -2713,6 +3020,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -2721,8 +3029,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -2753,62 +3082,27 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     refused: true,
   },
   /** Frame 115995. */
   noDifferences: {
-    workRows3: [
+    workRows4: [
       {
         id: "1",
-        fact1: "15 parts counted",
-        fact2: "2 differences, all checked",
-        line: "Counted Fri 4 Dec by Pat Marsh",
-        title: "Van 3",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
         divider: false,
       },
       {
         id: "2",
-        fact1: "16 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 4 Dec by Pat Marsh",
-        title: "Van 1",
-        divider: true,
-      },
-      {
-        id: "3",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: true,
-      },
-      {
-        id: "4",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
         divider: true,
       },
     ],
@@ -2824,6 +3118,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -2894,8 +3189,44 @@ export const fixture = {
         divider: true,
       },
     ],
+    workRows3: [
+      {
+        id: "1",
+        fact1: "15 parts counted",
+        fact2: "2 differences, all checked",
+        line: "Counted Fri 4 Dec by Pat Marsh",
+        title: "Van 3",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "16 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 4 Dec by Pat Marsh",
+        title: "Van 1",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact1: "15 parts counted",
+        fact2: "3 differences, all checked",
+        line: "Counted Fri 27 Nov by Pat Marsh",
+        title: "Van 2",
+        divider: true,
+      },
+      {
+        id: "4",
+        fact1: "17 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
+        title: "Warehouse",
+        divider: true,
+      },
+    ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -2918,6 +3249,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -2961,6 +3293,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -2969,8 +3302,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -3001,62 +3355,27 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     noDifferences: true,
   },
   /** Frame 116317. */
   noDifferencesPhone: {
-    workRows3: [
+    workRows4: [
       {
         id: "1",
-        fact1: "15 parts counted",
-        fact2: "2 differences, all checked",
-        line: "Counted Fri 4 Dec by Pat Marsh",
-        title: "Van 3",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
         divider: false,
       },
       {
         id: "2",
-        fact1: "16 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 4 Dec by Pat Marsh",
-        title: "Van 1",
-        divider: true,
-      },
-      {
-        id: "3",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: true,
-      },
-      {
-        id: "4",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
         divider: true,
       },
     ],
@@ -3072,6 +3391,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -3142,8 +3462,44 @@ export const fixture = {
         divider: true,
       },
     ],
+    workRows3: [
+      {
+        id: "1",
+        fact1: "15 parts counted",
+        fact2: "2 differences, all checked",
+        line: "Counted Fri 4 Dec by Pat Marsh",
+        title: "Van 3",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "16 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 4 Dec by Pat Marsh",
+        title: "Van 1",
+        divider: true,
+      },
+      {
+        id: "3",
+        fact1: "15 parts counted",
+        fact2: "3 differences, all checked",
+        line: "Counted Fri 27 Nov by Pat Marsh",
+        title: "Van 2",
+        divider: true,
+      },
+      {
+        id: "4",
+        fact1: "17 parts counted",
+        fact2: "No differences",
+        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
+        title: "Warehouse",
+        divider: true,
+      },
+    ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -3166,6 +3522,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -3209,6 +3566,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -3217,8 +3575,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -3249,25 +3628,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     noDifferences: true,
@@ -3293,6 +3653,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -3304,6 +3682,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -3375,7 +3754,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -3398,6 +3779,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -3441,6 +3823,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -3449,8 +3832,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -3481,25 +3885,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     empty: true,
@@ -3525,6 +3910,24 @@ export const fixture = {
       },
     ],
     count: 2,
+    workRows4: [
+      {
+        id: "1",
+        fact1: "Recorded 2, counted 1",
+        fact2: "$21.60 at cost",
+        line: "Van 3 · 1 short",
+        title: "Copper tube 15 mm, 3 m",
+        divider: false,
+      },
+      {
+        id: "2",
+        fact1: "Recorded 8, counted 10",
+        fact2: "$1.90 at cost",
+        line: "Van 3 · 2 over",
+        title: "PTFE tape",
+        divider: true,
+      },
+    ],
     workRows2: [
       {
         id: "1",
@@ -3536,6 +3939,7 @@ export const fixture = {
     ],
     count2: 1,
     description: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
+    title: "Copper tube 15 mm, 3 m",
     dataTableRows: [
       {
         id: "1",
@@ -3607,7 +4011,9 @@ export const fixture = {
       },
     ],
     count3: 2,
-    workRows6: [
+    place: "Van 2",
+    date: "2026-11-27",
+    workRows7: [
       {
         id: "1",
         fact3: "Written off, $7.40",
@@ -3630,6 +4036,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count4: 3,
     timelineEntries2: [
       {
         id: "1",
@@ -3673,6 +4080,7 @@ export const fixture = {
         value5: "6",
       },
     ],
+    description2: "Van 3 · stocktake on Fri 4 Dec by Pat Marsh",
     dataTableRows2: [
       {
         id: "1",
@@ -3681,8 +4089,29 @@ export const fixture = {
       },
     ],
     label: "Write off 1 Copper tube 15 mm, 3 m",
-    description2: "$21.60 at cost, added to the job's materials",
     label2: "Add to the job at 104 Illawarra Road",
+    workRows6: [
+      {
+        id: "1",
+        state: "open",
+        divider: false,
+        fact1: "Thu 3 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "104 Illawarra Road, Marrickville · Cooks River M‑2259",
+        title: "Leaking copper pipe under the laundry tub",
+      },
+      {
+        id: "2",
+        state: "default",
+        divider: true,
+        fact1: "Wed 2 Dec",
+        fact2: "Priya Shah",
+        fact3: "Not invoiced yet",
+        line: "12 Constitution Road, Dulwich Hill · Cooks River M‑2261",
+        title: "Replace kitchen isolation valves",
+      },
+    ],
     workRows5: [
       {
         id: "1",
@@ -3713,25 +4142,6 @@ export const fixture = {
         fact3: "Invoice sent",
         line: "301 King Street, Newtown · Corner Bakehouse",
         title: "Gas heater service",
-      },
-    ],
-    count4: 3,
-    workRows4: [
-      {
-        id: "1",
-        fact1: "15 parts counted",
-        fact2: "3 differences, all checked",
-        line: "Counted Fri 27 Nov by Pat Marsh",
-        title: "Van 2",
-        divider: false,
-      },
-      {
-        id: "2",
-        fact1: "17 parts counted",
-        fact2: "No differences",
-        line: "Counted Fri 30 Oct by Pat Marsh and Dan Marsh",
-        title: "Warehouse",
-        divider: true,
       },
     ],
     empty: true,

@@ -155,6 +155,7 @@ export interface OfficeTransfersViewProps {
   markSentPress?: Partial<ComponentProps<typeof Button>>;
   workRows6: OfficeTransfersViewWorkRow4[];
   workRows7: OfficeTransfersViewWorkRow5[];
+  count4: number;
   askPress?: Partial<ComponentProps<typeof Button>>;
   fromSelect?: Partial<ComponentProps<typeof Select>>;
   toSelect?: Partial<ComponentProps<typeof Select>>;
@@ -222,6 +223,7 @@ export function OfficeTransfersView({
   markSentPress,
   workRows6,
   workRows7,
+  count4,
   askPress,
   fromSelect,
   toSelect,
@@ -240,20 +242,52 @@ export function OfficeTransfersView({
   return (
     <div className="flex flex-col items-start">
       <>
-        {!loadList && (
-          <PageHeader
-            className="self-stretch max-md:hidden"
-            title={"Transfers" /* TODO-words */}
-            count={false}
-            actions={
-              <Button className="h-9" variant="default" size="default" {...newPress}>
-                <PlusIcon />
-                {"New transfer" /* TODO-words */}
-              </Button>
-            }
-          />
-        )}
-        {!loadListSent && (
+        <PageHeader
+          className="self-stretch max-md:hidden"
+          title={"Transfers" /* TODO-words */}
+          count={false}
+          actions={
+            <Button className="h-9" variant="default" size="default" {...newPress}>
+              <PlusIcon />
+              {"New transfer" /* TODO-words */}
+            </Button>
+          }
+        />
+        {((!noLoadList &&
+          !loadList &&
+          !loadListSent &&
+          !newTransfer &&
+          !refused &&
+          !nothingToRestock &&
+          !empty) ||
+          (!noLoadList &&
+            !loadList &&
+            !loadListSent &&
+            newTransfer &&
+            !refused &&
+            !nothingToRestock &&
+            !empty) ||
+          (!noLoadList &&
+            !loadList &&
+            !loadListSent &&
+            !newTransfer &&
+            refused &&
+            !nothingToRestock &&
+            !empty) ||
+          (!noLoadList &&
+            !loadList &&
+            !loadListSent &&
+            !newTransfer &&
+            !refused &&
+            nothingToRestock &&
+            !empty) ||
+          (!noLoadList &&
+            !loadList &&
+            !loadListSent &&
+            !newTransfer &&
+            !refused &&
+            !nothingToRestock &&
+            empty)) && (
           <PageHeader
             className="self-stretch md:hidden"
             title={"Transfers" /* TODO-words */}
@@ -272,7 +306,7 @@ export function OfficeTransfersView({
         )}
         {loadList && (
           <PageHeader
-            className="self-stretch max-md:hidden"
+            className="self-stretch md:hidden"
             title={"Van 2's load list" /* TODO-words */}
             description={description}
             count={false}
@@ -301,112 +335,11 @@ export function OfficeTransfersView({
       </>
       <div
         className={cn(
-          "flex flex-col self-stretch max-md:px-4",
-          ((!noLoadList &&
-            !loadList &&
-            !loadListSent &&
-            !newTransfer &&
-            !refused &&
-            !nothingToRestock &&
-            !empty) ||
-            (noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              loadListSent &&
-              !newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              empty)) &&
-            "md:gap-4",
+          "flex flex-col md:px-6 self-stretch max-md:px-4",
+          !nothingToRestock && "md:gap-4",
           empty && "max-md:gap-4 md:py-12 items-center max-md:py-8",
-          !loadList && "md:px-6",
-          ((!noLoadList &&
-            !loadList &&
-            !loadListSent &&
-            !newTransfer &&
-            !refused &&
-            !nothingToRestock &&
-            !empty) ||
-            (noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              loadListSent &&
-              !newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              newTransfer &&
-              !refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              refused &&
-              !nothingToRestock &&
-              !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              !refused &&
-              nothingToRestock &&
-              !empty)) &&
-            "md:pt-5 md:pb-8",
-          !empty && "items-start max-md:gap-5 max-md:pt-4 max-md:pb-6",
-          ((!noLoadList &&
-            loadList &&
-            !loadListSent &&
-            !newTransfer &&
-            !refused &&
-            !nothingToRestock &&
-            !empty) ||
-            (!noLoadList &&
-              !loadList &&
-              !loadListSent &&
-              !newTransfer &&
-              !refused &&
-              nothingToRestock &&
-              !empty)) &&
-            "md:gap-5",
-          loadList && "md:px-4 md:pt-4 md:pb-6",
+          !empty && "md:pt-5 md:pb-8 items-start max-md:gap-5 max-md:pt-4 max-md:pb-6",
+          nothingToRestock && "md:gap-5",
         )}
       >
         {((!noLoadList &&
@@ -499,7 +432,7 @@ export function OfficeTransfersView({
               tone="plain"
               hasNote={false}
               label={"Vans to restock" /* TODO-words */}
-              rows={workRows2.map((workRow) => (
+              rows={workRows4.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
@@ -524,7 +457,7 @@ export function OfficeTransfersView({
           )}
           {loadList && (
             <QueueGroup
-              className="self-stretch max-md:hidden"
+              className="self-stretch md:hidden"
               tone="plain"
               hasNote={false}
               label={"Parts to load" /* TODO-words */}
@@ -630,7 +563,7 @@ export function OfficeTransfersView({
                   title={workRow.title}
                 />
               ))}
-              count={count}
+              count={count4}
             />
           )}
           {nothingToRestock && (
@@ -663,60 +596,75 @@ export function OfficeTransfersView({
             />
           )}
         </>
-        <>
-          {loadList && (
-            <PaneActions
-              className="self-stretch max-md:hidden"
-              layout="stacked"
-              content={
-                <>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="default"
-                    size="touch"
-                    {...buttonPress}
-                  >
-                    {label}
-                  </Button>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="outline"
-                    size="touch"
-                    {...addPartPress}
-                  >
-                    {"Add a part to the load list" /* TODO-words */}
-                  </Button>
-                </>
-              }
-            />
-          )}
-          {loadListSent && (
-            <PaneActions
-              className="self-stretch md:hidden"
-              layout="stacked"
-              content={
-                <>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="default"
-                    size="touch"
-                    {...markSentPress}
-                  >
-                    {"Mark transfer sent" /* TODO-words */}
-                  </Button>
-                  <Button
-                    className="h-11 self-stretch min-w-11 w-auto"
-                    variant="outline"
-                    size="touch"
-                    {...cancelPress}
-                  >
-                    {"Cancel transfer" /* TODO-words */}
-                  </Button>
-                </>
-              }
-            />
-          )}
-        </>
+        {((!noLoadList &&
+          loadList &&
+          !loadListSent &&
+          !newTransfer &&
+          !refused &&
+          !nothingToRestock &&
+          !empty) ||
+          (!noLoadList &&
+            !loadList &&
+            loadListSent &&
+            !newTransfer &&
+            !refused &&
+            !nothingToRestock &&
+            !empty)) && (
+          <>
+            {loadList && (
+              <PaneActions
+                className="self-stretch md:hidden md:hidden"
+                layout="stacked"
+                content={
+                  <>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="default"
+                      size="touch"
+                      {...buttonPress}
+                    >
+                      {label}
+                    </Button>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="outline"
+                      size="touch"
+                      {...addPartPress}
+                    >
+                      {"Add a part to the load list" /* TODO-words */}
+                    </Button>
+                  </>
+                }
+              />
+            )}
+            {!loadList && (
+              <PaneActions
+                className="self-stretch md:hidden md:hidden"
+                layout="stacked"
+                content={
+                  <>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="default"
+                      size="touch"
+                      {...markSentPress}
+                    >
+                      {"Mark transfer sent" /* TODO-words */}
+                    </Button>
+                    <Button
+                      className="h-11 self-stretch min-w-11 w-auto"
+                      variant="outline"
+                      size="touch"
+                      {...cancelPress}
+                    >
+                      {"Cancel transfer" /* TODO-words */}
+                    </Button>
+                  </>
+                }
+              />
+            )}
+          </>
+        )}
         {((!noLoadList &&
           !loadList &&
           !loadListSent &&
@@ -743,7 +691,7 @@ export function OfficeTransfersView({
             tone="plain"
             hasNote={false}
             label={"Transfers not received yet" /* TODO-words */}
-            rows={workRows3.map((workRow) => (
+            rows={workRows2.map((workRow) => (
               <WorkRow
                 key={workRow.id}
                 className="self-stretch"
@@ -778,7 +726,7 @@ export function OfficeTransfersView({
               tone="plain"
               hasNote={false}
               label={"Transfers received since Fri 4 Dec" /* TODO-words */}
-              rows={workRows4.map((workRow) => (
+              rows={workRows3.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
                   className="self-stretch"
