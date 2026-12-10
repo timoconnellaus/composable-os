@@ -39,6 +39,7 @@ const NOT_YET = {
   value3: "",
   crewNotes: "",
   day: "",
+  day2: "",
   done2: 0,
   detail: "",
   place: "",
@@ -47,6 +48,8 @@ const NOT_YET = {
   place2: "",
   status: "",
   time3: "",
+  // The time back at the depot, as words, waits on runs.
+  time7: "",
   drive2: "",
   detail3: "",
   place3: "",
@@ -112,7 +115,7 @@ export function MyDayScreen({ jobs }: { jobs: Hooks }) {
     ...NOT_YET,
     date: today,
     count: day.visits.length,
-    day: today,
+    day2: today,
     // The day's clock is read in its visits' zone, never the phone's.
     timeZone: zone,
     done2: day.done,
