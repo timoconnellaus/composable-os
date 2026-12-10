@@ -8376,5 +8376,98 @@
     "114004": "{status}",
     "115701": "{status}"
   },
-  "fills": {}
+  "fills": {
+    "Programs / Coach, delete a photo": {
+      " / Coach, delete a photo / Gym shell / Shell / under / SidebarInset / page / body / content / Photo step / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, delete a photo · dark": {
+      " / Coach, delete a photo · dark / Gym shell / Shell / under / SidebarInset / page / body / content / Photo step / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, delete a photo · phone": {
+      " / Coach, delete a photo · phone / Gym shell / Shell / page / body / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, delete a photo · phone · dark": {
+      " / Coach, delete a photo · phone · dark / Gym shell / Shell / page / body / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, photo sent": {
+      " / Coach, photo sent / Gym shell / Shell / under / SidebarInset / page / body / content / Photo step / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, photo sent · dark": {
+      " / Coach, photo sent · dark / Gym shell / Shell / under / SidebarInset / page / body / content / Photo step / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, photo sent · phone": {
+      " / Coach, photo sent · phone / Gym shell / Shell / page / body / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, photo sent · phone · dark": {
+      " / Coach, photo sent · phone · dark / Gym shell / Shell / page / body / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, photos a client shared": {
+      " / Coach, photos a client shared / Gym shell / Shell / page / body / content / Photo row / content / Photo tile / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      },
+      " / Coach, photos a client shared / Gym shell / Shell / page / body / content / Photo row / content / Photo tile / content / Photo / picture #1": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, photos a client shared · dark": {
+      " / Coach, photos a client shared · dark / Gym shell / Shell / page / body / content / Photo row / content / Photo tile / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      },
+      " / Coach, photos a client shared · dark / Gym shell / Shell / page / body / content / Photo row / content / Photo tile / content / Photo / picture #1": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, sending": {
+      " / Coach, sending / Gym shell / Shell / under / SidebarInset / page / body / content / Photo step / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, sending · dark": {
+      " / Coach, sending · dark / Gym shell / Shell / under / SidebarInset / page / body / content / Photo step / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, sending · phone": {
+      " / Coach, sending · phone / Gym shell / Shell / page / body / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    },
+    "Programs / Coach, sending · phone · dark": {
+      " / Coach, sending · phone · dark / Gym shell / Shell / page / body / content / Photo / picture #0": {
+        "image": "3925389d7a4e3c4b50fc439ccfc12839cb0f225920f78d7f9a93b151d2eb0e1d",
+        "mode": "fill"
+      }
+    }
+  }
 }
