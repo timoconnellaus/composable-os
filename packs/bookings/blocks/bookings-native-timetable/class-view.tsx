@@ -14,9 +14,10 @@ export interface ClassViewProps {
   value2: string;
   value3: string;
   value4: string;
+  membershipName: string;
   classesLine: ComponentProps<typeof BackHeader>["line"];
   classesBack: ComponentProps<typeof BackHeader>["onBack"];
-  actionPress: ComponentProps<typeof Button>["onPress"];
+  bookPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function ClassView({
@@ -25,9 +26,10 @@ export function ClassView({
   value2,
   value3,
   value4,
+  membershipName,
   classesLine,
   classesBack,
-  actionPress,
+  bookPress,
 }: ClassViewProps) {
   return (
     <View style={styles.root}>
@@ -70,10 +72,10 @@ export function ClassView({
       <View style={{ alignSelf: "stretch" }}>
         <ActionBar
           hasLine
-          line={"Booked with The Athlete." /* TODO-words */}
+          line={`Booked with ${membershipName}.` /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Book" /* TODO-words */} size="large" onPress={actionPress} />
+              <Button label={"Book" /* TODO-words */} size="large" onPress={bookPress} />
             </View>
           }
         />

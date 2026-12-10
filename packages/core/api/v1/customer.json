@@ -8387,7 +8387,7 @@
     },
     {
       "name": "x.bookings.mine",
-      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -8443,6 +8443,14 @@
                 "holderId": {
                   "type": ["string", "null"]
                 },
+                "bookedAt": {
+                  "description": "When the booking was made (ISO 8601)",
+                  "type": ["string", "null"]
+                },
+                "cancelBy": {
+                  "description": "While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked",
+                  "type": ["string", "null"]
+                },
                 "dropInOrderId": {
                   "description": "A drop-in's order (pending: pay it with order.checkout); null otherwise",
                   "type": ["string", "null"]
@@ -8480,6 +8488,8 @@
                 "state",
                 "position",
                 "holderId",
+                "bookedAt",
+                "cancelBy",
                 "dropInOrderId",
                 "classId",
                 "title",
@@ -11788,7 +11798,7 @@
     },
     {
       "name": "x.programs.today",
-      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. Read-only. (Extension tool from Programs 0.1.0.)",
+      "description": "A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",
       "audiences": ["customer"],
       "kind": "query",
@@ -11948,6 +11958,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "coachName": {
+            "type": "string"
           }
         },
         "required": ["date", "sessions"],

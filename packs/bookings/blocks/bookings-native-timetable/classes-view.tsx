@@ -20,19 +20,25 @@ export interface ClassesViewItemRow extends Pick<ComponentProps<typeof ItemRow>,
 
 export interface ClassesViewGroupHeading {
   id: string;
+  count: ComponentProps<typeof GroupHeading>["count"];
   day: string;
-  count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;
   itemRows: ClassesViewItemRow[];
 }
 
 export interface ClassesViewProps {
   noSignal?: boolean;
+  when: string;
+  line: string;
+  className: string;
   groupHeadings: ClassesViewGroupHeading[];
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
 }
 
 export function ClassesView({
   noSignal = false,
+  when,
+  line,
+  className,
   groupHeadings,
   nativeHeroPress,
 }: ClassesViewProps) {
@@ -46,9 +52,9 @@ export function ClassesView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Next" /* TODO-words */}
-                    title={"Handstands" /* TODO-words */}
-                    line={"Today 5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                    kicker={when}
+                    title={className}
+                    line={line}
                     onPress={nativeHeroPress}
                   />
                 </View>
@@ -103,9 +109,9 @@ export function ClassesView({
                 <View style={{ alignSelf: "stretch" }}>
                   <Hero
                     image="none"
-                    kicker={"Next" /* TODO-words */}
-                    title={"Handstands" /* TODO-words */}
-                    line={"Today 5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                    kicker={when}
+                    title={className}
+                    line={line}
                     onPress={nativeHeroPress}
                   />
                 </View>
