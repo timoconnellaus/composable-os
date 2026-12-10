@@ -1058,7 +1058,10 @@ export class CloudflareClient {
   // ---- Workflows ------------------------------------------------------------------------------
 
   listWorkflows(accountId: string) {
-    return this.all<{ id: string; name: string }>(`/accounts/${accountId}/workflows`);
+    // Each with the Worker that runs it (`script_name`) and its class, as the API lists them.
+    return this.all<{ id: string; name: string; class_name?: string; script_name?: string }>(
+      `/accounts/${accountId}/workflows`,
+    );
   }
 
   /**

@@ -746,7 +746,10 @@ Every update runs the same procedure, whether from the app or the CLI (ADR 0164)
    queue, an index: found by name first, named as the host's others are, recorded in its state;
    one it has is never made again, moved or deleted), switch all Workers to the new version,
    smoke-check `/api/health`, resume automations. A re-run after a failure finds what the first run
-   made. `cos fleet upgrade` does the same for a host of many clients, before its one upload.
+   made. A Workflow the new release adds is named the same way (`-staging`, a client product's
+   prefix) and made when its Worker is switched; one the host already runs under the release's
+   name (its own Worker's, from an earlier upgrade) keeps that name and is recorded.
+   `cos fleet upgrade` does the same for a host of many clients, before its one upload.
 4. If a migration fails, nothing changed: Postgres rolls the whole transaction back. If the switch
    or the smoke check fails, the previous release is redeployed and the migrations are kept (they
    are written to work with the release before them); restore from the backup only if you must.

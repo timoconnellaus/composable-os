@@ -273,6 +273,98 @@ describe("a resource a later release declares, on a fleet (the beta.25 staging u
   });
 });
 
+describe("a Workflow a later release adds, on a fleet (issue COS-30)", () => {
+  const SYNC = { binding: "SYNC_WORKFLOW", name: "demo-sync", className: "SyncWorkflow" };
+  const install = async (api: CloudflareClient, environment: "live" | "staging") => {
+    const v1 = await openBundle(
+      (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
+    );
+    const names = fleetDeploymentNames(v1.manifest, environment);
+    const installed = await installRelease({
+      api,
+      bundle: v1,
+      state: state({
+        fleet: fleet(environment),
+        workerNames: names.workers,
+        ...(environment === "staging" ? { resourceNames: names.resources } : {}),
+      }),
+      secrets,
+      fleet: KEYS,
+    });
+    return installed.state;
+  };
+  const v2 = async () =>
+    openBundle(
+      (await buildFixtureRelease({ version: "1.1.0", fleet: true, workflows: [SYNC] })).bundle,
+    );
+  /** `cos fleet upgrade`'s upload: provision what the state lacks, then deploy. */
+  const upgrade = async (api: CloudflareClient, from: DeploymentState) => {
+    const bundle = await v2();
+    const made = await provisionDeployment(api, bundle.manifest, from, { only: "missing" });
+    const upgraded = { ...from, ...made };
+    await deployWorkers({ api, bundle, state: upgraded, secrets: {}, fleet: KEYS });
+    return { made, upgraded };
+  };
+
+  it("is made and bound as -staging on staging, though live runs one of the release's name; a re-run makes nothing new", async () => {
+    const { cf, api } = await setup();
+    const live = await install(api, "live");
+    const staging = await install(api, "staging");
+    // Live upgrades first: it keeps the release's names.
+    const liveUp = await upgrade(api, live);
+    expect(liveUp.made.resourceNames).toBeUndefined();
+    expect(cf.workflows.get("demo-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "demo-runner",
+    });
+    expect(named(bindingsOf(cf, "demo-runner"), "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "demo-sync",
+    });
+    // Staging: live's `demo-sync` is another Worker's, so staging's own is made.
+    const { made, upgraded } = await upgrade(api, staging);
+    expect(made.resourceNames).toEqual({
+      ...staging.resourceNames,
+      "demo-sync": "demo-sync-staging",
+    });
+    expect(made.resourceNames).not.toHaveProperty("demo-runner:Workspace");
+    expect(cf.workflows.get("demo-sync-staging")).toEqual({
+      className: "SyncWorkflow",
+      script: "demo-runner-staging",
+    });
+    expect(cf.workflows.get("demo-sync")).toMatchObject({ script: "demo-runner" });
+    expect(named(bindingsOf(cf, "demo-runner-staging"), "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "demo-sync-staging",
+    });
+    // A re-run after a failure that left the state unwritten: the same name, nothing new.
+    const workflows = [...cf.workflows.keys()].sort();
+    const again = await upgrade(api, staging);
+    expect(again.made).toEqual(made);
+    expect([...cf.workflows.keys()].sort()).toEqual(workflows);
+    // And one from the state it wrote: recorded, so never looked up or renamed.
+    expect((await upgrade(api, upgraded)).made).toEqual(made);
+    const recorded = { ...staging.resourceNames, "demo-sync": "demo-sync-kept" };
+    const kept = await upgrade(api, { ...staging, resourceNames: recorded });
+    expect(kept.made.resourceNames).toEqual(recorded);
+  });
+
+  it("one staging already runs under the release's name (an upgrade before this fix) is kept and recorded", async () => {
+    const { cf, api } = await setup();
+    const staging = await install(api, "staging");
+    // The upgrade before this fix: deployed with no name for it, so made as `demo-sync`.
+    await deployWorkers({ api, bundle: await v2(), state: staging, secrets: {}, fleet: KEYS });
+    expect(cf.workflows.get("demo-sync")).toMatchObject({ script: "demo-runner-staging" });
+    const { made, upgraded } = await upgrade(api, staging);
+    expect(made.resourceNames).toEqual({ ...staging.resourceNames, "demo-sync": "demo-sync" });
+    expect(cf.workflows.has("demo-sync-staging")).toBe(false);
+    expect(named(bindingsOf(cf, "demo-runner-staging"), "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "demo-sync",
+    });
+    // Later upgrades keep it.
+    expect((await upgrade(api, upgraded)).made.resourceNames).toEqual(made.resourceNames);
+    expect(cf.workflows.has("demo-sync-staging")).toBe(false);
+  });
+});
+
 describe("email sending on a fleet (issue #529)", () => {
   it("takes each client's own sender domains: SENDER_DOMAINS_PER_CLIENT on a fleet's, not on a single client's", async () => {
     const bundle = await openBundle(

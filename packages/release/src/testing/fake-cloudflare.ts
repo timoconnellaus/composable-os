@@ -1096,7 +1096,12 @@ export class FakeCloudflare {
       // Paged as the real API documents it: `total_count`, and no `total_pages`.
       const page = Number(url.searchParams.get("page") ?? 1);
       const perPage = Number(url.searchParams.get("per_page") ?? 50);
-      const all = [...this.workflows.keys()].map((name) => ({ id: name, name }));
+      const all = [...this.workflows].map(([name, w]) => ({
+        id: name,
+        name,
+        class_name: w.className,
+        script_name: w.script,
+      }));
       return ok(all.slice((page - 1) * perPage, page * perPage), {
         page,
         per_page: perPage,

@@ -370,3 +370,97 @@ describe("preflight", () => {
     expect(result.warnings.map((w) => w.code)).toEqual(["gatekeeper_removed"]);
   });
 });
+
+describe("a Workflow the new release adds (issue COS-30)", () => {
+  const SYNC = { binding: "SYNC_WORKFLOW", name: "demo-sync", className: "SyncWorkflow" };
+  const syncRelease = async (version: string) =>
+    openBundle((await buildFixtureRelease({ version, workflows: [SYNC] })).bundle);
+  const upgrade = async (
+    api: CloudflareClient,
+    state: DeploymentState,
+    databaseId: string,
+    bundle: Awaited<ReturnType<typeof openBundle>>,
+  ) =>
+    runUpdate({
+      api,
+      state,
+      databaseId,
+      target: await syncRelease("1.1.0"),
+      previous: async () => bundle,
+      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
+      smoke: async () => {},
+    });
+
+  it("on a host with a client product's names, is made and bound under the host's prefix, and recorded", async () => {
+    const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+    const api = new CloudflareClient({
+      token: "t",
+      apiBase: "https://cf.test/client/v4",
+      fetch: cf.fetch,
+    });
+    const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
+    const resourceNames = Object.fromEntries(
+      bundle.manifest.resources
+        .filter((r) => r.type !== "durable_object")
+        .map((r) => [r.name, r.name === "demo" ? "gym" : r.name.replace(/^demo-/, "gym-")]),
+    );
+    const resources = await provisionResources(
+      api,
+      ACCOUNT,
+      neededResources(bundle.manifest, []),
+      () => {},
+      resourceNames,
+    );
+    const databaseId = resources["D1_ID(demo)"] as string;
+    await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
+    const state: DeploymentState = {
+      version: "1.0.0",
+      accountId: ACCOUNT,
+      hostname: "gym-app.example.workers.dev",
+      hostnameMode: "workers.dev",
+      identityProvider: "better-auth",
+      channel: "stable",
+      gatekeepers: [],
+      workerNames: { "demo-app": "gym-app", "demo-runner": "gym-runner" },
+      resourceNames,
+      vars: {},
+      resources,
+    };
+    await writeDeploymentState(api, databaseId, state);
+    await deployWorkers({
+      api,
+      bundle,
+      state,
+      secrets: { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } },
+    });
+    expect(cf.workflows.get("gym-automation")).toMatchObject({ script: "gym-runner" });
+
+    const outcome = await upgrade(api, state, databaseId, bundle);
+    expect(outcome.status).toBe("succeeded");
+    expect(cf.workflows.get("gym-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "gym-runner",
+    });
+    expect(cf.workflows.has("demo-sync")).toBe(false);
+    expect(cf.liveBinding("gym-runner", "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "gym-sync",
+    });
+    const kept = (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState;
+    expect(kept.resourceNames).toEqual({ ...resourceNames, "demo-sync": "gym-sync" });
+  });
+
+  it("on a host that kept the release's names, is made and bound under the release's name; nothing is recorded", async () => {
+    const { cf, api, state, databaseId, bundle } = await setup();
+    const outcome = await upgrade(api, state, databaseId, bundle);
+    expect(outcome.status).toBe("succeeded");
+    expect(cf.workflows.get("demo-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "demo-runner",
+    });
+    expect(cf.liveBinding("demo-runner", "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "demo-sync",
+    });
+    const kept = (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState;
+    expect(kept.resourceNames).toBeUndefined();
+  });
+});
