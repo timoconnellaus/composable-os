@@ -304,6 +304,15 @@ describe("text", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('{"Work orders" /* TODO-words */}');
   });
+  it("draws a weekday named whole as long, Monday and Friday too", () => {
+    const r = gen(
+      [frame(2, 1, { layout: row() }), text(3, 2, "{weekStart}", "Monday 7 December")],
+      2,
+    );
+    expect(r.code).toContain(
+      'formatDay(weekStart, { weekday: "long", month: "long", year: false })',
+    );
+  });
   it("money, dates and times in sample text go through the display helpers", () => {
     const r = gen(
       [
