@@ -699,6 +699,26 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill a row's words with values from the row (a set row's tick label)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "176224",
+      name: "ClassSessionView",
+      page: true,
+      literal: true,
+    });
+    expect(r.code).toMatch(/tickLabel=\{`Set \$\{setRow\.n\d?\} done`/);
+  });
+
+  it("fill the placeholders in what a condition puts in, and place them", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    expect(fill(t, { title: { expr: "name" }, hasLine: { bool: true }, line: { expr: "when" } })).toBe(
+      "<BackHeader title={name} line={when} />",
+    );
+    expect(fill(t, { title: { expr: "name" }, hasLine: { bool: false }, line: { expr: "when" } })).toBe(
+      "<BackHeader title={name} />",
+    );
+  });
   it("fill the placeholders inside an object a call is given, and keep other braces", () => {
     const call =
       'toast.message("{title}", { description: "{description}"{action ? ", action: undo" : ""} })';
@@ -785,6 +805,25 @@ describe("parts and overlays", () => {
     );
     expect(keyed.faults).toEqual([]);
     expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
+  });
+
+  it("key words with no layer by their value when it is written as its key and words", () => {
+    const plain = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.empty: No jobs" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(plain.faults).toEqual([]);
+    expect(plain.code).toContain('empty={t("trade.jobs.empty")}');
+    const withValues = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.emptyIn: No jobs in {place}" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(withValues.faults).toEqual([]);
+    expect(withValues.code).toContain('empty={t("trade.jobs.emptyIn", { place })}');
   });
 
   it("leave a slot of a part in a library part to its caller, the sample a picture of a use", () => {

@@ -204,9 +204,11 @@ function abstractRows(ctx, units, name) {
     if (v.bool !== undefined) return { kind: "bool", value: v.bool, key: String(v.bool) };
     if (v.wordKey) {
       const todo = String(v.expr ?? "").match(TODO);
+      // Words with values in them (`Set ${n} done`) take each value from the row.
+      const e = v.expr !== undefined && !todo ? swap(v.expr, r) : v.expr;
       return {
         kind: "key",
-        v,
+        v: e === v.expr ? v : { ...v, expr: e },
         words: v.literal ?? (todo ? JSON.parse(todo[1]) : undefined),
         key: `k:${v.wordKey}`,
       };

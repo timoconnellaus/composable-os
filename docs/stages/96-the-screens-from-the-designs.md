@@ -473,7 +473,22 @@ parallel).
   (94855, OptionCard's radio group) and ending (96217, 100566: the owner's notice). TODO-words:
   13 files (adds bookings-check-in-code, door, kiosk). e2e: memberships.spec.ts.
 
-- **Step 10** — not built — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
+- **Step 10** — in progress — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
+  — stage/screens-10. 18 regions generated (`--literal --page`) with fixtures: Training, Session,
+  Exercise (and rest, no signal, not saved), Timed, Timed running, Set, Finish, Done, History, Past
+  session, Correct set, Progress, Exercise progress, Class session, Class levels, Coach's client,
+  Client session (and its log sheet), Log set. Wired to their operations: Today (TodayScreen:
+  x.programs.today, the member's sessions this week, x.programs.progress), History (past
+  sessions, a session set by set, a set corrected or removed: x.programs.logUpdate, logRemove
+  through a new `useRemoveSet`), Progress (x.programs.progress, x.programs.history). The session
+  log, Done and the coach's log wait on design items 1-8 (words with values, blocks as a group).
+  Generator (stage/screens-10-gen): 529da242f phone presses, f94bbb0fb a sheet one width opens in
+  AtWidth, e1fd37913 currency only for money, 43bb71a4d words with values (`key: words {name}`),
+  45577b16d t(key, values), db439d6f2 a pressed picture and `--press root=onPress`, ebeca8e04 a
+  set cell is typed in. Parts: Hero pressable (onPress), BackHeader without its left pull. Frames:
+  25 of 33 match; the rest wait on the BackHeader/EmptyState line link (fixer 73) and the Sheet's
+  width. TODO-words: 86 across the 18 regions. e2e: not yet run (the session spec waits on the
+  session log).
 
 - **Step 11** — not built — needs: step 1 — Gym: programs (the builder, the bank, publishing)
 
