@@ -6,7 +6,7 @@ import type { VisitsNoAnswerViewProps } from "./visits-no-answer.tsx";
 export const fixture = {
   /** Frame 37779. */
   main: {
-    role: "Tenant · Belle & Hart BH‑11893",
+    workOrderNumber: "Belle & Hart BH‑11893",
     workRows: [
       {
         id: "1",
