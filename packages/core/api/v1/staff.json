@@ -98434,6 +98434,39 @@
                       "type": "null"
                     }
                   ]
+                },
+                "located": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "field": {
+                          "type": "string"
+                        },
+                        "via": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "viaObject": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "field",
+                        "via",
+                        "viaObject"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -98460,7 +98493,8 @@
                 "layouts",
                 "byHand",
                 "archetype",
-                "parties"
+                "parties",
+                "located"
               ],
               "additionalProperties": false
             }

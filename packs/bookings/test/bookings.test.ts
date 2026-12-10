@@ -97,6 +97,13 @@ describe("bookings pack (test host)", () => {
   it("passes the contract and formula checks and requires no other pack", () => {
     const h = host();
     expect(h.issues).toEqual([]);
+    // COS-61: the series' start time is picked as a time and still stored as HH:MM text.
+    expect(h.manifest.objects.series?.fields.time).toMatchObject({
+      type: "text",
+      label: "Starts at (local time)",
+      format: "timeOfDay",
+      required: true,
+    });
     // A general pack (stage 78, ADR 0980): the class type is its own, so it needs no Programs.
     expect(h.manifest.requires).toBeUndefined();
     expect(h.manifest.fields).toEqual({});

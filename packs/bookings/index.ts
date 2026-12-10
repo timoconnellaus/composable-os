@@ -514,7 +514,8 @@ export default defineExtension({
         time: {
           type: "text",
           label: "Starts at (local time)",
-          description: "HH:MM in the series' time zone, e.g. 06:00.",
+          description: "In the series' time zone.",
+          format: "timeOfDay",
           required: true,
         },
         length: {

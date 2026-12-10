@@ -1357,6 +1357,7 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
       ai,
       resources: previous?.resources ?? {},
       resourceNames: previous?.resourceNames ?? names?.resources,
+      workerNames: previous?.workerNames ?? names?.workers ?? {},
       locationHint,
       postgres: postgresState,
     },

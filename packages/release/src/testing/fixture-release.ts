@@ -119,6 +119,11 @@ export interface FixtureOptions {
   checksImageTag?: string;
   checksImagePushed?: boolean;
   /**
+   * Also declare these Workflows, each run by the runner with its own class: a Workflow a later
+   * release adds (issue COS-30).
+   */
+  workflows?: { binding: string; name: string; className: string }[];
+  /**
    * The product the release is of, in place of the fixture's `demo`: its id and label, and every
    * Worker and resource named from its names, as a real release build names them.
    */
@@ -276,6 +281,12 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
         workflow_name: "demo-automation",
         class_name: "AutomationWorkflow",
       },
+      ...(options.workflows ?? []).map((w) => ({
+        type: "workflow",
+        name: w.binding,
+        workflow_name: w.name,
+        class_name: w.className,
+      })),
       {
         type: "queue",
         name: "AUTOMATION_EVENTS",
@@ -545,6 +556,13 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
         usedBy: ["demo-runner"],
         optional: false,
       },
+      ...(options.workflows ?? []).map((w) => ({
+        type: "workflow" as const,
+        name: w.name,
+        implicit: true,
+        usedBy: ["demo-runner"],
+        optional: false,
+      })),
     ],
     inputs: [
       { name: "HOSTNAME", kind: "placeholder", description: "Public hostname" },

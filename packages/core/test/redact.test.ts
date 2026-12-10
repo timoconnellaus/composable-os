@@ -186,23 +186,49 @@ describe("the provider-text redactor", () => {
     expect(redact("gateway production is down")).toBe("gateway production is down");
   });
 
-  it("stays fast on large adversarial text", () => {
+  it("grows linearly on large adversarial text: twice the text, under three times the time", () => {
     const keys = Array.from({ length: 30 }, (_, n) => `s66e-${n}-${crypto.randomUUID()}-Zx9`);
     const redact = redactorFor(keys);
-    const inputs = [
-      `Bearer ${"a".repeat(200_000)}`,
-      `api_key=${"=".repeat(200_000)}`,
-      "api_key ".repeat(25_000),
-      `api_key${" ".repeat(200_000)}`,
-      (keys[0] as string).slice(0, 11).repeat(18_000),
-      (keys[1] as string).slice(3, 15).repeat(16_000),
-      "x".repeat(200_000),
+    // Each shape at `n` times its base size (about 50 KB, so neither size is one of V8's large
+    // objects). One call is a fraction of a ms and workerd's clock counts whole ms, stalling and
+    // jumping on a busy machine, so a sample is many calls: some tens of ms on a laptop.
+    const shapes: [string, (n: number) => string][] = [
+      ["Bearer", (n) => `Bearer ${"a".repeat(50_000 * n)}`],
+      ["api_key=", (n) => `api_key=${"=".repeat(50_000 * n)}`],
+      ["api_key repeated", (n) => "api_key ".repeat(6_250 * n)],
+      ["api_key and spaces", (n) => `api_key${" ".repeat(50_000 * n)}`],
+      ["a key's prefix", (n) => (keys[0] as string).slice(0, 11).repeat(4_500 * n)],
+      ["a key's middle", (n) => (keys[1] as string).slice(3, 15).repeat(4_000 * n)],
+      ["plain text", (n) => "x".repeat(50_000 * n)],
     ];
-    for (const input of inputs) {
+    const CALLS = 50;
+    const ROUNDS = 11;
+    /** The time of one call, over `calls` of them. */
+    const perCall = (text: string, calls: number) => {
       const started = performance.now();
-      redact(input);
-      // About 1 to 3 ms on a laptop; room for a loaded CI machine, none for a quadratic regression.
-      expect(performance.now() - started, input.slice(0, 20)).toBeLessThan(40);
+      for (let i = 0; i < calls; i++) redact(text);
+      return (performance.now() - started) / calls;
+    };
+    for (const [shape, make] of shapes) {
+      const once = make(1);
+      const twice = make(2);
+      perCall(once, CALLS);
+      // N and 2N back to back, in samples of the same length (twice the calls at N): one ratio
+      // a round, from two samples a busy machine treats alike, and the median of ROUNDS of them,
+      // so a stalled clock or a slow core in one round does not decide it. Linear is about 2x a
+      // call; a quadratic regression is about 4x in every round.
+      const ratios: number[] = [];
+      for (let round = 0; round < ROUNDS; round++) {
+        const n = perCall(once, 2 * CALLS);
+        ratios.push(perCall(twice, CALLS) / n);
+      }
+      ratios.sort((x, y) => x - y);
+      const median = ratios[Math.floor(ROUNDS / 2)] as number;
+      expect(
+        median,
+        `${shape}: 2N over N, a call, each round: ${ratios.map((r) => r.toFixed(2))}`,
+      ).toBeLessThan(3);
     }
-  });
+    // About 12,000 calls: seconds on an idle laptop; a full run beside another took it to 55 s.
+  }, 120_000);
 });

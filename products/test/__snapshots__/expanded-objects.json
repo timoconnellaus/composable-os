@@ -286,7 +286,8 @@
         "type": "multiSelect"
       },
       "time": {
-        "description": "HH:MM in the series' time zone, e.g. 06:00.",
+        "description": "In the series' time zone.",
+        "format": "timeOfDay",
         "label": "Starts at (local time)",
         "required": true,
         "type": "text"
@@ -11803,7 +11804,8 @@
         "type": "multiSelect"
       },
       "time": {
-        "description": "HH:MM in the series' time zone, e.g. 18:00.",
+        "description": "In the series' time zone.",
+        "format": "timeOfDay",
         "label": "Starts at (local time)",
         "required": true,
         "type": "text"
@@ -12817,6 +12819,7 @@
     "byHand": {
       "fields": [
         "name",
+        "timezone",
         "startsAt",
         "endsAt",
         "venue"

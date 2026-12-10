@@ -78,7 +78,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "signage.slide": {
     none: "added on the Slides screen through slideCreate, which checks its HTML",
   },
-  "ticketing.event": "New event | name, startsAt, endsAt, venue",
+  "ticketing.event": "New event | name, timezone, startsAt, endsAt, venue",
   "ticketing.ticket": "Give a ticket | event, tickettype, holder",
   "ticketing.tickettype": "New ticket type | event, name, price, places",
 };

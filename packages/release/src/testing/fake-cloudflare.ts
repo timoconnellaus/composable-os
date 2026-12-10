@@ -1096,7 +1096,12 @@ export class FakeCloudflare {
       // Paged as the real API documents it: `total_count`, and no `total_pages`.
       const page = Number(url.searchParams.get("page") ?? 1);
       const perPage = Number(url.searchParams.get("per_page") ?? 50);
-      const all = [...this.workflows.keys()].map((name) => ({ id: name, name }));
+      const all = [...this.workflows].map(([name, w]) => ({
+        id: name,
+        name,
+        class_name: w.className,
+        script_name: w.script,
+      }));
       return ok(all.slice((page - 1) * perPage, page * perPage), {
         page,
         per_page: perPage,
@@ -1306,6 +1311,24 @@ export class FakeCloudflare {
           10143,
           `Service binding '${b.name}' references Worker '${b.service}' which was not found. Verify the Worker exists in your account and that the service name is correct.`,
         );
+      }
+      // A Durable Object binding to another Worker's class: that Worker must exist and define the
+      // class (its live version binds it with no script_name). The real API refuses both (COS-70);
+      // the code and words here are modelled, not copied from a seen refusal.
+      if (b.type === "durable_object_namespace" && b.script_name && b.script_name !== name) {
+        const owner = store.get(b.script_name) ?? this.scripts.get(b.script_name);
+        const live = owner?.versions.find((v) => v.id === owner.current);
+        const classes = ((live?.metadata.bindings ?? []) as typeof bindings)
+          .filter((x) => x.type === "durable_object_namespace" && !x.script_name)
+          .map((x) => (x as { class_name?: string }).class_name);
+        const className = (b as { class_name?: string }).class_name;
+        if (!owner || !classes.includes(className)) {
+          return fail(
+            400,
+            10061,
+            `Durable Object binding '${b.name}' references class '${className}' in script '${b.script_name}', which ${owner ? "does not define it" : "was not found"}.`,
+          );
+        }
       }
     }
     return null;

@@ -4076,7 +4076,11 @@ _Avoid_: re-authentication, step-up (the staff approvals' second step)
 
 A `timezone` field (ADR 0460): an IANA zone name the runtime knows, the deployment's zone when a
 new record leaves it empty. A record's datetimes are shown, and a date trigger with `zoneField`
-counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01).
+counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01). The
+generic record form and record page enter and show a datetime in its record's zone (the object's
+only `timezone` field, or the one the datetime's `zoneField` names), else its location's, else the
+business's, never the device's; the zone is said ("Bangkok time") only when it is not the
+business's, and changing it keeps the clock time (ADR 0460, note of 2026-12-08).
 _Avoid_: offset (an offset changes with daylight saving), locale
 
 ### Country

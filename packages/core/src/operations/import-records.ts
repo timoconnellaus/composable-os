@@ -186,6 +186,7 @@ async function parseRows(
           type,
           label: field.label,
           ...(field.options?.many !== undefined ? { many: field.options.many } : {}),
+          ...(field.options?.format === "timeOfDay" ? { format: "timeOfDay" as const } : {}),
         };
         let value = FIELD_TYPE_REGISTRY[type].csv.parse(cell, manifest);
         if (type === "select" && typeof value === "string") {

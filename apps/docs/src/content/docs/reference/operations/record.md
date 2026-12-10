@@ -366,7 +366,7 @@ Platform use only: publish the scheduled publishes whose time has come (the minu
 | Risk | `write` |
 | Audiences | `staff` |
 | Actors | `automation` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 

@@ -363,7 +363,14 @@ installs them as shipped extensions, with no approval. A `menu` in `product.ts` 
 started by `cos product copy gym`, stage 81 step 6) is checked against the release's packs and the
 own extensions, put in the BLOBS bucket and pinned by hash on cos-app (`COS_PRODUCT_DEFINITION`);
 without one the var is cleared. A failed check, or a type error in an app,
-stops it before anything in the account changes. Then it uploads the built web app with its one
+stops it before anything in the account changes. Before the type check it checks each app's
+packages are installed (each dependency in its `package.json` found in a `node_modules` up from
+the app, and its tsconfig's `extends` resolving); an app whose are not gets one line naming it and
+the install to run, from the lockfile nearest it (`mobile: packages not installed. Run: cd mobile
+&& npm install`), and the deploy stops with none of its type errors printed. `cos upgrade`'s type
+check does the same, and `--no-typecheck` skips both. **An app with its own install (its own
+lockfile, like an Expo app outside the workspace) must be installed before `cos deploy`, locally
+and in CI**: the root's `pnpm install` does not install it. Then it uploads the built web app with its one
 binding, `HOST`, to the host's `ClientApp` entrypoint, and refuses a build with a database, bucket
 or KV binding of its own. **What a person does by hand:** the DNS for the web app's custom
 hostname (`web.hostname` in `product.ts`), the gatekeepers' secrets, and the edge rule below on the
@@ -382,8 +389,10 @@ is sent. It is a preference, not a guarantee, and a host that exists is never mo
 ### Packs
 A release carries every pack in the platform repository (`packs/*`; ADR 0420 as amended), and its
 client kit lists them in `packs.json`. `product.ts`'s `packs` chooses which the host installs
-(`COS_PACKS`). `cos deploy` checks them against `packs.json` only, before any call to Cloudflare,
-and refuses a pack the release does not carry, naming the pack and the release. A runner told to
+(`COS_PACKS`). `cos deploy`, `cos client generate` and `cos upgrade` share one check of them
+against `packs.json` only, before anything is written or any call to Cloudflare: a pack the
+release does not carry, listed or required by a listed pack (`requires` in `roles.json`), is
+refused, naming every such pack and the release (COS-25). A runner told to
 install a pack it does not carry fails loudly: it logs it at start-up and its ping fails, so the
 host's `/api/health` answers 503 with the reason, and nothing is installed from that list. A CRM
 install (`COS_PACKS` `*`) installs the CRM's own packs, as before.
@@ -744,7 +753,10 @@ Every update runs the same procedure, whether from the app or the CLI (ADR 0164)
    queue, an index: found by name first, named as the host's others are, recorded in its state;
    one it has is never made again, moved or deleted), switch all Workers to the new version,
    smoke-check `/api/health`, resume automations. A re-run after a failure finds what the first run
-   made. `cos fleet upgrade` does the same for a host of many clients, before its one upload.
+   made. A Workflow the new release adds is named the same way (`-staging`, a client product's
+   prefix) and made when its Worker is switched; one the host already runs under the release's
+   name (its own Worker's, from an earlier upgrade) keeps that name and is recorded.
+   `cos fleet upgrade` does the same for a host of many clients, before its one upload.
 4. If a migration fails, nothing changed: Postgres rolls the whole transaction back. If the switch
    or the smoke check fails, the previous release is redeployed and the migrations are kept (they
    are written to work with the release before them); restore from the backup only if you must.

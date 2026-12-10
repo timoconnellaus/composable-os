@@ -72,22 +72,27 @@ export const stockLevels = defineTool({
       where.push("v.supplier = ?");
       params.push(input.supplierId);
     }
-    const result = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
-      sql:
-        "SELECT v.id AS variant_id, v.name AS variant, i.id AS item_id, i.name AS item, " +
-        "i.category AS category, v._stk_on_hand AS on_hand, v._stk_held AS held, " +
-        "v._stk_available AS available, v.reorder_at AS reorder_at, v.reorder_qty AS reorder_qty, " +
-        "o.id AS supplier_id, o.name AS supplier " +
-        "FROM rec_x_shop_variant v LEFT JOIN rec_x_shop_item i ON i.id = v.item " +
-        "LEFT JOIN rec_organisation o ON o.id = v.supplier " +
-        `WHERE ${where.join(" AND ")} ` +
-        "ORDER BY (v.reorder_at IS NOT NULL AND v._stk_on_hand <= v.reorder_at) DESC, " +
-        `v._stk_available ASC, v.name ASC LIMIT ${STOCK_LEVELS_LIMIT + 1}`,
-      params,
-    });
+    const result = await ctx.ops.call<{ rows: Record<string, unknown>[]; truncated?: boolean }>(
+      "query.sql",
+      {
+        sql:
+          "SELECT v.id AS variant_id, v.name AS variant, i.id AS item_id, i.name AS item, " +
+          "i.category AS category, v._stk_on_hand AS on_hand, v._stk_held AS held, " +
+          "v._stk_available AS available, v.reorder_at AS reorder_at, v.reorder_qty AS reorder_qty, " +
+          "o.id AS supplier_id, o.name AS supplier " +
+          "FROM rec_x_shop_variant v LEFT JOIN rec_x_shop_item i ON i.id = v.item " +
+          "LEFT JOIN rec_organisation o ON o.id = v.supplier " +
+          `WHERE ${where.join(" AND ")} ` +
+          "ORDER BY (v.reorder_at IS NOT NULL AND v._stk_on_hand <= v.reorder_at) DESC, " +
+          "v._stk_available ASC, v.name ASC",
+        params,
+        // The host stops at this many rows and says when there were more.
+        maxRows: STOCK_LEVELS_LIMIT,
+      },
+    );
     const rows = result.rows.slice(0, STOCK_LEVELS_LIMIT);
     return {
-      truncated: result.rows.length > STOCK_LEVELS_LIMIT,
+      truncated: result.truncated === true,
       variants: rows.map((row) => {
         const onHand = Number(row.on_hand ?? 0);
         const reorderAt = num(row.reorder_at);

@@ -96,3 +96,14 @@ Codes, patterns and the regions' names are in the host (`packages/core/src/field
 one source the pickers read too); the country of each time zone (for finding a zone by its
 country) is only in the shared parts (`@composable-os/ui/lib/places`), which the host and the
 runner never import.
+
+## Note, 2026-12-08 (COS-61): a time of day kept as text
+
+A text field may declare `format: "timeOfDay"` too (other formats keep their types). It holds
+`HH:MM`, as a `recurring` rule's `time` must (`packages/sdk/src/recurring.ts`), so a class series'
+and a weekly duty's start time are picked with the time picker and read as a clock time ("6:00 am")
+without changing what is stored: no migration, and the recurring behaviour is untouched. Unlike a
+number's formats this one is checked: every write (record operations, the host's own, the CSV
+import, seeds) refuses anything but `00:00` to `23:59` in two-digit `HH:MM` (`"24:00"`, `"6:00"`,
+`"noon"` are refused with a field error). The export writes the stored `HH:MM`, and it sorts as text
+in time order. Bookings' `series.time` and Rostering's weekly duty `time` declare it.
