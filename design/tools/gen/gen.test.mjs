@@ -3090,6 +3090,31 @@ describe("a screen from its frame", () => {
     expect(toCheck).not.toBe(finished);
   });
 
+  it("reads a code part as chosen only by the props its design variants are chosen by", () => {
+    // A SettingSentence's switch is checked by a property, not a variant: not chosen.
+    const want = {
+      parts: [{ name: "SettingSentence", path: "body / SettingSentence" }],
+      texts: [],
+      axes: new Map([["SettingSentence", new Set(["control"])]]),
+    };
+    const found = {
+      parts: [
+        {
+          name: "SettingSentence",
+          own: true,
+          shown: true,
+          props: { control: "switch", checked: "true" },
+        },
+      ],
+      texts: [],
+    };
+    expect(compare(want, found, new Set(["SettingSentence"]))).toEqual([]);
+    // Unknown axes: as before, its props say.
+    expect(
+      compare({ ...want, axes: new Map() }, found, new Set(["SettingSentence"])).join("; "),
+    ).toContain("SettingSentence (chosen)");
+  });
+
   it("takes a set's own link over a variant's stale copy, its file from the variant when the set's gives none", () => {
     const doc = { file: "x.figcraft", fromLibrary: new Map(), libraries: new Map() };
     const connect = { get: () => undefined, regions: new Map() };

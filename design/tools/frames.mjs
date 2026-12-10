@@ -676,7 +676,14 @@ async function check() {
       const menu = expected(doc, node(doc, Number(id)), { placed: true, drawn });
       wants.push({ parts: menu.parts.map((p) => ({ ...p, menu: true })), texts: menu.texts });
     }
-    const want = { parts: wants.flatMap((w) => w.parts), texts: wants.flatMap((w) => w.texts) };
+    const axes = new Map();
+    for (const w of wants)
+      for (const [k, v] of w.axes ?? []) axes.set(k, new Set([...(axes.get(k) ?? []), ...v]));
+    const want = {
+      parts: wants.flatMap((w) => w.parts),
+      texts: wants.flatMap((w) => w.texts),
+      axes,
+    };
     const found = structures.get(f.id);
     // What each side holds, beside the pictures, for reading a failure.
     writeFileSync(

@@ -52,6 +52,13 @@ const chosen = (variant = {}) =>
     ([k, v]) => (CHOSEN.test(k) && v === "true") || (/^state$/i.test(k) && CHOSEN.test(v)),
   );
 
+/** A code part's props the design chooses its variant by, when the design's variants are known. */
+const axisProps = (p, axes) => {
+  const keys = axes?.get(p.name);
+  if (!keys || !p.props) return p.props;
+  return Object.fromEntries(Object.entries(p.props).filter(([k]) => keys.has(k)));
+};
+
 /** "chevron-right" -> "ChevronRight": a lucide icon's component. */
 const pascal = (s) =>
   String(s)
@@ -85,6 +92,7 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
   };
   const parts = [];
   const texts = [];
+  const axes = new Map();
   const trail = (n) => {
     const names = [];
     for (let m = n; m && m.id !== page.id; m = m.parent !== undefined ? node(doc, m.parent) : null)
@@ -110,6 +118,12 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
       // An icon is the one its link draws (Native / Icon / close is lucide's X), else its name's.
       const icon = info?.name.match(/(?:^|\/ )Icon \/ ([\w-]+)$/)?.[1];
       const drawsIcon = String(link?.template ?? "").match(/\bicon=\{([A-Z]\w*)\}/)?.[1];
+      // The axes a part's variants are chosen by (a SettingSentence's control, not its checked).
+      if (link?.name && info?.variant)
+        axes.set(
+          link.name,
+          new Set([...(axes.get(link.name) ?? []), ...Object.keys(info.variant)]),
+        );
       if (icon) parts.push({ name: `icon ${bare(drawsIcon ?? pascal(icon))}`, path: trail(n) });
       else if (link?.name && /Icon$/.test(link.name))
         parts.push({ name: `icon ${bare(link.name)}`, path: trail(n) });
@@ -175,7 +189,7 @@ export function expected(doc, page, { placed = false, unwrap = false, drawn = ne
   const menus = parts.filter((p) => MENU.test(p.name)).map((p) => p.path);
   for (const p of parts)
     if (menus.some((m) => p.path === m || p.path.startsWith(`${m} / `))) p.menu = true;
-  return { parts, texts };
+  return { parts, texts, axes };
 }
 
 /**
@@ -400,7 +414,7 @@ export function compare(want, found, names = linkedNames()) {
           : p.own && names.has(p.name)
             ? // chosen as its element says (aria-pressed, data-state) or as its props draw it
               // (VisitChip's state="selected"), as the design's variant is read
-              p.name + (p.chosen || chosen(p.props) ? " (chosen)" : "")
+              p.name + (p.chosen || chosen(axisProps(p, want.axes)) ? " (chosen)" : "")
             : null,
     }))
     .filter((x) => x.name);
