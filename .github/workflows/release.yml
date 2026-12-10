@@ -105,8 +105,9 @@ jobs:
 
       - name: Every npm package already exists, so the npm job can publish it
         # Trusted publishing cannot create a package: a new one (a new pack) is published once by
-        # hand first (docs/deploying.md, "Publishing to npm", steps 2 and 3). Checked here, before
-        # the release goes public, rather than failing the npm job after it.
+        # hand first (docs/deploying.md, "Publishing to npm", steps 2 and 3). Checked here and
+        # named as a warning: the host's release goes out, and the npm job skips each package npm
+        # does not have yet (v0.1.0-beta.29 stopped here on three new packages).
         if: ${{ vars.NPM_PUBLISH == 'true' }}
         run: |
           missing=""
@@ -115,7 +116,7 @@ jobs:
             npm view "$name" name > /dev/null 2>&1 || missing="$missing $name"
           done
           if [[ -n "$missing" ]]; then
-            echo "::error::Not on npm yet, publish each once by hand and add its trusted publisher first:$missing"; exit 1
+            echo "::warning::Not on npm yet, so not published by this release: publish each once by hand and add its trusted publisher:$missing"
           fi
 
       - uses: actions/upload-artifact@v4
@@ -310,5 +311,7 @@ jobs:
           for t in ./npm-out/*.tgz; do
             id=$(tar -xOzf "$t" package/package.json | node -p "const p=JSON.parse(require('fs').readFileSync(0));p.name+'@'+p.version")
             if npm view "$id" version > /dev/null 2>&1; then echo "Already on npm, skipped: $id"; continue; fi
+            # A package npm has never had cannot be made by trusted publishing (the build job warned).
+            if ! npm view "${id%@*}" name > /dev/null 2>&1; then echo "::warning::Not on npm yet, skipped: ${id%@*}"; continue; fi
             npm publish "$t" --provenance --access public --tag "$tag"
           done
