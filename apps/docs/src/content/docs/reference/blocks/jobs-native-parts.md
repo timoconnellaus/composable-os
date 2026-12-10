@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-native-parts` |
-| Files | `arrival.tsx`, `next-visit.tsx`, `trade-app-tabs.tsx`, `trade-app.tsx`, `visit-heading.tsx`, `LICENSE` |
+| Files | `arrival.tsx`, `my-day-view.tsx`, `next-visit.tsx`, `trade-app-tabs.tsx`, `trade-app.tsx`, `visit-heading.tsx`, `LICENSE` |
 | Depends on | [native-base](/reference/blocks/native-base/) |
 | Packages | none |
 
