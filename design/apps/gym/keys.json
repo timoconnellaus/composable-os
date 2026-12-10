@@ -254,6 +254,7 @@
       "Mon 7 Dec": "{day}",
       "Morning": "{name}",
       "Next week": "gym.timetable.nextWeek",
+      "Opens Wed 4:30 pm": "gym.class.checkInOpens: Opens {when}",
       "Prehab": "{what}",
       "Previous week": "gym.timetable.previousWeek",
       "SPT - Lift & Build": "{what}",
@@ -341,10 +342,11 @@
       "9 of 14 came": "{where}",
       "9:00 am": "{time}",
       "9:30 am": "{time}",
+      "Add Sofia to the waitlist": "gym.bookings.addToWaitlist: Add {name} to the waitlist",
       "Afternoon and evening": "{name}",
       "Bodyweight": "{what}",
       "Book someone in": "gym.timetable.bookSomeoneIn",
-      "Book someone into Bodyweight": "gym.bookings.bookSomeoneInto",
+      "Book someone into Bodyweight": "gym.bookings.bookSomeoneInto: Book someone into {className}",
       "Fri 11 Dec": "{day}",
       "Full · 2 waiting": "{where}",
       "Handstands": "{what}",
@@ -514,6 +516,7 @@
       "Bodyweight": "{what}",
       "Book someone in": "gym.timetable.bookSomeoneIn",
       "Cancel Bodyweight, Wed 9 Dec, 5:30 pm?": "gym.bookings.cancelNamed: Cancel {className}, {when}?",
+      "Cancel class and tell 16 people": "gym.class.cancelAndTell: Cancel class and tell {count} people",
       "Fri 11 Dec": "{day}",
       "Full · 2 waiting": "{where}",
       "Handstands": "{what}",
@@ -585,10 +588,12 @@
       "Bodyweight": "{what}",
       "Book someone in": "gym.timetable.bookSomeoneIn",
       "Cancel Kirra Thompson's place?": "{title}",
+      "Cancel place": "gym.bookings.cancelPlace",
       "Fri 11 Dec": "{day}",
       "Full · 2 waiting": "{where}",
       "Handstands": "{what}",
       "Home": "gym.shell.menu.home",
+      "Keep place": "gym.bookings.keepPlace",
       "Kirra is told by email. Kirra's place goes to Priya Raman, 1st on the waitlist.": "{summary}",
       "Lift & Build": "{what}",
       "Longevity (60+)": "{what}",
@@ -657,17 +662,20 @@
       "Bodyweight": "{what}",
       "Cancel Imogen Brandt's place?": "{title}",
       "Cancel class": "gym.class.cancelClass",
+      "Cancel place late": "gym.bookings.cancelPlaceLate",
       "Check-in": "gym.class.checkIn",
       "Fri 11 Dec": "{day}",
       "Full · 2 waiting": "{where}",
       "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. Imogen is told by email.": "{summary}",
       "Home": "gym.shell.menu.home",
+      "Keep place": "gym.bookings.keepPlace",
       "Lift & Build": "{what}",
       "Longevity (60+)": "{what}",
       "Mobility": "{what}",
       "Mon 7 Dec": "{day}",
       "Morning": "{name}",
       "Next week": "gym.timetable.nextWeek",
+      "Opens today 4:30 pm": "gym.class.checkInOpens: Opens {when}",
       "Prehab": "{what}",
       "Previous week": "gym.timetable.previousWeek",
       "SPT - Lift & Build": "{what}",
@@ -685,20 +693,22 @@
     "Bookings / Check-in for a class · phone": {
       "8": "{count}",
       "21 Day Reset · 5:20 pm": "{line}",
-      "Aroha Ngata": "{title}",
-      "Callum Reid": "{title}",
+      "Aroha Ngata": "{name}",
+      "Callum Reid": "{name}",
       "Classes": "gym.bookings.classes",
       "Handstands": "{title}",
-      "Imogen Brandt": "{title}",
-      "Jarrah Simmons": "{title}",
-      "Mei-Ling Zhou": "{title}",
-      "Nina Kowalski": "{title}",
-      "Noah Petrovic": "{title}",
+      "Imogen Brandt": "{name}",
+      "Jarrah Simmons": "{name}",
+      "Mei-Ling Zhou": "{name}",
+      "Nina Kowalski": "{name}",
+      "Noah Petrovic": "{name}",
+      "The Athlete": "{line}",
       "The Athlete · 5:14 pm": "{line}",
+      "The Master": "{line}",
       "The Master · 5:17 pm": "{line}",
       "The Mover": "{line}",
       "Today, 5:30 to 6:30 pm · Kai Mercer": "{summary}",
-      "Tom Ferreira": "{title}"
+      "Tom Ferreira": "{name}"
     },
     "Bookings / Class booked, with undo": {
       "4": "{count}",
@@ -948,6 +958,7 @@
       "Mobility": "{what}",
       "Mon 7 Dec": "{day}",
       "Morning": "{name}",
+      "Move Kirra": "gym.bookings.move: Move {name}",
       "Move Kirra Thompson to another class": "gym.bookings.moveToAnotherClass: Move {name} to another class",
       "Next week": "gym.timetable.nextWeek",
       "Prehab": "{what}",
@@ -977,14 +988,16 @@
       "No classes this week": "gym.timetable.empty.title",
       "Open Class settings": "gym.timetable.empty.action",
       "Previous week": "gym.timetable.previousWeek",
+      "The gym is closed from Thu 24 Dec to Sun 3 Jan.": "gym.timetable.empty.closed: The gym is closed from {from} to {to}.",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 28 December": "{title}"
+      "Week of Monday 28 December": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / No classes this week · phone": {
       "Classes": "gym.bookings.classes",
       "No classes this week": "gym.timetable.empty.title",
       "Open Class settings": "gym.timetable.empty.action",
-      "Week of 28 Dec": "{title}"
+      "The gym is closed from Thu 24 Dec to Sun 3 Jan.": "gym.timetable.empty.closed: The gym is closed from {from} to {to}.",
+      "Week of 28 Dec": "gym.timetable.week.title: Week of {weekStart}"
     },
     "Bookings / No signal": {
       "4": "{count}",
@@ -4440,15 +4453,26 @@
       "Sam Okafor": "{title}"
     },
     "Programs / Coach, delete a photo": {
+      "Classes": "gym.training.classes",
       "Delete for good": "gym.photos.deleteForGood",
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood: Deletes it from {name}’s photos for good. There is no Trash.",
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
-      "Members": "gym.photos.members"
+      "Members": "gym.training.members"
     },
     "Programs / Coach, delete a photo · dark": {
+      "Classes": "gym.training.classes",
+      "Delete for good": "gym.photos.deleteForGood",
+      "Delete this photo?": "gym.photos.deleteThisPhoto",
+      "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood: Deletes it from {name}’s photos for good. There is no Trash.",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Keep": "gym.photos.keep",
+      "Members": "gym.training.members"
+    },
+    "Programs / Coach, delete a photo · phone": {
       "Delete for good": "gym.photos.deleteForGood",
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood: Deletes it from {name}’s photos for good. There is no Trash.",
@@ -4457,21 +4481,48 @@
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
     },
-    "Programs / Coach, no signal": {
+    "Programs / Coach, delete a photo · phone · dark": {
+      "Delete for good": "gym.photos.deleteForGood",
+      "Delete this photo?": "gym.photos.deleteThisPhoto",
+      "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood: Deletes it from {name}’s photos for good. There is no Trash.",
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
-      "Members": "gym.photos.members",
-      "No signal": "gym.photos.noSignal",
-      "Take photo": "gym.photos.takePhoto",
-      "The camera will not take or send a photo. Nothing is kept on this phone.": "gym.photos.noSignalDetail"
+      "Keep": "gym.photos.keep",
+      "Members": "gym.photos.members"
     },
-    "Programs / Coach, no signal · dark": {
+    "Programs / Coach, no connection": {
+      "A photo can’t be sent until the connection is back. Nothing is kept on this device.": "gym.photos.noConnectionDetail",
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.training.members",
+      "No connection": "gym.photos.noConnection",
+      "Take photo": "gym.photos.takePhoto"
+    },
+    "Programs / Coach, no connection · dark": {
+      "A photo can’t be sent until the connection is back. Nothing is kept on this device.": "gym.photos.noConnectionDetail",
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.training.members",
+      "No connection": "gym.photos.noConnection",
+      "Take photo": "gym.photos.takePhoto"
+    },
+    "Programs / Coach, no connection · phone": {
+      "A photo can’t be sent until the connection is back. Nothing is kept on this device.": "gym.photos.noConnectionDetail",
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
-      "No signal": "gym.photos.noSignal",
-      "Take photo": "gym.photos.takePhoto",
-      "The camera will not take or send a photo. Nothing is kept on this phone.": "gym.photos.noSignalDetail"
+      "No connection": "gym.photos.noConnection",
+      "Take photo": "gym.photos.takePhoto"
+    },
+    "Programs / Coach, no connection · phone · dark": {
+      "A photo can’t be sent until the connection is back. Nothing is kept on this device.": "gym.photos.noConnectionDetail",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.photos.members",
+      "No connection": "gym.photos.noConnection",
+      "Take photo": "gym.photos.takePhoto"
     },
     "Programs / Coach, nothing shared": {
       "Members": "gym.photos.members",
@@ -4484,26 +4535,45 @@
       "None shared with you": "gym.photos.noneSharedWithYou"
     },
     "Programs / Coach, photo sent": {
+      "Classes": "gym.training.classes",
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
-      "Members": "gym.photos.members",
+      "Members": "gym.training.members",
       "Sent to Nina’s photos": "gym.photos.sentTo: Sent to {firstName}’s photos",
-      "Shared with you until Nina stops sharing. Nothing is kept on this phone.": "gym.photos.sharedUntilStopped: Shared with you until {name} stops sharing. Nothing is kept on this phone."
+      "Shared with you until Nina stops sharing. Nothing is kept on this device.": "gym.photos.sharedUntilStopped: Shared with you until {name} stops sharing. Nothing is kept on this device."
     },
     "Programs / Coach, photo sent · dark": {
+      "Classes": "gym.training.classes",
+      "Delete, wrong shot": "gym.photos.deleteWrongShot",
+      "Done": "gym.photos.done",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.training.members",
+      "Sent to Nina’s photos": "gym.photos.sentTo: Sent to {firstName}’s photos",
+      "Shared with you until Nina stops sharing. Nothing is kept on this device.": "gym.photos.sharedUntilStopped: Shared with you until {name} stops sharing. Nothing is kept on this device."
+    },
+    "Programs / Coach, photo sent · phone": {
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo: Sent to {firstName}’s photos",
-      "Shared with you until Nina stops sharing. Nothing is kept on this phone.": "gym.photos.sharedUntilStopped: Shared with you until {name} stops sharing. Nothing is kept on this phone."
+      "Shared with you until Nina stops sharing. Nothing is kept on this device.": "gym.photos.sharedUntilStopped: Shared with you until {name} stops sharing. Nothing is kept on this device."
+    },
+    "Programs / Coach, photo sent · phone · dark": {
+      "Delete, wrong shot": "gym.photos.deleteWrongShot",
+      "Done": "gym.photos.done",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.photos.members",
+      "Sent to Nina’s photos": "gym.photos.sentTo: Sent to {firstName}’s photos",
+      "Shared with you until Nina stops sharing. Nothing is kept on this device.": "gym.photos.sharedUntilStopped: Shared with you until {name} stops sharing. Nothing is kept on this device."
     },
     "Programs / Coach, photos a client shared": {
       "2 shared with you": "gym.photos.sharedCount: {count} shared with you",
-      "Delete": "gym.photos.delete",
       "Front split": "{name}",
       "Members": "gym.photos.members",
       "Nina Kowalski, photos": "{title}",
@@ -4513,7 +4583,6 @@
     },
     "Programs / Coach, photos a client shared · dark": {
       "2 shared with you": "gym.photos.sharedCount: {count} shared with you",
-      "Delete": "gym.photos.delete",
       "Front split": "{name}",
       "Members": "gym.photos.members",
       "Nina Kowalski, photos": "{title}",
@@ -4522,40 +4591,86 @@
       "Week 6 · Mon 7 Dec · Nina took it": "{week}"
     },
     "Programs / Coach, sending": {
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.training.members",
+      "Sending to Nina’s photos": "gym.photos.sendingTo: Sending to {firstName}’s photos"
+    },
+    "Programs / Coach, sending · dark": {
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.training.members",
+      "Sending to Nina’s photos": "gym.photos.sendingTo: Sending to {firstName}’s photos"
+    },
+    "Programs / Coach, sending · phone": {
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo: Sending to {firstName}’s photos"
     },
-    "Programs / Coach, sending · dark": {
+    "Programs / Coach, sending · phone · dark": {
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo: Sending to {firstName}’s photos"
     },
     "Programs / Coach, storage full": {
+      "Classes": "gym.training.classes",
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
-      "Members": "gym.photos.members",
+      "Members": "gym.training.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
-      "The photo was not kept. Nothing is on this phone.": "gym.photos.notKept"
+      "The photo was not kept. Nothing is on this device.": "gym.photos.notKept"
     },
     "Programs / Coach, storage full · dark": {
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.training.members",
+      "Not sent. The gym’s storage is full": "gym.photos.storageFull",
+      "The photo was not kept. Nothing is on this device.": "gym.photos.notKept"
+    },
+    "Programs / Coach, storage full · phone": {
       "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
-      "The photo was not kept. Nothing is on this phone.": "gym.photos.notKept"
+      "The photo was not kept. Nothing is on this device.": "gym.photos.notKept"
+    },
+    "Programs / Coach, storage full · phone · dark": {
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.photos.members",
+      "Not sent. The gym’s storage is full": "gym.photos.storageFull",
+      "The photo was not kept. Nothing is on this device.": "gym.photos.notKept"
     },
     "Programs / Coach, take a photo for a member": {
-      "For Nina Kowalski · over the gym’s guide": "{summary}",
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
-      "Members": "gym.photos.members"
+      "Members": "gym.training.members",
+      "Take photo": "gym.photos.takePhoto"
     },
     "Programs / Coach, take a photo for a member · dark": {
-      "For Nina Kowalski · over the gym’s guide": "{summary}",
+      "Classes": "gym.training.classes",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
-      "Members": "gym.photos.members"
+      "Members": "gym.training.members",
+      "Take photo": "gym.photos.takePhoto"
+    },
+    "Programs / Coach, take a photo for a member · phone": {
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.photos.members",
+      "Take photo": "gym.photos.takePhoto"
+    },
+    "Programs / Coach, take a photo for a member · phone · dark": {
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
+      "Front split, photo": "{title}",
+      "Members": "gym.photos.members",
+      "Take photo": "gym.photos.takePhoto"
     },
     "Programs / Coaches": {
       "10%": "{value}",
@@ -7756,10 +7871,6 @@
       " / Cancel a place, late / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn",
       " / Cancel a place, late / ItemSheet / Sheet / header\nHandstands": "{title}"
     },
-    "Bookings / Check-in for a class · phone": {
-      " / Check-in for a class · phone / Gym shell / Shell / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nThe Athlete": "{line}",
-      " / Check-in for a class · phone / Gym shell / Shell / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nThe Master": "{line}"
-    },
     "Bookings / Class booked, with undo": {
       " / Class booked, with undo / Gym member app / screen / Classes list / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nBooked": "{status}",
       " / Class booked, with undo / Gym member app / screen / Classes list / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nNot covered": "{status}"
@@ -7783,7 +7894,7 @@
       " / Someone to see, opened / Sheet / header\nSofia Bianchi": "{personName}"
     },
     "Memberships / End a membership · phone": {
-      " / End a membership · phone / Gym shell / Shell / page / body / content / OptionCard / words\nToday": "{title}"
+      " / End a membership · phone / Gym shell / Shell / page / body / content / RadioGroup / items / OptionCard / words\nToday": "{title}"
     },
     "Memberships / Sign someone up": {
       " / Sign someone up / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row\nThe Athlete": "{fact1}"
@@ -8047,6 +8158,7 @@
     }
   },
   "ids": {
+    "12133": "gym.bookings.fromWaitlist: From the waitlist, {when}",
     "31268": "{status}",
     "31291": "{status}",
     "31315": "{status}",

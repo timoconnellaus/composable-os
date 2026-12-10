@@ -211,7 +211,7 @@ export function JobReportView({
                 <AlertTitle>{"No photo of the finished work" /* TODO-words */}</AlertTitle>
                 <AlertDescription>
                   {
-                    "Cooks River Realty asks for a photo before and a photo after. Dale took 1 photo, before he started." /* TODO-words */
+                    "Cooks River Realty asks for a photo before and a photo after. Dale took 1 photo, before starting." /* TODO-words */
                   }
                 </AlertDescription>
               </Alert>
@@ -310,7 +310,7 @@ export function JobReportView({
                         <Textarea
                           className="self-stretch px-3 py-2"
                           defaultValue={
-                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak." /* TODO-words */
+                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak." /* TODO-words */
                           }
                           {...foundTextarea}
                         />
