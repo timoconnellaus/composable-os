@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
 import { SPARSE, weighted } from "../frames.mjs";
+import { brandsModule } from "../native-brands.mjs";
 import { compare, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
@@ -10,7 +12,7 @@ import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
-import { webFont } from "./tokens.mjs";
+import { corner, webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
 const BASE = "C:base";
@@ -2903,5 +2905,35 @@ describe("the frames check's measure of a sparse picture", () => {
     expect(weighted(1.2, SPARSE)).toBe(1.2);
     // A blank picture is not divided by nothing.
     expect(Number.isFinite(weighted(0, 0))).toBe(true);
+  });
+});
+
+describe("a brand's button corner (the library's button-radius), web and phone alike", () => {
+  const root = new URL("../../../", import.meta.url);
+  const read = (path) => readFileSync(new URL(path, root), "utf8");
+  it("is a class packages/ui has: the theme sets --button-radius and Button reads it", () => {
+    expect(read("packages/ui/src/styles/globals.css")).toMatch(
+      /--button-radius: calc\(var\(--radius\) - 2px\);/,
+    );
+    const button = read("packages/ui/src/components/button.tsx");
+    expect(button).toContain("rounded-[var(--button-radius,var(--radius-md))]");
+    expect(button).not.toMatch(/\brounded-md\b/);
+    const doc = {
+      variables: new Map([
+        ["V:br", { id: "V:br", name: "button-radius", collectionName: "Theme", values: {} }],
+      ]),
+    };
+    expect(corner(doc, 0, "V:br").fault).toBeUndefined();
+    expect(corner(doc, 0, "V:br").cls).toBe("[var(--button-radius,var(--radius-md))]");
+  });
+  it("is each brand's on the phone: the Gym's round, the default's 8", () => {
+    const css = read("design/tokens/tokens.css");
+    const module = brandsModule(css);
+    const brands = JSON.parse(
+      module.slice(module.indexOf("{"), module.lastIndexOf("} as const") + 1),
+    );
+    expect(brands.Gym.light.buttonRadius).toBe(999);
+    expect(brands["Composable OS"].light.buttonRadius).toBe(8);
+    expect(read("blocks/native-base/button.tsx")).toContain("borderRadius: theme.buttonRadius");
   });
 });
