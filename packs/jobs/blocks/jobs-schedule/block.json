@@ -11,7 +11,8 @@
     "x.jobs.bookVisit",
     "x.jobs.moveVisit",
     "x.jobs.cancelVisit",
-    "x.jobs.assignCrew"
+    "x.jobs.assignCrew",
+    "x.jobs.removeCrew"
   ],
   "files": [
     "day.tsx",
