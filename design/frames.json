@@ -440,6 +440,31 @@
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/programs/progression-item.tsx#ProgressionItemView",
       "fixture": "apps/screens/waiting/programs/progression-item.fixture.ts"
+    },
+    "waiting-programs-progress-photos": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/progress-photos.tsx#ProgressPhotosView",
+      "fixture": "apps/screens/waiting/programs/progress-photos.fixture.ts"
+    },
+    "waiting-programs-progress-compare": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/progress-compare.tsx#ProgressCompareView",
+      "fixture": "apps/screens/waiting/programs/progress-compare.fixture.ts"
+    },
+    "waiting-programs-progress-photo": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/progress-photo.tsx#ProgressPhotoView",
+      "fixture": "apps/screens/waiting/programs/progress-photo.fixture.ts"
+    },
+    "waiting-programs-progress-photo-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/progress-photo-item.tsx#ProgressPhotoItemView",
+      "fixture": "apps/screens/waiting/programs/progress-photo-item.fixture.ts"
+    },
+    "waiting-programs-coach-photo-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/coach-photo-item.tsx#CoachPhotoItemView",
+      "fixture": "apps/screens/waiting/programs/coach-photo-item.fixture.ts"
     }
   },
   "frames": [
@@ -1795,6 +1820,102 @@
       "id": "153204",
       "screen": "waiting-programs-progression-item",
       "state": "main"
+    },
+    {
+      "id": "191486",
+      "screen": "waiting-programs-progress-photos",
+      "state": "main"
+    },
+    {
+      "id": "191634",
+      "screen": "waiting-programs-progress-photos",
+      "state": "none"
+    },
+    {
+      "id": "191732",
+      "screen": "waiting-programs-progress-photos",
+      "state": "one"
+    },
+    {
+      "id": "195133",
+      "screen": "waiting-programs-progress-photos",
+      "state": "deleted"
+    },
+    {
+      "id": "192172",
+      "screen": "waiting-programs-progress-compare",
+      "state": "main"
+    },
+    {
+      "id": "192304",
+      "screen": "waiting-programs-progress-compare",
+      "state": "body"
+    },
+    {
+      "id": "192763",
+      "screen": "waiting-programs-progress-compare",
+      "state": "main"
+    },
+    {
+      "id": "192895",
+      "screen": "waiting-programs-progress-compare",
+      "state": "main"
+    },
+    {
+      "id": "192438",
+      "screen": "waiting-programs-progress-photo",
+      "state": "main"
+    },
+    {
+      "id": "192546",
+      "screen": "waiting-programs-progress-photo",
+      "state": "shared"
+    },
+    {
+      "id": "192654",
+      "screen": "waiting-programs-progress-photo",
+      "state": "coachTook"
+    },
+    {
+      "id": "193425",
+      "screen": "waiting-programs-progress-photo",
+      "state": "deleting"
+    },
+    {
+      "id": "193027",
+      "screen": "waiting-programs-progress-photo-item",
+      "state": "main"
+    },
+    {
+      "id": "193127",
+      "screen": "waiting-programs-progress-photo-item",
+      "state": "first"
+    },
+    {
+      "id": "193232",
+      "screen": "waiting-programs-progress-photo-item",
+      "state": "camera"
+    },
+    {
+      "id": "193327",
+      "screen": "waiting-programs-progress-photo-item",
+      "state": "notSent"
+    },
+    {
+      "id": "208912",
+      "screen": "waiting-programs-progress-photo-item",
+      "state": "storageFull"
+    },
+    {
+      "id": "208585",
+      "screen": "waiting-programs-coach-photo-item",
+      "state": "main"
+    },
+    {
+      "id": "209234",
+      "screen": "waiting-programs-coach-photo-item",
+      "state": "main",
+      "theme": "dark"
     }
   ]
 }

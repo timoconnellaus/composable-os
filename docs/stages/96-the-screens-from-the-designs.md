@@ -492,7 +492,18 @@ parallel).
 
 - **Step 11** — not built — needs: step 1 — Gym: programs (the builder, the bank, publishing)
 
-- **Step 12** — not built — needs: step 1 — Gym: progress photos
+- **Step 12** — in progress — branch `stage/screens-12` — Gym: progress photos
+  Built (the commit naming this line), all waiting on stage 93 step 3a and stage 56 step 3 (private
+  photos and photo items), generated `--literal` into `apps/screens/waiting/programs/`: the
+  member's photos (191486; none, one, after a delete), compare (192172, the body; also drawn at 320
+  and 430), a photo (192438; shared, a coach took it, deleting), the photo item in a session
+  (193027; the first, the camera, not sent, storage full) and the coach's photo item in a class
+  (208585, and dark). 10 of 19 frames match; the BackHeader lines are the fixtures' samples. Held
+  for the design: the coach's take-a-photo (193525 and its sent, deleting, sending, no signal and
+  storage full states, and the dark ones) and photos a client shared (194146, nothing shared) draw
+  Native / Camera and Native / Photo on a staff web page. Faults sent: the Photo instances are
+  stretched to other shapes than the part's 171 by 228 (358 by 150, 215 or 300; 114 by 150); the
+  gym's Photo tile and Photo row are web parts drawn in the phone app's screens. TODO-words: 63.
 
 - **Step 13** — not built — needs: step 2, step 3, step 4, step 7, step 8, step 9, step 10, step 11, the words files of stage 94 — The words
 
