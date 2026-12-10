@@ -435,13 +435,13 @@ parallel).
   - Stock (a6bccbfec, 18c542bb4): 14 screens in `apps/screens/waiting/stock` (van stock, parts used,
     adding a part, transfers, receiving one, a new one, a sent one, asking the Warehouse, a load list,
     the Warehouse's stock, deliveries, receiving one, stocktakes, counting), waiting on stage 78 steps
-    14 and 16; 27 of 65 frames match. The rest wait on design fixes: NoticeBar and SearchField have no
+    14 and 16; the rest wait on design fixes: the Sheet link, NoticeBar and SearchField have no
     properties for their words, a Field's `{docketNumber}`; 119974 is left out
     (`trade.usePart.number.inVan` shows two texts); 124944, 125379 and 126773 are refused (keyed
     sentences without values).
-  - Native links (18c542bb4, gen test): Native / Sheet is `Sheet`, open over the screen with its own
-    scrim (Native / Scrim drawn by it); Native / Stepper takes its caption. Generator: -8's 183a19a9c
-    (a hole named by its prop inside a switched piece).
+  - Native links (gen test): Native / Stepper takes its caption. Native / Sheet stays the library's
+    SheetPanel link, so an open sheet is drawn under the screen with no scrim (10 frames; a design
+    fix). Generator: -8's 183a19a9c (a hole named by its prop inside a switched piece).
   - e2e: `jobs-crew-day.spec.ts` (new: a crew account sees today's visit and marks it on the way,
     on site and done, on the operations the app calls) passes. The native app has no e2e harness:
     its views are covered by the frames check and typecheck. TODO-words: 15 files.
