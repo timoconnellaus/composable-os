@@ -186,7 +186,7 @@ export function ExerciseBank({
           hidden: !video,
           onClick: () => window.open(video, "_blank", "noopener"),
         }}
-        actionPress={{
+        editPress={{
           hidden: !open || !may.change.has(open.id),
           onClick: () => {
             setEditing(open);

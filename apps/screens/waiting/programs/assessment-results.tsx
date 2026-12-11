@@ -390,7 +390,7 @@ export function AssessmentResultsView({
                   size="default"
                   {...cancelPress}
                 >
-                  {t("gym.memberships.cancel")}
+                  {t("gym.programs.cancel")}
                 </Button>
               </>
             }

@@ -682,7 +682,7 @@ export function AddGoalView({
                   size="default"
                   {...cancelPress}
                 >
-                  {t("gym.memberships.cancel")}
+                  {t("gym.programs.cancel")}
                 </Button>
               </>
             }

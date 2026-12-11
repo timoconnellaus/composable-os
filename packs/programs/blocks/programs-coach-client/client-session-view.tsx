@@ -273,7 +273,7 @@ export function ClientSessionView({
                       size="default"
                       {...cancelPress}
                     >
-                      {t("gym.memberships.cancel")}
+                      {t("gym.programs.cancel")}
                     </Button>
                   </>
                 }

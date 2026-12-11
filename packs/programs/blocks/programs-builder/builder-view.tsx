@@ -3903,7 +3903,7 @@ export function BuilderView({
                         size="default"
                         {...cancelPress}
                       >
-                        {t("gym.memberships.cancel")}
+                        {t("gym.programs.cancel")}
                       </Button>
                     </>
                   }
@@ -3994,7 +3994,7 @@ export function BuilderView({
                         size="default"
                         {...cancelPress}
                       >
-                        {t("gym.memberships.cancel")}
+                        {t("gym.programs.cancel")}
                       </Button>
                     </>
                   }
@@ -4116,7 +4116,7 @@ export function BuilderView({
                         size="touch"
                         {...cancelPress}
                       >
-                        {t("gym.memberships.cancel")}
+                        {t("gym.programs.cancel")}
                       </Button>
                     </>
                   }

@@ -206,7 +206,7 @@ export function HistoryView({
                     size="default"
                     {...cancelPress}
                   >
-                    {t("gym.memberships.cancel")}
+                    {t("gym.programs.cancel")}
                   </Button>
                 </>
               }
