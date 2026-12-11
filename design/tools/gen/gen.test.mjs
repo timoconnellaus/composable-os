@@ -3300,6 +3300,18 @@ describe("the frames check's structure check", () => {
     expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
 
+  it("keeps what a part's picture layer holds to the part's code (Photo's picture and its pick Checkbox)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // The job report (frame 55690): each Photo's picture layer is named by its link
+    // (picture={picture}) and shows an image fill, so it is the part's picture, not a place the
+    // screen fills.
+    const [frame] = framesToCheck(["55690"]);
+    const { parts } = expected(doc, node(doc, Number(frame.box)), {});
+    expect(parts.some((p) => p.name === "Photo")).toBe(true);
+    const held = parts.filter((p) => /\/ Photo \/ picture \//.test(p.path ?? ""));
+    expect(held.filter((p) => !p.name.startsWith("icon "))).toEqual([]);
+  }, 60_000);
+
   it("names an icon by what its link draws (Native / Icon / close is lucide's X)", () => {
     const doc = readDocument("design/apps/trade.figcraft");
     // Van stock's search with words in it (frame 118044): the field's clear press.
