@@ -31,7 +31,7 @@ export interface MyDayViewProps {
   date: string;
   count: number;
   depot?: string;
-  time: string;
+  time?: string;
   timeZone: string | null;
   time2: string;
   address: string;
@@ -78,7 +78,7 @@ export interface MyDayViewProps {
   window3: string;
   time6: string;
   drive5: string;
-  time7: string;
+  time7?: string;
   texts: MyDayViewText[];
   minutes: number;
   startPress?: ComponentProps<typeof Button>["onPress"];
@@ -189,7 +189,7 @@ export function MyDayView({
                         `${count} visits today` /* TODO-words */
                       }</Text>
                     </View>
-                    {depot !== undefined && (
+                    {depot !== undefined && time !== undefined && (
                       <View style={{ alignSelf: "stretch" }}>
                         <Text size="body" tone="muted" weight="regular">{
                           `Back at the ${depot} about ${formatClock(time, timeZone)}` /* TODO-words */
@@ -444,7 +444,7 @@ export function MyDayView({
                         `All ${count} visits done` /* TODO-words */
                       }</Text>
                     </View>
-                    {depot !== undefined && (
+                    {depot !== undefined && time !== undefined && (
                       <View style={{ alignSelf: "stretch" }}>
                         <Text size="body" tone="muted" weight="regular">{
                           `Back at the ${depot} ${formatClock(time, timeZone)}` /* TODO-words */
@@ -716,7 +716,7 @@ export function MyDayView({
                         </Text>
                       </View>
                     ))}
-                    {depot !== undefined && (
+                    {depot !== undefined && time7 !== undefined && (
                       <View style={{ alignSelf: "stretch" }}>
                         <Text size="body" tone="default" weight="regular">{
                           `Back at the ${depot} about ${time7}` /* TODO-words */

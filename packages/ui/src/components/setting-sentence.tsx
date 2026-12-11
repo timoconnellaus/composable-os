@@ -53,7 +53,11 @@ export function SettingSentence({
         {control === "switch" && (
           <>
             <Switch className="w-8 shrink-0 h-[18.4px] phone:hidden" defaultChecked={checked} />
-            <Switch className="w-11 shrink-0 h-11 desk:hidden" defaultChecked={checked} />
+            <Switch
+              className="w-11 shrink-0 h-11 desk:hidden"
+              size="touch"
+              defaultChecked={checked}
+            />
           </>
         )}
         <span

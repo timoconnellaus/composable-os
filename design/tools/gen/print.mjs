@@ -597,6 +597,16 @@ export function printMerged(ctx, set, m, present, isRoot) {
             pieces.push(piece);
           }
         });
+        // Each width draws its own copy, the other hidden (display: none: out of the accessibility
+        // tree and the tab order). A form posts a hidden control's value all the same, so a
+        // control drawn at both widths takes no name: its value would be sent twice.
+        if (pieces.length > 1 && pieces.some(namedControl))
+          fault(
+            ctx,
+            "variant-mismatch",
+            { id: first.id },
+            `"${first.name}" is a named control drawn at both widths, which a form would send twice`,
+          );
         out = pieces.length === 1 ? pieces[0] : `<>${pieces.join("\n")}</>`;
       } else if (conds2.some((cs) => cs.some((c) => c.prefix))) {
         fault(
@@ -810,6 +820,13 @@ function withClass(jsx, classes) {
 
 /** A condition, in parentheses only when it needs them before &&. */
 const paren = (pred) => (/\|\||\?/.test(pred) ? `(${pred})` : pred);
+
+/** A form control given a name in drawn JSX: a form sends its value. */
+export function namedControl(jsx) {
+  return /<(?:Select|Switch|Checkbox|RadioGroup|Input|Textarea|NativeSelect|Slider)\b[^>]*\sname=/.test(
+    jsx,
+  );
+}
 
 /** Parts whose root draws no element, so a class on it is lost. */
 const NO_ELEMENT = /^<Select$/;
