@@ -1,16 +1,13 @@
-// Signed-in layout: a viewport-high (h-dvh) shell that never scrolls itself. A fixed sidebar (a
-// drawer on phones), a header with search and the user menu, the page, which brings its own
-// fixed header and single scroll region (PageLayout), and the assistant docked on the right when
-// open (a sheet on phones). It sits outside the page, so it stays put across page changes. Plus
-// the app-wide command palette, shortcut sheet and create dialogs.
+// Signed-in layout: a viewport-high (h-dvh) shell that never scrolls itself. The frame
+// (components/frame/slice-frame.tsx, stage 86 Part C): the top bar with the business's name, Today
+// and the slice links, search, Build, Ask AI, notices and the user menu; the open slice's menu as
+// a sidebar under it (a drawer on phones); a place's tabs; the page, which brings its own fixed
+// header and single scroll region (PageLayout); and the assistant docked on the right when open (a
+// sheet on phones). It sits outside the page, so it stays put across page changes. Plus the
+// app-wide command palette, shortcut sheet and create dialogs.
 import { Button } from "@composable-os/ui/components/button";
 import { Kbd } from "@composable-os/ui/components/kbd";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@composable-os/ui/components/sidebar";
-import { cn } from "@composable-os/ui/lib/utils";
+import { SidebarProvider, useSidebar } from "@composable-os/ui/components/sidebar";
 import {
   createFileRoute,
   Link,
@@ -20,7 +17,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { HammerIcon, SearchIcon, SparklesIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import {
   AppCommandsProvider,
   type CreateKind,
@@ -28,23 +25,23 @@ import {
   useAppCommands,
   useAppCommandsState,
 } from "../components/app-commands.tsx";
-import { AppSidebar } from "../components/app-sidebar.tsx";
+import { usePlaceBadges } from "../components/app-sidebar.tsx";
 import { AssistantPanel } from "../components/assistant/assistant-panel.tsx";
 import {
   AssistantProvider,
   PANEL_ID,
   useAssistant,
 } from "../components/assistant/assistant-provider.tsx";
-import { SHELL_HEADER_HEIGHT } from "../components/assistant/dock-state.ts";
 import { ThreadProvider, useThreadUnread } from "../components/assistant/thread-provider.tsx";
 import { VoiceProvider } from "../components/assistant/voice.tsx";
 import { CommandPalette } from "../components/command-palette.tsx";
+import { SliceFrame } from "../components/frame/slice-frame.tsx";
 import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
 import { CreateOrganisationDialog } from "../components/organisations/create-organisation-dialog.tsx";
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
 import { usePagePoint } from "../components/places/page-point.ts";
-import { PlaceTabs } from "../components/places/place-tabs.tsx";
+import { PlaceTabs, usePlaceTabsShown } from "../components/places/place-tabs.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
 import { CreateTaskDialog } from "../components/tasks/create-task-dialog.tsx";
@@ -53,6 +50,7 @@ import { formatDateTime } from "../lib/format.ts";
 import { useHotkey } from "../lib/hotkeys.ts";
 import { callOp } from "../lib/operations.ts";
 import { splitRoute } from "../lib/places.ts";
+import { useOp } from "../lib/query.ts";
 import { getSession } from "../server/session.public.ts";
 
 /**
@@ -143,7 +141,6 @@ function AppLayout() {
 function FullLayout() {
   const { user } = Route.useRouteContext();
   useFocusOnNavigate();
-  const pagePoint = usePagePoint();
   return (
     <AppCommandsProvider>
       <AssistantProvider>
@@ -156,24 +153,7 @@ function FullLayout() {
               Skip to content
             </a>
             <SidebarProvider className="h-dvh overflow-hidden">
-              <AppSidebar />
-              <SidebarInset className="min-h-0 min-w-0 overflow-hidden pr-[env(safe-area-inset-right)]">
-                <SupportBanner />
-                <AppHeader />
-                <div
-                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [view-transition-name:page]"
-                  id="main"
-                  tabIndex={-1}
-                  {...pagePoint}
-                >
-                  {/* A place's tabs, over the page of each (stage 79 step 6); the page fills
-                      the rest, as it filled the whole before. */}
-                  <PlaceTabs />
-                  <div className="min-h-0 min-w-0 flex-1">
-                    <Outlet />
-                  </div>
-                </div>
-              </SidebarInset>
+              <FullFrame />
               <AssistantPanel canApprove={user.role !== "viewer"} />
             </SidebarProvider>
             <AppOverlays />
@@ -274,37 +254,90 @@ function BuildLink() {
   );
 }
 
-function AppHeader() {
-  const { principal, signOutUrl } = Route.useRouteContext();
+/** Opens search, the command palette (Cmd-K). */
+function SearchButton({ className }: { className?: string }) {
   const { openPalette } = useAppCommands();
+  const { setOpenMobile } = useSidebar();
   return (
-    // A size container: the header's own width (narrower beside the docked assistant), not the
-    // viewport's, decides what fits.
-    <header
-      className={cn(
-        "@container z-10 flex shrink-0 items-center gap-2 border-b bg-background px-4 pt-[env(safe-area-inset-top)]",
-        SHELL_HEADER_HEIGHT,
-      )}
-      data-testid="app-header"
+    <Button
+      variant="outline"
+      className={className}
+      onClick={() => {
+        setOpenMobile(false);
+        openPalette();
+      }}
+      data-testid="open-palette"
+      aria-label="Search or jump to"
+      aria-keyshortcuts="Meta+K Control+K"
     >
-      <SidebarTrigger aria-label="Toggle navigation" />
-      <Button
-        variant="outline"
-        className="h-9 min-w-0 flex-1 justify-start gap-2 px-3 text-muted-foreground @lg:max-w-sm"
-        onClick={openPalette}
-        data-testid="open-palette"
-        aria-keyshortcuts="Meta+K Control+K"
-      >
-        <SearchIcon />
-        <span className="truncate">Search or jump to…</span>
-        <Kbd className="ml-auto hidden @lg:inline-flex">⌘K</Kbd>
-      </Button>
-      <div className="hidden flex-1 @lg:block" />
-      <BuildLink />
-      <AssistantButton />
-      <NotificationBell />
-      <UserMenu principal={principal} signOutUrl={signOutUrl} />
-    </header>
+      <SearchIcon />
+      <span className="truncate">Search</span>
+    </Button>
+  );
+}
+
+/** Closes the phone's drawer when what is inside it is clicked: what it opens takes the screen. */
+function DrawerCloses({ className, children }: { className?: string; children: ReactNode }) {
+  const { setOpenMobile } = useSidebar();
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the buttons inside are what is clicked.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the buttons inside handle their own keys.
+    <div className={className} onClickCapture={() => setOpenMobile(false)}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The full shell's frame: the top bar's end (search, Build, Ask AI, notices, the user menu; on a
+ * phone, in the drawer under the menu, as the design's phone bar has room for notices only), the
+ * counts on Today and on the menu's entries, the support banner and a place's tabs.
+ */
+function FullFrame() {
+  const { principal, signOutUrl } = Route.useRouteContext();
+  const { isMobile } = useSidebar();
+  const { badgeOf, pending } = usePlaceBadges();
+  const pagePoint = usePagePoint();
+  const tabs = usePlaceTabsShown();
+  // The business's name across the top, else the deployment's label (the frame's).
+  const settings = useOp("settings.get", {}, { staleTime: 60_000 });
+  const userMenu = <UserMenu principal={principal} signOutUrl={signOutUrl} />;
+  return (
+    <SliceFrame
+      businessName={settings.data?.orgName}
+      badgeOf={badgeOf}
+      reviewCount={pending}
+      banner={<SupportBanner />}
+      placeTabs={tabs ? <PlaceTabs /> : undefined}
+      mainProps={pagePoint}
+      end={
+        isMobile
+          ? {
+              notificationBell: <NotificationBell />,
+              drawerFoot: (
+                <div className="flex flex-col gap-2 border-t border-sidebar-border p-2">
+                  <SearchButton className="h-11 w-full justify-start gap-2 px-3 text-muted-foreground" />
+                  <DrawerCloses className="flex items-center gap-2">
+                    <BuildLink />
+                    <AssistantButton />
+                  </DrawerCloses>
+                  {userMenu}
+                </div>
+              ),
+            }
+          : {
+              search: (
+                <SearchButton className="h-9 w-full justify-start gap-2 border-topbar-field-border bg-topbar-field px-3 text-topbar-muted-foreground hover:bg-topbar-muted hover:text-topbar-foreground @max-[64rem]:justify-center @max-[64rem]:px-0 @max-[64rem]:[&>span]:sr-only" />
+              ),
+              build: <BuildLink />,
+              askAI: <AssistantButton />,
+              notificationBell: <NotificationBell />,
+              userMenu,
+            }
+      }
+    >
+      <Outlet />
+    </SliceFrame>
   );
 }
 

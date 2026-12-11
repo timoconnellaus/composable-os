@@ -83019,7 +83019,7 @@
     },
     {
       "name": "places.mine",
-      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
+      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -83135,6 +83135,70 @@
               "additionalProperties": false
             }
           },
+          "landing": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "places": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "settingsRoute": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "settingsLabel": {
+                  "type": "string"
+                },
+                "packs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "icon",
+                "places",
+                "settingsRoute",
+                "settingsLabel",
+                "packs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "across": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "settings": {
             "type": "array",
             "items": {
@@ -83196,6 +83260,9 @@
           "preset",
           "role",
           "places",
+          "landing",
+          "slices",
+          "across",
           "settings"
         ],
         "additionalProperties": false

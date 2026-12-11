@@ -367,6 +367,16 @@ automatically, is denied, or waits.
 **Floor**
 Deploy-time (env `APPROVAL_FLOOR`) rules the per-org policy can never loosen.
 
+**Slice**
+A part of the business a product groups its places into (ADR 1080, stage 86): for a gym Classes,
+Programs, Members, Events, Shop, Online, Team and Website. A product's `menu.slices` lists each
+with its places (at most five), `landing` names the place before them (Today) and `across` the
+places that serve every slice (People, Payments, Reports, Settings); every place is in exactly one
+of them, and settings are filed by slice. The staff app shows the slices as links across the top,
+a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
+one slice gets no links. The host gives each person their slices (`places.mine`).
+_Avoid_: section, module, area, app (a slice is not installed; packs are)
+
 **Preset**
 The org's approval policy: Cautious, Balanced (default) or Autonomous. Changed by human admins only.
 

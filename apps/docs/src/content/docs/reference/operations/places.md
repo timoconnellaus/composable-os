@@ -8,7 +8,7 @@ editUrl: false
 
 ## places.mine
 
-The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
+The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), how they group into the business's slices (the links across the top: each slice's places, its settings link and its packs; the landing place; the places across every slice), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
 
 |  |  |
 | --- | --- |
@@ -41,6 +41,16 @@ No fields.
 | `places[].tabs[].parts[].label` | string | yes |   |   |
 | `places[].tabs[].parts[].route` | string | yes |   |   |
 | `places[].tabs[].keywords` | array of string | yes |   |   |
+| `landing` | string or null | yes |   |   |
+| `slices` | array of object | yes |   |   |
+| `slices[].key` | string | yes |   |   |
+| `slices[].label` | string | yes |   |   |
+| `slices[].icon` | string or null | yes |   |   |
+| `slices[].places` | array of string | yes | at least 1 |   |
+| `slices[].settingsRoute` | string or null | yes |   |   |
+| `slices[].settingsLabel` | string | yes |   |   |
+| `slices[].packs` | array of string | yes |   |   |
+| `across` | array of string | yes |   |   |
 | `settings` | array of object | yes |   |   |
 | `settings[].place` | string | yes |   |   |
 | `settings[].label` | string | yes |   |   |
