@@ -96,7 +96,8 @@ A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Paymen
 
 Settings by slice: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
 types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
-(categories, help topics).
+(categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
+a gym sets Rostering on Settings, under Team.
 
 ## Theme
 

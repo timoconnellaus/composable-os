@@ -103,6 +103,13 @@ changed, and their reason in their own words. A reason that comes up twice becom
   is closed from {from} to {to}.") give their data as props; words with no key stay the caller's.
   With `--optional`, each value is optional and the description is given when every one is; the
   empty state is drawn either way.
+- 2026-12-11, Team settings (`design/apps/trade/scheduling`, Rostering's settings and its Duties):
+  a set-up page made of sentences, as Jobs settings and Stock settings are, with the duties as a
+  group of rows and an Add button under them. It sits last in the Team slice's menu. The other
+  Tradies settings areas (General, People and access, Payments) are core pages shared by every
+  product and stay generic, not drawn for Tradies.
+- 2026-12-11, `SettingSentence` (library 153): its select and switch take the caller's value,
+  change and options, so a set-up page drawn from it saves what is chosen.
 - 2026-12-11, the gym's slices in the staff app (stage 86 step 1, ADR 1080; the gym shell in
   `design/apps/gym.figcraft`): the design draws Today, Classes, Programs, Members and Team; ADR
   1080 names Gym, Events, Shop, Online, Memberships, Team and Website. Built as one list, the

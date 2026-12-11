@@ -11,6 +11,7 @@ import {
   createRosteringHooks,
   dateIn,
   dayLabel,
+  dutyRows,
   feedAddresses,
   personOn,
   ROSTERING_HOOKS_CALL,
@@ -20,6 +21,7 @@ import {
   shiftName,
   shiftsByDay,
   shiftTime,
+  weekdaysLabel,
   weekOf,
 } from "../client/index.ts";
 
@@ -373,5 +375,59 @@ describe("hooks", () => {
       name: "x.rostering.export",
       input: { start: "2026-06-01" },
     });
+  });
+});
+
+describe("Team settings' duties", () => {
+  it("reads a run of weekdays as a range, and others one by one", () => {
+    expect(weekdaysLabel(["mon", "tue", "wed", "thu"])).toBe("Mon to Thu");
+    expect(weekdaysLabel(["fri", "mon", "wed"])).toBe("Mon, Wed, Fri");
+    expect(weekdaysLabel(["sat", "sun"])).toBe("Sat, Sun");
+    expect(weekdaysLabel([])).toBe("");
+  });
+
+  it("lists each duty with its place, length, checklist and when its series work it", () => {
+    const rows = dutyRows(
+      [
+        {
+          id: "d1",
+          values: { name: "Warehouse", place: "Unit 4", lengthMinutes: 510, checklist: "c1" },
+        },
+        { id: "d2", values: { name: "Office", lengthMinutes: 480 } },
+        { id: "d3", values: { name: "On call", lengthMinutes: 1440 } },
+      ],
+      [
+        { id: "s1", values: { duty: "d1", weekdays: ["mon", "tue", "wed", "thu"], time: "07:30" } },
+        { id: "s2", values: { duty: { id: "d2" }, weekdays: ["mon"], time: "08:00" } },
+        { id: "s3", values: { duty: "d2", weekdays: ["fri"], time: "08:00" } },
+      ],
+      [{ id: "c1", steps: 5 }],
+    );
+    expect(rows).toEqual([
+      {
+        id: "d1",
+        title: "Warehouse",
+        line: "Unit 4",
+        fact1: "8 h 30 min",
+        fact2: "5 checks",
+        fact3: "Mon to Thu, 7:30 am",
+      },
+      {
+        id: "d2",
+        title: "Office",
+        line: "",
+        fact1: "8 h",
+        fact2: "No checklist",
+        fact3: "2 weekly series",
+      },
+      {
+        id: "d3",
+        title: "On call",
+        line: "",
+        fact1: "24 h",
+        fact2: "No checklist",
+        fact3: "One-off shifts",
+      },
+    ]);
   });
 });

@@ -297,6 +297,9 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
+      // Settings, under Team.
+      "rostering/settings",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and

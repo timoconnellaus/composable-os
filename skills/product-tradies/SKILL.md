@@ -1,6 +1,6 @@
 ---
 name: product-tradies
-description: What the Tradies product is - who it is for, where its plan stands (no packs or screens agreed yet), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
+description: What the Tradies product is - who it is for, where its plan stands (no packs agreed yet; its settings pages drawn), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
 ---
 
 # The Tradies product
@@ -45,6 +45,14 @@ need:
 - invoices
 
 Whoever agrees a Tradies screen records the choice in this skill.
+
+Settings (2026-12-11, `docs/design/decisions.md`): each slice has one set-up page made of
+sentences (the Set-up page pattern, `SettingSentence`), drawn in `design/apps/trade.figcraft`
+at desk and phone widths, light and dark. Jobs settings and Stock settings are drawn and wait for
+their packs (`apps/screens/waiting/`). Team settings is built: Rostering's `rostering-settings`
+block, last in the Team menu, its sentences saved through `extensionSettings.update` and its
+duties listed under them. The core Settings pages (General, People and access, Payments) stay
+generic and are not drawn for Tradies.
 
 ## Theme
 

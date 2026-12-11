@@ -773,6 +773,17 @@ export default defineExtension({
       place: { key: "team", order: 90 },
       opens: ["periods", "lock"],
     },
+    // Team settings (Tradies' Team slice): Rostering's settings as sentences, then the duties.
+    // Gated as the rosterers' screens (rostering:manage) and by the duties it adds; the settings'
+    // own change is an admin's (extensions:manage), which the host refuses to anyone else.
+    settings: {
+      label: "Team settings",
+      block: "rostering-settings",
+      export: "TeamSettings",
+      place: { key: "team", order: 100 },
+      opens: ["setPattern"],
+      writes: ["rostering.duty"],
+    },
     // The duties' checklists by checklist and date (step 4b): the rosterers' (rostering:manage).
     checklists: {
       label: "Checklists",
