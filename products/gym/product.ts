@@ -289,8 +289,10 @@ export const gym = defineProduct({
       website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
     },
     leaves: [
-      // The bank screen is the way in to exercises, the roster to duty shifts, Patterns to duty
-      // series, a person's training to logged sets, the timetable to classes.
+      // The builder is the way in to programs (its list, and a program opens in it, ADR 1260), the
+      // bank screen to exercises, the roster to duty shifts, Patterns to duty series, a person's
+      // training to logged sets, the timetable to classes.
+      "programs.program",
       "programs.exercise",
       "programs.log",
       "rostering.shift",
