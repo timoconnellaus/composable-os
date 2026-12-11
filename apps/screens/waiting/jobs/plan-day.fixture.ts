@@ -7,11 +7,21 @@ export const fixture = {
   /** Frame 85115. */
   main: {
     day: "2026-12-09",
+    count: 13,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -47,10 +57,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -71,37 +77,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -134,16 +109,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -267,11 +252,21 @@ export const fixture = {
   /** Frame 85520. */
   mainPhone: {
     day: "2026-12-09",
+    count: 13,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -307,10 +302,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -331,37 +322,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -394,16 +354,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -527,11 +497,21 @@ export const fixture = {
   /** Frame 84557. */
   before: {
     day: "2026-12-09",
+    count: 13,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -567,10 +547,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -591,37 +567,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -654,16 +599,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -788,11 +743,21 @@ export const fixture = {
   /** Frame 85725. */
   moved: {
     day: "2026-12-09",
+    count: 13,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "2 min more than the plan",
+    value: "3 h 17 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill and Tempe",
+    value3: "3",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T14:26:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -828,10 +793,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "Stanmore, Summer Hill and Tempe",
-    detail2: "Van 1, at the Warehouse",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -852,37 +813,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -915,16 +845,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -1049,11 +989,21 @@ export const fixture = {
   /** Frame 86144. */
   refused: {
     day: "2026-12-09",
+    count: 13,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -1089,10 +1039,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -1113,37 +1059,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -1176,16 +1091,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "15 Crystal Street",
-    van5: "Van 2",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -1310,11 +1235,21 @@ export const fixture = {
   /** Frame 86558. */
   send: {
     day: "2026-12-09",
+    count: 4,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -1350,19 +1285,26 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    address: "77 Wilford Street",
-    van5: "Van 1",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -1482,8 +1424,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 4,
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -1504,36 +1444,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -1571,11 +1481,21 @@ export const fixture = {
   /** Frame 87005. */
   sendPhone: {
     day: "2026-12-09",
+    count: 4,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -1611,19 +1531,26 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    address: "77 Wilford Street",
-    van5: "Van 1",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -1743,8 +1670,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 4,
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -1797,46 +1722,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
-      },
-    ],
     send: true,
   },
   /** Frame 87253. */
   sent: {
     day: "2026-12-09",
+    count: 13,
+    day3: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -1872,9 +1777,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -1895,37 +1797,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -1958,16 +1829,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -2087,15 +1968,24 @@ export const fixture = {
         divider: true,
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
     sent: true,
   },
   /** Frame 87667. */
   unfitted: {
     day: "2026-12-09",
+    count: 1,
+    day3: "2026-12-09",
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -2131,10 +2021,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -2159,37 +2045,6 @@ export const fixture = {
     ],
     description:
       "18 Renwick Street, Leichhardt · Replace gas hot water unit · Joan Petrov · window 8 to 10 am · 3 h · Gasfitter. Sam and Priya are the only gasfitters, and a 3 h job from 8 am would push 2 of their visits past their windows.",
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
-      },
-    ],
     toldCards: [
       {
         id: "1",
@@ -2220,16 +2075,26 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
     workRows: [
       {
         id: "1",
@@ -2353,13 +2218,21 @@ export const fixture = {
   },
   /** Frame 88088. */
   none: {
-    emptyStateDescription: "8 visits to arrange.",
     day: "2026-12-09",
     description:
       "Each crew gets its run on the phone now. A change made after this is sent to them again.",
+    count: 8,
+    detail: "21 min less than as booked",
+    value: "3 h 15 min",
     attentionLabel: "Needs attention",
+    value2: "13 of 13",
     attentionLabel2: "Needs attention",
+    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
+    value3: "4",
     attentionLabel3: "Needs attention",
+    detail3: "Van 1, at the Warehouse",
+    value4: "2026-12-08T13:43:00+11:00",
+    timeZone: "Australia/Sydney",
     attentionLabel4: "Needs attention",
     runHeads: [
       {
@@ -2395,10 +2268,6 @@ export const fixture = {
         van: "Van 3",
       },
     ],
-    names: "Sam, Dale, Liam and Priya",
-    detail: "21 min less than as booked",
-    detail2: "Stanmore, Summer Hill, Tempe and Newtown",
-    detail3: "Van 1, at the Warehouse",
     toggleGroupItems: [
       {
         id: "1",
@@ -2419,37 +2288,6 @@ export const fixture = {
         id: "4",
         person: "Priya",
         pressed: false,
-      },
-    ],
-    count: 13,
-    toldCards2: [
-      {
-        id: "1",
-        how: "Van 1 · on their phone",
-        who: "Sam Okafor",
-        words:
-          "Wed 9 Dec: 5 visits. Leave the warehouse at 6:15 am. First 301 King Street, Newtown, before 7 am. Last 9 Australia Street, Camperdown. Back about 1:43 pm.",
-      },
-      {
-        id: "2",
-        how: "Van 2 · on their phone",
-        who: "Dale Nguyen",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "3",
-        how: "Van 2 · on their phone",
-        who: "Liam Kelly",
-        words:
-          "Wed 9 Dec: 4 visits. Leave the warehouse at 7:00 am. First 12 Canonbury Grove, Dulwich Hill, 7 to 9 am. Last 31 Elizabeth Street, Ashfield. Back about 1:22 pm.",
-      },
-      {
-        id: "4",
-        how: "Van 3 · on their phone",
-        who: "Priya Shah",
-        words:
-          "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
     toldCards: [
@@ -2482,16 +2320,27 @@ export const fixture = {
           "Wed 9 Dec: 4 visits. Leave home in Earlwood at 7:00 am. First 5 Station Street, Tempe, 7 to 9 am. Last 3 Erskineville Road, Erskineville. Back about 11:37 am.",
       },
     ],
-    address: "77 Wilford Street",
-    van5: "Van 1",
+    crew: "Sam Okafor",
+    licence: "Plumber, gasfitter",
     start: "Starts at the warehouse, 6:15 am",
     sum: "6 visits booked",
+    van: "Van 1",
+    crew2: "Dale Nguyen",
+    licence2: "Plumber",
     start2: "Starts at the warehouse, 7:00 am",
     sum2: "4 visits booked",
+    van2: "Van 2",
+    crew3: "Liam Kelly",
+    licence3: "Plumber",
     start3: "Starts at the warehouse, 7:00 am",
     sum3: "4 visits booked",
+    van3: "Van 2",
+    crew4: "Priya Shah",
+    licence4: "Plumber, gasfitter",
     start4: "Starts at home in Earlwood, 7:00 am",
     sum4: "3 visits booked",
+    van4: "Van 3",
+    day3: "2026-12-09",
     workRows: [
       {
         id: "1",

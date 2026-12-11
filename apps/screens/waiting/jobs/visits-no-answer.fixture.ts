@@ -6,8 +6,21 @@ import type { VisitsNoAnswerViewProps } from "./visits-no-answer.tsx";
 export const fixture = {
   /** Frame 37779. */
   main: {
-    pageCount: 8,
+    pageCount: "8",
+    detail: "0418 555 902 · 2/9 Livingstone Road, Petersham",
+    name: "Mohammed Aziz",
+    note: "Gas cooktop burner won't light",
     workOrderNumber: "Belle & Hart BH‑11893",
+    meta: "Fri 4 Dec, 10:12 am · Delivered",
+    text: "Hi Mohammed, it's Jo from Marsh Plumbing & Gas. Belle & Hart Real Estate asked us to fix your gas cooktop. Can we come Mon 7 Dec between 10 am and 12 pm?",
+    meta2: "Jo Marsh · Mon 7 Dec, 9:05 am",
+    what: "Called 0418 555 902, no answer",
+    name2: "Tom Petrakis",
+    subject: "BH‑11893: tenant at 2/9 Livingstone Road is not answering",
+    text2:
+      "Hi Tom, we can't reach Mohammed Aziz about the gas cooktop at 2/9 Livingstone Road, Petersham. We texted Mohammed on Fri 4 Dec at 10:12 am and called on Mon 7 Dec at 9:05 am, with no answer. Could you ask Mohammed to ring us on 02 9555 0142, or send us another number or a time we can get in? The job is on hold until we hear from you.",
+    name3: "Tom Petrakis",
+    agency: "Belle & Hart Real Estate",
     workRows: [
       {
         id: "1",

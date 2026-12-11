@@ -18,13 +18,12 @@ import {
   type SettingValue,
   weekOf,
 } from "@composable-os/pack-rostering/client";
+import { t } from "@composable-os/pack-rostering/messages";
+import type { ComponentProps } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { SelectItem } from "../ui-select/select.tsx";
-import {
-  TeamSettingsView,
-  type TeamSettingsViewProps,
-  type TeamSettingsViewSettingSentence,
-} from "./settings-view.tsx";
+import type { SettingSentence } from "../ui-setting-sentence/setting-sentence.tsx";
+import { TeamSettingsView, type TeamSettingsViewProps } from "./settings-view.tsx";
 
 type Hooks = Pick<
   RosteringHooks,
@@ -105,13 +104,69 @@ function pick(
   };
 }
 
+type Press = Partial<ComponentProps<typeof SettingSentence>>;
+
+/** The view's sentence props: each pick's value and each sentence's press. */
+type SettingsProps = Pick<
+  TeamSettingsViewProps,
+  | "value"
+  | "value2"
+  | "value3"
+  | "value4"
+  | "value5"
+  | "value6"
+  | "value7"
+  | "value8"
+  | "value9"
+  | "settingSentencePress"
+  | "settingSentencePress2"
+  | "settingSentencePress3"
+  | "settingSentencePress4"
+  | "settingSentencePress5"
+  | "settingSentencePress6"
+  | "settingSentencePress7"
+  | "settingSentencePress8"
+  | "settingSentencePress9"
+  | "settingSentencePress10"
+  | "checked"
+>;
+
+/**
+ * A sentence's row as the view takes it: the value it shows, whether its switch is on (the saved
+ * setting, never the design's), and its words and change as its press.
+ */
+function sentence(row: {
+  value?: string;
+  before: string;
+  after?: string;
+  hasAfter: boolean;
+  hasSays?: boolean;
+  says?: string;
+  control?: "pick" | "switch";
+  checked?: boolean;
+  settingSentencePress: Press;
+}): { value: string; checked: boolean; press: Press } {
+  return {
+    value: row.value ?? "",
+    checked: row.checked ?? false,
+    press: {
+      ...row.settingSentencePress,
+      before: row.before,
+      after: row.after ?? "",
+      hasAfter: row.hasAfter,
+      hasSays: row.hasSays ?? false,
+      says: row.says ?? "",
+    },
+  };
+}
+
 /** The view's sentences from Rostering's settings: the roster's, the timesheets' and pay's. */
 export function settingsProps(
   settings: ExtensionSettings,
   today: string,
   save: Save,
   locale = "en-AU",
-): Pick<TeamSettingsViewProps, "settingSentences" | "settingSentences2" | "settingSentences3"> {
+): SettingsProps {
   const v = settings.values;
   const num = (name: string, fallback: number) =>
     typeof v[name] === "number" ? (v[name] as number) : fallback;
@@ -124,15 +179,15 @@ export function settingsProps(
   const cutoff = n("offerCutoffMinutes", 60, [30, 60, 120, 240, 720, 1440], minutesWords);
   const uncovered = n("uncoveredDays", 14, [7, 14, 21, 28], daysWords);
   const horizon = n("dutyHorizonDays", 56, [28, 42, 56, 84], daysWords);
-  const roster: TeamSettingsViewSettingSentence[] = [
+  const roster = [
     pick(
       "offerCutoffMinutes",
       "offerCutoffMinutes",
       cutoff.choices,
       cutoff.current,
       {
-        before: "A shift can be offered and taken until",
-        after: "before it starts.",
+        before: t("trade.teamSettings.setting.aShiftCanBeOffered.before"),
+        after: t("trade.teamSettings.setting.aShiftCanBeOffered.after"),
       },
       save,
       true,
@@ -143,8 +198,8 @@ export function settingsProps(
       uncovered.choices,
       uncovered.current,
       {
-        before: "Warn about shifts with nobody on them",
-        after: "ahead.",
+        before: t("trade.teamSettings.setting.warnAboutShiftsWithNobody.before"),
+        after: t("trade.teamSettings.setting.warnAboutShiftsWithNobody.after"),
       },
       save,
       true,
@@ -155,13 +210,13 @@ export function settingsProps(
       horizon.choices,
       horizon.current,
       {
-        before: "Duty shifts are made",
-        after: "ahead.",
+        before: t("trade.teamSettings.setting.dutyShiftsAreMade.before"),
+        after: t("trade.teamSettings.setting.dutyShiftsAreMade.after"),
       },
       save,
       true,
     ),
-  ].map(({ hasAfter: _a, hasSays: _s, says: _w, ...row }) => row);
+  ];
 
   const records = v.recordsTime === true;
   const match = n("matchMinutes", 5, [0, 5, 10, 15, 30], minutesWords);
@@ -171,7 +226,7 @@ export function settingsProps(
     {
       id: "recordsTime",
       control: "switch" as const,
-      before: "Staff record the time they work in the app.",
+      before: t("trade.teamSettings.setting.staffRecordTheTimeThey.before"),
       hasAfter: false,
       checked: records,
       settingSentencePress: {
@@ -188,8 +243,8 @@ export function settingsProps(
         match.choices,
         match.current,
         {
-          before: "Time within",
-          after: "of the roster is approved on its own.",
+          before: t("trade.teamSettings.setting.timeWithin.before"),
+          after: t("trade.teamSettings.setting.timeWithin.after"),
         },
         save,
         true,
@@ -200,8 +255,8 @@ export function settingsProps(
         enter.choices,
         enter.current,
         {
-          before: "Staff can enter time they forgot up to",
-          after: "back.",
+          before: t("trade.teamSettings.setting.staffCanEnterTimeThey.before"),
+          after: t("trade.teamSettings.setting.staffCanEnterTimeThey.after"),
         },
         save,
         true,
@@ -212,13 +267,13 @@ export function settingsProps(
         missing.choices,
         missing.current,
         {
-          before: "A finish is marked missing",
-          after: "after the shift ends.",
+          before: t("trade.teamSettings.setting.aFinishIsMarkedMissing.before"),
+          after: t("trade.teamSettings.setting.aFinishIsMarkedMissing.after"),
         },
         save,
         true,
       ),
-    ].map(({ hasSays: _s, says: _w, ...row }) => ({ ...row, control: "pick" as const })),
+    ],
   ];
 
   const period = text("payPeriod") || "fortnightly";
@@ -256,11 +311,11 @@ export function settingsProps(
           start,
           start
             ? {
-                before: "Pay periods start on",
+                before: t("trade.teamSettings.setting.payPeriodsStartOn.before"),
                 after: `and every ${period === "weekly" ? "week" : "fortnight"} after.`,
               }
             : {
-                before: "Pay periods start on",
+                before: t("trade.teamSettings.setting.payPeriodsStartOn.before"),
                 says: "Until it is set, no pay period is totalled.",
               },
           save,
@@ -288,9 +343,9 @@ export function settingsProps(
       periodChoices,
       period,
       {
-        before: "A pay period is",
-        after: "long.",
-        says: "Locked pay periods keep their dates.",
+        before: t("trade.teamSettings.setting.aPayPeriodIs.before"),
+        after: t("trade.teamSettings.setting.aPayPeriodIs.after"),
+        says: t("trade.teamSettings.setting.aPayPeriodIs.says"),
       },
       save,
       false,
@@ -303,11 +358,11 @@ export function settingsProps(
       from,
       from
         ? {
-            before: "Pay for hourly staff counts approved timesheets from",
-            says: "Before then, pay counts the roster.",
+            before: t("trade.teamSettings.setting.payForHourlyStaffCounts.before"),
+            says: t("trade.teamSettings.setting.payForHourlyStaffCounts.says"),
           }
         : {
-            before: "Pay for hourly staff counts approved timesheets from",
+            before: t("trade.teamSettings.setting.payForHourlyStaffCounts.before"),
             says: "Until then, pay counts the roster.",
           },
       save,
@@ -315,7 +370,32 @@ export function settingsProps(
     ),
   ];
 
-  return { settingSentences: roster, settingSentences2: time, settingSentences3: pay };
+  // The view draws each sentence the design does; its words (a pay period's start says different
+  // words when it is monthly or not set) and its choice come with its press.
+  const all = [...roster, ...time, ...pay].map(sentence);
+  const s = (i: number) => all[i] ?? { value: "", checked: false, press: {} };
+  return {
+    value: s(0).value,
+    settingSentencePress: s(0).press,
+    value2: s(1).value,
+    settingSentencePress2: s(1).press,
+    value3: s(2).value,
+    settingSentencePress3: s(2).press,
+    checked: s(3).checked,
+    settingSentencePress4: s(3).press,
+    value4: s(4).value,
+    settingSentencePress5: s(4).press,
+    value5: s(5).value,
+    settingSentencePress6: s(5).press,
+    value6: s(6).value,
+    settingSentencePress7: s(6).press,
+    value7: s(7).value,
+    settingSentencePress8: s(7).press,
+    value8: s(8).value,
+    settingSentencePress9: s(8).press,
+    value9: s(9).value,
+    settingSentencePress10: s(9).press,
+  };
 }
 
 export function TeamSettings({

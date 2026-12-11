@@ -524,10 +524,7 @@ function assemble(ctx, set, name, body, spec) {
     // A name a region above this one imports is in the module already.
     const has = ctx.above?.get(to) ?? new Set();
     // A display helper one state's rows drew, which the merged rows no longer call, is not imported.
-    const unused = (v) =>
-      ctx.mode === "screen" &&
-      from === "@composable-os/client" &&
-      !new RegExp(`\\b${v}\\b`).test(body);
+    const unused = (v) => from === "@composable-os/client" && !new RegExp(`\\b${v}\\b`).test(body);
     const values = [...(ctx.imports.get(from) ?? [])]
       .filter((v) => !has.has(v) && !unused(v))
       .sort();
@@ -553,9 +550,18 @@ function assemble(ctx, set, name, body, spec) {
       default: a.bool ? String(def === "true") : JSON.stringify(def),
     });
   }
+  // What the screen draws, without its notes (a toast's call, said where the action raises it).
+  const drawn = `${body.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")}\n${(ctx.statements ?? []).join("\n")}`;
   for (const [n, p] of ctx.props) {
     // A row's own data is a field of its list's rows, not the screen's (lists.mjs).
     if (ctx.mode === "screen" && !shownProp(ctx, n)) continue;
+    // Data only a note says (a toast's words' values) is the action's to give, not the screen's.
+    if (
+      ctx.mode === "screen" &&
+      new RegExp(`\\b${n}\\b`).test(body) &&
+      !new RegExp(`\\b${n}\\b`).test(drawn)
+    )
+      continue;
     props.push({
       name: n,
       type: p.type,

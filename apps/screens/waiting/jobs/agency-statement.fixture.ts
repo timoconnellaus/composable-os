@@ -4,6 +4,7 @@
 import type { AgencyStatementViewProps } from "./agency-statement.tsx";
 
 export const fixture = {
+  /** Frame 50699. */
   main: {
     detail: "4 invoices",
     value: 186200,
@@ -15,6 +16,7 @@ export const fixture = {
     detail3: "Terms are 14 days",
     value3: "47 days",
     attentionLabel3: "Needs attention",
+    note: "Last reminder emailed 25 Nov",
     workRows: [
       {
         id: "1",
@@ -101,10 +103,10 @@ export const fixture = {
     count3: 5,
     detail4: "0403 555 611",
     name: "Nadia Haddad",
-    note: "nadia@cooksriver.example",
+    note2: "nadia@cooksriver.example",
     detail5: "02 9555 0189",
     name2: "Accounts at Cooks River Realty",
-    note2: "accounts@cooksriver.example",
+    note3: "accounts@cooksriver.example",
     detail6: "Paid in about 47 days over the last 12 months",
     name3: "14 days from the invoice date",
     detail7: "Work orders come by email from orders@cooksriver.example",
@@ -121,6 +123,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -128,6 +131,7 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
@@ -135,6 +139,7 @@ export const fixture = {
       },
       {
         id: "4",
+        countValue: "3",
         label: "Properties",
         active: false,
         hasCount: true,
@@ -147,6 +152,7 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    agency: "Cooks River Realty",
     subtitle2: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     label6: "More",
     recordTabs2: [
@@ -158,6 +164,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -165,27 +172,26 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
         count: "4",
       },
     ],
-    timelineEntries2: [
-      {
-        id: "1",
-        meta: "Jo Marsh · Wed 11 Nov, 9:02 am",
-        what: "Reminder emailed to accounts about INV‑1019",
-      },
-      {
-        id: "2",
-        meta: "Jo Marsh · Wed 25 Nov, 9:15 am",
-        what: "Reminder emailed to accounts about INV‑1019 and INV‑1024",
-      },
-    ],
+    unpaidCount: "4",
+    unpaid: 186200,
+    overdueCount: "3",
+    oldestDays: "34",
+    overdue: 124350,
+    termsDays: "14",
+    usualTimeToPay: "47 days",
+    agency2: "Cooks River Realty",
     attached: "With the 3 invoices",
     subject: "Statement from Marsh Plumbing & Gas: $1,243.50 overdue",
     text: "Hi, three invoices for Cooks River Realty are past their 14-day terms:\n\nINV‑1019 · M‑2231 · 104 Illawarra Road · $512.00 · due 4 Nov, 34 days overdue\nINV‑1024 · M‑2244 · 12 Constitution Road · $396.00 · due 16 Nov, 22 days overdue\nINV‑1033 · M‑2251 · 104 Illawarra Road · $335.50 · due 27 Nov, 11 days overdue\n\nThe total overdue is $1,243.50. Could you pay these this week, or tell us what is holding them up? INV‑1040 for $618.50 is due on 14 Dec.",
+    agency3: "Cooks River Realty",
+    name5: "Nadia Haddad",
     timelineEntries: [
       {
         id: "1",
@@ -199,6 +205,7 @@ export const fixture = {
       },
     ],
   },
+  /** Frame 53011. */
   mainPhone: {
     detail: "4 invoices",
     value: 186200,
@@ -210,6 +217,7 @@ export const fixture = {
     detail3: "Terms are 14 days",
     value3: "47 days",
     attentionLabel3: "Needs attention",
+    note: "Last reminder emailed 25 Nov",
     workRows: [
       {
         id: "1",
@@ -296,10 +304,10 @@ export const fixture = {
     count3: 5,
     detail4: "0403 555 611",
     name: "Nadia Haddad",
-    note: "nadia@cooksriver.example",
+    note2: "nadia@cooksriver.example",
     detail5: "02 9555 0189",
     name2: "Accounts at Cooks River Realty",
-    note2: "accounts@cooksriver.example",
+    note3: "accounts@cooksriver.example",
     detail6: "Paid in about 47 days over the last 12 months",
     name3: "14 days from the invoice date",
     detail7: "Work orders come by email from orders@cooksriver.example",
@@ -316,6 +324,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -323,6 +332,7 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
@@ -330,6 +340,7 @@ export const fixture = {
       },
       {
         id: "4",
+        countValue: "3",
         label: "Properties",
         active: false,
         hasCount: true,
@@ -342,9 +353,11 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    agency: "Cooks River Realty",
     attached: "With the 3 invoices",
     subject: "Statement from Marsh Plumbing & Gas: $1,243.50 overdue",
     text: "Hi, three invoices for Cooks River Realty are past their 14-day terms:\n\nINV‑1019 · M‑2231 · 104 Illawarra Road · $512.00 · due 4 Nov, 34 days overdue\nINV‑1024 · M‑2244 · 12 Constitution Road · $396.00 · due 16 Nov, 22 days overdue\nINV‑1033 · M‑2251 · 104 Illawarra Road · $335.50 · due 27 Nov, 11 days overdue\n\nThe total overdue is $1,243.50. Could you pay these this week, or tell us what is holding them up? INV‑1040 for $618.50 is due on 14 Dec.",
+    name5: "Nadia Haddad",
     timelineEntries: [
       {
         id: "1",
@@ -357,6 +370,8 @@ export const fixture = {
         what: "Reminder emailed to accounts about INV‑1019 and INV‑1024",
       },
     ],
+    agency2: "Cooks River Realty",
+    agency3: "Cooks River Realty",
     subtitle2: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     label6: "More",
     recordTabs2: [
@@ -368,6 +383,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -375,25 +391,22 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
         count: "4",
       },
     ],
-    timelineEntries2: [
-      {
-        id: "1",
-        meta: "Jo Marsh · Wed 11 Nov, 9:02 am",
-        what: "Reminder emailed to accounts about INV‑1019",
-      },
-      {
-        id: "2",
-        meta: "Jo Marsh · Wed 25 Nov, 9:15 am",
-        what: "Reminder emailed to accounts about INV‑1019 and INV‑1024",
-      },
-    ],
+    unpaidCount: "4",
+    unpaid: 186200,
+    overdueCount: "3",
+    oldestDays: "34",
+    overdue: 124350,
+    termsDays: "14",
+    usualTimeToPay: "47 days",
   },
+  /** Frame 51358. */
   emailed: {
     subtitle2: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title10: "Cooks River Realty",
@@ -407,6 +420,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -414,15 +428,22 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
         count: "4",
       },
     ],
-    value: 186200,
+    unpaidCount: "4",
+    unpaid: 186200,
     currency: "AUD",
     attentionLabel: "Needs attention",
+    overdueCount: "3",
+    oldestDays: "34",
+    overdue: 124350,
+    termsDays: "14",
+    usualTimeToPay: "47 days",
     workRows: [
       {
         id: "1",
@@ -509,15 +530,22 @@ export const fixture = {
     count3: 5,
     detail4: "0403 555 611",
     name: "Nadia Haddad",
-    note: "nadia@cooksriver.example",
+    note2: "nadia@cooksriver.example",
     detail5: "02 9555 0189",
     name2: "Accounts at Cooks River Realty",
-    note2: "accounts@cooksriver.example",
+    note3: "accounts@cooksriver.example",
     detail6: "Paid in about 47 days over the last 12 months",
     name3: "14 days from the invoice date",
     detail7: "Work orders come by email from orders@cooksriver.example",
     name4: "$350 on a work order",
-    timelineEntries2: [
+    agency: "Cooks River Realty",
+    agency2: "Cooks River Realty",
+    attached: "With the 3 invoices",
+    subject: "Statement from Marsh Plumbing & Gas: $1,243.50 overdue",
+    text: "Hi, three invoices for Cooks River Realty are past their 14-day terms:\n\nINV‑1019 · M‑2231 · 104 Illawarra Road · $512.00 · due 4 Nov, 34 days overdue\nINV‑1024 · M‑2244 · 12 Constitution Road · $396.00 · due 16 Nov, 22 days overdue\nINV‑1033 · M‑2251 · 104 Illawarra Road · $335.50 · due 27 Nov, 11 days overdue\n\nThe total overdue is $1,243.50. Could you pay these this week, or tell us what is holding them up? INV‑1040 for $618.50 is due on 14 Dec.",
+    agency3: "Cooks River Realty",
+    name5: "Nadia Haddad",
+    timelineEntries: [
       {
         id: "1",
         meta: "Jo Marsh · Wed 11 Nov, 9:02 am",
@@ -530,12 +558,14 @@ export const fixture = {
       },
     ],
     detail: "4 invoices",
+    value: 186200,
     detail2: "3 invoices, oldest 34 days",
     value2: 124350,
     attentionLabel2: "Needs attention",
     detail3: "Terms are 14 days",
     value3: "47 days",
     attentionLabel3: "Needs attention",
+    note: "Statement emailed today, 10:05 am",
     count4: "$1,243.50 overdue",
     subtitle: "Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     recordTabs: [
@@ -547,6 +577,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -554,6 +585,7 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
@@ -561,6 +593,7 @@ export const fixture = {
       },
       {
         id: "4",
+        countValue: "3",
         label: "Properties",
         active: false,
         hasCount: true,
@@ -571,21 +604,6 @@ export const fixture = {
         label: "History",
         active: false,
         hasCount: false,
-      },
-    ],
-    attached: "With the 3 invoices",
-    subject: "Statement from Marsh Plumbing & Gas: $1,243.50 overdue",
-    text: "Hi, three invoices for Cooks River Realty are past their 14-day terms:\n\nINV‑1019 · M‑2231 · 104 Illawarra Road · $512.00 · due 4 Nov, 34 days overdue\nINV‑1024 · M‑2244 · 12 Constitution Road · $396.00 · due 16 Nov, 22 days overdue\nINV‑1033 · M‑2251 · 104 Illawarra Road · $335.50 · due 27 Nov, 11 days overdue\n\nThe total overdue is $1,243.50. Could you pay these this week, or tell us what is holding them up? INV‑1040 for $618.50 is due on 14 Dec.",
-    timelineEntries: [
-      {
-        id: "1",
-        meta: "Jo Marsh · Wed 11 Nov, 9:02 am",
-        what: "Reminder emailed to accounts about INV‑1019",
-      },
-      {
-        id: "2",
-        meta: "Jo Marsh · Wed 25 Nov, 9:15 am",
-        what: "Reminder emailed to accounts about INV‑1019 and INV‑1024",
       },
     ],
     emailed: true,

@@ -551,6 +551,20 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   `underline`; on a phone, `textDecorationLine`).
 - These are the web's. A phone part takes its press and its accessibility from `--press`.
 
+- **A text layer on a screen is a product word or sample data** (stage 96 step 13). A product word
+  is the same for every business running the product (a label, a heading, a setting's sentence, an
+  empty state, an alert): the layer is named by its word key, `trade.<screen>.<what>`, and its words
+  are in the product's words files (`packs/<pack>/messages/en.ts`, a waiting screen's beside it). Sample
+  data is what one business's records say (a name, an address, a count, a day, a job's title): the
+  layer is named `{field}`, and the screen is given it (a prop, or a field of a list's rows; the
+  fixture holds the design's sample). Words with data in them are a product word with values, named
+  with their words: `trade.workOrders.crewStarts: {person} starts in {suburb}.`, each `{name}` data.
+  Money, a day or a clock among them is drawn by the display helpers, so the design writes it as they
+  do (`$1,840.00`, `Wed 9 Dec`, `2:15 pm`); an amount the house writes round (a spending limit,
+  `$500`) is drawn round. An option's value (an `OptionCard`'s) is data, words a row may leave out
+  (a chip's `Window ends {ends}`) are drawn when the row gives their values, and the values of a
+  toast's words are the action's to give, not the screen's.
+
 After a change to the generator's rules, `node design/tools/gen.mjs --write` writes every marked
 region again from its design; `--check` (in `pnpm lint`) fails while one differs.
 

@@ -4,6 +4,7 @@
 import type { AgencyViewProps } from "./agency.tsx";
 
 export const fixture = {
+  /** Frame 49536. */
   main: {
     detail: "4 invoices",
     value: 186200,
@@ -75,13 +76,13 @@ export const fixture = {
     count2: 1,
     detail4: "0403 555 611",
     name: "Nadia Haddad",
-    note: "nadia@cooksriver.example",
+    note: "Last reminder emailed 25 Nov",
     detail5: "02 9555 0189",
     name2: "Accounts at Cooks River Realty",
-    note2: "accounts@cooksriver.example",
+    note2: "nadia@cooksriver.example",
     detail6: "Paid in about 47 days over the last 12 months",
     name3: "14 days from the invoice date",
-    note3: "accounts@innerwest.example",
+    note3: "accounts@cooksriver.example",
     detail7: "Work orders come by email from orders@cooksriver.example",
     name4: "$350 on a work order",
     detail8: "Work orders come by email from maintenance@innerwest.example",
@@ -97,6 +98,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -104,6 +106,7 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
@@ -111,6 +114,7 @@ export const fixture = {
       },
       {
         id: "4",
+        countValue: "3",
         label: "Properties",
         active: false,
         hasCount: true,
@@ -135,6 +139,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -142,12 +147,20 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
         count: "4",
       },
     ],
+    unpaidCount: "4",
+    unpaid: 186200,
+    overdueCount: "3",
+    oldestDays: "34",
+    overdue: 124350,
+    termsDays: "14",
+    usualTimeToPay: "47 days",
     workRows: [
       {
         id: "1",
@@ -232,6 +245,7 @@ export const fixture = {
     count3: 5,
     count4: "$1,243.50 overdue",
   },
+  /** Frame 52531. */
   mainPhone: {
     detail: "4 invoices",
     value: 186200,
@@ -303,13 +317,13 @@ export const fixture = {
     count2: 1,
     detail4: "0403 555 611",
     name: "Nadia Haddad",
-    note: "nadia@cooksriver.example",
+    note: "Last reminder emailed 25 Nov",
     detail5: "02 9555 0189",
     name2: "Accounts at Cooks River Realty",
-    note2: "accounts@cooksriver.example",
+    note2: "nadia@cooksriver.example",
     detail6: "Paid in about 47 days over the last 12 months",
     name3: "14 days from the invoice date",
-    note3: "accounts@innerwest.example",
+    note3: "accounts@cooksriver.example",
     detail7: "Work orders come by email from orders@cooksriver.example",
     name4: "$350 on a work order",
     detail8: "Work orders come by email from maintenance@innerwest.example",
@@ -325,6 +339,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -332,6 +347,7 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
@@ -339,6 +355,7 @@ export const fixture = {
       },
       {
         id: "4",
+        countValue: "3",
         label: "Properties",
         active: false,
         hasCount: true,
@@ -446,6 +463,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -453,13 +471,22 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
         count: "4",
       },
     ],
+    unpaidCount: "4",
+    unpaid: 186200,
+    overdueCount: "3",
+    oldestDays: "34",
+    overdue: 124350,
+    termsDays: "14",
+    usualTimeToPay: "47 days",
   },
+  /** Frame 50134. */
   nothingOverdue: {
     subtitle2: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title10: "Cooks River Realty",
@@ -473,6 +500,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "5",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -480,15 +508,22 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "4",
         label: "Invoices",
         active: false,
         hasCount: true,
         count: "4",
       },
     ],
-    value: 160500,
+    unpaidCount: "4",
+    unpaid: 186200,
     currency: "AUD",
     attentionLabel: "Needs attention",
+    overdueCount: "3",
+    oldestDays: "34",
+    overdue: 124350,
+    termsDays: "14",
+    usualTimeToPay: "47 days",
     workRows: [
       {
         id: "1",
@@ -575,21 +610,23 @@ export const fixture = {
     count3: 5,
     detail4: "0402 555 318",
     name: "Hannah Lim",
-    note: "3 open work orders",
+    note2: "1 open work order",
     detail5: "0411 555 207",
     name2: "Marcus Reid",
-    note2: "1 open work order",
+    note3: "accounts@innerwest.example",
     detail6: "02 9555 0171",
     name3: "Accounts at Inner West Property Co",
     detail7: "Paid in about 21 days over the last 12 months",
     name4: "30 days from the invoice date",
     detail: "3 invoices",
+    value: 160500,
     detail2: "Nothing overdue",
     value2: 0,
     attentionLabel2: "Needs attention",
     detail3: "Terms are 30 days",
     value3: "21 days",
     attentionLabel3: "Needs attention",
+    note: "3 open work orders",
     count4: "$1,243.50 overdue",
     subtitle: "Newtown · 02 9555 0170 · payment terms 30 days",
     recordTabs: [
@@ -601,6 +638,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "4",
         label: "Work orders",
         active: false,
         hasCount: true,
@@ -608,6 +646,7 @@ export const fixture = {
       },
       {
         id: "3",
+        countValue: "3",
         label: "Invoices",
         active: false,
         hasCount: true,
@@ -615,6 +654,7 @@ export const fixture = {
       },
       {
         id: "4",
+        countValue: "3",
         label: "Properties",
         active: false,
         hasCount: true,
@@ -683,7 +723,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    note3: "accounts@innerwest.example",
     detail8: "Work orders come by email from maintenance@innerwest.example",
     name5: "$500 on a work order",
     title8: "Inner West Property Co",

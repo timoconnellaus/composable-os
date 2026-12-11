@@ -7,8 +7,8 @@ import after from "./assets/9de77fec4f941009.jpg";
 import type { JobReportViewProps } from "./job-report.tsx";
 
 export const fixture = {
+  /** Frame 55690. */
   main: {
-    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -21,6 +21,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "1",
         label: "Visits",
         active: false,
         hasCount: true,
@@ -45,24 +46,31 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    photos3: [
+    agency: "Cooks River Realty",
+    person: "Dale",
+    count: 1,
+    photos2: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
       {
         id: "2",
-        picture: after,
         caption: "After: new washer and O-ring, no drip",
+        picture: after,
       },
     ],
+    name: "Nadia Haddad",
+    text: "Dale, the job report for the garden tap at 3/41 Wardell Road needs a photo of the finished tap for Cooks River. Can you send me one today?",
+    name2: "Email job report to Nadia Haddad",
+    phone: "0400 555 172",
     emailTo: "Nadia Haddad, nadia@cooksriver.example",
+    name3: "Nadia Haddad",
     from: "Marsh Plumbing & Gas",
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "M‑2266 · 8 December 2026",
-    title2: "Job report",
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
@@ -78,11 +86,11 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos4: [
+    photos3: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
     ],
     reportSections: [
@@ -118,42 +126,37 @@ export const fixture = {
       },
     ],
     subtitle: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
+    caption2: "Before: tap dripping at the spindle",
     photos: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
         picture: before,
         pick: "picked",
-        caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        caption: "After: new washer and O-ring, no drip",
         picture: after,
         pick: "picked",
-        caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        caption: "Garden hose taken off for the job",
         picture: hose,
         pick: "left out",
-        caption: "Garden hose taken off for the job",
       },
     ],
+    whatWeFoundAndDid:
+      "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak.",
+    notes:
+      "Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two.",
+    recommendations: "The tap body is worn. It will need replacing within a year or two.",
     cost: "$185.00 including GST, within the $250 limit",
-    photos2: [
-      {
-        id: "1",
-        picture: before,
-        caption: "Before: tap dripping at the spindle",
-      },
-      {
-        id: "2",
-        picture: after,
-        caption: "After: new washer and O-ring, no drip",
-      },
-    ],
+    picture2: before,
   },
+  /** Frame 56766. */
   mainPhone: {
-    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -166,6 +169,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "1",
         label: "Visits",
         active: false,
         hasCount: true,
@@ -190,24 +194,31 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    photos3: [
+    agency: "Cooks River Realty",
+    person: "Dale",
+    count: 1,
+    photos2: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
       {
         id: "2",
-        picture: after,
         caption: "After: new washer and O-ring, no drip",
+        picture: after,
       },
     ],
+    name: "Nadia Haddad",
+    text: "Dale, the job report for the garden tap at 3/41 Wardell Road needs a photo of the finished tap for Cooks River. Can you send me one today?",
+    name2: "Email job report to Nadia Haddad",
+    phone: "0400 555 172",
     emailTo: "Nadia Haddad, nadia@cooksriver.example",
+    name3: "Nadia Haddad",
     from: "Marsh Plumbing & Gas",
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "M‑2266 · 8 December 2026",
-    title2: "Job report",
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
@@ -223,11 +234,11 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos4: [
+    photos3: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
     ],
     reportSections: [
@@ -263,42 +274,37 @@ export const fixture = {
       },
     ],
     subtitle: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
+    caption2: "Before: tap dripping at the spindle",
     photos: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
         picture: before,
         pick: "picked",
-        caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        caption: "After: new washer and O-ring, no drip",
         picture: after,
         pick: "picked",
-        caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        caption: "Garden hose taken off for the job",
         picture: hose,
         pick: "left out",
-        caption: "Garden hose taken off for the job",
       },
     ],
+    whatWeFoundAndDid:
+      "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak.",
+    notes:
+      "Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two.",
+    recommendations: "The tap body is worn. It will need replacing within a year or two.",
     cost: "$185.00 including GST, within the $250 limit",
-    photos2: [
-      {
-        id: "1",
-        picture: before,
-        caption: "Before: tap dripping at the spindle",
-      },
-      {
-        id: "2",
-        picture: after,
-        caption: "After: new washer and O-ring, no drip",
-      },
-    ],
+    picture2: before,
   },
+  /** Frame 56330. */
   noPhoto: {
-    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -311,6 +317,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "1",
         label: "Visits",
         active: false,
         hasCount: true,
@@ -338,30 +345,36 @@ export const fixture = {
     photos: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
         picture: before,
         pick: "picked",
-        caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        caption: "After: new washer and O-ring, no drip",
         picture: after,
         pick: "picked",
-        caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        caption: "Garden hose taken off for the job",
         picture: hose,
         pick: "left out",
-        caption: "Garden hose taken off for the job",
       },
     ],
+    whatWeFoundAndDid:
+      "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak.",
+    person: "Dale",
+    notes:
+      "Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two.",
+    recommendations: "The tap body is worn. It will need replacing within a year or two.",
     cost: "$185.00 including GST, within the $250 limit",
     emailTo: "Nadia Haddad, nadia@cooksriver.example",
+    name2: "Dale Nguyen",
     from: "Marsh Plumbing & Gas",
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "M‑2266 · 8 December 2026",
-    title2: "Job report",
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
@@ -377,11 +390,11 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos3: [
+    photos2: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
     ],
     reportSections: [
@@ -417,29 +430,25 @@ export const fixture = {
       },
     ],
     subtitle: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
-    photos2: [
+    name: "Dale Nguyen",
+    agency: "Cooks River Realty",
+    count: 1,
+    text: "Dale, the job report for the garden tap at 3/41 Wardell Road needs a photo of the finished tap for Cooks River. Can you send me one today?",
+    phone: "0400 555 172",
+    name3: "Nadia Haddad",
+    photos3: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
-      },
-      {
-        id: "2",
-        picture: after,
-        caption: "After: new washer and O-ring, no drip",
+        picture: before,
       },
     ],
-    photos4: [
-      {
-        id: "1",
-        picture: before,
-        caption: "Before: tap dripping at the spindle",
-      },
-    ],
+    caption2: "Before: tap dripping at the spindle",
     noPhoto: true,
+    picture2: before,
   },
+  /** Frame 57000. */
   noPhotoPhone: {
-    picture2: before,
     subtitle2:
       "Work done, job report not sent · 3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
     title: "Garden tap leaking at the wall",
@@ -452,6 +461,7 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "1",
         label: "Visits",
         active: false,
         hasCount: true,
@@ -479,30 +489,36 @@ export const fixture = {
     photos: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
         picture: before,
         pick: "picked",
-        caption: "Before: tap dripping at the spindle",
       },
       {
         id: "2",
+        caption: "After: new washer and O-ring, no drip",
         picture: after,
         pick: "picked",
-        caption: "After: new washer and O-ring, no drip",
       },
       {
         id: "3",
+        caption: "Garden hose taken off for the job",
         picture: hose,
         pick: "left out",
-        caption: "Garden hose taken off for the job",
       },
     ],
+    whatWeFoundAndDid:
+      "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. Dale tested it for 10 minutes at full pressure with no leak.",
+    person: "Dale",
+    notes:
+      "Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two.",
+    recommendations: "The tap body is worn. It will need replacing within a year or two.",
     cost: "$185.00 including GST, within the $250 limit",
     emailTo: "Nadia Haddad, nadia@cooksriver.example",
+    name2: "Dale Nguyen",
     from: "Marsh Plumbing & Gas",
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "M‑2266 · 8 December 2026",
-    title2: "Job report",
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
@@ -518,11 +534,11 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos3: [
+    photos2: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
     ],
     reportSections: [
@@ -558,25 +574,21 @@ export const fixture = {
       },
     ],
     subtitle: "3/41 Wardell Road, Dulwich Hill · Cooks River M‑2266",
-    photos2: [
+    name: "Dale Nguyen",
+    agency: "Cooks River Realty",
+    count: 1,
+    text: "Dale, the job report for the garden tap at 3/41 Wardell Road needs a photo of the finished tap for Cooks River. Can you send me one today?",
+    phone: "0400 555 172",
+    name3: "Nadia Haddad",
+    caption2: "Before: tap dripping at the spindle",
+    photos3: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
-      },
-      {
-        id: "2",
-        picture: after,
-        caption: "After: new washer and O-ring, no drip",
-      },
-    ],
-    photos4: [
-      {
-        id: "1",
         picture: before,
-        caption: "Before: tap dripping at the spindle",
       },
     ],
     noPhoto: true,
+    picture2: before,
   },
 } satisfies Record<string, Partial<JobReportViewProps>>;

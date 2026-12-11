@@ -6,7 +6,7 @@ import type { TextNotSentViewProps } from "./text-not-sent.tsx";
 export const fixture = {
   /** Frame 75941. */
   main: {
-    pageCount: 7,
+    pageCount: "7",
     workRows: [
       {
         id: "1",
@@ -68,5 +68,14 @@ export const fixture = {
     title8: "Leak under the bathroom vanity",
     description:
       "104 Illawarra Road, Marrickville · Cooks River M‑2284 · booked Thu 10 Dec, 12 to 2 pm, Priya, with M‑2270",
+    phone: "0447 555 126",
+    time: "2026-12-08T09:14:00+11:00",
+    timeZone: "Australia/Sydney",
+    person: "Nadia Haddad",
+    name: "Grace O'Neill",
+    how: "Tenant · text to 0447 555 126, not delivered",
+    who: "Grace O'Neill",
+    words:
+      "Hi Grace, you're booked: Marsh Plumbing & Gas will come Thu 10 Dec between 12 and 2 pm and fix the leak under your bathroom vanity in the same visit as the shower head. Your plumber will text when they are on the way. Reply here if you need to change it.",
   },
 } satisfies Record<string, Partial<TextNotSentViewProps>>;

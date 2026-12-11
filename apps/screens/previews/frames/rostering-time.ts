@@ -7,8 +7,8 @@ export const fixture = {
   /** Frame 236402. */
   main: {
     weekTitle: "Week to Sunday 6 December",
-    toApprove: "5",
     detail: "All 5 are in",
+    toApprove: "5",
     attentionLabel: "Needs attention",
     detail2: "Rostered 186 h",
     hoursWorked: "190 h",
@@ -79,15 +79,17 @@ export const fixture = {
   /** Frame 236828. */
   mainPhone: {
     weekTitle: "Week to Sunday 6 December",
-    toApprove: "5",
     detail: "All 5 are in",
+    toApprove: "5",
     attentionLabel: "Needs attention",
     detail2: "Rostered 186 h",
+    hoursWorked: "190 h",
     attentionLabel2: "Needs attention",
     detail3: "Priya Shah 4 h, Sam Okafor 2 h",
     overtime: "6 h",
     attentionLabel3: "Needs attention",
     detail4: "Timesheets close Tue 5 pm",
+    payRun: "2026-12-09",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -145,7 +147,5 @@ export const fixture = {
       },
     ],
     count3: 2,
-    hoursWorked: "190 h",
-    payRun: "2026-12-09",
   },
 } satisfies Record<string, Partial<TimesheetsViewProps>>;
