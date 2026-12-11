@@ -10,6 +10,7 @@ export const fixture = {
     value: "Warehouse",
     detail2: "Sam Okafor",
     value2: "Van 1",
+    count: "3",
     quantityRows: [
       {
         id: "1",
@@ -33,5 +34,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    place: "Warehouse",
+    count2: 3,
   },
 } satisfies Record<string, Partial<AskWarehouseViewProps>>;

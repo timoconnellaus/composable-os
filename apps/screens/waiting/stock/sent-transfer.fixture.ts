@@ -6,18 +6,21 @@ import type { SentTransferViewProps } from "./sent-transfer.tsx";
 export const fixture = {
   /** Frame 122082. */
   main: {
-    transfersLine: "Sent today 4:10 pm · Priya Shah to receive",
+    when: "today 4:10 pm",
+    person: "Priya Shah",
     title: "Van 1 to Van 3",
     stockRows: [
       {
         id: "1",
         detail: "Length",
+        quantity: "1",
         title: "Copper tube 15 mm, 3 m",
         divider: false,
       },
       {
         id: "2",
         detail: "Length",
+        quantity: "1",
         title: "Copper tube 20 mm, 3 m",
         divider: true,
       },

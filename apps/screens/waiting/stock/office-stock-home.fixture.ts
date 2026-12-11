@@ -7,12 +7,16 @@ export const fixture = {
   /** Frame 98915. */
   main: {
     detail: "2 with none left in a van",
+    value: "5",
     attentionLabel: "Needs attention",
     detail2: "10 items to load since Fri 4 Dec",
+    value2: "3",
     attentionLabel2: "Needs attention",
     detail3: "Both asked for today",
+    value3: "2",
     attentionLabel3: "Needs attention",
     detail4: "To check, from Van 3 on Fri 4 Dec",
+    value4: "2",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -109,12 +113,16 @@ export const fixture = {
   /** Frame 99420. */
   mainPhone: {
     detail: "2 with none left in a van",
+    value: "5",
     attentionLabel: "Needs attention",
     detail2: "10 items to load since Fri 4 Dec",
+    value2: "3",
     attentionLabel2: "Needs attention",
     detail3: "Both asked for today",
+    value3: "2",
     attentionLabel3: "Needs attention",
     detail4: "To check, from Van 3 on Fri 4 Dec",
+    value4: "2",
     attentionLabel4: "Needs attention",
     workRows: [
       {

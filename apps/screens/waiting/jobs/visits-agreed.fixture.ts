@@ -6,11 +6,12 @@ import type { VisitsAgreedViewProps } from "./visits-agreed.tsx";
 export const fixture = {
   /** Frame 39553. */
   main: {
-    timeZone: "Australia/Sydney",
     description:
       "Tenant · Cooks River M‑2284 · 104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
     title: "Grace O'Neill",
     phone: "0447 555 126",
+    timeZone: "Australia/Sydney",
+    when: "Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
         id: "1",

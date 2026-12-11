@@ -6,17 +6,17 @@ import type { TimeOffViewProps } from "../../../../packs/rostering/blocks/roster
 export const fixture = {
   /** Frame 242757. */
   main: {
-    toAnswer: "1",
     detail: "Asked Mon 7 Dec",
+    toAnswer: "1",
     attentionLabel: "Needs attention",
-    awayThisWeek: "1",
     detail2: "Liam Kelly, TAFE on Thu",
+    awayThisWeek: "1",
     attentionLabel2: "Needs attention",
-    nextClose: "2026-12-24",
     detail3: "To Sun 3 Jan",
+    nextClose: "2026-12-24",
     attentionLabel3: "Needs attention",
-    leaveOwed: "61 days",
     detail4: "Across 5 people",
+    leaveOwed: "61 days",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -83,17 +83,17 @@ export const fixture = {
   },
   /** Frame 243183. */
   mainPhone: {
-    toAnswer: "1",
     detail: "Asked Mon 7 Dec",
+    toAnswer: "1",
     attentionLabel: "Needs attention",
-    awayThisWeek: "1",
     detail2: "Liam Kelly, TAFE on Thu",
+    awayThisWeek: "1",
     attentionLabel2: "Needs attention",
-    nextClose: "2026-12-24",
     detail3: "To Sun 3 Jan",
+    nextClose: "2026-12-24",
     attentionLabel3: "Needs attention",
-    leaveOwed: "61 days",
     detail4: "Across 5 people",
+    leaveOwed: "61 days",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -160,17 +160,17 @@ export const fixture = {
   },
   /** Frame 256186. */
   added: {
-    toAnswer: "1",
     detail: "Asked Mon 7 Dec",
+    toAnswer: "1",
     attentionLabel: "Needs attention",
-    awayThisWeek: "1",
     detail2: "Liam Kelly, TAFE on Thu",
+    awayThisWeek: "1",
     attentionLabel2: "Needs attention",
-    nextClose: "2026-12-24",
     detail3: "To Sun 3 Jan",
+    nextClose: "2026-12-24",
     attentionLabel3: "Needs attention",
-    leaveOwed: "58 days",
     detail4: "Across 5 people",
+    leaveOwed: "58 days",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -247,17 +247,17 @@ export const fixture = {
   },
   /** Frame 256588. */
   addedPhone: {
-    toAnswer: "1",
     detail: "Asked Mon 7 Dec",
+    toAnswer: "1",
     attentionLabel: "Needs attention",
-    awayThisWeek: "1",
     detail2: "Liam Kelly, TAFE on Thu",
+    awayThisWeek: "1",
     attentionLabel2: "Needs attention",
-    nextClose: "2026-12-24",
     detail3: "To Sun 3 Jan",
+    nextClose: "2026-12-24",
     attentionLabel3: "Needs attention",
-    leaveOwed: "58 days",
     detail4: "Across 5 people",
+    leaveOwed: "58 days",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -334,17 +334,17 @@ export const fixture = {
   },
   /** Frame 244998. */
   empty: {
-    toAnswer: "1",
     detail: "Asked Mon 7 Dec",
+    toAnswer: "1",
     attentionLabel: "Needs attention",
-    awayThisWeek: "1",
     detail2: "Liam Kelly, TAFE on Thu",
+    awayThisWeek: "1",
     attentionLabel2: "Needs attention",
-    nextClose: "2026-12-24",
     detail3: "To Sun 3 Jan",
+    nextClose: "2026-12-24",
     attentionLabel3: "Needs attention",
-    leaveOwed: "61 days",
     detail4: "Across 5 people",
+    leaveOwed: "61 days",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -412,17 +412,17 @@ export const fixture = {
   },
   /** Frame 245424. */
   emptyPhone: {
-    toAnswer: "1",
     detail: "Asked Mon 7 Dec",
+    toAnswer: "1",
     attentionLabel: "Needs attention",
-    awayThisWeek: "1",
     detail2: "Liam Kelly, TAFE on Thu",
+    awayThisWeek: "1",
     attentionLabel2: "Needs attention",
-    nextClose: "2026-12-24",
     detail3: "To Sun 3 Jan",
+    nextClose: "2026-12-24",
     attentionLabel3: "Needs attention",
-    leaveOwed: "61 days",
     detail4: "Across 5 people",
+    leaveOwed: "61 days",
     attentionLabel4: "Needs attention",
     workRows: [
       {

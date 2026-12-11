@@ -53,6 +53,40 @@ export function WorkOrders({ jobs }: { jobs: Pick<JobsHooks, "useOpenJobs" | "us
       queueGroups3={rows}
       queueGroups4={groups}
       newPress={{ hidden: true }}
+      // The open work order's sheets (texting the tenant, offering times, the approval email and a
+      // new work order) are not drawn yet: their data waits on texts and mail on a job.
+      name12=""
+      name13=""
+      person=""
+      agency=""
+      when=""
+      value=""
+      detail=""
+      name14=""
+      timeToOffer=""
+      person2=""
+      suburb=""
+      secondTimeToOffer=""
+      person3=""
+      suburb2=""
+      text=""
+      name15=""
+      phone=""
+      cost={0}
+      currency="AUD"
+      diff={0}
+      limit={0}
+      when2=""
+      timeZone={null}
+      body=""
+      meta=""
+      what=""
+      attached=""
+      subject=""
+      propertyManager=""
+      value2={0}
+      agency2=""
+      placeholder=""
     />
   );
 }

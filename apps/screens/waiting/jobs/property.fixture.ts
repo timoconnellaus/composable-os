@@ -4,6 +4,7 @@
 import type { PropertyViewProps } from "./property.tsx";
 
 export const fixture = {
+  /** Frame 43372. */
   main: {
     queueGroups: [
       {
@@ -24,23 +25,29 @@ export const fixture = {
     name: "Amy Tran",
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
+    detail3: "Nadia Haddad · 0403 555 611",
+    name3: "Cooks River Realty",
+    note: "3 work orders since July 2026 · $324.00 so far",
+    name4: "Key in the lockbox by the gas meter",
     count3: "2 open work orders",
     subtitle: "Cooks River Realty · 6 work orders since November 2025",
-    title: "5/212 Enmore Road, Enmore",
+    title2: "5/212 Enmore Road, Enmore",
     recordTabs: [
       {
         id: "1",
+        countValue: "6",
         label: "Work orders",
         active: true,
-        count: "6",
         hasCount: true,
+        count: "6",
       },
       {
         id: "2",
+        countValue: "23",
         label: "Photos",
         active: false,
-        count: "23",
         hasCount: true,
+        count: "23",
       },
       {
         id: "3",
@@ -51,6 +58,7 @@ export const fixture = {
     ],
     subtitle2: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
     title7: "3/41 Wardell Road, Dulwich Hill",
+    note5: "$324.00 since July 2026",
     currency: "AUD",
     workRows: [
       {
@@ -106,12 +114,13 @@ export const fixture = {
       },
     ],
     count2: 3,
-    note: "Home after 3 pm on weekdays",
-    note2: "Asked in October to be told before any job over $300",
-    detail3: "Nadia Haddad · 0403 555 611",
-    name3: "Cooks River Realty",
-    note3: "Usual spending limit $350",
+    note2: "Home after 3 pm on weekdays",
+    note3: "Asked in October to be told before any job over $300",
+    note4: "Usual spending limit $350",
+    detail4: "The agency gives the code. Small dog in the back yard.",
+    title: "5/212 Enmore Road, Enmore",
   },
+  /** Frame 45283. */
   mainPhone: {
     queueGroups: [
       {
@@ -132,23 +141,29 @@ export const fixture = {
     name: "Amy Tran",
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
+    detail3: "Nadia Haddad · 0403 555 611",
+    name3: "Cooks River Realty",
+    note: "3 work orders since July 2026 · $324.00 so far",
+    name4: "Key in the lockbox by the gas meter",
     count3: "2 open work orders",
     subtitle: "Cooks River Realty · 6 work orders since November 2025",
-    title: "5/212 Enmore Road, Enmore",
+    title2: "5/212 Enmore Road, Enmore",
     recordTabs: [
       {
         id: "1",
+        countValue: "6",
         label: "Work orders",
         active: true,
-        count: "6",
         hasCount: true,
+        count: "6",
       },
       {
         id: "2",
+        countValue: "23",
         label: "Photos",
         active: false,
-        count: "23",
         hasCount: true,
+        count: "23",
       },
       {
         id: "3",
@@ -212,24 +227,27 @@ export const fixture = {
       },
     ],
     count2: 3,
-    note: "Home after 3 pm on weekdays",
-    note2: "Asked in October to be told before any job over $300",
-    detail3: "Nadia Haddad · 0403 555 611",
-    name3: "Cooks River Realty",
-    note3: "Usual spending limit $350",
+    note2: "Home after 3 pm on weekdays",
+    note3: "Asked in October to be told before any job over $300",
+    note4: "Usual spending limit $350",
+    detail4: "The agency gives the code. Small dog in the back yard.",
     title7: "3/41 Wardell Road, Dulwich Hill",
     subtitle2: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
+    note5: "$324.00 since July 2026",
+    title: "5/212 Enmore Road, Enmore",
   },
+  /** Frame 43855. */
   firstOrder: {
     subtitle2: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
     title7: "3/41 Wardell Road, Dulwich Hill",
     recordTabs: [
       {
         id: "1",
+        countValue: "1",
         label: "Work orders",
         active: true,
-        count: "1",
         hasCount: true,
+        count: "1",
       },
       {
         id: "2",
@@ -244,6 +262,7 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    note5: "$324.00 since July 2026",
     currency: "AUD",
     workRows: [
       {
@@ -301,13 +320,16 @@ export const fixture = {
     count2: 3,
     detail: "0431 555 290",
     name: "Sofia Rossi",
-    note: "Home after 3 pm on weekdays",
+    note2: "Home after 3 pm on weekdays",
     detail2: "Pays through Inner West Property Co",
     name2: "Greg Pappas",
-    note2: "Asked in October to be told before any job over $300",
-    detail3: "Nadia Haddad · 0403 555 611",
-    name3: "Cooks River Realty",
-    note3: "Usual spending limit $350",
+    note3: "Asked in October to be told before any job over $300",
+    detail3: "Hannah Lim · 0402 555 318",
+    name3: "Inner West Property Co",
+    note4: "Usual spending limit $350",
+    detail4: "The agency gives the code. Small dog in the back yard.",
+    name4: "Nothing written yet",
+    note: "Usual spending limit $500",
     count3: "1 open work order",
     subtitle: "Inner West Property Co · first work order here",
     queueGroups: [
@@ -325,7 +347,8 @@ export const fixture = {
         ],
       },
     ],
-    title: "5/212 Enmore Road, Enmore",
+    title2: "5/212 Enmore Road, Enmore",
     firstOrder: true,
+    title: "5/212 Enmore Road, Enmore",
   },
 } satisfies Record<string, Partial<PropertyViewProps>>;

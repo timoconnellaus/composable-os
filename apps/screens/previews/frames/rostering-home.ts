@@ -6,18 +6,18 @@ import type { TeamHomeViewProps } from "../../../../packs/rostering/blocks/roste
 export const fixture = {
   /** Frame 220436. */
   main: {
-    workingToday: "6",
-    timeToApprove: "5",
-    hoursLastWeek: "190 h",
-    timeOffToAnswer: "1",
     detail: "4 in the vans, 11 visits",
-    attentionLabel: "Working today",
+    workingToday: "6",
+    attentionLabel: "Needs attention",
     detail2: "Week to Sun 6 Dec",
-    attentionLabel2: "Timesheets to approve",
+    timeToApprove: "5",
+    attentionLabel2: "Needs attention",
     detail3: "6 h of it overtime",
-    attentionLabel3: "Hours last week",
+    hoursLastWeek: "190 h",
+    attentionLabel3: "Needs attention",
     detail4: "Asked Mon 7 Dec",
-    attentionLabel4: "Time off to answer",
+    timeOffToAnswer: "1",
+    attentionLabel4: "Needs attention",
     workRows: [
       {
         id: "1",
@@ -91,18 +91,18 @@ export const fixture = {
   },
   /** Frame 220948. */
   mainPhone: {
-    workingToday: "6",
-    timeToApprove: "5",
-    hoursLastWeek: "190 h",
-    timeOffToAnswer: "1",
     detail: "4 in the vans, 11 visits",
-    attentionLabel: "Working today",
+    workingToday: "6",
+    attentionLabel: "Needs attention",
     detail2: "Week to Sun 6 Dec",
-    attentionLabel2: "Timesheets to approve",
+    timeToApprove: "5",
+    attentionLabel2: "Needs attention",
     detail3: "6 h of it overtime",
-    attentionLabel3: "Hours last week",
+    hoursLastWeek: "190 h",
+    attentionLabel3: "Needs attention",
     detail4: "Asked Mon 7 Dec",
-    attentionLabel4: "Time off to answer",
+    timeOffToAnswer: "1",
+    attentionLabel4: "Needs attention",
     workRows: [
       {
         id: "1",

@@ -265,6 +265,8 @@ export function ScheduleWeek({
         }))}
         crewWeeks={desk}
         crewWeeks4={desk}
+        crewWeeks6={desk}
+        timeZone={zone}
         toggleGroupItems={days.map((day) => ({
           id: day,
           day: dayName(day),

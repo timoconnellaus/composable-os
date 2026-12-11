@@ -159,6 +159,27 @@ export function BookVisit({
             {formatMinutes(m)}
           </SelectItem>
         ))}
+        // The chosen choice's words, drawn until a select has its value.
+        typeOfWork={type?.name ?? ""}
+        window={
+          slot
+            ? `${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(slot.startsAt, slot.endsAt, zone)}`
+            : ""
+        }
+        length={formatMinutes(length)}
+        // Who is told, and the refused and booked states' data, wait for texts and mail on a job
+        // (the refused state is not drawn: its refusal is said in the description).
+        how=""
+        who=""
+        words=""
+        crew=""
+        address=""
+        crew2=""
+        minutes=""
+        otherAddress=""
+        workOrder=""
+        name=""
+        day=""
         radioGroupRadioGroup={{ "aria-label": "Crew" }}
         radioGroupValue={lead ?? ""}
         radioGroupOnValueChange={setLead}
