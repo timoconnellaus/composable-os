@@ -148,18 +148,15 @@ CI uses two lanes ([ADR 0630](docs/adr/0630-ci-on-namespace-runners.md)), chosen
 the first step of the `changes` job ("What changed") in `ci.yml`.
 
 - **The fast lane** is the Namespace runner profile `namespace-profile-composable-os`
-  (8 vCPU, a cache volume that holds Playwright's browsers). It runs the jobs on the critical
-  path: the four e2e shards, typecheck, and the unit shards marked `critical` in
-  `scripts/ci-unit-shards.mjs`. The profile runs only eight runners at once across all runs,
+  (4 vCPU, 8 GB, no cache volume: ADR 0630, note of 2026-12-11). It runs the jobs on the
+  critical path: the four e2e shards, typecheck, and the unit shards marked `critical` in
+  `scripts/ci-unit-shards.mjs`. The profile runs only sixteen runners at once across all runs,
   so nothing else goes there.
 - **The standard lane** is GitHub's `ubuntu-latest`. It runs every other job (lint, the npm
   packages, the landing page, the control plane, the other unit shards), plus the small jobs
   that only pick lanes, check documents or gather results.
 - **Pull requests from forks run everything on `ubuntu-latest`**, always. A stranger's change
-  never spends the project's Namespace minutes and never reaches its cache volume. Pull requests
-  from this repository's branches and pushes to `main` use both lanes.
-- **Only `main` writes the cache volume.** That is set on the runner profile in the Namespace
-  account, not in the workflow. Other branches read it.
+  never spends the project's Namespace minutes. Pull requests from this repository's branches and pushes to `main` use both lanes.
 - Turborepo's remote cache stays off: unit tests cache nothing between runs.
 - `release.yml`, `install-test.yml`, `marketing.yml`, `docs.yml`, `upstream-check.yml`, `cla.yml`,
   `fleet-operate.yml` and `fleet-staging-check.yml` run on GitHub's runners.

@@ -46,9 +46,9 @@ jobs:
   #
   # This job also picks the runners (ADR 0630; CONTRIBUTING.md, How CI is laid out). There are two
   # lanes:
-  # - `fast`, the Namespace profile (8 vCPU, a cache volume), for the jobs on the critical path:
+  # - `fast`, the Namespace profile (4 vCPU, no cache volume), for the jobs on the critical path:
   #   the e2e shards, typecheck and the unit shards marked `critical` in scripts/ci-unit-shards.mjs.
-  #   The profile runs at most eight runners at once across every run, so only those go there.
+  #   The profile runs at most sixteen runners at once across every run, so only those go there.
   # - `standard`, GitHub's runners, for every job that finishes well before the e2e shards do
   #   (lint, the npm packages, the landing page, the other unit shards).
   # This job, the documents check and the two that gather results run on GitHub's runners too:
@@ -67,8 +67,8 @@ jobs:
     steps:
       # The one place the runners are chosen.
       # - A pull request from a fork runs on GitHub's runners, always, whatever the variables say:
-      #   a stranger's change must not spend this repository's Namespace minutes or reach its cache
-      #   volume. (A pull request whose head repository is gone counts as a fork.)
+      #   a stranger's change must not spend this repository's Namespace minutes.
+      #   (A pull request whose head repository is gone counts as a fork.)
       # - Everything else (pushes to main, pull requests from this repository's branches) uses the
       #   lanes above. The repository variables CI_FAST_RUNNER and CI_STANDARD_RUNNER replace them
       #   (Settings → Secrets and variables → Actions → Variables), with no commit: set
@@ -339,7 +339,7 @@ jobs:
   # name.
   #
   # The shards start once Lint has passed. Lint runs on GitHub's runners, starts at once and takes
-  # about a minute; the shards take four of the fast lane's eight runners for about ten minutes,
+  # about a minute; the shards take four of the fast lane's sixteen runners for about ten minutes,
   # and a change that fails lint would have held them for nothing while other pull requests
   # queued. When lint fails the shards are skipped, which fails "E2E smoke (Playwright)" too.
   #
