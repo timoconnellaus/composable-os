@@ -15,6 +15,7 @@ import type { slideCheck, slideCreate, slideRemove, slides, slideUpdate } from "
 
 export * from "../slide-html.ts";
 export * from "./audio.ts";
+export * from "./pictures.ts";
 export * from "./rotation.ts";
 export * from "./screen.ts";
 export * from "./timer.ts";

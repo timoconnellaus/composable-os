@@ -2206,6 +2206,11 @@ export interface OutsideInvocationContext {
    */
   personCodes?: PersonCodeKeys;
   /**
+   * Where media originals are kept, given only to a `hostInternal` core operation's handler
+   * called by a paired screen: `screen.picture` (issue #851) hands it a slide's pictures.
+   */
+  media?: MediaStore;
+  /**
    * The public-write door's runtime (stage 29, ADR 0722), built by the adapter from the env-only
    * Turnstile secret: given only to the `intake.*` operations' handlers.
    */
@@ -2876,6 +2881,13 @@ async function invokeOutside<O extends AnyOperation>(
           : {}),
         ...(op.hostInternal === true && !op.name.startsWith("x.") && ctx.personCodes
           ? { personCodes: ctx.personCodes }
+          : {}),
+        // A screen's pictures (issue #851): only for a device's call, never the public's.
+        ...(op.hostInternal === true &&
+        !op.name.startsWith("x.") &&
+        principal.kind === "device" &&
+        ctx.media
+          ? { media: ctx.media }
           : {}),
         // The pack tool whose run made this call (ADR 0414), from the runner.
         ...(ctx.tool ? { callingTool: { ...ctx.tool } } : {}),
