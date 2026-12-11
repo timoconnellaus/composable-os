@@ -1753,6 +1753,14 @@ export interface ScreenSpec {
     /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
     tab: string;
   };
+  /**
+   * The screen is the page of this object's records (ADR 1260): a link to one of them, from
+   * search, a relation or another record, opens the screen on it (`?record=<id>`, its `recordId`
+   * prop) for whoever may open the screen, with no generic record page in between. One of the
+   * objects the screen `writes`, so the page a person lands on is the one they change it in; an
+   * object has at most one such screen.
+   */
+  page?: { object: string };
 }
 
 /** The roster's rules an extension sets for the host (ADR 0626): see `ExtensionSpec.staffing`. */

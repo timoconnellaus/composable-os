@@ -150,6 +150,7 @@ describe("screens.mine (ADR 0660)", () => {
       route: "/s/core/desk",
       record: null,
       writes: [],
+      page: null,
     });
     expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")).toEqual({
       pack: "bookings",
@@ -160,11 +161,18 @@ describe("screens.mine (ADR 0660)", () => {
       route: "/s/bookings/desk",
       record: null,
       writes: [],
+      page: null,
     });
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       place: null,
       nav: null,
       record: { object: "person", as: "personId" },
+    });
+    // The builder is a program's page (ADR 1260): a link to a program opens it there.
+    expect(screens.find((s) => s.pack === "programs" && s.key === "builder")).toMatchObject({
+      label: "Programs",
+      writes: ["programs.program"],
+      page: { object: "programs.program" },
     });
   });
 
@@ -406,6 +414,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
       writes: [],
+      page: null,
     });
     expect(tab(await invoke("screens.mine", {}, context(viewer)))).toBeUndefined();
     // A screen gated by a write of its object: any member, never a viewer or a pack role.

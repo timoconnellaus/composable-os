@@ -1,7 +1,7 @@
 // Generic record page for an extension object: RecordLayout with Overview (its fields, from the
 // field registry, edited with the field widgets), Timeline and History tabs, and Trash.
 import { Button } from "@composable-os/ui/components/button";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { BoxIcon, Trash2Icon } from "lucide-react";
 import { useMemo } from "react";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import {
   useRecordTabs,
 } from "#/components/record/record-tabs";
 import { Timeline } from "#/components/record/timeline";
+import { useRecordPageScreen } from "#/components/screens/screens";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
 import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
@@ -70,7 +71,18 @@ function ExtensionRecordPage() {
       />
     );
   }
-  return <RecordPage key={`${name}:${id}`} info={object} id={id} />;
+  return <ObjectRecordPage key={`${name}:${id}`} info={object} id={id} />;
+}
+
+/**
+ * A record whose object has a screen for its page (ADR 1260) opens in that screen, for whoever
+ * may open it: a program opens in the builder. Anyone else gets the generic page.
+ */
+function ObjectRecordPage({ info, id }: { info: ObjectInfo; id: string }) {
+  const page = useRecordPageScreen(info.name);
+  if (page.isPending) return <RecordLayoutSkeleton />;
+  if (page.screen) return <Navigate to={page.screen.route} search={{ record: id }} replace />;
+  return <RecordPage info={info} id={id} />;
 }
 
 function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
