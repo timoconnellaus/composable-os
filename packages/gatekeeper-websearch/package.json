@@ -9,7 +9,7 @@
   "scripts": {
     "build": "wrangler deploy --dry-run --outdir dist",
     "types": "node ../../scripts/gatekeeper-worker-types.mjs",
-    "typecheck": "node ../../scripts/gatekeeper-worker-types.mjs --check && tsc --noEmit",
+    "typecheck": "node ../../scripts/gatekeeper-worker-types.mjs --check && tsgo --noEmit",
     "test": "vitest run && vitest run -c vitest.smoke.config.ts"
   },
   "dependencies": {

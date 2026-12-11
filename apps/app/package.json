@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "deploy": "node ../../scripts/deploy.mjs",
     "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.node.json",
     "test": "node scripts/test.mjs",
     "test:e2e": "node ../../scripts/dev-setup.mjs && playwright test",
     "test:built": "node ../../scripts/dev-setup.mjs && node scripts/check-built-server-fns.mjs && node scripts/check-dev-only-absent.mjs --skip-build"

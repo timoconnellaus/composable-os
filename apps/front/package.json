@@ -8,7 +8,7 @@
   "scripts": {
     "build": "wrangler deploy --dry-run --outdir dist",
     "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit"
+    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit"
   },
   "dependencies": {
     "@composable-os/db": "workspace:*"

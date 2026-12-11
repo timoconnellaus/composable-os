@@ -15,7 +15,7 @@
     "description": "A timetable of classes made from weekly series, booked and cancelled by members on the web and in the app within the gym's rules."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json && tsc --noEmit -p blocks/tsconfig.native.json",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json",
     "test": "vitest run"
   },
   "dependencies": {

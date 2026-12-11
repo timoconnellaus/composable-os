@@ -15,7 +15,7 @@
     "description": "Blog posts staff write, schedule and publish, read by the public on your site and in your app."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json && tsc --noEmit -p blocks/tsconfig.native.json && tsc --noEmit -p test/tsconfig.json",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json && tsgo --noEmit -p test/tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {

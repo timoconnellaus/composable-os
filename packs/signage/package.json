@@ -15,7 +15,7 @@
     "description": "What the screens on the wall show: slides, a message, a timer and the time, and other features' views, from the staff admin or the TV's remote."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json",
     "test": "vitest run"
   },
   "dependencies": {

@@ -14,7 +14,7 @@
     "description": "Promo codes for a campaign, single-use codes for a newsletter, and members' prices that apply by themselves, with dates, limits and a person making each one live."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

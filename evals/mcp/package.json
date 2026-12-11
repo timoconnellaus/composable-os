@@ -12,7 +12,7 @@
     "eval": "node runner.ts",
     "smoke": "node smoke.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsgo --noEmit"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0"

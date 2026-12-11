@@ -13,7 +13,7 @@
     "description": "Inbound interest worked from a leads inbox, qualified or disqualified, and converted into deals. Requires Deals."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

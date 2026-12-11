@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit",
+    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit",
     "deploy": "node scripts/deploy.mjs",
     "run": "node scripts/run.mjs"
   },
