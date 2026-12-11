@@ -158,7 +158,7 @@ compacts just before expiry…", "never compacts below the floor…": no alarm i
 
 #### ExtensionWorkspace (`apps/runner/src/extensions/workspace.ts`)
 
-- **One object for the deployment** (`apps/runner/src/index.ts:100`,
+- **One object for the deployment** (`apps/runner/src/runner.ts`,
   `executor/build-cache.ts:25`). Since ADR 0043 it is off the execution path. It wakes:
   - when a cos-app isolate starts and the client's record of its last shipped install no longer
     matches (a new release, changed packs, an admin's install or rollback): 1 + N requests, one
@@ -351,7 +351,7 @@ could approach them has a statement-count test.
 
 | Worker | Cron | What it does |
 | --- | --- | --- |
-| cos-runner | `* * * * *` | `minuteTick` (`apps/runner/src/index.ts:300`): about 20 steps, from automation schedules to agreement copies |
+| cos-runner | `* * * * *` | `minuteTick` (`apps/runner/src/runner.ts`): about 20 steps, from automation schedules to agreement copies |
 | cos-app | `*/10 * * * *` | the embedding catch-up, the adjudicator's sweep, blob deletions, the agents' sweep |
 | cos-app | `17 3 * * *` | the daily maintenance: Trash purge, retention, storage measurement (`apps/app/src/server/purge.ts`) |
 
@@ -419,7 +419,7 @@ grows into them. Each needs a migration, a decision, or more than this change sh
 | Each public or customer read writes a read counter row, even when the content cache answered it | `packages/core/src/pipeline.ts:2401` (`countOutsideRead`) | Changing what is counted changes ADR 0090's read accounting: a decision |
 | A picture request runs `media.serve`, a full R2 read and a resize, with nothing in `caches.default`; HEAD does the same | `packages/core/src/http/media.ts:277` | Caching public pictures by id, width and content generation is a change to the media route worth its own review |
 | Integration events whose dispatch throws are read and dispatched again every minute, with no attempt count or age limit | `apps/runner/src/automations/integration-events.ts:43` | Needs attempts or `next_at` columns (a migration), as the outbox has |
-| A failure anywhere in an automation events batch retries all of it (`retryAll`), up to 6 times, then the dead-letter queue | `apps/runner/src/index.ts:272` | Bounded, and run creation is idempotent; dispatch is batch-shaped, so retrying one message at a time needs care |
+| A failure anywhere in an automation events batch retries all of it (`retryAll`), up to 6 times, then the dead-letter queue | `apps/runner/src/runner.ts` (`queue`) | Bounded, and run creation is idempotent; dispatch is batch-shaped, so retrying one message at a time needs care |
 | An extension's `ai.summarise`, `ai.extract` and `ai.classify` have no per-run cap, and each call reads the AI settings again | `apps/runner/src/executor/host.ts:263` | A cap is a contract change for extensions |
 | One `run()` can send the same prompt up to 4 times (one retry, then the fallback model, which retries once), timeouts included | `packages/core/src/ai/client.ts:774` and `:885` | Needs a decision on which failures fall back |
 | A routine's model turn runs before its post; a failed post makes the queue run the turn again, up to 4 times | `apps/app/src/server/assistant/routines.ts:93` | Keeping the generated message by run id first is a change to the routine delivery flow |

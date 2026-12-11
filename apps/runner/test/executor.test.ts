@@ -16,7 +16,7 @@ import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Executor } from "../src/executor/executor.ts";
 import { checkerWorkerId, manifestWorkerId, toolWorkerId } from "../src/executor/worker-code.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { context, createAdmin, extensionRow, install, source, unique } from "./helpers.ts";
 

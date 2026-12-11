@@ -399,11 +399,11 @@ export class RunHost extends RpcTarget {
   /**
    * For a call of another extension's tool (`x.<id>.<tool>`, stage 42: Courses' automation asks
    * Programs to assign a program): this runner's own extension host, which runs it in its own
-   * sandbox under its own extension's permissions. Loaded when needed (index.ts imports this file).
+   * sandbox under its own extension's permissions. Loaded when needed (runner.ts imports this file).
    */
   async #tools(operation: string): Promise<{ extensionHost?: ExtensionHost }> {
     if (!operation.startsWith("x.")) return {};
-    const { extensionHost } = await import("../index.ts");
+    const { extensionHost } = await import("../runner.ts");
     return { extensionHost: extensionHost(this.#env as never) };
   }
 

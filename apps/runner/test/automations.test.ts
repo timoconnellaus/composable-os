@@ -35,7 +35,7 @@ import { advanceRun, startRun } from "../src/automations/run.ts";
 import { runAutomationCron, runDateRelative } from "../src/automations/schedule.ts";
 import { Executor } from "../src/executor/executor.ts";
 import { toolWorkerId } from "../src/executor/worker-code.ts";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 import {
   dispatch,
   FIXTURE_FILES,

@@ -9,7 +9,7 @@ import { env } from "cloudflare:workers";
 import { HOST_ONLY_META } from "@composable-os/db/postgres-transfer";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import Runner, { ClientRunner } from "../src/index.ts";
+import Runner, { ClientRunner } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 

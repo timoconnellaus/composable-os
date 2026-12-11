@@ -211,3 +211,11 @@ source goes straight into the worker (no more `/code/<uuid>` directories). Its l
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through
 Hyperdrive; the decision stands.
+
+## Amended 2026-12-11 (ADR 1230): startup is checked
+
+Where this ADR says no check measures startup time, read: the bundle budget profiles the global
+scope with `wrangler check startup` and fails over 100 ms of JavaScript and garbage collection, and
+the runner's main module (`src/index.ts`) is shells that load the runner's code
+(`src/runner.ts`) at the first event. v0.1.0-beta.32's runner was refused at upload for its
+startup CPU (10021).

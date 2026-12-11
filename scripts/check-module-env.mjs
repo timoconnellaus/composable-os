@@ -54,7 +54,7 @@ export const SCANNED = {
   deploymentEnv: [
     "apps/app/src/server.ts",
     "apps/app/src/server/request-env.ts",
-    "apps/runner/src/index.ts",
+    "apps/runner/src/runner.ts",
     "apps/runner/src/deployment-env.ts",
   ],
   /**
@@ -66,10 +66,12 @@ export const SCANNED = {
   /**
    * Durable Object classes that are not a client's: the fake gatekeeper's (each refuses to be built
    * on a host of many clients); the host's own in packages/db (`ParkingLedger`,
-   * which checks its own name's proof); and the mixin that is the client objects'
-   * base.
+   * which checks its own name's proof); the mixin that is the client objects'
+   * base; and the runner's main module's shells (ADR 1230), which give their base no `env` and
+   * build the real class, a `ClientDurableObject`, with the runtime's arguments at its first call.
    */
   hostObjects: [
+    "apps/runner/src/index.ts",
     "apps/runner/src/integrations/fake.ts",
     "packages/db/src/client-parking.ts",
     "packages/db/src/client-objects.ts",

@@ -18,7 +18,7 @@ import {
 import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runChecks, timingLine } from "../src/checks/sandbox.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { context, createAdmin, db, unique } from "./helpers.ts";
 
 type Mode = "answers" | "down";

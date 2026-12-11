@@ -5,12 +5,14 @@
 //
 // Before ADR 0043 the main module was 10,348 KiB (the compiler, its declarations and the SDK
 // bundle all inside it).
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { extname, join, sep } from "node:path";
+import { dirname, extname, join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { MODULE_TYPES, moduleImportProblems } from "../../../scripts/release/module-imports.ts";
-import { buildRunner } from "./build.mjs";
+import { aliasArgs, buildRunner } from "./build.mjs";
 
 // The history below is of wrangler's unminified main module, which is no longer what is measured.
 // 4,096 KiB at ADR 0043. Raised to 5,120 KiB (2026-11-05): stage 5's automation engine (Workflows,
@@ -72,9 +74,19 @@ const MAIN_BUDGET_KIB = 8_192;
 // the platform's limit on a Worker's size. Checked 2026-11-23 at
 // https://developers.cloudflare.com/workers/platform/limits/: 64 MiB uncompressed on both plans,
 // and no compressed limit (the gzip figure is for reference only). This budget is half of that.
-// The startup limit (1 s to parse and run the global scope) is reported only by a real upload
-// (startup_time_ms), so it is not checked here.
+// The startup limit (1 s of CPU to parse and run the global scope, error 10021) is checked below,
+// locally (STARTUP_SCRIPT_BUDGET_MS).
 const UPLOAD_BUDGET_KIB = 32 * 1024;
+// The global scope's CPU at startup, measured locally (ADR 1230): `wrangler check startup` runs
+// the bundle in workerd and writes a CPU profile of importing the main module; what is counted is
+// its JavaScript and garbage collection (not the idle time, nor "(program)", the runtime's own
+// parsing and set-up). v0.1.0-beta.32's runner, which ran all of packages/core at load, measured
+// 285 to 476 ms of it on an M-series Mac (five runs) and was refused by Cloudflare at upload;
+// beta.31's, 10 KiB smaller, passed with 260 to 380 ms. With the main module a set of shells that
+// load src/runner.ts at the first event it is about 20 ms. 100 ms fails any change that puts the
+// runner's code back in the global scope, at a quarter of what was refused.
+const STARTUP_SCRIPT_BUDGET_MS = 100;
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MAP_GZIP_BUDGET_KIB = 7.5 * 1024;
 
 const out = await mkdtemp(join(tmpdir(), "cos-runner-bundle-"));
@@ -146,13 +158,80 @@ try {
         `the source map is ${(map.length / 1024).toFixed(0)} KiB (gzip ${mapGzipKib.toFixed(0)} KiB), over the ${MAP_GZIP_BUDGET_KIB} KiB gzipped or 30 MiB budget`,
       );
   }
+  // The main module (src/index.ts) is what the runtime instantiates and nothing else (ADR 1230):
+  // it imports only `cloudflare:workers`, and src/runner.ts only as a type and by `import()`.
+  failures.push(...(await entryImportProblems(join(root, "src/index.ts"))));
+  const startup = await startupCpu(out);
+  if (startup.scriptMs > STARTUP_SCRIPT_BUDGET_MS) {
+    failures.push(
+      `the global scope takes ${startup.scriptMs.toFixed(0)} ms of CPU at startup (JavaScript and garbage collection, measured locally), over the ${STARTUP_SCRIPT_BUDGET_MS} ms budget: something runs the runner's code at load (ADR 1230)`,
+    );
+  }
   if (failures.length) {
     console.error(`bundle budget failed:\n- ${failures.join("\n- ")}`);
     process.exit(1);
   }
   console.log(
-    `bundle budget ok: main module ${kib.toFixed(0)} KiB as shipped (budget ${MAIN_BUDGET_KIB} KiB), upload ${uploadKib.toFixed(0)} KiB (budget ${UPLOAD_BUDGET_KIB} KiB; gzip ${(uploadGzip / 1024).toFixed(0)} KiB, for reference), compiler only in the checker worker's Text module`,
+    `bundle budget ok: main module ${kib.toFixed(0)} KiB as shipped (budget ${MAIN_BUDGET_KIB} KiB), upload ${uploadKib.toFixed(0)} KiB (budget ${UPLOAD_BUDGET_KIB} KiB; gzip ${(uploadGzip / 1024).toFixed(0)} KiB, for reference), compiler only in the checker worker's Text module; startup ${startup.scriptMs.toFixed(0)} ms of script (budget ${STARTUP_SCRIPT_BUDGET_MS} ms; ${startup.activeMs.toFixed(0)} ms active in all)`,
   );
 } finally {
   await rm(out, { recursive: true, force: true });
+}
+
+/**
+ * What is wrong with the main module's imports: anything but `cloudflare:workers` imported as a
+ * value, or `import()` of anything but ./runner.ts. Type-only imports and re-exports are erased.
+ */
+async function entryImportProblems(path) {
+  const source = await readFile(path, "utf8");
+  const problems = [];
+  const statements = /^(import|export)\s+(type\s+)?[^;]*?\sfrom\s+"([^"]+)";/gms;
+  for (const [, , typeOnly, specifier] of source.matchAll(statements)) {
+    if (!typeOnly && specifier !== "cloudflare:workers") {
+      problems.push(
+        `src/index.ts imports ${specifier} at load (only cloudflare:workers; the runner by import())`,
+      );
+    }
+  }
+  for (const [, specifier] of source.matchAll(/\bimport\(\s*"([^"]+)"\s*\)/g)) {
+    if (specifier !== "./runner.ts")
+      problems.push(`src/index.ts loads ${specifier} (only ./runner.ts)`);
+  }
+  if (/^import\s+"[^"]+";/m.test(source))
+    problems.push("src/index.ts imports a module for its effects");
+  return problems;
+}
+
+/**
+ * The global scope's CPU at startup (ADR 1230): wrangler bundles the Worker as `buildRunner` does,
+ * unminified (`deploy --dry-run --outfile`), and `check startup` profiles importing its main
+ * module in workerd. `scriptMs` is the samples' JavaScript and garbage collection; `activeMs`
+ * adds "(program)".
+ */
+async function startupCpu(dir) {
+  const bundle = join(dir, "startup", "worker.bundle");
+  const profile = join(dir, "startup", "startup.cpuprofile");
+  const quiet = { cwd: root, stdio: ["ignore", "ignore", "inherit"] };
+  execFileSync(
+    "pnpm",
+    ["exec", "wrangler", "deploy", "--dry-run", "--outfile", bundle, ...aliasArgs()],
+    quiet,
+  );
+  execFileSync(
+    "pnpm",
+    ["exec", "wrangler", "check", "startup", "--worker", bundle, "--outfile", profile],
+    quiet,
+  );
+  const { nodes, samples, timeDeltas } = JSON.parse(await readFile(profile, "utf8"));
+  const kind = new Map(nodes.map((node) => [node.id, node.callFrame.functionName]));
+  let script = 0;
+  let program = 0;
+  samples.forEach((id, i) => {
+    const us = timeDeltas[i + 1] ?? 0;
+    const name = kind.get(id);
+    if (name === "(idle)" || name === "(root)") return;
+    if (name === "(program)") program += us;
+    else script += us;
+  });
+  return { scriptMs: script / 1000, activeMs: (script + program) / 1000 };
 }

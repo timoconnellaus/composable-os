@@ -46,7 +46,7 @@ import { automationHost } from "../src/automations/host.ts";
 import { clientKeyOf, inClientScope } from "../src/client-scope.ts";
 import { RunHost, type RunState } from "../src/executor/host.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
-import Runner, { extensionHost } from "../src/index.ts";
+import Runner, { extensionHost } from "../src/runner.ts";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "../test/automation-fixture.ts";
 
 const { a, b } = TWO_CLIENTS;

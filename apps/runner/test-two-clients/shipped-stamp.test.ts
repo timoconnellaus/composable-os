@@ -10,7 +10,7 @@ import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clie
 import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const PACKS = ["deals", "jobs", "leads"];

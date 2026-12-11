@@ -16,7 +16,7 @@ import { meterSchemas } from "@composable-os/db/testing/database-meter";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const TEST_PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
