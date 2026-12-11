@@ -1,7 +1,7 @@
 // The admin's small shell for a fixed-role account (stage 47, ADR 0660): a coach, the door, a
 // rostered cleaner (ADR 0436). Its menu is its places (`places.mine`, stage 79 step 12: the
-// preset's coach menu for a coach), in the frame's slices (stage 86: a gym coach has Classes,
-// Programs, Members and Team across the top), with a place's tabs over the page, its account menu
+// preset's coach menu for a coach), in the frame's slices (stage 86: a coach sees the links to
+// their slices across the top, none when they see one), with a place's tabs over the page, its account menu
 // and sign out; no record lists, dashboards, settings, assistant, search, notifications or create
 // dialogs.
 // Every pack role reaches `places.mine`, and a place holds only what the role may open (U3):
