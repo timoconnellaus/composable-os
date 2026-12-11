@@ -37,6 +37,7 @@
     "./front": "./src/front.ts",
     "./testing/vitest": "./testing/vitest.ts",
     "./testing/postgres-baseline": "./testing/postgres-baseline.ts",
+    "./testing/file-database": "./testing/file-database.ts",
     "./testing/raw-sql": "./testing/raw-sql.ts",
     "./testing/postgres-suite": "./testing/postgres-suite.ts",
     "./testing/postgres-database": "./testing/postgres-database.ts",

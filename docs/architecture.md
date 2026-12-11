@@ -170,8 +170,9 @@ client's id.
   applied with every other pending one in one transaction. The rules a trigger enforces raise a
   rule code (`packages/db/postgres/README.md`). `core_migrations` records the baseline by its
   version and each file after it by name; `CORE_SCHEMA_VERSION` is generated from the files.
-- **Locally** one Postgres container (`scripts/postgres.mjs`) serves every checkout and test run,
-  each in a schema of its own; `cos ext check` and `cos ext test` in a client's repository run on
+- **Locally** one Postgres container (`scripts/postgres.mjs`) serves every checkout and test run:
+  a checkout in a schema of its own, a test file in a database of its own copied from the run's
+  template ([ADR 1190](adr/1190-test-files-copy-a-migrated-template-database.md)); `cos ext check` and `cos ext test` in a client's repository run on
   PGlite.
 
 - **The operator's commands** (stage 66 step 7,

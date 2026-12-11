@@ -48,8 +48,9 @@ import { fileURLToPath } from "node:url";
 // and gets the local Postgres in .github/workflows/ci.yml.
 /**
  * Core's shards, on the standard lane (GitHub's 4 vCPU, 16 GB), each running 3 files at once
- * (COS_POSTGRES_WORKERS in .github/workflows/ci.yml), each file building its own schema (a few
- * seconds a file) in the shard's throwaway Postgres (`node scripts/postgres.mjs --throwaway`).
+ * (COS_POSTGRES_WORKERS in .github/workflows/ci.yml), each file in its own copy of the run's
+ * template database (ADR 1190) in the shard's throwaway Postgres (`node scripts/postgres.mjs
+ * --throwaway`).
  * Keep each under about 15 minutes; add one when a shard passes that.
  */
 export const CORE_SHARDS = 4;
