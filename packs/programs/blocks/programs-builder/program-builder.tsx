@@ -1615,8 +1615,9 @@ export function ProgramList({
           },
         }}
       />
+      {/* Under the view, inside its body's padding (the page gives none around a designed screen). */}
       {may.draft ? (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 px-6">
           <Input
             aria-label="Brief for a draft"
             placeholder="A brief: 12 weeks of handstands, 3 sessions a week"
@@ -1638,7 +1639,7 @@ export function ProgramList({
         </div>
       ) : null}
       {may.importText ? (
-        <div className="grid gap-2">
+        <div className="grid gap-2 px-6 pb-8">
           <Field className="gap-2">
             <FieldLabel htmlFor="import-text">Paste a program</FieldLabel>
             <Textarea
