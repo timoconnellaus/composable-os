@@ -14,7 +14,7 @@ A register of what a business owns and looks after, with tags, suppliers, costs 
 
 Equipment keeps a register of the things a business owns and must look after: a gym's treadmills,
 racks, cable machines and sauna; a tradesperson's tools, test gear and vans. Each item has its
-details, where it is, who supplied it, what it cost and when its warranty ends. Staff report faults
+details, its location, who supplied it, what it cost and when its warranty ends. Staff report faults
 from the floor, and anyone who sees something unsafe takes the machine out of service in the same
 step. Only a manager puts it back. Signed-in members report problems from the app or the website,
 see which listed machines are out of order, and follow their own reports.
@@ -24,8 +24,9 @@ It requires no other pack.
 ## Concepts
 
 - **Item** (`equipment.item`): one thing the business looks after, with a name, category (editable;
-  seeded Cardio, Strength, Free weights, Studio, Wet area, Tool, Test gear, Vehicle, Other), place,
-  **tag** (the code on its sticker), make, model, serial, bought on, cost, supplier (an
+  seeded Cardio, Strength, Free weights, Studio, Wet area, Tool, Test gear, Vehicle, Other),
+  **location** (where it is: a room, an area of the floor, a van; a pick-or-add list that starts
+  empty, so each location is written one way and offered next time), **tag** (the code on its sticker), make, model, serial, bought on, cost, supplier (an
   Organisation), warranty until and its notes, photo, **keeper** (the staff account who looks after
   it; empty means the managers), who has it now, a renewal date (a van's registration), whether it
   is listed for members (not listed by default) and notes.
@@ -39,6 +40,10 @@ It requires no other pack.
 
 ## How the pieces fit
 
+- **A location is written one way.** Where an item is is a pick-or-add list: choosing shows the
+  locations the business has, and a new one is added on the spot (by an admin, from the field's
+  picker, `fieldOptions.add`) and offered for every item after. `register` filters by one
+  location exactly, as it does by category.
 - **The tag is the host's.** No two items in or out of service share a tag
   ([unique](/reference/behaviours/#unique)), whatever its case or outer spaces: the host keeps it
   trimmed and in upper case, and the database refuses the second, from a form, the assistant, MCP
@@ -76,7 +81,7 @@ It requires no other pack.
   item back in service is a person's own act: it is refused to them.
 - **Costs** (what an item cost to buy) are read by every staff member.
 - **What members see.** An item is listed for members or not (not listed by default). Every
-  signed-in member reads the listed items' name, category, place, state and since when it is out
+  signed-in member reads the listed items' name, category, location, state and since when it is out
   of service, and nothing else: no cost, supplier, tag, notes, keeper, why it is out or who
   reported what. The Out of order list is the listed items out of service (`my.list` of
   `equipment.item` with `state` out of service). Once an item is added, only a manager lists or
@@ -109,8 +114,9 @@ Faults, suggest the place `equipment`. Where they sit is the client's preset's (
 7. **A member reports a problem.** From the app or the website, a signed-in member picks a listed
    machine and calls `reportFaultAsMember`; the keeper or the admins are told; the member follows
    it in My reports while a manager triages it.
-8. **Read the register.** `register` lists items with their state, keeper, supplier, warranty and
-   open faults, out-of-service items and safety risks first; `item` shows one item with its faults
+8. **Read the register.** `register` lists items with their location, state, keeper, supplier,
+   warranty and open faults, out-of-service items and safety risks first, narrowed by state,
+   category, location or a search; `item` shows one item with its faults
    newest first.
 
 ## What is built
@@ -120,6 +126,16 @@ item's Faults tab, and the tools `register`, `item`, `reportFault`, `reportFault
 `putBack`, `retire`, `triage`, `correctFault`, `correctOutReason`, `correctTag` and `setListed`;
 for members, `reportFaultAsMember`, the listed items' read and their own reports, and the notice
 of a member's report.
+
+Version 0.2.0 (2026-12-11) made an item's free-text **Place** its **Location**, a pick-or-add list,
+since the menu's sections are called places. It changes what the tools take and give: `register`
+takes `location` (an option's value, matched exactly) where it took `place` (any part of the
+text), and `register` and `item` answer `location` where they answered `place`; members read
+`location` in place of `place`. A text field does not become a list in place, so `location` is a
+new field and `place` is kept, out of every form and page, until each business's places are
+copied: the Gym product's setup runs `fieldOptions.carry` once (each place one location, its spaces
+trimmed and its case not counted; an item that already has a location keeps it). `place` is
+removed in a later version.
 
 Not in the code yet: service plans, maintenance, inspections and their checklists; the item's
 keeper triaging its faults; the notices of staff reports, overdue maintenance and warranties, the

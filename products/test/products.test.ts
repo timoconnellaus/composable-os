@@ -513,7 +513,13 @@ describe("a product's demo (stage 91 step 6)", () => {
       "stage:small:booked",
     ]);
     const named = catalog.demos.gym ?? [];
-    expect([...named].sort()).toEqual((gym.setup ?? []).map((e) => e.key).sort());
+    // Its set-up records; a call (equipment:location-from-place) makes none for a demo to name.
+    expect([...named].sort()).toEqual(
+      (gym.setup ?? [])
+        .filter((e) => "record" in e)
+        .map((e) => e.key)
+        .sort(),
+    );
     // A product leaves the list when it gets a demo; none joins it.
     expect([...DEMO_PENDING]).toEqual(["crm"]);
   });

@@ -128,7 +128,10 @@ The reasons are written elsewhere; read them, do not copy them here.
 
 - `products/gym/product.ts`: packs, menu, words, theme.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
-  sections, two help topics, the News category).
+  sections, two help topics, the News category), and one upgrade for gyms already running:
+  `equipment:location-from-place`, which carries each item's old free-text place into its
+  Location (Equipment 0.2.0, `fieldOptions.carry`) once. An equipment item's **Location** is a
+  pick-or-add list (the owner, 2026-12-11): never call it a place, which is a menu section.
 - `packages/demo-data/src/gym`: the demo gym.
 - `products/gym/scenarios/`: scenario tests.
 - `products/released.json`: the release's packs per product; a pack a product drops is retired here.

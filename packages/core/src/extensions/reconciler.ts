@@ -1075,7 +1075,10 @@ export function planFromState(
               code: "lossy_type_change",
               path: `${path}.type`,
               message: `Changing ${target}.${name} from ${existing.type} to ${spec.type} could lose data`,
-              suggestion: `Add a new ${spec.type} field (e.g. ${local}${spec.type[0]?.toUpperCase()}${spec.type.slice(1)}), copy the values with a tool, then remove ${local}`,
+              suggestion:
+                spec.type === "select" && (existing.type === "text" || existing.type === "longText")
+                  ? `Add a new select field with editableOptions, carry the values into it with fieldOptions.carry (a product's setup runs it once per client, as an upgrade entry), keep ${local} internal and readOnly until then, then remove it`
+                  : `Add a new ${spec.type} field (e.g. ${local}${spec.type[0]?.toUpperCase()}${spec.type.slice(1)}), copy the values with a tool, then remove ${local}`,
             });
             continue;
           }

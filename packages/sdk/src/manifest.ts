@@ -2286,7 +2286,8 @@ function validateWhole(
       if (field.renamedFrom === name)
         contract(`${path}.renamedFrom`, "renamedFrom equals the name");
       if (field.type === "select" || field.type === "multiSelect") {
-        if (!field.options?.length)
+        // One whose options admins add to (a pick-or-add list: where an item is) may start empty.
+        if (!field.options?.length && field.editableOptions !== true)
           contract(`${path}.options`, `${field.type} fields need options`);
         const values = field.options?.map((o) => o.value) ?? [];
         if (new Set(values).size !== values.length) {
