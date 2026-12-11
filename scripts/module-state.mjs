@@ -94,6 +94,10 @@ export const MODULE_STATE = {
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
+  "apps/runner/src/index.ts#loading": [
+    "independent",
+    "the promise of the runner's own module (src/runner.ts), loaded once per isolate (ADR 1230)",
+  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",

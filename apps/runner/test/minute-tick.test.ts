@@ -5,7 +5,7 @@
 import { env } from "cloudflare:workers";
 import { AUTOMATION_SETTINGS, automationControlFor } from "@composable-os/core";
 import { describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
+import { minuteTick } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { db, unique } from "./helpers.ts";
 

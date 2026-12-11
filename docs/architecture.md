@@ -52,7 +52,10 @@ owns the root of trust: identity, the approval pipeline's floor, the operations 
 gatekeepers.
 
 - **`app` Worker**: TanStack Start (SSR + server functions) with shadcn/ui, plus `/mcp`.
-- **`runner` Worker**: runs extension code, automations and Workflows.
+- **`runner` Worker**: runs extension code, automations and Workflows. Its main module
+  (`apps/runner/src/index.ts`) is shells that load the runner's code (`src/runner.ts`) at the
+  isolate's first event, so the global scope Cloudflare times at upload stays small
+  ([ADR 1230](adr/1230-the-runner-loads-at-its-first-event.md)).
 - **Gatekeeper Workers**: one per external service, vendored from Cloudflare OS
   ([ADR 0007](adr/0007-integrations-are-gatekeepers.md)).
 

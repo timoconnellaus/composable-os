@@ -40,8 +40,8 @@ import {
   twoClientRegistryDb,
 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { extensionHost } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { extensionHost } from "../src/runner.ts";
 
 const host = env as unknown as Env & {
   TEST_EMAIL_OUTBOX: { list(): Promise<OutboxMessage[]> };

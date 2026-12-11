@@ -10,7 +10,7 @@ import {
   type OutsideInvocationContext,
 } from "@composable-os/core";
 import { automationHost } from "../src/automations/host.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql, statementsDuring } from "./database.ts";
 
 export const db = env.DB;

@@ -7,8 +7,8 @@
 import { env } from "cloudflare:workers";
 import { installShippedExtensions } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
 import { runOrdersTick } from "../src/integrations/payments.ts";
+import { minuteTick } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { db, host } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";

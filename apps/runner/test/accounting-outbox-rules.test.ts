@@ -9,7 +9,7 @@ import { env } from "cloudflare:workers";
 import { DAYS_PER_RUN, type DayBuilder, runAccountingDue } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
+import { minuteTick } from "../src/runner.ts";
 import {
   type Books,
   books,
