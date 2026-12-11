@@ -14,11 +14,11 @@ const now = new Date(`${NOW}Z`).toISOString();
 const drawing = <DayDrawing runs={runs} zone={TIME_ZONE} now={now} />;
 const drawn = {
   day2: drawing,
-  day3: drawing,
   day4: drawing,
   day5: drawing,
   day6: drawing,
   day7: drawing,
+  day8: drawing,
   run: <RunList run={runs[0]} zone={TIME_ZONE} now={now} />,
 };
 

@@ -723,7 +723,20 @@ parallel).
   stretched to other shapes than the part's 171 by 228 (358 by 150, 215 or 300; 114 by 150); the
   gym's Photo tile and Photo row are web parts drawn in the phone app's screens. TODO-words: 63.
 
-- **Step 13** — not built — needs: step 2, step 3, step 4, step 7, step 8, step 9, step 10, step 11, the words files of stage 94 — The words
+- **Step 13** — in progress — branch `feat/screen-words` — The words. Trade done: stage 94's words
+  files are not built yet, so each trade pack has one at stage 94's path, written from the design
+  with a `t()` that fills `{name}` values (`packs/jobs/messages/en.ts` 406 keys,
+  `packs/rostering/messages/en.ts` 60, the waiting Stock screens' `apps/screens/waiting/stock/messages/en.ts`
+  218); its checks take them over. The trade file's text is a word key or `{field}` data (the rule:
+  design/README.md, What a part's layers mean): about 4,100 layers named with FigCraft's CLI, 489
+  keys whose words held data made words with values, 7 samples written as the display helpers say
+  them. The 85 trade regions are generated without `--literal` (`gen.mjs`: an option's value is
+  data, a row's words with values are drawn when given, a toast's values are not the screen's, a
+  nested part is given its zone and the raw value it formats, an amount written round is drawn
+  round); their hand code and fixtures follow. Trade `text-not-key` 4,077 to 0; `TODO-words` 3,108
+  to 1,233 (none in a trade region; the gym's 92 regions and the library's 5 are left). Frames:
+  486 of 493 match (the one failing, `programs-builder` 177075, is the gym's and unchanged).
+  Left: the gym's words (649 `text-not-key`).
 
 ## Questions for the owner
 

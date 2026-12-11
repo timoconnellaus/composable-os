@@ -120,7 +120,11 @@ export const DATA = [
     re: /^-?\$\s?\d{1,3}(,\d{3})*(\.\d{2})?$/,
     helper: "formatMinor",
     type: "number",
-    call: (x) => `formatMinor(${x}, currency)`,
+    // An amount the design writes round (a spending limit: "$500") is said round.
+    call: (x, sample) =>
+      sample !== undefined && !/\.\d{2}$/.test(String(sample).trim())
+        ? `formatMinor(${x}, currency, { digits: 0 })`
+        : `formatMinor(${x}, currency)`,
   },
   {
     kind: "time range",
@@ -2356,7 +2360,10 @@ function buildPart(ctx, n, el, parentLayout) {
             ? wordsExpr(ctx, n, String(v), own[2])
             : wordsExpr(ctx, n, own[1], own[2]);
         else if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
+        // An option's value names the option to its group (an OptionCard's "priya-shah"): data,
+        // not words.
         else if (ctx.opts.literal) values[to] = { literal: String(v), todo: true };
+        else if (prop === "value" && to === prop) values[to] = wordsExpr(ctx, n, "{value}", v);
         else {
           fault(
             ctx,
@@ -2488,6 +2495,26 @@ function buildPart(ctx, n, el, parentLayout) {
         if (!(prop in values)) passExposed(ctx, n, deep, el, values, prop, p);
         continue;
       }
+      // The zone and currency the part's data is drawn in are the caller's, passed on.
+      if (p.layer == null && (prop === "timeZone" || prop === "currency")) {
+        if (prop in values) continue;
+        if (!ctx.props.has(prop))
+          ctx.props.set(prop, {
+            type: p.type,
+            sig: p.sig ?? p.type,
+            design: prop === "timeZone" ? "the zone its times are in" : "the money's currency",
+          });
+        if (ctx.mode === "screen") {
+          const at = ctx.variantAt ?? 0;
+          ctx.samples ??= new Map();
+          if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
+          ctx.samples.get(at).set(prop, prop === "timeZone" ? "Australia/Sydney" : "AUD");
+        }
+        values[prop] = { expr: prop };
+        if (!new RegExp(`\\s${prop}=`).test(el.template))
+          el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
+        continue;
+      }
       if (p.layer == null || prop in values) continue;
       // A picture the part takes (a Photo's tile): the picture this instance's layer shows is the
       // screen's data, exported beside the screen.
@@ -2556,7 +2583,19 @@ function buildPart(ctx, n, el, parentLayout) {
           : shownText(doc, m, n)
         : null;
       if (shown == null) continue;
-      values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
+      // A layer whose words have values ("trade.myDay.visitCount: Visit {n} of {total}") shows
+      // the value among them: the sample is the value, of the part's type.
+      const keyed = [m.id, ...mirrorChain(doc, m)]
+        .map((id) => String(node(doc, id)?.name ?? "").match(KEYED))
+        .find(Boolean);
+      const value = keyed ? valuesIn(keyed[2], shown)?.[prop] : undefined;
+      values[prop] =
+        value !== undefined
+          ? wordsExpr(ctx, m, `{${prop}}`, value, p.type)
+          : wordsExpr(ctx, m, `{${prop}}`, shown);
+      // The part formats what it is given (its money, its clock): it is given the value.
+      const raw = p.helper && String(values[prop].expr ?? "").match(/^\w+\(([A-Za-z_]\w*)[,)]/);
+      if (raw) values[prop] = { ...values[prop], raw: true };
       if (values[prop].todo)
         values[prop] = {
           expr: `${JSON.stringify(shown)} /* TODO-words */`,
@@ -3231,7 +3270,20 @@ function passExposed(ctx, n, deep, el, values, prop, p) {
   if (p.exposed.axis) {
     const v = info?.variant?.[p.exposed.axis];
     if (v === undefined) return;
-    values[prop] = { bool: String(v) === "true" };
+    const on = String(v) === "true";
+    // On a screen, a value a person sets (a setting's switch) is the record's: the screen's data,
+    // the design's value its sample. Drawn as the design's, every business would see one choice.
+    values[prop] =
+      ctx.mode === "screen"
+        ? {
+            expr: addProp(ctx, prop, {
+              unique: true,
+              sample: on,
+              type: "boolean",
+              chain: mirrorChain(doc, d),
+            }),
+          }
+        : { bool: on };
   } else if (p.type === "boolean") {
     const v = d.kind?.props?.[p.exposed.prop] ?? info?.comp?.props?.[p.exposed.prop]?.default;
     values[prop] = { bool: v === true || v === "true" };

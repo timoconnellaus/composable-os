@@ -6,6 +6,7 @@ import type { TransfersViewProps } from "./transfers.tsx";
 export const fixture = {
   /** Frame 120887. */
   main: {
+    count: "2",
     itemRows: [
       {
         id: "1",
@@ -22,6 +23,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "1",
     itemRows3: [
       {
         id: "1",
@@ -56,7 +58,7 @@ export const fixture = {
   },
   /** Frame 122863. */
   none: {
-    titleAction: { label: "New transfer", onPress: () => undefined },
+    count: "2",
     itemRows: [
       {
         id: "1",
@@ -73,6 +75,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "1",
     itemRows3: [
       {
         id: "1",
@@ -105,9 +108,13 @@ export const fixture = {
       },
     ],
     none: true,
+    titleAction: {
+      label: "New transfer",
+    },
   },
   /** Frame 122268. */
   warehouse: {
+    count: "3",
     itemRows: [
       {
         id: "1",
@@ -131,6 +138,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "3",
     itemRows2: [
       {
         id: "1",

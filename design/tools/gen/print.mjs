@@ -130,7 +130,16 @@ function partJsx(ctx, set, el) {
               ? inner
               : `<>${inner}</>`,
       };
-    } else values[k] = v;
+    } else if (v.raw && v.expr !== undefined)
+      // A part that formats what it is given (its money, its clock) is given the value.
+      values[k] = {
+        ...v,
+        expr: String(v.expr).replace(/^\w+\(([A-Za-z_][\w.]*)[,)][\s\S]*$/, (_, id) =>
+          // A value the screen may not be given (--optional) is given as nothing said.
+          ctx.props?.get(id)?.optional ? `${id} ?? ""` : id,
+        ),
+      };
+    else values[k] = v;
   }
   // A call, not an element (a toast): the screen says it where the design draws it, as a note
   // for the action that raises it. Nothing is drawn and nothing imported.
@@ -139,6 +148,7 @@ function partJsx(ctx, set, el) {
   if (el.link.raw) {
     const call = fill(el.template ?? el.link.template, values, { deep: true })
       .replace(/"\{([^{}]+)\}"/g, "$1")
+      .replace(/"\{(t\(.*?\))\}"/g, "$1")
       .replace(/\*\//g, "* /");
     return `{/* On the action that raises it: ${call} */}`;
   }

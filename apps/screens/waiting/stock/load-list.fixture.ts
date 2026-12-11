@@ -6,6 +6,7 @@ import type { LoadListViewProps } from "./load-list.tsx";
 export const fixture = {
   /** Frame 122380. */
   main: {
+    count: "4",
     itemRows: [
       {
         id: "1",
@@ -22,9 +23,11 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "1",
     detail3: "Van 2's load list · 4 parts, 7 items",
     status3: "Sent today 12:40 pm · Dale Nguyen to receive",
     title3: "Warehouse to Van 2",
+    count3: "3",
     itemRows2: [
       {
         id: "1",
@@ -50,6 +53,9 @@ export const fixture = {
     ],
     action: "Undo",
     message: "4 parts sent to Van 2",
+    van: "Van 2",
+    person: "Jo Marsh",
+    when: "today 9:14 am",
     title: "Warehouse to Van 2",
     quantityRows: [
       {
@@ -81,10 +87,16 @@ export const fixture = {
         divider: true,
       },
     ],
+    parts: "4 parts",
+    place: "Van 2",
   },
   /** Frame 122497. */
   sent: {
+    van: "Van 2",
+    person: "Jo Marsh",
+    when: "today 9:14 am",
     title: "Warehouse to Van 2",
+    count: "2",
     quantityRows: [
       {
         id: "1",
@@ -115,6 +127,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    parts: "4 parts",
+    place: "Van 2",
     itemRows: [
       {
         id: "1",
@@ -131,9 +145,11 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "1",
     detail3: "Van 2's load list · 4 parts, 7 items",
     status3: "Sent today 12:40 pm · Dale Nguyen to receive",
     title3: "Warehouse to Van 2",
+    count3: "3",
     itemRows2: [
       {
         id: "1",

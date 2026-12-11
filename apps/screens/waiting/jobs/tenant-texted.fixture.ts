@@ -6,7 +6,7 @@ import type { TenantTextedViewProps } from "./tenant-texted.tsx";
 export const fixture = {
   /** Frame 16820. */
   main: {
-    pageCount: 12,
+    pageCount: "12",
     queueGroups: [
       {
         id: "1",

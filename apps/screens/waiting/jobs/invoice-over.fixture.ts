@@ -17,10 +17,10 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "2",
         label: "Visits",
         active: false,
         hasCount: true,
-        count: "2",
       },
       {
         id: "3",
@@ -41,17 +41,26 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    cost: 190600,
+    currency: "AUD",
+    diff: 6600,
+    limit: 184000,
+    person: "Marcus Reid",
+    amount: 6600,
+    day: "2026-12-08",
+    limit2: 50000,
+    meta: "Jo Marsh · Wed 9 Dec, 3:05 pm",
+    what: "Job report emailed to Marcus Reid",
     emailTo: "accounts@innerwest.example, copy to Marcus Reid",
+    agency: "Inner West Property Co",
     from: "Marsh Plumbing & Gas",
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1046 · 10 December 2026",
-    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48177\nMarcus Reid",
     property: "6/30 Stanmore Road\nStanmore",
     workDone: "Wed 9 Dec 2026\nSam Okafor\nHot water unit replaced",
-    currency: "AUD",
     moneyLines: [
       {
         id: "1",
@@ -119,6 +128,11 @@ export const fixture = {
         kind: "muted",
       },
     ],
+    name: "Marcus Reid",
+    attached: "With Sam's photo of the old valve",
+    subject: "WO‑48177: $66.00 more to approve at 6/30 Stanmore Road",
+    text: "Hi Marcus, the new hot water unit at 6/30 Stanmore Road went in on Wed 9 Dec. When Sam cut in, the pressure limiting valve had failed, and the new unit's warranty needs a working one, so Sam fitted one for $66.00 including GST. That takes the job to $1,906.00 against the $1,840.00 you approved. Sam's photo of the old valve is attached. Can you approve the extra $66.00 so we can send the invoice?",
+    name2: "Marcus Reid",
     timelineEntries: [
       {
         id: "1",
@@ -131,6 +145,12 @@ export const fixture = {
         what: "Sam Okafor fitted the new unit and a pressure limiting valve",
       },
     ],
+    due: "2027-01-09",
+    days: 30,
+    business: "Marsh Plumbing & Gas",
+    bsb: "062 000",
+    account: "1234 5678",
+    number2: "INV‑1046",
   },
   /** Frame 61021. */
   approved: {
@@ -145,10 +165,10 @@ export const fixture = {
       },
       {
         id: "2",
+        countValue: "2",
         label: "Visits",
         active: false,
         hasCount: true,
-        count: "2",
       },
       {
         id: "3",
@@ -169,6 +189,18 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    cost: 184000,
+    currency: "AUD",
+    diff: 0,
+    limit: 184000,
+    amount: 184000,
+    person: "Marcus Reid",
+    name: "Marcus Reid",
+    attached: "With Sam's photo of the old valve",
+    subject: "WO‑48177: $66.00 more to approve at 6/30 Stanmore Road",
+    text: "Hi Marcus, the new hot water unit at 6/30 Stanmore Road went in on Wed 9 Dec. When Sam cut in, the pressure limiting valve had failed, and the new unit's warranty needs a working one, so Sam fitted one for $66.00 including GST. That takes the job to $1,906.00 against the $1,840.00 you approved. Sam's photo of the old valve is attached. Can you approve the extra $66.00 so we can send the invoice?",
+    name2: "Marcus Reid",
+    agency: "Inner West Property Co",
     timelineEntries: [
       {
         id: "1",
@@ -185,12 +217,10 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "INV‑1046 · 10 December 2026",
-    title2: "Tax invoice",
     billTo: "Helen Zhou\nc/- Inner West Property Co\n215 King Street\nNewtown NSW 2042",
     agencysWorkOrder: "WO‑48177\nMarcus Reid",
     property: "6/30 Stanmore Road\nStanmore",
     workDone: "Wed 9 Dec 2026\nSam Okafor\nHot water unit replaced",
-    currency: "AUD",
     moneyLines: [
       {
         id: "1",
@@ -239,6 +269,16 @@ export const fixture = {
         kind: "total",
       },
     ],
+    due: "2027-01-09",
+    days: 30,
+    business: "Marsh Plumbing & Gas",
+    bsb: "062 000",
+    account: "1234 5678",
+    number2: "INV‑1046",
+    day: "2026-12-08",
+    limit2: 50000,
+    meta: "Jo Marsh · Wed 9 Dec, 3:05 pm",
+    what: "Job report emailed to Marcus Reid",
     emailTo: "accounts@innerwest.example, copy to Marcus Reid",
     paperTexts: [
       {
