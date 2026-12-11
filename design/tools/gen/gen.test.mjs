@@ -19,7 +19,7 @@ import {
 } from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
 import { linkOf } from "./links.mjs";
-import { openTagEnd } from "./print.mjs";
+import { namedControl, openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
@@ -1244,7 +1244,9 @@ describe("layers placed by position", () => {
       optional: "trade.myDay.backAbout",
     });
     expect(r.code).toMatch(/depot\?: string;/);
-    expect(r.code).toMatch(/\{depot !== undefined && \(/);
+    // Each value the words hold is optional, and the words are drawn when every one is given.
+    expect(r.code).toMatch(/time\?: string;/);
+    expect(r.code).toMatch(/\{depot !== undefined && time !== undefined && \(/);
   });
 
   it("draws a phone control whose press --optional names only when the press is given", () => {
@@ -3069,7 +3071,59 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(
       /<div className="contents desk:hidden">\s*<Select[^>]*>\s*<SelectTrigger[^>]*size="touch"/,
     );
-    expect(r.code).toMatch(/<Switch\s+className="[^"]*\bh-11\b[^"]*desk:hidden"/);
+    // The phone's copy is the touch Switch (its 44 target around the same track), not the
+    // desk's Switch stretched to 44.
+    expect(r.code).toMatch(/<Switch\s+className="[^"]*\bh-11\b[^"]*desk:hidden"\s+size="touch"/);
+    expect(r.code).toMatch(/<Switch className="[^"]*phone:hidden" defaultChecked/);
+  });
+
+  it("refuses a named control drawn at both widths: a form sends a hidden control's value too", () => {
+    expect(namedControl('<Select name="remind" defaultValue={value}>')).toBe(true);
+    expect(namedControl('<Switch className="desk:hidden" name="card" size="touch" />')).toBe(true);
+    expect(namedControl("<Select defaultValue={value}>")).toBe(false);
+    // A part's own prop called name is not a form's.
+    expect(namedControl("<PersonBand name={name} />")).toBe(false);
+  });
+
+  it('draws an empty state\'s description from its words on a screen ({has description ? " description=…"})', () => {
+    const timetable = {
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      literal: true,
+      press: "VisitChip,WorkRow",
+      phone: "16465",
+      page: true,
+      unwrap: true,
+      states: "empty=17536,empty@phone=19153",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    };
+    // The words are keyed (gym.timetable.empty.closed: The gym is closed from {from} to {to}.),
+    // so they are the design's, with their data: not a hole the caller fills.
+    const r = generate(timetable);
+    expect(r.code).not.toMatch(/emptyStateDescription/);
+    expect(r.code).toMatch(/description=\{\s*`The gym is closed from \$\{formatDay\(from,/);
+    expect(r.code).toMatch(/\bfrom: string;/);
+    // --optional: given when its data is, the empty state drawn either way.
+    const o = generate({ ...timetable, optional: "gym.timetable.empty.closed" });
+    expect(o.code).toMatch(/\bfrom\?: string;/);
+    expect(o.code).toMatch(/\bto\?: string;/);
+    expect(o.code).toMatch(
+      /description=\{\s*from !== undefined && to !== undefined\s*\?\s*`The gym is closed/,
+    );
+    expect(o.code).toMatch(/\{empty && \(\s*<EmptyState/);
+  }, 60_000);
+
+  it("leaves a switched hole to the caller in a part being written (ErrorState's description)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "ErrorState",
+      name: "ErrorState",
+      out: "packages/ui/src/components/error-state.tsx",
+    });
+    expect(r.code).toMatch(
+      /emptyStateDescription\?: ComponentProps<typeof EmptyState>\["description"\];/,
+    );
   });
 
   it("draws a part that pins its own theme in that theme whatever the page's (Paper stays light)", () => {

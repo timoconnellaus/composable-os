@@ -9,9 +9,10 @@ import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface FinishViewRow extends Pick<ComponentProps<typeof Row>, "detail"> {
+export interface FinishViewRow {
   id: string;
   exerciseName: string;
+  detail: NonNullable<ComponentProps<typeof Row>["detail"]>;
   divider: boolean;
 }
 

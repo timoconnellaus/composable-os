@@ -143,7 +143,6 @@ export function timetableProps(
         }
       : {}),
     ...(on.classSettings ? { actionPress: { onClick: on.classSettings } } : {}),
-    emptyStateDescription: "No classes are on the timetable for this week.",
   };
 }
 

@@ -1795,7 +1795,9 @@
       "language": "react",
       "name": "Switch",
       "source": "packages/ui/src/components/switch.tsx",
-      "template": "<Switch{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "supersedes": "<Switch{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "values": { "size": { "touch": "touch" } },
+      "template": "<Switch{size ? \" size=…\" : \"\"}{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "Table",

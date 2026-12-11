@@ -67,6 +67,7 @@ export function SettingSentence({
             />
             <Switch
               className="w-11 shrink-0 h-11 desk:hidden"
+              size="touch"
               defaultChecked={checked}
               {...switchProps}
             />

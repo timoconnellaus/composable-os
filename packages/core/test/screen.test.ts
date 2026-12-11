@@ -5,6 +5,8 @@
 // the view's read tool with exactly the arguments it shows, and nothing else. It may choose a view
 // about no one person itself (`screen.select`, the remote), never a person's, never for another
 // screen. All names here are fixture names.
+
+import { env } from "cloudflare:test";
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -21,6 +23,7 @@ import {
   invokeOperation,
   liveRead,
   loadExtensionOperations,
+  type MediaStore,
   type OutsideInvocationContext,
   type RunToolInput,
 } from "../src/index.ts";
@@ -147,13 +150,18 @@ class Tv {
     if (pending.pairing !== undefined) this.pairing = pending.pairing;
   }
 
-  deviceCtx(pending: Cookies = {}, live?: ReturnType<typeof liveRead>): DeviceInvocationContext {
+  deviceCtx(
+    pending: Cookies = {},
+    live?: ReturnType<typeof liveRead>,
+    media?: MediaStore,
+  ): DeviceInvocationContext {
     return {
       principal: { kind: "device" },
       db,
       extensionHost,
       desk: { ...DESK, request: this.request(pending) },
       ...(live ? { live } : {}),
+      ...(media ? { media } : {}),
     };
   }
 
@@ -161,9 +169,14 @@ class Tv {
     return outside({ kind: "public" }, { desk: { ...DESK, request: this.request(pending) } });
   }
 
-  async call(name: string, input: unknown = {}, live?: ReturnType<typeof liveRead>) {
+  async call(
+    name: string,
+    input: unknown = {},
+    live?: ReturnType<typeof liveRead>,
+    media?: MediaStore,
+  ) {
     const pending: Cookies = {};
-    const result = await invokeByName(name, input, this.deviceCtx(pending, live));
+    const result = await invokeByName(name, input, this.deviceCtx(pending, live, media));
     this.keep(pending);
     return result as Record<string, unknown>;
   }
@@ -490,7 +503,13 @@ describe("what a screen shows and reads", () => {
       }
     }
     expect([...new Set(reached)].sort()).toEqual(
-      ["device.heartbeat", "screen.current", "screen.select", `x.${PACK}.boardRead`].sort(),
+      [
+        "device.heartbeat",
+        "screen.current",
+        "screen.picture",
+        "screen.select",
+        `x.${PACK}.boardRead`,
+      ].sort(),
     );
     // Its staff calls are not a device's: screen.show and screen.list are refused.
     for (const name of ["screen.show", "screen.list", "screen.pair"]) {
@@ -617,6 +636,79 @@ describe("a screen's settings and its remote (stage 83 step 5)", () => {
     // And never a view that is not installed.
     const nothing = await refusal(tv.call("screen.select", { view: `${PACK}.nothing` }));
     expect(nothing.details).toMatchObject({ rule: "screen_view" });
+  });
+});
+
+describe("the pictures a screen's slides name (issue #851)", () => {
+  const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
+  const store: MediaStore = {
+    put: async (key, bytes, type) => {
+      await bucket.put(key, bytes, { httpMetadata: { contentType: type } });
+    },
+    get: async (key) => {
+      const object = await bucket.get(key);
+      return object ? { body: object.body, size: object.size } : null;
+    },
+    delete: async (keys) => {
+      await bucket.delete(keys);
+    },
+  };
+  /** A PNG header (signature, IHDR) and some bytes: enough for the host to know it. */
+  const png = () => {
+    const bytes = new Uint8Array(64);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(16, 40);
+    view.setUint32(20, 30);
+    bytes[63] = 7;
+    return bytes;
+  };
+  const upload = (name: string, bytes: Uint8Array) =>
+    invoke(
+      "media.upload",
+      { name, alt: "The hall" },
+      context(admin, { media: store, upload: { bytes } } as never),
+    ) as Promise<{ id: string }>;
+
+  it("a paired screen is handed a live picture of the library, as base64 with its type", async () => {
+    const { tv } = await paired();
+    const bytes = png();
+    const picture = await upload("hall.png", bytes);
+    const answer = (await tv.call("screen.picture", { id: picture.id }, undefined, store)) as {
+      type: string;
+      data: string;
+    };
+    expect(answer.type).toBe("image/png");
+    const back = Uint8Array.from(atob(answer.data), (c) => c.charCodeAt(0));
+    expect([...back]).toEqual([...bytes]);
+  });
+
+  it("never a file, a deleted picture or one that does not exist", async () => {
+    const { tv } = await paired();
+    const pdf = await upload("terms.pdf", new TextEncoder().encode("%PDF-1.4 fixture"));
+    expect((await refusal(tv.call("screen.picture", { id: pdf.id }, undefined, store))).code).toBe(
+      "not_found",
+    );
+    const gone = await upload("old.png", png());
+    await invoke("media.delete", { id: gone.id }, context(admin, { media: store } as never));
+    expect((await refusal(tv.call("screen.picture", { id: gone.id }, undefined, store))).code).toBe(
+      "not_found",
+    );
+    expect(
+      (await refusal(tv.call("screen.picture", { id: "med_nothere" }, undefined, store))).code,
+    ).toBe("not_found");
+  });
+
+  it("only a paired screen: not a browser that is not one, and not staff", async () => {
+    const picture = await upload("door.png", png());
+    const stranger = new Tv("192.0.2.250");
+    expect(
+      (await refusal(stranger.call("screen.picture", { id: picture.id }, undefined, store))).code,
+    ).toBeTruthy();
+    const staff = await refusal(
+      invoke("screen.picture" as never, { id: picture.id } as never, context(admin)),
+    );
+    expect(staff.code).toBeTruthy();
   });
 });
 
