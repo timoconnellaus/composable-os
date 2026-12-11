@@ -24,6 +24,10 @@ export const fixture = {
     ],
     action: "Undo",
     message: "You are checked in for Handstands.",
+    kicker: "Today",
+    line: "5:30 pm · Kai Mercer · Check-in is open",
+    className: "Handstands",
+    count: "2",
   },
   /** Frame 82872. */
   checkedIn: {
@@ -47,5 +51,9 @@ export const fixture = {
     message: "You are checked in for Handstands.",
     nativeNoticeBarMessage: "You are checked in for Handstands.",
     checkedIn: true,
+    kicker: "Today",
+    line: "5:30 pm · Kai Mercer · Checked in 5:21 pm",
+    className: "Handstands",
+    count: "2",
   },
 } satisfies Record<string, Partial<CheckInOpenViewProps>>;

@@ -35,6 +35,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    text2: "3",
   },
   /** Frame 105371. */
   getReady: {
@@ -68,5 +69,6 @@ export const fixture = {
     n: 2,
     total: 3,
     getReady: true,
+    text2: "3",
   },
 } satisfies Record<string, Partial<TimedViewProps>>;

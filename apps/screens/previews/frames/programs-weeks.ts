@@ -72,12 +72,7 @@ export const fixture = {
         label: "Week 8",
       },
     ],
-    selectTriggers: [
-      {
-        id: "1",
-        value: "Monday · Push and planche",
-      },
-    ],
+    selectTriggers: [{ id: "1", session: "Monday · Push and planche" }],
     planCells: [
       {
         id: "1",
@@ -639,10 +634,12 @@ export const fixture = {
     label23: "C4",
     name10: "Front split",
     unit: "kg",
-    value82: 12.5,
-    value83: "1:30",
+    value82: "4",
+    value83: "5",
     first: 5,
     last: 6,
+    value84: 12.5,
+    value85: "1:30",
   },
   /** Frame 160902. */
   cellOpen: {
@@ -712,12 +709,7 @@ export const fixture = {
         label: "Week 8",
       },
     ],
-    selectTriggers: [
-      {
-        id: "1",
-        value: "Monday · Push and planche",
-      },
-    ],
+    selectTriggers: [{ id: "1", session: "Monday · Push and planche" }],
     planCells: [
       {
         id: "1",
@@ -1279,10 +1271,12 @@ export const fixture = {
     label23: "C4",
     name10: "Front split",
     unit: "kg",
-    value82: 12.5,
-    value83: "1:30",
+    value82: "4",
+    value83: "5",
     cellOpen: true,
     first: 5,
     last: 6,
+    value84: 12.5,
+    value85: "1:30",
   },
 } satisfies Record<string, Partial<WeeksViewProps>>;

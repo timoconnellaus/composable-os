@@ -195,10 +195,18 @@ function abstractRows(ctx, units, name) {
         if (!still) fields.delete(f);
       }
   };
+  // A string in the expression (a word key, t("gym.programs.levels")) is not a name to rename.
   const one = (expr, r) =>
-    String(expr).replace(/\b[A-Za-z_]\w*\b/g, (id) =>
-      renames[r].has(id) ? `${item}.${renames[r].get(id)}` : id,
-    );
+    String(expr)
+      .split(/("(?:[^"\\]|\\.)*")/)
+      .map((piece, i) =>
+        i % 2 === 1
+          ? piece
+          : piece.replace(/\b[A-Za-z_]\w*\b/g, (id) =>
+              renames[r].has(id) ? `${item}.${renames[r].get(id)}` : id,
+            ),
+      )
+      .join("");
   // The values of words with values (t("key", { name, other: expr })) keep their names: a
   // shorthand value the row gives is written name: row.field.
   const swap = (expr, r) =>

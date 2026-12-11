@@ -21,6 +21,7 @@ export const fixture = {
       },
     ],
     photosLine: "5 weeks apart · test 24 cm, then 12 cm",
+    line: "5 weeks apart · test 24 cm, then 12 cm",
   },
   body: {
     exerciseName: "Standing, front",
@@ -40,5 +41,6 @@ export const fixture = {
     ],
     body: true,
     photosLine: "5 weeks apart",
+    line: "5 weeks apart",
   },
 } satisfies Record<string, Partial<ProgressCompareViewProps>>;

@@ -553,7 +553,7 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
 
 - **A text layer on a screen is a product word or sample data** (stage 96 step 13). A product word
   is the same for every business running the product (a label, a heading, a setting's sentence, an
-  empty state, an alert): the layer is named by its word key, `trade.<screen>.<what>`, and its words
+  empty state, an alert): the layer is named by its word key, `trade.<screen>.<what>` (the gym's `gym.<screen>.<what>`), and its words
   are in the product's words files (`packs/<pack>/messages/en.ts`, a waiting screen's beside it). Sample
   data is what one business's records say (a name, an address, a count, a day, a job's title): the
   layer is named `{field}`, and the screen is given it (a prop, or a field of a list's rows; the

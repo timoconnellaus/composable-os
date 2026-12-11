@@ -231,7 +231,7 @@ export function TimetableScreen({
     view = (
       <BookingView
         className={opened.title ?? "Class"}
-        bookingsLine={classTime(opened)}
+        when={classTime(opened)}
         bookingsBack={back}
         value={opened.staffMember?.name ?? ""}
         value2={opened.room?.name ?? ""}
@@ -244,7 +244,7 @@ export function TimetableScreen({
     view = (
       <ClassView
         className={opened.title ?? "Class"}
-        classesLine={classTime(opened)}
+        when={classTime(opened)}
         classesBack={back}
         value={opened.staffMember?.name ?? ""}
         value2={opened.room?.name ?? ""}

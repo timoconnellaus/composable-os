@@ -123,7 +123,7 @@ export function timetableProps(
             .map((s) => `${s}.`)
             .join(" ")
       : "",
-    cancelPress: { onClick: on.close },
+    closePress: { onClick: on.close },
     bookPress: { disabled: data.busy, onClick: () => opened && on.book(opened) },
     joinWaitlistPress: { disabled: data.busy, onClick: () => opened && on.book(opened) },
     dialogOnOpenChange: (open: boolean) => {

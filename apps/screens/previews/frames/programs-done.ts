@@ -30,5 +30,6 @@ export const fixture = {
         strongStatus: false,
       },
     ],
+    minutes: 43,
   },
 } satisfies Record<string, Partial<DoneViewProps>>;
