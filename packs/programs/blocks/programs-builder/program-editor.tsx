@@ -353,7 +353,7 @@ export function ProgramEditor({
 
   if (view === "history" && !phone)
     return (
-      <div style={page} className="relative" data-testid="program-builder">
+      <div style={page} className="relative" data-testid="program-builder" data-save={state}>
         <HistoryView
           publishChanges={sheet === "publishChanges"}
           text={
@@ -421,7 +421,7 @@ export function ProgramEditor({
   if (view === "weeks" && !phone) {
     const grid = weeksGrid(layout, gridSession, names);
     return (
-      <div style={page} className="relative" data-testid="program-builder">
+      <div style={page} className="relative" data-testid="program-builder" data-save={state}>
         <WeeksView
           cellOpen={Boolean(cell)}
           summary={status}
@@ -500,7 +500,7 @@ export function ProgramEditor({
     ) : null;
   const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");
   return (
-    <div style={page} className="relative" data-testid="program-builder">
+    <div style={page} className="relative" data-testid="program-builder" data-save={state}>
       <BuilderView
         {...(flag ? { [flag]: true } : {})}
         summary={status}

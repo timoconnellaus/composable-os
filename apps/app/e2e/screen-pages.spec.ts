@@ -44,13 +44,67 @@ test("every pack screen's page has one title", { tag: "@phone" }, async ({ page 
     await expect(page.locator("h1:visible"), route).toHaveCount(1);
     await expectBodyFits(page);
   }
-  // A screen that shows a part with no design yet (a program open in the builder) keeps the
-  // page's title.
+  // A program open in the builder: its own header, the program's name the page's one title.
   await open(page, "/s/programs/builder");
   await page.getByText(program).filter({ visible: true }).first().click();
   await expect(page.getByTestId("program-builder")).toBeVisible();
   await expect(page.locator("h1:visible")).toHaveCount(1);
-  await expect(page.locator("h1:visible")).toHaveText("Program builder");
+  await expect(page.locator("h1:visible")).toHaveText(program);
+});
+
+test("the program builder fits a phone, its set table too", { tag: "@phone" }, async ({ page }) => {
+  await op(page, "extension.install", { id: "programs", shipped: true }).catch(() => undefined);
+  const exercise = await op<{ id: string }>(page, "record.create", {
+    object: "programs.exercise",
+    values: { name: unique("Overhead press "), measure: "weight_reps" },
+  });
+  const set = { kind: "reps", reps: 5, load: 40, tempo: "31X1", rest: 180 };
+  const program = unique("Bodyweight, term ");
+  const created = await op<{ id: string }>(page, "record.create", {
+    object: "programs.program",
+    values: {
+      title: program,
+      kind: "class",
+      layout: {
+        weeks: [1, 2].map(() => ({
+          sessions: [
+            {
+              name: "Push and planche",
+              day: 1,
+              blocks: [
+                {
+                  label: "A",
+                  items: [
+                    {
+                      kind: "all",
+                      label: "A1",
+                      exercises: [{ exercise: exercise.id, sets: [set, set, set, set] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        })),
+      },
+    },
+  });
+  await open(page, `/s/programs/builder?record=${created.id}`);
+  const builder = page.getByTestId("program-builder");
+  await expect(builder).toBeVisible();
+  await expect(page.locator("h1:visible")).toHaveCount(1);
+  await expectBodyFits(page);
+  // The item open: on a phone its sheet, at a desk the side panel; the set table inside the page.
+  await builder.getByTestId("item").filter({ visible: true }).first().click();
+  const holder = isPhone(page) ? page.getByRole("dialog") : builder.getByTestId("item-panel");
+  const cells = holder.locator('[data-slot="set-cell"]');
+  await expect(cells).toHaveCount(5);
+  const width = page.viewportSize()?.width ?? 0;
+  for (const cell of await cells.all()) {
+    const box = await cell.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  }
+  await expectNoHorizontalScroll(page);
 });
 
 test("the exercise bank fits a phone and lines up on a desk", { tag: "@phone" }, async ({
