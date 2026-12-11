@@ -530,8 +530,12 @@ function CallControls({ large }: { large?: boolean }) {
   const talk = useHoldToTalk(chat.active && pushToTalk, chat);
   return (
     <div className={cn("flex flex-wrap items-center gap-2", large && "justify-center")}>
+      {/* Keyed: without the keys React reuses the mute button's element for the talk button, and
+          transition-all grows it from the icon's size, so the row wraps (and the bar moves) a moment
+          after the switch, under a pointer already on its way to the button. */}
       {pushToTalk ? (
         <Button
+          key="hold"
           type="button"
           className="touch-none select-none"
           variant={talk.held ? "default" : "outline"}
@@ -549,6 +553,7 @@ function CallControls({ large }: { large?: boolean }) {
         </Button>
       ) : (
         <Button
+          key="mute"
           type="button"
           size="icon"
           variant="outline"

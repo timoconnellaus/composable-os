@@ -50,6 +50,8 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
 
   // System status: health is green, and the runner's Workflow completes.
   await page.goto("/status");
+  // The page is drawn on the server: a click before it hydrates does nothing.
+  await expect(page.locator("html[data-hydrated]")).toBeAttached({ timeout: 30_000 });
   await expect(page.getByTestId("status-overall")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("status-database")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("status-runner")).toHaveAttribute("data-ok", "true");
