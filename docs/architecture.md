@@ -1630,7 +1630,9 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   device's id; the seam gives it nothing, and its tools' own calls run as the extension.
 - **A paired screen** (stage 83 step 4, ADR 1032; ADR 0781's note of 2026-12-09) is a device of
   use `screen` and holds no role. The same check lets it reach `device.heartbeat`,
-  `screen.current` and `screen.select`, and a pack tool open to `device` only when that tool is
+  `screen.current`, `screen.select` and `screen.picture` (a live picture of the media library,
+  whose `data:` copy the TV's page puts in a slide after its check: a slide's sandboxed frame
+  loads nothing from the host itself; issue #851, ADR 1032's note of 2026-12-11), and a pack tool open to `device` only when that tool is
   the read of the **screen view** it shows (`core_device.showing_view`, migration 1630) and the
   call's input equals the arguments it shows (`showing_args`, compared as canonical JSON): the one
   place the device check looks at the input. Staff set what it shows (`screen.show`,

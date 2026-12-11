@@ -48,13 +48,16 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  OperationError,
   RateLimitedError,
   ValidationError,
 } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
+import { orgReader } from "../visibility/index.ts";
 import { deskOf } from "./device.ts";
+import { liveMedia } from "./media.ts";
 
 /** How long a pairing code is good for. */
 export const PAIRING_MS = 10 * 60_000;
@@ -979,6 +982,48 @@ export const screenSelect = defineOperation({
   },
 });
 
+/** A media library id, as a slide names one (`/api/media/<id>`). */
+const PICTURE_ID = /^med_[A-Za-z0-9]{1,60}$/;
+
+/** The largest picture a screen is handed (a slide's photo is far smaller). */
+export const SCREEN_PICTURE_MAX_BYTES = 8 * 1024 * 1024;
+
+export const screenPicture = defineOperation({
+  name: "screen.picture",
+  description:
+    "Called by a screen (the TV) on the desk origin: one picture of the media library, as base64 " +
+    "with its type, for a slide it draws. A slide's frame is sandboxed and loads nothing from the " +
+    "host itself, so the screen's page fetches each picture a slide names (/api/media/<id>) and " +
+    "hands the frame its own copy (issue #851). A live picture only: never a file, a video or a " +
+    "deleted one. Only a paired screen.",
+  input: z.object({ id: z.string().regex(PICTURE_ID).describe("The picture's media id") }).strict(),
+  output: z.object({
+    type: z.string().describe("The picture's type, e.g. image/webp"),
+    data: z.string().describe("The picture's bytes, base64"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  audiences: ["device"],
+  hostInternal: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    callingScreen(ctx);
+    // Read org-wide, as media.serve reads the item: a screen reads no record of its own.
+    const row = await liveMedia(orgReader(ctx.db), input.id);
+    if (!row || row.kind !== "image" || !row.key) throw new NotFoundError("media", input.id);
+    if (!ctx.media) throw new OperationError("config", "Media storage is not configured here");
+    if (Number(row.bytes) > SCREEN_PICTURE_MAX_BYTES) throw new NotFoundError("media", input.id);
+    const object = await ctx.media.get(row.key);
+    if (!object) throw new NotFoundError("media", input.id);
+    const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return { type: row.type, data: btoa(binary) };
+  },
+});
+
 export const screenDeviceOperations = [
   screenPairStart,
   screenPairPoll,
@@ -988,4 +1033,5 @@ export const screenDeviceOperations = [
   screenConfigure,
   screenCurrent,
   screenSelect,
+  screenPicture,
 ] as const;

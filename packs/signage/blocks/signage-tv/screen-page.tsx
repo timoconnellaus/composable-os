@@ -23,6 +23,8 @@ import {
   inQuietHours,
   MESSAGE_VIEW,
   menuOrder,
+  pictureAddress,
+  pictureIds,
   type RemoteKey,
   remoteKeyOf,
   type ScreenInfo,
@@ -352,6 +354,9 @@ export function ScreenPage({ call, live, views, origin }: ScreenPageProps) {
   // only when the view or its arguments change.
   const readKey = hostShowing ? `${hostShowing.view} ${canonical(hostShowing.args)}` : null;
   const shown = useRef(hostShowing);
+  /** The page's copies of the library's pictures, by id, kept while the page is open. */
+  const pictures = useRef(new Map<string, string>());
+  const [pictureCopies, setPictureCopies] = useState<ReadonlyMap<string, string>>(() => new Map());
   shown.current = hostShowing;
   useEffect(() => {
     const target = shown.current;
@@ -359,8 +364,23 @@ export function ScreenPage({ call, live, views, origin }: ScreenPageProps) {
     let stopped = false;
     const readView = () =>
       call(target.read, target.args).then(
-        (answer) => {
+        async (answer) => {
+          // The library's pictures it names, as the page's own copies (issue #851): a slide's
+          // frame carries no credential, so it could not load them from the host itself.
           if (!stopped) setData((d) => ({ ...d, [target.view]: answer.data }));
+          const copies = pictures.current;
+          let added = false;
+          for (const id of pictureIds(answer.data)) {
+            if (copies.has(id)) continue;
+            try {
+              const picture = await call<{ type: string; data: string }>("screen.picture", { id });
+              copies.set(id, pictureAddress(picture.data));
+              added = true;
+            } catch {
+              // Not a picture it may have (deleted, a file): the slide shows without it.
+            }
+          }
+          if (added && !stopped) setPictureCopies(new Map(copies));
         },
         () => undefined,
       );
@@ -448,8 +468,9 @@ export function ScreenPage({ call, live, views, origin }: ScreenPageProps) {
       offline,
       muted,
       focus: { homeIndex: ui.homeIndex, setupRow: ui.setupRow },
+      pictures: pictureCopies,
     };
-  }, [current, tiles, now, offline, muted, ui.homeIndex, ui.setupRow]);
+  }, [current, tiles, now, offline, muted, ui.homeIndex, ui.setupRow, pictureCopies]);
 
   const componentOf = useCallback(
     (view: string) => (OWN[view] as ScreenViewComponent | undefined) ?? loaded[view],

@@ -26,6 +26,8 @@ export const SCREEN_CORE: readonly string[] = [
   "device.heartbeat",
   "screen.current",
   "screen.select",
+  // The pictures its slides name (issue #851): the slide's frame loads nothing itself.
+  "screen.picture",
 ];
 
 /** A view's key: `<pack>.<view>`. */
