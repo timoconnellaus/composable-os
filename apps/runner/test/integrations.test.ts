@@ -8,9 +8,9 @@ import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName, PendingApprovalError } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { extensionHost } from "../src/index.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, unique } from "./helpers.ts";
 
@@ -617,7 +617,7 @@ export default async function () {
           clientName: "Test",
           sessionId: `cap_${unique("s")}`,
         },
-        extensionHost: (await import("../src/index.ts")).extensionHost(env),
+        extensionHost: (await import("../src/runner.ts")).extensionHost(env),
       }),
     )) as {
       ok: boolean;

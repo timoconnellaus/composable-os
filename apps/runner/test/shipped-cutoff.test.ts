@@ -6,7 +6,7 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import { ClientRunner } from "../src/index.ts";
+import { ClientRunner } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 

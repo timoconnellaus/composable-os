@@ -12,7 +12,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildProducer, producerWorkerId } from "../src/extensions/producers.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { call, context, createAdmin, unique } from "./helpers.ts";
 
 /** A Worker Loader that records every get (with its id) and load. */

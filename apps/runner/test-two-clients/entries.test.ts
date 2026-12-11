@@ -47,8 +47,9 @@ import type { ClientId } from "@composable-os/db/registry";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import Runner, { ClientRunner, extensionHost } from "../src/index.ts";
+import { realOf } from "../src/index.ts";
 import { availableVendors, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner, { ClientRunner, extensionHost } from "../src/runner.ts";
 
 const { a, b, paused, moving, behind } = TWO_CLIENTS;
 /** The suite's object-naming key (vitest.two-client.config.ts). */
@@ -587,7 +588,12 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
 
   it("an object's code holds its client's environment only, and signs for its own client only (#515, S2)", async () => {
     const stub = (await clientEnv(a.id)).INTEGRATION_HOST.getByName("conn-s2");
-    await runInDurableObject(stub as never, async (instance: object) => {
+    await runInDurableObject(stub as never, async (shell: object) => {
+      // What the runtime holds is the main module's shell (ADR 1230): it keeps no environment.
+      expect(Object.keys((shell as { env: object }).env)).toEqual([]);
+      // The real object is built at its first call, which reads its client's admission first.
+      const instance = await realOf(shell);
+      await (instance as Record<symbol, ClientObject<Env>>)[CLIENT_OBJECT]?.refresh();
       const objectEnv = (instance as { env: Record<string, unknown> }).env;
       // The host's keys, the registry, every client's databases and the raw namespaces: absent.
       for (const name of [

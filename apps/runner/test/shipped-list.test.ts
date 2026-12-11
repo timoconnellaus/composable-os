@@ -15,7 +15,7 @@ import {
   UnknownPackError,
 } from "../src/extensions/shipped-list.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../src/generated/shipped.ts";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 
 /** The fixture product's packs: the fixture host's default product. */
 const FIXTURE_PACKS = productById("fixture")?.packs ?? [];

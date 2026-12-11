@@ -8,8 +8,8 @@
 import { env } from "cloudflare:workers";
 import { invokeByName, PAYOUT_CALLS_PER_RUN, runPayoutsDue } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { minuteTick } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";

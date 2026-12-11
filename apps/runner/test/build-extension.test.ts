@@ -23,7 +23,7 @@ import {
 import { type CrmDb, catalogue, tableColumns } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { rawSql } from "./database.ts";
 import { context, createAdmin, db, install, refusal, source, unique } from "./helpers.ts";
 

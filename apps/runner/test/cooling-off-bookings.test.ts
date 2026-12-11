@@ -18,8 +18,8 @@ import {
 } from "@composable-os/core";
 import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { minuteTick } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { minuteTick } from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";

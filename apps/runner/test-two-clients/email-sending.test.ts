@@ -48,10 +48,10 @@ import {
 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { inClientScope } from "../src/client-scope.ts";
-import { extensionHost } from "../src/index.ts";
 import { availableVendors, integrationRuntime } from "../src/integrations/runtime.ts";
 import { clientSenderDomains, senderOptions } from "../src/integrations/senders.ts";
 import { runNotificationCron } from "../src/notifications/deliver.ts";
+import { extensionHost } from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const host = env as unknown as Env & {
