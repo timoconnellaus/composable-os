@@ -5,6 +5,8 @@
 // (builder-parts.tsx) from the sample program (programs-sample.ts).
 import { type At, type Layout, toCheckOf } from "@composable-os/pack-programs/client";
 import type { ReactNode } from "react";
+import { Select, SelectTrigger, SelectValue } from "../../../../blocks/ui-select/select.tsx";
+import { PanelGroup } from "../../../../blocks/ui-side-panel/side-panel.tsx";
 import {
   BankPicker,
   type Chosen,
@@ -14,12 +16,6 @@ import {
   ProgramDocument,
 } from "../../../../packs/programs/blocks/programs-builder/builder-parts.tsx";
 import type { BuilderViewProps } from "../../../../packs/programs/blocks/programs-builder/builder-view.tsx";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-} from "../../../../blocks/ui-select/select.tsx";
-import { PanelGroup } from "../../../../blocks/ui-side-panel/side-panel.tsx";
 import { EMPTY, FAULTS, LAYOUT, NAMES, searchSample } from "./programs-sample.ts";
 
 const noop = () => undefined;
@@ -330,6 +326,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -502,6 +499,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -657,6 +655,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -847,6 +846,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -1020,6 +1020,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -1193,6 +1194,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -1366,6 +1368,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -1539,6 +1542,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -1712,6 +1716,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -1885,6 +1890,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -2058,6 +2064,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -2231,6 +2238,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -2418,6 +2426,7 @@ const samples = {
     ],
     classType: "Bodyweight",
     program: "Bodyweight, term 1",
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -2577,6 +2586,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -2750,6 +2760,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -2923,6 +2934,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -3096,6 +3108,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {
@@ -3252,6 +3265,7 @@ const samples = {
         ],
       },
     ],
+    value2: "2026-12-14",
     label6: "Week 1 starts",
     outlineSubRows: [
       {

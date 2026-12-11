@@ -30,5 +30,6 @@ export const fixture = {
         divider: true,
       },
     ],
+    sessionName: "Push and planche",
   },
 } satisfies Record<string, Partial<CoachPhotoItemViewProps>>;

@@ -29,6 +29,7 @@ import {
   toCheckOf,
   weeksGrid,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import {
@@ -198,8 +199,10 @@ export function ProgramEditor({
     was.current = state;
   }, [state]);
 
-  if (copy.isPending || bankPage.isPending) return <p aria-busy="true">Loading the program…</p>;
-  if (copy.error || !copy.layout) return <p role="alert">We could not load this program.</p>;
+  if (copy.isPending || bankPage.isPending)
+    return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
+  if (copy.error || !copy.layout)
+    return <p role="alert">{t("gym.programs.weCouldNotLoadThisProgram")}</p>;
   const layout = copy.layout;
 
   // The bank's names, once the program's own exercises are read (else a missing one is unknown).
@@ -246,7 +249,7 @@ export function ProgramEditor({
     phone,
     itemOpen: Boolean(itemAt),
     empty: isEmptyLayout(layout),
-    untitled: !copy.title || copy.title === "Untitled program",
+    untitled: !copy.title || copy.title === t("gym.programs.untitledProgram"),
     publishedUnchanged: Boolean(current) && !changed,
     notSaved,
     checks: checks.length,
@@ -282,12 +285,12 @@ export function ProgramEditor({
         id: programId,
         ...(note ? { note } : {}),
       });
-      setSaid(`Published as version ${out.version}`);
+      setSaid(t("gym.programs.publishedAsVersion", { version: out.version }));
       setSheet(null);
       versions.refetch?.();
       published.refetch?.();
     } catch (error) {
-      setSaid((error as { message?: string }).message ?? "Not published");
+      setSaid((error as { message?: string }).message ?? t("gym.programs.notPublished"));
     }
   };
   const doAssign = async () => {
@@ -298,17 +301,22 @@ export function ProgramEditor({
         ...(person ? { personId: person.id } : { classTypeId: classType }),
       });
       setSaid(
-        `Assigned version ${out.programVersion}: ${plural(out.sessions, "session")} from ${formatDay(out.startDate)} to ${formatDay(out.endDate)}`,
+        t("gym.programs.assignedVersion", {
+          version: out.programVersion,
+          sessions: plural(out.sessions, "session"),
+          from: formatDay(out.startDate),
+          to: formatDay(out.endDate),
+        }),
       );
       setSheet(null);
     } catch (error) {
-      setSaid((error as { message?: string }).message ?? "Not assigned");
+      setSaid((error as { message?: string }).message ?? t("gym.programs.notAssigned"));
     }
   };
   const doRestore = async (version: number) => {
     const out = await restore.mutateAsync({ object: "programs.program", id: programId, version });
     copy.reset(out.record.values.layout as Layout, String(out.record.values.title ?? ""));
-    setSaid(`Version ${version} restored; publish to give it to people`);
+    setSaid(t("gym.programs.versionRestored", { version }));
   };
 
   // The header's own: its more menu (no design of its own) holds what the old editor's header,
@@ -349,12 +357,14 @@ export function ProgramEditor({
         <HistoryView
           publishChanges={sheet === "publishChanges"}
           text={
-            changes.length && current ? `${plural(changes.length, "change")} not published` : status
+            changes.length && current
+              ? t("gym.programs.changesNotPublished", { changes: plural(changes.length, "change") })
+              : status
           }
-          morePress={{ "aria-label": "More", onClick: () => setMore(true) }}
+          morePress={{ "aria-label": t("gym.programs.more"), onClick: () => setMore(true) }}
           publishChangesPress={{ ...publishPress, onClick: () => setSheet("publishChanges") }}
           summary={identity}
-          programName={copy.title || "Untitled program"}
+          programName={copy.title || t("gym.programs.untitledProgram")}
           weeks="Weeks"
           {...toggles}
           timelineEntries={[
@@ -363,7 +373,9 @@ export function ProgramEditor({
                   {
                     id: "changes",
                     kind: "attention" as const,
-                    what: `${plural(changes.length, "change")} not published`,
+                    what: t("gym.programs.changesNotPublished", {
+                      changes: plural(changes.length, "change"),
+                    }),
                     meta: changes
                       .slice(0, 3)
                       .map((c) => `${c.where}: ${c.what}`)
@@ -375,7 +387,9 @@ export function ProgramEditor({
             ...(versions.data?.items ?? []).map((v) => ({
               id: `v${v.version}`,
               kind: "default" as const,
-              what: `Version ${v.version}${v.current ? ", what people are given" : ""}`,
+              what: t(v.current ? "gym.programs.versionCurrent" : "gym.programs.versionN", {
+                version: v.version,
+              }),
               meta: formatDay(v.publishedAt),
               hasBody: Boolean(v.note),
               ...(v.note ? { body: v.note } : {}),
@@ -387,8 +401,8 @@ export function ProgramEditor({
             name: c.what,
             facts: "",
           }))}
-          summary2={`Version ${(current?.version ?? 0) + 1} is what people are given when it is next assigned.`}
-          label3="After publishing"
+          summary2={t("gym.programs.versionNext", { version: (current?.version ?? 0) + 1 })}
+          label3={t("gym.programs.afterPublishing")}
           summary3={copy.title}
           count={changes.length}
           publishChangesPress2={{ disabled: publish.isPending, onClick: () => void doPublish() }}
@@ -411,10 +425,10 @@ export function ProgramEditor({
         <WeeksView
           cellOpen={Boolean(cell)}
           summary={status}
-          morePress={{ "aria-label": "More", onClick: () => setMore(true) }}
+          morePress={{ "aria-label": t("gym.programs.more"), onClick: () => setMore(true) }}
           publishPress={publishPress}
           summary2={identity}
-          programName={copy.title || "Untitled program"}
+          programName={copy.title || t("gym.programs.untitledProgram")}
           weeks="Weeks"
           {...toggles}
           toCheckItems={checks.map((c) => ({
@@ -466,7 +480,7 @@ export function ProgramEditor({
         className="w-86 shrink-0 self-stretch"
         title={panelTitle(layout, chosen)}
         hasClose
-        closeLabel="Close"
+        closeLabel={t("gym.programs.close")}
         onClose={() => setChosen(null)}
         content={
           chosen.kind === "session" ? (
@@ -490,11 +504,11 @@ export function ProgramEditor({
       <BuilderView
         {...(flag ? { [flag]: true } : {})}
         summary={status}
-        morePress={{ "aria-label": "More", onClick: () => setMore(true) }}
+        morePress={{ "aria-label": t("gym.programs.more"), onClick: () => setMore(true) }}
         publishPress={publishPress}
         assignPress={{ onClick: () => setSheet("assign") }}
         summary2={identity}
-        programName={copy.title || "Untitled program"}
+        programName={copy.title || t("gym.programs.untitledProgram")}
         weeks="Weeks"
         {...toggles}
         week="Week"
@@ -540,7 +554,7 @@ export function ProgramEditor({
             notSaved={
               notSaved
                 ? {
-                    message: copy.message ?? "The change is kept on this computer.",
+                    message: copy.message ?? t("gym.programs.theChangeIsKeptOnThis"),
                     onRetry: () => void copy.saveNow(),
                   }
                 : null
@@ -586,7 +600,7 @@ export function ProgramEditor({
           forClasses ? (
             <PanelGroup
               className="self-stretch"
-              label="Class type"
+              label={t("gym.programs.classType")}
               content={
                 <Select
                   value={classType}
@@ -595,8 +609,12 @@ export function ProgramEditor({
                     setPerson(null);
                   }}
                 >
-                  <SelectTrigger className="h-8 self-stretch" size="sm" aria-label="Class type">
-                    <SelectValue placeholder="Choose a class type" />
+                  <SelectTrigger
+                    className="h-8 self-stretch"
+                    size="sm"
+                    aria-label={t("gym.programs.classType")}
+                  >
+                    <SelectValue placeholder={t("gym.programs.chooseAClassType")} />
                   </SelectTrigger>
                   <SelectContent>
                     {(classTypes.data?.items ?? []).map((c) => (
@@ -611,12 +629,12 @@ export function ProgramEditor({
           ) : (
             <PanelGroup
               className="self-stretch"
-              label="Client"
+              label={t("gym.programs.client")}
               content={
                 <>
                   <Input
-                    aria-label="A client"
-                    placeholder="Search people"
+                    aria-label={t("gym.programs.aClient")}
+                    placeholder={t("gym.programs.searchPeople")}
                     className="h-8"
                     value={person ? person.name : search}
                     onChange={(e) => {
@@ -642,19 +660,23 @@ export function ProgramEditor({
             />
           )
         }
+        value2={assignStart}
         selectTriggerSelect={{ value: assignStart, onValueChange: setStartDate }}
         selectTriggerOptions={startDays(todayIn(), forClasses).map((d) => (
           <SelectItem key={d.value} value={d.value}>
             {d.label}
           </SelectItem>
         ))}
-        label6={forClasses ? "Week 1 starts" : "Starts"}
+        label6={forClasses ? t("gym.programs.week1Starts") : t("gym.programs.starts")}
         outlineSubRows={firstWeekSessions(layout)}
         summary4={
           flag === "selected" && itemAt
             ? itemTitle(layout, itemAt, names)
             : current
-              ? `Version ${current.version} · published ${formatDay(current.publishedAt)}`
+              ? t("gym.programs.versionPublished", {
+                  version: current.version,
+                  day: formatDay(current.publishedAt),
+                })
               : ""
         }
         assignPress2={{
@@ -675,7 +697,7 @@ export function ProgramEditor({
             />
           ) : null
         }
-        actionPress={{ onClick: () => setChosen(null) }}
+        donePress={{ onClick: () => setChosen(null) }}
         pageHeaderHref={backHref ?? "#"}
         sheetOnOpenChange={(open) => {
           if (open) return;
@@ -737,16 +759,18 @@ function HeaderMore({
         <span aria-hidden="true" tabIndex={-1} className="absolute top-16 right-36 size-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" data-testid="program-more">
-        <DropdownMenuItem
-          onSelect={onWeek}
-        >{`Week ${week + 1} of ${layout.weeks.length}`}</DropdownMenuItem>
-        <DropdownMenuItem onSelect={onSaveNow}>Save now</DropdownMenuItem>
-        {onAssign ? <DropdownMenuItem onSelect={onAssign}>Assign</DropdownMenuItem> : null}
+        <DropdownMenuItem onSelect={onWeek}>
+          {t("gym.programs.weekOf", { n: week + 1, count: layout.weeks.length })}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onSaveNow}>{t("gym.programs.saveNow")}</DropdownMenuItem>
+        {onAssign ? (
+          <DropdownMenuItem onSelect={onAssign}>{t("gym.programs.assign")}</DropdownMenuItem>
+        ) : null}
         {onPublishWithNote ? (
           <div className="flex gap-1 p-1">
             <Input
-              aria-label="What changed"
-              placeholder="What changed"
+              aria-label={t("gym.programs.whatChanged")}
+              placeholder={t("gym.programs.whatChanged")}
               className="h-8"
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -757,20 +781,20 @@ function HeaderMore({
               variant="outline"
               onClick={() => onPublishWithNote(note.trim())}
             >
-              Publish
+              {t("gym.programs.publish")}
             </Button>
           </div>
         ) : null}
         {versions.length ? <DropdownMenuSeparator /> : null}
         {versions.map((v) => (
           <DropdownMenuItem key={v} onSelect={() => onRestore(v)}>
-            {`Restore version ${v}`}
+            {t("gym.programs.restoreVersion", { version: v })}
           </DropdownMenuItem>
         ))}
         {onBack ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={onBack}>All programs</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onBack}>{t("gym.programs.allPrograms")}</DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
@@ -800,7 +824,7 @@ function VersionsList({
           disabled={restoring}
           onClick={() => onRestore(v.version)}
         >
-          {`Restore version ${v.version}`}
+          {t("gym.programs.restoreVersion", { version: v.version })}
         </Button>
       ))}
     </div>
@@ -957,8 +981,11 @@ function WeekCell({
               onSelect={() => change(layoutEdits.copyItemToWeeks(layout, at, later))}
             >
               {later.length === 1
-                ? `Copy to week ${(later[0] ?? 0) + 1}`
-                : `Copy to weeks ${(later[0] ?? 0) + 1} to ${(later.at(-1) ?? 0) + 1}`}
+                ? t("gym.programs.copyToWeek", { n: (later[0] ?? 0) + 1 })
+                : t("gym.programs.copyToWeeksTo", {
+                    first: (later[0] ?? 0) + 1,
+                    last: (later.at(-1) ?? 0) + 1,
+                  })}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
@@ -971,7 +998,7 @@ function WeekCell({
               })
             }
           >
-            Open in Sessions
+            {t("gym.programs.openInSessions")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

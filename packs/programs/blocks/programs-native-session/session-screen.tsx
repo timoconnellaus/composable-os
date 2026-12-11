@@ -278,7 +278,11 @@ export function SessionScreen({
   };
 
   if (finished || session.state === "done")
-    return <DoneView {...doneProps(data, setsDone, { onBack })} />;
+    return (
+      <DoneView
+        {...doneProps(data, setsDone, Math.round((Date.now() - startedAt) / 60000), { onBack })}
+      />
+    );
 
   if (at.on === "finish")
     return (
@@ -516,6 +520,8 @@ function timedProps(
     getReady: restFor !== null && Boolean(next),
     exerciseName,
     text: clockText(restFor ?? (next ? lengthOf(next.target) : 0)),
+    // Getting ready: the seconds left before the hold starts.
+    text2: String(restFor ?? 0),
     n: next?.setNumber ?? rows.length,
     total: rows.length,
     countRows: rows.map(({ setNumber, row }, i) => ({
@@ -551,6 +557,7 @@ function finishProps(
         n.setNumbers.length === 1 ? `Set ${n.setNumbers[0]}` : `Sets ${n.setNumbers.join(", ")}`,
       divider: i > 0,
     })),
+    count: String(notTicked(state).length),
     line,
     sessionBack: onBack,
     keepGoingPress: onKeepGoing,
@@ -562,6 +569,7 @@ function finishProps(
 function doneProps(
   { plan, session, state, names }: SessionData,
   setsDone: string,
+  minutes: number,
   { onBack }: { onBack?: () => void },
 ): DoneViewProps {
   let heaviest: { load: number; exercise: string } | null = null;
@@ -585,7 +593,7 @@ function doneProps(
     label2: longest ? `Longest hold, ${nameOf(longest.exercise)}` : "",
     value3: longest ? `${longest.seconds} s` : "",
     itemRows: [],
-    trainingLine: "Done today" /* TODO-words */,
+    minutes,
     trainingBack: onBack ?? noop,
   };
 }

@@ -4,6 +4,7 @@
 // faults come back by path, `faultsOf`), and the editing is `layoutEdits`.
 import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
 import type { Item, Layout, Level, Prescription, SetTarget } from "../layout.ts";
+import { t } from "../messages/en.ts";
 
 /** Where a part of the layout is: indexes from the week down (as `At` in the entry). */
 interface Place {
@@ -20,20 +21,29 @@ interface Place {
 /** The bank's exercises a builder knows, by id: their names (and how each is measured). */
 export type BankNames = ReadonlyMap<string, { name: string; measure?: string | null }>;
 
-export const DAY_NAMES = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-] as const;
-export const DAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const DAY_KEYS = [
+  "gym.programs.monday",
+  "gym.programs.tuesday",
+  "gym.programs.wednesday",
+  "gym.programs.thursday",
+  "gym.programs.friday",
+  "gym.programs.saturday",
+  "gym.programs.sunday",
+];
+const DAY_SHORT_KEYS = [
+  "gym.programs.mondayShort",
+  "gym.programs.tuesdayShort",
+  "gym.programs.wednesdayShort",
+  "gym.programs.thursdayShort",
+  "gym.programs.fridayShort",
+  "gym.programs.saturdayShort",
+  "gym.programs.sundayShort",
+];
 
 /** A session's day by name: `Monday` (or its first three letters). */
 export function dayName(day: number, short = false): string {
-  return (short ? DAY_SHORT : DAY_NAMES)[day - 1] ?? "";
+  const key = (short ? DAY_SHORT_KEYS : DAY_KEYS)[day - 1];
+  return key ? t(key) : "";
 }
 
 // --- Sets as the builder words them --------------------------------------------------------------
@@ -47,16 +57,21 @@ export function restText(seconds: number): string {
 /** What one set asks for, without its load, tempo or rest: `5`, `6–8`, `30 s`, `8 s hold`. */
 export function setTarget(set: SetTarget): string {
   if (set.kind === "reps") return set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps);
-  if (set.kind === "time") return `${set.seconds} s`;
+  if (set.kind === "time") return t("gym.programs.secondsShort", { seconds: set.seconds });
   return set.holds && set.holds > 1
-    ? `${set.holds} × ${set.seconds} s hold`
-    : `${set.seconds} s hold`;
+    ? t("gym.programs.holdsHold", { holds: set.holds, seconds: set.seconds })
+    : t("gym.programs.secondsHold", { seconds: set.seconds });
 }
 
 function setWords(set: SetTarget): string {
-  const parts = [set.load ? `${setTarget(set)} at ${set.load} kg` : setTarget(set)];
-  if (set.kind === "reps" && set.tempo) parts.push(`tempo ${set.tempo}`);
-  if (set.rest) parts.push(`rest ${restText(set.rest)}`);
+  const parts = [
+    set.load
+      ? t("gym.programs.atLoad", { target: setTarget(set), load: set.load })
+      : setTarget(set),
+  ];
+  if (set.kind === "reps" && set.tempo)
+    parts.push(t("gym.programs.tempoWords", { tempo: set.tempo }));
+  if (set.rest) parts.push(t("gym.programs.restWords", { rest: restText(set.rest) }));
   return parts.join(" · ");
 }
 
@@ -77,10 +92,10 @@ function runsOf(sets: readonly SetTarget[]): { set: SetTarget; count: number }[]
  * 3:00`; sets that differ, one run after another. None: `No sets`.
  */
 export function setFacts(sets: readonly SetTarget[]): string {
-  if (!sets.length) return "No sets";
+  if (!sets.length) return t("gym.programs.noSets");
   return runsOf(sets)
     .map((r) => (r.count > 1 ? `${r.count} × ${setWords(r.set)}` : setWords(r.set)))
-    .join(", then ");
+    .join(t("gym.programs.thenJoin"));
 }
 
 /** Whether every set is the same: the panel then shows one line for them all. */
@@ -108,14 +123,14 @@ export function setCells(set: SetTarget, count?: number): SetCellData[] {
   if (set.kind === "reps")
     cells.push({
       key: "reps",
-      label: "Reps",
+      label: t("gym.programs.reps"),
       value: set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps),
       whole: true,
     });
   else
     cells.push({
       key: "seconds",
-      label: set.kind === "hold" ? "Hold" : "Time",
+      label: set.kind === "hold" ? t("gym.programs.hold") : t("gym.programs.time"),
       value: String(set.seconds),
       unit: "s",
       whole: true,
@@ -123,22 +138,27 @@ export function setCells(set: SetTarget, count?: number): SetCellData[] {
   if (set.kind === "hold")
     cells.push({
       key: "holds",
-      label: "Holds",
+      label: t("gym.programs.holds"),
       value: set.holds ? String(set.holds) : "",
       whole: true,
     });
   cells.push({
     key: "load",
-    label: "Load",
+    label: t("gym.programs.load"),
     value: set.load ? String(set.load) : "",
     unit: "kg",
     whole: false,
   });
   if (set.kind === "reps")
-    cells.push({ key: "tempo", label: "Tempo", value: set.tempo ?? "", whole: false });
+    cells.push({
+      key: "tempo",
+      label: t("gym.programs.tempo"),
+      value: set.tempo ?? "",
+      whole: false,
+    });
   cells.push({
     key: "rest",
-    label: "Rest",
+    label: t("gym.programs.rest"),
     value: set.rest ? restText(set.rest) : "",
     whole: false,
   });
@@ -157,50 +177,50 @@ const WHOLE = /^\d+$/;
  * `90` seconds or `1:30`. Empty clears what may be left out. The host still checks the layout.
  */
 export function readCell(key: SetCellData["key"], text: string): CellReading {
-  const t = text.trim().replace(/\s+/g, "");
+  const said = text.trim().replace(/\s+/g, "");
   if (key === "sets") {
-    const n = Number(t);
-    return WHOLE.test(t) && n >= 1 && n <= 12
+    const n = Number(said);
+    return WHOLE.test(said) && n >= 1 && n <= 12
       ? { ok: true, count: n, values: {} }
-      : { ok: false, message: "Sets is a number from 1 to 12" };
+      : { ok: false, message: t("gym.programs.setsIsANumberFrom1") };
   }
   if (key === "reps") {
-    const range = /^(\d+)[–-](\d+)$/.exec(t);
+    const range = /^(\d+)[–-](\d+)$/.exec(said);
     if (range) return { ok: true, values: { reps: Number(range[1]), repsMax: Number(range[2]) } };
-    if (WHOLE.test(t) && Number(t) >= 1)
-      return { ok: true, values: { reps: Number(t), repsMax: undefined } };
-    return { ok: false, message: "Reps is a number or a range: 5 or 6–8" };
+    if (WHOLE.test(said) && Number(said) >= 1)
+      return { ok: true, values: { reps: Number(said), repsMax: undefined } };
+    return { ok: false, message: t("gym.programs.repsError") };
   }
   if (key === "seconds") {
-    const s = secondsFrom(t);
+    const s = secondsFrom(said);
     return s && s >= 1
       ? { ok: true, values: { seconds: s } }
-      : { ok: false, message: "Time is a number of seconds: 30" };
+      : { ok: false, message: t("gym.programs.timeIsANumberOfSeconds") };
   }
   if (key === "holds") {
-    if (!t) return { ok: true, values: { holds: undefined } };
-    return WHOLE.test(t) && Number(t) >= 2
-      ? { ok: true, values: { holds: Number(t) } }
-      : { ok: false, message: "Holds is a number from 2 to 10" };
+    if (!said) return { ok: true, values: { holds: undefined } };
+    return WHOLE.test(said) && Number(said) >= 2
+      ? { ok: true, values: { holds: Number(said) } }
+      : { ok: false, message: t("gym.programs.holdsIsANumberFrom2") };
   }
   if (key === "load") {
-    if (!t) return { ok: true, values: { load: undefined } };
-    const n = Number(t.replace(",", ".").replace(/kg$/i, ""));
+    if (!said) return { ok: true, values: { load: undefined } };
+    const n = Number(said.replace(",", ".").replace(/kg$/i, ""));
     return Number.isFinite(n) && n >= 0
       ? { ok: true, values: { load: n } }
-      : { ok: false, message: "Load is a number of kilos: 20 or 22.5" };
+      : { ok: false, message: t("gym.programs.loadIsANumberOfKilos") };
   }
   if (key === "tempo") {
-    if (!t) return { ok: true, values: { tempo: undefined } };
-    return /^[0-9Xx]{4}$/.test(t)
-      ? { ok: true, values: { tempo: t.toUpperCase() } }
-      : { ok: false, message: "Tempo is four numbers or X: 31X1" };
+    if (!said) return { ok: true, values: { tempo: undefined } };
+    return /^[0-9Xx]{4}$/.test(said)
+      ? { ok: true, values: { tempo: said.toUpperCase() } }
+      : { ok: false, message: t("gym.programs.tempoIsFourNumbersOrX") };
   }
-  if (!t) return { ok: true, values: { rest: undefined } };
-  const s = secondsFrom(t);
+  if (!said) return { ok: true, values: { rest: undefined } };
+  const s = secondsFrom(said);
   return s !== undefined
     ? { ok: true, values: { rest: s } }
-    : { ok: false, message: "Rest is seconds or minutes: 90 or 1:30" };
+    : { ok: false, message: t("gym.programs.restIsSecondsOrMinutes90") };
 }
 
 function secondsFrom(t: string): number | undefined {
@@ -237,7 +257,7 @@ export function placeOfPath(path: string): Place | null {
 
 /** Where a part is, as a person says it: `Week 1, Mon C2`. */
 export function placeWords(layout: Layout, at: Place): string {
-  const words = [`Week ${at.week + 1}`];
+  const words = [t("gym.programs.weekN", { n: at.week + 1 })];
   const session =
     at.session !== undefined ? layout.weeks[at.week]?.sessions[at.session] : undefined;
   if (!session) return words[0] ?? "";
@@ -251,7 +271,7 @@ export function placeWords(layout: Layout, at: Place): string {
 export function sessionWhen(layout: Layout, week: number, session: number): string {
   const w = layout.weeks[week];
   const s = w?.sessions[session];
-  return [w?.label?.trim(), `Week ${week + 1}`, s ? dayName(s.day) : ""]
+  return [w?.label?.trim(), t("gym.programs.weekN", { n: week + 1 }), s ? dayName(s.day) : ""]
     .filter(Boolean)
     .join(" · ");
 }
@@ -265,7 +285,9 @@ export function sessionChoice(
 ): string {
   const s = layout.weeks[week]?.sessions[session];
   if (!s) return "";
-  return [withWeek ? `Week ${week + 1}` : "", dayName(s.day), s.name].filter(Boolean).join(" · ");
+  return [withWeek ? t("gym.programs.weekN", { n: week + 1 }) : "", dayName(s.day), s.name]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 // --- The contents column --------------------------------------------------------------------------
@@ -300,7 +322,7 @@ export function contentsOf(
     const isOpen = w === open.week;
     group.rows.push({
       id: `week-${w}`,
-      title: `Week ${w + 1}`,
+      title: t("gym.programs.weekN", { n: w + 1 }),
       level: "top",
       state: isOpen ? "open" : "rest",
       week: w,
@@ -330,7 +352,7 @@ export function exerciseName(p: Prescription, names: BankNames | null): string {
   const found = names?.get(p.exercise)?.name;
   if (found) return found;
   if (!names) return "";
-  return p.rx ? quoted(p.rx) : "Not in the exercise bank";
+  return p.rx ? quoted(p.rx) : t("gym.programs.notInTheExerciseBank");
 }
 
 /** Whether a prescription names an exercise the bank does not have (known once the bank is read). */
@@ -386,9 +408,12 @@ export function itemRow(
   const missing = all.some((p) => notInBank(p, names));
   const note = item.notes?.[0];
   const firstNote = note
-    ? { note: note.text, noteFor: note.members ? "Members" : "Coaches" }
+    ? {
+        note: note.text,
+        noteFor: note.members ? t("gym.programs.members") : t("gym.programs.coaches"),
+      }
     : all.length === 1 && all[0]?.note
-      ? { note: all[0].note, noteFor: "Members" }
+      ? { note: all[0].note, noteFor: t("gym.programs.members") }
       : {};
   if (item.kind === "all") {
     const one = item.exercises.length === 1 ? item.exercises[0] : undefined;
@@ -396,11 +421,17 @@ export function itemRow(
       label: item.label,
       title: item.name || exercisesTitle(item.exercises, names, " + "),
       ...(one
-        ? { facts: notInBank(one, names) ? "Not in the exercise bank" : setFacts(one.sets) }
+        ? {
+            facts: notInBank(one, names)
+              ? t("gym.programs.notInTheExerciseBank")
+              : setFacts(one.sets),
+          }
         : faults.length
           ? { facts: faults[0] }
           : {}),
-      ...(faults.length && one ? { facts: one.sets.length ? faults[0] : "No sets" } : {}),
+      ...(faults.length && one
+        ? { facts: one.sets.length ? faults[0] : t("gym.programs.noSets") }
+        : {}),
       tone: missing || faults.length ? "check" : "plain",
       ...firstNote,
       under: one
@@ -424,7 +455,7 @@ export function itemRow(
     under: [
       ...(item.exercises ?? []).map((p, i) => ({
         id: `all${i}`,
-        label: "All",
+        label: t("gym.programs.all"),
         title: exerciseName(p, names),
         facts: setFacts(p.sets),
       })),
@@ -476,8 +507,16 @@ export function toCheckOf(
     out.push({
       id: `fault-${path}`,
       where: placeWords(layout, at),
-      problem: p && !p.sets.length ? `${exerciseName(p, names)} has no sets` : message,
-      action: p && !p.sets.length ? "Add sets" : at.item !== undefined ? "Open" : "",
+      problem:
+        p && !p.sets.length
+          ? t("gym.programs.hasNoSets", { name: exerciseName(p, names) })
+          : message,
+      action:
+        p && !p.sets.length
+          ? t("gym.programs.addSets")
+          : at.item !== undefined
+            ? t("gym.programs.open")
+            : "",
       at,
     });
   }
@@ -510,8 +549,10 @@ export function toCheckOf(
         m.weeks.length > 1
           ? where.replace(/^Week \d+/, words.charAt(0).toUpperCase() + words.slice(1))
           : where,
-      problem: `${m.rx ? quoted(m.rx) : "An exercise"} is not in the exercise bank`,
-      action: "Choose an exercise",
+      problem: t("gym.programs.isNotInTheBank", {
+        name: m.rx ? quoted(m.rx) : t("gym.programs.anExercise"),
+      }),
+      action: t("gym.programs.chooseAnExercise"),
       at: m.at,
     });
   }
@@ -533,10 +574,10 @@ function sameItemIn(layout: Layout, week: number, at: Place): Item | undefined {
 /** "weeks 2 and 3", "week 4", "weeks 2 to 6". */
 export function weeksWords(weeks: readonly number[]): string {
   const n = weeks.map((w) => w + 1);
-  if (n.length === 1) return `week ${n[0]}`;
+  if (n.length === 1) return t("gym.programs.weekLower", { n: n[0] });
   const run = n.every((v, i) => i === 0 || v === (n[i - 1] ?? 0) + 1);
-  if (run && n.length > 2) return `weeks ${n[0]} to ${n.at(-1)}`;
-  return `weeks ${n.slice(0, -1).join(", ")} and ${n.at(-1)}`;
+  if (run && n.length > 2) return t("gym.programs.weeksTo", { first: n[0], last: n.at(-1) });
+  return t("gym.programs.weeksAnd", { first: n.slice(0, -1).join(", "), last: n.at(-1) });
 }
 
 /**
@@ -559,17 +600,17 @@ export function otherWeeksOf(
   }
   const differ = later.filter((w) => !same.includes(w));
   const text = !later.length
-    ? "The last week with this session."
+    ? t("gym.programs.theLastWeekWithThisSession")
     : same.length === later.length
-      ? `The same in ${weeksWords(same)}.`
+      ? t("gym.programs.theSameIn", { weeks: weeksWords(same) })
       : same.length
-        ? `The same in ${weeksWords(same)}; different in ${weeksWords(differ)}.`
-        : `Different in ${weeksWords(differ)}.`;
+        ? t("gym.programs.sameAndDifferent", { same: weeksWords(same), differ: weeksWords(differ) })
+        : t("gym.programs.differentIn", { weeks: weeksWords(differ) });
   return {
     same,
     later,
     text,
-    copy: later.length ? `Copy to ${weeksWords(later)}` : "",
+    copy: later.length ? t("gym.programs.copyToWeeksWords", { weeks: weeksWords(later) }) : "",
   };
 }
 
@@ -595,11 +636,16 @@ export interface GridRow {
 
 function cellOf(p: Prescription | undefined, names: BankNames | null) {
   if (!p) return { value: "—", state: "none" as const };
-  if (notInBank(p, names)) return { value: "Not in the bank", state: "check" as const };
+  if (notInBank(p, names))
+    return { value: t("gym.programs.notInTheBank"), state: "check" as const };
   const runs = runsOf(p.sets);
   const value = runs.map((r) => `${r.count} × ${setTarget(r.set)}`).join(", ");
   const load = p.sets[0]?.load;
-  return { value, ...(load ? { second: `${load} kg` } : {}), state: "changed" as const };
+  return {
+    value,
+    ...(load ? { second: t("gym.programs.loadKg", { load }) } : {}),
+    state: "changed" as const,
+  };
 }
 
 /**
@@ -717,7 +763,10 @@ export function weeksGrid(
   }
   return {
     phases,
-    columns: layout.weeks.map((_, w) => ({ id: `w${w}`, label: `Week ${w + 1}` })),
+    columns: layout.weeks.map((_, w) => ({
+      id: `w${w}`,
+      label: t("gym.programs.weekN", { n: w + 1 }),
+    })),
     rows,
   };
 }
@@ -737,14 +786,20 @@ export function layoutChanges(
     const a = old.weeks[w];
     const b = after.weeks[w];
     if (!a || !b) {
-      out.push({ id: `w${w}`, where: `Week ${w + 1}`, what: b ? "Added" : "Removed" });
+      out.push({
+        id: `w${w}`,
+        where: t("gym.programs.weekN", { n: w + 1 }),
+        what: b ? t("gym.programs.added") : t("gym.programs.removed"),
+      });
       continue;
     }
     if ((a.label ?? "") !== (b.label ?? ""))
       out.push({
         id: `w${w}-label`,
-        where: `Week ${w + 1}`,
-        what: b.label ? `Now ${b.label}` : "Its phase taken off",
+        where: t("gym.programs.weekN", { n: w + 1 }),
+        what: b.label
+          ? t("gym.programs.nowPhase", { phase: b.label })
+          : t("gym.programs.itsPhaseTakenOff"),
       });
     const sessions = Math.max(a.sessions.length, b.sessions.length);
     for (let s = 0; s < sessions; s += 1) {
@@ -755,7 +810,9 @@ export function layoutChanges(
         out.push({
           id: `w${w}s${s}`,
           where,
-          what: sb ? `${sb.name} added` : `${sa?.name ?? "A session"} removed`,
+          what: sb
+            ? t("gym.programs.nameAdded", { name: sb.name })
+            : t("gym.programs.nameRemoved", { name: sa?.name ?? t("gym.programs.aSession") }),
         });
         continue;
       }
@@ -765,7 +822,11 @@ export function layoutChanges(
         (sa.focus ?? "") !== (sb.focus ?? "") ||
         JSON.stringify(sa.warmup ?? null) !== JSON.stringify(sb.warmup ?? null)
       )
-        out.push({ id: `w${w}s${s}`, where, what: `${sb.name} changed` });
+        out.push({
+          id: `w${w}s${s}`,
+          where,
+          what: t("gym.programs.nameChanged", { name: sb.name }),
+        });
       const items = (x: typeof sa) =>
         new Map(x.blocks.flatMap((bl) => bl.items.map((it) => [`${it.label}`, it] as const)));
       const ia = items(sa);
@@ -777,13 +838,13 @@ export function layoutChanges(
           out.push({
             id: `w${w}s${s}${label}`,
             where: `${where} ${label}`,
-            what: `${title} added`,
+            what: t("gym.programs.nameAdded", { name: title }),
           });
         else if (JSON.stringify(was) !== JSON.stringify(item))
           out.push({
             id: `w${w}s${s}${label}`,
             where: `${where} ${label}`,
-            what: `${title} changed`,
+            what: t("gym.programs.nameChanged", { name: title }),
           });
       }
       for (const [label, item] of ia)
@@ -791,7 +852,7 @@ export function layoutChanges(
           out.push({
             id: `w${w}s${s}${label}`,
             where: `${where} ${label}`,
-            what: `${itemRow(item, names).title} removed`,
+            what: t("gym.programs.nameRemoved", { name: itemRow(item, names).title }),
           });
     }
   }
@@ -841,20 +902,23 @@ export function endDay(start: string, weeks: number): string {
 /** A program's kind as its lines say it. */
 export function kindWords(kind: unknown): string {
   return kind === "class"
-    ? "Class program"
+    ? t("gym.programs.classProgram")
     : kind === "client"
-      ? "Personal program"
+      ? t("gym.programs.personalProgram")
       : kind === "course"
-        ? "Course"
+        ? t("gym.programs.course")
         : "Program";
 }
 
 /** "8 weeks · 3 sessions a week": a program's length from its layout. */
 export function lengthWords(layout: unknown): string {
   const weeks = (layout as Layout | undefined)?.weeks;
-  if (!Array.isArray(weeks) || weeks.length === 0) return "No weeks yet";
+  if (!Array.isArray(weeks) || weeks.length === 0) return t("gym.programs.noWeeksYet");
   const most = Math.max(...weeks.map((w) => w.sessions.length));
-  return `${plural(weeks.length, "week")} · ${plural(most, "session")} a week`;
+  return t("gym.programs.lengthWords", {
+    weeks: plural(weeks.length, "week"),
+    sessions: plural(most, "session"),
+  });
 }
 
 /** Whether a layout has nothing in it yet: one week, no session (a program just started). */
@@ -872,11 +936,14 @@ export function statusWords(s: {
   version: number | null;
   changed: boolean;
 }): string {
-  if (s.state === "refused") return s.savedAt ? `Not saved · last saved ${s.savedAt}` : "Not saved";
-  if (s.state === "saving") return "Draft · saving";
-  if (s.state === "unsaved") return "Draft · changed";
-  if (s.version && !s.changed) return `Published · version ${s.version}`;
-  return s.savedAt ? `Draft · saved ${s.savedAt}` : "Draft";
+  if (s.state === "refused")
+    return s.savedAt
+      ? t("gym.programs.notSavedLastSaved", { at: s.savedAt })
+      : t("gym.programs.notSaved");
+  if (s.state === "saving") return t("gym.programs.draftSaving");
+  if (s.state === "unsaved") return t("gym.programs.draftChanged");
+  if (s.version && !s.changed) return t("gym.programs.publishedVersion", { version: s.version });
+  return s.savedAt ? t("gym.programs.draftSaved", { at: s.savedAt }) : t("gym.programs.draft");
 }
 
 /** The builder's states as its design draws them, one at a time (BuilderView's booleans). */

@@ -7,6 +7,7 @@ import {
   type ProgramsHooks,
   type RecordOut,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Field, FieldLabel } from "../ui-field/field.tsx";
@@ -39,12 +40,12 @@ export function programsProps(
     const press = { onClick: () => onOpen(p.id), "data-testid": `program-${p.id}` };
     return {
       id: p.id,
-      title: String(p.values.title ?? "") || "Untitled program",
+      title: String(p.values.title ?? "") || t("gym.programs.untitledProgram"),
       types: kindWords(p.values.kind),
       summary: lengthWords(p.values.layout),
       // The host does not say who made a program yet: the column is left empty.
       who: "",
-      state: version ? `Version ${version}` : "Draft",
+      state: version ? t("gym.programs.versionN", { version }) : t("gym.programs.draft"),
       tone: "plain" as const,
       programLinePress: { rootPress: press },
       programLinePhonePress: { rootPress: press },
@@ -93,7 +94,10 @@ export function ProgramList({
       {
         id: `draft-${out.programId}`,
         from: "assistant",
-        message: `The draft is ${count(out.weeks, "week")} and ${count(out.sessions, "session")}.`,
+        message: t("gym.programs.theDraftIs", {
+          weeks: count(out.weeks, "week"),
+          sessions: count(out.sessions, "session"),
+        }),
         buttons: [
           {
             id: out.programId,
@@ -117,7 +121,7 @@ export function ProgramList({
             const out = await create.mutateAsync({
               object: "programs.program",
               values: {
-                title: "Untitled program",
+                title: t("gym.programs.untitledProgram"),
                 kind: "client",
                 layout: { weeks: [{ sessions: [] }] },
               },
@@ -141,8 +145,8 @@ export function ProgramList({
       {may.draft ? (
         <div className="flex flex-wrap gap-2 px-6">
           <Input
-            aria-label="Brief for a draft"
-            placeholder="A brief: 12 weeks of handstands, 3 sessions a week"
+            aria-label={t("gym.programs.briefForADraft")}
+            placeholder={t("gym.programs.aBrief12WeeksOfHandstands")}
             value={brief}
             onChange={(e) => setBrief(e.target.value)}
             className="max-w-md"
@@ -156,14 +160,14 @@ export function ProgramList({
               await startDraft(said);
             }}
           >
-            Draft from the bank
+            {t("gym.programs.draftFromTheBank")}
           </Button>
         </div>
       ) : null}
       {may.importText ? (
         <div className="grid gap-2 px-6 pb-8">
           <Field className="gap-2">
-            <FieldLabel htmlFor="import-text">Paste a program</FieldLabel>
+            <FieldLabel htmlFor="import-text">{t("gym.programs.pasteAProgram")}</FieldLabel>
             <Textarea
               id="import-text"
               className="min-h-32 font-mono text-xs"
@@ -181,14 +185,14 @@ export function ProgramList({
                 if (out.programId) onOpen(out.programId);
               }}
             >
-              Import
+              {t("gym.programs.import")}
             </Button>
           </div>
           {unread.length ? (
-            <ul className="grid gap-1 text-sm" aria-label="Lines not read">
+            <ul className="grid gap-1 text-sm" aria-label={t("gym.programs.linesNotRead")}>
               {unread.map((u) => (
                 <li key={`${u.line}-${u.text}`}>
-                  {u.line ? `Line ${u.line}: ` : ""}
+                  {u.line ? t("gym.programs.lineN", { n: u.line }) : ""}
                   <code>{u.text}</code> ({u.reason})
                 </li>
               ))}

@@ -136,6 +136,8 @@ export const fixture = {
     summary2: "Wed 9 Dec, 5:30 pm. You are 2nd on the waitlist. Leaving gives up that place.",
     className: "Bodyweight",
     when: "today 5:30 pm",
+    when2: "Thu 10 Dec, 6:00 am",
+    timeZone: "Australia/Sydney",
   },
   /** Frame 28332. */
   mainPhone: {
@@ -269,6 +271,8 @@ export const fixture = {
     summary2: "Wed 9 Dec, 5:30 pm. You are 2nd on the waitlist. Leaving gives up that place.",
     className: "Bodyweight",
     when: "today 5:30 pm",
+    when2: "Thu 10 Dec, 6:00 am",
+    timeZone: "Australia/Sydney",
   },
   /** Frame 27450. */
   leave: {
@@ -403,6 +407,8 @@ export const fixture = {
     className: "Bodyweight",
     when: "today 5:30 pm",
     leave: true,
+    when2: "Thu 10 Dec, 6:00 am",
+    timeZone: "Australia/Sydney",
   },
   /** Frame 27290. */
   late: {
@@ -538,6 +544,8 @@ export const fixture = {
     className: "Handstands",
     when: "today 5:30 pm",
     late: true,
+    when2: "Thu 10 Dec, 6:00 am",
+    timeZone: "Australia/Sydney",
   },
   /** Frame 28461. */
   latePhone: {
@@ -673,6 +681,8 @@ export const fixture = {
     className: "Handstands",
     when: "today 5:30 pm",
     late: true,
+    when2: "Thu 10 Dec, 6:00 am",
+    timeZone: "Australia/Sydney",
   },
   /** Frame 27906. */
   cancelledByGym: {
@@ -807,6 +817,8 @@ export const fixture = {
     title3: "Thu 10 Dec, 6:00 am · Bodyweight",
     count2: 2,
     cancelledByGym: true,
+    when2: "Thu 10 Dec, 6:00 am",
+    timeZone: "Australia/Sydney",
   },
   /** Frame 27610. */
   inTime: {

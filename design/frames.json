@@ -225,7 +225,7 @@
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
-      "fixture": "apps/screens/previews/frames/programs-weeks.ts",
+      "fixture": "apps/screens/previews/frames/programs-weeks.tsx",
       "pageWidth": "fluid"
     },
     "rostering-away": {

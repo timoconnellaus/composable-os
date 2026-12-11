@@ -3,6 +3,7 @@
 // classes the day lists, and who may read it, are the host's.
 import { formatClock } from "@composable-os/client";
 import type { DayView } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 
 type DayClass = DayView["classes"][number];
 
@@ -63,7 +64,7 @@ export function ownerGroups(classes: DayClass[], now: number): TodayGroup[] {
     ? [
         {
           id: "toRun",
-          label: "Still to run today" /* TODO-words */,
+          label: t("gym.today.stillToRunToday"),
           count: toRun.length,
           workRows: rowsOf(toRun),
         },
@@ -81,14 +82,14 @@ export function deskGroups(classes: DayClass[], now: number): TodayGroup[] {
   if (toRun.length)
     groups.push({
       id: "toRun",
-      label: "Still to run" /* TODO-words */,
+      label: t("gym.today.stillToRun"),
       count: toRun.length,
       workRows: rowsOf(toRun),
     });
   if (done.length)
     groups.push({
       id: "done",
-      label: "Done" /* TODO-words */,
+      label: t("gym.today.done"),
       count: done.length,
       workRows: rowsOf(done),
     });

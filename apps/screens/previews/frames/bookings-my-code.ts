@@ -16,6 +16,7 @@ export const fixture = {
     detail: "Set",
     pattern,
     bookingsLine: "5:30 pm Handstands",
+    line: "5:30 pm Handstands",
   },
   /** Frame 82873. */
   noSignal: {
@@ -25,5 +26,6 @@ export const fixture = {
     pattern,
     bookingsLine: "5:30 pm Handstands",
     noSignal: true,
+    line: "5:30 pm Handstands",
   },
 } satisfies Record<string, Partial<MyCodeViewProps>>;

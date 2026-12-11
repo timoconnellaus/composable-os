@@ -114,10 +114,11 @@ export function myBookingsProps(
       asked?.kind === "leave"
         ? `${day}. You are ${waitlistPlace(asked.booking.position).replace(/^On/, "on")}. Leaving gives up that place.`
         : (asked?.message ?? ""),
-    cancelPress: { onClick: () => on?.close() },
+    stayOnWaitlistPress: { onClick: () => on?.close() },
+    keepBookingPress: { onClick: () => on?.close() },
     leaveWaitlistPress: { onClick: () => asked && on?.confirm(asked) },
     cancelLatePress: { onClick: () => asked && on?.confirm(asked) },
-    cancelPress2: { onClick: () => asked && on?.confirm(asked) },
+    cancelPress: { onClick: () => asked && on?.confirm(asked) },
     dialogOnOpenChange: (open: boolean) => {
       if (!open) on?.close();
     },

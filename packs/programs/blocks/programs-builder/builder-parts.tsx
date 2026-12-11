@@ -8,7 +8,6 @@ import {
   type At,
   type BankNames,
   type CheckData,
-  DAY_NAMES,
   dayName,
   exerciseName,
   faultsUnder,
@@ -32,6 +31,7 @@ import {
   setCells,
   setFacts,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import { BodyPhoneGap16 } from "../programs-parts/body-phone-gap-16.tsx";
 import { ProgramSession } from "../programs-parts/program-session.tsx";
@@ -128,7 +128,7 @@ export function BankPicker({
       <CommandInput
         className="h-9 self-stretch text-foreground"
         aria-label={label}
-        placeholder="Search the exercise bank"
+        placeholder={t("gym.programs.searchTheExerciseBank")}
         value={query}
         onValueChange={(value) => {
           setQuery(value);
@@ -136,9 +136,9 @@ export function BankPicker({
         }}
       />
       <CommandList>
-        <CommandEmpty>No exercise in the bank matches</CommandEmpty>
+        <CommandEmpty>{t("gym.programs.noExerciseInTheBankMatches")}</CommandEmpty>
         {found.length ? (
-          <CommandGroup heading="Exercise bank">
+          <CommandGroup heading={t("gym.programs.exerciseBank")}>
             {found.map((entry) => (
               <CommandItem
                 key={entry.id}
@@ -171,7 +171,7 @@ function AddExercise({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <div className="self-stretch">
-          <InsertPoint label="Exercise" onPress={() => setOpen(true)} />
+          <InsertPoint label={t("gym.programs.exercise")} onPress={() => setOpen(true)} />
         </div>
       </PopoverAnchor>
       <PopoverContent align="start" className="w-80 p-0">
@@ -233,15 +233,15 @@ function RowMenu({
   };
   return (
     <>
-      <DropdownMenuItem onSelect={onSwap}>Swap the exercise</DropdownMenuItem>
+      <DropdownMenuItem onSelect={onSwap}>{t("gym.programs.swapTheExercise")}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => run(layoutEdits.duplicateItem(layout, at))}>
-        Duplicate
+        {t("gym.programs.duplicate")}
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={index === 0 && (at.block ?? 0) === 0}
         onSelect={() => run(moveBy(layout, at, -1))}
       >
-        Move up
+        {t("gym.programs.moveUp")}
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={
@@ -251,20 +251,20 @@ function RowMenu({
         }
         onSelect={() => run(moveBy(layout, at, 1))}
       >
-        Move down
+        {t("gym.programs.moveDown")}
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={!other.later.length}
         onSelect={() => run(layoutEdits.copyItemToWeeks(layout, at, other.later))}
       >
-        Copy to other weeks
+        {t("gym.programs.copyToOtherWeeks")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         variant="destructive"
         onSelect={() => run(layoutEdits.removeItem(layout, at))}
       >
-        Remove
+        {t("gym.programs.remove")}
       </DropdownMenuItem>
     </>
   );
@@ -370,7 +370,7 @@ function ItemLine({
         hasNoteFor={Boolean(row.noteFor)}
         noteFor={row.noteFor}
         hasMore
-        moreLabel={`More for ${item.label}`}
+        moreLabel={t("gym.programs.moreFor", { name: item.label })}
         onMore={() => setMenu(true)}
         onPress={onChoose}
       />
@@ -409,9 +409,9 @@ function SessionMenu({
   };
   return (
     <>
-      <DropdownMenuItem onSelect={onEdit}>Edit the session</DropdownMenuItem>
+      <DropdownMenuItem onSelect={onEdit}>{t("gym.programs.editTheSession")}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => run(layoutEdits.copySession(layout, at))}>
-        Copy the session
+        {t("gym.programs.copyTheSession")}
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={!later}
@@ -422,7 +422,9 @@ function SessionMenu({
           run(next);
         }}
       >
-        {later === 1 ? "Copy to the next week" : `Copy to the ${later} following weeks`}
+        {later === 1
+          ? t("gym.programs.copyToTheNextWeek")
+          : t("gym.programs.copyToTheFollowingWeeks", { count: later })}
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={(at.session ?? 0) === 0}
@@ -430,7 +432,7 @@ function SessionMenu({
           run(layoutEdits.moveSession(layout, at.week, at.session ?? 0, (at.session ?? 0) - 1))
         }
       >
-        Move up
+        {t("gym.programs.moveUp")}
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled={(at.session ?? 0) >= count - 1}
@@ -438,17 +440,17 @@ function SessionMenu({
           run(layoutEdits.moveSession(layout, at.week, at.session ?? 0, (at.session ?? 0) + 1))
         }
       >
-        Move down
+        {t("gym.programs.moveDown")}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => run(layoutEdits.addSession(layout, at.week))}>
-        Add a session
+        {t("gym.programs.addASession")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         variant="destructive"
         onSelect={() => run(layoutEdits.removeSession(layout, at))}
       >
-        Remove the session
+        {t("gym.programs.removeTheSession")}
       </DropdownMenuItem>
     </>
   );
@@ -495,14 +497,17 @@ function SessionPart({
             hasFocus={Boolean(session.focus)}
             focus={session.focus}
             hasMore
-            buttonPress={{ "aria-label": `More for ${session.name}`, onClick: () => setMenu(true) }}
+            gymProgramsBookClassPress={{
+              "aria-label": t("gym.programs.moreFor", { name: session.name }),
+              onClick: () => setMenu(true),
+            }}
           />
         }
         warmUp={
           warmup ? (
             <OutlineGroup
               className="self-stretch max-w-190"
-              label="Warm-up"
+              label={t("gym.programs.warmUp")}
               hasNote={false}
               rows={<OutlineText className="self-stretch" text={warmup} />}
             />
@@ -540,7 +545,7 @@ function SessionPart({
                   })}
                   <AddExercise
                     useBankSearch={useBankSearch}
-                    label={`Add an item to block ${block.label}`}
+                    label={t("gym.programs.addAnItemToBlock", { block: block.label })}
                     onPick={(entry) =>
                       change(layoutEdits.addItem(layout, blockAt, entry.id, entry.measure))
                     }
@@ -575,7 +580,7 @@ function EmptyWeek({ layout, week, change }: { layout: Layout; week: number; cha
       className="w-100"
       content={
         <>
-          <PanelNote className="self-stretch" text="No sessions yet" />
+          <PanelNote className="self-stretch" text={t("gym.programs.noSessionsYet")} />
           <PanelRow
             className="self-stretch"
             content={
@@ -585,7 +590,7 @@ function EmptyWeek({ layout, week, change }: { layout: Layout; week: number; cha
                 size="sm"
                 onClick={() => change(layoutEdits.addSession(layout, week))}
               >
-                Add session
+                {t("gym.programs.addSession")}
               </Button>
             }
           />
@@ -630,11 +635,11 @@ export function ProgramDocument({
     <>
       {notSaved ? (
         <Alert className="self-stretch max-w-190" variant="destructive" data-testid="save-refused">
-          <AlertTitle>Your last change is not saved</AlertTitle>
+          <AlertTitle>{t("gym.programs.yourLastChangeIsNotSaved")}</AlertTitle>
           <AlertDescription>{notSaved.message}</AlertDescription>
           <AlertAction>
             <Button className="h-8" variant="outline" size="sm" onClick={notSaved.onRetry}>
-              Try again
+              {t("gym.programs.tryAgain")}
             </Button>
           </AlertAction>
         </Alert>
@@ -642,11 +647,12 @@ export function ProgramDocument({
       {checks.length ? (
         <ToCheck
           className="self-stretch max-w-190"
-          title="To check"
+          title={t("gym.programs.toCheck")}
           value={checks.length}
           items={checks.map((c) => (
             <ToCheckItem
               key={c.id}
+              className="self-stretch"
               where={c.where}
               what={c.problem}
               hasAction={Boolean(c.action)}
@@ -717,14 +723,14 @@ export function PhoneSession({
         className="self-stretch"
         content={
           <>
-            <PanelNote className="self-stretch" text="No sessions yet" />
+            <PanelNote className="self-stretch" text={t("gym.programs.noSessionsYet")} />
             <Button
               className="h-11 self-stretch w-auto"
               variant="outline"
               size="touch"
               onClick={() => change(layoutEdits.addSession(layout, at.week))}
             >
-              Add session
+              {t("gym.programs.addSession")}
             </Button>
           </>
         }
@@ -759,7 +765,7 @@ export function PhoneSession({
         warmup ? (
           <OutlineGroup
             className="self-stretch"
-            label="Warm-up"
+            label={t("gym.programs.warmUp")}
             hasNote={false}
             rows={<OutlineText className="self-stretch" text={warmup} />}
           />
@@ -849,7 +855,11 @@ function SetCells({
             unit={cell.unit}
             value={bad ? bad.value : cell.value || "—"}
             whole={cell.whole}
-            name={setNumber ? `${cell.label}, set ${setNumber}` : cell.label}
+            name={
+              setNumber
+                ? t("gym.programs.cellOfSet", { cell: cell.label, n: setNumber })
+                : cell.label
+            }
             onValueChange={(text) => {
               const read = readCell(cell.key, text === "—" ? "" : text);
               if (!read.ok) {
@@ -928,11 +938,15 @@ function SetsGroup({
             <>
               <PanelText
                 className="min-w-0 flex-1"
-                text={p.sets.length === 1 ? "One set" : `All ${p.sets.length} sets are the same`}
+                text={
+                  p.sets.length === 1
+                    ? t("gym.programs.oneSet")
+                    : t("gym.programs.allSetsAreTheSame", { count: p.sets.length })
+                }
               />
               {p.sets.length > 1 ? (
                 <Button variant="link" size="inline" onClick={() => onEach(true)}>
-                  Set each one
+                  {t("gym.programs.setEachOne")}
                 </Button>
               ) : null}
             </>
@@ -970,7 +984,7 @@ function SetsGroup({
               size="inline"
               onClick={() => change(layoutEdits.addSet(layout, at))}
             >
-              Add a set
+              {t("gym.programs.addASet")}
             </Button>
             {p.sets.length > 1 ? (
               <Button
@@ -980,7 +994,7 @@ function SetsGroup({
                   change(layoutEdits.removeSet(layout, { ...at, set: p.sets.length - 1 }))
                 }
               >
-                Remove the last set
+                {t("gym.programs.removeTheLastSet")}
               </Button>
             ) : null}
             <span className="min-w-0 flex-1" />
@@ -998,7 +1012,7 @@ function SetsGroup({
                 onEach(false);
               }}
             >
-              Make them the same
+              {t("gym.programs.makeThemTheSame")}
             </Button>
           </>
         }
@@ -1049,7 +1063,7 @@ function NoteGroup({
   change: Change;
 }) {
   const note = item.notes?.[0];
-  const label = note?.members ? "Note for members" : "Note for coaches";
+  const label = note?.members ? t("gym.programs.noteForMembers") : t("gym.programs.noteForCoaches");
   return (
     <PanelGroup
       className="self-stretch"
@@ -1090,13 +1104,13 @@ function OtherWeeks({
   return (
     <PanelGroup
       className="self-stretch"
-      label="Other weeks"
+      label={t("gym.programs.otherWeeks")}
       content={
         <>
           <PanelText className="self-stretch" text={other.text} />
           {other.later.length && other.same.length < other.later.length ? (
             <Button
-              className={touch ? "h-11 self-stretch w-auto" : "h-8"}
+              className={touch ? "h-11" : "h-8"}
               variant="outline"
               size={touch ? "touch" : "sm"}
               onClick={() => change(layoutEdits.copyItemToWeeks(layout, at, other.later))}
@@ -1132,18 +1146,18 @@ function NotInBankGroups({
       {p.rx ? (
         <PanelGroup
           className="self-stretch"
-          label="The assistant wrote"
+          label={t("gym.programs.theAssistantWrote")}
           content={<PanelNote className="self-stretch" text={`“${p.rx}”`} />}
         />
       ) : null}
       <PanelGroup
         className="self-stretch"
-        label="Choose an exercise"
+        label={t("gym.programs.chooseAnExercise")}
         content={
           <>
             <BankPicker
               useBankSearch={useBankSearch}
-              label="Choose an exercise"
+              label={t("gym.programs.chooseAnExercise")}
               query={query}
               onQueryChange={setQuery}
               onPick={(entry) => change(layoutEdits.swapExercise(layout, at, entry.id))}
@@ -1158,7 +1172,7 @@ function NotInBankGroups({
                   if (made) change(layoutEdits.swapExercise(layout, at, made.id));
                 }}
               >
-                Add it to the exercise bank
+                {t("gym.programs.addItToTheExerciseBank")}
               </Button>
             ) : null}
           </>
@@ -1273,13 +1287,13 @@ function LevelMenu({
         <PopoverAnchor asChild>
           <DropdownMenuTrigger asChild>
             <Button variant="link" size="inline">
-              {`More for level ${level.level}`}
+              {t("gym.programs.moreForLevel", { n: level.level })}
             </Button>
           </DropdownMenuTrigger>
         </PopoverAnchor>
         <DropdownMenuContent align="start">
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Level number</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>{t("gym.programs.levelNumber")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               {[1, 2, 3, 4, 5].map((n) => (
                 <DropdownMenuItem
@@ -1287,50 +1301,50 @@ function LevelMenu({
                   disabled={n === level.level}
                   onSelect={() => change(layoutEdits.setLevelNumber(layout, at, n))}
                 >
-                  {`Level ${n}`}
+                  {t("gym.programs.levelN", { n })}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Its exercises</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>{t("gym.programs.itsExercises")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuItem
                 disabled={level.mode === "one"}
                 onSelect={() => change(layoutEdits.setLevelMode(layout, at, "one"))}
               >
-                One exercise
+                {t("gym.programs.oneExercise")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={level.mode === "together"}
                 onSelect={() => change(layoutEdits.setLevelMode(layout, at, "together"))}
               >
-                Done together
+                {t("gym.programs.doneTogether")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={level.mode === "alternatives"}
                 onSelect={() => change(layoutEdits.setLevelMode(layout, at, "alternatives"))}
               >
-                One of these
+                {t("gym.programs.oneOfThese")}
               </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuItem onSelect={() => setAdding(true)}>
-            Add an exercise to it
+            {t("gym.programs.addAnExerciseToIt")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => change(layoutEdits.removeLevel(layout, at))}
           >
-            Remove the level
+            {t("gym.programs.removeTheLevel")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <PopoverContent align="start" className="w-80 p-0">
         <BankPicker
           useBankSearch={useBankSearch}
-          label={`Add an exercise to level ${level.level}`}
+          label={t("gym.programs.addAnExerciseToLevel", { n: level.level })}
           onPick={(entry) => {
             change(
               layoutEdits.addExercise(layout, { ...at, exercise: 0 }, entry.id, entry.measure),
@@ -1397,26 +1411,35 @@ export function ItemPanelContent({
     );
   return (
     <>
-      <Select
-        value={item.kind}
-        onValueChange={(kind) => change(layoutEdits.setItemKind(layout, at, kind as Item["kind"]))}
-      >
-        <SelectTrigger className="h-8 self-stretch" size="sm" aria-label="Who does what">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">Everyone does the same</SelectItem>
-          <SelectItem value="levels">An exercise for each level</SelectItem>
-        </SelectContent>
-      </Select>
+      {/* On a phone the sheet's description says who does what (the design draws no choice there). */}
+      {touch ? null : (
+        <Select
+          value={item.kind}
+          onValueChange={(kind) =>
+            change(layoutEdits.setItemKind(layout, at, kind as Item["kind"]))
+          }
+        >
+          <SelectTrigger
+            className="h-8 self-stretch"
+            size="sm"
+            aria-label={t("gym.programs.whoDoesWhat")}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("gym.programs.everyoneDoesTheSame")}</SelectItem>
+            <SelectItem value="levels">{t("gym.programs.anExerciseForEachLevel")}</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
       {swapping ? (
         <PanelGroup
           className="self-stretch"
-          label="Swap the exercise"
+          label={t("gym.programs.swapTheExercise")}
           content={
             <BankPicker
               useBankSearch={useBankSearch}
-              label="Swap the exercise"
+              label={t("gym.programs.swapTheExercise")}
               onPick={(entry) =>
                 change(
                   layoutEdits.swapExercise(
@@ -1480,7 +1503,7 @@ export function ItemPanelContent({
                   <PopoverContent align="start" className="w-80 p-0">
                     <BankPicker
                       useBankSearch={useBankSearch}
-                      label="An exercise for the new level"
+                      label={t("gym.programs.anExerciseForTheNewLevel")}
                       onPick={(entry) => {
                         change(layoutEdits.addLevel(layout, at, entry.id, entry.measure));
                         setAdding(false);
@@ -1510,7 +1533,8 @@ export function itemTitle(layout: Layout, at: At, names: BankNames | null): stri
     exercise: 0,
     ...(item.kind === "levels" ? { level: 0 } : {}),
   });
-  if (item.kind === "all" && notInBank(p, names)) return `${item.label} · Not in the exercise bank`;
+  if (item.kind === "all" && notInBank(p, names))
+    return t("gym.programs.labelNotInTheBank", { label: item.label });
   return `${item.label} · ${itemRow(item, names).title}`;
 }
 
@@ -1531,14 +1555,16 @@ function ItemMenu({
   const note = item?.notes?.[0];
   return (
     <>
-      <DropdownMenuItem onSelect={onSwap}>Swap the exercise</DropdownMenuItem>
+      <DropdownMenuItem onSelect={onSwap}>{t("gym.programs.swapTheExercise")}</DropdownMenuItem>
       {note ? (
         <DropdownMenuItem
           onSelect={() =>
             change(layoutEdits.setNote(layout, at, 0, { ...note, members: !note.members }))
           }
         >
-          {note.members ? "Make the note for coaches only" : "Show the note to members"}
+          {note.members
+            ? t("gym.programs.makeTheNoteForCoachesOnly")
+            : t("gym.programs.showTheNoteToMembers")}
         </DropdownMenuItem>
       ) : null}
       <DropdownMenuSeparator />
@@ -1546,7 +1572,7 @@ function ItemMenu({
         variant="destructive"
         onSelect={() => change(layoutEdits.removeItem(layout, at))}
       >
-        Remove
+        {t("gym.programs.remove")}
       </DropdownMenuItem>
     </>
   );
@@ -1563,10 +1589,10 @@ export function ItemPanel(props: ItemPanelProps & { onClose: () => void }) {
         data-testid="item-panel"
         title={itemTitle(props.layout, props.at, props.names)}
         hasMore
-        moreLabel="More for this item"
+        moreLabel={t("gym.programs.moreForThisItem")}
         onMore={() => setMenu(true)}
         hasClose
-        closeLabel="Close"
+        closeLabel={t("gym.programs.close")}
         onClose={props.onClose}
         content={<ItemPanelContent {...props} swapping={swapping} />}
       />
@@ -1604,11 +1630,11 @@ export function SessionPanelContent({
     <>
       <PanelGroup
         className="self-stretch"
-        label="Name"
+        label={t("gym.programs.name")}
         content={
           <InlineEdit
             size="text"
-            label="Session name"
+            label={t("gym.programs.sessionName")}
             value={session.name}
             onValueChange={(name) => change(layoutEdits.setSession(layout, at, { name }))}
           />
@@ -1616,19 +1642,23 @@ export function SessionPanelContent({
       />
       <PanelGroup
         className="self-stretch"
-        label="Day"
+        label={t("gym.programs.day")}
         content={
           <Select
             value={String(session.day)}
             onValueChange={(d) => change(layoutEdits.setSession(layout, at, { day: Number(d) }))}
           >
-            <SelectTrigger className="h-8 self-stretch" size="sm" aria-label="Day">
+            <SelectTrigger
+              className="h-8 self-stretch"
+              size="sm"
+              aria-label={t("gym.programs.day")}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {DAY_NAMES.map((name, i) => (
-                <SelectItem key={name} value={String(i + 1)}>
-                  {name}
+              {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+                <SelectItem key={day} value={String(day)}>
+                  {dayName(day)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1637,11 +1667,11 @@ export function SessionPanelContent({
       />
       <PanelGroup
         className="self-stretch"
-        label="Focus"
+        label={t("gym.programs.focus")}
         content={
           <InlineEdit
             size="text"
-            label="Focus"
+            label={t("gym.programs.focus")}
             value={session.focus ?? ""}
             onValueChange={(focus) => change(layoutEdits.setSession(layout, at, { focus }))}
           />
@@ -1649,11 +1679,11 @@ export function SessionPanelContent({
       />
       <PanelGroup
         className="self-stretch"
-        label="Warm-up"
+        label={t("gym.programs.warmUp")}
         content={
           <InlineEdit
             size="text"
-            label="Warm-up"
+            label={t("gym.programs.warmUp")}
             value={session.warmup?.text ?? ""}
             onValueChange={(text) => change(layoutEdits.setWarmup(layout, at, text))}
           />
@@ -1663,7 +1693,7 @@ export function SessionPanelContent({
         <PanelGroup
           key={block.label}
           className="self-stretch"
-          label={`Block ${block.label}`}
+          label={t("gym.programs.blockN", { block: block.label })}
           content={
             <>
               <PanelRow
@@ -1672,7 +1702,7 @@ export function SessionPanelContent({
                   <>
                     <InlineEdit
                       size="text"
-                      label={`Block ${block.label} label`}
+                      label={t("gym.programs.blockLabel", { block: block.label })}
                       value={block.label}
                       onValueChange={(label) =>
                         change(layoutEdits.setBlock(layout, { ...at, block: b }, { label }))
@@ -1680,7 +1710,7 @@ export function SessionPanelContent({
                     />
                     <InlineEdit
                       size="text"
-                      label={`Block ${block.label} rounds`}
+                      label={t("gym.programs.blockRounds", { block: block.label })}
                       value={block.rounds ? String(block.rounds) : "1"}
                       onValueChange={(text) => {
                         const n = Number(text);
@@ -1707,7 +1737,7 @@ export function SessionPanelContent({
                       disabled={b === 0}
                       onClick={() => change(layoutEdits.moveBlock(layout, at, b, b - 1))}
                     >
-                      Move up
+                      {t("gym.programs.moveUp")}
                     </Button>
                     <Button
                       variant="link"
@@ -1715,7 +1745,7 @@ export function SessionPanelContent({
                       disabled={b === session.blocks.length - 1}
                       onClick={() => change(layoutEdits.moveBlock(layout, at, b, b + 1))}
                     >
-                      Move down
+                      {t("gym.programs.moveDown")}
                     </Button>
                     <span className="min-w-0 flex-1" />
                     <Button
@@ -1723,7 +1753,7 @@ export function SessionPanelContent({
                       size="inline"
                       onClick={() => change(layoutEdits.removeBlock(layout, { ...at, block: b }))}
                     >
-                      {`Remove block ${block.label}`}
+                      {t("gym.programs.removeBlock", { block: block.label })}
                     </Button>
                   </>
                 }
@@ -1757,15 +1787,22 @@ export function WeekPanelContent({
       <PanelGroup
         className="self-stretch"
         label="Program"
-        content={<InlineEdit size="text" label="Title" value={title} onValueChange={onRename} />}
-      />
-      <PanelGroup
-        className="self-stretch"
-        label="Phase"
         content={
           <InlineEdit
             size="text"
-            label={`Week ${week + 1} phase`}
+            label={t("gym.programs.title")}
+            value={title}
+            onValueChange={onRename}
+          />
+        }
+      />
+      <PanelGroup
+        className="self-stretch"
+        label={t("gym.programs.phase")}
+        content={
+          <InlineEdit
+            size="text"
+            label={t("gym.programs.weekPhase", { n: week + 1 })}
             value={layout.weeks[week]?.label ?? ""}
             onValueChange={(label) => change(layoutEdits.setWeekLabel(layout, week, label))}
           />
@@ -1784,7 +1821,7 @@ export function WeekPanelContent({
                 onWeek(week + 1);
               }}
             >
-              Copy this week
+              {t("gym.programs.copyThisWeek")}
             </Button>
             <Button
               className="h-8"
@@ -1796,7 +1833,7 @@ export function WeekPanelContent({
                 onWeek(Math.max(0, week - 1));
               }}
             >
-              Remove this week
+              {t("gym.programs.removeThisWeek")}
             </Button>
           </>
         }
@@ -1807,7 +1844,7 @@ export function WeekPanelContent({
 
 /** The panel's title for a session or a week. */
 export function panelTitle(layout: Layout, chosen: Chosen): string {
-  if (chosen.kind === "week") return `Week ${chosen.week + 1}`;
+  if (chosen.kind === "week") return t("gym.programs.weekN", { n: chosen.week + 1 });
   const s = layout.weeks[chosen.at.week]?.sessions[chosen.at.session ?? -1];
   return s ? `${dayName(s.day)} · ${s.name}` : "";
 }

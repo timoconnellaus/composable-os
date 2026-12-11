@@ -12,5 +12,6 @@ export const fixture = {
     value2: "The floor",
     value3: "Today, 2:06 pm",
     value4: "Until Thu 2:00 am",
+    when: "Thu 10 Dec, 6:00 to 7:00 am",
   },
 } satisfies Record<string, Partial<BookingViewProps>>;
