@@ -189,7 +189,7 @@ test("design files and the skills run nothing", () => {
 });
 
 test("a look-only change runs the packages it touches, not their dependents or core", () => {
-  const names = { "blocks": "blocks", "apps/app": "app", "packs/deals": "deals" };
+  const names = { blocks: "blocks", "apps/app": "app", "packs/deals": "deals" };
   const reached = affectedTestPackages({
     files: ["blocks/ui-x/x.tsx", "apps/app/src/styles.css", "docs/adr/1.md"],
     packages: [...packages, "blocks", "apps/app"],

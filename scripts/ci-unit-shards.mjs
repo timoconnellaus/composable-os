@@ -176,7 +176,14 @@ export function affectedTestPackages({ files, packages, affected, turbo, names }
   if (names && files.every(lookOnly)) {
     const owner = (f) =>
       packages.filter((p) => f.startsWith(`${p}/`)).sort((a, b) => b.length - a.length)[0];
-    return [...new Set(files.map(owner).filter(Boolean).map((p) => names[p] ?? p))].sort();
+    return [
+      ...new Set(
+        files
+          .map(owner)
+          .filter(Boolean)
+          .map((p) => names[p] ?? p),
+      ),
+    ].sort();
   }
   const reached = new Set(affected);
   for (const [pkg, matches] of rootInputs(turbo)) {
