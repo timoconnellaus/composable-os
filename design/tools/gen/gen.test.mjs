@@ -2921,6 +2921,8 @@ describe("a screen from its frame", () => {
       page: true,
       literal: true,
       phone: "242544",
+      // As the view is generated: the session's cards are drawn by hand (builder-parts.tsx).
+      draw: "document,panel,ProgramSession,DropdownMenu,165498",
       states: "publishCheck=261179",
       out: "packs/programs/blocks/programs-builder/builder-view.tsx",
     });
