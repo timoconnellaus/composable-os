@@ -156,7 +156,8 @@ export interface PageHeaderProps {
  * a line under the title, then tabs and toolbar rows. It never scrolls away. Its rows are centred
  * in the page's width (PageLayout's `--page-max`) by its own padding, so its box is the design's:
  * the fill, the line under it, the padding and the gap. A long title wraps beside the actions,
- * which stay at the top.
+ * which stay at the top; where the title and the actions do not fit side by side (a narrow page
+ * beside the assistant's panel), the actions go under the title rather than out of the page.
  */
 export function PageHeader({
   title,
@@ -179,7 +180,7 @@ export function PageHeader({
       data-testid="page-header"
     >
       {back}
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h1
           className="min-w-0 font-heading text-xl tracking-tight break-words outline-none sm:text-2xl"
           tabIndex={-1}

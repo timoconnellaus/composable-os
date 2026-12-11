@@ -13,6 +13,14 @@ function useFieldId(): string | undefined {
   return useContext(FieldIdContext);
 }
 
+/**
+ * Ends the Field's naming for what it holds: a group of choices (a RadioGroup) is not the Field's
+ * one control, and each choice's FieldLabel labels the item it wraps, not the Field's id.
+ */
+function WithoutFieldId({ children }: { children: React.ReactNode }) {
+  return <FieldIdContext.Provider value={undefined}>{children}</FieldIdContext.Provider>;
+}
+
 function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
   return (
     <fieldset
@@ -247,4 +255,5 @@ export {
   FieldSet,
   FieldTitle,
   useFieldId,
+  WithoutFieldId,
 };

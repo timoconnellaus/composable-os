@@ -6,7 +6,7 @@
 // Clocks: the host decides "today" in the business's zone, so the visit is placed on a weekday
 // a week or more ahead, at 10 am there, and the week is opened on that day.
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { staffAccount, unique } from "./helpers.ts";
+import { installShipped, staffAccount, unique } from "./helpers.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown, ok = true) {
   const response = await request.post(`/api/v1/op/${name}`, {
@@ -63,9 +63,7 @@ test("the office removes one of a shared visit's crew, who leaves the week", asy
 }) => {
   test.setTimeout(120_000);
   // The week reads who goes where from Rostering's shifts.
-  for (const id of ["rostering", "jobs"]) {
-    await op(page.request, "extension.install", { id, shipped: true }, false);
-  }
+  for (const id of ["rostering", "jobs"]) await installShipped(page.request, id);
   const [stays, leaves] = await Promise.all(
     ["Stays ", "Leaves "].map((name) =>
       staffAccount(browser, page, baseURL ?? "", unique(name), { packRole: "jobs.crew" }),
