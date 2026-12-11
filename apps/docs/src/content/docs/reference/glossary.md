@@ -26,7 +26,9 @@ product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@compo
 and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
 tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
-its objects' bindings (`bindings`), a demo dataset and **scenarios**. `gym` and `crm` ship, each
+its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
+amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
+is what its staff app wears on the web and the phone. `gym` and `crm` ship, each
 held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
 never silently removed (`products/released.json`). A client names its product once
 (`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its

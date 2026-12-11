@@ -39,6 +39,8 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
   await page.getByRole("menuitem", { name: "Theme" }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  // The library's dark mode too, which a product's theme reads (ADR 1041 as amended 2026-12-11).
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "Dark");
   await page.keyboard.press("Escape");
 
   // System status: health is green, and the runner's Workflow completes.

@@ -21,6 +21,7 @@
 //   - a product with no demo dataset that is not on `DEMO_PENDING`, one on it that has one, and a
 //     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
 //     Part G);
+//   - a theme that is not one of the product themes (`PRODUCT_THEMES`: never a client's brand);
 //   - a product with no scenario (`products/<id>/scenarios/*.test.ts`) that is not on
 //     `SCENARIOS_PENDING`, and one on it that has one (stage 91 Part H);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
@@ -28,7 +29,14 @@
 // without `retiredFeatures` (stage 91).
 import type { Catalog, PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
-import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
+import {
+  isProductTheme,
+  itemRef,
+  type PlaceItem,
+  PRODUCT_THEMES,
+  type Product,
+  tabItems,
+} from "./product.ts";
 import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
 
@@ -196,6 +204,14 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   };
   const heldKey = (item: PlaceItem): string =>
     "list" in item ? `list ${item.list}${item.view ? `@${item.view}` : ""}` : itemRef(item);
+
+  // Its theme is one of the product themes (a client's own brand never is: ADR 1041).
+  if (product.theme !== undefined && !isProductTheme(product.theme)) {
+    issue(
+      "theme",
+      `"${String(product.theme)}" is not a product theme (${PRODUCT_THEMES.join(", ")})`,
+    );
+  }
 
   if (menu.places.length === 0) issue("places", "a product has at least one place");
   for (const [i, place] of menu.places.entries()) {

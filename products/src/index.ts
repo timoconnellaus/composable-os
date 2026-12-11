@@ -49,6 +49,7 @@ export {
 } from "./kit.ts";
 export {
   defineProduct,
+  isProductTheme,
   itemRef,
   type Menu,
   type MenuPlace,
@@ -56,7 +57,9 @@ export {
   type MenuRecordTab,
   type PlaceItem,
   type PlaceTab,
+  PRODUCT_THEMES,
   type Product,
+  type ProductTheme,
   placeForSuggestion,
   tabItems,
 } from "./product.ts";
