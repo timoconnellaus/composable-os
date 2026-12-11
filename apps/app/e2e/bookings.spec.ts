@@ -274,7 +274,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
     new Date(klass.startsAt),
   );
-  await page.getByLabel("Day").fill(date);
+  await page.getByLabel("Day", { exact: true }).fill(date);
   const desk = page.getByRole("region", { name: "Front desk" });
   await expect(desk.getByText(klass.name).first()).toBeVisible();
   await expect(desk.getByText(/booked by staff/).first()).toBeVisible();
@@ -534,7 +534,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
       new Date(later.startsAt),
     );
-    await coach.page.getByLabel("Day").fill(date);
+    await coach.page.getByLabel("Day", { exact: true }).fill(date);
     const deskRegion = coach.page.getByRole("region", { name: "Front desk" });
     await expect(deskRegion.getByText(later.name).first()).toBeVisible();
     const form = deskRegion.getByRole("form", { name: "Book someone in" });
