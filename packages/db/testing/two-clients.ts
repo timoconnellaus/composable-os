@@ -2,6 +2,16 @@
 // client's database, as a many-client host has them. apps/app and apps/runner run their
 // `test-two-clients/` suites on it (vitest.two-client.config.ts). The registry rows stand in for
 // the operator's `cos client add` (step 7).
+import type { PostgresConnection } from "../src/postgres.ts";
+
+declare module "vitest" {
+  interface ProvidedContext {
+    /** The two-client run's template database (two-clients-postgres-setup.ts, ADR 1190). */
+    cosTwoClientTemplate: string;
+    /** The server's own database, where the run's database is dropped and copied from. */
+    cosPostgresServerDatabase: string;
+  }
+}
 
 /** The clients of the suites' host, with each one's staff hostname. */
 export const TWO_CLIENTS = {
@@ -70,33 +80,64 @@ let ready: Promise<void> | undefined;
 
 /**
  * The registry and the clients' databases on a fleet on Postgres, made once per test file's
- * isolate: the `registry` schema and a schema per client in the run's own database (vitest.ts
- * `twoClientRegistry`).
+ * isolate: the run's own database (vitest.ts `twoClientRegistry`) made again as a copy of the
+ * run's template (two-clients-postgres-setup.ts, ADR 1190), which holds the `registry` schema and
+ * a schema per client, built once for the run. Every file starts from the same deployment.
  */
 export function setUpTwoClients(env: object): Promise<void> {
-  ready ??= setUpPostgres(env as { HYPERDRIVE: Hyperdrive });
+  ready ??= copyTemplate(env as { HYPERDRIVE: Hyperdrive });
   return ready;
+}
+
+/** SQLSTATE for a database another session is in. */
+const IN_USE = "55006";
+
+/**
+ * Drops the run's database and makes it again as a copy of the template. It keeps its name, so
+ * each client schema's query reader (a role of the server's, named from the database and the
+ * schema, query-reader.ts) is the one the template's schema was made with.
+ */
+async function copyTemplate(env: { HYPERDRIVE: Hyperdrive }): Promise<void> {
+  const [{ inject }, { default: pg }] = await Promise.all([import("vitest"), import("pg")]);
+  const template = inject("cosTwoClientTemplate");
+  const url = new URL(env.HYPERDRIVE.connectionString);
+  const name = decodeURIComponent(url.pathname.slice(1));
+  url.pathname = `/${inject("cosPostgresServerDatabase")}`;
+  const client = new pg.Client({ connectionString: url.toString() });
+  client.on("error", () => {});
+  await client.connect();
+  try {
+    await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await client.query(`CREATE DATABASE "${name}" TEMPLATE "${template}" STRATEGY FILE_COPY`);
+        return;
+      } catch (error) {
+        if ((error as { code?: string }).code !== IN_USE || attempt >= 20) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100 + Math.random() * 200));
+      }
+    }
+  } finally {
+    await client.end().catch(() => {});
+  }
 }
 
 /** The clients that have a database (`behind` has none: the operator never made it). */
 const WITH_DATABASES = [TWO_CLIENTS.a, TWO_CLIENTS.b, TWO_CLIENTS.paused, TWO_CLIENTS.moving];
 
 /**
- * The same deployment on Postgres: the registry made from registry.sql and written in Postgres's
+ * The same deployment on Postgres, built once for the run in its template (in Node,
+ * two-clients-postgres-setup.ts): the registry made from registry.sql and written in Postgres's
  * forms, and each client's schema made from the baseline as `cos client add` makes it
- * (createClientSchema), its version the baseline's. Every file starts from none of them.
+ * (createClientSchema), its version the baseline's.
  */
-async function setUpPostgres(env: { HYPERDRIVE: Hyperdrive }): Promise<void> {
-  const [fleet, { dropSchema }, { baseline, read }, { CompiledQuery }] = await Promise.all([
+export async function buildTwoClients(connection: PostgresConnection): Promise<void> {
+  const [fleet, { baseline, read }, { CompiledQuery }] = await Promise.all([
     import("../src/postgres-fleet.ts"),
-    import("../src/postgres.ts"),
     import("./postgres-baseline.ts"),
     import("kysely"),
   ]);
   const raw = (text: string, parameters: unknown[] = []) => CompiledQuery.raw(text, parameters);
-  const connection = fleet.hyperdriveConnection(env.HYPERDRIVE);
-  for (const c of WITH_DATABASES) await fleet.dropClientSchema(connection, c.id);
-  await dropSchema(connection, fleet.REGISTRY_SCHEMA);
   await fleet.prepareFleetDatabase(connection, read("registry.sql"));
   const version = baseline().version;
   const { a, b, paused, moving, behind } = TWO_CLIENTS;

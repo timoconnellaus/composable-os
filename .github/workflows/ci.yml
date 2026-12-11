@@ -247,9 +247,9 @@ jobs:
           SHARD: ${{ matrix.shard }}
           # Empty in the full suite: the whole shard.
           ONLY: ${{ matrix.only }}
-          # Core's files at once (packages/core/vitest.config.ts): each builds a
-          # schema of about 13,000 objects in the one Postgres beside the workers on the runner's
-          # 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
+          # Core's files at once (packages/core/vitest.config.ts): each runs in its own copy of
+          # the run's template database (ADR 1190) in the one Postgres beside the workers on the
+          # runner's 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
           COS_POSTGRES_WORKERS: "3"
       # When a shard on Postgres fails, what the server said: a backend killed, a restart, refused
       # connections (stage 67: "Connection terminated unexpectedly" reaches the tests with none of it).

@@ -73,7 +73,15 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 export async function buildSchema(
   connectionString: string,
   schema: string,
-  options: { schemaVersion?: number } = {},
+  options: {
+    schemaVersion?: number;
+    /**
+     * Whether the schema gets its query reader (default true). A template database's schema has
+     * none: a reader is a role of the server's, named from the database, so each copy is given its
+     * own (file-database.ts).
+     */
+    reader?: boolean;
+  } = {},
 ): Promise<void> {
   const name = assertSchemaName(schema);
   const client = new pg.Client({ connectionString });
@@ -100,10 +108,20 @@ export async function buildSchema(
       await client.query(["BEGIN", path, ...chunk, "COMMIT"].join(";\n"));
     }
     // Its query reader, as createClientSchema gives a client's (query SQL runs as it, step 8).
-    await client.query(["BEGIN", path, ...queryReaderStatements(name), "COMMIT"].join(";\n"));
+    if (options.reader !== false) await addQueryReader(client, name);
   } finally {
     await client.end().catch(() => {});
   }
+}
+
+/**
+ * Gives `schema` its query reader over `client`, as createClientSchema does (`queryReaderStatements`):
+ * one transaction.
+ */
+export async function addQueryReader(client: pg.Client, schema: string): Promise<void> {
+  const name = assertSchemaName(schema);
+  const path = `SET LOCAL search_path TO "${name}", ${EXTENSIONS_SCHEMA}`;
+  await client.query(["BEGIN", path, ...queryReaderStatements(name), "COMMIT"].join(";\n"));
 }
 
 /**

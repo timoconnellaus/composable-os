@@ -48,8 +48,12 @@ pnpm lint && pnpm typecheck && pnpm test
   is absent (`cos_dev_<folder>_<hash>`, so worktrees never meet; `node scripts/dev-postgres.mjs
   --name` prints it, `--fresh` drops and rebuilds it, its data gone). The app and the runner reach
   it through a local Hyperdrive binding that `vite dev` adds. The tests use the same container
-  (`COS_POSTGRES_URL` names another server), each test file in a schema of its own; the e2e suite
-  builds a fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
+  (`COS_POSTGRES_URL` names another server): a run builds the baseline once in a template
+  database of its own (`cos_t_<time>_<random>_tpl`), and each test file runs in a copy of it,
+  dropped after the file (ADR 1190, `packages/db/testing/file-database.ts`); its role needs
+  `CREATEDB` and `CREATEROLE`. Runs never share a name, so worktrees can test against one server at
+  once; a killed run's databases are dropped by a later run after six hours. The e2e suite builds a
+  fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
 - **A migration** changes a core table: a new file `packages/db/postgres/migrations/NNNN_name.sql`,
   in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
   minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's
@@ -122,7 +126,8 @@ fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
 - **Unit tests**, in shards, each against a throwaway Postgres (`node scripts/postgres.mjs
-  --throwaway`): core in four (vitest `--shard`, three files at once; one more when a shard passes
+  --throwaway`, each test file in its own copy of the run's template database, ADR 1190): core in
+  four (vitest `--shard`, three files at once; one more when a shard passes
   about 15 minutes: `CORE_SHARDS` in `scripts/ci-unit-shards.mjs`), the runner in three
   (`apps/runner/scripts/test.mjs`: its main suite split, then the products and two-client suites),
   the app in two, the gatekeepers, and every other package together. Each runs only the test

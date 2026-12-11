@@ -23,6 +23,14 @@ export const POSTGRES_GLOBAL_SETUP = fileURLToPath(
   new URL("./postgres-global-setup.ts", import.meta.url).href,
 );
 
+/**
+ * The global setup of a suite whose test files each get a database of their own (ADR 1190): the
+ * run's template, built once (postgres-template-setup.ts), after POSTGRES_GLOBAL_SETUP.
+ */
+export const POSTGRES_TEMPLATE_SETUP = fileURLToPath(
+  new URL("./postgres-template-setup.ts", import.meta.url).href,
+);
+
 /** The two-client suites' global setup: the run's own database, made and dropped. */
 export const TWO_CLIENTS_GLOBAL_SETUP = fileURLToPath(
   new URL("./two-clients-postgres-setup.ts", import.meta.url).href,
