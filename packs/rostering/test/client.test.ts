@@ -389,7 +389,10 @@ describe("Team settings' duties", () => {
   it("lists each duty with its place, length, checklist and when its series work it", () => {
     const rows = dutyRows(
       [
-        { id: "d1", values: { name: "Warehouse", place: "Unit 4", lengthMinutes: 510, checklist: "c1" } },
+        {
+          id: "d1",
+          values: { name: "Warehouse", place: "Unit 4", lengthMinutes: 510, checklist: "c1" },
+        },
         { id: "d2", values: { name: "Office", lengthMinutes: 480 } },
         { id: "d3", values: { name: "On call", lengthMinutes: 1440 } },
       ],
@@ -401,9 +404,30 @@ describe("Team settings' duties", () => {
       [{ id: "c1", steps: 5 }],
     );
     expect(rows).toEqual([
-      { id: "d1", title: "Warehouse", line: "Unit 4", fact1: "8 h 30 min", fact2: "5 checks", fact3: "Mon to Thu, 7:30 am" },
-      { id: "d2", title: "Office", line: "", fact1: "8 h", fact2: "No checklist", fact3: "2 weekly series" },
-      { id: "d3", title: "On call", line: "", fact1: "24 h", fact2: "No checklist", fact3: "One-off shifts" },
+      {
+        id: "d1",
+        title: "Warehouse",
+        line: "Unit 4",
+        fact1: "8 h 30 min",
+        fact2: "5 checks",
+        fact3: "Mon to Thu, 7:30 am",
+      },
+      {
+        id: "d2",
+        title: "Office",
+        line: "",
+        fact1: "8 h",
+        fact2: "No checklist",
+        fact3: "2 weekly series",
+      },
+      {
+        id: "d3",
+        title: "On call",
+        line: "",
+        fact1: "24 h",
+        fact2: "No checklist",
+        fact3: "One-off shifts",
+      },
     ]);
   });
 });

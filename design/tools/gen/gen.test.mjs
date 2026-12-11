@@ -3074,7 +3074,7 @@ describe("a screen from its frame", () => {
     // The phone's copy is the touch Switch (its 44 target around the same track), not the
     // desk's Switch stretched to 44.
     expect(r.code).toMatch(/<Switch\s+className="[^"]*\bh-11\b[^"]*desk:hidden"\s+size="touch"/);
-    expect(r.code).toMatch(/<Switch className="[^"]*phone:hidden" defaultChecked/);
+    expect(r.code).toMatch(/<Switch\s+className="[^"]*phone:hidden"\s+defaultChecked/);
   });
 
   it("refuses a named control drawn at both widths: a form sends a hidden control's value too", () => {
