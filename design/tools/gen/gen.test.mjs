@@ -2258,6 +2258,43 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
     expect(r.code).toContain("<Checkbox {...checkboxProps} />");
   });
 
+  it("a part inside whose link opens with another element takes its props there (SettingSentence's select)", () => {
+    const pick = [
+      { id: 41, parent: 1, type: "component", name: "SelectTrigger", layout: row() },
+      {
+        id: 8,
+        parent: 3,
+        kind: { type: "instance", component: 41, props: {} },
+        source: 41,
+        name: "SelectTrigger",
+      },
+    ];
+    const { layers, connect } = section("Semantics: SelectTrigger=props", pick);
+    const r = gen(
+      layers,
+      2,
+      {},
+      {
+        connect: [
+          ...connect,
+          {
+            component: "SelectTrigger",
+            importPath: "@composable-os/ui/components/select",
+            name: "SelectTrigger",
+            template:
+              "<Select>\n  <SelectTrigger>\n    <SelectValue />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>",
+          },
+        ],
+        styles,
+      },
+    );
+    expect(r.faults).toEqual([]);
+    // The value and its change are the Select's, so the props are a Select's and go on it.
+    expect(r.code).toContain("selectTriggerProps?: Partial<ComponentProps<typeof Select>>");
+    expect(r.code).toMatch(/<Select \{\.\.\.selectTriggerProps\}>/);
+    expect(r.code).not.toMatch(/<SelectTrigger[^>]*selectTriggerProps/);
+  });
+
   it("words the Semantics call a node may be links or marks, not only a string", () => {
     const r = make("Semantics: about=node");
     expect(r.code).toContain("about: ReactNode;");
@@ -3037,7 +3074,7 @@ describe("a screen from its frame", () => {
     // The phone's copy is the touch Switch (its 44 target around the same track), not the
     // desk's Switch stretched to 44.
     expect(r.code).toMatch(/<Switch\s+className="[^"]*\bh-11\b[^"]*desk:hidden"\s+size="touch"/);
-    expect(r.code).toMatch(/<Switch className="[^"]*phone:hidden" defaultChecked/);
+    expect(r.code).toMatch(/<Switch\s+className="[^"]*phone:hidden"\s+defaultChecked/);
   });
 
   it("refuses a named control drawn at both widths: a form sends a hidden control's value too", () => {
@@ -3863,7 +3900,9 @@ describe("a nested part the part exposes (an exposed instance)", () => {
     expect(r.code).toContain("checked?: boolean;");
     expect(r.code).toContain("checked = true,");
     expect(r.code).toContain("defaultChecked={checked}");
-    expect(r.code).toContain("<Select defaultValue={value}>");
+    // The caller's value, change and options go on the select and the switch (Semantics).
+    expect(r.code).toContain("<Select defaultValue={value} {...selectTriggerProps}>");
+    expect(r.code).toContain("{...switchProps}");
     expect(r.code).toContain("<SelectValue>{value}</SelectValue>");
     expect(r.code).not.toContain("TODO-words");
   });

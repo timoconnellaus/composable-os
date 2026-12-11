@@ -270,7 +270,8 @@ function partJsx(ctx, set, el) {
   // does a part the link's Semantics give props.
   for (const given of [el.press, el.spread]) {
     if (!given) continue;
-    const name = (given === el.press && el.pressOn) || el.link.name;
+    const name =
+      (given === el.press && el.pressOn) || (given === el.spread && el.spreadOn) || el.link.name;
     const start = jsx.search(new RegExp(`<${name}(?![\\w.])`));
     if (start < 0) continue;
     const end = openTagEnd(jsx, start);

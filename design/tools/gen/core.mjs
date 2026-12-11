@@ -2770,10 +2770,14 @@ function buildPart(ctx, n, el, parentLayout) {
     });
     addImport(ctx, "react", "ComponentProps", true);
   }
-  // A part the link's Semantics give props (Checkbox=props) takes them after its own.
+  // A part the link's Semantics give props (Checkbox=props) takes them after its own. A part whose
+  // link opens with another element (SelectTrigger's Select) takes them on that element, where its
+  // value and its change are (SettingSentence's select).
   if (el.sem?.props) {
+    const opens = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
+    if (opens !== link.name) el.spreadOn = opens;
     el.spread = addProp(ctx, `${camel(n.name)}Props`, {
-      type: `Partial<ComponentProps<typeof ${link.name}>> & ${DATA_PROPS}`,
+      type: `Partial<ComponentProps<typeof ${opens}>> & ${DATA_PROPS}`,
       optional: true,
       design: "what the caller gives the part inside: its state, its handler, its name",
     });

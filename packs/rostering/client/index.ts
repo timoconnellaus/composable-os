@@ -88,8 +88,78 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   output: z.output<T["output"]>;
 };
 
+/** A setting's value as core's extensionSettings answers it. */
+export type SettingValue = string | number | boolean | null;
+
+/** An extension's settings as core's extensionSettings.list and update answer them. */
+export interface ExtensionSettings {
+  extension: string;
+  label: string;
+  settings: Record<
+    string,
+    {
+      type: "text" | "number" | "boolean" | "select";
+      label: string;
+      description: string | null;
+      required: boolean;
+      default: SettingValue;
+      min: number | null;
+      max: number | null;
+      options: { value: string; label: string }[] | null;
+    }
+  >;
+  values: Record<string, SettingValue>;
+  updatedAt: string | null;
+}
+
+/** A record as core's record.list answers it. */
+export interface ListedRecord {
+  id: string;
+  title?: string | null;
+  values: Record<string, unknown>;
+}
+
 /** The operations this entry calls, as the generated client types them. */
 export type RosteringOperations = {
+  // Core's, for Team settings: Rostering's settings, its duties and the business's checklists.
+  "extensionSettings.list": {
+    kind: "query";
+    input: { extension?: string };
+    output: { items: ExtensionSettings[] };
+  };
+  "extensionSettings.update": {
+    kind: "mutation";
+    input: { extension: string; values: Record<string, SettingValue> };
+    output: ExtensionSettings;
+  };
+  "record.list": {
+    kind: "query";
+    input: {
+      object: string;
+      filter?: unknown;
+      sort?: { field: string; direction?: "asc" | "desc" };
+      limit?: number;
+      cursor?: string;
+      fields?: string[];
+    };
+    output: { items: ListedRecord[]; nextCursor: string | null };
+  };
+  "checklist.list": {
+    kind: "query";
+    input: { active?: boolean };
+    output: {
+      items: {
+        id: string;
+        name: string;
+        purpose: string | null;
+        active: boolean;
+        version: number;
+        steps: number;
+        schedule: unknown;
+        updatedAt: string;
+      }[];
+    };
+  };
   "x.rostering.me": { kind: "query" } & Io<typeof me>;
   "x.rostering.week": { kind: "query" } & Io<typeof week>;
   "x.rostering.mine": { kind: "query" } & Io<typeof mine>;
@@ -599,6 +669,11 @@ export const ROSTERING_HOOKS_CALL = {
   useChecklistDone: ["x.rostering.checklistDone"],
   useChecklistRuns: ["x.rostering.checklistRuns"],
   useChecklistCorrect: ["x.rostering.checklistCorrect"],
+  useSettings: ["extensionSettings.list"],
+  useSaveSettings: ["extensionSettings.update"],
+  useDuties: ["record.list"],
+  useDutySeries: ["record.list"],
+  useChecklists: ["checklist.list"],
 } as const;
 
 /**
@@ -852,7 +927,111 @@ function allRosteringHooks(
     useChecklistCorrect() {
       return useMutation({ ...api.mutation("x.rostering.checklistCorrect"), gcTime: 0 });
     },
+    /** Team settings: Rostering's settings and their values (defaults where unset). */
+    useSettings() {
+      return useQuery(api.query("extensionSettings.list", { extension: "rostering" }));
+    },
+    /** Team settings: change some of Rostering's settings; the host checks each value. */
+    useSaveSettings() {
+      return useMutation(api.mutation("extensionSettings.update"));
+    },
+    /** Team settings: the duties, by name. */
+    useDuties() {
+      return useQuery(
+        api.query("record.list", {
+          object: DUTY_OBJECT,
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Team settings: the duty series still running, to say when each duty is worked. */
+    useDutySeries() {
+      return useQuery(
+        api.query("record.list", {
+          object: DUTY_SERIES_OBJECT,
+          filter: { field: "state", op: "eq", value: "active" },
+          limit: 200,
+        }),
+      );
+    },
+    /** Team settings: the business's checklists, with how many steps each has. */
+    useChecklists() {
+      return useQuery(api.query("checklist.list", {}));
+    },
   };
+}
+
+/** The duty object's name on the host. */
+export const DUTY_OBJECT = "rostering.duty";
+
+/** The duty series object's name on the host. */
+export const DUTY_SERIES_OBJECT = "rostering.dutyseries";
+
+/** A duty as Team settings lists it: its name, where, how long, its checklist and when it is worked. */
+export interface DutyRow {
+  id: string;
+  title: string;
+  line: string;
+  fact1: string;
+  fact2: string;
+  fact3: string;
+}
+
+/** Weekdays as a person reads a run of them: "Mon to Thu", "Mon, Wed, Fri". */
+export function weekdaysLabel(days: readonly string[]): string {
+  const order = WEEKDAYS.map(([d]) => d as string);
+  const picked = order.filter((d) => days.includes(d));
+  const short = (d: string) => {
+    const name = WEEKDAYS.find(([w]) => w === d)?.[1] ?? d;
+    return name.slice(0, 3);
+  };
+  if (!picked.length) return "";
+  const first = order.indexOf(picked[0] as string);
+  const run = picked.every((d, i) => order.indexOf(d) === first + i);
+  if (run && picked.length >= 3)
+    return `${short(picked[0] as string)} to ${short(picked.at(-1) as string)}`;
+  return picked.map(short).join(", ");
+}
+
+/**
+ * The duties as Team settings lists them, from the host's records: each duty's place, its usual
+ * length, its checklist's steps, and when its running series work it (one series: its days and
+ * start; several: how many; none: one-off shifts).
+ */
+export function dutyRows(
+  duties: readonly ListedRecord[],
+  series: readonly ListedRecord[],
+  checklists: readonly { id: string; steps: number }[],
+): DutyRow[] {
+  return duties.map((duty) => {
+    const v = duty.values;
+    const name = typeof v.name === "string" ? v.name : (duty.title ?? "");
+    const length = typeof v.lengthMinutes === "number" ? v.lengthMinutes : null;
+    const checklist = typeof v.checklist === "string" ? v.checklist : null;
+    const steps = checklist ? (checklists.find((c) => c.id === checklist)?.steps ?? 0) : 0;
+    const its = series.filter((s) => {
+      const d = s.values.duty;
+      return (
+        d === duty.id || (typeof d === "object" && d !== null && "id" in d && d.id === duty.id)
+      );
+    });
+    let when = "One-off shifts";
+    if (its.length === 1) {
+      const s = (its[0] as ListedRecord).values;
+      const days = Array.isArray(s.weekdays) ? s.weekdays.map(String) : [];
+      const time = typeof s.time === "string" ? formatClockValue(s.time) : "";
+      when = [weekdaysLabel(days), time].filter(Boolean).join(", ");
+    } else if (its.length > 1) when = `${its.length} weekly series`;
+    return {
+      id: duty.id,
+      title: name,
+      line: typeof v.place === "string" && v.place ? v.place : "",
+      fact1: length === null ? "" : formatMinutes(length),
+      fact2: steps ? `${steps} ${steps === 1 ? "check" : "checks"}` : "No checklist",
+      fact3: when,
+    };
+  });
 }
 
 /** Every hook of this entry. A block takes the ones it calls: `Pick<RosteringHooks, "useWeek">`. */

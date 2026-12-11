@@ -64,6 +64,9 @@ A work order can carry its own limit, lower or higher than the agency's.
 - Timesheets, week to Sun 6 Dec (rostered 186 h): Priya Shah 44 h (Wed to 6 pm, Thu to 5 pm), Sam Okafor
   42 h (Tue to 5:30 pm), Dale Nguyen 38 h (left 1:30 pm Fri), Liam Kelly 30 h and 8 h at TAFE, Pat Marsh
   36 h. The pay run is Wed 9 Dec. Jo Marsh has no timesheet.
+- Pay periods are a week, Monday to Sunday; pay has counted approved timesheets since Mon 2 Nov (before
+  that, the roster). Duties: the Warehouse (Mon to Thu from 7:30 am, 8 h 30 min, a 5-check opening
+  checklist), the Office (Mon to Fri from 8 am, 8 h 30 min) and On call (one-off shifts, 24 h).
 - Time off: Dale Nguyen asked on Mon 7 Dec for Fri 18 Dec (annual leave, 12 days left, 5 visits booked
   for Van 2 that day). Liam Kelly is at TAFE each Thursday to 17 Dec. The business closes Thu 24 Dec to
   Sun 3 Jan with Sam Okafor on call. Priya Shah has Mon 11 to Fri 15 Jan. Pat Marsh was sick Mon 23 Nov.

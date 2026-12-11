@@ -22,7 +22,7 @@ are laid out). An area is a page, with the office and the crew app together.
 | Cover | What the file is |
 | Components | The office shell (`Trade shell / desktop`, `Trade shell / phone`) and the crew app's shell (`Trade app`) |
 | Real estate work | Work orders, A work order, Arrange access, Properties, Agencies, Job report, Agency invoice; the Jobs slice's Home, Customer jobs, Paid invoices and Jobs settings |
-| Scheduling | Schedule, Book a visit, Move a visit, Plan the day, the Team slice's Home, and the crew app's My day (the crew's day on a map) |
+| Scheduling | Schedule, Book a visit, Move a visit, Plan the day, the Team slice's Home, Roster, Time, Time off and Team settings, and the crew app's My day (the crew's day on a map) |
 | Stock | Stock (with the Stock slice's Home), Transfers, Stocktakes, Stock settings; the crew app's Van stock, Use a part and Transfer; the storeperson's Stock, Receive a delivery and Stocktake |
 
 Each flow is a section. Inside it, **Options** holds the main screen as two or three options
@@ -59,7 +59,7 @@ the nested `PlaceTabs` (`state: active` on its trigger).
 | **Today** (the count of what waits for review) | the places across only | Today, Tasks, Waiting for you |
 | **Jobs** (a dot when a work order needs the office) | Home, Work orders, Schedule, Invoices, Properties, Jobs settings | Work orders: Work orders, Customer jobs. Schedule: Week by person, Day by van, Visits to arrange. Invoices: Invoices to send, Unpaid invoices, Paid invoices |
 | **Stock** | Home, Stock, Transfers, Stocktakes, Stock settings | |
-| **Team** | Home, Roster, Time, Time off | |
+| **Team** | Home, Roster, Time, Time off, Team settings | |
 | Across the business (under every slice's menu) | People, Payments, Reports, Settings | People: People, Agencies |
 
 Decided here, for the owner to confirm:
@@ -251,6 +251,12 @@ Dale Nguyen asked on Mon 7 Dec for Fri 18 Dec off (annual leave, 12 days left).
 invoices are due in 14 days unless the agency has terms, reminded 7 days after due and every 14
 days; call-out $95.00, plumber $110.00 an hour, plumber with apprentice $150.00 an hour. Stock:
 vans counted every 4 weeks, the Warehouse every 3 months; a part with no price is cost plus 40%.
+Team: a shift can be offered and taken until 1 hour before it starts; shifts with nobody on them
+are warned about 14 days ahead; duty shifts are made 8 weeks ahead; staff record their time in
+the app, time within 5 minutes of the roster is approved on its own, forgotten time can be entered
+up to 14 days back and a finish is missing 4 hours after the shift ends; pay periods are a week
+long from Mon 7 Dec, and pay has counted approved timesheets since Mon 2 Nov. Its duties are the
+Warehouse, the Office and On call.
 
 **Customer jobs** (the client rang; handled the same way as a tenant; 4 open)
 

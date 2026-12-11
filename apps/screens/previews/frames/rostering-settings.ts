@@ -1,0 +1,233 @@
+// The sample data of TeamSettingsView's frames (design/apps/trade.figcraft#318146), written by design/tools/gen.mjs
+// --fixture: each frame's rows and data as the design draws them, edited by the step into the
+// operation's output shape. A frames check draws the screen with each (design/frames.json).
+import type { TeamSettingsViewProps } from "../../../../packs/rostering/blocks/rostering-settings/settings-view.tsx";
+
+export const fixture = {
+  /** Frame 318146. */
+  main: {
+    settingSentences: [
+      {
+        id: "1",
+        value: "1 hour",
+        after: "before it starts.",
+        before: "A shift can be offered and taken until",
+      },
+      {
+        id: "2",
+        value: "14 days",
+        after: "ahead.",
+        before: "Warn about shifts with nobody on them",
+      },
+      {
+        id: "3",
+        value: "8 weeks",
+        after: "ahead.",
+        before: "Duty shifts are made",
+      },
+    ],
+    settingSentences2: [
+      {
+        id: "1",
+        control: "switch",
+        before: "Staff record the time they work in the app.",
+        hasAfter: false,
+        checked: true,
+      },
+      {
+        id: "2",
+        value: "5 min",
+        control: "pick",
+        before: "Time within",
+        hasAfter: true,
+        after: "of the roster is approved on its own.",
+      },
+      {
+        id: "3",
+        value: "14 days",
+        control: "pick",
+        before: "Staff can enter time they forgot up to",
+        hasAfter: true,
+        after: "back.",
+      },
+      {
+        id: "4",
+        value: "4 hours",
+        control: "pick",
+        before: "A finish is marked missing",
+        hasAfter: true,
+        after: "after the shift ends.",
+      },
+    ],
+    settingSentences3: [
+      {
+        id: "1",
+        value: "a week",
+        after: "long.",
+        before: "A pay period is",
+        hasAfter: true,
+        hasSays: true,
+        says: "Locked pay periods keep their dates.",
+      },
+      {
+        id: "2",
+        value: "Mon 7 Dec",
+        after: "and every week after.",
+        before: "Pay periods start on",
+        hasAfter: true,
+        hasSays: false,
+      },
+      {
+        id: "3",
+        value: "Mon 2 Nov",
+        before: "Pay for hourly staff counts approved timesheets from",
+        hasAfter: false,
+        hasSays: true,
+        says: "Before then, pay counts the roster.",
+      },
+    ],
+    workRows: [
+      {
+        id: "1",
+        divider: false,
+        fact1: "8 h 30 min",
+        fact2: "5 checks",
+        fact3: "Mon to Thu, 7:30 am",
+        line: "Unit 4, 22 Carrington Road, Marrickville",
+        title: "Warehouse",
+      },
+      {
+        id: "2",
+        divider: true,
+        fact1: "8 h 30 min",
+        fact2: "No checklist",
+        fact3: "Mon to Fri, 8 am",
+        line: "Unit 4, 14 Sydenham Road, Marrickville",
+        title: "Office",
+      },
+      {
+        id: "3",
+        divider: true,
+        fact1: "24 h",
+        fact2: "No checklist",
+        fact3: "One-off shifts",
+        line: "From home",
+        title: "On call",
+      },
+    ],
+    count: 3,
+  },
+  /** Frame 318633. */
+  mainPhone: {
+    settingSentences: [
+      {
+        id: "1",
+        value: "1 hour",
+        after: "before it starts.",
+        before: "A shift can be offered and taken until",
+      },
+      {
+        id: "2",
+        value: "14 days",
+        after: "ahead.",
+        before: "Warn about shifts with nobody on them",
+      },
+      {
+        id: "3",
+        value: "8 weeks",
+        after: "ahead.",
+        before: "Duty shifts are made",
+      },
+    ],
+    settingSentences2: [
+      {
+        id: "1",
+        control: "switch",
+        before: "Staff record the time they work in the app.",
+        hasAfter: false,
+        checked: true,
+      },
+      {
+        id: "2",
+        value: "5 min",
+        control: "pick",
+        before: "Time within",
+        hasAfter: true,
+        after: "of the roster is approved on its own.",
+      },
+      {
+        id: "3",
+        value: "14 days",
+        control: "pick",
+        before: "Staff can enter time they forgot up to",
+        hasAfter: true,
+        after: "back.",
+      },
+      {
+        id: "4",
+        value: "4 hours",
+        control: "pick",
+        before: "A finish is marked missing",
+        hasAfter: true,
+        after: "after the shift ends.",
+      },
+    ],
+    settingSentences3: [
+      {
+        id: "1",
+        value: "a week",
+        after: "long.",
+        before: "A pay period is",
+        hasAfter: true,
+        hasSays: true,
+        says: "Locked pay periods keep their dates.",
+      },
+      {
+        id: "2",
+        value: "Mon 7 Dec",
+        after: "and every week after.",
+        before: "Pay periods start on",
+        hasAfter: true,
+        hasSays: false,
+      },
+      {
+        id: "3",
+        value: "Mon 2 Nov",
+        before: "Pay for hourly staff counts approved timesheets from",
+        hasAfter: false,
+        hasSays: true,
+        says: "Before then, pay counts the roster.",
+      },
+    ],
+    workRows: [
+      {
+        id: "1",
+        divider: false,
+        fact1: "8 h 30 min",
+        fact2: "5 checks",
+        fact3: "Mon to Thu, 7:30 am",
+        line: "Unit 4, 22 Carrington Road, Marrickville",
+        title: "Warehouse",
+      },
+      {
+        id: "2",
+        divider: true,
+        fact1: "8 h 30 min",
+        fact2: "No checklist",
+        fact3: "Mon to Fri, 8 am",
+        line: "Unit 4, 14 Sydenham Road, Marrickville",
+        title: "Office",
+      },
+      {
+        id: "3",
+        divider: true,
+        fact1: "24 h",
+        fact2: "No checklist",
+        fact3: "One-off shifts",
+        line: "From home",
+        title: "On call",
+      },
+    ],
+    count: 3,
+  },
+} satisfies Record<string, Partial<TeamSettingsViewProps>>;

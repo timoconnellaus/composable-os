@@ -22,6 +22,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | `team`, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
 | `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | `team`, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
 | `pay` | Pay | [rostering-pay](/reference/blocks/rostering-pay/) (`Pay`) | `team`, 90 | [periods](/packs/rostering/tools/#periods), [lock](/packs/rostering/tools/#lock) |   |
+| `settings` | Team settings | [rostering-settings](/reference/blocks/rostering-settings/) (`TeamSettings`) | `team`, 100 | [setPattern](/packs/rostering/tools/#setpattern) writes `rostering.duty` |   |
 | `checklists` | Checklists | [rostering-checklists](/reference/blocks/rostering-checklists/) (`ChecklistRuns`) | `team`, 85 | [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect) |   |
 
 ## Blocks
@@ -129,6 +130,12 @@ Web. Pay (stage 45 step 7), for someone who handles pay, a person only: the pay 
 Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kinds of work across (each class type, each duty), a tick each. [The block](/reference/blocks/rostering-qualifications/).
 
 <img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="462" loading="lazy" decoding="async" />
+
+### rostering-settings
+
+Web. Team settings (Tradies' Team slice): how the roster, timesheets and pay periods work, as sentences whose choices are Rostering's settings, then the duties. [The block](/reference/blocks/rostering-settings/).
+
+<img class="cos-screen" src="/screens/rostering-settings.png" alt="rostering-settings, drawn with dummy data" width="1024" height="1041" loading="lazy" decoding="async" />
 
 ### rostering-time
 
