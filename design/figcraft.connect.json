@@ -1488,9 +1488,10 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/setting-sentence",
       "name": "SettingSentence",
-      "template": "<SettingSentence control={control} after={after} before={before} hasAfter={hasAfter} hasSays={hasSays} says={says} />",
+      "template": "<SettingSentence{breakpoint ? \" breakpoint=…\" : \"\"} control={control} after={after} before={before} hasAfter={hasAfter} hasSays={hasSays} says={says} />",
       "source": "packages/ui/src/components/setting-sentence.tsx",
       "values": {
+        "breakpoint": { "phone": "phone", "desktop": "desktop" },
         "control": {
           "pick": "pick",
           "switch": "switch"

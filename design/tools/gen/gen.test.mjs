@@ -3017,6 +3017,24 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/relative isolate/);
   });
 
+  it("draws a part's nested part at each width where its variant differs by width (SettingSentence's touch SelectTrigger and Switch on a phone)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "SettingSentence",
+      name: "SettingSentence",
+      out: "packages/ui/src/components/setting-sentence.tsx",
+    });
+    expect(r.faults.filter((f) => f.kind === "variant-mismatch")).toEqual([]);
+    // A Select draws no element of its own, so a wrapper hides it at the other width.
+    expect(r.code).toMatch(
+      /<div className="contents phone:hidden">\s*<Select[^>]*>\s*<SelectTrigger[^>]*size="sm"/,
+    );
+    expect(r.code).toMatch(
+      /<div className="contents desk:hidden">\s*<Select[^>]*>\s*<SelectTrigger[^>]*size="touch"/,
+    );
+    expect(r.code).toMatch(/<Switch className="[^"]*\bh-11\b[^"]*desk:hidden"/);
+  });
+
   it("draws a part that pins its own theme in that theme whatever the page's (Paper stays light)", () => {
     const r = generate({
       file: "design/library.figcraft",
@@ -3299,6 +3317,18 @@ describe("the frames check's structure check", () => {
     expect(parts.some((p) => p.name.startsWith("OptionCard"))).toBe(true);
     expect(parts.some((p) => p.name.startsWith("RadioGroupItem"))).toBe(false);
   });
+
+  it("keeps what a part's picture layer holds to the part's code (Photo's picture and its pick Checkbox)", () => {
+    const doc = readDocument("design/apps/trade.figcraft");
+    // The job report (frame 55690): each Photo's picture layer is named by its link
+    // (picture={picture}) and shows an image fill, so it is the part's picture, not a place the
+    // screen fills.
+    const [frame] = framesToCheck(["55690"]);
+    const { parts } = expected(doc, node(doc, Number(frame.box)), {});
+    expect(parts.some((p) => p.name === "Photo")).toBe(true);
+    const held = parts.filter((p) => /\/ Photo \/ picture \//.test(p.path ?? ""));
+    expect(held.filter((p) => !p.name.startsWith("icon "))).toEqual([]);
+  }, 60_000);
 
   it("names an icon by what its link draws (Native / Icon / close is lucide's X)", () => {
     const doc = readDocument("design/apps/trade.figcraft");

@@ -16,6 +16,7 @@ import {
 import { Separator } from "@composable-os/ui/components/separator";
 import { Tabs, TabsList } from "@composable-os/ui/components/tabs";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { cn } from "@composable-os/ui/lib/utils";
 import { CircleAlertIcon, EllipsisIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Letterhead } from "../../../../packs/jobs/blocks/jobs-parts/letterhead";
@@ -124,7 +125,7 @@ export function JobReportView({
   recordHeaderBackHref,
 }: JobReportViewProps) {
   return (
-    <div className="flex flex-col items-start">
+    <div className={cn("flex flex-col items-start", !noPhoto && "max-md:bg-background")}>
       <>
         <RecordHeader
           className="self-stretch max-md:hidden"

@@ -78,3 +78,7 @@ changed, and their reason in their own words. A reason that comes up twice becom
   recommended one (`design/apps/trade/OPTIONS.md`).
 - 2026-12-08, the storeperson's tab and screen: "Stocktake", the trade's word, over "Counts" and
   "Stock takes" (U39).
+- 2026-12-11, touch fields: on a phone, the library draws the text of a touch `Input` and
+  `Textarea` at 16 px, the size the code shows there. The code keeps `text-base md:text-sm`,
+  since iOS zooms into a field whose text is under 16 px. A touch `SelectTrigger` stays at 14 px,
+  as its code does: it opens a list and takes no typing.
