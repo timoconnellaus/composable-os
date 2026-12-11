@@ -26,6 +26,7 @@ export interface TeamSettingsViewProps {
   settingSentencePress2?: Partial<ComponentProps<typeof SettingSentence>>;
   value3: string;
   settingSentencePress3?: Partial<ComponentProps<typeof SettingSentence>>;
+  checked: boolean;
   settingSentencePress4?: Partial<ComponentProps<typeof SettingSentence>>;
   value4: string;
   settingSentencePress5?: Partial<ComponentProps<typeof SettingSentence>>;
@@ -51,6 +52,7 @@ export function TeamSettingsView({
   settingSentencePress2,
   value3,
   settingSentencePress3,
+  checked,
   settingSentencePress4,
   value4,
   settingSentencePress5,
@@ -121,7 +123,7 @@ export function TeamSettingsView({
                 before={t("trade.teamSettings.setting.staffRecordTheTimeThey.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked}
                 {...settingSentencePress4}
               />
               <SettingSentence

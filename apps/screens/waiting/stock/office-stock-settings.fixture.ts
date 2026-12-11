@@ -6,9 +6,13 @@ import type { StockSettingsViewProps } from "./office-stock-settings.tsx";
 export const fixture = {
   /** Frame 221347. */
   main: {
+    checked: true,
     value: "Pat Marsh",
     value2: "4 weeks",
     value3: "3 months",
+    checked2: true,
+    checked3: true,
+    checked4: true,
     value4: "40%",
     workRows: [
       {
@@ -52,9 +56,13 @@ export const fixture = {
   },
   /** Frame 221859. */
   mainPhone: {
+    checked: true,
     value: "Pat Marsh",
     value2: "4 weeks",
     value3: "3 months",
+    checked2: true,
+    checked3: true,
+    checked4: true,
     value4: "40%",
     workRows: [
       {

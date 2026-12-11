@@ -3207,7 +3207,20 @@ function passExposed(ctx, n, deep, el, values, prop, p) {
   if (p.exposed.axis) {
     const v = info?.variant?.[p.exposed.axis];
     if (v === undefined) return;
-    values[prop] = { bool: String(v) === "true" };
+    const on = String(v) === "true";
+    // On a screen, a value a person sets (a setting's switch) is the record's: the screen's data,
+    // the design's value its sample. Drawn as the design's, every business would see one choice.
+    values[prop] =
+      ctx.mode === "screen"
+        ? {
+            expr: addProp(ctx, prop, {
+              unique: true,
+              sample: on,
+              type: "boolean",
+              chain: mirrorChain(doc, d),
+            }),
+          }
+        : { bool: on };
   } else if (p.type === "boolean") {
     const v = d.kind?.props?.[p.exposed.prop] ?? info?.comp?.props?.[p.exposed.prop]?.default;
     values[prop] = { bool: v === true || v === "true" };

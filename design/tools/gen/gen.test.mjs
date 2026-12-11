@@ -3958,6 +3958,12 @@ describe("a nested part the part exposes (an exposed instance)", () => {
     expect(r.code).toMatch(/value=\{value2\}/);
     const data = JSON.stringify(r.fixture);
     expect(data).toContain('"value2":"2 tries"');
+    // A switch is on or off as the business chose: its checked is the screen's data, the design's
+    // value only the fixture's sample (never one choice drawn for every business).
+    expect(r.code).toMatch(/^\s+checked=\{checked\}$/m);
+    expect(r.code).toMatch(/^\s+checked: boolean;$/m);
+    expect(r.code).not.toMatch(/^\s+checked$/m);
+    expect(data).toContain('"checked":true');
   });
 });
 

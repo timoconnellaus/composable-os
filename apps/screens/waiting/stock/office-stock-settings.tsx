@@ -19,9 +19,13 @@ export interface StockSettingsViewWorkRow {
 }
 
 export interface StockSettingsViewProps {
+  checked: boolean;
   value: string;
   value2: string;
   value3: string;
+  checked2: boolean;
+  checked3: boolean;
+  checked4: boolean;
   value4: string;
   workRows: StockSettingsViewWorkRow[];
   count: number;
@@ -29,9 +33,13 @@ export interface StockSettingsViewProps {
 }
 
 export function StockSettingsView({
+  checked,
   value,
   value2,
   value3,
+  checked2,
+  checked3,
+  checked4,
   value4,
   workRows,
   count,
@@ -52,7 +60,7 @@ export function StockSettingsView({
                 before={t("trade.stockSettings.setting.aPartBelowItsMinimum.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked}
               />
               <SettingSentence
                 className="self-stretch"
@@ -93,7 +101,7 @@ export function StockSettingsView({
                 before={t("trade.stockSettings.setting.thePersonCountingDoesNot.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked2}
               />
               <SettingSentence
                 className="self-stretch"
@@ -101,7 +109,7 @@ export function StockSettingsView({
                 before={t("trade.stockSettings.setting.theOfficeChecksEachDifference.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked3}
               />
             </>
           }
@@ -117,7 +125,7 @@ export function StockSettingsView({
                 before={t("trade.stockSettings.setting.aPartUsedOnA.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked4}
               />
               <SettingSentence
                 className="self-stretch"

@@ -25,6 +25,9 @@ export interface JobsSettingsViewProps {
   value2: string;
   value3: string;
   value4: string;
+  checked: boolean;
+  checked2: boolean;
+  checked3: boolean;
   count: number;
   value5: string;
   value6: string;
@@ -44,6 +47,9 @@ export function JobsSettingsView({
   value2,
   value3,
   value4,
+  checked,
+  checked2,
+  checked3,
   count,
   value5,
   value6,
@@ -116,7 +122,7 @@ export function JobsSettingsView({
                 hasAfter={false}
                 hasSays
                 says={t("trade.jobsSettings.setting.textTheTenantOrCustomer.says")}
-                checked
+                checked={checked}
               />
               <SettingSentence
                 className="self-stretch"
@@ -124,7 +130,7 @@ export function JobsSettingsView({
                 before={t("trade.jobsSettings.setting.textThemAgainWhenThe.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked2}
               />
             </>
           }
@@ -140,7 +146,7 @@ export function JobsSettingsView({
                 before={t("trade.jobsSettings.setting.anAgencysInvoiceWaitsUntil.before")}
                 hasAfter={false}
                 hasSays={false}
-                checked
+                checked={checked3}
               />
               <SettingSentence
                 className="self-stretch"

@@ -128,9 +128,13 @@ type SettingsProps = Pick<
   | "settingSentencePress8"
   | "settingSentencePress9"
   | "settingSentencePress10"
+  | "checked"
 >;
 
-/** A sentence's row as the view takes it: the value it shows, and its words and choice as its press. */
+/**
+ * A sentence's row as the view takes it: the value it shows, whether its switch is on (the saved
+ * setting, never the design's), and its words and change as its press.
+ */
 function sentence(row: {
   value?: string;
   before: string;
@@ -141,9 +145,10 @@ function sentence(row: {
   control?: "pick" | "switch";
   checked?: boolean;
   settingSentencePress: Press;
-}): { value: string; press: Press } {
+}): { value: string; checked: boolean; press: Press } {
   return {
     value: row.value ?? "",
+    checked: row.checked ?? false,
     press: {
       ...row.settingSentencePress,
       before: row.before,
@@ -151,7 +156,6 @@ function sentence(row: {
       hasAfter: row.hasAfter,
       hasSays: row.hasSays ?? false,
       says: row.says ?? "",
-      ...(row.control === "switch" ? { checked: row.checked ?? false } : {}),
     },
   };
 }
@@ -369,7 +373,7 @@ export function settingsProps(
   // The view draws each sentence the design does; its words (a pay period's start says different
   // words when it is monthly or not set) and its choice come with its press.
   const all = [...roster, ...time, ...pay].map(sentence);
-  const s = (i: number) => all[i] ?? { value: "", press: {} };
+  const s = (i: number) => all[i] ?? { value: "", checked: false, press: {} };
   return {
     value: s(0).value,
     settingSentencePress: s(0).press,
@@ -377,6 +381,7 @@ export function settingsProps(
     settingSentencePress2: s(1).press,
     value3: s(2).value,
     settingSentencePress3: s(2).press,
+    checked: s(3).checked,
     settingSentencePress4: s(3).press,
     value4: s(4).value,
     settingSentencePress5: s(4).press,
