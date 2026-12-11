@@ -3505,8 +3505,9 @@ _Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a
 drill, a van. It has a **tag**, the code on its sticker, which no other item in or out of service
 shares, whatever its case or outer spaces (kept upper case); it is given when the item is added
-and changed afterwards only by a manager, and a retired item gives it up. A place, a
-supplier (an Organisation), what it cost, when its warranty ends, and its **keeper**, the staff
+and changed afterwards only by a manager, and a retired item gives it up. A **location** (where
+it is: a room, an area of the floor, a van; a pick-or-add list the business adds to, never called
+a place, which is a menu section), a supplier (an Organisation), what it cost, when its warranty ends, and its **keeper**, the staff
 account who looks after it (empty means the managers). It is in service, **out of service** (why,
 and since when) or retired. Not the Shop's item, which is something sold.
 _Avoid_: asset (fine in prose), equipment (the pack's name, not one record), machine (only some are)

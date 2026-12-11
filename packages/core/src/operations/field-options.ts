@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ValidationError } from "../errors.ts";
 import { type FieldOption, fieldStorage, mergeOptions } from "../extensions/schema.ts";
 import { getObject, listObjects, optionLabel, optionValue } from "../fields/index.ts";
-import { defineOperation } from "../operation.ts";
+import { defineOperation, type HandlerContext } from "../operation.ts";
 
 const optionSchema = z.object({
   value: z.string().trim().min(1).max(100),
@@ -155,6 +155,50 @@ export const fieldOptionsUpdate = defineOperation({
   },
 });
 
+/**
+ * The one statement that adds an option: the first edit stores the options in use plus this one; a
+ * later one appends to the stored list inside the write, so an admin's edit made meanwhile is never
+ * undone, and a value someone added meanwhile is not added twice.
+ */
+function appendOption(
+  ctx: HandlerContext,
+  object: string,
+  field: string,
+  inUse: readonly { value: string; label: string; color?: string | undefined }[],
+  option: { value: string; label: string },
+) {
+  const json = JSON.stringify(option);
+  const first = JSON.stringify([
+    ...inUse.map((o) => ({
+      value: o.value,
+      label: o.label,
+      ...(o.color ? { color: o.color } : {}),
+    })),
+    option,
+  ]);
+  return ctx.db
+    .insertInto("core_field_options")
+    .values({
+      object_type: object,
+      field,
+      options: first,
+      updated_at: ctx.now,
+      updated_by: ctx.user.id,
+    })
+    .onConflict((oc) =>
+      oc
+        .columns(["object_type", "field"])
+        .doUpdateSet({
+          options: sql<string>`core_field_options.options || jsonb_build_array(CAST(${json} AS jsonb))`,
+          updated_at: ctx.now,
+          updated_by: ctx.user.id,
+        })
+        .where(
+          sql<boolean>`not exists (select 1 from jsonb_array_elements(core_field_options.options) as o(value) where o.value ->> 'value' = ${option.value})`,
+        ),
+    );
+}
+
 export const fieldOptionsAdd = defineOperation({
   name: "fieldOptions.add",
   description:
@@ -201,41 +245,7 @@ export const fieldOptionsAdd = defineOperation({
       });
     }
     const option = { value, label };
-    const json = JSON.stringify(option);
-    // One statement: the first edit stores the options in use plus this one; a later one appends
-    // to the stored list inside the write, so an admin's edit made meanwhile is never undone, and
-    // a value someone added meanwhile is not added twice.
-    const first = JSON.stringify([
-      ...current.options.map((o) => ({
-        value: o.value,
-        label: o.label,
-        ...(o.color ? { color: o.color } : {}),
-      })),
-      option,
-    ]);
-    ctx.write(
-      ctx.db
-        .insertInto("core_field_options")
-        .values({
-          object_type: object.name,
-          field: field.name,
-          options: first,
-          updated_at: ctx.now,
-          updated_by: ctx.user.id,
-        })
-        .onConflict((oc) =>
-          oc
-            .columns(["object_type", "field"])
-            .doUpdateSet({
-              options: sql<string>`core_field_options.options || jsonb_build_array(CAST(${json} AS jsonb))`,
-              updated_at: ctx.now,
-              updated_by: ctx.user.id,
-            })
-            .where(
-              sql<boolean>`not exists (select 1 from jsonb_array_elements(core_field_options.options) as o(value) where o.value ->> 'value' = ${value})`,
-            ),
-        ),
-    );
+    ctx.write(appendOption(ctx, object.name, field.name, current.options, option));
     const added = { ...option, fixed: false };
     return {
       ...current,
@@ -247,8 +257,134 @@ export const fieldOptionsAdd = defineOperation({
   },
 });
 
+/** How many records one statement of fieldOptions.carry writes. */
+const CARRY_CHUNK = 500;
+
+export const fieldOptionsCarry = defineOperation({
+  name: "fieldOptions.carry",
+  description:
+    "Carry a text field's values into an editable select field of the same object (admins), " +
+    "once: a text field cannot become a select in place (a lossy type change, refused by the " +
+    "schema check), so a pack adds the select and this copies the old values across. Each " +
+    "different text, its spaces trimmed and its case not counted, becomes one option, named as " +
+    "most records wrote it; an option already there with that value or name is used, not made " +
+    "again. Every record whose select is empty is given its text's option; a record whose select " +
+    "is set is left as it is, so running it again changes nothing. Used by a product's setup as " +
+    "an upgrade entry (Equipment's Place to Location).",
+  input: z.object({
+    object: z.string().min(1).max(80),
+    from: z.string().min(1).max(80).describe("The text field the values are in"),
+    to: z.string().min(1).max(80).describe("The select field with editable options they go to"),
+  }),
+  output: z.object({
+    copied: z.number().describe("Records given an option by this call"),
+    options: z.array(
+      declaredSchema.extend({
+        added: z.boolean().describe("Made by this call; false when the option was there already"),
+        records: z.number().describe("Records given this option by this call"),
+      }),
+    ),
+    skipped: z
+      .array(z.object({ text: z.string(), records: z.number(), why: z.string() }))
+      .describe("Texts that could not be an option (too long, or the list full), left as they are"),
+  }),
+  permission: "extensions:manage",
+  risk: "write",
+  mcp: { idempotent: true },
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    const from = fieldStorage(input.object, input.from);
+    const to = fieldStorage(input.object, input.to);
+    const target = object?.fields.find((f) => f.name === input.to);
+    if (!object || !from || (from.type !== "text" && from.type !== "longText") || !from.column) {
+      throw new ValidationError(`${input.object}.${input.from} is not a text field`, {
+        field: "from",
+      });
+    }
+    if (!to || to.type !== "select" || !to.column || !target?.options?.editableOptions) {
+      throw new ValidationError(
+        `${input.object}.${input.to} is not a select field with editable options`,
+        { field: "to" },
+      );
+    }
+    if (to.table !== from.table) {
+      throw new ValidationError("Both fields must be kept on the same record", { field: "to" });
+    }
+    const current = editableFields().find((f) => f.object === input.object && f.field === input.to);
+    if (!current) {
+      throw new ValidationError(`${input.object}.${input.to} has no editable options`, {
+        field: "to",
+      });
+    }
+    // Every record with a text and no option yet, in the Trash too (it may come back).
+    const { rows } = await sql<{ id: string; text: string | null }>`SELECT id, ${sql.ref(
+      from.column,
+    )} AS text FROM ${sql.table(from.table)} WHERE ${sql.ref(to.column)} IS NULL AND ${sql.ref(
+      from.column,
+    )} IS NOT NULL ORDER BY id`.execute(ctx.db);
+    // One option per text, case not counted, named as most records wrote it (of those as many,
+    // the first read).
+    const groups = new Map<string, { names: Map<string, number>; ids: string[] }>();
+    for (const row of rows) {
+      const name = optionLabel(row.text ?? "");
+      if (!name) continue;
+      const key = name.toLocaleLowerCase();
+      const group = groups.get(key) ?? { names: new Map<string, number>(), ids: [] };
+      group.names.set(name, (group.names.get(name) ?? 0) + 1);
+      group.ids.push(row.id);
+      groups.set(key, group);
+    }
+    const fold = (text: string) => text.toLocaleLowerCase();
+    const inUse = [...current.options];
+    const options: (z.infer<typeof declaredSchema> & { added: boolean; records: number })[] = [];
+    const skipped: { text: string; records: number; why: string }[] = [];
+    let copied = 0;
+    for (const group of groups.values()) {
+      let label = "";
+      let most = 0;
+      for (const [name, count] of group.names) if (count > most) [label, most] = [name, count];
+      const value = optionValue(label);
+      let option = inUse.find((o) => o.value === value || fold(o.label) === fold(label));
+      const added = !option;
+      if (!option) {
+        if (!value || value.length > 100 || label.length > 100) {
+          skipped.push({ text: label, records: group.ids.length, why: "too long for an option" });
+          continue;
+        }
+        if (inUse.length >= 200) {
+          skipped.push({ text: label, records: group.ids.length, why: "the list is full (200)" });
+          continue;
+        }
+        option = { value, label, fixed: false };
+        ctx.write(appendOption(ctx, object.name, target.name, inUse, { value, label }));
+        inUse.push(option);
+      }
+      for (let i = 0; i < group.ids.length; i += CARRY_CHUNK) {
+        const ids = group.ids.slice(i, i + CARRY_CHUNK);
+        // Only while still empty: an option a person picks meanwhile is kept.
+        ctx.write(
+          sql`UPDATE ${sql.table(to.table)} SET ${sql.ref(to.column)} = ${option.value}, updated_at = ${ctx.now}, updated_by = ${ctx.user.id} WHERE id IN (${sql.join(ids)}) AND ${sql.ref(to.column)} IS NULL`.compile(
+            ctx.db,
+          ),
+        );
+      }
+      copied += group.ids.length;
+      options.push({
+        value: option.value,
+        label: option.label,
+        ...(option.color ? { color: option.color } : {}),
+        fixed: Boolean(option.fixed),
+        added,
+        records: group.ids.length,
+      });
+    }
+    return { copied, options, skipped };
+  },
+});
+
 export const fieldOptionsOperations = [
   fieldOptionsList,
   fieldOptionsUpdate,
   fieldOptionsAdd,
+  fieldOptionsCarry,
 ] as const;

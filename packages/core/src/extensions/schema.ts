@@ -1748,12 +1748,14 @@ export function objectTableOf(object: string): string | undefined {
 /**
  * Loads the extension schema into the field registry (`getObject`). One cheap stamp query per
  * call; the state is re-read only when it changed. The pipeline calls this for every invocation.
+ * An option added to a list already stored changes no count, and two adds on one clock (a demo's
+ * steps, fieldOptions.carry) share an updated_at: the stored lists' length tells them apart.
  */
 export async function refreshSchemaRegistry(db: Kysely<CoreDatabase>): Promise<void> {
   const row = await sql<{ stamp: string }>`
     SELECT (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') || ':' || coalesce(max(id), 0) FROM core_extension_fields)
       || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') FROM core_extension_objects)
-      || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') FROM core_field_options) AS stamp
+      || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') || ':' || coalesce(sum(length(CAST(options AS text))), 0) FROM core_field_options) AS stamp
   `.execute(db);
   const stamp = row.rows[0]?.stamp ?? "";
   const held = registry.get();

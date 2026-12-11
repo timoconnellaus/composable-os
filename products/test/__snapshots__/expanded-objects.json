@@ -4040,7 +4040,7 @@
       "fields": [
         "name",
         "category",
-        "place",
+        "location",
         "tag"
       ],
       "label": "Add equipment"
@@ -4095,9 +4095,18 @@
         ],
         "type": "select"
       },
+      "location": {
+        "description": "Where it is: a room, an area of the floor, a van. Pick one, or add a new one, which is then offered for every item.",
+        "editableOptions": true,
+        "label": "Location",
+        "options": [],
+        "type": "select"
+      },
       "place": {
-        "description": "Where it is: a room, an area of the floor, a van.",
-        "label": "Place",
+        "description": "The free-text place an item had before Location, copied into Location once.",
+        "internal": true,
+        "label": "Place (before Location)",
+        "readOnly": true,
         "type": "text"
       },
       "tag": {
@@ -4263,7 +4272,7 @@
       "read": [
         "name",
         "category",
-        "place",
+        "location",
         "state",
         "outSince"
       ],

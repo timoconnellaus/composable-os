@@ -45848,6 +45848,125 @@
       ]
     },
     {
+      "name": "fieldOptions.carry",
+      "description": "Carry a text field's values into an editable select field of the same object (admins), once: a text field cannot become a select in place (a lossy type change, refused by the schema check), so a pack adds the select and this copies the old values across. Each different text, its spaces trimmed and its case not counted, becomes one option, named as most records wrote it; an option already there with that value or name is used, not made again. Every record whose select is empty is given its text's option; a record whose select is set is left as it is, so running it again changes nothing. Used by a product's setup as an upgrade entry (Equipment's Place to Location).",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The text field the values are in"
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The select field with editable options they go to"
+          }
+        },
+        "required": [
+          "object",
+          "from",
+          "to"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "copied": {
+            "type": "number",
+            "description": "Records given an option by this call"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "color": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "fixed": {
+                  "type": "boolean"
+                },
+                "added": {
+                  "type": "boolean",
+                  "description": "Made by this call; false when the option was there already"
+                },
+                "records": {
+                  "type": "number",
+                  "description": "Records given this option by this call"
+                }
+              },
+              "required": [
+                "value",
+                "label",
+                "fixed",
+                "added",
+                "records"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "records": {
+                  "type": "number"
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "records",
+                "why"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Texts that could not be an option (too long, or the list full), left as they are"
+          }
+        },
+        "required": [
+          "copied",
+          "options",
+          "skipped"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "fieldOptions.list"
+      ]
+    },
+    {
       "name": "fieldOptions.list",
       "description": "List the select fields whose options admins can edit (declared by extensions with editableOptions, such as a lead's status and source): the options in use and the declared defaults. Fixed options cannot be removed. Read-only.",
       "risk": "read",
@@ -124035,7 +124154,7 @@
     },
     {
       "name": "x.equipment.correctFault",
-      "description": "Correct a fault's report: how bad it is (safety_risk, not_working, worn) and what is wrong. Once reported these are fixed for everyone else, so a safety risk is never quietly lowered; a manager (equipment:manage) corrects them here. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "Correct a fault's report: how bad it is (safety_risk, not_working, worn) and what is wrong. Once reported these are fixed for everyone else, so a safety risk is never quietly lowered; a manager (equipment:manage) corrects them here. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124111,7 +124230,7 @@
     },
     {
       "name": "x.equipment.correctOutReason",
-      "description": "Correct why an item that is out of service must not be used. Only the tools that take it out write the reason, so nobody can change it to 'fine now' while it is out; a manager (equipment:manage) corrects it here. To put the item back, use putBack. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "Correct why an item that is out of service must not be used. Only the tools that take it out write the reason, so nobody can change it to 'fine now' while it is out; a manager (equipment:manage) corrects it here. To put the item back, use putBack. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124164,7 +124283,7 @@
     },
     {
       "name": "x.equipment.correctTag",
-      "description": "Change an item's tag (the code on its sticker), when a sticker is replaced or was entered wrong. Once an item is added its tag is changed only here, by a manager (equipment:manage), and only while the item is in service: the sticker of a machine out of service stays with it. The tag is unique in the register, whatever its case or spaces. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "Change an item's tag (the code on its sticker), when a sticker is replaced or was entered wrong. Once an item is added its tag is changed only here, by a manager (equipment:manage), and only while the item is in service: the sticker of a machine out of service stays with it. The tag is unique in the register, whatever its case or spaces. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124217,7 +124336,7 @@
     },
     {
       "name": "x.equipment.item",
-      "description": "One item of the register: its details, state (and why and since when it is out of service), keeper, who has it, supplier, purchase cost, warranty and renewal dates, and its faults newest first, each saying whether the item was under warranty when it was reported. Costs are for every staff member. Read-only. (Extension tool from Equipment 0.1.0.)",
+      "description": "One item of the register: its details, state (and why and since when it is out of service), keeper, who has it, supplier, purchase cost, warranty and renewal dates, and its faults newest first, each saying whether the item was under warranty when it was reported. Costs are for every staff member. Read-only. (Extension tool from Equipment 0.2.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -124261,7 +124380,7 @@
               "null"
             ]
           },
-          "place": {
+          "location": {
             "type": [
               "string",
               "null"
@@ -124494,7 +124613,7 @@
           "name",
           "tag",
           "category",
-          "place",
+          "location",
           "make",
           "model",
           "serial",
@@ -124522,7 +124641,7 @@
     },
     {
       "name": "x.equipment.putBack",
-      "description": "Put an item that is out of service back in service, once it is safe to use: a manager's own act (equipment:manage), never the assistant's or an automation's (decision 4). Its reason and time out of service are cleared; the state history keeps them. (Extension tool from Equipment 0.1.0.)",
+      "description": "Put an item that is out of service back in service, once it is safe to use: a manager's own act (equipment:manage), never the assistant's or an automation's (decision 4). Its reason and time out of service are cleared; the state history keeps them. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124567,7 +124686,7 @@
     },
     {
       "name": "x.equipment.register",
-      "description": "The equipment register: items with their tag, category, place, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, place or q (a name, tag, make, model or serial). Read-only. (Extension tool from Equipment 0.1.0.)",
+      "description": "The equipment register: items with their tag, category, location, state (in service, out of service with why and since when, retired), keeper, supplier, warranty end and how many faults are open. Out-of-service items and those with open safety risks come first. Retired items are left out unless state is retired. Narrow it with state, category, location or q (a name, tag, make, model or serial). Read-only. (Extension tool from Equipment 0.2.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -124588,10 +124707,10 @@
             "type": "string",
             "maxLength": 80
           },
-          "place": {
+          "location": {
             "type": "string",
-            "maxLength": 200,
-            "description": "Only items whose place contains this"
+            "maxLength": 100,
+            "description": "Only items at this location: one of the Location field's options, as category"
           },
           "q": {
             "type": "string",
@@ -124630,7 +124749,8 @@
                     "null"
                   ]
                 },
-                "place": {
+                "location": {
+                  "description": "Where it is: one of the Location field's options",
                   "type": [
                     "string",
                     "null"
@@ -124702,7 +124822,7 @@
                 "name",
                 "tag",
                 "category",
-                "place",
+                "location",
                 "state",
                 "outSince",
                 "outReason",
@@ -124731,7 +124851,7 @@
     },
     {
       "name": "x.equipment.reportFault",
-      "description": "Report a fault on an item and take it out of service in the same call: what is wrong (never an injury: that goes on the incident form), how bad (safety_risk, not_working, worn) and, in takeOut, why it must not be used. For a staff member who sees something unsafe (decision 3). To report without taking it out, use reportFaultOnly. The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. The answer says whether it was taken out, and why not if not. A fault on a retired item is refused. A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "Report a fault on an item and take it out of service in the same call: what is wrong (never an injury: that goes on the incident form), how bad (safety_risk, not_working, worn) and, in takeOut, why it must not be used. For a staff member who sees something unsafe (decision 3). To report without taking it out, use reportFaultOnly. The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. The answer says whether it was taken out, and why not if not. A fault on a retired item is refused. A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124853,7 +124973,7 @@
     },
     {
       "name": "x.equipment.reportFaultOnly",
-      "description": "Report a fault on an item without taking it out of service: what is wrong (never an injury: that goes on the incident form) and how bad (safety_risk, not_working, worn). The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. Nothing else changes: the item stays as it is, and a manager triages the fault. To take the item out too, use reportFault or takeOut. A fault on a retired item is refused. (Extension tool from Equipment 0.1.0.)",
+      "description": "Report a fault on an item without taking it out of service: what is wrong (never an injury: that goes on the incident form) and how bad (safety_risk, not_working, worn). The report is recorded as the caller's, once: a retry with the same requestId (or the same report while it is open) finds it. Nothing else changes: the item stays as it is, and a manager triages the fault. To take the item out too, use reportFault or takeOut. A fault on a retired item is refused. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -124960,7 +125080,7 @@
     },
     {
       "name": "x.equipment.retire",
-      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "Retire an item for good (worn out, replaced, sold, lost), with why: it leaves the register's usual list, is no longer listed for members, and cannot come back. Its faults and history stay. A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "destructive",
       "audiences": [
         "staff"
@@ -125011,7 +125131,7 @@
     },
     {
       "name": "x.equipment.setListed",
-      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, place, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, location, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -125063,7 +125183,7 @@
     },
     {
       "name": "x.equipment.takeOut",
-      "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -125118,7 +125238,7 @@
     },
     {
       "name": "x.equipment.triage",
-      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.1.0.)",
+      "description": "Triage a fault: acknowledge it (seen, being dealt with), or close it as fixed, not a fault or a duplicate, with why (what fixed it, or which report it repeats). A manager's (equipment:manage); the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. A closed fault stays closed. It does not put the item back in service: that is putBack. (Extension tool from Equipment 0.2.0.)",
       "risk": "write",
       "audiences": [
         "staff"
