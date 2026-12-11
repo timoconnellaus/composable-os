@@ -1579,7 +1579,7 @@ here (CONTRIBUTING.md, Working in parallel).
   environment (step 10); a
   single install on Postgres has no Postgres migration after the baseline until the switch.
 
-- **Step 13** — built — PRs #859 to #871 — On Cloudflare: a real fleet and a real single install
+- **Step 13** — built — PRs #860, #862, #863, #864, #865, #869, #871 — On Cloudflare: a real fleet and a real single install
   **Run on Cloudflare and Neon, 2026-12-10:**
   - **The staging check** passed every step on Postgres except 3b, which ran before Cloudflare for
     SaaS was on for the zone. Fixed on the way: a Worker's global scope no longer reads
