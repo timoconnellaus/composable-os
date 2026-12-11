@@ -13,6 +13,7 @@ import {
   placeForSuggestion,
   type Released,
   SCENARIOS_PENDING,
+  sliceOfPlace,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
 
@@ -52,36 +53,96 @@ describe("the shipped products", () => {
     const names = new Set<string>(iconNames);
     for (const product of [gym, crm, fixture]) {
       for (const place of product.menu.places) expect(names, place.icon).toContain(place.icon);
+      for (const slice of product.menu.slices ?? [])
+        expect(names, slice.icon).toContain(slice.icon);
     }
   });
 
-  it("give a gym owner the 15 places (ADR 1000's, and Screens, stage 83) and a coach the 6, in order", () => {
+  it("give a gym owner the 19 places (ADR 1000's, Screens, and Classes and People split as the slices need) and a coach the 6, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
     expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
-      "Classes",
-      "Members",
+      "Timetable",
+      "Bookings",
+      "Appointments",
+      "Weekly classes",
+      "Equipment",
       "Programs",
-      "Courses",
+      "Members",
+      "Inbox",
       "Events",
       "Shop",
-      "Inbox",
-      "Payments",
+      "Courses",
       "Team",
-      "Equipment",
-      "Screens",
       "Website",
+      "Screens",
+      "People",
+      "Payments",
       "Reports",
       "Settings",
     ]);
     expect(gym.menu.menus.staffmember?.map(label)).toEqual([
       "Today",
-      "Classes",
-      "Members",
+      "Timetable",
       "Programs",
+      "Members",
       "My shifts",
       "To read",
     ]);
+  });
+
+  it("group the gym's places into the slices the gym design draws, then ADR 1080's (stage 86 Part B)", () => {
+    const slices = gym.menu.slices ?? [];
+    // The design's Classes, Programs and Members, then Events, Shop, Online, Team and Website.
+    expect(slices.map((s) => s.label)).toEqual([
+      "Classes",
+      "Programs",
+      "Members",
+      "Events",
+      "Shop",
+      "Online",
+      "Team",
+      "Website",
+    ]);
+    const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
+    const classes = slices.find((s) => s.key === "classes");
+    // The design's Classes menu, with Equipment (the owner's answer 1): five places, then its
+    // settings link (U29).
+    expect(classes?.places.map(label)).toEqual([
+      "Timetable",
+      "Bookings",
+      "Appointments",
+      "Weekly classes",
+      "Equipment",
+    ]);
+    expect(classes?.settingsLabel).toBe("Class settings");
+    expect(slices.find((s) => s.key === "members")?.places.map(label)).toEqual([
+      "Members",
+      "Inbox",
+    ]);
+    // Today is where everyone lands; People, Payments, Reports and Settings are across them all.
+    expect(gym.menu.landing).toBe("today");
+    expect(gym.menu.across?.map(label)).toEqual(["People", "Payments", "Reports", "Settings"]);
+    // Every place sits in one slice, or is Today, or is across (U2).
+    for (const place of gym.menu.places) expect(sliceOfPlace(gym.menu, place.key)).not.toBeNull();
+    // A coach's places fall in four slices, so a coach has the links too (the design's "Today,
+    // a coach"): Classes, Programs, Members and Team.
+    const coach = new Set(gym.menu.menus.staffmember);
+    expect(slices.filter((s) => s.places.some((p) => coach.has(p))).map((s) => s.label)).toEqual([
+      "Classes",
+      "Programs",
+      "Members",
+      "Team",
+    ]);
+    // Settings → Your business is filed by slice.
+    for (const key of Object.keys(gym.menu.settings ?? {})) {
+      expect(slices.map((s) => s.key)).toContain(key);
+    }
+  });
+
+  it("leave the crm without slices: its places are its menu (one slice, no links)", () => {
+    expect(crm.menu.slices).toBeUndefined();
+    expect(sliceOfPlace(crm.menu, "sales")).toBeNull();
   });
 
   it("keep the machinery out of every menu (U14)", () => {
@@ -120,8 +181,8 @@ describe("the shipped products", () => {
   });
 
   it("map a pack's suggested place onto the product's", () => {
-    expect(placeForSuggestion(gym.menu, "bookings")).toBe("classes");
-    expect(placeForSuggestion(gym.menu, "people")).toBe("members");
+    expect(placeForSuggestion(gym.menu, "bookings")).toBe("timetable");
+    expect(placeForSuggestion(gym.menu, "people")).toBe("people");
     expect(placeForSuggestion(gym.menu, "team")).toBe("team");
     expect(placeForSuggestion(gym.menu, "sales")).toBeNull();
     expect(placeForSuggestion(crm.menu, "sales")).toBe("sales");
@@ -133,7 +194,7 @@ describe("the check refuses", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
-      'places.classes.holds[6]: pack bookings has no screen "frontDesk"',
+      'places.timetable.holds[3]: pack bookings has no screen "frontDesk"',
     ]);
   });
 
@@ -147,11 +208,11 @@ describe("the check refuses", () => {
       { core: "home" },
     );
     expect(messages(p)).toEqual([
-      'places.classes.holds[6]: pack bookings has no object "lesson"',
-      "places.classes.holds[7]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
-      'places.classes.holds[8]: no pack "salon" is carried (list salon.chair)',
-      "places.classes.holds[8]: names pack salon, which the product does not list",
-      'places.classes.holds[9]: core has no page "home"',
+      'places.timetable.holds[3]: pack bookings has no object "lesson"',
+      "places.timetable.holds[4]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
+      'places.timetable.holds[5]: no pack "salon" is carried (list salon.chair)',
+      "places.timetable.holds[5]: names pack salon, which the product does not list",
+      'places.timetable.holds[6]: core has no page "home"',
       // The gym leaves bookings.class to search (its timetable is the way in): a view of it held.
       "leaves: bookings.class is both held and left to search",
     ]);
@@ -178,15 +239,15 @@ describe("the check refuses", () => {
 
   it("a role no core or pack role has", () => {
     const p = copy(gym);
-    p.menu.menus.frontDesk = ["today", "classes"];
+    p.menu.menus.frontDesk = ["today", "timetable"];
     expect(messages(p)).toEqual(['menus.frontDesk: no core or pack role has the key "frontDesk"']);
   });
 
   it("a menu naming a place the product does not have, or out of order", () => {
     const p = copy(gym);
-    p.menu.menus.staffmember = ["today", "members", "classes", "roster"];
+    p.menu.menus.staffmember = ["today", "members", "timetable", "roster"];
     expect(messages(p)).toEqual([
-      'menus.staffmember: "classes" is out of the places\' order',
+      'menus.staffmember: "timetable" is out of the places\' order',
       'menus.staffmember: the menu names place "roster", which the product does not have',
     ]);
   });
@@ -262,8 +323,65 @@ describe("the check refuses", () => {
     const p = copy(crm);
     p.menu.settings = { ...p.menu.settings, team: { packs: ["lifecycle"] } };
     expect(messages(p)).toEqual([
-      'settings.team: place "team" is not one of the product\'s places',
+      'settings.team: "team" is not one of the product\'s places or slices',
       "settings.team: pack lifecycle has no settings",
+    ]);
+  });
+
+  it("a slice's place that does not exist, a place in two slices, or in none (stage 86, U2)", () => {
+    const p = copy(gym);
+    const slices = p.menu.slices ?? [];
+    slices[1]?.places.push("roster", "timetable");
+    p.menu.slices = slices.map((s) =>
+      s.key === "website" ? { ...s, places: s.places.filter((k) => k !== "screens") } : s,
+    );
+    expect(messages(p)).toEqual([
+      'slices.programs: place "roster" is not one of the product\'s places',
+      'slices.programs: place "timetable" is both in slice classes and here (U2, one way in)',
+      "places.screens: a place is in a slice, or is the landing place, or is across (U2)",
+    ]);
+  });
+
+  it("a slice of more than five places (U29), with no places, or with a bad key or icon", () => {
+    const p = copy(gym);
+    const slices = p.menu.slices ?? [];
+    const team = slices.find((s) => s.key === "team");
+    const online = slices.find((s) => s.key === "online");
+    if (!team || !online) throw new Error("the gym has Team and Online");
+    team.places.push("courses", "website", "screens");
+    online.places = [];
+    p.menu.slices = slices.filter((s) => s.key !== "website");
+    p.menu.slices.push({ key: "Front desk", label: " ", icon: "Desk", places: [] });
+    expect(messages(p)).toEqual([
+      "slices.online: a slice holds at least one place",
+      "slices.team: a slice lists 5 places at most (U29), not 6",
+      'slices.Front desk: "Front desk" is not a slice key (camelCase)',
+      "slices.Front desk: a slice has a label",
+      'slices.Front desk: "Desk" is not a lucide icon name',
+      "slices.Front desk: a slice holds at least one place",
+      // Website's settings stay filed under its places, now in Team: the slice files them.
+      'settings.website: place "website" is in slice team: file its settings under the slice',
+    ]);
+  });
+
+  it("a menu with slices and no landing place, and settings filed under a place in a slice", () => {
+    const p = copy(gym);
+    delete p.menu.landing;
+    p.menu.settings = { ...p.menu.settings, inbox: { lists: [] } };
+    expect(messages(p)).toEqual([
+      "landing: a menu with slices names its landing place",
+      "places.today: a place is in a slice, or is the landing place, or is across (U2)",
+      'settings.inbox: place "inbox" is in slice members: file its settings under the slice',
+    ]);
+  });
+
+  it("a landing place or places across in a menu without slices", () => {
+    const p = copy(crm);
+    p.menu.landing = "today";
+    p.menu.across = ["settings"];
+    expect(messages(p)).toEqual([
+      "landing: a landing place belongs to a menu with slices",
+      "across: places across belong to a menu with slices",
     ]);
   });
 });
@@ -274,7 +392,7 @@ describe("the product check (stage 81 step 2)", () => {
     p.menu.places[1]?.holds.push({ list: "deals.deal" });
     p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
     expect(messages(p)).toEqual([
-      "places.classes.holds[6]: names pack deals, which the product does not list",
+      "places.timetable.holds[3]: names pack deals, which the product does not list",
       "settings.classes: names pack deals, which the product does not list",
       // Taking classes' set-up lists away leaves them unplaced, as it should.
       ...[

@@ -20,11 +20,13 @@ import {
   LayoutGridIcon,
   type LucideIcon,
   MonitorIcon,
+  RepeatIcon,
   SettingsIcon,
   ShoppingBagIcon,
   SunIcon,
   TicketIcon,
   UsersIcon,
+  UsersRoundIcon,
   WrenchIcon,
 } from "lucide-react";
 import { callOp } from "./operations.ts";
@@ -62,11 +64,13 @@ export const PLACE_ICONS: Readonly<Record<string, LucideIcon>> = {
   handshake: HandshakeIcon,
   inbox: InboxIcon,
   monitor: MonitorIcon,
+  repeat: RepeatIcon,
   settings: SettingsIcon,
   "shopping-bag": ShoppingBagIcon,
   sun: SunIcon,
   ticket: TicketIcon,
   users: UsersIcon,
+  "users-round": UsersRoundIcon,
   wrench: WrenchIcon,
 };
 

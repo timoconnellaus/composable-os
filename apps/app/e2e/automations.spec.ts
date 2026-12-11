@@ -7,7 +7,14 @@
 // - Pause → Paused, Resume → Active.
 // - Bell → inbox → mark read.
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, openPlace, unique } from "./helpers.ts";
+import {
+  expectNoHorizontalScroll,
+  isPhone,
+  open,
+  openFromBar,
+  openPlace,
+  unique,
+} from "./helpers.ts";
 
 const AUTOMATION = "deals.wonOnboarding";
 const ONBOARDING_TASKS = ["Kick-off call", "Send welcome pack", "Set up account"];
@@ -212,7 +219,8 @@ test.describe("the automations list survives history navigation", () => {
    */
   async function searchTo(page: Page, query: string) {
     const palette = page.getByRole("dialog", { name: "Command palette" });
-    await page.getByTestId("open-palette").click();
+    // In the drawer on a phone (the bar holds notices only).
+    await openFromBar(page, "open-palette");
     await expect(palette).toBeVisible();
     await page.keyboard.type(query);
     await page.keyboard.press("Enter");
