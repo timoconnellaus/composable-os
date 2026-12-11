@@ -499,7 +499,14 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
-  `@composable-os/products`): its `packs`, its `menu` and its `words`. The menu holds its places in
+  `@composable-os/products`): its `packs`, its `menu`, its `words` and its staff `theme` (ADR 1041
+  as amended 2026-12-11: one of `PRODUCT_THEMES`, `Gym` or `Tradies`, modes of the library's Brand;
+  left out, the default look). The server renders the staff app with the theme of the product the
+  request runs under as `data-brand` on `<html>` (`apps/app/src/components/product-theme.tsx`), and
+  `apps/app/src/styles.css` loads `design/tokens/tokens.css` once over packages/ui's theme, so the
+  first paint wears it; dark is `.dark` with `data-theme="Dark"`, still the person's choice. A
+  client's `product.ts` that names a `theme` (`cos product copy` writes the product's) gets a phone
+  `brand.ts` naming it, so the phone wears the same brand. The menu holds its places in
   order, each with a label, a lucide icon and its tabs (a pack screen `<pack>/<key>`, a list
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place

@@ -387,6 +387,7 @@ export * from "./practitioners/accounts.ts";
 export * from "./principals.ts";
 export {
   currentProduct,
+  currentProductTheme,
   PRESET_VAR,
   PRODUCT_DEFINITION_VAR,
   PRODUCT_VAR,

@@ -269,6 +269,9 @@ Foundations pages show each brand's colours.
 - **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
   numbers in the components. A theme that needs to change one first binds it to a variable in
   the library, with the default theme's value unchanged.
+- **In the code** a product names its staff theme once, `theme` in `products/<id>/product.ts`; the
+  staff app's server writes it as `data-brand` on `<html>` and loads `design/tokens/tokens.css`, and a
+  client's phone app names it in its `brand.ts` (ADR 1041, amended 2026-12-11).
 - **The gym product's staff theme** is the `Gym` brand: a deep navy frame (`#0b1437`),
   acid lime (`#c4f23a`, words on it navy) for the main action, and lavender (`#b8b5ff`) as the second
   colour. Its `attention` is the lavender.
