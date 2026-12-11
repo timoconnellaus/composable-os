@@ -3,7 +3,7 @@
 // data a block draws. No markup and no rules: what a layout may hold is the host's schema (its
 // faults come back by path, `faultsOf`), and the editing is `layoutEdits`.
 import { addDays, formatDay, plural, weekOf } from "@composable-os/client";
-import type { Item, Layout, Level, Prescription, SetTarget } from "../layout.ts";
+import type { Block, Item, Layout, Level, Prescription, SetTarget } from "../layout.ts";
 import { t } from "../messages/en.ts";
 
 /** Where a part of the layout is: indexes from the week down (as `At` in the entry). */
@@ -67,7 +67,9 @@ function setWords(set: SetTarget): string {
   const parts = [
     set.load
       ? t("gym.programs.atLoad", { target: setTarget(set), load: set.load })
-      : setTarget(set),
+      : set.percent
+        ? t("gym.programs.atPercent", { target: setTarget(set), percent: set.percent })
+        : setTarget(set),
   ];
   if (set.kind === "reps" && set.tempo)
     parts.push(t("gym.programs.tempoWords", { tempo: set.tempo }));
@@ -227,6 +229,199 @@ function secondsFrom(t: string): number | undefined {
   const clock = /^(\d+):(\d{2})$/.exec(t);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
   return WHOLE.test(t) ? Number(t) : undefined;
+}
+
+// --- An exercise's set table ------------------------------------------------------------------------
+
+/** A column of an exercise's set table. */
+export type SetColumn = "reps" | "time" | "hold" | "holds" | "percent" | "load" | "tempo" | "rest";
+
+const COLUMNS: SetColumn[] = ["reps", "time", "hold", "holds", "percent", "load", "tempo", "rest"];
+
+/** Whether a block is done in rounds: its exercises then have one target a round, and no count. */
+export function inRounds(block: Pick<Block, "rounds" | "roundsText">): boolean {
+  return Boolean((block.rounds && block.rounds > 1) || block.roundsText);
+}
+
+function uses(set: SetTarget, column: SetColumn): boolean {
+  if (column === "reps" || column === "time" || column === "hold") return set.kind === column;
+  if (column === "holds") return set.kind === "hold" && Boolean(set.holds);
+  if (column === "tempo") return set.kind === "reps" && Boolean(set.tempo);
+  return Boolean(set[column]);
+}
+
+/**
+ * The columns an exercise's set table shows: only what its sets use (Reps, Load, Tempo, Hold,
+ * Rest), and those the coach asked for and has not filled in yet (`asked`). A column a kind of set
+ * cannot have (a tempo on a hold) is never shown.
+ */
+export function setColumns(
+  sets: readonly SetTarget[],
+  asked: readonly SetColumn[] = [],
+  narrow = false,
+): { key: SetColumn; label: string }[] {
+  const kinds = new Set(sets.map((set) => set.kind));
+  const may = (column: SetColumn) =>
+    column === "tempo" ? kinds.has("reps") : column === "holds" ? kinds.has("hold") : true;
+  const shown = COLUMNS.filter(
+    (column) => sets.some((set) => uses(set, column)) || (asked.includes(column) && may(column)),
+  );
+  const kilos = shown.includes("load");
+  return shown.map((key) => ({
+    key,
+    label:
+      key === "percent"
+        ? t(
+            narrow
+              ? "gym.programs.percentShort"
+              : kilos
+                ? "gym.programs.percentOf1rm"
+                : "gym.programs.loadPercentOf1rm",
+          )
+        : t(`gym.programs.${key}`),
+  }));
+}
+
+/** The columns a coach may add to an exercise's table: those its sets may have and do not show. */
+export function columnsToAdd(
+  sets: readonly SetTarget[],
+  shown: readonly SetColumn[],
+): { key: SetColumn; label: string }[] {
+  const kinds = new Set(sets.map((set) => set.kind));
+  const offered: SetColumn[] = [
+    "load",
+    "percent",
+    ...(kinds.has("reps") ? ["tempo" as const] : []),
+    "rest",
+  ];
+  return offered
+    .filter((key) => !shown.includes(key))
+    .map((key) => ({ key, label: t(`gym.programs.add.${key}`) }));
+}
+
+/** What a set shows in a column: `5`, `6–8`, `0:08`, `60%`, `10 kg`, `31X1`, `2:00`; empty: none. */
+export function columnValue(set: SetTarget, column: SetColumn): string {
+  if (column === "reps")
+    return set.kind === "reps"
+      ? set.repsMax
+        ? `${set.reps}–${set.repsMax}`
+        : String(set.reps)
+      : "";
+  if (column === "time" || column === "hold")
+    return set.kind === column ? restText(set.seconds) : "";
+  if (column === "holds") return set.kind === "hold" && set.holds ? String(set.holds) : "";
+  if (column === "percent") return set.percent ? `${set.percent}%` : "";
+  if (column === "load") return set.load ? t("gym.programs.loadKg", { load: set.load }) : "";
+  if (column === "tempo") return set.kind === "reps" ? (set.tempo ?? "") : "";
+  return set.rest ? restText(set.rest) : "";
+}
+
+/**
+ * Reads what was typed in a column's cell, as `readCell` does: `5` or `6–8` reps, a hold or a time
+ * as `8` seconds or `0:08`, `60` or `60%` of a one-rep max, `10` or `10 kg`, a tempo of four, a
+ * rest of `90` or `1:30`. Empty clears what may be left out.
+ */
+export function readColumn(column: SetColumn, text: string): CellReading {
+  if (column === "time" || column === "hold") return readCell("seconds", text);
+  if (column === "percent") {
+    const said = text.trim().replace(/\s+/g, "").replace(/%$/, "").replace(",", ".");
+    if (!said) return { ok: true, values: { percent: undefined } };
+    const n = Number(said);
+    return Number.isFinite(n) && n >= 30 && n <= 110
+      ? { ok: true, values: { percent: n } }
+      : { ok: false, message: t("gym.programs.percentIsFrom30To110") };
+  }
+  return readCell(column, text);
+}
+
+/** The first value a column takes when a coach adds it: a load of 20 kg, 70%, tempo 30X1, 1:30. */
+export function columnStart(column: SetColumn): Record<string, number | string> {
+  if (column === "load") return { load: 20 };
+  if (column === "percent") return { percent: 70 };
+  if (column === "tempo") return { tempo: "30X1" };
+  if (column === "rest") return { rest: 90 };
+  return {};
+}
+
+// --- Copying to other weeks -------------------------------------------------------------------------
+
+/** How a copy moves on each week (as `CopyRule` in the entry). */
+type Rule = { kind: "same" } | { kind: "percent" | "load" | "reps" | "seconds"; step: number };
+
+/**
+ * The rules a coach may copy an item with: the same every week, and a step for each number its
+ * sets have (a percentage of a one-rep max, kilograms, reps, seconds).
+ */
+export function copyRulesOf(
+  item: Item,
+): { id: string; rule: Rule; label: string; aWeek: string }[] {
+  const sets = prescriptionsOf(item).flatMap((x) => x.p.sets);
+  const rules: { id: string; rule: Rule }[] = [{ id: "same", rule: { kind: "same" } }];
+  if (sets.some((set) => set.percent))
+    rules.push({ id: "percent", rule: { kind: "percent", step: 2.5 } });
+  if (sets.some((set) => set.load)) rules.push({ id: "load", rule: { kind: "load", step: 2.5 } });
+  if (sets.some((set) => set.kind === "reps"))
+    rules.push({ id: "reps", rule: { kind: "reps", step: 1 } });
+  if (sets.some((set) => set.kind !== "reps"))
+    rules.push({ id: "seconds", rule: { kind: "seconds", step: 5 } });
+  return rules.map((r) => ({
+    ...r,
+    label: t(`gym.programs.rule.${r.id}`),
+    aWeek: t(`gym.programs.ruleAWeek.${r.id}`),
+  }));
+}
+
+/** Some sets on one line, as a copy's preview reads them: `5 at 62.5%, 67.5%, 72.5%, 72.5%`. */
+export function previewLine(sets: readonly SetTarget[]): string {
+  const first = sets[0];
+  if (!first) return t("gym.programs.noSets");
+  const target = cellTarget(first);
+  const loads = sets.map((set) =>
+    set.percent ? `${set.percent}%` : set.load ? `${set.load} kg` : "",
+  );
+  const oneTarget = sets.every((set) => cellTarget(set) === target);
+  if (oneTarget && loads.every(Boolean) && new Set(loads).size > 1)
+    return t("gym.programs.targetAtLoads", { target, loads: loads.join(", ") });
+  return runsOf(sets.map(({ rest: _rest, ...set }) => set as SetTarget))
+    .map((r) => {
+      const load = r.set.percent ? `${r.set.percent}%` : r.set.load ? `${r.set.load} kg` : "";
+      const what = load
+        ? t("gym.programs.targetAtLoads", { target: cellTarget(r.set), loads: load })
+        : cellTarget(r.set);
+      return r.count > 1 ? `${r.count} × ${what}` : what;
+    })
+    .join(", ");
+}
+
+/** The weeks a copy may go to, in their phases (a week's label), as its panel lists them. */
+export function weeksByPhase(
+  layout: Layout,
+  weeks: readonly number[],
+): { id: string; phase: string; weeks: { week: number; label: string }[] }[] {
+  const groups: { id: string; phase: string; weeks: { week: number; label: string }[] }[] = [];
+  let before = -2;
+  for (const w of weeks) {
+    const phase = layout.weeks[w]?.label?.trim() ?? "";
+    const last = groups.at(-1);
+    // One phase is weeks next to each other with one label.
+    if (last && last.phase === phase && sameRun(layout, before, w))
+      last.weeks.push({ week: w, label: String(w + 1) });
+    else groups.push({ id: `phase-${w}`, phase, weeks: [{ week: w, label: String(w + 1) }] });
+    before = w;
+  }
+  return groups;
+}
+
+function sameRun(layout: Layout, from: number, to: number): boolean {
+  const label = layout.weeks[to]?.label?.trim() ?? "";
+  for (let w = from; w <= to; w += 1)
+    if ((layout.weeks[w]?.label?.trim() ?? "") !== label) return false;
+  return from >= 0;
+}
+
+/** "Copy to 2 weeks", "Copy to 1 week". */
+export function copyToWords(count: number): string {
+  return t("gym.programs.copyToCount", { weeks: plural(count, "week") });
 }
 
 // --- Where things are -----------------------------------------------------------------------------
@@ -634,18 +829,52 @@ export interface GridRow {
   cells: GridCell[];
 }
 
-function cellOf(p: Prescription | undefined, names: BankNames | null) {
+function cellOf(p: Prescription | undefined, names: BankNames | null, rounds = false) {
   if (!p) return { value: "—", state: "none" as const };
   if (notInBank(p, names))
     return { value: t("gym.programs.notInTheBank"), state: "check" as const };
-  const runs = runsOf(p.sets);
-  const value = runs.map((r) => `${r.count} × ${setTarget(r.set)}`).join(", ");
-  const load = p.sets[0]?.load;
-  return {
-    value,
-    ...(load ? { second: t("gym.programs.loadKg", { load }) } : {}),
-    state: "changed" as const,
+  if (!p.sets.length) return { value: t("gym.programs.addTheSets"), state: "check" as const };
+  const runs = runsOf(p.sets.map(({ kind, ...set }) => mainOnly(kind, set)));
+  // In a block done in rounds an exercise has no count of its own.
+  const value = runs
+    .map((r) => (rounds ? cellTarget(r.set) : `${r.count} × ${cellTarget(r.set)}`))
+    .join(", ");
+  const second = loadRange(p.sets);
+  return { value, ...(second ? { second } : {}), state: "changed" as const };
+}
+
+/** A set with only what it asks for (reps, a time, a hold), so sets that differ in load run together. */
+function mainOnly(kind: SetTarget["kind"], set: Record<string, unknown>): SetTarget {
+  return (
+    kind === "reps"
+      ? { kind, reps: set.reps, ...(set.repsMax ? { repsMax: set.repsMax } : {}) }
+      : { kind, seconds: set.seconds, ...(set.holds ? { holds: set.holds } : {}) }
+  ) as SetTarget;
+}
+
+/** What a set asks for as a table cell reads it: `5`, `6–8`, `0:08`. */
+function cellTarget(set: SetTarget): string {
+  if (set.kind === "reps") return set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps);
+  return restText(set.seconds);
+}
+
+/** The loads of some sets on one line: `60–70%`, `10 kg`, nothing when none has one. */
+function loadRange(sets: readonly SetTarget[]): string {
+  const range = (values: number[], unit: string) => {
+    if (!values.length) return "";
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    return low === high ? `${low}${unit}` : `${low}–${high}${unit}`;
   };
+  const percent = range(
+    sets.flatMap((set) => (set.percent ? [set.percent] : [])),
+    "%",
+  );
+  const kilos = range(
+    sets.flatMap((set) => (set.load ? [set.load] : [])),
+    " kg",
+  );
+  return [percent, kilos].filter(Boolean).join(" · ");
 }
 
 /**
@@ -722,7 +951,7 @@ export function weeksGrid(
           const { item, at } = find(w, k);
           const cell =
             item?.kind === "all"
-              ? cellOf(item.exercises[0], names)
+              ? cellOf(item.exercises[0], names, roundsOf(layout, w, session, k.block))
               : item
                 ? { value: "", state: "none" as const }
                 : cellOf(undefined, names);
@@ -750,7 +979,11 @@ export function weeksGrid(
             const index =
               item?.kind === "levels" ? item.levels.findIndex((x) => x.level === level) : -1;
             const l = item?.kind === "levels" ? item.levels[index] : undefined;
-            const cell = cellOf(l ? levelExercises(l)[0] : undefined, names);
+            const cell = cellOf(
+              l ? levelExercises(l)[0] : undefined,
+              names,
+              roundsOf(layout, w, session, k.block),
+            );
             return {
               id: `w${w}`,
               week: w,
@@ -769,6 +1002,12 @@ export function weeksGrid(
     })),
     rows,
   };
+}
+
+/** Whether the block of that label in a week's session is done in rounds. */
+function roundsOf(layout: Layout, week: number, session: number, label: string): boolean {
+  const block = layout.weeks[week]?.sessions[session]?.blocks.find((b) => b.label === label);
+  return Boolean(block && inRounds(block));
 }
 
 // --- History --------------------------------------------------------------------------------------
@@ -950,7 +1189,7 @@ export function statusWords(s: {
 export type BuilderState =
   | "assign"
   | "publishCheck"
-  | "selected"
+  | "toCheck"
   | "newProgram"
   | "published"
   | "notSaved"
@@ -958,14 +1197,13 @@ export type BuilderState =
   | null;
 
 /**
- * Which of the design's states the builder is in: a sheet open over it first, then an item open
- * on a phone (its sheet), a program with nothing in it, one published and unchanged (Assign comes
+ * Which of the design's states the builder is in: a sheet open over it first, then the list of
+ * what is still to check, a program with nothing in it, one published and unchanged (Assign comes
  * first), the last change not saved, nothing left to check; else the program as it is.
  */
 export function builderState(s: {
   sheet: "publish" | "assign" | null;
-  phone: boolean;
-  itemOpen: boolean;
+  toCheckOpen: boolean;
   empty: boolean;
   untitled: boolean;
   publishedUnchanged: boolean;
@@ -974,10 +1212,10 @@ export function builderState(s: {
 }): BuilderState {
   if (s.sheet === "assign") return "assign";
   if (s.sheet === "publish") return "publishCheck";
-  if (s.phone && s.itemOpen) return "selected";
   if (s.empty && s.untitled) return "newProgram";
-  if (s.publishedUnchanged) return "published";
+  if (s.toCheckOpen && s.checks > 0) return "toCheck";
+  if (s.checks === 0 && s.publishedUnchanged) return "published";
   if (s.notSaved) return "notSaved";
-  if (s.checks === 0 && !s.itemOpen) return "nothingToCheck";
-  return s.itemOpen ? "selected" : null;
+  if (s.checks === 0) return "nothingToCheck";
+  return null;
 }

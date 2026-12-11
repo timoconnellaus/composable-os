@@ -10,7 +10,8 @@
 // together, or alternatives), and an item with levels may also have exercises for everyone
 // beside them (a hold everyone does after the level they took). Each exercise is a bank exercise
 // (a ref the host checks is a live `programs.exercise`) with typed sets (reps, time or a hold,
-// with load, tempo and rest), a free-text note in the coach's words, and optionally its target as
+// with load in kilograms or as a percentage of the person's one-rep max, tempo and rest), a
+// free-text note in the coach's words, and optionally its target as
 // the coach writes it (8-12 sec, legs as straight as possible), shown as written. An item may have
 // a name (L sit to planche); a block its rounds and its loading as the coach writes them. A note
 // on a session, block, item or level is for coaches only unless marked `members: true`; the host
@@ -33,6 +34,16 @@ const LOAD = {
   step: 0.25,
   optional: true,
   description: "Kilograms, added to the body",
+} as const;
+const PERCENT = {
+  type: "number",
+  min: 30,
+  max: 110,
+  step: 0.5,
+  optional: true,
+  description:
+    "The load as a percentage of the person's one-rep max on the exercise, instead of or beside " +
+    "the kilograms: 70",
 } as const;
 const TEMPO = {
   type: "text",
@@ -70,6 +81,7 @@ const SET: DocumentUnionNode = {
           description: "The top of a range: 8 to 12",
         },
         load: LOAD,
+        percent: PERCENT,
         tempo: TEMPO,
         rest: REST,
       },
@@ -79,6 +91,7 @@ const SET: DocumentUnionNode = {
       fields: {
         seconds: { type: "number", min: 1, max: 7200, integer: true },
         load: LOAD,
+        percent: PERCENT,
         rest: REST,
       },
     },
@@ -95,6 +108,7 @@ const SET: DocumentUnionNode = {
           description: "Holds in the set (one when left out)",
         },
         load: LOAD,
+        percent: PERCENT,
         rest: REST,
       },
     },
@@ -341,11 +355,20 @@ export type SetTarget =
       reps: number;
       repsMax?: number;
       load?: number;
+      /** The load as a percentage of the person's one-rep max. */
+      percent?: number;
       tempo?: string;
       rest?: number;
     }
-  | { kind: "time"; seconds: number; load?: number; rest?: number }
-  | { kind: "hold"; seconds: number; holds?: number; load?: number; rest?: number };
+  | { kind: "time"; seconds: number; load?: number; percent?: number; rest?: number }
+  | {
+      kind: "hold";
+      seconds: number;
+      holds?: number;
+      load?: number;
+      percent?: number;
+      rest?: number;
+    };
 export interface Prescription {
   exercise: string;
   sets: SetTarget[];

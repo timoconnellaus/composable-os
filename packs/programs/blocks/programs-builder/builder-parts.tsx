@@ -1,64 +1,84 @@
-// The builder's hand-drawn places (stage 96, step 11): the document of an open week, the side panel
-// on what is chosen in it (on a phone, the sheet's content), and the session on a phone. Drawn from
-// the library's parts as the design lays them out (design/apps/gym.figcraft#152300: the document,
-// the panel and the phone's session are the view's places, BuilderView). They hold no rules and no
-// reads: what they show comes from the pack's client (`itemRow`, `setCells`, `otherWeeksOf`…)
-// and every change is one of `layoutEdits`, handed to `change`.
+// The builder's hand-drawn places (stage 96 step 11, redrawn 2026-12-12): one session of the open
+// week as a document edited where it stands. Every exercise is a card (ExerciseCard) holding one
+// set table (SetHead, SetRow and the library's SetLine and SetCell), its notes and its actions;
+// a block's exercises are added from the bank in place, moved by their grip, and copied to other
+// weeks from a panel under the card (CopyPanel). Drawn from the parts as the design lays them out
+// (design/apps/gym.figcraft, "Builder": the document and the phone's session are the view's
+// places, BuilderView). They hold no rules and no reads: what they show comes from the pack's
+// client (`setColumns`, `columnValue`, `copyRulesOf`…) and every change is one of `layoutEdits`,
+// handed to `change`, which saves the working copy through the host's `record.update`.
 import {
   type At,
   type BankNames,
   type CheckData,
+  type CopyRule,
+  columnStart,
+  columnsToAdd,
+  columnValue,
+  copyRulesOf,
+  copyToWords,
   dayName,
   exerciseName,
   faultsUnder,
   type Item,
-  itemRow,
+  inRounds,
   type Layout,
-  type Level,
   layoutEdits,
-  levelExercises,
+  newSet,
   notInBank,
-  otherWeeksOf,
   type Prescription,
   pathOf,
-  prescriptionAt,
+  prescriptionsOf,
+  previewLine,
+  progressed,
   readCell,
-  roundsWords,
+  readColumn,
+  type SetColumn,
   type SetTarget,
   sameSets,
   sessionChoice,
   sessionWhen,
-  setCells,
-  setFacts,
+  setColumns,
+  weeksByPhase,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
+import { PlusIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
-import { BodyPhoneGap16 } from "../programs-parts/body-phone-gap-16.tsx";
+import { CopyPanel } from "../programs-parts/copy-panel.tsx";
+import { CopyPreviewLine } from "../programs-parts/copy-preview-line.tsx";
+import { ExerciseCard } from "../programs-parts/exercise-card.tsx";
+import { LevelSets } from "../programs-parts/level-sets.tsx";
+import { PhaseWeeks } from "../programs-parts/phase-weeks.tsx";
 import { ProgramSession } from "../programs-parts/program-session.tsx";
 import { SessionTitle } from "../programs-parts/session-title.tsx";
+import { SetHead } from "../programs-parts/set-head.tsx";
+import { SetHeadCell } from "../programs-parts/set-head-cell.tsx";
+import { SetRow } from "../programs-parts/set-row.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from "../ui-command/command.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
-import { FieldError } from "../ui-field/field.tsx";
+import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { InlineEdit, InsertPoint } from "../ui-inline-edit/inline-edit.tsx";
-import { OutlineGroup, OutlineRow, OutlineSubRow, OutlineText } from "../ui-outline/outline.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { OutlineBody, OutlineGroup } from "../ui-outline/outline.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
 import {
   Select,
@@ -68,15 +88,9 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
-import {
-  PanelGroup,
-  PanelNote,
-  PanelRow,
-  PanelStack,
-  PanelText,
-  SidePanel,
-} from "../ui-side-panel/side-panel.tsx";
-import { ToCheck, ToCheckItem } from "../ui-to-check/to-check.tsx";
+import { PanelNote, PanelStack } from "../ui-side-panel/side-panel.tsx";
+import { ToCheckItem } from "../ui-to-check/to-check.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 /** One exercise of the bank as a picker lists it. */
 export interface BankEntry {
@@ -91,11 +105,8 @@ export interface BankEntry {
  */
 export type UseBankSearch = (query: string) => BankEntry[];
 
-/** What the builder chose in its document: an item, a session (its panel) or a week's (its panel). */
-export type Chosen =
-  | { kind: "item"; at: At }
-  | { kind: "session"; at: At }
-  | { kind: "week"; week: number };
+/** Adds what was typed to the exercise bank (the host's `record.create`), for who may. */
+export type AddToBank = (name: string) => Promise<BankEntry | null>;
 
 type Change = (next: Layout) => void;
 
@@ -106,90 +117,133 @@ const sameAt = (a: At | null | undefined, b: At) =>
   a?.block === b.block &&
   a?.item === b.item;
 
-// --- Picking an exercise from the bank --------------------------------------------------------------
+/** How each exercise of the bank is measured, as the picker says it beside its name. */
+const MEASURE: Record<string, string> = {
+  weight_reps: "gym.programs.reps",
+  reps: "gym.programs.reps",
+  time: "gym.programs.time",
+  hold: "gym.programs.hold",
+};
 
-/** The bank, searched: Enter takes the first match. A list in a popover or a panel (the design's Command). */
-export function BankPicker({
+// --- Adding an exercise from the bank ---------------------------------------------------------------
+
+/**
+ * The design's "Adding an exercise": the card being added, its name typed where the name will
+ * stand, and the bank's matches under it, as wide as the field. Enter takes the first; what the
+ * bank does not have is added to it from here by who may.
+ */
+export function ExercisePicker({
+  label,
+  name,
   useBankSearch,
   onPick,
-  label,
-  query: initial = "",
-  onQueryChange,
+  onAddToBank,
+  onClose,
 }: {
+  /** The label the new exercise will take (`B3`), or what is being swapped. */
+  label: string;
+  /** What the field is for, to a screen reader. */
+  name: string;
   useBankSearch: UseBankSearch;
   onPick: (entry: BankEntry) => void;
-  label: string;
-  query?: string;
-  onQueryChange?: (query: string) => void;
+  onAddToBank?: AddToBank | undefined;
+  onClose: () => void;
 }) {
-  const [query, setQuery] = useState(initial);
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
   const found = useBankSearch(query).slice(0, 8);
+  const typed = query.trim();
+  const exact = found.some((entry) => entry.name.toLowerCase() === typed.toLowerCase());
+  const offerNew = Boolean(onAddToBank) && typed.length > 0 && !exact;
+  const add = async () => {
+    if (!onAddToBank || adding) return;
+    setAdding(true);
+    try {
+      const made = await onAddToBank(typed);
+      if (made) onPick(made);
+    } finally {
+      setAdding(false);
+    }
+  };
   return (
-    <Command className="self-stretch" shouldFilter={false}>
-      <CommandInput
-        className="h-9 self-stretch text-foreground"
-        aria-label={label}
-        placeholder={t("gym.programs.searchTheExerciseBank")}
-        value={query}
-        onValueChange={(value) => {
-          setQuery(value);
-          onQueryChange?.(value);
-        }}
-      />
-      <CommandList>
-        <CommandEmpty>{t("gym.programs.noExerciseInTheBankMatches")}</CommandEmpty>
-        {found.length ? (
-          <CommandGroup heading={t("gym.programs.exerciseBank")}>
-            {found.map((entry) => (
-              <CommandItem
-                key={entry.id}
-                className="self-stretch"
-                value={entry.id}
-                onSelect={() => onPick(entry)}
-              >
-                {entry.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        ) : null}
-      </CommandList>
+    <Command
+      className="self-stretch h-auto overflow-visible bg-transparent"
+      shouldFilter={false}
+      data-testid="exercise-picker"
+    >
+      <Popover open>
+        <PopoverAnchor asChild>
+          <div className="flex gap-2 pl-2 pr-3 py-3 items-center self-stretch bg-card border border-border rounded-lg">
+            <span className="w-4 shrink-0" />
+            <span className="shrink-0 text-[13px] leading-4.5 font-medium text-muted-foreground">
+              {label}
+            </span>
+            <Input
+              className="h-9 min-w-0 flex-1"
+              ref={(el) => el?.focus()}
+              aria-label={name}
+              placeholder={t("gym.programs.searchTheExerciseBank")}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") onClose();
+              }}
+            />
+          </div>
+        </PopoverAnchor>
+        <PopoverContent
+          align="end"
+          className="w-(--radix-popover-trigger-width) max-w-[calc(100vw-2rem)] p-0"
+          onOpenAutoFocus={(event) => event.preventDefault()}
+          onInteractOutside={onClose}
+          onEscapeKeyDown={onClose}
+        >
+          <CommandList>
+            {found.length ? (
+              <CommandGroup heading={t("gym.programs.exerciseBank")}>
+                {found.map((entry) => (
+                  <CommandItem
+                    key={entry.id}
+                    className="self-stretch"
+                    value={entry.id}
+                    onSelect={() => onPick(entry)}
+                  >
+                    <span className="min-w-0 flex-1">{entry.name}</span>
+                    {entry.measure && MEASURE[entry.measure] ? (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {t(MEASURE[entry.measure] ?? "")}
+                      </span>
+                    ) : null}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ) : null}
+            {found.length && offerNew ? <CommandSeparator /> : null}
+            {offerNew ? (
+              <CommandGroup heading={t("gym.programs.somethingElse")}>
+                <CommandItem
+                  className="self-stretch"
+                  value="add-to-the-bank"
+                  disabled={adding}
+                  onSelect={() => void add()}
+                >
+                  {t("gym.programs.addNameToTheExerciseBank", { name: typed })}
+                </CommandItem>
+              </CommandGroup>
+            ) : null}
+            {!found.length && !offerNew ? (
+              <p className="px-3 py-2 text-[13px] leading-4.5 text-muted-foreground">
+                {t("gym.programs.noExerciseInTheBankMatches")}
+              </p>
+            ) : null}
+          </CommandList>
+        </PopoverContent>
+      </Popover>
     </Command>
   );
 }
 
-/** The design's "+ Exercise" at the end of a block, its bank picker open over it when pressed. */
-function AddExercise({
-  useBankSearch,
-  label,
-  onPick,
-}: {
-  useBankSearch: UseBankSearch;
-  label: string;
-  onPick: (entry: BankEntry) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>
-        <div className="self-stretch">
-          <InsertPoint label={t("gym.programs.exercise")} onPress={() => setOpen(true)} />
-        </div>
-      </PopoverAnchor>
-      <PopoverContent align="start" className="w-80 p-0">
-        <BankPicker
-          useBankSearch={useBankSearch}
-          label={label}
-          onPick={(entry) => {
-            onPick(entry);
-            setOpen(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-// --- The document -----------------------------------------------------------------------------------
+// --- A menu opened by a part's own more button ------------------------------------------------------
 
 /** A menu opened by a part's own more button: anchored at the part's top right. */
 function AnchoredMenu({
@@ -204,70 +258,790 @@ function AnchoredMenu({
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <DropdownMenuTrigger asChild>
-        <span aria-hidden="true" tabIndex={-1} className="absolute top-2 right-2 size-0" />
+        <span aria-hidden="true" tabIndex={-1} className="absolute top-10 right-3 size-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">{children}</DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-/** The row's menu (the design's "A row's menu"): swap, duplicate, move, copy on, remove. */
-function RowMenu({
+// --- Copying to other weeks -------------------------------------------------------------------------
+
+/**
+ * The design's copy panel (CopyPanel): the weeks a copy may go to, in their phases, each pressed in
+ * or out; for an exercise, how it moves on each week and what each week then gets; where it goes.
+ */
+export function CopyToWeeks({
+  layout,
+  title,
+  weeks,
+  chosen: start,
+  rules,
+  preview,
+  where,
+  onCopy,
+  onCancel,
+}: {
+  layout: Layout;
+  title: string;
+  /** The weeks offered. */
+  weeks: readonly number[];
+  /** The weeks pressed in to begin with. */
+  chosen: readonly number[];
+  rules?: ReturnType<typeof copyRulesOf>;
+  preview?: (week: number, rule: CopyRule) => string;
+  where: (weeks: readonly number[]) => string;
+  onCopy: (weeks: number[], rule: CopyRule) => void;
+  onCancel: () => void;
+}) {
+  const [chosen, setChosen] = useState<number[]>([...start]);
+  const [ruleId, setRuleId] = useState(rules?.[0]?.id ?? "same");
+  const rule: CopyRule = rules?.find((r) => r.id === ruleId)?.rule ?? { kind: "same" };
+  const groups = weeksByPhase(layout, weeks);
+  const sorted = [...chosen].sort((a, b) => a - b);
+  return (
+    <CopyPanel
+      className="w-110 max-w-[calc(100vw-2rem)]"
+      data-testid="copy-to-weeks"
+      title={title}
+      weeks={groups.map((group) => (
+        <PhaseWeeks
+          key={group.id}
+          phase={group.phase || t("gym.programs.weeks")}
+          weeks={
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              spacing={1}
+              value={group.weeks.filter((w) => chosen.includes(w.week)).map((w) => String(w.week))}
+              onValueChange={(values) => {
+                const inGroup = new Set(group.weeks.map((w) => w.week));
+                setChosen([...chosen.filter((w) => !inGroup.has(w)), ...values.map(Number)]);
+              }}
+            >
+              {group.weeks.map((w) => (
+                <ToggleGroupItem
+                  key={w.week}
+                  className="h-8 min-w-8"
+                  size="sm"
+                  value={String(w.week)}
+                  aria-label={t("gym.programs.weekN", { n: w.week + 1 })}
+                >
+                  {w.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          }
+        />
+      ))}
+      hasRule={Boolean(rules && rules.length > 1)}
+      rule={
+        <>
+          <span className="text-xs text-muted-foreground">{t("gym.programs.eachWeek")}</span>
+          <Select value={ruleId} onValueChange={setRuleId}>
+            <SelectTrigger
+              className="h-8 self-stretch"
+              size="sm"
+              aria-label={t("gym.programs.eachWeek")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(rules ?? []).map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </>
+      }
+      hasPreview={Boolean(preview) && sorted.length > 0}
+      preview={sorted.map((w) => (
+        <CopyPreviewLine
+          key={w}
+          className="self-stretch"
+          week={t("gym.programs.weekN", { n: w + 1 })}
+          sets={preview?.(w, rule) ?? ""}
+        />
+      ))}
+      where={where(sorted)}
+      gymProgramsCancelPress={{ onClick: onCancel }}
+      confirm={copyToWords(sorted.length)}
+      confirmPress={{ disabled: sorted.length === 0, onClick: () => onCopy(sorted, rule) }}
+    />
+  );
+}
+
+// --- An exercise's set table ------------------------------------------------------------------------
+
+/** A cell whose words could not be read: kept as typed and marked, with why. */
+interface Wrong {
+  row: number;
+  column: string;
+  value: string;
+  message: string;
+}
+
+/**
+ * One exercise's sets as its table: the column names, then a row for all the sets when they are
+ * the same (`3×`), or a numbered row each. In a block done in rounds a row has no count. Each cell
+ * is typed where it stands; what cannot be read stays as typed, marked, and `onWrong` says why.
+ */
+function SetTable({
+  layout,
+  at,
+  p,
+  measure,
+  change,
+  rounds,
+  each,
+  asked,
+  labelled = false,
+  countCell = false,
+  onWrong,
+}: {
+  layout: Layout;
+  at: At;
+  p: Prescription;
+  measure?: string | null | undefined;
+  change: Change;
+  /** The block is done in rounds: one target, no count. */
+  rounds: boolean;
+  /** Every set on its own row, though they are the same. */
+  each: boolean;
+  /** Columns the coach added and has not filled in yet. */
+  asked: readonly SetColumn[];
+  /** Each cell names itself (a level's table, a cell of the weeks): no row of column names. */
+  labelled?: boolean;
+  /** The first cell is how many sets (a cell of the weeks). */
+  countCell?: boolean;
+  onWrong: (message: string | null) => void;
+}) {
+  const phone = useIsMobile();
+  const [wrong, setWrongCell] = useState<Wrong | null>(null);
+  const setWrong = (next: Wrong | null) => {
+    setWrongCell(next);
+    onWrong(next?.message ?? null);
+  };
+  // No sets yet (a draft the host found without them): one row to type the first into.
+  const sets = p.sets.length ? p.sets : [newSet(measure)];
+  const columns = setColumns(sets, asked, phone);
+  const collapsed = rounds || (sameSets(p.sets) && !each);
+  const rows = collapsed
+    ? [
+        {
+          n: 0,
+          marker: rounds || countCell ? "" : `${p.sets.length || 1}×`,
+          set: sets[0] as SetTarget,
+        },
+      ]
+    : sets.map((set, n) => ({ n, marker: String(n + 1), set }));
+  const write = (n: number, values: Record<string, number | string | undefined>) => {
+    if (!p.sets.length)
+      return change(layoutEdits.setSets(layout, at, [{ ...sets[0], ...values } as SetTarget]));
+    if (collapsed)
+      return change(
+        layoutEdits.setSets(
+          layout,
+          at,
+          p.sets.map((set) => clean({ ...set, ...values })),
+        ),
+      );
+    return change(layoutEdits.setSet(layout, { ...at, set: n }, values as Partial<SetTarget>));
+  };
+  return (
+    <>
+      {labelled ? null : (
+        <SetHead
+          className="self-stretch"
+          hasSet={!rounds && !countCell}
+          columns={columns.map((column) => (
+            <SetHeadCell key={column.key} className="min-w-0 flex-1" label={column.label} />
+          ))}
+        />
+      )}
+      {rows.map((row) => (
+        <SetRow
+          key={row.n}
+          className="self-stretch"
+          data-testid="sets"
+          hasMarker={Boolean(row.marker)}
+          marker={row.marker}
+          line={
+            <SetLine
+              className="self-stretch"
+              cells={
+                <>
+                  {countCell && collapsed ? (
+                    <SetCell
+                      className="min-w-0 flex-1"
+                      label={t("gym.programs.sets")}
+                      value={String(p.sets.length || 1)}
+                      whole
+                      state={wrong?.column === "sets" ? "invalid" : "rest"}
+                      onValueChange={(text) => {
+                        const read = readCell("sets", text);
+                        if (!read.ok || read.count === undefined)
+                          return setWrong({
+                            row: 0,
+                            column: "sets",
+                            value: text,
+                            message: read.ok ? "" : read.message,
+                          });
+                        setWrong(null);
+                        change(
+                          layoutEdits.setSets(
+                            layout,
+                            at,
+                            Array.from({ length: read.count }, () => ({ ...row.set })),
+                          ),
+                        );
+                      }}
+                    />
+                  ) : null}
+                  {columns.map((column) => {
+                    const bad =
+                      wrong && wrong.row === row.n && wrong.column === column.key ? wrong : null;
+                    const value = p.sets.length ? columnValue(row.set, column.key) : "";
+                    return (
+                      <SetCell
+                        key={column.key}
+                        className="min-w-0 flex-1"
+                        hasLabel={labelled}
+                        label={column.label}
+                        value={bad ? bad.value : value || "–"}
+                        whole={column.key === "reps" || column.key === "holds"}
+                        state={
+                          bad || (!p.sets.length && column.key === columns[0]?.key)
+                            ? "invalid"
+                            : value
+                              ? "rest"
+                              : "none"
+                        }
+                        name={
+                          collapsed
+                            ? column.label
+                            : t("gym.programs.cellOfSet", { cell: column.label, n: row.n + 1 })
+                        }
+                        onValueChange={(text) => {
+                          const read = readColumn(column.key, text === "–" ? "" : text);
+                          if (!read.ok)
+                            return setWrong({
+                              row: row.n,
+                              column: column.key,
+                              value: text,
+                              message: read.message,
+                            });
+                          setWrong(null);
+                          write(row.n, read.values);
+                        }}
+                      />
+                    );
+                  })}
+                </>
+              }
+            />
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+/** A set without the values that were cleared. */
+function clean(set: Record<string, unknown>): SetTarget {
+  return Object.fromEntries(
+    Object.entries(set).filter(([, value]) => value !== undefined && value !== ""),
+  ) as unknown as SetTarget;
+}
+
+/** The sets of the prescription at `at`, as a cell of the weeks opens them: one line, named cells. */
+export function PrescriptionSets({
   layout,
   at,
   change,
-  onSwap,
-  onClose,
 }: {
   layout: Layout;
   at: At;
   change: Change;
-  onSwap: () => void;
-  onClose: () => void;
 }) {
+  const [wrong, setWrong] = useState<string | null>(null);
   const block = layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1];
-  const index = at.item ?? 0;
-  const other = otherWeeksOf(layout, at);
-  const run = (next: Layout) => {
-    change(next);
-    onClose();
-  };
+  const item = block?.items[at.item ?? -1];
+  if (!block || !item) return null;
+  const found =
+    prescriptionsOf(item).find((x) => (at.level === undefined ? true : x.at.level === at.level)) ??
+    prescriptionsOf(item)[0];
+  if (!found) return null;
   return (
-    <>
-      <DropdownMenuItem onSelect={onSwap}>{t("gym.programs.swapTheExercise")}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => run(layoutEdits.duplicateItem(layout, at))}>
-        {t("gym.programs.duplicate")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={index === 0 && (at.block ?? 0) === 0}
-        onSelect={() => run(moveBy(layout, at, -1))}
+    <div className="flex flex-col gap-1 self-stretch">
+      <SetTable
+        layout={layout}
+        at={{ ...at, ...found.at }}
+        p={found.p}
+        change={change}
+        rounds={inRounds(block)}
+        each={false}
+        asked={[]}
+        labelled
+        countCell={!inRounds(block)}
+        onWrong={setWrong}
+      />
+      {wrong ? (
+        <span className="text-[13px] leading-4.5 text-destructive" data-testid="fault">
+          {wrong}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+// --- An exercise's card -----------------------------------------------------------------------------
+
+/** A card's action as the design draws it: a quiet link under the name, a full press on a phone. */
+function CardAction({
+  label,
+  plus = false,
+  onPress,
+}: {
+  label: string;
+  plus?: boolean;
+  onPress: () => void;
+}) {
+  const phone = useIsMobile();
+  return phone ? (
+    <Button className="h-11" variant="ghost" size="touch" onClick={onPress}>
+      {plus ? <PlusIcon /> : null}
+      {label}
+    </Button>
+  ) : (
+    <Button
+      className="text-[13px] leading-4.5 font-normal text-muted-foreground"
+      variant="link"
+      size="inline"
+      onClick={onPress}
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** What a card says when its exercise is not right yet, in words; nothing when it is. */
+function cardFault(
+  item: Item,
+  names: BankNames | null,
+  hostFaults: readonly string[],
+  measureOf: (p: Prescription) => string | null | undefined,
+): string | null {
+  const all = prescriptionsOf(item).map((x) => x.p);
+  if (all.some((p) => notInBank(p, names))) return t("gym.programs.notInTheExerciseBank");
+  const empty = all.find((p) => !p.sets.length);
+  if (empty) {
+    const measure = measureOf(empty);
+    return t(
+      measure === "hold"
+        ? "gym.programs.addTheHold"
+        : measure === "time"
+          ? "gym.programs.addTheTime"
+          : "gym.programs.addTheReps",
+    );
+  }
+  return hostFaults[0] ?? null;
+}
+
+/**
+ * One item of a block as its card: its label and name, its sets in one table (a level its own
+ * rows), its note with who it is for, and its actions as links under the name; the rest under
+ * its more button. Moved by its grip (dragged, or Alt and an arrow key), copied to later weeks from
+ * the panel under it.
+ */
+function ItemCard({
+  layout,
+  at,
+  item,
+  names,
+  faults,
+  change,
+  useBankSearch,
+  onAddToBank,
+  dragging,
+  onDrag,
+}: {
+  layout: Layout;
+  at: At;
+  item: Item;
+  names: BankNames | null;
+  faults: ReadonlyMap<string, string>;
+  change: Change;
+  useBankSearch: UseBankSearch;
+  onAddToBank?: AddToBank | undefined;
+  dragging: At | null;
+  onDrag: (at: At | null) => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [each, setEach] = useState(false);
+  const [asked, setAsked] = useState<SetColumn[]>([]);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const [armed, setArmed] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const [picking, setPicking] = useState<"swap" | "level" | null>(null);
+  const [copying, setCopying] = useState(false);
+  const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
+  const block = session?.blocks[at.block ?? -1];
+  if (!session || !block) return null;
+  const rounds = inRounds(block);
+  const all = prescriptionsOf(item);
+  const one = item.kind === "all" && all.length === 1 ? all[0] : undefined;
+  const measureOf = (p: Prescription) => names?.get(p.exercise)?.measure;
+  const title = item.name || (all[0] ? exerciseName(all[0].p, names) : "");
+  const note = item.notes?.[0];
+  const fault = wrong ?? cardFault(item, names, faultsUnder(faults, pathOf(at)), measureOf);
+  const later = layout.weeks
+    .map((_, w) => w)
+    .filter((w) => w > at.week && layout.weeks[w]?.sessions[at.session ?? -1]);
+  const move = (by: -1 | 1) => change(moveBy(layout, at, by));
+  const keys = (event: KeyboardEvent) => {
+    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    event.preventDefault();
+    move(event.key === "ArrowUp" ? -1 : 1);
+  };
+  const shown = one ? setColumns(one.p.sets, asked).map((c) => c.key) : [];
+  const levelLabel = (place: (typeof all)[number]["at"]) =>
+    item.kind !== "levels"
+      ? ""
+      : place.everyone
+        ? t("gym.programs.all")
+        : `L${item.levels[place.level ?? 0]?.level ?? ""}`;
+
+  if (picking === "swap" && one)
+    return (
+      <ExercisePicker
+        label={item.label}
+        name={t("gym.programs.swapNameFor", { name: title })}
+        useBankSearch={useBankSearch}
+        onAddToBank={onAddToBank}
+        onPick={(entry) => {
+          change(layoutEdits.swapExercise(layout, { ...at, ...one.at }, entry.id));
+          setPicking(null);
+        }}
+        onClose={() => setPicking(null)}
+      />
+    );
+
+  return (
+    <Popover open={copying} onOpenChange={setCopying}>
+      <PopoverAnchor asChild>
+        {/* The card is moved by dragging its grip onto another, or by Alt and an arrow key on it. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the grip inside is the control; this holds its drag and where it drops */}
+        <div
+          className="relative self-stretch"
+          data-testid="item"
+          data-label={item.label}
+          draggable={armed}
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = "move";
+            onDrag(at);
+          }}
+          onDragEnd={() => {
+            setArmed(false);
+            onDrag(null);
+          }}
+          onDragOver={(event) => {
+            if (dragging) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (dragging && !sameAt(dragging, at) && dragging.session === at.session)
+              change(
+                layoutEdits.placeItem(layout, dragging, {
+                  block: at.block ?? 0,
+                  item: at.item ?? 0,
+                }),
+              );
+            onDrag(null);
+          }}
+        >
+          <ExerciseCard
+            className="self-stretch focus-within:border-ring"
+            label={item.label}
+            name={title}
+            hasFault={Boolean(fault)}
+            {...(fault ? { fault } : {})}
+            gripPress={{
+              role: "button",
+              tabIndex: 0,
+              "aria-label": t("gym.programs.moveName", { name: item.label }),
+              className: "size-4 shrink-0 text-muted-foreground cursor-grab touch-none",
+              onPointerDown: () => setArmed(true),
+              onPointerUp: () => setArmed(false),
+              onKeyDown: keys,
+            }}
+            gymProgramsMorePress={{
+              "aria-label": t("gym.programs.moreFor", { name: item.label }),
+              onClick: () => setMenu(true),
+            }}
+            sets={
+              <>
+                {one ? (
+                  <SetTable
+                    layout={layout}
+                    at={{ ...at, ...one.at }}
+                    p={one.p}
+                    measure={measureOf(one.p)}
+                    change={change}
+                    rounds={rounds}
+                    each={each}
+                    asked={asked}
+                    onWrong={setWrong}
+                  />
+                ) : (
+                  all.map((x, n) => (
+                    <LevelSets
+                      // biome-ignore lint/suspicious/noArrayIndexKey: an exercise is its place in the item
+                      key={n}
+                      className="self-stretch"
+                      data-testid="level"
+                      level={levelLabel(x.at)}
+                      name={exerciseName(x.p, names)}
+                      sets={
+                        <SetTable
+                          layout={layout}
+                          at={{ ...at, ...x.at }}
+                          p={x.p}
+                          measure={measureOf(x.p)}
+                          change={change}
+                          rounds={rounds}
+                          each={false}
+                          asked={[]}
+                          labelled
+                          onWrong={setWrong}
+                        />
+                      }
+                    />
+                  ))
+                )}
+                {picking === "level" ? (
+                  <ExercisePicker
+                    label={t("gym.programs.level")}
+                    name={t("gym.programs.addALevelTo", { name: item.label })}
+                    useBankSearch={useBankSearch}
+                    onAddToBank={onAddToBank}
+                    onPick={(entry) => {
+                      change(layoutEdits.addLevel(layout, at, entry.id, entry.measure));
+                      setPicking(null);
+                    }}
+                    onClose={() => setPicking(null)}
+                  />
+                ) : null}
+              </>
+            }
+            actions={
+              <>
+                {one && !rounds ? (
+                  <CardAction
+                    label={t("gym.programs.addSet")}
+                    plus
+                    onPress={() => change(layoutEdits.addSet(layout, { ...at, ...one.at }))}
+                  />
+                ) : null}
+                {one && !rounds && one.p.sets.length > 1 ? (
+                  sameSets(one.p.sets) && !each ? (
+                    <CardAction label={t("gym.programs.eachSet")} onPress={() => setEach(true)} />
+                  ) : (
+                    <CardAction
+                      label={t("gym.programs.sameForAllSets")}
+                      onPress={() => {
+                        const first = one.p.sets[0];
+                        if (first)
+                          change(
+                            layoutEdits.setSets(
+                              layout,
+                              { ...at, ...one.at },
+                              one.p.sets.map(() => ({ ...first })),
+                            ),
+                          );
+                        setEach(false);
+                      }}
+                    />
+                  )
+                ) : null}
+                {item.kind === "levels" && item.levels.length < 5 ? (
+                  <CardAction
+                    label={t("gym.programs.addLevel")}
+                    plus
+                    onPress={() => setPicking("level")}
+                  />
+                ) : null}
+                {!note && !noting ? (
+                  <CardAction
+                    label={t("gym.programs.addNote")}
+                    plus
+                    onPress={() => setNoting(true)}
+                  />
+                ) : null}
+                {item.kind === "all" ? (
+                  <CardAction
+                    label={t("gym.programs.addLevels")}
+                    plus
+                    onPress={() => change(layoutEdits.setItemKind(layout, at, "levels"))}
+                  />
+                ) : null}
+              </>
+            }
+            hasNote={Boolean(note) || noting}
+            noteForEdit={
+              <Button
+                className="text-[13px] leading-4.5 font-medium text-muted-foreground"
+                variant="link"
+                size="inline"
+                aria-label={t("gym.programs.whoSeesTheNote")}
+                disabled={!note}
+                onClick={() =>
+                  note &&
+                  change(
+                    layoutEdits.setNote(layout, at, 0, { text: note.text, members: !note.members }),
+                  )
+                }
+              >
+                {note?.members ? t("gym.programs.forMembers") : t("gym.programs.forCoaches")}
+              </Button>
+            }
+            noteEdit={
+              <InlineEdit
+                key={note ? "note" : "new"}
+                className="max-w-full text-muted-foreground"
+                size="text"
+                label={t("gym.programs.noteOn", { name: item.label })}
+                state={note ? "rest" : "editing"}
+                value={note?.text ?? ""}
+                onValueChange={(text) => {
+                  setNoting(false);
+                  change(
+                    note
+                      ? layoutEdits.setNote(layout, at, 0, { ...note, text })
+                      : layoutEdits.addNote(layout, at, text),
+                  );
+                }}
+              />
+            }
+          />
+          <AnchoredMenu open={menu} onOpenChange={setMenu}>
+            {one ? (
+              <DropdownMenuItem onSelect={() => setPicking("swap")}>
+                {t("gym.programs.swapTheExercise")}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem onSelect={() => change(layoutEdits.duplicateItem(layout, at))}>
+              {t("gym.programs.duplicate")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!later.length} onSelect={() => setCopying(true)}>
+              {t("gym.programs.copyToLaterWeeks")}
+            </DropdownMenuItem>
+            {one
+              ? columnsToAdd(one.p.sets, shown).map((column) => (
+                  <DropdownMenuItem
+                    key={column.key}
+                    onSelect={() => {
+                      setAsked([...asked, column.key]);
+                      change(
+                        layoutEdits.setSets(
+                          layout,
+                          { ...at, ...one.at },
+                          one.p.sets.map(
+                            (set) => ({ ...set, ...columnStart(column.key) }) as SetTarget,
+                          ),
+                        ),
+                      );
+                    }}
+                  >
+                    {column.label}
+                  </DropdownMenuItem>
+                ))
+              : null}
+            {one && !rounds && one.p.sets.length > 1 ? (
+              <DropdownMenuItem
+                onSelect={() =>
+                  change(
+                    layoutEdits.removeSet(layout, {
+                      ...at,
+                      ...one.at,
+                      set: one.p.sets.length - 1,
+                    }),
+                  )
+                }
+              >
+                {t("gym.programs.removeTheLastSet")}
+              </DropdownMenuItem>
+            ) : null}
+            {item.kind === "levels"
+              ? item.levels.map((level, l) =>
+                  item.levels.length > 1 ? (
+                    <DropdownMenuItem
+                      key={level.level}
+                      onSelect={() => change(layoutEdits.removeLevel(layout, { ...at, level: l }))}
+                    >
+                      {t("gym.programs.removeLevelN", { level: level.level })}
+                    </DropdownMenuItem>
+                  ) : null,
+                )
+              : null}
+            {item.kind === "levels" ? (
+              <DropdownMenuItem onSelect={() => change(layoutEdits.setItemKind(layout, at, "all"))}>
+                {t("gym.programs.oneExerciseForEveryone")}
+              </DropdownMenuItem>
+            ) : null}
+            {note ? (
+              <DropdownMenuItem onSelect={() => change(layoutEdits.setNote(layout, at, 0, null))}>
+                {t("gym.programs.removeTheNote")}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => change(layoutEdits.takeItem(layout, at))}
+            >
+              {t("gym.programs.remove")}
+            </DropdownMenuItem>
+          </AnchoredMenu>
+        </div>
+      </PopoverAnchor>
+      <PopoverContent
+        align="end"
+        className="w-auto p-0"
+        // The menu it was opened from closes and hands the focus back: that is not leaving it.
+        onFocusOutside={(event) => event.preventDefault()}
       >
-        {t("gym.programs.moveUp")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={
-          index === (block?.items.length ?? 1) - 1 &&
-          (at.block ?? 0) ===
-            (layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks.length ?? 1) - 1
-        }
-        onSelect={() => run(moveBy(layout, at, 1))}
-      >
-        {t("gym.programs.moveDown")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={!other.later.length}
-        onSelect={() => run(layoutEdits.copyItemToWeeks(layout, at, other.later))}
-      >
-        {t("gym.programs.copyToOtherWeeks")}
-      </DropdownMenuItem>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        onSelect={() => run(layoutEdits.removeItem(layout, at))}
-      >
-        {t("gym.programs.remove")}
-      </DropdownMenuItem>
-    </>
+        {copying ? (
+          <CopyToWeeks
+            layout={layout}
+            title={t("gym.programs.copyNameToLaterWeeks", { name: `${item.label} · ${title}` })}
+            weeks={later}
+            chosen={later.slice(0, 1)}
+            rules={copyRulesOf(item)}
+            preview={(week, rule) =>
+              previewLine(prescriptionsOf(progressed(item, rule, week - at.week))[0]?.p.sets ?? [])
+            }
+            where={(weeks) => {
+              const there = weeks.some((w) =>
+                layout.weeks[w]?.sessions[at.session ?? -1]?.blocks
+                  .find((b) => b.label === block.label)
+                  ?.items.some((i) => i.label === item.label),
+              );
+              return t(there ? "gym.programs.goesOnAsInPlace" : "gym.programs.goesOnAs", {
+                day: dayName(session.day),
+                label: item.label,
+              });
+            }}
+            onCopy={(weeks, rule) => {
+              change(layoutEdits.copyItemToWeeks(layout, at, weeks, rule));
+              setCopying(false);
+            }}
+            onCancel={() => setCopying(false)}
+          />
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -278,323 +1052,219 @@ export function moveBy(layout: Layout, at: At, by: -1 | 1): Layout {
   const i = at.item ?? 0;
   const block = session?.blocks[b];
   if (!session || !block) return layout;
-  if (by < 0 && i > 0) return layoutEdits.moveItem(layout, at, { block: b, item: i - 1 });
+  if (by < 0 && i > 0) return layoutEdits.placeItem(layout, at, { block: b, item: i - 1 });
   if (by > 0 && i < block.items.length - 1)
-    return layoutEdits.moveItem(layout, at, { block: b, item: i + 1 });
+    return layoutEdits.placeItem(layout, at, { block: b, item: i + 1 });
   const to = b + by;
   const target = session.blocks[to];
   if (!target) return layout;
-  return layoutEdits.moveItem(layout, at, { block: to, item: by < 0 ? target.items.length : 0 });
+  return layoutEdits.placeItem(layout, at, { block: to, item: by < 0 ? target.items.length : 0 });
 }
 
-/** One item of a block: its row, chosen by pressing it, moved by drag or Alt and an arrow key. */
-function ItemLine({
+// --- A session --------------------------------------------------------------------------------------
+
+/** The rounds a block may be done in, as its Select lists them. */
+const ROUNDS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+/** One block of a session: its rounds when it is done in rounds, its cards, and where a new one goes. */
+function BlockPart({
   layout,
   at,
-  item,
   names,
   faults,
-  chosen,
-  onChoose,
   change,
+  useBankSearch,
+  onAddToBank,
   dragging,
   onDrag,
-  onSwap,
 }: {
   layout: Layout;
   at: At;
-  item: Item;
   names: BankNames | null;
   faults: ReadonlyMap<string, string>;
-  chosen: boolean;
-  onChoose: () => void;
   change: Change;
+  useBankSearch: UseBankSearch;
+  onAddToBank?: AddToBank | undefined;
   dragging: At | null;
   onDrag: (at: At | null) => void;
-  onSwap: () => void;
 }) {
-  const [menu, setMenu] = useState(false);
-  const row = itemRow(item, names, faultsUnder(faults, pathOf(at)));
-  const keys = (e: KeyboardEvent) => {
-    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-    e.preventDefault();
-    change(moveBy(layout, at, e.key === "ArrowUp" ? -1 : 1));
+  const phone = useIsMobile();
+  const [adding, setAdding] = useState(false);
+  const block = layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1];
+  if (!block) return null;
+  const rounds = inRounds(block);
+  // An exercise of a block done in rounds has one target a round: its other sets go.
+  const setRounds = (n: number | null) => {
+    let next = layoutEdits.setBlock(layout, at, { rounds: n });
+    if (n && !rounds)
+      block.items.forEach((item, i) => {
+        for (const x of prescriptionsOf(item)) {
+          const first = x.p.sets[0];
+          if (first && x.p.sets.length > 1)
+            next = layoutEdits.setSets(next, { ...at, item: i, ...x.at }, [first]);
+        }
+      });
+    change(next);
   };
   return (
-    // A row is moved by dragging it onto another, or by Alt and an arrow key where it has the focus.
-    // biome-ignore lint/a11y/noStaticElementInteractions: the row inside is the control; this holds its drag and keys
-    <div
-      className="relative self-stretch"
-      data-testid="item"
-      data-label={item.label}
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        onDrag(at);
-      }}
-      onDragEnd={() => onDrag(null)}
-      onDragOver={(e) => {
-        if (dragging) e.preventDefault();
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        if (dragging && !sameAt(dragging, at) && dragging.session === at.session)
-          change(
-            layoutEdits.moveItem(layout, dragging, { block: at.block ?? 0, item: at.item ?? 0 }),
-          );
-        onDrag(null);
-      }}
-      onKeyDown={keys}
-    >
-      <OutlineRow
-        className={row.tone === "check" ? "self-stretch w-full" : "w-full"}
-        state={chosen ? "selected" : "rest"}
-        tone={row.tone}
-        label={row.label}
-        title={row.title}
-        hasTag={Boolean(row.tag)}
-        tag={row.tag}
-        hasFacts={Boolean(row.facts)}
-        facts={row.facts}
-        hasUnder={row.under.length > 0}
-        under={row.under.map((u) => (
-          <OutlineSubRow
-            key={u.id}
-            className="self-stretch"
-            label={u.label}
-            title={u.title}
-            facts={u.facts}
-          />
-        ))}
-        hasNote={Boolean(row.note)}
-        note={row.note}
-        hasNoteFor={Boolean(row.noteFor)}
-        noteFor={row.noteFor}
-        hasMore
-        moreLabel={t("gym.programs.moreFor", { name: item.label })}
-        onMore={() => setMenu(true)}
-        onPress={onChoose}
-      />
-      <AnchoredMenu open={menu} onOpenChange={setMenu}>
-        <RowMenu
-          layout={layout}
-          at={at}
-          change={change}
-          onSwap={onSwap}
-          onClose={() => setMenu(false)}
-        />
-      </AnchoredMenu>
-    </div>
+    <OutlineGroup
+      className="self-stretch max-w-190"
+      data-testid="block"
+      data-label={block.label}
+      label={block.label}
+      hasNote={Boolean(block.roundsText)}
+      note={block.roundsText}
+      rows={
+        <div className="flex flex-col gap-2 pt-3 self-stretch">
+          {rounds && block.rounds ? (
+            <Select
+              value={String(block.rounds)}
+              onValueChange={(value) => setRounds(value === "none" ? null : Number(value))}
+            >
+              <SelectTrigger
+                className={phone ? "h-11 w-35" : "h-8 w-35"}
+                size={phone ? "touch" : "sm"}
+                aria-label={t("gym.programs.roundsOfBlock", { block: block.label })}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ROUNDS.map((n) => (
+                  <SelectItem key={n} value={String(n)}>
+                    {t("gym.programs.nRounds", { n })}
+                  </SelectItem>
+                ))}
+                <SelectItem value="none">{t("gym.programs.noRounds")}</SelectItem>
+              </SelectContent>
+            </Select>
+          ) : null}
+          {block.items.map((item, i) => (
+            <ItemCard
+              key={item.label}
+              layout={layout}
+              at={{ ...at, item: i }}
+              item={item}
+              names={names}
+              faults={faults}
+              change={change}
+              useBankSearch={useBankSearch}
+              onAddToBank={onAddToBank}
+              dragging={dragging}
+              onDrag={onDrag}
+            />
+          ))}
+          {adding ? (
+            <ExercisePicker
+              label={`${block.label}${block.items.length + 1}`}
+              name={t("gym.programs.addAnItemToBlock", { block: block.label })}
+              useBankSearch={useBankSearch}
+              onAddToBank={onAddToBank}
+              onPick={(entry) => {
+                change(
+                  rounds
+                    ? oneSetEach(layoutEdits.addItem(layout, at, entry.id, entry.measure), at)
+                    : layoutEdits.addItem(layout, at, entry.id, entry.measure),
+                );
+                setAdding(false);
+              }}
+              onClose={() => setAdding(false)}
+            />
+          ) : (
+            <div className="flex gap-2 items-center self-stretch">
+              <InsertPoint label={t("gym.programs.exercise")} onPress={() => setAdding(true)} />
+              {rounds ? null : (
+                <InsertPoint label={t("gym.programs.rounds")} onPress={() => setRounds(3)} />
+              )}
+            </div>
+          )}
+        </div>
+      }
+    />
   );
 }
 
-/** A session's menu (no design of its own: the row menu's pattern): what the old editor offered. */
+/** The last item of a block left with one set: an exercise added to a block done in rounds. */
+function oneSetEach(layout: Layout, at: At): Layout {
+  const block = layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1];
+  const i = (block?.items.length ?? 0) - 1;
+  const item = block?.items[i];
+  const first = item ? prescriptionsOf(item)[0] : undefined;
+  if (!first?.p.sets[0]) return layout;
+  return layoutEdits.setSets(layout, { ...at, item: i, ...first.at }, [first.p.sets[0]]);
+}
+
+/** What a session's more button opens: copying it or its week to other weeks, its day, and removing it. */
 function SessionMenu({
   layout,
   at,
   change,
-  onEdit,
-  onClose,
+  onCopy,
 }: {
   layout: Layout;
   at: At;
   change: Change;
-  onEdit: () => void;
-  onClose: () => void;
+  onCopy: (what: "session" | "week") => void;
 }) {
-  const count = layout.weeks[at.week]?.sessions.length ?? 0;
-  const later = layout.weeks.length - at.week - 1;
-  const run = (next: Layout) => {
-    change(next);
-    onClose();
-  };
+  const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
+  const others = layout.weeks.length > 1;
+  if (!session) return null;
   return (
     <>
-      <DropdownMenuItem onSelect={onEdit}>{t("gym.programs.editTheSession")}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => run(layoutEdits.copySession(layout, at))}>
-        {t("gym.programs.copyTheSession")}
+      <DropdownMenuItem disabled={!others} onSelect={() => onCopy("session")}>
+        {t("gym.programs.copyThisSessionToOtherWeeks")}
       </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={!later}
-        onSelect={() => {
-          let next = layout;
-          for (let w = at.week + 1; w < layout.weeks.length; w += 1)
-            next = layoutEdits.copySession(next, at, w);
-          run(next);
-        }}
-      >
-        {later === 1
-          ? t("gym.programs.copyToTheNextWeek")
-          : t("gym.programs.copyToTheFollowingWeeks", { count: later })}
+      <DropdownMenuItem disabled={!others} onSelect={() => onCopy("week")}>
+        {t("gym.programs.copyWeekToOtherWeeks", { n: at.week + 1 })}
       </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={(at.session ?? 0) === 0}
-        onSelect={() =>
-          run(layoutEdits.moveSession(layout, at.week, at.session ?? 0, (at.session ?? 0) - 1))
-        }
-      >
-        {t("gym.programs.moveUp")}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        disabled={(at.session ?? 0) >= count - 1}
-        onSelect={() =>
-          run(layoutEdits.moveSession(layout, at.week, at.session ?? 0, (at.session ?? 0) + 1))
-        }
-      >
-        {t("gym.programs.moveDown")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => run(layoutEdits.addSession(layout, at.week))}>
+      <DropdownMenuSeparator />
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>{t("gym.programs.day")}</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          <DropdownMenuRadioGroup
+            value={String(session.day)}
+            onValueChange={(day) =>
+              change(layoutEdits.setSession(layout, at, { day: Number(day) }))
+            }
+          >
+            {[1, 2, 3, 4, 5, 6, 7].map((day) => (
+              <DropdownMenuRadioItem key={day} value={String(day)}>
+                {dayName(day)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuItem onSelect={() => change(layoutEdits.addSession(layout, at.week))}>
         {t("gym.programs.addASession")}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         variant="destructive"
-        onSelect={() => run(layoutEdits.removeSession(layout, at))}
+        onSelect={() => change(layoutEdits.removeSession(layout, at))}
       >
-        {t("gym.programs.removeTheSession")}
+        {t("gym.programs.removeThisSession")}
       </DropdownMenuItem>
     </>
   );
 }
 
-/** One session of the open week: its title, warm-up, blocks of items and "+ Block". */
-function SessionPart({
-  layout,
-  at,
-  names,
-  faults,
-  chosen,
-  onChoose,
-  change,
-  useBankSearch,
-  dragging,
-  onDrag,
-}: {
-  layout: Layout;
-  at: At;
-  names: BankNames | null;
-  faults: ReadonlyMap<string, string>;
-  chosen: Chosen | null;
-  onChoose: (chosen: Chosen) => void;
-  change: Change;
-  useBankSearch: UseBankSearch;
-  dragging: At | null;
-  onDrag: (at: At | null) => void;
-}) {
-  const [menu, setMenu] = useState(false);
-  const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
-  if (!session) return null;
-  const warmup = session.warmup?.text?.trim();
-  const id = `session-${at.week}-${at.session}`;
-  return (
-    <div className="relative self-stretch" id={id} data-testid="session">
-      <ProgramSession
-        className="self-stretch"
-        title={
-          <SessionTitle
-            className="self-stretch max-w-190"
-            when={sessionWhen(layout, at.week, at.session ?? 0)}
-            title={session.name}
-            hasFocus={Boolean(session.focus)}
-            focus={session.focus}
-            hasMore
-            gymProgramsBookClassPress={{
-              "aria-label": t("gym.programs.moreFor", { name: session.name }),
-              onClick: () => setMenu(true),
-            }}
-          />
-        }
-        warmUp={
-          warmup ? (
-            <OutlineGroup
-              className="self-stretch max-w-190"
-              label={t("gym.programs.warmUp")}
-              hasNote={false}
-              rows={<OutlineText className="self-stretch" text={warmup} />}
-            />
-          ) : null
-        }
-        blocks={session.blocks.map((block, b) => {
-          const blockAt = { ...at, block: b };
-          return (
-            <OutlineGroup
-              key={block.label}
-              className="self-stretch max-w-190"
-              label={block.label}
-              hasNote={Boolean(roundsWords(block))}
-              note={roundsWords(block)}
-              rows={
-                <>
-                  {block.items.map((item, i) => {
-                    const itemAt = { ...blockAt, item: i };
-                    return (
-                      <ItemLine
-                        key={item.label}
-                        layout={layout}
-                        at={itemAt}
-                        item={item}
-                        names={names}
-                        faults={faults}
-                        chosen={chosen?.kind === "item" && sameAt(chosen.at, itemAt)}
-                        onChoose={() => onChoose({ kind: "item", at: itemAt })}
-                        change={change}
-                        dragging={dragging}
-                        onDrag={onDrag}
-                        onSwap={() => onChoose({ kind: "item", at: itemAt })}
-                      />
-                    );
-                  })}
-                  <AddExercise
-                    useBankSearch={useBankSearch}
-                    label={t("gym.programs.addAnItemToBlock", { block: block.label })}
-                    onPick={(entry) =>
-                      change(layoutEdits.addItem(layout, blockAt, entry.id, entry.measure))
-                    }
-                  />
-                </>
-              }
-            />
-          );
-        })}
-        insertPointPress={{ onPress: () => change(layoutEdits.addBlock(layout, at)) }}
-      />
-      <AnchoredMenu open={menu} onOpenChange={setMenu}>
-        <SessionMenu
-          layout={layout}
-          at={at}
-          change={change}
-          onEdit={() => {
-            setMenu(false);
-            onChoose({ kind: "session", at });
-          }}
-          onClose={() => setMenu(false)}
-        />
-      </AnchoredMenu>
-    </div>
-  );
-}
-
-/** "No sessions yet": the design's empty program (no weeks yet), for a week with nothing in it. */
+/** "No sessions yet": a week with nothing in it, and the one action that fills it. */
 function EmptyWeek({ layout, week, change }: { layout: Layout; week: number; change: Change }) {
+  const phone = useIsMobile();
   return (
     <PanelStack
-      className="w-100"
+      className="w-100 max-w-full"
       content={
         <>
           <PanelNote className="self-stretch" text={t("gym.programs.noSessionsYet")} />
-          <PanelRow
-            className="self-stretch"
-            content={
-              <Button
-                className="h-8"
-                variant="outline"
-                size="sm"
-                onClick={() => change(layoutEdits.addSession(layout, week))}
-              >
-                {t("gym.programs.addSession")}
-              </Button>
-            }
-          />
+          <Button
+            className={phone ? "h-11" : "h-8"}
+            variant="outline"
+            size={phone ? "touch" : "sm"}
+            onClick={() => change(layoutEdits.addSession(layout, week))}
+          >
+            {t("gym.programs.addSession")}
+          </Button>
         </>
       }
     />
@@ -603,1254 +1273,290 @@ function EmptyWeek({ layout, week, change }: { layout: Layout; week: number; cha
 
 export interface ProgramDocumentProps {
   layout: Layout;
-  week: number;
-  names: BankNames | null;
-  faults: ReadonlyMap<string, string>;
-  checks: CheckData[];
-  chosen: Chosen | null;
-  onChoose: (chosen: Chosen) => void;
-  onCheck: (check: CheckData) => void;
-  change: Change;
-  useBankSearch: UseBankSearch;
-  /** The last change could not be saved for a reason the host gave no place for (or none). */
-  notSaved: { message: string; onRetry: () => void } | null;
-}
-
-/** The open week as the desk draws it: what is still to check, then each session in turn. */
-export function ProgramDocument({
-  layout,
-  week,
-  names,
-  faults,
-  checks,
-  chosen,
-  onChoose,
-  onCheck,
-  change,
-  useBankSearch,
-  notSaved,
-}: ProgramDocumentProps) {
-  const [dragging, setDragging] = useState<At | null>(null);
-  const sessions = layout.weeks[week]?.sessions ?? [];
-  return (
-    <>
-      {notSaved ? (
-        <Alert className="self-stretch max-w-190" variant="destructive" data-testid="save-refused">
-          <AlertTitle>{t("gym.programs.yourLastChangeIsNotSaved")}</AlertTitle>
-          <AlertDescription>{notSaved.message}</AlertDescription>
-          <AlertAction>
-            <Button className="h-8" variant="outline" size="sm" onClick={notSaved.onRetry}>
-              {t("gym.programs.tryAgain")}
-            </Button>
-          </AlertAction>
-        </Alert>
-      ) : null}
-      {checks.length ? (
-        <ToCheck
-          className="self-stretch max-w-190"
-          title={t("gym.programs.toCheck")}
-          value={checks.length}
-          items={checks.map((c) => (
-            <ToCheckItem
-              key={c.id}
-              className="self-stretch"
-              where={c.where}
-              what={c.problem}
-              hasAction={Boolean(c.action)}
-              action={c.action}
-              onAction={() => onCheck(c)}
-            />
-          ))}
-        />
-      ) : null}
-      {sessions.length ? (
-        sessions.map((_, s) => (
-          <SessionPart
-            // biome-ignore lint/suspicious/noArrayIndexKey: a week's sessions have no id: their place is theirs
-            key={`${week}-${s}`}
-            layout={layout}
-            at={{ week, session: s }}
-            names={names}
-            faults={faults}
-            chosen={chosen}
-            onChoose={onChoose}
-            change={change}
-            useBankSearch={useBankSearch}
-            dragging={dragging}
-            onDrag={setDragging}
-          />
-        ))
-      ) : (
-        <EmptyWeek layout={layout} week={week} change={change} />
-      )}
-    </>
-  );
-}
-
-// --- The phone's session ----------------------------------------------------------------------------
-
-export interface PhoneSessionProps {
-  layout: Layout;
   /** The session shown, and where it is. */
   at: At;
   names: BankNames | null;
   faults: ReadonlyMap<string, string>;
-  onShow: (at: At) => void;
-  onChoose: (at: At) => void;
   change: Change;
+  useBankSearch: UseBankSearch;
+  onAddToBank?: AddToBank | undefined;
+  /** Another session is chosen (the phone's list of sessions). */
+  onShow: (at: At) => void;
+  /** The last change could not be saved for a reason the host gave no place for (or none). */
+  notSaved: { message: string; onRetry: () => void } | null;
 }
 
 /**
- * The phone's program (the design's "A program · phone"): one session at a time, chosen from a
- * list, its warm-up and its blocks; a row opens its item in a sheet.
+ * The open session, edited where it stands: its name and focus, its warm-up, each block's cards,
+ * and where a new block goes. On a phone its title is the list of the program's sessions.
  */
-export function PhoneSession({
+export function ProgramDocument({
   layout,
   at,
   names,
   faults,
-  onShow,
-  onChoose,
   change,
-}: PhoneSessionProps) {
+  useBankSearch,
+  onAddToBank,
+  onShow,
+  notSaved,
+}: ProgramDocumentProps) {
+  const phone = useIsMobile();
+  const [dragging, setDragging] = useState<At | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [copying, setCopying] = useState<"session" | "week" | null>(null);
+  const [newBlock, setNewBlock] = useState(false);
+  const [warming, setWarming] = useState(false);
   const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
+  const refused = notSaved ? (
+    <Alert className="self-stretch max-w-190" variant="destructive" data-testid="save-refused">
+      <AlertTitle>{t("gym.programs.yourLastChangeIsNotSaved")}</AlertTitle>
+      <AlertDescription>{notSaved.message}</AlertDescription>
+      <AlertAction>
+        <Button className="h-8" variant="outline" size="sm" onClick={notSaved.onRetry}>
+          {t("gym.programs.tryAgain")}
+        </Button>
+      </AlertAction>
+    </Alert>
+  ) : null;
   const all = layout.weeks.flatMap((w, wi) =>
     w.sessions.map((_, si) => ({ week: wi, session: si })),
   );
-  const value = `${at.week}:${at.session ?? 0}`;
+  const chooser =
+    phone && all.length ? (
+      <Select
+        value={session ? `${at.week}:${at.session ?? 0}` : ""}
+        onValueChange={(value) => {
+          const [w, s] = value.split(":").map(Number);
+          onShow({ week: w ?? 0, session: s ?? 0 });
+        }}
+      >
+        <SelectTrigger
+          className="h-11 self-stretch"
+          size="touch"
+          aria-label={t("gym.programs.session")}
+        >
+          <SelectValue placeholder={t("gym.programs.chooseASession")} />
+        </SelectTrigger>
+        <SelectContent>
+          {all.map((x) => (
+            <SelectItem key={`${x.week}:${x.session}`} value={`${x.week}:${x.session}`}>
+              {sessionChoice(layout, x.week, x.session)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
   if (!session)
     return (
-      <PanelStack
-        className="self-stretch"
-        content={
-          <>
-            <PanelNote className="self-stretch" text={t("gym.programs.noSessionsYet")} />
-            <Button
-              className="h-11 self-stretch w-auto"
-              variant="outline"
-              size="touch"
-              onClick={() => change(layoutEdits.addSession(layout, at.week))}
-            >
-              {t("gym.programs.addSession")}
-            </Button>
-          </>
-        }
-      />
-    );
-  const warmup = session.warmup?.text?.trim();
-  return (
-    <ProgramSession
-      className="self-stretch"
-      addBlock={false}
-      title={
-        <Select
-          value={value}
-          onValueChange={(v) => {
-            const [w, s] = v.split(":").map(Number);
-            onShow({ week: w ?? 0, session: s ?? 0 });
-          }}
-        >
-          <SelectTrigger className="h-11 self-stretch" size="touch" aria-label="Session">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {all.map((x) => (
-              <SelectItem key={`${x.week}:${x.session}`} value={`${x.week}:${x.session}`}>
-                {sessionChoice(layout, x.week, x.session)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      }
-      warmUp={
-        warmup ? (
-          <OutlineGroup
-            className="self-stretch"
-            label={t("gym.programs.warmUp")}
-            hasNote={false}
-            rows={<OutlineText className="self-stretch" text={warmup} />}
-          />
-        ) : null
-      }
-      blocks={session.blocks.map((block, b) => (
-        <OutlineGroup
-          key={block.label}
-          className="self-stretch"
-          label={block.label}
-          hasNote={Boolean(roundsWords(block))}
-          note={roundsWords(block)}
-          rows={block.items.map((item, i) => {
-            const itemAt = { ...at, block: b, item: i };
-            const row = itemRow(item, names, faultsUnder(faults, pathOf(itemAt)));
-            return (
-              <div
-                key={item.label}
-                className="self-stretch"
-                data-testid="item"
-                data-label={item.label}
-              >
-                <OutlineRow
-                  className="w-full"
-                  state="rest"
-                  tone={row.tone}
-                  label={row.label}
-                  title={row.title}
-                  hasTag={Boolean(row.tag)}
-                  tag={row.tag}
-                  hasFacts={Boolean(row.facts)}
-                  facts={row.facts}
-                  hasUnder={row.under.length > 0}
-                  under={row.under.map((u) => (
-                    <OutlineSubRow
-                      key={u.id}
-                      className="self-stretch"
-                      label={u.label}
-                      title={u.title}
-                      facts={u.facts}
-                    />
-                  ))}
-                  hasNote={Boolean(row.note)}
-                  note={row.note}
-                  hasNoteFor={false}
-                  hasMore={false}
-                  onPress={() => onChoose(itemAt)}
-                />
-              </div>
-            );
-          })}
-        />
-      ))}
-    />
-  );
-}
-
-// --- The side panel ---------------------------------------------------------------------------------
-
-/** A set line's cells, each typed in place; a value that cannot be read is kept and shown as such. */
-function SetCells({
-  set,
-  count,
-  setNumber,
-  onSet,
-  onCount,
-}: {
-  set: SetTarget;
-  count?: number;
-  setNumber?: number;
-  onSet: (values: Record<string, number | string | undefined>) => void;
-  onCount?: (count: number) => void;
-}) {
-  const [wrong, setWrong] = useState<{ key: string; value: string; message: string } | null>(null);
-  return (
-    <>
-      {setCells(set, count).map((cell) => {
-        const bad = wrong?.key === cell.key ? wrong : null;
-        return (
-          <SetCell
-            key={cell.key}
-            className="min-w-0 flex-1"
-            state={bad ? "invalid" : cell.value ? "rest" : "none"}
-            hasLabel={setNumber === undefined || setNumber === 1}
-            label={cell.label}
-            hasUnit={Boolean(cell.unit)}
-            unit={cell.unit}
-            value={bad ? bad.value : cell.value || "—"}
-            whole={cell.whole}
-            name={
-              setNumber
-                ? t("gym.programs.cellOfSet", { cell: cell.label, n: setNumber })
-                : cell.label
-            }
-            onValueChange={(text) => {
-              const read = readCell(cell.key, text === "—" ? "" : text);
-              if (!read.ok) {
-                setWrong({ key: cell.key, value: text, message: read.message });
-                return;
-              }
-              setWrong(null);
-              if (read.count !== undefined) onCount?.(read.count);
-              else onSet(read.values);
-            }}
-          />
-        );
-      })}
-      {wrong ? (
-        <FieldError className="basis-full" data-testid="fault">
-          {wrong.message}
-        </FieldError>
-      ) : null}
-    </>
-  );
-}
-
-/** A prescription's sets: one line for them all when they are the same, else a line each. */
-function SetsGroup({
-  layout,
-  at,
-  p,
-  change,
-  each,
-  onEach,
-}: {
-  layout: Layout;
-  at: At;
-  p: Prescription;
-  change: Change;
-  each: boolean;
-  onEach: (each: boolean) => void;
-}) {
-  const same = sameSets(p.sets) && !each;
-  const first = p.sets[0];
-  if (!first) return null;
-  const setAll = (values: Record<string, number | string | undefined>) =>
-    change(
-      layoutEdits.setSets(
-        layout,
-        at,
-        p.sets.map((s) => ({ ...s, ...values }) as SetTarget),
-      ),
-    );
-  if (same)
-    return (
       <>
-        <SetLine
-          className="self-stretch"
-          data-testid="sets"
-          cells={
-            <SetCells
-              set={first}
-              count={p.sets.length}
-              onSet={setAll}
-              onCount={(n) =>
-                change(
-                  layoutEdits.setSets(
-                    layout,
-                    at,
-                    Array.from({ length: n }, () => ({ ...first })),
-                  ),
-                )
-              }
-            />
-          }
-        />
-        <PanelRow
-          className="self-stretch"
-          content={
-            <>
-              <PanelText
-                className="min-w-0 flex-1"
-                text={
-                  p.sets.length === 1
-                    ? t("gym.programs.oneSet")
-                    : t("gym.programs.allSetsAreTheSame", { count: p.sets.length })
-                }
-              />
-              {p.sets.length > 1 ? (
-                <Button variant="link" size="inline" onClick={() => onEach(true)}>
-                  {t("gym.programs.setEachOne")}
-                </Button>
-              ) : null}
-            </>
-          }
-        />
+        {refused}
+        {chooser}
+        <EmptyWeek layout={layout} week={at.week} change={change} />
       </>
     );
+  const warmup = session.warmup?.text?.trim() ?? "";
+  const others = layout.weeks.map((_, w) => w).filter((w) => w !== at.week);
+  const dayWords = dayName(session.day);
   return (
     <>
-      {p.sets.map((set, n) => (
-        <SetLine
-          // biome-ignore lint/suspicious/noArrayIndexKey: a set is its place in the prescription
-          key={`set-${n}`}
-          className="self-stretch"
-          data-testid="sets"
-          hasSet
-          set={String(n + 1)}
-          cells={
-            <SetCells
-              set={set}
-              setNumber={n + 1}
-              onSet={(values) =>
-                change(layoutEdits.setSet(layout, { ...at, set: n }, values as Partial<SetTarget>))
-              }
-            />
+      {refused}
+      <div
+        className="relative self-stretch"
+        id={`session-${at.week}-${at.session}`}
+        data-testid="session"
+      >
+        <ProgramSession
+          className="self-stretch overflow-visible"
+          title={
+            <>
+              {chooser}
+              <Popover open={copying !== null} onOpenChange={(open) => !open && setCopying(null)}>
+                <PopoverAnchor asChild>
+                  <div className="relative self-stretch max-w-190">
+                    <SessionTitle
+                      className="self-stretch"
+                      when={sessionWhen(layout, at.week, at.session ?? 0)}
+                      title={session.name}
+                      sessionNameEdit={
+                        <InlineEdit
+                          className="-ml-1.5"
+                          label={t("gym.programs.sessionName")}
+                          value={session.name}
+                          onValueChange={(name) =>
+                            change(layoutEdits.setSession(layout, at, { name }))
+                          }
+                        />
+                      }
+                      hasFocus
+                      focus={session.focus}
+                      focusEdit={
+                        <InlineEdit
+                          className="-ml-1.5 text-muted-foreground"
+                          size="text"
+                          label={t("gym.programs.focus")}
+                          value={session.focus || t("gym.programs.addAFocus")}
+                          onValueChange={(focus) =>
+                            change(layoutEdits.setSession(layout, at, { focus }))
+                          }
+                        />
+                      }
+                      hasMore
+                      gymProgramsBookClassPress={{
+                        "aria-label": t("gym.programs.moreFor", { name: session.name }),
+                        onClick: () => setMenu(true),
+                      }}
+                    />
+                    <AnchoredMenu open={menu} onOpenChange={setMenu}>
+                      <SessionMenu layout={layout} at={at} change={change} onCopy={setCopying} />
+                    </AnchoredMenu>
+                  </div>
+                </PopoverAnchor>
+                <PopoverContent
+                  align="end"
+                  className="w-auto p-0"
+                  // The menu it was opened from closes and hands the focus back: that is not leaving it.
+                  onFocusOutside={(event) => event.preventDefault()}
+                >
+                  {copying ? (
+                    <CopyToWeeks
+                      layout={layout}
+                      title={
+                        copying === "session"
+                          ? t("gym.programs.copyNameToOtherWeeks", {
+                              name: `${dayWords} · ${session.name}`,
+                            })
+                          : t("gym.programs.copyWeekToOtherWeeks", { n: at.week + 1 })
+                      }
+                      weeks={others}
+                      chosen={others.filter((w) => w === at.week + 1)}
+                      where={(weeks) =>
+                        copying === "week"
+                          ? t("gym.programs.takesThePlaceOfEverySession")
+                          : weeks.some((w) =>
+                                layout.weeks[w]?.sessions.some((s) => s.day === session.day),
+                              )
+                            ? t("gym.programs.goesOnDayInPlace", { day: dayWords })
+                            : t("gym.programs.goesOnDay", { day: dayWords })
+                      }
+                      onCopy={(weeks) => {
+                        change(
+                          copying === "session"
+                            ? layoutEdits.copySessionToWeeks(layout, at, weeks)
+                            : layoutEdits.copyWeekToWeeks(layout, at.week, weeks),
+                        );
+                        setCopying(null);
+                      }}
+                      onCancel={() => setCopying(null)}
+                    />
+                  ) : null}
+                </PopoverContent>
+              </Popover>
+            </>
           }
-        />
-      ))}
-      <PanelRow
-        className="self-stretch"
-        content={
-          <>
-            <Button
-              variant="link"
-              size="inline"
-              onClick={() => change(layoutEdits.addSet(layout, at))}
-            >
-              {t("gym.programs.addASet")}
-            </Button>
-            {p.sets.length > 1 ? (
-              <Button
-                variant="link"
-                size="inline"
-                onClick={() =>
-                  change(layoutEdits.removeSet(layout, { ...at, set: p.sets.length - 1 }))
+          warmUp={
+            warmup || warming ? (
+              <OutlineGroup
+                className="self-stretch max-w-190"
+                label={t("gym.programs.warmUp")}
+                hasNote={false}
+                rows={
+                  <OutlineBody
+                    className="self-stretch"
+                    content={
+                      <InlineEdit
+                        key={warmup ? "warm-up" : "new"}
+                        className="max-w-full"
+                        size="text"
+                        label={t("gym.programs.warmUp")}
+                        state={warmup ? "rest" : "editing"}
+                        value={warmup}
+                        onValueChange={(text) => {
+                          setWarming(false);
+                          change(layoutEdits.setWarmup(layout, at, text));
+                        }}
+                      />
+                    }
+                  />
                 }
-              >
-                {t("gym.programs.removeTheLastSet")}
-              </Button>
-            ) : null}
-            <span className="min-w-0 flex-1" />
-            <Button
-              variant="link"
-              size="inline"
-              onClick={() => {
-                change(
-                  layoutEdits.setSets(
-                    layout,
-                    at,
-                    p.sets.map(() => ({ ...first })),
-                  ),
-                );
-                onEach(false);
-              }}
-            >
-              {t("gym.programs.makeThemTheSame")}
-            </Button>
-          </>
-        }
-      />
-    </>
-  );
-}
-
-/** The sets of the prescription at `at` (a weeks cell's): one line, or a line each. */
-export function PrescriptionSets({
-  layout,
-  at,
-  change,
-}: {
-  layout: Layout;
-  at: At;
-  change: Change;
-}) {
-  const [each, setEach] = useState(false);
-  let p: Prescription;
-  try {
-    p = prescriptionAt(layout, { ...at, exercise: at.exercise ?? 0 });
-  } catch {
-    return null;
-  }
-  return (
-    <SetsGroup
-      layout={layout}
-      at={{ ...at, exercise: at.exercise ?? 0 }}
-      p={p}
-      change={change}
-      each={each}
-      onEach={setEach}
-    />
-  );
-}
-
-/** A note on the item, for coaches unless shown to members: its words edited in place. */
-function NoteGroup({
-  layout,
-  at,
-  item,
-  change,
-}: {
-  layout: Layout;
-  at: At;
-  item: Item;
-  change: Change;
-}) {
-  const note = item.notes?.[0];
-  const label = note?.members ? t("gym.programs.noteForMembers") : t("gym.programs.noteForCoaches");
-  return (
-    <PanelGroup
-      className="self-stretch"
-      label={label}
-      content={
-        <InlineEdit
-          size="text"
-          label={label}
-          value={note?.text ?? ""}
-          onValueChange={(text) =>
-            change(
-              note
-                ? layoutEdits.setNote(layout, at, 0, text.trim() ? { ...note, text } : null)
-                : text.trim()
-                  ? layoutEdits.addNote(layout, at, text)
-                  : layout,
+              />
+            ) : (
+              <InsertPoint label={t("gym.programs.warmUp")} onPress={() => setWarming(true)} />
             )
           }
-        />
-      }
-    />
-  );
-}
-
-/** The design's "Other weeks": whether the item is the same in the weeks after, and copying it on. */
-function OtherWeeks({
-  layout,
-  at,
-  change,
-  touch,
-}: {
-  layout: Layout;
-  at: At;
-  change: Change;
-  touch?: boolean;
-}) {
-  const other = otherWeeksOf(layout, at);
-  return (
-    <PanelGroup
-      className="self-stretch"
-      label={t("gym.programs.otherWeeks")}
-      content={
-        <>
-          <PanelText className="self-stretch" text={other.text} />
-          {other.later.length && other.same.length < other.later.length ? (
-            <Button
-              className={touch ? "h-11" : "h-8"}
-              variant="outline"
-              size={touch ? "touch" : "sm"}
-              onClick={() => change(layoutEdits.copyItemToWeeks(layout, at, other.later))}
-            >
-              {other.copy}
-            </Button>
-          ) : null}
-        </>
-      }
-    />
-  );
-}
-
-/** An exercise the bank does not have: what was written, and choosing one (or adding it to the bank). */
-function NotInBankGroups({
-  layout,
-  at,
-  p,
-  change,
-  useBankSearch,
-  onAddToBank,
-}: {
-  layout: Layout;
-  at: At;
-  p: Prescription;
-  change: Change;
-  useBankSearch: UseBankSearch;
-  onAddToBank?: (name: string) => Promise<BankEntry | null>;
-}) {
-  const [query, setQuery] = useState(p.rx ?? "");
-  return (
-    <>
-      {p.rx ? (
-        <PanelGroup
-          className="self-stretch"
-          label={t("gym.programs.theAssistantWrote")}
-          content={<PanelNote className="self-stretch" text={`“${p.rx}”`} />}
-        />
-      ) : null}
-      <PanelGroup
-        className="self-stretch"
-        label={t("gym.programs.chooseAnExercise")}
-        content={
-          <>
-            <BankPicker
-              useBankSearch={useBankSearch}
-              label={t("gym.programs.chooseAnExercise")}
-              query={query}
-              onQueryChange={setQuery}
-              onPick={(entry) => change(layoutEdits.swapExercise(layout, at, entry.id))}
-            />
-            {onAddToBank && query.trim() ? (
-              <Button
-                className="h-8"
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  const made = await onAddToBank(query.trim());
-                  if (made) change(layoutEdits.swapExercise(layout, at, made.id));
-                }}
-              >
-                {t("gym.programs.addItToTheExerciseBank")}
-              </Button>
-            ) : null}
-          </>
-        }
-      />
-    </>
-  );
-}
-
-/** A level of an item: its row, and when open its exercises' sets and what may be done to it. */
-function LevelGroup({
-  layout,
-  at,
-  level,
-  names,
-  open,
-  onOpen,
-  change,
-  useBankSearch,
-  each,
-  onEach,
-}: {
-  layout: Layout;
-  at: At;
-  level: Level;
-  names: BankNames | null;
-  open: boolean;
-  onOpen: () => void;
-  change: Change;
-  useBankSearch: UseBankSearch;
-  each: boolean;
-  onEach: (each: boolean) => void;
-}) {
-  const list = levelExercises(level);
-  const title = list
-    .map((p) => exerciseName(p, names))
-    .join(level.mode === "alternatives" ? " or " : " + ");
-  const row = (
-    <OutlineSubRow
-      className="self-stretch cursor-pointer"
-      label={`L${level.level}`}
-      title={title}
-      facts={open ? "" : setFacts(list[0]?.sets ?? [])}
-      role="button"
-      tabIndex={0}
-      aria-expanded={open}
-      onClick={onOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onOpen();
-        }
-      }}
-    />
-  );
-  if (!open) return row;
-  return (
-    <PanelStack
-      className="self-stretch"
-      data-testid="level"
-      content={
-        <>
-          {row}
-          {list.map((p, e) => (
-            <SetsGroup
-              // biome-ignore lint/suspicious/noArrayIndexKey: an exercise may be named twice: its place is its own
-              key={`${p.exercise}-${e}`}
-              layout={layout}
-              at={{ ...at, exercise: e }}
-              p={p}
-              change={change}
-              each={each}
-              onEach={onEach}
-            />
-          ))}
-          <PanelRow
-            className="self-stretch"
-            content={
-              <LevelMenu
-                layout={layout}
-                at={at}
-                level={level}
-                change={change}
-                useBankSearch={useBankSearch}
-              />
-            }
-          />
-        </>
-      }
-    />
-  );
-}
-
-/** What else a level may be given (no design of its own: a menu, as the row's): its number and shape. */
-function LevelMenu({
-  layout,
-  at,
-  level,
-  change,
-  useBankSearch,
-}: {
-  layout: Layout;
-  at: At;
-  level: Level;
-  change: Change;
-  useBankSearch: UseBankSearch;
-}) {
-  const [adding, setAdding] = useState(false);
-  return (
-    <Popover open={adding} onOpenChange={setAdding}>
-      <DropdownMenu modal={false}>
-        <PopoverAnchor asChild>
-          <DropdownMenuTrigger asChild>
-            <Button variant="link" size="inline">
-              {t("gym.programs.moreForLevel", { n: level.level })}
-            </Button>
-          </DropdownMenuTrigger>
-        </PopoverAnchor>
-        <DropdownMenuContent align="start">
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>{t("gym.programs.levelNumber")}</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <DropdownMenuItem
-                  key={n}
-                  disabled={n === level.level}
-                  onSelect={() => change(layoutEdits.setLevelNumber(layout, at, n))}
-                >
-                  {t("gym.programs.levelN", { n })}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger>{t("gym.programs.itsExercises")}</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              <DropdownMenuItem
-                disabled={level.mode === "one"}
-                onSelect={() => change(layoutEdits.setLevelMode(layout, at, "one"))}
-              >
-                {t("gym.programs.oneExercise")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={level.mode === "together"}
-                onSelect={() => change(layoutEdits.setLevelMode(layout, at, "together"))}
-              >
-                {t("gym.programs.doneTogether")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={level.mode === "alternatives"}
-                onSelect={() => change(layoutEdits.setLevelMode(layout, at, "alternatives"))}
-              >
-                {t("gym.programs.oneOfThese")}
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          <DropdownMenuItem onSelect={() => setAdding(true)}>
-            {t("gym.programs.addAnExerciseToIt")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => change(layoutEdits.removeLevel(layout, at))}
-          >
-            {t("gym.programs.removeTheLevel")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <PopoverContent align="start" className="w-80 p-0">
-        <BankPicker
-          useBankSearch={useBankSearch}
-          label={t("gym.programs.addAnExerciseToLevel", { n: level.level })}
-          onPick={(entry) => {
-            change(
-              layoutEdits.addExercise(layout, { ...at, exercise: 0 }, entry.id, entry.measure),
-            );
-            setAdding(false);
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-export interface ItemPanelProps {
-  layout: Layout;
-  at: At;
-  names: BankNames | null;
-  change: Change;
-  useBankSearch: UseBankSearch;
-  /** Adds an exercise of this name to the bank (when the person may), for one it does not have. */
-  onAddToBank?: (name: string) => Promise<BankEntry | null>;
-  /** On a phone: the controls a finger presses. */
-  touch?: boolean;
-  /** The panel opens on the bank's search, to swap the item's exercise (the row menu's Swap). */
-  swapping?: boolean;
-  /** Each set on its own line from the start (a frames fixture's "each set" state). */
-  eachSet?: boolean;
-  /** The level open from the start (by its place in the item). */
-  level?: number;
-}
-
-/** What the panel shows of an item: its kind, its sets or levels, its note and the other weeks. */
-export function ItemPanelContent({
-  layout,
-  at,
-  names,
-  change,
-  useBankSearch,
-  onAddToBank,
-  touch,
-  swapping,
-  eachSet = false,
-  level = 0,
-}: ItemPanelProps) {
-  const [openLevel, setOpenLevel] = useState(level);
-  const [each, setEach] = useState(eachSet);
-  const [adding, setAdding] = useState(false);
-  const item =
-    layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1]?.items[at.item ?? -1];
-  if (!item) return null;
-  const first = item.kind === "all" ? item.exercises[0] : undefined;
-  if (first && notInBank(first, names))
-    return (
-      <>
-        <NotInBankGroups
-          layout={layout}
-          at={{ ...at, exercise: 0 }}
-          p={first}
-          change={change}
-          useBankSearch={useBankSearch}
-          onAddToBank={onAddToBank}
-        />
-        <OtherWeeks layout={layout} at={at} change={change} touch={touch} />
-      </>
-    );
-  return (
-    <>
-      {/* On a phone the sheet's description says who does what (the design draws no choice there). */}
-      {touch ? null : (
-        <Select
-          value={item.kind}
-          onValueChange={(kind) =>
-            change(layoutEdits.setItemKind(layout, at, kind as Item["kind"]))
-          }
-        >
-          <SelectTrigger
-            className="h-8 self-stretch"
-            size="sm"
-            aria-label={t("gym.programs.whoDoesWhat")}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("gym.programs.everyoneDoesTheSame")}</SelectItem>
-            <SelectItem value="levels">{t("gym.programs.anExerciseForEachLevel")}</SelectItem>
-          </SelectContent>
-        </Select>
-      )}
-      {swapping ? (
-        <PanelGroup
-          className="self-stretch"
-          label={t("gym.programs.swapTheExercise")}
-          content={
-            <BankPicker
-              useBankSearch={useBankSearch}
-              label={t("gym.programs.swapTheExercise")}
-              onPick={(entry) =>
-                change(
-                  layoutEdits.swapExercise(
-                    layout,
-                    { ...at, exercise: 0, ...(item.kind === "levels" ? { level: openLevel } : {}) },
-                    entry.id,
-                  ),
-                )
-              }
-            />
-          }
-        />
-      ) : null}
-      {item.kind === "all" ? (
-        item.exercises.map((p, e) => (
-          <PanelGroup
-            // biome-ignore lint/suspicious/noArrayIndexKey: an exercise may be named twice: its place is its own
-            key={`${p.exercise}-${e}`}
-            className="self-stretch"
-            label={item.exercises.length > 1 ? exerciseName(p, names) : "Sets"}
-            content={
-              <SetsGroup
-                layout={layout}
-                at={{ ...at, exercise: e }}
-                p={p}
-                change={change}
-                each={each}
-                onEach={setEach}
-              />
-            }
-          />
-        ))
-      ) : (
-        <PanelGroup
-          className="self-stretch"
-          label="Levels"
-          content={
+          blocks={
             <>
-              {item.levels.map((level, l) => (
-                <LevelGroup
-                  key={`level-${level.level}`}
+              {session.blocks.map((block, b) => (
+                <BlockPart
+                  key={block.label}
                   layout={layout}
-                  at={{ ...at, level: l }}
-                  level={level}
+                  at={{ ...at, block: b }}
                   names={names}
-                  open={openLevel === l}
-                  onOpen={() => setOpenLevel(l)}
+                  faults={faults}
                   change={change}
                   useBankSearch={useBankSearch}
-                  each={each}
-                  onEach={setEach}
+                  onAddToBank={onAddToBank}
+                  dragging={dragging}
+                  onDrag={setDragging}
                 />
               ))}
-              {item.levels.length < 5 ? (
-                <Popover open={adding} onOpenChange={setAdding}>
-                  <PopoverAnchor asChild>
-                    <div className="self-stretch">
-                      <InsertPoint label="Level" onPress={() => setAdding(true)} />
-                    </div>
-                  </PopoverAnchor>
-                  <PopoverContent align="start" className="w-80 p-0">
-                    <BankPicker
-                      useBankSearch={useBankSearch}
-                      label={t("gym.programs.anExerciseForTheNewLevel")}
-                      onPick={(entry) => {
-                        change(layoutEdits.addLevel(layout, at, entry.id, entry.measure));
-                        setAdding(false);
-                        setOpenLevel(item.levels.length);
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
+              {newBlock ? (
+                <div className="self-stretch max-w-190">
+                  <ExercisePicker
+                    label={nextBlockLabel(session.blocks.map((b) => b.label))}
+                    name={t("gym.programs.theFirstExerciseOfANewBlock")}
+                    useBankSearch={useBankSearch}
+                    onAddToBank={onAddToBank}
+                    onPick={(entry) => {
+                      change(layoutEdits.addBlockWithItem(layout, at, entry.id, entry.measure));
+                      setNewBlock(false);
+                    }}
+                    onClose={() => setNewBlock(false)}
+                  />
+                </div>
               ) : null}
             </>
           }
+          addBlock={!newBlock && session.blocks.length < 10}
+          insertPointPress={{ onPress: () => setNewBlock(true) }}
         />
-      )}
-      <NoteGroup layout={layout} at={at} item={item} change={change} />
-      <OtherWeeks layout={layout} at={at} change={change} touch={touch} />
+      </div>
     </>
   );
 }
 
-/** An item's title in its panel: `B2 · Dip`, or what the bank does not have. */
-export function itemTitle(layout: Layout, at: At, names: BankNames | null): string {
-  const item =
-    layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1]?.items[at.item ?? -1];
-  if (!item) return "";
-  const p = prescriptionAt(layout, {
-    ...at,
-    exercise: 0,
-    ...(item.kind === "levels" ? { level: 0 } : {}),
-  });
-  if (item.kind === "all" && notInBank(p, names))
-    return t("gym.programs.labelNotInTheBank", { label: item.label });
-  return `${item.label} · ${itemRow(item, names).title}`;
+/** The label a new block's first exercise will take: the next free letter and 1. */
+function nextBlockLabel(taken: readonly string[]): string {
+  for (let c = 65; c < 91; c += 1) {
+    const label = String.fromCharCode(c);
+    if (!taken.includes(label)) return `${label}1`;
+  }
+  return "";
 }
 
-/** The item's own menu in the panel (no design of its own): its label, its note's reader, an exercise beside it. */
-function ItemMenu({
-  layout,
-  at,
-  change,
-  onSwap,
+// --- To check ---------------------------------------------------------------------------------------
+
+/** What the draft still needs, as the header's "to check" button lists it: each with where and its action. */
+export function ToCheckList({
+  checks,
+  onCheck,
 }: {
-  layout: Layout;
-  at: At;
-  change: Change;
-  onSwap: () => void;
+  checks: readonly CheckData[];
+  onCheck: (check: CheckData) => void;
 }) {
-  const item =
-    layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1]?.items[at.item ?? -1];
-  const note = item?.notes?.[0];
   return (
-    <>
-      <DropdownMenuItem onSelect={onSwap}>{t("gym.programs.swapTheExercise")}</DropdownMenuItem>
-      {note ? (
-        <DropdownMenuItem
-          onSelect={() =>
-            change(layoutEdits.setNote(layout, at, 0, { ...note, members: !note.members }))
-          }
-        >
-          {note.members
-            ? t("gym.programs.makeTheNoteForCoachesOnly")
-            : t("gym.programs.showTheNoteToMembers")}
-        </DropdownMenuItem>
-      ) : null}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        onSelect={() => change(layoutEdits.removeItem(layout, at))}
-      >
-        {t("gym.programs.remove")}
-      </DropdownMenuItem>
-    </>
-  );
-}
-
-/** The side panel on a chosen item (desk). */
-export function ItemPanel(props: ItemPanelProps & { onClose: () => void }) {
-  const [menu, setMenu] = useState(false);
-  const [swapping, setSwapping] = useState(Boolean(props.swapping));
-  return (
-    <div className="relative flex shrink-0 self-stretch">
-      <SidePanel
-        className="w-86 shrink-0 self-stretch"
-        data-testid="item-panel"
-        title={itemTitle(props.layout, props.at, props.names)}
-        hasMore
-        moreLabel={t("gym.programs.moreForThisItem")}
-        onMore={() => setMenu(true)}
-        hasClose
-        closeLabel={t("gym.programs.close")}
-        onClose={props.onClose}
-        content={<ItemPanelContent {...props} swapping={swapping} />}
-      />
-      <AnchoredMenu open={menu} onOpenChange={setMenu}>
-        <ItemMenu
-          layout={props.layout}
-          at={props.at}
-          change={props.change}
-          onSwap={() => {
-            setSwapping(true);
-            setMenu(false);
-          }}
-        />
-      </AnchoredMenu>
-    </div>
-  );
-}
-
-/**
- * A session in the panel (no design of its own; the panel's groups): its name, day, focus,
- * warm-up and its blocks' labels and rounds, the old editor's session card.
- */
-export function SessionPanelContent({
-  layout,
-  at,
-  change,
-}: {
-  layout: Layout;
-  at: At;
-  change: Change;
-}) {
-  const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
-  if (!session) return null;
-  return (
-    <>
-      <PanelGroup
-        className="self-stretch"
-        label={t("gym.programs.name")}
-        content={
-          <InlineEdit
-            size="text"
-            label={t("gym.programs.sessionName")}
-            value={session.name}
-            onValueChange={(name) => change(layoutEdits.setSession(layout, at, { name }))}
-          />
-        }
-      />
-      <PanelGroup
-        className="self-stretch"
-        label={t("gym.programs.day")}
-        content={
-          <Select
-            value={String(session.day)}
-            onValueChange={(d) => change(layoutEdits.setSession(layout, at, { day: Number(d) }))}
-          >
-            <SelectTrigger
-              className="h-8 self-stretch"
-              size="sm"
-              aria-label={t("gym.programs.day")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                <SelectItem key={day} value={String(day)}>
-                  {dayName(day)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
-      />
-      <PanelGroup
-        className="self-stretch"
-        label={t("gym.programs.focus")}
-        content={
-          <InlineEdit
-            size="text"
-            label={t("gym.programs.focus")}
-            value={session.focus ?? ""}
-            onValueChange={(focus) => change(layoutEdits.setSession(layout, at, { focus }))}
-          />
-        }
-      />
-      <PanelGroup
-        className="self-stretch"
-        label={t("gym.programs.warmUp")}
-        content={
-          <InlineEdit
-            size="text"
-            label={t("gym.programs.warmUp")}
-            value={session.warmup?.text ?? ""}
-            onValueChange={(text) => change(layoutEdits.setWarmup(layout, at, text))}
-          />
-        }
-      />
-      {session.blocks.map((block, b) => (
-        <PanelGroup
-          key={block.label}
+    <div className="flex flex-col self-stretch" data-testid="to-check">
+      {checks.map((check) => (
+        <ToCheckItem
+          key={check.id}
           className="self-stretch"
-          label={t("gym.programs.blockN", { block: block.label })}
-          content={
-            <>
-              <PanelRow
-                className="self-stretch"
-                content={
-                  <>
-                    <InlineEdit
-                      size="text"
-                      label={t("gym.programs.blockLabel", { block: block.label })}
-                      value={block.label}
-                      onValueChange={(label) =>
-                        change(layoutEdits.setBlock(layout, { ...at, block: b }, { label }))
-                      }
-                    />
-                    <InlineEdit
-                      size="text"
-                      label={t("gym.programs.blockRounds", { block: block.label })}
-                      value={block.rounds ? String(block.rounds) : "1"}
-                      onValueChange={(text) => {
-                        const n = Number(text);
-                        change(
-                          layoutEdits.setBlock(
-                            layout,
-                            { ...at, block: b },
-                            { rounds: Number.isInteger(n) && n > 1 ? n : null },
-                          ),
-                        );
-                      }}
-                    />
-                    <PanelText className="min-w-0 flex-1" text="rounds" />
-                  </>
-                }
-              />
-              <PanelRow
-                className="self-stretch"
-                content={
-                  <>
-                    <Button
-                      variant="link"
-                      size="inline"
-                      disabled={b === 0}
-                      onClick={() => change(layoutEdits.moveBlock(layout, at, b, b - 1))}
-                    >
-                      {t("gym.programs.moveUp")}
-                    </Button>
-                    <Button
-                      variant="link"
-                      size="inline"
-                      disabled={b === session.blocks.length - 1}
-                      onClick={() => change(layoutEdits.moveBlock(layout, at, b, b + 1))}
-                    >
-                      {t("gym.programs.moveDown")}
-                    </Button>
-                    <span className="min-w-0 flex-1" />
-                    <Button
-                      variant="link"
-                      size="inline"
-                      onClick={() => change(layoutEdits.removeBlock(layout, { ...at, block: b }))}
-                    >
-                      {t("gym.programs.removeBlock", { block: block.label })}
-                    </Button>
-                  </>
-                }
-              />
-            </>
-          }
+          where={check.where}
+          what={check.problem}
+          hasAction={Boolean(check.action)}
+          action={check.action}
+          onAction={() => onCheck(check)}
         />
       ))}
-    </>
+    </div>
   );
-}
-
-/** A week in the panel (no design of its own): its phase, copying it and taking it out; the program's title. */
-export function WeekPanelContent({
-  layout,
-  week,
-  title,
-  onRename,
-  change,
-  onWeek,
-}: {
-  layout: Layout;
-  week: number;
-  title: string;
-  onRename: (title: string) => void;
-  change: Change;
-  onWeek: (week: number) => void;
-}) {
-  return (
-    <>
-      <PanelGroup
-        className="self-stretch"
-        label="Program"
-        content={
-          <InlineEdit
-            size="text"
-            label={t("gym.programs.title")}
-            value={title}
-            onValueChange={onRename}
-          />
-        }
-      />
-      <PanelGroup
-        className="self-stretch"
-        label={t("gym.programs.phase")}
-        content={
-          <InlineEdit
-            size="text"
-            label={t("gym.programs.weekPhase", { n: week + 1 })}
-            value={layout.weeks[week]?.label ?? ""}
-            onValueChange={(label) => change(layoutEdits.setWeekLabel(layout, week, label))}
-          />
-        }
-      />
-      <PanelRow
-        className="self-stretch"
-        content={
-          <>
-            <Button
-              className="h-8"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                change(layoutEdits.copyWeek(layout, week));
-                onWeek(week + 1);
-              }}
-            >
-              {t("gym.programs.copyThisWeek")}
-            </Button>
-            <Button
-              className="h-8"
-              variant="outline"
-              size="sm"
-              disabled={layout.weeks.length <= 1}
-              onClick={() => {
-                change(layoutEdits.removeWeek(layout, week));
-                onWeek(Math.max(0, week - 1));
-              }}
-            >
-              {t("gym.programs.removeThisWeek")}
-            </Button>
-          </>
-        }
-      />
-    </>
-  );
-}
-
-/** The panel's title for a session or a week. */
-export function panelTitle(layout: Layout, chosen: Chosen): string {
-  if (chosen.kind === "week") return t("gym.programs.weekN", { n: chosen.week + 1 });
-  const s = layout.weeks[chosen.at.week]?.sessions[chosen.at.session ?? -1];
-  return s ? `${dayName(s.day)} · ${s.name}` : "";
-}
-
-/** The phone's session list as it opens on a phone (body padding as the design's). */
-export function PhoneBody({ children }: { children: ReactNode }) {
-  return <BodyPhoneGap16 className="self-stretch" content={children} />;
 }

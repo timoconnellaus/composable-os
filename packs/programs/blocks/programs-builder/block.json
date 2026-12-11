@@ -7,6 +7,7 @@
     "record.update",
     "record.list",
     "record.create",
+    "record.delete",
     "record.versions",
     "record.version",
     "record.publish",
@@ -51,7 +52,8 @@
     "ui-assistant-message",
     "ui-plan-grid",
     "ui-popover",
-    "ui-hooks"
+    "ui-hooks",
+    "ui-dialog"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"
