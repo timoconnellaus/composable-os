@@ -48,6 +48,18 @@ async function winDeal(page: Page) {
   await expect(card).toContainText("Won");
 }
 
+/**
+ * Waits until the deal's onboarding run has notified its owner: the run sleeps (its three days)
+ * only after its notifyOwner step, so "Waiting until …" means the notification is in the inbox.
+ */
+async function waitForOnboardingNotified(page: Page, id: string) {
+  await expect(async () => {
+    await open(page, `/x/deals.deal/${id}?tab=history`);
+    const run = page.getByTestId("history-automation-run").filter({ hasText: /onboarding/i });
+    await expect(run.getByTestId("run-outcome")).toHaveText(/^Waiting until/, { timeout: 5_000 });
+  }).toPass({ timeout: RUN_TIMEOUT, intervals: [2_000, 5_000] });
+}
+
 async function openBell(page: Page) {
   await page.getByTestId("notification-bell").click();
   await expect(page.getByTestId("notification-popover")).toBeVisible();
@@ -168,14 +180,12 @@ test("pause and resume", async ({ page }) => {
 
 test("bell → inbox → mark read", { tag: "@phone" }, async ({ page }) => {
   // Make sure there is a notification: win a deal (the onboarding automation notifies the owner).
+  // Wait for this deal's own run to have notified: an earlier test's unread notification would
+  // show in the inbox at once, and this one would then arrive after Mark all read.
   test.setTimeout(180_000);
-  await createDeal(page, `Inbox ${unique()}`);
+  const id = await createDeal(page, `Inbox ${unique()}`);
   await winDeal(page);
-
-  await expect(async () => {
-    await open(page, "/notifications?unread=true");
-    await expect(page.getByTestId("notification-item").first()).toBeVisible({ timeout: 5_000 });
-  }).toPass({ timeout: RUN_TIMEOUT, intervals: [2_000, 5_000] });
+  await waitForOnboardingNotified(page, id);
 
   // From the bell to the inbox.
   await open(page, "/");
