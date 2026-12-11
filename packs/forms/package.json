@@ -16,7 +16,7 @@
     "description": "Enquiry, sign-up, survey, feedback and staff forms the business builds and publishes, with every answer in one inbox, linked to the person who sent it."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json && tsc --noEmit -p blocks/tsconfig.native.json",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json",
     "test": "vitest run"
   },
   "dependencies": {

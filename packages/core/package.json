@@ -29,7 +29,7 @@
     "./http-contract": "./src/http/contract.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "node scripts/test.mjs",
     "open-operations": "node scripts/write-open-operations.mjs",
     "api-contract": "node scripts/write-api-contract.mjs",

@@ -37,7 +37,7 @@
     "./subresource-ids": "./src/subresource-ids.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run && vitest run -c vitest.worker.config.ts"
   },
   "dependencies": {

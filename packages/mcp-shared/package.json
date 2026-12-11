@@ -27,7 +27,7 @@
     "./util": "./src/util.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p tsconfig.test.json",
     "test": "vitest run"
   },
   "dependencies": {

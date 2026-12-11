@@ -10,7 +10,7 @@
     "build": "vite build",
     "shoot": "node scripts/shoot.mjs",
     "check": "node scripts/shoot.mjs --check",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.native.json"
+    "typecheck": "tsgo --noEmit -p tsconfig.json && tsgo --noEmit -p tsconfig.native.json"
   },
   "dependencies": {
     "@composable-os/client": "workspace:*",

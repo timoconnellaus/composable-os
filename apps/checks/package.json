@@ -10,7 +10,7 @@
     "image": "node scripts/build-image.mjs cos-checks",
     "image:test": "node scripts/image-test.mjs",
     "types": "wrangler types --strict-vars=false",
-    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit && tsgo --noEmit -p tsconfig.worker.json",
     "test": "vitest run",
     "build": "node scripts/build.mjs && wrangler deploy --dry-run --outdir dist --containers-rollout=none"
   },
