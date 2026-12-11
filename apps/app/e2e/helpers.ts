@@ -8,6 +8,31 @@ import {
   type Page,
 } from "@playwright/test";
 
+/**
+ * Installs a shipped pack, as Settings does: when the pack adds its part to a role someone already
+ * holds (Rostering to the coach role, stage 79 step 12), the host asks the person installing to
+ * confirm those joins (ADR 0990), and they are confirmed. Installed already is fine.
+ */
+export async function installShipped(request: APIRequestContext, id: string): Promise<void> {
+  const install = async (joins?: string[]) => {
+    const response = await request.post("/api/v1/op/extension.install", {
+      data: { id, shipped: true, ...(joins ? { joins } : {}) },
+      headers: { "idempotency-key": crypto.randomUUID() },
+    });
+    const body = (await response.json()) as {
+      error?: { code?: string; details?: { rule?: string; joins?: { key: string }[] } };
+    };
+    return { status: response.status(), error: body.error };
+  };
+  let installed = await install();
+  if (installed.error?.code === "conflict" && installed.error.details?.rule === "role_join") {
+    installed = await install((installed.error.details.joins ?? []).map((j) => j.key));
+  }
+  if (installed.status !== 200 && installed.error?.code !== "conflict") {
+    throw new Error(`installing ${id}: ${JSON.stringify(installed)}`);
+  }
+}
+
 /** A short unique token, so specs can share the local database across runs. */
 export function unique(prefix = ""): string {
   return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
