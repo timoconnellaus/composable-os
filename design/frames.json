@@ -119,7 +119,7 @@
     "programs-builder": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
-      "fixture": "apps/screens/previews/frames/programs-builder.ts",
+      "fixture": "apps/screens/previews/frames/programs-builder.tsx",
       "pageWidth": "fluid"
     },
     "programs-class-levels": {

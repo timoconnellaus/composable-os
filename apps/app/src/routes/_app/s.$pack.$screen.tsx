@@ -3,8 +3,10 @@
 // whatever the URL says. Client-only (`ssr: false`): a screen's data is read in the browser as the
 // person, never rendered or dehydrated on the server. The route carries ids only: `?record=<id>`
 // opens a record screen on that record (ADR 0708), as its tab on the record page does, for an
-// account that cannot open the record page (a pack role following a notice's link); the block,
-// and the host behind it, decide what that record shows.
+// account that cannot open the record page (a pack role following a notice's link); a screen
+// that is not a record screen is given it as `recordId`, the one of its own records it has open
+// (the program builder's open program, so the browser's back and the place's tab work); the
+// block, and the host behind it, decide what that record shows.
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -76,7 +78,7 @@ function ScreenPage() {
         <ScreenView
           key={`${pack}/${screen}/${record ?? ""}`}
           screen={found}
-          {...(found.record && record ? { recordId: record } : {})}
+          {...(record ? { recordId: record } : {})}
         />
       </div>
     </PageLayout>

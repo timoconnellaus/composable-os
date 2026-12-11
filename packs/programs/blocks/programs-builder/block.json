@@ -8,6 +8,7 @@
     "record.list",
     "record.create",
     "record.versions",
+    "record.version",
     "record.publish",
     "record.restoreVersion",
     "access.mine",
@@ -16,7 +17,16 @@
     "x.programs.draft",
     "x.programs.importText"
   ],
-  "files": ["program-builder.tsx", "programs-view.tsx", "LICENSE"],
+  "files": [
+    "program-editor.tsx",
+    "builder-parts.tsx",
+    "program-list.tsx",
+    "builder-view.tsx",
+    "weeks-view.tsx",
+    "history-view.tsx",
+    "programs-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "ui-button",
     "ui-card",
@@ -42,7 +52,9 @@
     "ui-toggle-group",
     "ui-timeline",
     "ui-assistant-message",
-    "ui-plan-grid"
+    "ui-plan-grid",
+    "ui-popover",
+    "ui-hooks"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

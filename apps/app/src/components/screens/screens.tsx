@@ -230,7 +230,10 @@ export function ScreenView({
   viewer,
 }: {
   screen: MyScreen;
-  /** The record a record screen is shown on; absent when opened from the navigation. */
+  /**
+   * The record a record screen is shown on, or the one of its own records another screen has open
+   * (`?record=`); absent when opened from the navigation.
+   */
   recordId?: string;
   /** Who is reading, for a screen drawn differently by role (Today's classes); not a permission. */
   viewer?: ScreenViewer;
@@ -347,7 +350,9 @@ function PackScreenView({
   if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
   const Screen = loaded.Component;
   const props: Record<string, unknown> = { [screen.pack]: hooks };
-  if (screen.record && recordId) props[screen.record.as] = recordId;
+  // A record screen takes its record as the prop it declares; another screen, the one of its own
+  // records it has open (`?record=`, the builder's program), as `recordId`.
+  if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
   props.viewer = reader;
   props.links = links;
   return (

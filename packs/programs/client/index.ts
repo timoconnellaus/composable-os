@@ -47,6 +47,7 @@ import {
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
+export * from "./builder.ts";
 export * from "./logging.ts";
 export type { Block, Item, Layout, Level, Note, Prescription, Session, SetTarget };
 
@@ -115,6 +116,12 @@ export type ProgramsOperations = {
     kind: "query";
     input: { object: string; id: string; limit?: number };
     output: { items: VersionSummary[] };
+  };
+  /** One published version's content (the current one when no number is given). */
+  "record.version": {
+    kind: "query";
+    input: { object: string; id: string; version?: number };
+    output: VersionSummary & { values: Record<string, unknown> };
   };
   "record.publish": {
     kind: "mutation";
@@ -828,6 +835,41 @@ export const layoutEdits = {
           : { kind: "levels", label, levels: [{ mode: "one", level: 1, exercise: p }] },
       );
     }),
+  /** A copy of an item right after it in its block, with the next free label. */
+  duplicateItem: (layout: Layout, at: At) =>
+    edit(layout, (l) => {
+      const b = blockAt(l, at);
+      const item = clone(itemAt(l, at));
+      item.label = nextLabel(
+        b.items.map((i) => i.label),
+        b.label,
+      );
+      b.items.splice((at.item ?? 0) + 1, 0, item);
+    }),
+  /**
+   * An item copied into the same session of other weeks (by the session's place in each week): in
+   * the block of its label, made there when the week has none, replacing an item of its label.
+   */
+  copyItemToWeeks: (layout: Layout, at: At, weeks: readonly number[]) =>
+    edit(layout, (l) => {
+      const block = blockAt(l, at);
+      const item = itemAt(l, at);
+      for (const w of weeks) {
+        if (w === at.week) continue;
+        const session = l.weeks[w]?.sessions[at.session ?? -1];
+        if (!session) continue;
+        let there = session.blocks.find((b) => b.label === block.label);
+        if (!there) {
+          there = { ...clone(block), items: [], notes: undefined };
+          delete there.notes;
+          session.blocks.push(there);
+          session.blocks.sort((a, b) => a.label.localeCompare(b.label));
+        }
+        const i = there.items.findIndex((x) => x.label === item.label);
+        if (i >= 0) there.items[i] = clone(item);
+        else there.items.push(clone(item));
+      }
+    }),
   removeItem: (layout: Layout, at: At) =>
     edit(layout, (l) => {
       blockAt(l, at).items.splice(at.item ?? -1, 1);
@@ -1135,6 +1177,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useImportText: ["x.programs.importText"],
   useAssign: ["x.programs.assign"],
   useVersions: ["record.versions"],
+  usePublishedVersion: ["record.version"],
   usePublishOffered: ["access.mine"],
   useProgramAccess: ["access.mine"],
   useBankAccess: ["access.mine"],
@@ -1371,6 +1414,16 @@ function allProgramsHooks(
     },
     useVersions(programId: string) {
       return useQuery(api.query("record.versions", { object: PROGRAM, id: programId }));
+    },
+    /**
+     * The layout people are given (the current published version), to set the working copy's
+     * changes against; none until the program is published.
+     */
+    usePublishedVersion(programId: string, published: boolean) {
+      return useQuery({
+        ...api.query("record.version", { object: PROGRAM, id: programId }),
+        enabled: published,
+      });
     },
     /**
      * Whether to offer publishing this program: what the host says the person may do
