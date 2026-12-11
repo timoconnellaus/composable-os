@@ -94,6 +94,18 @@ A frame the owner has agreed is the design its screen must match (U33 in
   gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
   width kept the title on one line. The part now has `longTitle`: set it on a phone header whose
   title can be long, and the title fills and wraps beside the action. No frame wraps a title by hand.
+- **A row part has its phone design beside it, and the code draws both as one part.** The gym's
+  exercise bank on a phone showed each row's columns where the name happened to end, and the level
+  and count off the screen (2026-12-11). The cause: `ProgramLine` was generated alone, without
+  `ProgramLine / phone`, because `--phone` could join two components but not two sets. It now joins
+  two sets of the same variants (`--phone <set>`): each variant is drawn at both widths.
+- **A screen drawn only for a desk is still used on a phone.** Its filters ran past the phone's
+  edge (the exercise bank, 2026-12-11). The generator now writes, for a screen with no phone frame,
+  a row of controls that wraps on a phone, each control of a fixed width filling it. A screen that
+  is used on a phone still gets its phone frame (1280 and 390, above); this keeps the one without
+  it usable meanwhile.
+- **One title per page.** A screen's frame holds its page's `PageHeader` (`--page`), and the staff
+  app then draws no title of its own around it (U52).
 - **Charts sit two to a row on a desktop page.** The gym's Picture used the left 60% of the page and
   left the rest empty (2026-12-09). The cause: each chart was capped at a reading width and stacked
   in one column. Two charts that are read together share a row (`Chart pair` in the gym's file); a

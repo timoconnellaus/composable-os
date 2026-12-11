@@ -139,6 +139,18 @@ describe("the screens registry (ADR 0660)", () => {
     expect(source).not.toMatch(/^import /m);
   });
 
+  it("names the screens that draw their own page header, so the page draws none (one title)", async () => {
+    const screens = await resolveScreens(ROOT);
+    const own = screens.filter((s) => s.ownHeader).map((s) => `${s.pack}/${s.key}`);
+    // A screen whose generated view (--page) holds the PageHeader, with its title and actions.
+    expect(own).toContain("programs/bank");
+    expect(own).toContain("programs/builder");
+    expect(own).toContain("bookings/timetable");
+    // One whose block draws no header of its own keeps the page's.
+    expect(own).not.toContain("knowledge/procedures");
+    expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
+  });
+
   it("the admin's source names no pack: the registry is generated (criterion 10)", () => {
     // No file of the app imports a pack: its blocks and hooks come from the generated registry.
     const files = (dir: string): string[] =>

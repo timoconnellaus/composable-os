@@ -214,7 +214,8 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     const added = unique("Wall walk ");
     await bankScreen.getByLabel("Name").fill(added);
     await bankScreen.getByRole("button", { name: "Save" }).click();
-    await expect(bankScreen.getByText(added)).toBeVisible();
+    // The row draws its name at each width (ProgramLine and its phone design), one shown.
+    await expect(bankScreen.getByText(added).filter({ visible: true })).toBeVisible();
 
     // The builder: their client's program is listed, a class program is not; no draft or import.
     await openPlace(coach.page, "programs", "Program builder");

@@ -6,8 +6,11 @@
 @import "../../../design/tokens/tokens.css";
 
 @source "./";
-/* Pack web blocks mounted at /blocks in development (stage 41). */
-@source "../../../packs/*/blocks";
+/* Pack web blocks: the staff screens (/s/<pack>/<screen>) and /blocks in development (stage 41).
+   The glob names the files: Tailwind 4 matches nothing for a glob that ends in a folder, so a
+   block's own classes (its fixed widths, its phone layout) were missing from the app (2026-12-11).
+   test-node/styles-sources.test.ts holds every source to at least one file. */
+@source "../../../packs/*/blocks/**/*.{ts,tsx}";
 @source "../../../blocks";
 
 /* The library names its faces "Inter" and "Menlo" (design/tokens: font/sans, font/mono): here they
