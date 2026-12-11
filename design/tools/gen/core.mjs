@@ -1841,7 +1841,7 @@ function textExpr(ctx, n, propRef, sample, layerName) {
   return wordsExpr(ctx, n, layerName, sample);
 }
 
-function wordsExpr(ctx, n, layerName, sample, partType = null) {
+function wordsExpr(ctx, n, layerName, sample, partType = null, { attr = false } = {}) {
   const k = classifyText(layerName, sample);
   if (k.kind === "key") {
     const said = ctx.words.get(k.key);
@@ -1877,12 +1877,31 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
     const unique = [...new Map(args).entries()];
     // Words drawn only when their data is given (--optional): their first value is optional, and
     // the part showing them is drawn when it is there.
-    const firstExpr = args[0]?.[1];
-    if (ctx.mode === "screen" && n && ctx.optional?.has(k.key) && ctx.props.has(firstExpr)) {
-      ctx.props.get(firstExpr).optional = true;
-      ctx.optionalOf ??= new Map();
+    // Words drawn only when their data is given (--optional): each value is optional, and they are
+    // drawn when every one is there. A value's prop is the value itself, or the prop a display
+    // helper formats (formatDay(from, …)).
+    const valueProps = [
+      ...new Set(
+        unique
+          .map(([, expr]) =>
+            [expr, String(expr ?? "").match(/^\w+\(([A-Za-z_]\w*)[,)]/)?.[1]].find(
+              (x) => x && ctx.props.has(x),
+            ),
+          )
+          .filter(Boolean),
+      ),
+    ];
+    let optional = null;
+    if (ctx.mode === "screen" && n && ctx.optional?.has(k.key) && valueProps.length) {
+      for (const p of valueProps) ctx.props.get(p).optional = true;
       // Not "" (a phone draws a bare string outside its Text as a fault).
-      ctx.optionalOf.set(n.id, `${firstExpr} !== undefined`);
+      optional = valueProps.map((p) => `${p} !== undefined`).join(" && ");
+      // Words a part takes as an attribute (an EmptyState's description) are given when their
+      // data is (at the attribute); the part itself is drawn either way.
+      if (!attr) {
+        ctx.optionalOf ??= new Map();
+        ctx.optionalOf.set(n.id, optional);
+      }
     }
     // Before the product has a words module, --literal writes the words with the values in, marked.
     if (!ctx.opts.words && ctx.opts.literal) {
@@ -1894,13 +1913,13 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
           return name ? `\${${at.get(name)}}` : part.replace(/[`\\]|\$\{/g, (s) => `\\${s}`);
         })
         .join("");
-      return { expr: `\`${text}\` /* TODO-words */`, wordKey: k.key };
+      return { expr: `\`${text}\` /* TODO-words */`, wordKey: k.key, optional };
     }
     if (!ctx.opts.words)
       fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
     else addImport(ctx, ctx.opts.words, "t");
     const object = unique.map(([name, expr]) => (name === expr ? name : `${name}: ${expr}`));
-    return { expr: `t(${JSON.stringify(k.key)}, { ${object.join(", ")} })` };
+    return { expr: `t(${JSON.stringify(k.key)}, { ${object.join(", ")} })`, optional };
   }
   if (k.kind === "mark") return { literal: k.text };
   if (k.kind === "data") {
@@ -2154,9 +2173,14 @@ function buildPart(ctx, n, el, parentLayout) {
     // the page's PageCount) is not the hole's value: the part the instance holds is (below).
     if (defs[prop]?.type === "boolean" && given[prop] !== false && heldFor(doc, n, prop)) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
+    // On a screen, words the part shows only when a switch is on ({has description ?
+    // " description=…" : ""}, an EmptyState's line) are the design's words too, as an unswitched
+    // attribute's are: the switch decides whether they are drawn, not where they come from. (In a
+    // part being written the hole stays, a prop of that part.)
+    const words = ctx.mode === "screen" && defs[prop]?.type === "text";
     template = template
       .split('"')
-      .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
+      .map((piece, i) => (i % 2 && !words ? piece : piece.replace(hole, `$1={${prop}}`)))
       .join('"');
   }
   // In a part whose own link leaves words to the caller that no layer draws, a part it holds that
@@ -2305,7 +2329,12 @@ function buildPart(ctx, n, el, parentLayout) {
         placed[prop] === "attr" && link.name && !link.entry
           ? `ComponentProps<typeof ${link.name}>[${JSON.stringify(prop)}]`
           : null,
+        { attr: placed[prop] === "attr" },
       );
+      // Words drawn only when their data is given (--optional), as an attribute: the attribute
+      // is given then.
+      if (w.optional && w.expr && placed[prop] === "attr")
+        w.expr = `${w.optional} ? ${w.expr} : undefined`;
       // A number a held part (PageHeader's count={…}, its PageCount) shows as an attribute its code
       // takes as a number is the screen's data, of the attribute's type: a prop named for the
       // part, its sample the number drawn.

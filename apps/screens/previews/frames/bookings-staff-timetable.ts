@@ -1873,7 +1873,8 @@ export const fixture = {
       },
     ],
     empty: true,
-    emptyStateDescription: "The gym is closed from Thu 24 Dec to Sun 3 Jan.",
+    from: "2026-12-24",
+    to: "2027-01-03",
     searchSelectSearchSelect: {
       label: "Member",
       options: [],
@@ -2500,7 +2501,8 @@ export const fixture = {
       },
     ],
     empty: true,
-    emptyStateDescription: "The gym is closed from Thu 24 Dec to Sun 3 Jan.",
+    from: "2026-12-24",
+    to: "2027-01-03",
     searchSelectSearchSelect: {
       label: "Member",
       options: [],

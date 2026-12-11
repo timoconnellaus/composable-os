@@ -82,3 +82,24 @@ changed, and their reason in their own words. A reason that comes up twice becom
   `Textarea` at 16 px, the size the code shows there. The code keeps `text-base md:text-sm`,
   since iOS zooms into a field whose text is under 16 px. A touch `SelectTrigger` stays at 14 px,
   as its code does: it opens a list and takes no typing.
+- 2026-12-11, a part drawn at both widths (SettingSentence's touch Select and Switch on a phone,
+  PR #876): it keeps two copies of the control, one for each width, the other hidden by a class
+  (`phone:hidden`, `desk:hidden`; a Select, which draws no element, inside a `contents` wrapper).
+  Checked in Chromium at 390 and 1280 px, and with a `data-breakpoint` pin: the hidden copy is
+  `display: none`, so the accessibility tree holds one combobox and one switch and Tab reaches
+  only the shown ones. Rejected: a part that draws one control from its `breakpoint` prop. The
+  prop is unset where the window decides (the jobs settings screen), so the part would have to
+  read the width in script, which draws nothing until the page has loaded and misses a screen's
+  `data-breakpoint` pin on a wrapper; and the touch Switch is a different element (a 44 px button
+  around the track), which no class on one control can give. What follows from two copies: a
+  control drawn at both widths takes no `name` (a form sends a hidden control's value too; the
+  generator refuses one); tests find it by role, as a test by text matches the hidden copy's words
+  too; and when a screen wires it, the caller gives its value and change, so both copies show the
+  same. The phone's Switch is the touch Switch (`size="touch"`): the Switch's code link maps the
+  library's size, as the Checkbox's does.
+- 2026-12-11, an empty state's description on a screen: the words a part shows only when a switch
+  is on (`{has description ? " description=…" : ""}`) are the design's words, as its title is, not
+  a prop left to the caller (`emptyStateDescription`). Keyed words with values (the Gym's "The gym
+  is closed from {from} to {to}.") give their data as props; words with no key stay the caller's.
+  With `--optional`, each value is optional and the description is given when every one is; the
+  empty state is drawn either way.

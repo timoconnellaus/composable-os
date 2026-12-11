@@ -10,11 +10,13 @@ export const fixture = {
       {
         id: "1",
         exerciseName: "Hollow body hold",
+        detail: "Set 3",
         divider: false,
       },
       {
         id: "2",
         exerciseName: "Rower sprint",
+        detail: "Sets 2 and 3",
         divider: true,
       },
     ],

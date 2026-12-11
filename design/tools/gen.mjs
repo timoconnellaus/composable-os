@@ -45,7 +45,9 @@
 //              window's width (md: and max-md:).
 //   --optional (a screen) the named words, by key, are drawn only when their data is given, and
 //              the named phone presses only when given (else no control):
-//              their first value is optional (data a later stage gives).
+//              each of their values is optional (data a later stage gives), and they are drawn when
+//              every one is given; words a part takes as an attribute (an EmptyState's
+//              description) are given then, the part drawn either way.
 //   --needs    the named props, which a part inside leaves to the code, must be given (a
 //              stepper's label and its change); the others it leaves stay optional.
 //

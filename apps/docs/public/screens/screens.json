@@ -63,7 +63,7 @@
     "skin": "web",
     "width": 1280,
     "height": 487,
-    "fingerprint": "7ef8a320ad87ce9f"
+    "fingerprint": "90cff6e7bf62ba74"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -213,13 +213,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c7c82e061aca3256"
+    "fingerprint": "3eb0a5659a4929c5"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "159f93876b09f1a2"
+    "fingerprint": "e5e01c0cea7b3183"
   },
   "jobs-parts": {
     "skin": "web",
@@ -489,7 +489,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "20512b85fe0f2014"
+    "fingerprint": "5a53ee0f9eb31b05"
   },
   "programs-native-today": {
     "skin": "native",
@@ -981,7 +981,7 @@
     "skin": "web",
     "width": 480,
     "height": 166,
-    "fingerprint": "0c6f04d48cba21d8"
+    "fingerprint": "eae0f7d371def2fd"
   },
   "ui-sheet": {
     "skin": "web",
