@@ -570,9 +570,10 @@ export function printMerged(ctx, set, m, present, isRoot) {
       // Split: the conditions are the parent's, as no wrap says when the layer is drawn.
       const conds2 = list.map(([, H]) => set.conditionsFor(H, split ? present : has));
       // A screen's layer drawn one way on a phone and another on a desk (a header's actions, a
-      // list's rows): both, each hidden at the other width.
+      // list's rows): both, each hidden at the other width. So is a part's, where the part is drawn
+      // at both widths (SettingSentence's touch SelectTrigger on a phone): its classes are pinnable.
       const byWidth =
-        ctx.mode === "screen" &&
+        (ctx.mode === "screen" || conds2.some((cs) => cs.some((c) => c.prefix))) &&
         ctx.platform !== "native" &&
         conds2.every((cs) => cs.every((c) => /^(|md:|max-md:)$/.test(c.prefix)));
       if (byWidth) {
@@ -797,6 +798,9 @@ function withClass(jsx, classes) {
   const open = jsx.match(/^<[A-Za-z][\w.]*/);
   // AtWidth draws its part at one width only already, and takes no class.
   if (!open || open[0] === "<AtWidth") return jsx;
+  // A part that draws no element of its own (Select, a Radix root) is hidden by a wrapper.
+  if (NO_ELEMENT.test(open[0]))
+    return `<div className="contents ${classes.join(" ")}">${jsx}</div>`;
   const rest = jsx.slice(open[0].length);
   const has = rest.match(/^ className="([^"]*)"/);
   if (has)
@@ -806,6 +810,9 @@ function withClass(jsx, classes) {
 
 /** A condition, in parentheses only when it needs them before &&. */
 const paren = (pred) => (/\|\||\?/.test(pred) ? `(${pred})` : pred);
+
+/** Parts whose root draws no element, so a class on it is lost. */
+const NO_ELEMENT = /^<Select$/;
 
 /** A part drawn open (openPart in core.mjs): it draws itself in a portal. */
 const OPEN_PART = /^<[\w.]*(?:Sheet|Dialog|Popover|Drawer|DropdownMenu) open\b/;

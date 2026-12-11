@@ -3017,6 +3017,24 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/relative isolate/);
   });
 
+  it("draws a part's nested part at each width where its variant differs by width (SettingSentence's touch SelectTrigger and Switch on a phone)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "SettingSentence",
+      name: "SettingSentence",
+      out: "packages/ui/src/components/setting-sentence.tsx",
+    });
+    expect(r.faults.filter((f) => f.kind === "variant-mismatch")).toEqual([]);
+    // A Select draws no element of its own, so a wrapper hides it at the other width.
+    expect(r.code).toMatch(
+      /<div className="contents phone:hidden">\s*<Select[^>]*>\s*<SelectTrigger[^>]*size="sm"/,
+    );
+    expect(r.code).toMatch(
+      /<div className="contents desk:hidden">\s*<Select[^>]*>\s*<SelectTrigger[^>]*size="touch"/,
+    );
+    expect(r.code).toMatch(/<Switch className="[^"]*\bh-11\b[^"]*desk:hidden"/);
+  });
+
   it("draws a part that pins its own theme in that theme whatever the page's (Paper stays light)", () => {
     const r = generate({
       file: "design/library.figcraft",

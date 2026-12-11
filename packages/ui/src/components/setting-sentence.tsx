@@ -19,6 +19,7 @@ export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "child
   says?: string;
   checked?: boolean;
   selectTriggerChildren?: ReactNode;
+  breakpoint?: "phone" | "desktop";
   className?: string;
 }
 
@@ -32,11 +33,16 @@ export function SettingSentence({
   says,
   checked = true,
   selectTriggerChildren,
+  breakpoint,
   className,
   ...props
 }: SettingSentenceProps) {
   return (
-    <div className={cn("flex flex-col gap-1 py-1 items-start", className)} {...props}>
+    <div
+      data-breakpoint={breakpoint}
+      className={cn("flex flex-col gap-1 py-1 items-start", className)}
+      {...props}
+    >
       <div
         className={cn(
           "flex items-center self-stretch",
@@ -45,7 +51,10 @@ export function SettingSentence({
         )}
       >
         {control === "switch" && (
-          <Switch className="w-8 shrink-0 h-[18.4px]" defaultChecked={checked} />
+          <>
+            <Switch className="w-8 shrink-0 h-[18.4px] phone:hidden" defaultChecked={checked} />
+            <Switch className="w-11 shrink-0 h-11 desk:hidden" defaultChecked={checked} />
+          </>
         )}
         <span
           className={cn(
@@ -57,12 +66,24 @@ export function SettingSentence({
           {before}
         </span>
         {control === "pick" && (
-          <Select defaultValue={value}>
-            <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
-              <SelectValue>{value}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>{selectTriggerChildren}</SelectContent>
-          </Select>
+          <>
+            <div className="contents phone:hidden">
+              <Select defaultValue={value}>
+                <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
+                  <SelectValue>{value}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>{selectTriggerChildren}</SelectContent>
+              </Select>
+            </div>
+            <div className="contents desk:hidden">
+              <Select defaultValue={value}>
+                <SelectTrigger className="max-w-full h-11" size="touch">
+                  <SelectValue>{value}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>{selectTriggerChildren}</SelectContent>
+              </Select>
+            </div>
+          </>
         )}
         {control === "pick" && hasAfter && (
           <span className="shrink-0 max-w-full text-sm text-foreground">{after}</span>
