@@ -22,7 +22,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | `team`, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
 | `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | `team`, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
 | `pay` | Pay | [rostering-pay](/reference/blocks/rostering-pay/) (`Pay`) | `team`, 90 | [periods](/packs/rostering/tools/#periods), [lock](/packs/rostering/tools/#lock) |   |
-| `settings` | Team settings | [rostering-settings](/reference/blocks/rostering-settings/) (`TeamSettings`) | `team`, 100 |  writes `rostering.duty` |   |
+| `settings` | Team settings | [rostering-settings](/reference/blocks/rostering-settings/) (`TeamSettings`) | `team`, 100 | [setPattern](/packs/rostering/tools/#setpattern) writes `rostering.duty` |   |
 | `checklists` | Checklists | [rostering-checklists](/reference/blocks/rostering-checklists/) (`ChecklistRuns`) | `team`, 85 | [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect) |   |
 
 ## Blocks

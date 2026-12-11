@@ -124,6 +124,7 @@ describe("the screens registry (ADR 0660)", () => {
       "rostering/pay",
       "rostering/qualifications",
       "rostering/roster",
+      "rostering/settings",
       "rostering/timeOff",
       "signage/control",
       "signage/slides",
