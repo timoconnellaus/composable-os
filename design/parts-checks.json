@@ -752,6 +752,7 @@
     "packages/ui/src/components/empty.tsx#EmptyTitle": "drawn inside Empty",
     "packages/ui/src/components/field.tsx#FieldContent": "drawn inside Field",
     "packages/ui/src/components/field.tsx#FieldGroup": "drawn inside Field",
+    "packages/ui/src/components/field.tsx#WithoutFieldId": "no look of its own",
     "packages/ui/src/components/item.tsx#ItemActions": "drawn inside Item",
     "packages/ui/src/components/item.tsx#ItemContent": "drawn inside Item",
     "packages/ui/src/components/item.tsx#ItemDescription": "drawn inside Item",
