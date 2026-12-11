@@ -6,7 +6,7 @@ import after from "./assets/9de77fec4f941009.jpg";
 import type { JobReportEmailViewProps } from "./job-report-email.tsx";
 
 export const fixture = {
-  /** Frame 56658. */
+  /** Frame undefined. */
   main: {
     from: "Jo Marsh, Marsh Plumbing & Gas",
     to: "Nadia Haddad, Cooks River Realty",
@@ -15,7 +15,6 @@ export const fixture = {
     fromLines:
       "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example",
     number: "M‑2266 · 8 December 2026",
-    title: "Job report",
     property: "3/41 Wardell Road\nDulwich Hill",
     yourWorkOrder: "M‑2266\nGarden tap leaking at the wall",
     visit: "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen",
@@ -23,19 +22,18 @@ export const fixture = {
     photos: [
       {
         id: "1",
-        picture: before,
         caption: "Before: tap dripping at the spindle",
+        picture: before,
       },
       {
         id: "2",
-        picture: after,
         caption: "After: new washer and O-ring, no drip",
+        picture: after,
       },
     ],
     text2: "The tap body is worn. It will need replacing within a year or two.",
     text3: "$185.00 including GST, within your $250 limit. Our invoice follows.",
   },
-  /** Frame 305356. */
   mainPhone: {
     from: "Jo Marsh, Marsh Plumbing & Gas",
     to: "Nadia Haddad, Cooks River Realty",

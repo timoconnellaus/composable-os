@@ -213,31 +213,31 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3eb0a5659a4929c5"
+    "fingerprint": "6c3085cf0c6bfacf"
   },
   "jobs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "e5e01c0cea7b3183"
+    "fingerprint": "a061e67d6989c809"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 366,
-    "fingerprint": "439ae1ad75fb2e55"
+    "fingerprint": "9507acdfc96381c5"
   },
   "jobs-schedule": {
     "skin": "web",
     "width": 1280,
     "height": 923,
-    "fingerprint": "72c423b696717040"
+    "fingerprint": "ed34efb74861492b"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "40298c1c312b9a4c"
+    "fingerprint": "5310b709559335bd"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -531,7 +531,7 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "5670bd653312df9f"
+    "fingerprint": "3f6371fb87f95f17"
   },
   "rostering-checklist": {
     "skin": "web",
@@ -549,7 +549,7 @@
     "skin": "web",
     "width": 1440,
     "height": 1045,
-    "fingerprint": "aa5862cae3699908"
+    "fingerprint": "1052b91f96591e20"
   },
   "rostering-my-availability": {
     "skin": "web",
@@ -633,19 +633,19 @@
     "skin": "web",
     "width": 1024,
     "height": 1041,
-    "fingerprint": "f927bcb33259a132"
+    "fingerprint": "57f47acf60706033"
   },
   "rostering-time": {
     "skin": "web",
     "width": 1440,
     "height": 611,
-    "fingerprint": "5e75ff4420506a89"
+    "fingerprint": "3a734840947be141"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "90dcc2ec56cfd29e"
+    "fingerprint": "3cb518ca5d7e04db"
   },
   "shop-basket": {
     "skin": "web",

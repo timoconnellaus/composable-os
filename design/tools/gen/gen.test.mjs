@@ -1226,10 +1226,10 @@ describe("layers placed by position", () => {
       name: "SetArrivedView",
       native: true,
       page: true,
-      literal: true,
+      words: "./messages/en",
       out: "apps/screens/waiting/stock/transfer.tsx",
     });
-    expect(t.code).toMatch(/caption=\{"arrived of 3 sent"/);
+    expect(t.code).toContain('caption={t("trade.transfer.arrived.of", { count: count2 })}');
   });
 
   it("draws words --optional names only when their data is given (My day's back at the depot)", () => {
@@ -2573,10 +2573,17 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/className="[^"]*max-md:hidden/);
   });
   it("keeps the toast a state's frame draws over its shell, as a note of when it is raised", () => {
-    const r = generate(roster);
+    // Its words are keyed (trade.roster.toast.shiftAdded: Shift added for {name}): their data is
+    // the action's to give, so the screen takes no prop for it.
+    const r = generate({
+      ...roster,
+      literal: false,
+      words: "@composable-os/pack-rostering/messages",
+    });
     expect(r.code).toContain(
-      '{/* When added: On the action that raises it: toast.message("Shift added for Pat Marsh"',
+      '{/* When added: On the action that raises it: toast.message(t("trade.roster.toast.shiftAdded", { name: name7 })',
     );
+    expect(r.code).not.toMatch(/^\s+name7[?]?:/m);
     // The call's object is filled too: its action is the undo the frame draws.
     expect(r.code).toContain("action: undoAction })");
   });
@@ -3165,7 +3172,7 @@ describe("a screen from its frame", () => {
       file: "design/apps/trade.figcraft",
       id: "95056",
       name: "PartOpenView",
-      literal: true,
+      words: "./messages/en",
       page: true,
       out: "apps/screens/waiting/stock/office-stock.tsx",
     });
@@ -3313,13 +3320,16 @@ describe("a screen from its frame", () => {
       id: "13228",
       name: "NewOpenView",
       page: true,
-      literal: true,
+      words: "@composable-os/pack-jobs/messages",
       out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('"Second time to offer" /* TODO-words */');
+    expect(r.code).toContain('<FieldLabel>{t("trade.workOrders.open.offerSecond")}</FieldLabel>');
     expect(r.code).toContain("<SelectTrigger");
-    expect(r.code).toContain('"Priya starts in Newtown." /* TODO-words */');
+    // Its description is words with values: who starts where is the screen's data.
+    expect(r.code).toMatch(
+      /t\("trade\.workOrders\.crewStarts", \{ person: person3, suburb: suburb2 \}\)/,
+    );
     expect(r.code).not.toContain("What members see on the class.");
   });
 
@@ -3937,18 +3947,22 @@ describe("a nested part the part exposes (an exposed instance)", () => {
       file: "design/apps/trade.figcraft",
       id: "219525",
       name: "JobsSettingsView",
-      literal: true,
+      words: "@composable-os/pack-jobs/messages",
       phone: "220037",
       page: true,
       out: "apps/screens/waiting/jobs/settings.tsx",
     });
     expect(r.faults).toEqual([]);
-    // A list of a pick's and a switch's sentences gives each row's value and checked.
-    expect(r.code).toMatch(
-      /value=\{settingSentence\.value\}\s+checked=\{settingSentence\.checked\}/,
-    );
+    // Each sentence's words are its own keys, so the sentences are drawn one by one; the value a
+    // pick shows is the screen's data.
+    expect(r.code).toMatch(/value=\{value2\}/);
     const data = JSON.stringify(r.fixture);
-    expect(data).toContain('"value":"2 tries"');
+    expect(data).toContain('"value2":"2 tries"');
+    // A switch is on or off as the business chose: its checked is the screen's data, the design's
+    // value only the fixture's sample (never one choice drawn for every business).
+    expect(r.code).toMatch(/^\s+checked=\{checked\}$/m);
+    expect(r.code).toMatch(/^\s+checked: boolean;$/m);
+    expect(r.code).not.toMatch(/^\s+checked$/m);
     expect(data).toContain('"checked":true');
   });
 });
@@ -3978,5 +3992,56 @@ describe("children merged across states", () => {
       ]),
     );
     expect(m.children.map((c) => [...c.per.values()][0].key)).toEqual(["A", "B"]);
+  });
+});
+
+describe("words with values on a screen (stage 96 step 13)", () => {
+  it("gives a nested part the zone its clock is read in, and the values its words hold", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "139958",
+      name: "NextVisit",
+      native: true,
+      words: "@composable-os/pack-jobs/messages",
+      out: "packs/jobs/blocks/jobs-native-parts/next-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{t("trade.myDay.visitCount", { n, total })}');
+    expect(r.code).toMatch(/n: number;/);
+    expect(r.code).toContain("<Arrival minutes={minutes} time={time} timeZone={timeZone} />");
+    // The part formats its own clock: it is given the moment, not words.
+    expect(r.code).not.toContain("formatClock");
+  });
+
+  it("draws a row's words with values only when the row gives them (a chip's window ends)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "WeekByPersonView",
+      press: "VisitChip,PersonBand",
+      phone: "66829",
+      page: true,
+      words: "@composable-os/pack-jobs/messages",
+      out: "packs/jobs/blocks/jobs-schedule/week-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/visitChip\.ends\s*\?\s*t\("trade\.schedule\.chip\.windowEnds", \{/);
+    expect(r.code).toMatch(/ends\?: string;/);
+  });
+
+  it("takes an option's value as data, not words (an OptionCard's person)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      name: "BookVisitView",
+      press: "OptionCard",
+      page: true,
+      unwrap: true,
+      draw: "PageHeader,body",
+      words: "@composable-os/pack-jobs/messages",
+      out: "packs/jobs/blocks/jobs-schedule/book-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("value={optionCard.value}");
   });
 });

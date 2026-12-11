@@ -4,33 +4,34 @@
 import type { RosterWeekViewProps } from "../../../../packs/rostering/blocks/rostering-week/week-view.tsx";
 
 export const fixture = {
+  /** Frame 229369. */
   main: {
     weekStart: "2026-12-07",
     toggleGroupItems2: [
       {
         id: "1",
-        pressed: false,
         label: "Mon 7",
+        pressed: false,
       },
       {
         id: "2",
-        pressed: false,
         label: "Tue 8",
+        pressed: false,
       },
       {
         id: "3",
-        pressed: false,
         label: "Wed 9",
+        pressed: false,
       },
       {
         id: "4",
-        pressed: false,
         label: "Thu 10",
+        pressed: false,
       },
       {
         id: "5",
-        pressed: true,
         label: "Fri 11",
+        pressed: true,
       },
     ],
     line6: "Office · 40 h",
@@ -395,33 +396,34 @@ export const fixture = {
     ],
     what6: "8 h",
   },
+  /** Frame 229945. */
   mainPhone: {
     weekStart: "2026-12-07",
     toggleGroupItems2: [
       {
         id: "1",
-        pressed: false,
         label: "Mon 7",
+        pressed: false,
       },
       {
         id: "2",
-        pressed: false,
         label: "Tue 8",
+        pressed: false,
       },
       {
         id: "3",
-        pressed: false,
         label: "Wed 9",
+        pressed: false,
       },
       {
         id: "4",
-        pressed: false,
         label: "Thu 10",
+        pressed: false,
       },
       {
         id: "5",
-        pressed: true,
         label: "Fri 11",
+        pressed: true,
       },
     ],
     line6: "Office · 40 h",
@@ -786,6 +788,7 @@ export const fixture = {
     ],
     what6: "8 h",
   },
+  /** Frame 255510. */
   added: {
     weekStart: "2026-12-07",
     toggleGroupItems: [
@@ -1151,33 +1154,34 @@ export const fixture = {
     toggleGroupItems2: [
       {
         id: "1",
-        pressed: false,
         label: "Mon 7",
+        pressed: false,
       },
       {
         id: "2",
-        pressed: false,
         label: "Tue 8",
+        pressed: false,
       },
       {
         id: "3",
-        pressed: false,
         label: "Wed 9",
+        pressed: false,
       },
       {
         id: "4",
-        pressed: false,
         label: "Thu 10",
+        pressed: false,
       },
       {
         id: "5",
-        pressed: true,
         label: "Fri 11",
+        pressed: true,
       },
     ],
     what5: "8 h",
     added: true,
   },
+  /** Frame 255995. */
   addedPhone: {
     weekStart: "2026-12-07",
     toggleGroupItems: [
@@ -1543,28 +1547,28 @@ export const fixture = {
     toggleGroupItems2: [
       {
         id: "1",
-        pressed: false,
         label: "Mon 7",
+        pressed: false,
       },
       {
         id: "2",
-        pressed: false,
         label: "Tue 8",
+        pressed: false,
       },
       {
         id: "3",
-        pressed: false,
         label: "Wed 9",
+        pressed: false,
       },
       {
         id: "4",
-        pressed: false,
         label: "Thu 10",
+        pressed: false,
       },
       {
         id: "5",
-        pressed: true,
         label: "Fri 11",
+        pressed: true,
       },
     ],
     what5: "8 h",

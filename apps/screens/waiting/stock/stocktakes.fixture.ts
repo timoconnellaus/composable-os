@@ -6,9 +6,11 @@ import type { StocktakesViewProps } from "./stocktakes.tsx";
 export const fixture = {
   /** Frame 126163. */
   main: {
+    count: "1",
     detail: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
     status: "11 of 16 parts counted",
     title: "Van 1",
+    count2: "3",
     itemRows: [
       {
         id: "1",
@@ -62,13 +64,15 @@ export const fixture = {
         divider: true,
       },
     ],
+    name: "Pat Marsh",
   },
   /** Frame 127329. */
   none: {
-    titleAction: { label: "New stocktake", onPress: () => undefined },
+    count: "1",
     detail: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
     status: "11 of 16 parts counted",
     title: "Van 1",
+    count2: "3",
     itemRows: [
       {
         id: "1",
@@ -122,13 +126,19 @@ export const fixture = {
         divider: true,
       },
     ],
+    name: "Pat Marsh",
     none: true,
+    titleAction: {
+      label: "New stocktake",
+    },
   },
   /** Frame 126253. */
   newStocktake: {
+    count: "1",
     detail: "Started Fri 4 Dec, 3:40 pm by Pat Marsh",
     status: "11 of 16 parts counted",
     title: "Van 1",
+    count2: "3",
     itemRows: [
       {
         id: "1",
@@ -182,6 +192,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    name: "Pat Marsh",
     newStocktake: true,
   },
 } satisfies Record<string, Partial<StocktakesViewProps>>;

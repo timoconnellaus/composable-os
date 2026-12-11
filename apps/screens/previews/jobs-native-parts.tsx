@@ -14,8 +14,15 @@ export default function Preview() {
           <VisitHeading
             address="12 Example Road, Sampletown"
             summary="Blocked kitchen sink · tenant"
+            window="8 to 10 am"
           />
-          <NextVisit />
+          <NextVisit
+            n={2}
+            total={5}
+            minutes="8"
+            time="2026-12-08T08:00:00+11:00"
+            timeZone="Australia/Sydney"
+          />
         </View>
       }
     />

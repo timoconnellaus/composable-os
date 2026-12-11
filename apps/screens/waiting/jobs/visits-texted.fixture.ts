@@ -6,9 +6,18 @@ import type { VisitsTextedViewProps } from "./visits-texted.tsx";
 export const fixture = {
   /** Frame 37303. */
   main: {
-    pageCount: 8,
-    workOrderNumber: "Inner West WO‑48190",
+    pageCount: "8",
+    detail: "0431 555 290 · 5/212 Enmore Road, Enmore",
     name: "Sofia Rossi",
+    note: "Blocked shower drain",
+    workOrderNumber: "Inner West WO‑48190",
+    meta: "Mon 7 Dec, 3:10 pm · Delivered",
+    text: "Hi Sofia, it's Jo from Marsh Plumbing & Gas. Inner West Property Co asked us to clear your blocked shower drain. Can we come Wed 9 Dec between 2 and 4 pm?",
+    name2: "Sofia Rossi",
+    text2:
+      "Hi Sofia, Jo from Marsh Plumbing & Gas again about your shower drain. Wed 9 Dec between 2 and 4 pm is still free, or we can come Fri 11 Dec between 8 and 10 am. Which suits?",
+    name3: "Sofia Rossi",
+    phone: "0431 555 290",
     workRows: [
       {
         id: "1",
