@@ -5,6 +5,7 @@ import {
   changedMatrix,
   coverageProblems,
   limitShard,
+  lookOnly,
   matrix,
   restShard,
   rootInputs,
@@ -175,4 +176,47 @@ test("a shard limited to some packages filters on them, and keeps its after-step
   assert.deepEqual(limitShard(shard, ["g-a"]), { ...shard, filter: ["g-a"], after: undefined });
   assert.deepEqual(limitShard(shard, ["g-ms"]).after, shard.after);
   assert.equal(limitShard(shard, []), shard);
+});
+
+test("design files and the skills run nothing", () => {
+  const reached = affectedTestPackages({
+    files: ["design/apps/gym.figcraft", "design/apps/trade/x.png", "skills/product-gym/SKILL.md"],
+    packages,
+    affected: [],
+    turbo: turboJson,
+  });
+  assert.deepEqual(reached, []);
+});
+
+test("a look-only change runs the packages it touches, not their dependents or core", () => {
+  const names = { blocks: "blocks", "apps/app": "app", "packs/deals": "deals" };
+  const reached = affectedTestPackages({
+    files: ["blocks/ui-x/x.tsx", "apps/app/src/styles.css", "docs/adr/1.md"],
+    packages: [...packages, "blocks", "apps/app"],
+    affected: ["blocks", "app", "deals", "core"],
+    turbo: turboJson,
+    names,
+  });
+  assert.deepEqual(reached, ["app", "blocks"]);
+});
+
+test("a component with rules in it, or a server function, is not look-only", () => {
+  assert.equal(lookOnly("blocks/ui-x/x.tsx"), true);
+  assert.equal(lookOnly("apps/docs/public/screens/x.json"), true);
+  assert.equal(lookOnly("apps/app/src/routes/x.tsx"), true);
+  assert.equal(lookOnly("apps/app/src/server/x.tsx"), false);
+  assert.equal(lookOnly("apps/app/src/x.public.tsx"), false);
+  assert.equal(lookOnly("packages/core/src/x.tsx"), false);
+  assert.equal(lookOnly("packs/deals/index.ts"), false);
+  assert.equal(lookOnly("apps/app/e2e/automations.spec.ts"), true);
+  assert.equal(lookOnly("packages/core/test/x.test.ts"), true);
+  // One logic file makes the whole change an ordinary one.
+  const reached = affectedTestPackages({
+    files: ["blocks/ui-x/x.tsx", "packs/deals/index.ts"],
+    packages: [...packages, "blocks"],
+    affected: ["blocks", "deals", "app"],
+    turbo: turboJson,
+    names: { blocks: "blocks" },
+  });
+  assert.ok(reached.includes("core"));
 });
