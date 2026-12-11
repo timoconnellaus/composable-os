@@ -619,6 +619,12 @@
       }
     },
     {
+      "name": "screen.picture",
+      "audiences": ["device"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
       "name": "screen.select",
       "audiences": ["device"],
       "risk": "write",
