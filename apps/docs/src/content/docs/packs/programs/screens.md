@@ -28,9 +28,9 @@ Web. The exercise bank (stage 41; its view stage 96, BankView from the design): 
 
 ### programs-builder
 
-Web. The coach's program builder (stage 41): weeks, sessions, blocks and items, by drag and by keyboard; exercises picked from the bank; typed sets; levels; notes, for coaches or shown to members; copying a week or a session; the working copy saved as the coach goes, with the host's faults shown where they are; versions, restoring one, publishing, and assigning. [The block](/reference/blocks/programs-builder/).
+Web. The program builder (stage 96, step 11): the designed screens over one program's working copy. [The block](/reference/blocks/programs-builder/).
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="2927" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="679" loading="lazy" decoding="async" />
 
 ### programs-class-today
 

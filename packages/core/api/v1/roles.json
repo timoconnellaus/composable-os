@@ -96,6 +96,7 @@
         "record.publish",
         "record.restoreVersion",
         "record.update",
+        "record.version",
         "record.versions",
         "screens.mine",
         "today.get",

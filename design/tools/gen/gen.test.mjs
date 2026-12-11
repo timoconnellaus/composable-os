@@ -1159,6 +1159,23 @@ describe("layers placed by position", () => {
     expect(specLine(spec)).toContain("--draw run");
   });
 
+  it("draws a layer --draw names by its id, in a part's slot too: the assign sheet's class type", () => {
+    const spec = {
+      file: "design/apps/gym.figcraft",
+      id: "152300",
+      name: "BuilderView",
+      page: true,
+      words: "@composable-os/pack-programs/messages",
+      states: "assign=163007",
+      draw: "document,panel,165498",
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    };
+    const r = generate(spec);
+    expect(r.code).toContain("panelGroup: ReactNode;");
+    expect(r.code).toMatch(/data-callers>\s*\{panelGroup\}\s*<\/div>/);
+    expect(specLine(spec)).toContain("--draw document,panel,165498");
+  });
+
   it("names a chooser with no label for the words it shows until chosen (the bank's filters)", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -3846,7 +3863,7 @@ describe("the frames check's frames", () => {
     expect(read("packages/ui/src/components/page-layout.tsx")).toContain(
       `fluid: "${PAGE_MAX.fluid}"`,
     );
-    expect(read("packs/programs/blocks/programs-builder/program-builder.tsx")).toContain(
+    expect(read("packs/programs/blocks/programs-builder/program-editor.tsx")).toContain(
       `"--page-max": "${PAGE_MAX.fluid}"`,
     );
   }, 60_000);

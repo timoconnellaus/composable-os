@@ -6,6 +6,23 @@
     "68501": "FigCraft rounds a wrapped Alert description's text box up to a whole pixel (69 vs 68.25), a 1 px shift below",
     "85520": "Plan the day on a phone: the run is drawn by hand, one person's (the day by person); the order, drives and the van wait for an operation that plans runs and for equipment",
     "86558": "Send the runs: the day behind the dialog is drawn by hand by person, as 85520",
+    "152300": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's",
+    "152526": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's (1440 wide)",
+    "152752": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; an item open",
+    "152978": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; each set on its own line",
+    "153656": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; a host fault of no sets",
+    "153882": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; an exercise not in the bank",
+    "157709": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; a phase's first week",
+    "157935": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; the bank picker drawn in the menu's place",
+    "158161": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; the row menu opens from the row's more",
+    "158387": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; nothing to check",
+    "162781": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; published",
+    "163007": "Assign: the class type group is drawn by hand (a client program's is a person search) in the design's place",
+    "166044": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; the last change not saved",
+    "166270": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; a value that cannot be read",
+    "166496": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; long names",
+    "166722": "Program builder: the document and the side panel are drawn by hand (builder-parts.tsx) from a sample program (programs-sample.ts), not the design's text; the page around them is the design's; dark",
+    "177076": "Program builder on a phone, an item open: the sheet's body is drawn by hand (ItemPanelContent) from a sample program",
     "213191": "Plan the day on a phone, dark: as 85520"
   }
 }

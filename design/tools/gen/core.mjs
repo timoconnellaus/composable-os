@@ -1220,6 +1220,11 @@ export const headingLevel = (styleName) => {
  * the screen's caller fills with the part written by hand from the design (stage 96). The box keeps
  * the layer's size and place; what it draws is the hand part's, checked by the frames check.
  */
+/** Whether --draw names the layer, by its name or its id (a layer whose name others share). */
+function drawn(ctx, n) {
+  return ctx.draw.has(n.name ?? "") || ctx.draw.has(String(n.id ?? ""));
+}
+
 function drawnPlace(ctx, el, n) {
   el.slot = addProp(ctx, n.name ?? "drawing", {
     type: "ReactNode",
@@ -1229,7 +1234,7 @@ function drawnPlace(ctx, el, n) {
   addImport(ctx, "react", "ReactNode", true);
   // A place --draw names is the caller's own (the page a sheet opens over): marked, so the frames
   // check's structure leaves what the caller draws there out.
-  if (ctx.draw.has(n.name ?? "")) el.callers = true;
+  if (drawn(ctx, n)) el.callers = true;
   ctx.drawn ??= [];
   ctx.drawn.push({ id: n.id, prop: el.slot, path: pathOf(ctx.doc, n.id) });
   return el;
@@ -1307,7 +1312,7 @@ export function build(
     (n.type === "instance" || SHAPES.has(n.type)) &&
     ctx.mode === "screen" &&
     !isRoot &&
-    ctx.draw.has(name)
+    drawn(ctx, n)
   ) {
     el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
     return drawnPlace(ctx, el, n);
@@ -1461,7 +1466,7 @@ export function build(
     ctx.mode === "screen" &&
     !isRoot &&
     n.type !== "instance" &&
-    (DRAWING.test(name) || ctx.draw.has(name))
+    (DRAWING.test(name) || drawn(ctx, n))
   )
     return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
@@ -2453,6 +2458,16 @@ function buildPart(ctx, n, el, parentLayout) {
       );
       // A slot the instance hides (its boolean is off) holds nothing the code draws.
       if (!frame || !shownIn(doc, frame, n, given, defs)) continue;
+      // The slot --draw names (by its id: one sheet's content) is the caller's place.
+      if (ctx.mode === "screen" && drawn(ctx, frame)) {
+        const place = build(ctx, frame, {
+          parentLayout: frame.layout,
+          key: `${el.key}/${prop}`,
+          inSlot: true,
+        });
+        if (place) values[prop] = { elements: [place], slotFrame: frame };
+        continue;
+      }
       const seen = new Map();
       const kids = buildKids(
         ctx,
@@ -2640,6 +2655,16 @@ function buildPart(ctx, n, el, parentLayout) {
           )
         : within.find((m) => m.type === "frame" && m.name === p.prop);
     if (!frame || !shownIn(doc, frame, host, hostGiven, hostDefs)) continue;
+    // The slot --draw names (by its id) is the caller's place, drawn by hand.
+    if (ctx.mode === "screen" && drawn(ctx, frame)) {
+      const place = build(ctx, frame, {
+        parentLayout: frame.layout,
+        key: `${el.key}/${p.prop}`,
+        inSlot: true,
+      });
+      if (place) values[p.prop] = { elements: [place], slotFrame: frame };
+      continue;
+    }
     const seen = new Map();
     const kids = buildKids(
       ctx,
@@ -2712,15 +2737,20 @@ function buildPart(ctx, n, el, parentLayout) {
     );
     if (!layer) continue;
     const kids = children(doc, layer).filter((k) => k.visible !== false);
-    const built = kids
-      .map((k, i) =>
-        build(ctx, k, {
-          parentLayout: layer.layout,
-          key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
-          inSlot: true,
-        }),
-      )
-      .filter(Boolean);
+    // The layer --draw names (by its id: a sheet's content) is the caller's place, drawn by hand.
+    const built =
+      (ctx.mode === "screen" && drawn(ctx, layer)
+        ? [build(ctx, layer, { parentLayout: n.layout, key: `${el.key}/${p.prop}`, inSlot: true })]
+        : null) ??
+      kids
+        .map((k, i) =>
+          build(ctx, k, {
+            parentLayout: layer.layout,
+            key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
+            inSlot: true,
+          }),
+        )
+        .filter(Boolean);
     if (built.length) values[p.prop] = { elements: slotHeld(ctx, layer, built), slotFrame: layer };
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).

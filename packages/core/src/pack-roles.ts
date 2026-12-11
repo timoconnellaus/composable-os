@@ -118,6 +118,8 @@ export const PACK_ROLE_WRITES: readonly string[] = [
   "record.publish",
   "record.restoreVersion",
   "record.versions",
+  // One published version's values (the builder's changes since, stage 96): read as its list is.
+  "record.version",
 ];
 
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
@@ -881,7 +883,11 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
       return changes;
     }
     // A read: of those it may change, or of every one when it reads the object whole.
-    if (op.name === "record.versions" || PACK_ROLE_READS.includes(op.name)) {
+    if (
+      op.name === "record.versions" ||
+      op.name === "record.version" ||
+      PACK_ROLE_READS.includes(op.name)
+    ) {
       return changes || role.read.includes(object);
     }
   }
