@@ -446,6 +446,56 @@ function sizeCls(prefix, v) {
   return `${prefix}-[${p}px]`;
 }
 
+// ---- a screen drawn only at a desk's width
+
+/**
+ * A web screen whose frames are all a desk's (no --phone): on a phone a row of its controls (a
+ * search and its filters) wraps, and a control or row of them drawn at a fixed width of 160 or
+ * more fills the row, so nothing runs off the side (the exercise bank's filters ran past a
+ * phone's edge, 2026-12-11). A screen with a phone frame draws the phone's own layout instead.
+ */
+export function deskOnly(ctx) {
+  return (
+    ctx.mode === "screen" &&
+    ctx.platform !== "native" &&
+    Boolean(ctx.frameWidths?.length) &&
+    ctx.frameWidths.every((w) => w === "desktop")
+  );
+}
+
+/** A fixed width a phone cannot hold beside another (160 or more): it fills the row there. */
+const PHONE_FILLS = 160;
+
+/** The parts a person fills in or presses (a field, a dropdown, a button). */
+const FIELD_OR_BUTTON = /(^|\/ )(Input|Textarea|Select|SelectTrigger|Combobox|DatePicker|Button)\b/;
+
+/** A control in a row of controls, or the row itself: drawn at a fixed width, it fills its row on a phone. */
+function fillsOnPhone(doc, n) {
+  const parent = doc.resolved?.get(n.parent) ?? doc.nodes?.[n.parent];
+  return (
+    (isControl(doc, n) && rowOfControls(doc, parent)) ||
+    rowOfControls(doc, n) ||
+    Boolean(slotOfControls(doc, n))
+  );
+}
+
+function isControl(doc, n) {
+  return n?.type === "instance" && FIELD_OR_BUTTON.test(componentOf(doc, n)?.name ?? "");
+}
+
+/** A row of controls: two or more side by side (a list's search and its filters). */
+function rowOfControls(doc, frame) {
+  if (frame?.layout?.mode !== "horizontal" || frame.layout.wrap) return false;
+  return children(doc, frame).filter((k) => k.visible !== false && isControl(doc, k)).length >= 2;
+}
+
+/** The part's slot that is its own first layer and holds a row of controls, if any. */
+function slotOfControls(doc, n) {
+  return n?.type === "instance"
+    ? slotFrames(doc, n).find((m) => m.parent === n.id && rowOfControls(doc, m))
+    : undefined;
+}
+
 // ---- web tokens for one layer
 
 function layoutTokens(ctx, n) {
@@ -464,6 +514,7 @@ function layoutTokens(ctx, n) {
     } else out.push(`grid-cols-${L.grid_columns}`);
   } else out.push(...(L.mode === "vertical" ? ["flex", "flex-col"] : ["flex"]));
   if (L.wrap && L.mode !== "grid") out.push("flex-wrap");
+  else if (deskOnly(ctx) && rowOfControls(ctx.doc, n)) out.push("max-md:flex-wrap");
   const spaced =
     L.main_align === "spaceBetween" ||
     L.main_align === "spaceAround" ||
@@ -677,7 +728,11 @@ function sizeTokensOf(ctx, n, parentLayout, isRoot) {
     if (w === "hug") out.push("justify-self-start");
   } else if (horizontal) {
     if (w === "fill") out.push("min-w-0", "flex-1");
-    else if (w === "fixed") out.push(sizeCls("w", n.width), "shrink-0");
+    else if (w === "fixed") {
+      out.push(sizeCls("w", n.width), "shrink-0");
+      if (deskOnly(ctx) && n.width >= PHONE_FILLS && fillsOnPhone(ctx.doc, n))
+        out.push("max-md:w-full");
+    }
     // A hugging layer in a row that wraps is never wider than the row (its text wraps).
     else out.push("shrink-0", ...(parentLayout?.wrap ? ["max-w-full"] : []));
     if (h === "fill") out.push("self-stretch");
@@ -686,7 +741,11 @@ function sizeTokensOf(ctx, n, parentLayout, isRoot) {
     if (h === "fill") out.push("min-h-0", "flex-1");
     else if (h === "fixed") out.push(sizeCls("h", n.height), "shrink-0");
     if (w === "fill") out.push("self-stretch");
-    else if (w === "fixed") out.push(sizeCls("w", n.width));
+    else if (w === "fixed") {
+      out.push(sizeCls("w", n.width));
+      if (deskOnly(ctx) && n.width >= PHONE_FILLS && fillsOnPhone(ctx.doc, n))
+        out.push("max-md:w-full");
+    }
   } else {
     if (w === "fixed") out.push(sizeCls("w", n.width));
     if (h === "fixed") out.push(sizeCls("h", n.height));
@@ -2789,6 +2848,10 @@ function buildPart(ctx, n, el, parentLayout) {
         (t) => t && !(t === "shrink-0" && sizingOf(n).h !== "fixed"),
       )
     : [];
+  // On a desk-only screen, a part whose slot (its own first layer) holds a row of controls wraps
+  // that row on a phone, as the screen's own rows of controls do (the bank's filters in a
+  // PanelRow).
+  if (deskOnly(ctx) && slotOfControls(doc, n)) el.tokens.push("max-md:*:flex-wrap");
   // An icon drawn at a size of its own (not its component's) says the size: a button sizes the
   // icons it holds, a bare one would be drawn at the icon's own 24.
   if (

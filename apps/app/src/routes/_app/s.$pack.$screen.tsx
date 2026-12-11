@@ -7,8 +7,10 @@
 // and the host behind it, decide what that record shows.
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useLayoutEffect, useRef, useState } from "react";
 import { PageLayout } from "#/components/layout/page-layout";
 import {
+  drawsOwnHeader,
   isBuiltScreen,
   myScreensQuery,
   NotFoundPage,
@@ -45,15 +47,38 @@ function ScreenPage() {
   const mine = useSuspenseQuery(myScreensQuery(user.id));
   const found = mine.data.screens.find((s) => s.pack === pack && s.key === screen);
   // Listed by the host and held by this build (an org extension's screens are not built in).
+  const [ownHeader, setOwnHeader] = useState(() => drawsOwnHeader(pack, screen));
+  const held = useRef<HTMLDivElement>(null);
+  // One title per page: a screen drawn from its design brings its own header (its title and its
+  // actions, such as the exercise bank's Add exercise), and the page then draws none. The build
+  // says which screens draw one (the first guess, so the page opens right); what the screen shows
+  // decides, since a screen can show a part with no design yet (an open program in the builder).
+  useLayoutEffect(() => {
+    setOwnHeader(drawsOwnHeader(pack, screen));
+    const box = held.current;
+    if (!box) return;
+    const look = () => {
+      // Still loading (no screen drawn yet): keep the guess.
+      const drawn = box.querySelector("[data-screen]");
+      if (!drawn?.childElementCount) return;
+      setOwnHeader(Boolean(drawn.querySelector('[data-slot="page-header"]')));
+    };
+    look();
+    const watch = new MutationObserver(look);
+    watch.observe(box, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [pack, screen]);
   if (!found || !isBuiltScreen(pack, screen)) return <NotFoundPage />;
   return (
-    <PageLayout title={found.label}>
-      {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
-      <ScreenView
-        key={`${pack}/${screen}/${record ?? ""}`}
-        screen={found}
-        {...(found.record && record ? { recordId: record } : {})}
-      />
+    <PageLayout title={found.label} header={!ownHeader}>
+      <div ref={held} className="contents">
+        {/* Keyed by the screen and its record: moving between them closes one and opens the other. */}
+        <ScreenView
+          key={`${pack}/${screen}/${record ?? ""}`}
+          screen={found}
+          {...(found.record && record ? { recordId: record } : {})}
+        />
+      </div>
     </PageLayout>
   );
 }

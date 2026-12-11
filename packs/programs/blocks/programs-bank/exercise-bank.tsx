@@ -198,17 +198,20 @@ export function ExerciseBank({
           if (!to) close();
         }}
       />
+      {/* Under the view, inside its body's padding (the page gives none around a designed screen). */}
       {editing ? (
-        <ExerciseForm
-          programs={programs}
-          exercise={editing === "new" ? null : editing}
-          bank={all.data?.items ?? []}
-          onDone={() => {
-            setEditing(null);
-            bank.refetch?.();
-            all.refetch?.();
-          }}
-        />
+        <div className="px-6 pb-8">
+          <ExerciseForm
+            programs={programs}
+            exercise={editing === "new" ? null : editing}
+            bank={all.data?.items ?? []}
+            onDone={() => {
+              setEditing(null);
+              bank.refetch?.();
+              all.refetch?.();
+            }}
+          />
+        </div>
       ) : null}
     </div>
   );

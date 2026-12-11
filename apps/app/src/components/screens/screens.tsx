@@ -9,7 +9,7 @@
 // id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { SCREENS } from "virtual:cos-screens";
+import { OWN_HEADER, SCREENS } from "virtual:cos-screens";
 import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
@@ -167,6 +167,13 @@ const CORE_SCREENS: Readonly<Record<string, () => Promise<ComponentType>>> = {
 /** Whether the build holds this screen (a screen the host lists that this build lacks: none). */
 export const isBuiltScreen = (pack: string, key: string) =>
   pack === "core" ? Object.hasOwn(CORE_SCREENS, key) : `${pack}/${key}` in SCREENS;
+
+/**
+ * Whether a pack's screen draws its own page header (a view from its design, built with `--page`):
+ * its page then draws none, so the page has one title (screens-plugin.ts reads it from the block).
+ */
+export const drawsOwnHeader = (pack: string, key: string) =>
+  pack !== "core" && OWN_HEADER.includes(`${pack}/${key}`);
 
 /** One of core's screens, loaded when shown, in the same boundary as a pack's. */
 function CoreScreenView({ screen }: { screen: MyScreen }) {

@@ -1771,6 +1771,68 @@ describe("a part with a phone's design of its own (--phone)", () => {
   });
 });
 
+describe("a part whose phone's design is a set of its own (--phone joins two sets)", () => {
+  it("is one part, each variant at both widths (ProgramLine and ProgramLine / phone, each a tone)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "118584",
+      name: "ProgramLine",
+      literal: true,
+      press: "root",
+      phone: "118585",
+      out: "packs/programs/blocks/programs-parts/program-line.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("export function ProgramLine(");
+    // On a phone, one block of lines; on a desk, the columns at their widths.
+    expect(r.code).toContain("phone:flex-col");
+    expect(r.code).toMatch(/w-95 shrink-0 phone:hidden/);
+    // What only the desk draws need not be given to the phone.
+    expect(r.code).toContain("types?: string;");
+    expect(r.code).toMatch(/tone === "strong" &&/);
+  });
+});
+
+describe("a screen drawn only at a desk's width", () => {
+  const bank = {
+    file: "design/apps/gym.figcraft",
+    id: "183619",
+    name: "BankView",
+    literal: true,
+    press: "ProgramLine",
+    page: true,
+    states: "empty=182997,open=183845",
+    out: "packs/programs/blocks/programs-bank/bank-view.tsx",
+  };
+  it("wraps a row of controls on a phone, each control filling the row", () => {
+    const r = generate(bank);
+    expect(r.faults).toEqual([]);
+    // The search and its filters sit in a PanelRow: its row wraps, and it and they fill the width.
+    expect(r.code).toMatch(/<PanelRow\s+className="w-76 max-md:w-full max-md:\*:flex-wrap"/);
+    expect(r.code).toContain('className="w-80 shrink-0 max-md:w-full h-9"');
+    expect(r.code).toContain('<SelectTrigger className="w-45 shrink-0 max-md:w-full h-9"');
+  });
+  it("leaves a row that holds no controls as it is (a label and its value)", () => {
+    const r = generate(bank);
+    expect(r.code).toContain('<PanelText className="w-76 shrink-0" text={measure} />');
+  });
+  it("is left to the phone's frame where the screen has one", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "162329",
+      name: "ProgramsView",
+      literal: true,
+      press: "ProgramLine,ProgramLinePhone",
+      phone: "177073",
+      page: true,
+      states: "empty=163685,longName=163911,assistant=171586",
+      out: "packs/programs/blocks/programs-builder/programs-view.tsx",
+    });
+    expect(r.code).not.toContain("max-md:*:flex-wrap");
+    expect(r.code).not.toContain("max-md:w-full");
+  });
+});
+
 describe("a keyed text before the product has its words (--literal, no --words)", () => {
   it("is written as its words, marked, and not refused", () => {
     const r = gen(

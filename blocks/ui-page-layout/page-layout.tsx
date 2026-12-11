@@ -76,6 +76,12 @@ export interface PageLayoutProps {
   scroll?: "body" | "none";
   /** Pinned under the body, e.g. a save bar. */
   footer?: ReactNode;
+  /**
+   * false: the content draws its own PageHeader (a screen generated from its design with
+   * `--page`, whose header holds the screen's actions), so the page draws none and its body adds
+   * no padding or width of its own: one title per page.
+   */
+  header?: boolean;
   /** The scrolling body's element (scroll "body"), for the caller's scroll memory. */
   bodyRef?: RefObject<HTMLDivElement | null>;
   className?: string;
@@ -95,6 +101,7 @@ export function PageLayout({
   width = "full",
   scroll = "body",
   footer,
+  header = true,
   bodyRef,
   className,
   bodyClassName,
@@ -108,18 +115,20 @@ export function PageLayout({
       style={{ "--page-max": MAX_WIDTHS[width] } as CSSProperties}
       data-testid="page"
     >
-      <PageHeader
-        title={title}
-        count={count}
-        description={description}
-        titleAddon={titleAddon}
-        back={back}
-        actions={actions}
-        tabs={tabs}
-        toolbar={toolbar}
-      />
+      {header && (
+        <PageHeader
+          title={title}
+          count={count}
+          description={description}
+          titleAddon={titleAddon}
+          back={back}
+          actions={actions}
+          tabs={tabs}
+          toolbar={toolbar}
+        />
+      )}
       {scroll === "body" ? (
-        <ScrollingBody ref={bodyRef ?? ownRef} className={bodyClassName} max={max}>
+        <ScrollingBody ref={bodyRef ?? ownRef} className={bodyClassName} max={max} padded={header}>
           {children}
         </ScrollingBody>
       ) : (
@@ -215,11 +224,14 @@ function ScrollingBody({
   ref,
   className,
   max,
+  padded,
   children,
 }: {
   ref: RefObject<HTMLDivElement | null>;
   className?: string | undefined;
   max: string;
+  /** false: the content's own header and body carry the page's padding and width. */
+  padded: boolean;
   children: ReactNode;
 }) {
   return (
@@ -231,8 +243,12 @@ function ScrollingBody({
       >
         <div
           className={cn(
-            "mx-auto grid w-full grid-cols-1 gap-4 px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6",
-            max,
+            padded
+              ? cn(
+                  "mx-auto grid w-full grid-cols-1 gap-4 px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6",
+                  max,
+                )
+              : "grid w-full min-w-0 grid-cols-1 pb-[env(safe-area-inset-bottom)]",
             className,
           )}
         >

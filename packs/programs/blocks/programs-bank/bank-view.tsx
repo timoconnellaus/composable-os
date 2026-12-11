@@ -115,11 +115,11 @@ export function BankView({
             content={
               <>
                 <PanelRow
-                  className="w-76"
+                  className="w-76 max-md:w-full max-md:*:flex-wrap"
                   content={
                     <>
                       <Input
-                        className="w-80 shrink-0 h-9"
+                        className="w-80 shrink-0 max-md:w-full h-9"
                         placeholder={"Search the bank" /* TODO-words */}
                         {...inputInput}
                       />
@@ -127,7 +127,7 @@ export function BankView({
                         defaultValue={"All equipment" /* TODO-words */}
                         {...allEquipmentSelect}
                       >
-                        <SelectTrigger className="w-45 shrink-0 h-9" size="default">
+                        <SelectTrigger className="w-45 shrink-0 max-md:w-full h-9" size="default">
                           <SelectValue>
                             {allEquipmentSelect?.value === undefined
                               ? "All equipment" /* TODO-words */
@@ -140,7 +140,7 @@ export function BankView({
                         defaultValue={"All body areas" /* TODO-words */}
                         {...allBodyAreasSelect}
                       >
-                        <SelectTrigger className="w-45 shrink-0 h-9" size="default">
+                        <SelectTrigger className="w-45 shrink-0 max-md:w-full h-9" size="default">
                           <SelectValue>
                             {allBodyAreasSelect?.value === undefined
                               ? "All body areas" /* TODO-words */
@@ -150,7 +150,7 @@ export function BankView({
                         <SelectContent>{allBodyAreasOptions}</SelectContent>
                       </Select>
                       <Select defaultValue={"All levels" /* TODO-words */} {...allLevelsSelect}>
-                        <SelectTrigger className="w-45 shrink-0 h-9" size="default">
+                        <SelectTrigger className="w-45 shrink-0 max-md:w-full h-9" size="default">
                           <SelectValue>
                             {allLevelsSelect?.value === undefined
                               ? "All levels" /* TODO-words */
