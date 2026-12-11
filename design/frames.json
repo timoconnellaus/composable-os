@@ -1148,116 +1148,132 @@
       "state": "open"
     },
     {
-      "id": "152300",
+      "id": "241905",
       "screen": "programs-builder",
       "state": "main"
     },
     {
-      "id": "152526",
+      "id": "266176",
       "screen": "programs-builder",
       "state": "main"
     },
     {
-      "id": "152752",
-      "screen": "programs-builder",
-      "state": "selected"
-    },
-    {
-      "id": "152978",
-      "screen": "programs-builder",
-      "state": "eachSet"
-    },
-    {
-      "id": "153656",
-      "screen": "programs-builder",
-      "state": "noSets"
-    },
-    {
-      "id": "153882",
-      "screen": "programs-builder",
-      "state": "notInBank"
-    },
-    {
-      "id": "157709",
-      "screen": "programs-builder",
-      "state": "phaseBegins"
-    },
-    {
-      "id": "157935",
+      "id": "243898",
       "screen": "programs-builder",
       "state": "adding"
     },
     {
-      "id": "158161",
+      "id": "264461",
       "screen": "programs-builder",
       "state": "rowMenu"
     },
     {
-      "id": "158387",
+      "id": "257074",
+      "screen": "programs-builder",
+      "state": "sessionMenu"
+    },
+    {
+      "id": "244723",
+      "screen": "programs-builder",
+      "state": "copyToWeeks"
+    },
+    {
+      "id": "255310",
+      "screen": "programs-builder",
+      "state": "copySession"
+    },
+    {
+      "id": "256192",
+      "screen": "programs-builder",
+      "state": "copyWeek"
+    },
+    {
+      "id": "259477",
+      "screen": "programs-builder",
+      "state": "toCheck"
+    },
+    {
+      "id": "260353",
       "screen": "programs-builder",
       "state": "nothingToCheck"
     },
     {
-      "id": "162555",
+      "id": "263640",
+      "screen": "programs-builder",
+      "state": "notSaved"
+    },
+    {
+      "id": "265355",
+      "screen": "programs-builder",
+      "state": "longNames"
+    },
+    {
+      "id": "261179",
       "screen": "programs-builder",
       "state": "publishCheck"
     },
     {
-      "id": "162781",
+      "id": "262000",
       "screen": "programs-builder",
       "state": "published"
     },
     {
-      "id": "163007",
+      "id": "262826",
       "screen": "programs-builder",
       "state": "assign"
+    },
+    {
+      "id": "268836",
+      "screen": "programs-builder",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "242544",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "268195",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "270236",
+      "screen": "programs-builder",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "266997",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "267616",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "249897",
+      "screen": "programs-weeks",
+      "state": "cellOpen"
+    },
+    {
+      "id": "250554",
+      "screen": "programs-weeks",
+      "state": "fill"
+    },
+    {
+      "id": "269657",
+      "screen": "programs-weeks",
+      "state": "main",
+      "theme": "dark"
     },
     {
       "id": "165818",
       "screen": "programs-builder",
       "state": "newProgram"
-    },
-    {
-      "id": "166044",
-      "screen": "programs-builder",
-      "state": "notSaved"
-    },
-    {
-      "id": "166270",
-      "screen": "programs-builder",
-      "state": "unreadable"
-    },
-    {
-      "id": "166496",
-      "screen": "programs-builder",
-      "state": "longNames"
-    },
-    {
-      "id": "166722",
-      "screen": "programs-builder",
-      "state": "selected",
-      "theme": "dark"
-    },
-    {
-      "id": "177074",
-      "screen": "programs-builder",
-      "state": "mainPhone"
-    },
-    {
-      "id": "177075",
-      "screen": "programs-builder",
-      "state": "mainPhone"
-    },
-    {
-      "id": "177076",
-      "screen": "programs-builder",
-      "state": "selectedPhone"
-    },
-    {
-      "id": "195876",
-      "screen": "programs-builder",
-      "state": "mainPhone",
-      "theme": "dark"
     },
     {
       "id": "106461",
@@ -1465,27 +1481,6 @@
       "id": "106467",
       "screen": "programs-training",
       "state": "empty"
-    },
-    {
-      "id": "160450",
-      "screen": "programs-weeks",
-      "state": "main"
-    },
-    {
-      "id": "160676",
-      "screen": "programs-weeks",
-      "state": "main"
-    },
-    {
-      "id": "160902",
-      "screen": "programs-weeks",
-      "state": "cellOpen"
-    },
-    {
-      "id": "166948",
-      "screen": "programs-weeks",
-      "state": "main",
-      "theme": "dark"
     },
     {
       "id": "242757",

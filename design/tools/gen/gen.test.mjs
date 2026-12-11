@@ -1162,11 +1162,11 @@ describe("layers placed by position", () => {
   it("draws a layer --draw names by its id, in a part's slot too: the assign sheet's class type", () => {
     const spec = {
       file: "design/apps/gym.figcraft",
-      id: "152300",
+      id: "241905",
       name: "BuilderView",
       page: true,
       words: "@composable-os/pack-programs/messages",
-      states: "assign=163007",
+      states: "assign=262826",
       draw: "document,panel,165498",
       out: "packs/programs/blocks/programs-builder/builder-view.tsx",
     };
@@ -2851,11 +2851,11 @@ describe("a screen from its frame", () => {
   it("draws a menu or a select's list the frame shows open inside its root, open", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
-      id: "160450",
+      id: "266997",
       name: "WeeksView",
       page: true,
       literal: true,
-      states: "cellOpen=160902",
+      states: "cellOpen=249897",
       out: "packs/programs/blocks/programs-builder/weeks-view.tsx",
     });
     // DropdownMenuContent's portal needs its menu: drawn alone, it throws.
@@ -2913,21 +2913,21 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("axes={radarChartAxes}");
   });
 
-  it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
+  it("draws a sheet only a desk opens in its state, at its width", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
-      id: "152300",
+      id: "241905",
       name: "BuilderView",
       page: true,
       literal: true,
-      phone: "177074",
-      states: "publishCheck=162555,selected=152752,selected@phone=177076",
+      phone: "242544",
+      states: "publishCheck=261179",
       out: "packs/programs/blocks/programs-builder/builder-view.tsx",
     });
     expect(r.faults).toEqual([]);
-    // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
+    // Publishing opens a sheet on a desk. (The builder's phone opened an item in a sheet until its
+    // exercises were edited in place, 2026-12-12: no screen now opens a sheet on a phone only.)
     expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open\b/);
-    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open\b/);
   });
 
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
@@ -3853,7 +3853,7 @@ describe("the frames check's frames", () => {
           ...(pageWidth ? { pageWidth } : {}),
         },
       },
-      frames: [{ id: "160676", screen: "programs-weeks", state: "main" }],
+      frames: [{ id: "267616", screen: "programs-weeks", state: "main" }],
     });
     expect(framesToCheck([], screen("fluid"))[0].pageMax).toBe("100%");
     expect(framesToCheck([], screen())[0].pageMax).toBeUndefined();
@@ -4124,16 +4124,5 @@ describe("words with values on a screen (stage 96 step 13)", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("value={optionCard.value}");
-  });
-  it("keeps a word key whole in a row whose field shares its last name (a panel's Levels)", () => {
-    const r = generate({
-      ...parseSpec(
-        "design/apps/gym.figcraft#152300 --name BuilderView --phone 177074 --page --states selected=152752,eachSet=152978,noSets=153656,notInBank=153882,phaseBegins=157709,adding=157935,rowMenu=158161,nothingToCheck=158387,publishCheck=162555,published=162781,assign=163007,notSaved=166044,unreadable=166270,longNames=166496,newProgram=165818,selected@phone=177076 --words @composable-os/pack-programs/messages",
-      ),
-      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
-    });
-    expect(r.code).toContain("{sidePanel.levels}");
-    expect(r.code).toContain('t("gym.programs.levels")');
-    expect(r.code).not.toContain("gym.programs.sidePanel.");
   });
 });
