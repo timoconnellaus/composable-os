@@ -706,7 +706,7 @@ here (CONTRIBUTING.md, Working in parallel).
   boolean about 42). The apps' tests are left: the same codemod would move 129 calls in 34 of the
   app's files and 564 in 102 of the runner's (7 by hand), for step 10.
 
-- **Step 5** — in progress — branch `postgres-step-5-foundation` — Core's SQL moved to Postgres, the lint check reporting; with it search's four readers onto `@composable-os/db/search` (step 6 says which and how)
+- **Step 5** — built — PR #858 — Core's SQL moved to Postgres, the lint check reporting; with it search's four readers onto `@composable-os/db/search` (step 6 says which and how)
   **Foundation** (PR #823): core runs on both databases until the switch, one code path, the
   Postgres form where they differ and SQLite's beside it only where no common form exists
   (`dialectSql`; `packages/db/postgres/README.md`, "Core during the overlap", for the
@@ -1022,7 +1022,7 @@ here (CONTRIBUTING.md, Working in parallel).
   `every: false`, people and organisations, limit 50), each passing `terms.join(" ")`; `ftsQuery`
   goes; `records/erase.ts` drops the FTS5 `optimize` statement.
 
-- **Step 7** — in progress — branch `postgres-step-7-reconciler` — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
+- **Step 7** — built — PR #858 — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
   PR #831. Built, one code path for both databases (`onPostgres(db)` where the two differ): the reconciler
   writes an `x_*` table's columns in the mapped types (`boolean`, `jsonb` for json, multi-select
   and many-relations, `timestamptz`, `date`, `double precision`, `bigint`, `text COLLATE "C"`),
@@ -1127,7 +1127,7 @@ here (CONTRIBUTING.md, Working in parallel).
   core's per-file test schemas have no reader. Residual: `pg_notify` (refused by the validator
   only) and the catalogue's names are visible to the reader.
 
-- **Step 9** — in progress — branch `postgres-3-step9` — Core's suite green
+- **Step 9** — built — PR #858 — Core's suite green
   **First part (the unlisted files and the slow test):** of the 52 core test files in no area's list,
   45 are now listed (after `postgres`'s foundation 3, records and extensions merges): this part
   lists 35 of them (15 passed already; 20 after their cost meters moved to `meterDatabase` and their
@@ -1280,7 +1280,7 @@ here (CONTRIBUTING.md, Working in parallel).
   `client-repo.test.ts` checks every copied block's packages are there. The release check
   (`build-release.ts`, `npm-packages.ts`, `check-npm-packages.ts`) passes locally.
 
-- **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
+- **Step 10** — built — PR #858 — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
   path and chosen by `COS_REGISTRY = "postgres"` with a `HYPERDRIVE` binding (`hostMode` fails
   closed on one without the other, or with `REGISTRY` bound too). `packages/db/postgres/registry.sql`:
@@ -1579,7 +1579,22 @@ here (CONTRIBUTING.md, Working in parallel).
   environment (step 10); a
   single install on Postgres has no Postgres migration after the baseline until the switch.
 
-- **Step 13** — in progress — branch `postgres-13-fleet` — On Cloudflare: a real fleet and a real single install
+- **Step 13** — built — PRs #859 to #871 — On Cloudflare: a real fleet and a real single install
+  **Run on Cloudflare and Neon, 2026-12-10:**
+  - **The staging check** passed every step on Postgres except 3b, which ran before Cloudflare for
+    SaaS was on for the zone. Fixed on the way: a Worker's global scope no longer reads
+    `HYPERDRIVE.connectionString` (#860); container applications send
+    `scheduling_policy: "durable_object"` and no instance counts (#862, #865); dropping a query
+    reader or the check's roles first takes the membership `WITH INHERIT` (Neon's owner role is
+    NOINHERIT; #862 to #864).
+  - **The single install**: v0.1.0-beta.31, the first release on Postgres, was published after its
+    install test passed on a real account (its own Neon database, `CF_TEST_DATABASE_URL`, emptied
+    before each run, #869). Release fixes: #866 to #868 and #870.
+  - **The live fleet** is installed on Postgres at composableos.app. `fleet-operate` finds a fleet
+    on Postgres by its Hyperdrive configuration and its database (#871). The first gym was added to it,
+    with its own staff hostname verified through Cloudflare for SaaS: criterion 3b's own-domain
+    path, on live.
+  **Prepared, 2026-12-09** (nothing run on Cloudflare):
   **Prepared, 2026-12-09** (nothing run on Cloudflare):
   - **Main merged** (stage 83 steps 4 and 6, PRs #849 and #850; no conflicts), with migration
     1630 ported. Its columns and tables are in the map and the regenerated baseline:
@@ -1649,7 +1664,7 @@ here (CONTRIBUTING.md, Working in parallel).
     `registry-readers.test.ts` (Postgres), `scripts/fleet-operate.test.mjs`. **Left:** a run on a
     real zone with the owner (the staging check's step 3b with a staff hostname that signs in).
 
-- **Step 14** — in progress — branch `postgres-14` — The switch (built; the one PR into `main` to come)
+- **Step 14** — built — PR #858 — The switch
   - **D1 gone from the code:** the D1 bindings and paths, `ClientDb`, `apps/client-db`,
     `apps/client-db-proof` and the SQLite migrations before the baseline are deleted; the baseline
     and any later migration are in `packages/db/postgres` (the release ships them there; its
