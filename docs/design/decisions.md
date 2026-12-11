@@ -82,3 +82,10 @@ changed, and their reason in their own words. A reason that comes up twice becom
   `Textarea` at 16 px, the size the code shows there. The code keeps `text-base md:text-sm`,
   since iOS zooms into a field whose text is under 16 px. A touch `SelectTrigger` stays at 14 px,
   as its code does: it opens a list and takes no typing.
+- 2026-12-11, Team settings (`design/apps/trade/scheduling`, Rostering's settings and its Duties):
+  a set-up page made of sentences, as Jobs settings and Stock settings are, with the duties as a
+  group of rows and an Add button under them. It sits last in the Team slice's menu. The other
+  Tradies settings areas (General, People and access, Payments) are core pages shared by every
+  product and stay generic, not drawn for Tradies.
+- 2026-12-11, `SettingSentence` (library 153): its select and switch take the caller's value,
+  change and options, so a set-up page drawn from it saves what is chosen.

@@ -1,0 +1,25 @@
+{
+  "name": "rostering-settings",
+  "pack": "rostering",
+  "skin": "web",
+  "operations": [
+    "x.rostering.me",
+    "extensionSettings.list",
+    "extensionSettings.update",
+    "record.list",
+    "checklist.list"
+  ],
+  "files": ["settings.tsx", "settings-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-field",
+    "ui-page-layout",
+    "ui-queue",
+    "ui-record",
+    "ui-select",
+    "ui-setting-sentence"
+  ],
+  "packages": {
+    "@composable-os/pack-rostering": "*"
+  }
+}
