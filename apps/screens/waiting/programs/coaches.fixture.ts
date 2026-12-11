@@ -117,64 +117,17 @@ export const fixture = {
         id: "1",
       },
     ],
-    bars4: [
-      {
-        id: "1",
-      },
-    ],
-    value3: "20%",
-    bars5: [
-      {
-        id: "1",
-      },
-    ],
-    value4: "55%",
-    bars6: [
-      {
-        id: "1",
-      },
-    ],
-    value5: "5%",
-    bars7: [
-      {
-        id: "1",
-      },
-    ],
-    bars8: [
-      {
-        id: "1",
-      },
-    ],
-    value6: "5%",
-    bars9: [
-      {
-        id: "1",
-      },
-    ],
-    value7: "10%",
-    bars10: [
-      {
-        id: "1",
-      },
-    ],
-    value8: "60%",
-    bars11: [
-      {
-        id: "1",
-      },
-    ],
+    value3: "96",
     bars12: [
       {
         id: "1",
       },
     ],
-    value9: "10%",
     bars13: [
       {
         id: "1",
       },
     ],
-    value10: "5%",
     bars14: [
       {
         id: "1",
@@ -185,92 +138,43 @@ export const fixture = {
         id: "1",
       },
     ],
-    value11: "10%",
     bars16: [
       {
         id: "1",
       },
     ],
-    value12: "5%",
+    value12: "10%",
     bars17: [
       {
         id: "1",
       },
     ],
-    bars18: [
-      {
-        id: "1",
-      },
-    ],
     value13: "5%",
-    bars19: [
-      {
-        id: "1",
-      },
-    ],
-    value14: "10%",
-    bars20: [
-      {
-        id: "1",
-      },
-    ],
-    value15: "25%",
-    bars21: [
-      {
-        id: "1",
-      },
-    ],
+    value14: "31",
+    value15: "10%",
     barCells: [
-      {
-        id: "1",
-        value: "–",
-        bars: [],
-      },
-      {
-        id: "2",
-        value: "–",
-        bars: [],
-      },
-      {
-        id: "3",
-        value: "–",
-        bars: [],
-      },
-      {
-        id: "4",
-        value: "11",
-        bars: [
-          {
-            id: "1",
-          },
-        ],
-      },
+      { id: "1", value: "20%", bars: [{ id: "1", tone: "main" }] },
+      { id: "2", value: "55%", bars: [{ id: "2", tone: "main" }] },
+      { id: "3", value: "5%", bars: [{ id: "3", tone: "main" }] },
+      { id: "4", value: "71", bars: [{ id: "4", tone: "strong" }] },
     ],
     barCells2: [
-      {
-        id: "1",
-        value: "–",
-        bars: [],
-      },
-      {
-        id: "2",
-        value: "–",
-        bars: [],
-      },
-      {
-        id: "3",
-        value: "–",
-        bars: [],
-      },
-      {
-        id: "4",
-        value: "6",
-        bars: [
-          {
-            id: "1",
-          },
-        ],
-      },
+      { id: "1", value: "5%", bars: [{ id: "1", tone: "main" }] },
+      { id: "2", value: "10%", bars: [{ id: "2", tone: "main" }] },
+      { id: "3", value: "60%", bars: [{ id: "3", tone: "main" }] },
+      { id: "4", value: "38", bars: [{ id: "4", tone: "strong" }] },
     ],
+    value16: "5%",
+    value17: "22",
+    barCells3: [
+      { id: "1", value: "5%", bars: [{ id: "1", tone: "main" }] },
+      { id: "2", value: "10%", bars: [{ id: "2", tone: "main" }] },
+      { id: "3", value: "25%", bars: [{ id: "3", tone: "main" }] },
+      { id: "4", value: "12", bars: [{ id: "4", tone: "strong" }] },
+    ],
+    bars22: [{ id: "1" }],
+    value22: "11",
+    bars23: [{ id: "1" }],
+    value23: "6",
   },
 } satisfies Record<string, Partial<CoachesViewProps>>;

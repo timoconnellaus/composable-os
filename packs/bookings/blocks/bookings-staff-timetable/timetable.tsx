@@ -17,6 +17,7 @@ import {
   takenLabel,
   viewerTimeZone,
 } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import {
   DropdownMenu,
@@ -149,21 +150,24 @@ export function timetableProps(
 /** The props a class's sheet gives the view; the week gives the rest. */
 type SheetKey =
   | "title"
-  | "title2"
   | "description"
   | "when"
+  | "title11"
+  | "title18"
   | "when2"
-  | "when3"
   | "className"
-  | "queueGroups"
+  | "workRows"
   | "workRows3"
+  | "queueGroups"
+  | "reason"
   | "count7"
   | "count8"
   | "count9"
   | "name3"
   | "name4"
   | "summary"
-  | "searchSelectSearchSelect";
+  | "memberSearchSelect"
+  | "moveToSearchSelect";
 /** The week's props, without a class's sheet. */
 export type WeekProps = Omit<StaffTimetableViewProps, SheetKey>;
 
@@ -274,20 +278,29 @@ export function sheetProps(
     description: [classTime(klass), klass.staffMember, klass.room].filter(Boolean).join(" · "),
     // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
     when: "",
-    // The freed row's "From the waitlist, …" (11437) is not drawn here (Not designed yet).
-    when2: "",
-    when3: klass.startsAt ?? "",
+    when2: klass.startsAt ?? "",
+    // Who is booked and who waits: the open sheet as groups (the waitlist only when someone
+    // waits), the sheet under a late cancel as its booked rows (workRows) and waitlist (workRows3).
     queueGroups: [
-      { id: "booked", label: "Booked", count: booked.length, workRows: bookedRows },
+      { id: "booked", label: t("gym.bookings.booked"), count: booked.length, workRows: bookedRows },
       ...(waiting.length
-        ? [{ id: "waiting", label: "Waitlist", count: waiting.length, workRows: waitingRows }]
+        ? [
+            {
+              id: "waiting",
+              label: t("gym.bookings.waitlist"),
+              count: waiting.length,
+              workRows: waitingRows,
+            },
+          ]
         : []),
     ],
+    workRows: bookedRows,
     count7: booked.length,
     workRows3: waitingRows,
     count8: waiting.length,
     count9: booked.length + waiting.length,
-    title2: `Cancel ${who}'s place?`,
+    title11: `Cancel ${who}'s place?`,
+    title18: `Cancel ${who}'s place?`,
     name3: dialog === "book" ? firstName(chosen?.name ?? "them") : firstName(who),
     name4: who,
     summary:
@@ -327,12 +340,16 @@ export function sheetProps(
       disabled: on.busy,
       onClick: () => dialog === "cancelPlace" && on.cancelPlace?.(sheet.booking),
     },
-    cancelPress: { onClick: () => on.ask?.({ dialog: null }) },
+    keepClassPress: { onClick: () => on.ask?.({ dialog: null }) },
+    closePress: { onClick: () => on.ask?.({ dialog: null }) },
     cancelAndTellPress: {
       disabled: on.busy || (on.reason?.value.trim().length ?? 0) < 3,
       onClick: () => on.cancelClass?.(),
     },
-    inputInput: {
+    reason: on.reason?.value ?? "",
+    reasonInput: {
+      // The typed reason is the field's value, so the design's sample is not its default.
+      defaultValue: undefined,
       value: on.reason?.value ?? "",
       onChange: (event) => on.reason?.change(event.target.value),
       "aria-label": "Reason",
@@ -342,46 +359,47 @@ export function sheetProps(
       disabled: on.busy || !on.moveTo?.value,
       onClick: () => dialog === "move" && on.move?.(sheet.booking),
     },
-    searchSelectSearchSelect:
-      dialog === "move"
-        ? {
-            label: "Move to",
-            options: on.moveTo?.options ?? [],
-            value: on.moveTo?.value ?? null,
-            onValueChange: (id) => on.moveTo?.change(id),
-          }
-        : {
-            label: "Member",
-            options: (on.member?.options ?? []).map((p) => ({
-              value: p.id,
-              label: p.name ?? "No name",
-              ...(p.email ? { detail: p.email } : {}),
-            })),
-            value: on.member?.value ?? null,
-            onValueChange: (id) => on.member?.change(id),
-            onQueryChange: (q) => on.member?.search(q),
-          },
+    moveToSearchSelect: {
+      label: "Move to",
+      options: on.moveTo?.options ?? [],
+      value: on.moveTo?.value ?? null,
+      onValueChange: (id) => on.moveTo?.change(id),
+    },
+    memberSearchSelect: {
+      label: "Member",
+      options: (on.member?.options ?? []).map((p) => ({
+        value: p.id,
+        label: p.name ?? "No name",
+        ...(p.email ? { detail: p.email } : {}),
+      })),
+      value: on.member?.value ?? null,
+      onValueChange: (id) => on.member?.change(id),
+      onQueryChange: (q) => on.member?.search(q),
+    },
   };
 }
 
 /** What the sheet needs when none is open: the view draws no sheet, but takes every prop. */
 const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   title: "",
-  title2: "",
+  title11: "",
+  title18: "",
   description: "",
   when: "",
   when2: "",
-  when3: "",
   className: "",
-  queueGroups: [],
+  workRows: [],
   workRows3: [],
+  queueGroups: [],
+  reason: "",
   count7: 0,
   count8: 0,
   count9: 0,
   name3: "",
   name4: "",
   summary: "",
-  searchSelectSearchSelect: { label: "Member", options: [], value: null, onValueChange: () => {} },
+  memberSearchSelect: { label: "Member", options: [], value: null, onValueChange: () => {} },
+  moveToSearchSelect: { label: "Move to", options: [], value: null, onValueChange: () => {} },
 };
 
 type SheetHooks = Pick<

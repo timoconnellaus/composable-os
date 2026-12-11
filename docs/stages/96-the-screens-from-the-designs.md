@@ -736,7 +736,17 @@ parallel).
   round); their hand code and fixtures follow. Trade `text-not-key` 4,077 to 0; `TODO-words` 3,108
   to 1,233 (none in a trade region; the gym's 92 regions and the library's 5 are left). Frames:
   486 of 493 match (the one failing, `programs-builder` 177075, is the gym's and unchanged).
-  Left: the gym's words (649 `text-not-key`).
+  Gym done (branch `feat/gym-screen-words`): words files at stage 94's paths for Bookings
+  (`packs/bookings/messages/en.ts`, 98 keys), Programs (282) and Memberships (43), the waiting
+  screens reading their pack's. About 990 gym layers named with FigCraft's CLI (the 649 the faults
+  check found, and the class sheet, the staff timetable's open class and a session's line it did
+  not); a day's, the phone class list's and the staff timetable's open class's group labels are
+  `{label}`, as the groups are the day's and a waitlist is drawn only when someone waits.
+  Every gym region is generated without `--literal`; its hand code and fixtures follow.
+  `gen.mjs`: a word key in a row is not renamed as the row's field. Gym `text-not-key` 649 to
+  0; `TODO-words` 1,233 to 21, all of them hand code (Bookings' booked counts and errors,
+  Memberships' queue lines, a few of Jobs' and Rostering's). Frames: 487 of 493 match, 0 fail.
+  Left: those 21.
 
 ## Questions for the owner
 

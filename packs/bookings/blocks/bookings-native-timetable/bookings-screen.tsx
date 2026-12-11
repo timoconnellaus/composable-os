@@ -128,7 +128,7 @@ export function BookingsScreen({
     view = (
       <BookingView
         className={opened.title ?? "Class"}
-        bookingsLine={classTime(opened)}
+        when={classTime(opened)}
         bookingsBack={() => {
           setOpenId(null);
           setPreview(null);

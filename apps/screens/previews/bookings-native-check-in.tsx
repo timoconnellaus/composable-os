@@ -34,7 +34,7 @@ export default function Preview() {
       code="4829 1573"
       seconds={18}
       detail=""
-      bookingsLine="6:00 pm Strength"
+      line="6:00 pm Strength"
       bookingsBack={none}
       checkInPinPress={none}
     />

@@ -21,7 +21,7 @@ import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from ".
 import { linkOf } from "./links.mjs";
 import { namedControl, openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
-import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
+import { importsOf, parseSpec, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { corner, nativeFont, webFont } from "./tokens.mjs";
 
@@ -2721,8 +2721,9 @@ describe("a screen from its frame", () => {
       page: true,
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('bookingsLine: ComponentProps<typeof BackHeader>["line"];');
-    expect(r.code).toContain("line={bookingsLine}");
+    // The line is data now, its layer named {when}: the value comes from the screen's props.
+    expect(r.code).toMatch(/\bwhen: /);
+    expect(r.code).toContain("line={when}");
   });
 
   it("lists a phone screen's groups and their rows, with a count as the part takes it", () => {
@@ -2984,7 +2985,7 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toContain("count: string;");
     const fixture = fixtureModule(r, today, "apps/screens/previews/frames/bookings-today.ts");
     expect(fixture).not.toMatch(/"?count"?: "Done"/);
-    expect(fixture).toMatch(/"?count"?: 3,\s+"?label"?: "Done"/);
+    expect(fixture).toMatch(/"?label"?: "Done",\s+"?count"?: 3/);
   });
   const timetable = {
     file: "design/apps/gym.figcraft",
@@ -3767,11 +3768,12 @@ describe("a day and time drawn as its sample is", () => {
       states: "freed=11437,cancelClass=13816",
       out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
     });
-    const words = r.code.match(/From the waitlist, \$\{(\w+)\}/)?.[1];
+    // The freed row's "From the waitlist, …" is the row's data now ({fact2}), so no prop of the
+    // screen is given words; the cancel's moment is still a day and time.
     const moment = r.code.match(/formatDayTime\((\w+), \{ weekday: "short", year: false/)?.[1];
-    expect(words).toBeDefined();
+    expect(r.code).not.toContain("From the waitlist");
     expect(moment).toBeDefined();
-    expect(words).not.toBe(moment);
+    expect(r.code).not.toMatch(new RegExp(`\\$\\{${moment}\\}`));
   }, 60_000);
 });
 
@@ -4105,5 +4107,16 @@ describe("words with values on a screen (stage 96 step 13)", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("value={optionCard.value}");
+  });
+  it("keeps a word key whole in a row whose field shares its last name (a panel's Levels)", () => {
+    const r = generate({
+      ...parseSpec(
+        "design/apps/gym.figcraft#152300 --name BuilderView --phone 177074 --page --states selected=152752,eachSet=152978,noSets=153656,notInBank=153882,phaseBegins=157709,adding=157935,rowMenu=158161,nothingToCheck=158387,publishCheck=162555,published=162781,assign=163007,notSaved=166044,unreadable=166270,longNames=166496,newProgram=165818,selected@phone=177076 --words @composable-os/pack-programs/messages",
+      ),
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    });
+    expect(r.code).toContain("{sidePanel.levels}");
+    expect(r.code).toContain('t("gym.programs.levels")');
+    expect(r.code).not.toContain("gym.programs.sidePanel.");
   });
 });
