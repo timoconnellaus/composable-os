@@ -976,3 +976,45 @@ that runs past the picture.
 saying 2 after a third tenant is texted breaks it.
 
 **Source:** the review by eye of 2026-12-09.
+
+
+### U52. A page has one title
+
+**Rule:** a page shows its title once. A screen drawn from its design brings its own header (its
+title and its actions, as the exercise bank's "Add exercise"), and the page around it then draws
+none; a screen with no header of its own keeps the page's.
+
+**Why:** two "Exercise bank" titles one under the other read as a fault, and push the list down a
+phone's height.
+
+**Check:** `apps/app/e2e/screen-pages.spec.ts` opens every pack screen a person may open, at a
+desk's width and a phone's, and finds one visible `h1`. The build names the screens whose view
+holds a `PageHeader` (`screens-plugin.ts`); the page also looks at what the screen shows.
+
+**Example:** the exercise bank with its own header and no page title passes; so does a program open
+in the builder, whose header (BuilderView's) names the program, with no "Program builder" above it.
+
+**Source:** the owner's phone, the live gym app, 2026-12-11.
+
+### U53. A screen drawn only for a desk still fits a phone
+
+**Rule:** where a screen has no phone frame, on a phone its row of controls (a search and its
+filters) wraps, each control filling the width, and nothing runs off the side. A row in a list is
+one block of text on a phone (its name, then its other lines under it) and lines up in columns on a
+desk: a part that a row is drawn from has its phone design beside it (`ProgramLine / phone`), and
+the two are one part.
+
+**Why:** the exercise bank's filters ran past the phone's edge, and each row's columns sat where the
+name happened to end, so the level and the count of programs were off the screen.
+
+**Check:** `apps/app/e2e/screen-pages.spec.ts`: at 390 px the bank's controls are inside the page,
+the page does not scroll sideways, and each row's lines start at one place; at 1280 px each row's
+second column starts at the same place. The generator writes the phone rule for a desk-only screen
+(`design/tools/gen/core.mjs`, `deskOnly`), and `--phone` joins a part's two sets.
+
+**Example:** the bank at 390 px with the search and three filters stacked full width passes. The
+same filters in one row, the last two past the edge, break it.
+
+**Source:** the owner's phone, the live gym app, 2026-12-11. The cause of the rows on a desk was
+the staff app's stylesheet: its `@source` for the packs' blocks named a folder by a glob, which
+Tailwind reads as no file, so no class a block alone used was in the app.

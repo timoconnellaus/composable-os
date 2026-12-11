@@ -9,8 +9,8 @@ export const fixture = {
     queueGroups: [
       {
         id: "1",
-        count: 4,
         label: "Still to run",
+        count: 4,
         workRows: [
           {
             id: "1",
@@ -44,8 +44,8 @@ export const fixture = {
       },
       {
         id: "2",
-        count: 3,
         label: "Done",
+        count: 3,
         workRows: [
           {
             id: "5",
@@ -125,8 +125,8 @@ export const fixture = {
     queueGroups: [
       {
         id: "1",
-        count: 3,
         label: "Full or nearly empty this week",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -153,8 +153,8 @@ export const fixture = {
       },
       {
         id: "2",
-        count: 4,
         label: "Still to run today",
+        count: 4,
         workRows: [
           {
             id: "4",

@@ -355,6 +355,8 @@ describe("the coach role (ADR 0889)", () => {
         "record.publish",
         "record.restoreVersion",
         "record.versions",
+        // One published version, to set the builder's changes against (stage 96 step 11).
+        "record.version",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
         // The bank's usage counts, read as the bank is (stage 96 step 11).

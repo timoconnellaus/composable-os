@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
-    "./client": "./client/index.ts"
+    "./client": "./client/index.ts",
+    "./messages": "./messages/en.ts"
   },
   "description": "Programs: an exercise bank, programs laid out as one document (weeks, sessions, blocks, items, levels, typed sets), versions, assignments to a person or a class type with dated sessions, and a log of every set (stage 41). Installed in every deployment of a product that lists it. Bundled as source into cos-runner.",
   "composableOs": {
@@ -15,7 +16,7 @@
     "description": "Training programs built from one exercise bank, published as versions, assigned to clients and class types as dated sessions, and logged set by set against their targets."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json && tsc --noEmit -p blocks/tsconfig.native.json",
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json && tsgo --noEmit -p blocks/tsconfig.native.json",
     "test": "vitest run"
   },
   "dependencies": {

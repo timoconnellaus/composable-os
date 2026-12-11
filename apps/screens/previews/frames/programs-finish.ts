@@ -7,17 +7,10 @@ export const fixture = {
   /** Frame 105373. */
   main: {
     rows: [
-      {
-        id: "1",
-        exerciseName: "Hollow body hold",
-        divider: false,
-      },
-      {
-        id: "2",
-        exerciseName: "Rower sprint",
-        divider: true,
-      },
+      { id: "1", detail: "Set 3", exerciseName: "Hollow body hold", divider: false },
+      { id: "2", detail: "Sets 2 and 3", exerciseName: "Rower sprint", divider: true },
     ],
     line: "19 of 22 sets done · 43 min",
+    count: "2",
   },
 } satisfies Record<string, Partial<FinishViewProps>>;

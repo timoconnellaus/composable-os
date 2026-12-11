@@ -6,7 +6,7 @@ import type { WorkOrderFromEmailViewProps } from "./work-order-from-email.tsx";
 export const fixture = {
   /** Frame 15904. */
   main: {
-    pageCount: 12,
+    pageCount: "12",
     queueGroups: [
       {
         id: "1",
@@ -198,5 +198,17 @@ export const fixture = {
       },
     ],
     description: "Emailed by Inner West Property Co, today 8:12 am",
+    title13: "Work Order WO‑48213: 17 Albermarle St Newtown",
+    agency: "Inner West Property Co",
+    propertyManager: "Hannah Lim",
+    agencysNumber: "WO‑48213",
+    property: "17 Albermarle Street, Newtown",
+    whatIsWrong:
+      "Hot water system leaking at the base. Tenant reports water pooling in the laundry.",
+    tenant: "Jack Morrison",
+    tenantsMobile: "0423 555 761",
+    value: 50000,
+    currency: "AUD",
+    agency2: "Inner West",
   },
 } satisfies Record<string, Partial<WorkOrderFromEmailViewProps>>;

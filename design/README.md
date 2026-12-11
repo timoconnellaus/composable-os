@@ -94,6 +94,18 @@ A frame the owner has agreed is the design its screen must match (U33 in
   gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
   width kept the title on one line. The part now has `longTitle`: set it on a phone header whose
   title can be long, and the title fills and wraps beside the action. No frame wraps a title by hand.
+- **A row part has its phone design beside it, and the code draws both as one part.** The gym's
+  exercise bank on a phone showed each row's columns where the name happened to end, and the level
+  and count off the screen (2026-12-11). The cause: `ProgramLine` was generated alone, without
+  `ProgramLine / phone`, because `--phone` could join two components but not two sets. It now joins
+  two sets of the same variants (`--phone <set>`): each variant is drawn at both widths.
+- **A screen drawn only for a desk is still used on a phone.** Its filters ran past the phone's
+  edge (the exercise bank, 2026-12-11). The generator now writes, for a screen with no phone frame,
+  a row of controls that wraps on a phone, each control of a fixed width filling it. A screen that
+  is used on a phone still gets its phone frame (1280 and 390, above); this keeps the one without
+  it usable meanwhile.
+- **One title per page.** A screen's frame holds its page's `PageHeader` (`--page`), and the staff
+  app then draws no title of its own around it (U52).
 - **Charts sit two to a row on a desktop page.** The gym's Picture used the left 60% of the page and
   left the rest empty (2026-12-09). The cause: each chart was capped at a reading width and stacked
   in one column. Two charts that are read together share a row (`Chart pair` in the gym's file); a
@@ -269,6 +281,9 @@ Foundations pages show each brand's colours.
 - **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
   numbers in the components. A theme that needs to change one first binds it to a variable in
   the library, with the default theme's value unchanged.
+- **In the code** a product names its staff theme once, `theme` in `products/<id>/product.ts`; the
+  staff app's server writes it as `data-brand` on `<html>` and loads `design/tokens/tokens.css`, and a
+  client's phone app names it in its `brand.ts` (ADR 1041, amended 2026-12-11).
 - **The gym product's staff theme** is the `Gym` brand: a deep navy frame (`#0b1437`),
   acid lime (`#c4f23a`, words on it navy) for the main action, and lavender (`#b8b5ff`) as the second
   colour. Its `attention` is the lavender.
@@ -547,6 +562,20 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
 - **Words struck through or underlined in the design** are so in the code (`line-through`,
   `underline`; on a phone, `textDecorationLine`).
 - These are the web's. A phone part takes its press and its accessibility from `--press`.
+
+- **A text layer on a screen is a product word or sample data** (stage 96 step 13). A product word
+  is the same for every business running the product (a label, a heading, a setting's sentence, an
+  empty state, an alert): the layer is named by its word key, `trade.<screen>.<what>` (the gym's `gym.<screen>.<what>`), and its words
+  are in the product's words files (`packs/<pack>/messages/en.ts`, a waiting screen's beside it). Sample
+  data is what one business's records say (a name, an address, a count, a day, a job's title): the
+  layer is named `{field}`, and the screen is given it (a prop, or a field of a list's rows; the
+  fixture holds the design's sample). Words with data in them are a product word with values, named
+  with their words: `trade.workOrders.crewStarts: {person} starts in {suburb}.`, each `{name}` data.
+  Money, a day or a clock among them is drawn by the display helpers, so the design writes it as they
+  do (`$1,840.00`, `Wed 9 Dec`, `2:15 pm`); an amount the house writes round (a spending limit,
+  `$500`) is drawn round. An option's value (an `OptionCard`'s) is data, words a row may leave out
+  (a chip's `Window ends {ends}`) are drawn when the row gives their values, and the values of a
+  toast's words are the action's to give, not the screen's.
 
 After a change to the generator's rules, `node design/tools/gen.mjs --write` writes every marked
 region again from its design; `--check` (in `pnpm lint`) fails while one differs.

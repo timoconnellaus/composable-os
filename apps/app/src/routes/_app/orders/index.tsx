@@ -30,7 +30,7 @@ import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { RefundDialog } from "#/components/orders/refund-dialog";
 import { formatDateTime, formatDueDay } from "#/lib/format";
 import { formatMoney, ORDER_STATE_LABELS, type OrderStateName } from "#/lib/money";
-import { errorMessage, useInfiniteOp, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, preloadInfiniteOp, useInfiniteOp, useOp, useOpMutation } from "#/lib/query";
 
 type OrdersView = "all" | "overdue" | "paid-late";
 const VIEWS: readonly OrdersView[] = ["all", "overdue", "paid-late"];
@@ -41,8 +41,22 @@ export const Route = createFileRoute("/_app/orders/")({
     VIEWS.includes(search.view as OrdersView) && search.view !== "all"
       ? { view: search.view as OrdersView }
       : {},
+  // The first page of all orders, warmed on hover (in the browser; ADR 1250).
+  loaderDeps: ({ search }) => ({ view: search.view }),
+  loader: ({ context, deps }) => {
+    if (!deps.view) preloadInfiniteOp(context.queryClient, "order.list", ordersInput(null));
+  },
   component: OrdersPage,
 });
+
+/** All orders' list input, in one state or any. */
+function ordersInput(state: OrderStateName | null) {
+  return {
+    ...(state ? { filter: { field: "state", op: "eq" as const, value: state } } : {}),
+    sort: { field: "createdAt", direction: "desc" as const },
+    limit: 50,
+  };
+}
 
 function OrdersPage() {
   const { view = "all" } = Route.useSearch();
@@ -120,12 +134,7 @@ function OrderLink({ id }: { id: string }) {
 }
 
 function AllOrders({ state }: { state: OrderStateName | null }) {
-  const input = {
-    ...(state ? { filter: { field: "state", op: "eq" as const, value: state } } : {}),
-    sort: { field: "createdAt", direction: "desc" as const },
-    limit: 50,
-  };
-  const orders = useInfiniteOp("order.list", input);
+  const orders = useInfiniteOp("order.list", ordersInput(state));
   const items = useMemo(() => orders.data?.pages.flatMap((p) => p.items) ?? [], [orders.data]);
 
   if (orders.isPending) return <Loading />;

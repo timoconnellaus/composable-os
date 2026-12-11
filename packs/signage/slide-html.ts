@@ -208,7 +208,8 @@ export function checkSlideHtml(html: string): SlideProblem[] {
 
 /**
  * The policy a slide is drawn under, inside its frame: nothing loads but the host's own pictures
- * (`origin`), inline pictures and Google Fonts; no script, form, frame or base address.
+ * (`origin`), inline pictures (and the copies a screen's page made of the library's, issue #851)
+ * and Google Fonts; no script, form, frame or base address.
  */
 export function slidePolicy(origin: string): string {
   return [
@@ -224,6 +225,23 @@ export function slidePolicy(origin: string): string {
   ].join("; ");
 }
 
+/** A library picture's address in a slide, with the query the check allows (issue #851). */
+export const PICTURE_ADDRESS =
+  /\/api\/(?:v1\/)?media\/(med_[A-Za-z0-9]{1,60})(?:\?[A-Za-z0-9=&_.-]{0,100})?/g;
+
+/**
+ * `html` with each picture's address replaced by the page's copy, where it has one; a picture it
+ * has no copy of keeps the host's address (it shows nothing, as before). Applied to a slide only
+ * after its check (`slideDocument`): a copy is the picture as the library holds it.
+ */
+export function withScreenPictures(
+  html: string,
+  copies: ReadonlyMap<string, string> | undefined,
+): string {
+  if (!copies?.size) return html;
+  return html.replace(PICTURE_ADDRESS, (whole, id: string) => copies.get(id) ?? whole);
+}
+
 const escapeText = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -232,10 +250,15 @@ const escapeText = (s: string) =>
  * 1080 canvas, black, under `slidePolicy`. A slide whose HTML the check refuses is drawn as its
  * title alone, so a screen never shows what was refused.
  */
-export function slideDocument(slide: { title: string; html: string }, origin: string): string {
+export function slideDocument(
+  slide: { title: string; html: string },
+  origin: string,
+  /** A screen's copies of the library's pictures, by id (issue #851), put in after the check. */
+  pictures?: ReadonlyMap<string, string>,
+): string {
   const safe = checkSlideHtml(slide.html).length === 0;
   const body = safe
-    ? slide.html
+    ? withScreenPictures(slide.html, pictures)
     : `<div style="display:flex;height:100%;align-items:center;justify-content:center;font:700 96px/1.1 sans-serif;text-align:center;padding:72px">${escapeText(slide.title)}</div>`;
   return `<!doctype html>
 <html lang="en">

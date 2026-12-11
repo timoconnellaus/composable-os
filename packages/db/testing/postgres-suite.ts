@@ -1,8 +1,8 @@
 // An app's Workers suite (stage 67: Postgres the only database), as packages/core runs its own:
 // the app's config (its Workers and bindings, @composable-os/db/testing/vitest's `withPostgres`: a
 // HYPERDRIVE binding to the local Postgres, and postgres-env-db.ts putting each test file's own
-// schema where `env.DB` is), with the Postgres global setup, every file it includes, and its known
-// failures marked.
+// schema, in a copy of the run's template database, where `env.DB` is: ADR 1190), with the
+// Postgres global setups, every file it includes, and its known failures marked.
 //
 // A known failure is a case that fails on Postgres until a later step, each with what makes it
 // pass (`until`); it runs as `it.fails`, so it turns red the day it passes.
@@ -69,6 +69,9 @@ export function postgresSuite(
       return out;
     },
   };
+  // A suite whose files each get a database of their own (postgres-env-db.ts, ADR 1190) copies
+  // the run's template, built once by its global setup.
+  const ownDatabases = (base.test?.setupFiles ?? []).includes(here("./postgres-env-db.ts"));
   return {
     ...base,
     plugins: [markKnownFailures, ...(base.plugins ?? [])],
@@ -79,9 +82,12 @@ export function postgresSuite(
       passWithNoTests: true,
       // Vitest keeps transformed modules between runs, keyed by the file, not by the marking.
       fsModuleCache: false,
-      globalSetup: [
-        here(twoClients ? "./two-clients-postgres-setup.ts" : "./postgres-global-setup.ts"),
-      ],
+      globalSetup: twoClients
+        ? [here("./two-clients-postgres-setup.ts")]
+        : [
+            here("./postgres-global-setup.ts"),
+            ...(ownDatabases ? [here("./postgres-template-setup.ts")] : []),
+          ],
       ...(twoClients ? { fileParallelism: false } : {}),
       hookTimeout: 120_000,
     },

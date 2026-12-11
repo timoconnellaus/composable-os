@@ -38,9 +38,17 @@ import {
 import type { ReactNode } from "react";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
-import { placeIcon, useMyPlaces } from "#/lib/places";
+import { placeIcon, readMyPlaces, useMyPlaces } from "#/lib/places";
 
-export const Route = createFileRoute("/_app/settings/")({ component: SettingsPage });
+export const Route = createFileRoute("/_app/settings/")({
+  // Your business is the menu's places (`places.mine`, cached; ADR 1250): read before the page
+  // opens, in the browser, so it opens whole.
+  loader: async ({ context }) => {
+    if (typeof window === "undefined") return;
+    await readMyPlaces(context.queryClient, context.user.id).catch(() => undefined);
+  },
+  component: SettingsPage,
+});
 
 interface Entry {
   icon: ReactNode;

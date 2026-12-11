@@ -1,9 +1,29 @@
 @import "@composable-os/ui/globals.css";
+/* The library's Brand and Theme modes (design/tokens, ADR 1041 as amended 2026-12-11), loaded once
+   over packages/ui's own theme, as the frames check's page loads them (apps/screens/frames): the
+   product's theme is data-brand on <html> (components/product-theme.tsx), dark is data-theme="Dark"
+   beside .dark (components/theme.tsx). No data-brand: the default look, Composable OS. */
+@import "../../../design/tokens/tokens.css";
 
 @source "./";
-/* Pack web blocks mounted at /blocks in development (stage 41). */
-@source "../../../packs/*/blocks";
+/* Pack web blocks: the staff screens (/s/<pack>/<screen>) and /blocks in development (stage 41).
+   The glob names the files: Tailwind 4 matches nothing for a glob that ends in a folder, so a
+   block's own classes (its fixed widths, its phone layout) were missing from the app (2026-12-11).
+   test-node/styles-sources.test.ts holds every source to at least one file. */
+@source "../../../packs/*/blocks/**/*.{ts,tsx}";
 @source "../../../blocks";
+
+/* The library names its faces "Inter" and "Menlo" (design/tokens: font/sans, font/mono): here they
+   are the Inter the app bundles and the system's monospace, with their fallbacks, so a brand's
+   heading face (heading-family) and code draw in a face the page has. */
+:root {
+  --font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    monospace;
+}
 
 /* Page changes cross-fade the page region only (router.tsx opts in where supported). The sidebar
    and app header stay put. */

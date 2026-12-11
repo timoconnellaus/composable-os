@@ -1488,6 +1488,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/setting-sentence",
       "name": "SettingSentence",
+      "notes": "SettingSentence's select and switch take what the caller gives them: their value, their change and their options.\nSemantics: SelectTrigger=props; Switch=props",
       "template": "<SettingSentence{breakpoint ? \" breakpoint=…\" : \"\"} control={control} after={after} before={before} hasAfter={hasAfter} hasSays={hasSays} says={says} />",
       "source": "packages/ui/src/components/setting-sentence.tsx",
       "values": {
@@ -1794,7 +1795,9 @@
       "language": "react",
       "name": "Switch",
       "source": "packages/ui/src/components/switch.tsx",
-      "template": "<Switch{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "supersedes": "<Switch{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "values": { "size": { "touch": "touch" } },
+      "template": "<Switch{size ? \" size=…\" : \"\"}{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "Table",

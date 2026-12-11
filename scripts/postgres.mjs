@@ -20,8 +20,9 @@ export const PORT = 54329;
 export const URL = `postgres://postgres:postgres@127.0.0.1:${PORT}/cos`;
 
 /**
- * A throwaway server's settings, for a test run that builds a schema of about 13,000 objects per
- * test file, several files at once (core's Postgres suite, stage 67). Docker gives a container 64
+ * A throwaway server's settings, for a test run that copies a database of about 13,000 objects for
+ * each test file (ADR 1190; until then each file built them), several files at once (core's
+ * Postgres suite, stage 67). Docker gives a container 64
  * MB of /dev/shm, which Postgres's parallel queries outgrow under that load ("could not resize
  * shared memory segment ... No space left on device"): the backend dies, the server restarts in
  * recovery mode and every file then running fails (CI run 48075291265). Durability is turned off:

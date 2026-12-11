@@ -31,8 +31,10 @@ uses.
   tasks, plus the fixed `SEED_FIXTURES` "Ada Lovelace" / "Analytical Engines").
   `pnpm db:seed` (`scripts/seed.ts`) seeds the local dev schema (`-- --people 500 …` for smaller
   sets). Inserts are `ON CONFLICT DO NOTHING`, so re-running is harmless.
-- `testing/`: a test file's own schema on the local Postgres (`postgres-suite.ts`,
-  `postgres-database.ts`) and the statement meter (`database-meter.ts`).
+- `testing/`: a test file's own database on the local Postgres, a copy of the run's template
+  (ADR 1190: `postgres-template-setup.ts` builds it once, `file-database.ts` copies and drops it;
+  `postgres-suite.ts`, `postgres-database.ts`), the two-client suites' deployment
+  (`two-clients.ts`) and the statement meter (`database-meter.ts`).
 
 The handle's Kysely table types are still `src/schema.ts`, in SQLite's shapes (a flag is read
 with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`); `src/schema-postgres.ts`

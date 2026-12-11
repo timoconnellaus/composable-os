@@ -118,7 +118,8 @@ here is what made parallel PRs conflict.
 | DC | — | 1210–1219 | Stage 95, The shared parts from the design library (spec `docs/stages/95-the-shared-parts-from-the-design-library.md`, agreed 2026-12-09, `stage/ui-parts`): ADR 1210 written; no migrations; each step's numbers are in its Status (block DB is stage 94's, `stage/words-checked-by-jev`) | specced |
 | DD | — | 1220–1229 | Stage 96, The screens from the designs (spec `docs/stages/96-the-screens-from-the-designs.md`, agreed 2026-12-10, `stage/screens`): ADR 1220 written; no migrations; each step's numbers are in its Status (block DC is stage 95's) | specced |
 | DE | — | 1230–1239 | cos-runner's startup CPU (`fix/runner-startup-cpu`, v0.1.0-beta.32's smoke install refused with 10021): the main module loads the runner at its first event; ADR 1230 written, ADR 0043 amended; no migrations | in flight |
-| DF | — | 1240–1249 | The runner split, proposed (`docs/adr-runner-split`, Multica COS-77): ADR 1240 written, status proposed for the owner; no code, no migrations | proposed |
+| DF | — | 1250–1259 | Staff app navigation (`perf/snappy-navigation`): loaders fill the query cache, the shell's reads cached; ADR 1250 written; no migrations (ADR 1240 is the runner split's, #881) | in flight |
+| DG | — | 1240–1249 | The runner split, proposed (`docs/adr-runner-split`, Multica COS-77): ADR 1240 written, status proposed for the owner; no code, no migrations | proposed |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)

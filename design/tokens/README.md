@@ -1,7 +1,10 @@
 # Tokens for the code
 
-The library's variables, exported from `design/library.figcraft` for the code to read. Nothing in
-the code reads them yet: this is the map of what matches and what does not. Compared with
+The library's variables, exported from `design/library.figcraft` for the code to read. The staff app
+(`apps/app/src/styles.css`) and the frames check's page (`apps/screens/frames/frames.css`) load
+`tokens.css` over packages/ui's own theme, and wear a product's theme by `data-brand` on `<html>`
+(ADR 1041 as amended 2026-12-11); dark is `data-theme="Dark"`. This is also the map of what matches
+and what does not. Compared with
 `packages/ui/src/styles/globals.css` and `blocks/native-base/theme.ts` on `origin/main`, 2026-12-09.
 
 | File | What it is |

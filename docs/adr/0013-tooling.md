@@ -21,3 +21,9 @@ workerd runtime); the decision is unchanged. Biome's shared config lives in
 Tests still run in workerd, now against a real Postgres (the local container,
 `scripts/postgres.mjs`, or CI's throwaway one) through a Hyperdrive binding's local connection
 string, each test file in a schema of its own. No suite runs on D1.
+
+## Amended 2026-12-11 (ADR 1190): a database of its own, copied from a template
+
+Each test file now runs in a database of its own, copied from a template database the run builds
+once ([ADR 1190](1190-test-files-copy-a-migrated-template-database.md)), not in a schema built for
+it in the shared database. Still workerd, still a real Postgres through a Hyperdrive binding.

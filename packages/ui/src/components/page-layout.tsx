@@ -76,6 +76,12 @@ export interface PageLayoutProps {
   scroll?: "body" | "none";
   /** Pinned under the body, e.g. a save bar. */
   footer?: ReactNode;
+  /**
+   * false: the content draws its own PageHeader (a screen generated from its design with
+   * `--page`, whose header holds the screen's actions), so the page draws none and its body adds
+   * no padding or width of its own: one title per page.
+   */
+  header?: boolean;
   /** The scrolling body's element (scroll "body"), for the caller's scroll memory. */
   bodyRef?: RefObject<HTMLDivElement | null>;
   className?: string;
@@ -95,6 +101,7 @@ export function PageLayout({
   width = "full",
   scroll = "body",
   footer,
+  header = true,
   bodyRef,
   className,
   bodyClassName,
@@ -108,18 +115,20 @@ export function PageLayout({
       style={{ "--page-max": MAX_WIDTHS[width] } as CSSProperties}
       data-testid="page"
     >
-      <PageHeader
-        title={title}
-        count={count}
-        description={description}
-        titleAddon={titleAddon}
-        back={back}
-        actions={actions}
-        tabs={tabs}
-        toolbar={toolbar}
-      />
+      {header && (
+        <PageHeader
+          title={title}
+          count={count}
+          description={description}
+          titleAddon={titleAddon}
+          back={back}
+          actions={actions}
+          tabs={tabs}
+          toolbar={toolbar}
+        />
+      )}
       {scroll === "body" ? (
-        <ScrollingBody ref={bodyRef ?? ownRef} className={bodyClassName} max={max}>
+        <ScrollingBody ref={bodyRef ?? ownRef} className={bodyClassName} max={max} padded={header}>
           {children}
         </ScrollingBody>
       ) : (
@@ -156,8 +165,10 @@ export interface PageHeaderProps {
  * a line under the title, then tabs and toolbar rows. It never scrolls away. Its rows are centred
  * in the page's width (PageLayout's `--page-max`) by its own padding, so its box is the design's:
  * the fill, the line under it, the padding and the gap. A long title wraps beside the actions,
- * which stay at the top; where the title and the actions do not fit side by side (a narrow page
- * beside the assistant's panel), the actions go under the title rather than out of the page.
+ * which stay at the top (a phone at 320 px: the title in two lines beside Publish). The title, its
+ * count and its addon are one group that is never narrower than 10rem before the actions go under
+ * it: where they do not fit beside that (a narrow page beside the assistant's panel), the actions
+ * go under the title rather than out of the page.
  */
 export function PageHeader({
   title,
@@ -181,15 +192,17 @@ export function PageHeader({
     >
       {back}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h1
-          className="min-w-0 font-heading text-xl tracking-tight break-words outline-none sm:text-2xl"
-          tabIndex={-1}
-          data-page-title
-        >
-          {title}
-        </h1>
-        {count}
-        {titleAddon}
+        <div className="flex min-w-0 flex-[1_1_10rem] items-center gap-2">
+          <h1
+            className="min-w-0 font-heading text-xl tracking-tight break-words outline-none sm:text-2xl"
+            tabIndex={-1}
+            data-page-title
+          >
+            {title}
+          </h1>
+          {count}
+          {titleAddon}
+        </div>
         {actions && (
           <div className="ml-auto flex shrink-0 items-center justify-end gap-2 self-start">
             {actions}
@@ -211,11 +224,14 @@ function ScrollingBody({
   ref,
   className,
   max,
+  padded,
   children,
 }: {
   ref: RefObject<HTMLDivElement | null>;
   className?: string | undefined;
   max: string;
+  /** false: the content's own header and body carry the page's padding and width. */
+  padded: boolean;
   children: ReactNode;
 }) {
   return (
@@ -227,8 +243,12 @@ function ScrollingBody({
       >
         <div
           className={cn(
-            "mx-auto grid w-full grid-cols-1 gap-4 px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6",
-            max,
+            padded
+              ? cn(
+                  "mx-auto grid w-full grid-cols-1 gap-4 px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6",
+                  max,
+                )
+              : "grid w-full min-w-0 grid-cols-1 pb-[env(safe-area-inset-bottom)]",
             className,
           )}
         >

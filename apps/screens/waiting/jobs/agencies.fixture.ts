@@ -6,7 +6,7 @@ import type { AgenciesViewProps } from "./agencies.tsx";
 export const fixture = {
   /** Frame 49242. */
   main: {
-    pageCount: 3,
+    pageCount: "3",
     workRows: [
       {
         id: "1",
@@ -40,10 +40,16 @@ export const fixture = {
       },
     ],
     count2: 2,
+    agencyName: "Harbourline Property Management",
+    suburb: "Marrickville",
+    paymentTerms: "14 days",
+    value: 30000,
+    currency: "AUD",
+    placeholder: "04",
   },
   /** Frame 52344. */
   mainPhone: {
-    pageCount: 3,
+    pageCount: "3",
     workRows: [
       {
         id: "1",
@@ -77,10 +83,16 @@ export const fixture = {
       },
     ],
     count2: 2,
+    agencyName: "Harbourline Property Management",
+    suburb: "Marrickville",
+    paymentTerms: "14 days",
+    value: 30000,
+    currency: "AUD",
+    placeholder: "04",
   },
   /** Frame 51965. */
   newOpen: {
-    pageCount: 3,
+    pageCount: "3",
     workRows: [
       {
         id: "1",
@@ -114,11 +126,17 @@ export const fixture = {
       },
     ],
     count2: 2,
+    agencyName: "Harbourline Property Management",
+    suburb: "Marrickville",
+    paymentTerms: "14 days",
+    value: 30000,
+    currency: "AUD",
+    placeholder: "04",
     newOpen: true,
   },
   /** Frame 53553. */
   newOpenPhone: {
-    pageCount: 3,
+    pageCount: "3",
     workRows: [
       {
         id: "1",
@@ -152,11 +170,17 @@ export const fixture = {
       },
     ],
     count2: 2,
+    agencyName: "Harbourline Property Management",
+    suburb: "Marrickville",
+    paymentTerms: "14 days",
+    value: 30000,
+    currency: "AUD",
+    placeholder: "04",
     newOpen: true,
   },
   /** Frame 53825. */
   empty: {
-    pageCount: 3,
+    pageCount: "3",
     workRows: [
       {
         id: "1",
@@ -190,11 +214,17 @@ export const fixture = {
       },
     ],
     count2: 2,
+    agencyName: "Harbourline Property Management",
+    suburb: "Marrickville",
+    paymentTerms: "14 days",
+    value: 30000,
+    currency: "AUD",
+    placeholder: "04",
     empty: true,
   },
   /** Frame 54048. */
   emptyPhone: {
-    pageCount: 3,
+    pageCount: "3",
     workRows: [
       {
         id: "1",
@@ -228,6 +258,12 @@ export const fixture = {
       },
     ],
     count2: 2,
+    agencyName: "Harbourline Property Management",
+    suburb: "Marrickville",
+    paymentTerms: "14 days",
+    value: 30000,
+    currency: "AUD",
+    placeholder: "04",
     empty: true,
   },
 } satisfies Record<string, Partial<AgenciesViewProps>>;

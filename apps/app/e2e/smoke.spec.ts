@@ -20,9 +20,14 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
   await page.getByLabel("Password").fill(TEST_USER.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  // The shell: sidebar, signed-in user menu and the first screen, Today (stage 79 step 8).
+  // The shell: the top bar with Today and the product's slices (stage 86), the sidebar, the
+  // signed-in user menu and the first screen, Today (stage 79 step 8).
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  const bar = page.getByTestId("app-header");
+  await expect(bar.getByTestId("slice-link-today")).toHaveAttribute("aria-current", "page");
+  await expect(bar.getByTestId("slice-link-bookings")).toBeVisible();
+  await expect(page.getByTestId("places-nav-across").getByTestId("place-nav-people")).toBeVisible();
   await expect(page.getByTestId("user-menu")).toContainText(TEST_USER.name);
   // The machinery is in no menu (U14, stage 79 step 6): System status is reached by its address
   // and by search.
@@ -39,6 +44,8 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
   await page.getByRole("menuitem", { name: "Theme" }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  // The library's dark mode too, which a product's theme reads (ADR 1041 as amended 2026-12-11).
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "Dark");
   await page.keyboard.press("Escape");
 
   // System status: health is green, and the runner's Workflow completes.

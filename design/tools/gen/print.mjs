@@ -130,7 +130,16 @@ function partJsx(ctx, set, el) {
               ? inner
               : `<>${inner}</>`,
       };
-    } else values[k] = v;
+    } else if (v.raw && v.expr !== undefined)
+      // A part that formats what it is given (its money, its clock) is given the value.
+      values[k] = {
+        ...v,
+        expr: String(v.expr).replace(/^\w+\(([A-Za-z_][\w.]*)[,)][\s\S]*$/, (_, id) =>
+          // A value the screen may not be given (--optional) is given as nothing said.
+          ctx.props?.get(id)?.optional ? `${id} ?? ""` : id,
+        ),
+      };
+    else values[k] = v;
   }
   // A call, not an element (a toast): the screen says it where the design draws it, as a note
   // for the action that raises it. Nothing is drawn and nothing imported.
@@ -139,6 +148,7 @@ function partJsx(ctx, set, el) {
   if (el.link.raw) {
     const call = fill(el.template ?? el.link.template, values, { deep: true })
       .replace(/"\{([^{}]+)\}"/g, "$1")
+      .replace(/"\{(t\(.*?\))\}"/g, "$1")
       .replace(/\*\//g, "* /");
     return `{/* On the action that raises it: ${call} */}`;
   }
@@ -270,7 +280,8 @@ function partJsx(ctx, set, el) {
   // does a part the link's Semantics give props.
   for (const given of [el.press, el.spread]) {
     if (!given) continue;
-    const name = (given === el.press && el.pressOn) || el.link.name;
+    const name =
+      (given === el.press && el.pressOn) || (given === el.spread && el.spreadOn) || el.link.name;
     const start = jsx.search(new RegExp(`<${name}(?![\\w.])`));
     if (start < 0) continue;
     const end = openTagEnd(jsx, start);
@@ -597,6 +608,16 @@ export function printMerged(ctx, set, m, present, isRoot) {
             pieces.push(piece);
           }
         });
+        // Each width draws its own copy, the other hidden (display: none: out of the accessibility
+        // tree and the tab order). A form posts a hidden control's value all the same, so a
+        // control drawn at both widths takes no name: its value would be sent twice.
+        if (pieces.length > 1 && pieces.some(namedControl))
+          fault(
+            ctx,
+            "variant-mismatch",
+            { id: first.id },
+            `"${first.name}" is a named control drawn at both widths, which a form would send twice`,
+          );
         out = pieces.length === 1 ? pieces[0] : `<>${pieces.join("\n")}</>`;
       } else if (conds2.some((cs) => cs.some((c) => c.prefix))) {
         fault(
@@ -810,6 +831,13 @@ function withClass(jsx, classes) {
 
 /** A condition, in parentheses only when it needs them before &&. */
 const paren = (pred) => (/\|\||\?/.test(pred) ? `(${pred})` : pred);
+
+/** A form control given a name in drawn JSX: a form sends its value. */
+export function namedControl(jsx) {
+  return /<(?:Select|Switch|Checkbox|RadioGroup|Input|Textarea|NativeSelect|Slider)\b[^>]*\sname=/.test(
+    jsx,
+  );
+}
 
 /** Parts whose root draws no element, so a class on it is lost. */
 const NO_ELEMENT = /^<Select$/;

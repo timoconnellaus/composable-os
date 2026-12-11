@@ -637,3 +637,12 @@ registry check, and the gatekeeper's per-client checks are unchanged.
 The registry is a Postgres schema; `cos` writes it with the fleet's connection string instead of
 D1's REST API. Who may write it is still who holds the operator's credentials, now that string and
 the Cloudflare token.
+
+## Amended 2026-12-11 (issue #879): `cos … import`'s sign-in on a host of many clients
+
+A client's `NATIVE_REDIRECT_URIS` is its registry setting with `cos … import`'s loopback redirects
+(`http://127.0.0.1/cos-sign-in`, `http://[::1]/cos-sign-in`, ADR 0455) always added
+(`withLoopbackRedirects`), as a single install allows by default. Before this, a client with no
+row allowed no native sign-in at all, so an import on the live fleet could sign in only by an
+emailed staff code. The redirect stays bound to the request's PKCE challenge, and the signed-in
+person still confirms the sign-in (ADR 0457).

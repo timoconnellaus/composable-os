@@ -10,6 +10,7 @@ import type { ScreenLinks } from "@composable-os/client";
 import { dateIn, formatClock } from "@composable-os/client";
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
 import { classTime, ordinal, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -112,11 +113,12 @@ export function classListProps(
     checkIn,
     title: klass.title ?? "Class",
     summary: [classTime(klass), klass.staffMember].filter(Boolean).join(" · "),
+    label: t("gym.bookings.booked"),
     count: booked.length,
     queueGroups: [
       {
         id: "booked",
-        label: "Booked",
+        label: t("gym.bookings.booked"),
         count: booked.length,
         workRows: booked.map((b, i) => ({
           id: b.id,
@@ -129,7 +131,7 @@ export function classListProps(
         ? [
             {
               id: "waiting",
-              label: "Waitlist",
+              label: t("gym.bookings.waitlist"),
               count: waiting.length,
               workRows: waiting.map((b, i) => ({
                 id: b.id,

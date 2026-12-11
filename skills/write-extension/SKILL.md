@@ -60,7 +60,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    needs it: `cos ext check` and the install refuse both, naming the two packs.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
-   (`currency`, `date`, `user`, `select` with options), not `text` for everything. A `formula`
+   (`currency`, `date`, `user`, `select` with options), not `text` for everything. A value the
+   business names and reuses (where an item is, a lead's source) is a `select` with
+   `editableOptions: true`, a pick-or-add list, which may declare no options when they differ for
+   every business (Equipment: `objects.item.fields.location`). A `formula`
    reads only the same record's fields (and, on a `publishable` object, `publishedAt` and
    `publishedVersion`: a date from the last publish, ADR 0706). See Deals:
    `objects.deal.fields`, `weightedValue`.
@@ -877,6 +880,11 @@ packs/renewals/index.ts:18  objects.renewal.fields.total.expression
   `contract`, `formula` and `reconcile` (the schema change is refused, for example a lossy type
   change).
 - `fix:` appears when the check knows the fix. Most messages already say what to add or rename.
+- A field renamed keeps its values with `renamedFrom`. A free-text field that becomes a
+  pick-or-add list cannot change type in place: add the select (`editableOptions: true`), keep the
+  old field `internal` and `readOnly`, carry its values with `fieldOptions.carry` (an upgrade
+  entry of the product's setup runs it once per client), and remove the old field in a later
+  version. See Equipment's `location` (was `place`) and `products/gym/setup.ts`.
 
 Fix every issue and run it again until it prints `ok:`. `--json` gives the same issues as JSON.
 `test` runs the extension's Vitest tests and fails first if a tool or automation is named in no

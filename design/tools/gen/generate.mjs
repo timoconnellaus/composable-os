@@ -24,6 +24,7 @@ import {
   find,
   node,
   pageOf,
+  parseVariant,
   pathOf,
   ROOT,
   readDocument,
@@ -195,19 +196,40 @@ export function generateFrom(
   } else if (isComponent) {
     // The part's design at a phone's width, where it is a component of its own (ToCheckItem /
     // phone): both are one part, drawn by the window's width.
+    // Two sets join variant by variant (ProgramLine and ProgramLine / phone, each a tone): each
+    // of the phone's variants is the variant of the same values at the phone's width.
     const phone = spec.phone ? find(doc, spec.phone) : null;
-    if (phone && (root.type !== "component" || phone.type !== "component"))
+    const isSet = (n) => n.type === "componentSet";
+    if (phone && isSet(root) !== isSet(phone))
+      throw new Error("--phone joins two components or two sets, not one of each");
+    if (phone && !isSet(root) && (root.type !== "component" || phone.type !== "component"))
       throw new Error("--phone joins two components, neither of them a set");
+    const atWidth = (n, breakpoint) =>
+      isSet(n)
+        ? children(doc, n).map((c) => ({
+            comp: c,
+            values: { ...parseVariant(c.name), breakpoint },
+          }))
+        : [{ comp: n, values: { breakpoint } }];
+    if (phone && isSet(root)) {
+      const key = (v) =>
+        JSON.stringify(
+          Object.entries(v.values)
+            .filter(([k]) => k !== "breakpoint")
+            .sort(),
+        );
+      const desk = atWidth(root, "desktop");
+      const small = atWidth(phone, "phone");
+      const missing = desk.filter((d) => !small.some((p) => key(p) === key(d)));
+      if (missing.length || small.length !== desk.length)
+        throw new Error(
+          `--phone joins two sets of the same variants: ${phone.name} lacks ${missing.map((d) => d.comp.name).join(", ") || "none, but has others"}`,
+        );
+    }
     set = buildSet(
       ctx,
       phone
-        ? {
-            ...root,
-            breakpoints: [
-              { comp: root, values: { breakpoint: "desktop" } },
-              { comp: phone, values: { breakpoint: "phone" } },
-            ],
-          }
+        ? { ...root, breakpoints: [...atWidth(root, "desktop"), ...atWidth(phone, "phone")] }
         : root,
     );
   } else {
@@ -524,10 +546,7 @@ function assemble(ctx, set, name, body, spec) {
     // A name a region above this one imports is in the module already.
     const has = ctx.above?.get(to) ?? new Set();
     // A display helper one state's rows drew, which the merged rows no longer call, is not imported.
-    const unused = (v) =>
-      ctx.mode === "screen" &&
-      from === "@composable-os/client" &&
-      !new RegExp(`\\b${v}\\b`).test(body);
+    const unused = (v) => from === "@composable-os/client" && !new RegExp(`\\b${v}\\b`).test(body);
     const values = [...(ctx.imports.get(from) ?? [])]
       .filter((v) => !has.has(v) && !unused(v))
       .sort();
@@ -553,9 +572,18 @@ function assemble(ctx, set, name, body, spec) {
       default: a.bool ? String(def === "true") : JSON.stringify(def),
     });
   }
+  // What the screen draws, without its notes (a toast's call, said where the action raises it).
+  const drawn = `${body.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")}\n${(ctx.statements ?? []).join("\n")}`;
   for (const [n, p] of ctx.props) {
     // A row's own data is a field of its list's rows, not the screen's (lists.mjs).
     if (ctx.mode === "screen" && !shownProp(ctx, n)) continue;
+    // Data only a note says (a toast's words' values) is the action's to give, not the screen's.
+    if (
+      ctx.mode === "screen" &&
+      new RegExp(`\\b${n}\\b`).test(body) &&
+      !new RegExp(`\\b${n}\\b`).test(drawn)
+    )
+      continue;
     props.push({
       name: n,
       type: p.type,

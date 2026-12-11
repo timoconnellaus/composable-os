@@ -119,7 +119,7 @@
     "programs-builder": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
-      "fixture": "apps/screens/previews/frames/programs-builder.ts",
+      "fixture": "apps/screens/previews/frames/programs-builder.tsx",
       "pageWidth": "fluid"
     },
     "programs-class-levels": {
@@ -225,7 +225,7 @@
     "programs-weeks": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
-      "fixture": "apps/screens/previews/frames/programs-weeks.ts",
+      "fixture": "apps/screens/previews/frames/programs-weeks.tsx",
       "pageWidth": "fluid"
     },
     "rostering-away": {
@@ -237,6 +237,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
       "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
+    "rostering-settings": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-settings/settings-view.tsx#TeamSettingsView",
+      "fixture": "apps/screens/previews/frames/rostering-settings.ts"
     },
     "rostering-time": {
       "file": "design/apps/trade.figcraft",
@@ -1543,6 +1548,28 @@
     {
       "id": "227013",
       "screen": "rostering-home",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "318146",
+      "screen": "rostering-settings",
+      "state": "main"
+    },
+    {
+      "id": "318633",
+      "screen": "rostering-settings",
+      "state": "mainPhone"
+    },
+    {
+      "id": "319007",
+      "screen": "rostering-settings",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "319494",
+      "screen": "rostering-settings",
       "state": "mainPhone",
       "theme": "dark"
     },

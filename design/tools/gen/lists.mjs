@@ -195,10 +195,38 @@ function abstractRows(ctx, units, name) {
         if (!still) fields.delete(f);
       }
   };
+  // A string in the expression (a word key, t("gym.programs.levels")) is not a name to rename.
+  const one = (expr, r) =>
+    String(expr)
+      .split(/("(?:[^"\\]|\\.)*")/)
+      .map((piece, i) =>
+        i % 2 === 1
+          ? piece
+          : piece.replace(/\b[A-Za-z_]\w*\b/g, (id) =>
+              renames[r].has(id) ? `${item}.${renames[r].get(id)}` : id,
+            ),
+      )
+      .join("");
+  // The values of words with values (t("key", { name, other: expr })) keep their names: a
+  // shorthand value the row gives is written name: row.field.
   const swap = (expr, r) =>
-    String(expr).replace(/\b[A-Za-z_]\w*\b/g, (id) =>
-      renames[r].has(id) ? `${item}.${renames[r].get(id)}` : id,
-    );
+    String(expr)
+      .split(/(t\("[^"]*", \{[^{}]*\}\))/)
+      .map((piece, i) => {
+        if (i % 2 === 0) return one(piece, r);
+        const [, head, body] = piece.match(/^(t\("[^"]*", \{)([^{}]*)\}\)$/);
+        const entries = body
+          .split(",")
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+          .map((entry) => {
+            const colon = entry.indexOf(":");
+            if (colon < 0) return renames[r].has(entry) ? `${entry}: ${one(entry, r)}` : entry;
+            return `${entry.slice(0, colon)}: ${one(entry.slice(colon + 1).trim(), r)}`;
+          });
+        return `${head} ${entries.join(", ")} })`;
+      })
+      .join("");
   // A field by the name it wants; a name taken by another of the row's values gets a number.
   const field = (wanted, type, optional) => {
     const base = camel(wanted);
@@ -382,6 +410,23 @@ function abstractRows(ctx, units, name) {
         if (given.length < vs.length) {
           const f = String([...bare][0]).match(new RegExp(`^${item}\\.(\\w+)$`))?.[1];
           if (f && fields.has(f)) fields.get(f).optional = true;
+          // Words with values a row may leave out (a chip's "Window ends {ends}") are drawn when
+          // the row gives their values.
+          else if (/^t\("/.test(String(wrapped.value))) {
+            const used = [
+              ...new Set(
+                [...String(wrapped.value).matchAll(new RegExp(`\\b${item}\\.(\\w+)`, "g"))].map(
+                  (m) => m[1],
+                ),
+              ),
+            ].filter((u) => fields.has(u));
+            if (used.length) {
+              for (const u of used) fields.get(u).optional = true;
+              return {
+                expr: `${used.map((u) => `${item}.${u}`).join(" && ")} ? ${wrapped.value} : undefined`,
+              };
+            }
+          }
         }
         return { expr: wrapped.value };
       }

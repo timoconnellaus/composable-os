@@ -1,26 +1,34 @@
 // The gym product (stage 81, ADR 1002): what a gym or studio runs. Its menu is the one the owner
 // agreed on 2026-11-30 (stage 79, ADR 1000's table, the spec's answers and the mockups in
-// `.kim/mockups/`). It holds
-// only screens and lists that exist; a tab the mockups drew with nothing behind it yet (Overdue in
-// Payments, Mine and Unassigned in Inbox, Reports' own pages) is stage 80's.
+// `.kim/mockups/`), grouped into slices (stage 86, ADR 1080) as the gym design draws them
+// (design/apps/gym.figcraft, the Gym shell): Today, then Classes, Programs and Members across the
+// top, with Events, Shop, Online, Team and Website from ADR 1080, and People, Payments, Reports
+// and Settings across every slice (docs/design/decisions.md, 2026-12-11). It holds only screens and
+// lists that exist; a tab the mockups drew with nothing behind it yet (Overdue in Payments, Mine
+// and Unassigned in Inbox, Reports' own pages) is stage 80's, and the design's slice homes and the
+// door are not built yet.
 import { defineProduct } from "../src/product.ts";
 import { setup } from "./setup.ts";
 
 /** An owner's places, in order: the admin's menu. */
 const OWNER = [
   "today",
-  "classes",
-  "members",
+  "timetable",
+  "bookings",
+  "appointments",
+  "weeklyClasses",
+  "equipment",
   "programs",
-  "courses",
+  "members",
+  "inbox",
   "events",
   "shop",
-  "inbox",
-  "payments",
+  "courses",
   "team",
-  "equipment",
-  "screens",
   "website",
+  "screens",
+  "people",
+  "payments",
   "reports",
   "settings",
 ];
@@ -28,6 +36,9 @@ const OWNER = [
 export const gym = defineProduct({
   id: "gym",
   label: "Gym",
+  // Its staff app's theme, web and phone (design/README.md, A product's theme): the navy frame,
+  // the lime main action, round buttons and the bold capital headings.
+  theme: "Gym",
   // The first client's packs: what is built for it is the gym product (ADR 1002). Signage (stage
   // 83 step 5) is its screens on the wall.
   packs: [
@@ -59,31 +70,36 @@ export const gym = defineProduct({
           { screen: "core/desk" },
         ],
       },
+      // Classes (the design's menu: Timetable, Bookings, Appointments, Weekly classes, then Class
+      // settings), with Equipment: the gym floor's (the owner's answer 1 to stage 86).
       {
-        key: "classes",
-        label: "Classes",
+        key: "timetable",
+        label: "Timetable",
         icon: "calendar-days",
         holds: [
           { screen: "bookings/timetable" },
           { screen: "bookings/classList" },
           { screen: "bookings/desk", label: "Book someone in" },
-          { list: "bookings.appointment" },
-          { list: "bookings.booking" },
-          { list: "bookings.series", label: "Weekly classes" },
         ],
       },
+      { key: "bookings", label: "Bookings", icon: "ticket", holds: [{ list: "bookings.booking" }] },
       {
-        key: "members",
-        label: "Members",
-        icon: "users",
-        holds: [
-          { core: "people", label: "Everyone" },
-          { screen: "memberships/queue" },
-          { list: "memberships.membership" },
-          { list: "memberships.pass" },
-          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
-          { core: "activity", label: "Recent activity" },
-        ],
+        key: "appointments",
+        label: "Appointments",
+        icon: "calendar-clock",
+        holds: [{ list: "bookings.appointment" }],
+      },
+      {
+        key: "weeklyClasses",
+        label: "Weekly classes",
+        icon: "repeat",
+        holds: [{ list: "bookings.series", label: "Weekly classes" }],
+      },
+      {
+        key: "equipment",
+        label: "Equipment",
+        icon: "wrench",
+        holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
       },
       {
         key: "programs",
@@ -97,15 +113,17 @@ export const gym = defineProduct({
         ],
       },
       {
-        key: "courses",
-        label: "Courses",
-        icon: "graduation-cap",
+        key: "members",
+        label: "Members",
+        icon: "users",
         holds: [
-          { list: "courses.course" },
-          { list: "courses.bundle" },
-          { list: "courses.enrolment", label: "Students" },
+          { core: "people", label: "Everyone" },
+          { screen: "memberships/queue" },
+          { list: "memberships.membership" },
+          { list: "memberships.pass" },
         ],
       },
+      { key: "inbox", label: "Inbox", icon: "inbox", holds: [{ core: "inbox" }] },
       {
         key: "events",
         label: "Events",
@@ -123,12 +141,15 @@ export const gym = defineProduct({
           { core: "organisations", label: "Suppliers" },
         ],
       },
-      { key: "inbox", label: "Inbox", icon: "inbox", holds: [{ core: "inbox" }] },
       {
-        key: "payments",
-        label: "Payments",
-        icon: "credit-card",
-        holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
+        key: "courses",
+        label: "Courses",
+        icon: "graduation-cap",
+        holds: [
+          { list: "courses.course" },
+          { list: "courses.bundle" },
+          { list: "courses.enrolment", label: "Students" },
+        ],
       },
       {
         key: "team",
@@ -148,33 +169,7 @@ export const gym = defineProduct({
           { screen: "dailychecks/history" },
         ],
       },
-      {
-        key: "equipment",
-        label: "Equipment",
-        icon: "wrench",
-        holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
-      },
-      // The TVs on the wall (stage 83 step 5): what each shows, and the slides they turn through.
-      {
-        key: "screens",
-        label: "Screens",
-        icon: "monitor",
-        holds: [{ screen: "signage/control" }, { screen: "signage/slides" }],
-      },
-      {
-        key: "website",
-        label: "Website",
-        icon: "globe",
-        holds: [
-          { list: "content.post" },
-          { list: "knowledge.helppage" },
-          { list: "forms.form" },
-          { list: "forms.submission", label: "Answers" },
-        ],
-      },
-      { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
-      { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
-      // A coach's own places (ADR 1000): in no owner's menu.
+      // A coach's own places (ADR 1000), in Team: in no owner's menu.
       {
         key: "myShifts",
         label: "My shifts",
@@ -195,6 +190,43 @@ export const gym = defineProduct({
           { screen: "knowledge/procedures", label: "All procedures" },
         ],
       },
+      {
+        key: "website",
+        label: "Website",
+        icon: "globe",
+        holds: [
+          { list: "content.post" },
+          { list: "knowledge.helppage" },
+          { list: "forms.form" },
+          { list: "forms.submission", label: "Answers" },
+        ],
+      },
+      // The TVs on the wall (stage 83 step 5): what each shows, and the slides they turn through.
+      {
+        key: "screens",
+        label: "Screens",
+        icon: "monitor",
+        holds: [{ screen: "signage/control" }, { screen: "signage/slides" }],
+      },
+      // Across every slice (ADR 1080): who needs sorting and what happened, the money, the
+      // reports and the settings. Everyone who trains is Members' (the owner's answer 2).
+      {
+        key: "people",
+        label: "People",
+        icon: "users-round",
+        holds: [
+          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          { core: "activity", label: "Recent activity" },
+        ],
+      },
+      {
+        key: "payments",
+        label: "Payments",
+        icon: "credit-card",
+        holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
+      },
+      { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
+      { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
     ],
     menus: {
       admin: OWNER,
@@ -202,9 +234,43 @@ export const gym = defineProduct({
       // to what they may open (the spec, "Decided by this spec").
       member: OWNER,
       viewer: OWNER,
-      staffmember: ["today", "classes", "members", "programs", "myShifts", "toRead"],
+      // A coach (`staffmember`): a pack role's small shell holds screens, never a list, so its
+      // Classes is the timetable and Team its own shifts and reading.
+      staffmember: ["today", "timetable", "programs", "members", "myShifts", "toRead"],
     },
-    absorbs: { bookings: "classes", people: "members" },
+    // Slices (stage 86, ADR 1080): the gym design's Classes, Programs and Members, with Events,
+    // Shop, Online, Team and Website after them (docs/design/decisions.md, 2026-12-11).
+    landing: "today",
+    slices: [
+      {
+        key: "classes",
+        label: "Classes",
+        icon: "calendar-days",
+        places: ["timetable", "bookings", "appointments", "weeklyClasses", "equipment"],
+        settingsLabel: "Class settings",
+      },
+      { key: "programs", label: "Programs", icon: "dumbbell", places: ["programs"] },
+      {
+        key: "members",
+        label: "Members",
+        icon: "users",
+        places: ["members", "inbox"],
+        settingsLabel: "Member settings",
+      },
+      {
+        key: "events",
+        label: "Events",
+        icon: "ticket",
+        places: ["events"],
+        settingsLabel: "Event settings",
+      },
+      { key: "shop", label: "Shop", icon: "shopping-bag", places: ["shop"] },
+      { key: "online", label: "Online", icon: "graduation-cap", places: ["courses"] },
+      { key: "team", label: "Team", icon: "contact", places: ["team", "myShifts", "toRead"] },
+      { key: "website", label: "Website", icon: "globe", places: ["website", "screens"] },
+    ],
+    across: ["people", "payments", "reports", "settings"],
+    absorbs: { bookings: "timetable" },
     settings: {
       classes: {
         packs: ["bookings"],
@@ -217,7 +283,7 @@ export const gym = defineProduct({
         ],
       },
       members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
-      courses: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
+      online: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
       events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
       shop: { packs: ["shop"], lists: ["shop.delivery"] },
       team: { packs: ["rostering"], lists: ["rostering.duty", "knowledge.section"] },
@@ -231,6 +297,9 @@ export const gym = defineProduct({
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",
+      // Team settings is the trades' page for Rostering's settings and duties; a gym sets them on
+      // Settings, under Team.
+      "rostering/settings",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and

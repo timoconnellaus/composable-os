@@ -2,7 +2,7 @@
 // once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
   BookOpenIcon,
@@ -20,14 +20,17 @@ import {
   LayoutGridIcon,
   type LucideIcon,
   MonitorIcon,
+  RepeatIcon,
   SettingsIcon,
   ShoppingBagIcon,
   SunIcon,
   TicketIcon,
   UsersIcon,
+  UsersRoundIcon,
   WrenchIcon,
 } from "lucide-react";
 import { callOp } from "./operations.ts";
+import { readCached } from "./query.ts";
 
 export type Place = MyPlaces["places"][number];
 export type PlaceTab = Place["tabs"][number];
@@ -35,13 +38,27 @@ export type PlaceTab = Place["tabs"][number];
 /** Every account's `places.mine` (the key's prefix). */
 export const MY_PLACES_KEY = ["op", "places.mine"] as const;
 
+/**
+ * One account's `places.mine`, shared by the shell, the route guard and route loaders. The menu
+ * changes only with what is installed and the account's rights, so it is kept for minutes and
+ * asked again after a write that can change it (SHELL_WRITES, lib/query.ts; ADR 1250).
+ */
+export function myPlacesQuery(userId: string) {
+  return queryOptions({
+    queryKey: [...MY_PLACES_KEY, userId],
+    queryFn: () => callOp("places.mine", {}),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The cached `places.mine`, else the call (refreshed in the background once stale). */
+export function readMyPlaces(client: QueryClient, userId: string) {
+  return readCached(client, myPlacesQuery(userId));
+}
+
 export function useMyPlaces() {
   const { user } = useRouteContext({ from: "/_app" });
-  return useQuery({
-    queryKey: [...MY_PLACES_KEY, user.id],
-    queryFn: () => callOp("places.mine", {}),
-    staleTime: 60_000,
-  });
+  return useQuery(myPlacesQuery(user.id));
 }
 
 /**
@@ -62,11 +79,13 @@ export const PLACE_ICONS: Readonly<Record<string, LucideIcon>> = {
   handshake: HandshakeIcon,
   inbox: InboxIcon,
   monitor: MonitorIcon,
+  repeat: RepeatIcon,
   settings: SettingsIcon,
   "shopping-bag": ShoppingBagIcon,
   sun: SunIcon,
   ticket: TicketIcon,
   users: UsersIcon,
+  "users-round": UsersRoundIcon,
   wrench: WrenchIcon,
 };
 

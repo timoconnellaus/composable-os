@@ -19,7 +19,12 @@
 // no product for is none too; the registry refuses one when it is written.
 
 import { host } from "@composable-os/hosts/active";
-import type { Product } from "@composable-os/products";
+import {
+  isProductTheme,
+  PRODUCT_THEMES,
+  type Product,
+  type ProductTheme,
+} from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
 import { sha256Hex } from "./digest.ts";
@@ -94,6 +99,10 @@ export function parseBespokeProduct(value: unknown): Product | string {
   if (menu.leaves !== undefined && !isStrings(menu.leaves))
     return "its menu's leaves is not a list";
   if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
+  // Its theme, when it names one, is a product theme: never a client's brand (ADR 1041).
+  if (product.theme !== undefined && !isProductTheme(product.theme)) {
+    return `its theme is not a product theme (${PRODUCT_THEMES.join(", ")})`;
+  }
   return product as unknown as Product;
 }
 
@@ -154,4 +163,14 @@ export function deployedProductNow(): Product | null {
 export function currentProduct(): Product | null {
   if (clientScopesHeld()) return productById(currentClientScope()?.product);
   return deployedProductNow();
+}
+
+/**
+ * The theme the staff app wears for the product the code runs under (ADR 1041 as amended
+ * 2026-12-11): the product's `theme`, a mode of the library's Brand, or null for the default look.
+ * Never a client's own brand.
+ */
+export function currentProductTheme(): ProductTheme | null {
+  const theme = currentProduct()?.theme;
+  return isProductTheme(theme) ? theme : null;
 }

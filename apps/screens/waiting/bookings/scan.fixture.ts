@@ -42,6 +42,7 @@ export const fixture = {
     ],
     count: 3,
     summary: "5:30 pm Handstands · The Athlete",
+    code: "482 915",
   },
   /** Frame 87336. */
   mainPhone: {
@@ -76,6 +77,7 @@ export const fixture = {
     ],
     count: 3,
     summary: "5:30 pm Handstands · The Athlete",
+    code: "482 915",
   },
   /** Frame 87178. */
   scanningPhone: {
@@ -111,6 +113,7 @@ export const fixture = {
     count: 3,
     summary: "5:30 pm Handstands · The Athlete",
     scanning: true,
+    code: "482 915",
   },
   /** Frame 87494. */
   notInPhone: {
@@ -146,6 +149,7 @@ export const fixture = {
     count: 3,
     summary: "Membership paused until Mon 14 Dec.",
     notIn: true,
+    code: "482 915",
   },
   /** Frame 87652. */
   notFoundPhone: {
@@ -181,6 +185,7 @@ export const fixture = {
     count: 3,
     summary: "5:30 pm Handstands · The Athlete",
     notFound: true,
+    code: "482 915",
   },
   /** Frame 87810. */
   cameraOffPhone: {
@@ -217,6 +222,7 @@ export const fixture = {
     count: 3,
     summary: "5:30 pm Handstands · The Athlete",
     cameraOff: true,
+    code: "482 915",
   },
   /** Frame 87968. */
   noSignalPhone: {
@@ -252,5 +258,6 @@ export const fixture = {
     count: 3,
     summary: "5:30 pm Handstands · The Athlete",
     noSignal: true,
+    code: "482 915",
   },
 } satisfies Record<string, Partial<ScanCodeViewProps>>;

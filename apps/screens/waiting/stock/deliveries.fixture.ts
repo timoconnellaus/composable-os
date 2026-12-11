@@ -9,6 +9,7 @@ export const fixture = {
     detail: "Marrickville",
     value: "Reece",
     docketNumber: "D-20931",
+    count: "2",
     quantityRows: [
       {
         id: "1",
@@ -23,7 +24,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 2,
+    count3: 2,
     place: "the Warehouse",
     itemRows: [
       {
@@ -41,6 +42,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "2",
     itemRows2: [
       {
         id: "1",
@@ -60,10 +62,10 @@ export const fixture = {
   },
   /** Frame 125632. */
   none: {
-    titleAction: { label: "Receive a delivery that is not listed", onPress: () => undefined },
     detail: "Marrickville",
     value: "Reece",
     docketNumber: "D-20931",
+    count: "2",
     quantityRows: [
       {
         id: "1",
@@ -78,7 +80,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 2,
+    count3: 2,
     place: "the Warehouse",
     itemRows: [
       {
@@ -96,6 +98,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "2",
     itemRows2: [
       {
         id: "1",
@@ -113,9 +116,13 @@ export const fixture = {
       },
     ],
     none: true,
+    titleAction: {
+      label: "Receive a delivery that is not listed",
+    },
   },
   /** Frame 125531. */
   notListed: {
+    count: "2",
     itemRows: [
       {
         id: "1",
@@ -132,6 +139,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count2: "2",
     itemRows2: [
       {
         id: "1",
@@ -165,7 +173,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: 2,
+    count3: 2,
     place: "the Warehouse",
     notListed: true,
   },

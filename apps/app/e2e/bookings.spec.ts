@@ -274,7 +274,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
     new Date(klass.startsAt),
   );
-  await page.getByLabel("Day").fill(date);
+  await page.getByLabel("Day", { exact: true }).fill(date);
   const desk = page.getByRole("region", { name: "Front desk" });
   await expect(desk.getByText(klass.name).first()).toBeVisible();
   await expect(desk.getByText(/booked by staff/).first()).toBeVisible();
@@ -455,19 +455,34 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Its menu is the host's places for it, in order, each once.
+    // Its menu is the host's places for it, each once, in slices (stage 86): the fixture's
+    // Bookings first, then a slice for each place an installed pack suggests that the product does
+    // not hold. On Today its sidebar is the places across; with one slice, Today and that slice's
+    // places come first (no links across the top, U29).
     const mine = await op<{
       places: {
         key: string;
         label: string;
         tabs: { label: string; parts: { route: string }[] }[];
       }[];
+      landing: string | null;
+      slices: { key: string; places: string[] }[];
+      across: string[];
     }>(coach.page.request, "places.mine", {});
-    const entries = coach.page
-      .getByTestId("places-nav")
-      .locator('[data-testid^="place-nav-"]')
-      .getByRole("link");
-    await expect(entries).toHaveText(mine.places.map((p) => p.label));
+    expect(mine.slices[0]?.key).toBe("bookings");
+    const placed = [mine.landing, ...mine.slices.flatMap((s) => s.places), ...mine.across];
+    expect([...placed].sort()).toEqual(mine.places.map((p) => p.key).sort());
+    const label = (key: string | null) => mine.places.find((p) => p.key === key)?.label ?? "";
+    const sidebar =
+      mine.slices.length > 1
+        ? mine.across
+        : [mine.landing, ...(mine.slices[0]?.places ?? []), ...mine.across];
+    await expect(
+      coach.page
+        .getByLabel("Main navigation")
+        .locator('[data-testid^="place-nav-"]')
+        .getByRole("link"),
+    ).toHaveText(sidebar.map(label));
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
     // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
     // the bank and the builder (ADR 1001).
@@ -519,7 +534,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
       new Date(later.startsAt),
     );
-    await coach.page.getByLabel("Day").fill(date);
+    await coach.page.getByLabel("Day", { exact: true }).fill(date);
     const deskRegion = coach.page.getByRole("region", { name: "Front desk" });
     await expect(deskRegion.getByText(later.name).first()).toBeVisible();
     const form = deskRegion.getByRole("form", { name: "Book someone in" });

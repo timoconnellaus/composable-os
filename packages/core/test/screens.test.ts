@@ -95,6 +95,9 @@ const ROSTERERS = [
   "rostering/qualifications",
   "rostering/timeOff",
 ];
+// Team settings: a rosterer's who may also add duties (a team account, which writes no records,
+// does not see it).
+const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
   "courses/builder",
   "memberships/holdings",
@@ -127,7 +130,15 @@ describe("screens.mine (ADR 0660)", () => {
     const admin = await createUser("admin");
     // Core's own Sign at the desk too (stage 44 step 6, ADR 0649): an admin holds agreements:desk.
     expect(await mine(admin)).toEqual(
-      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS, "rostering/pay", "core/desk"].sort(),
+      [
+        ...BOOKINGS,
+        ...MEMBER_ELSE,
+        ...TEAM,
+        ...ROSTERERS,
+        TEAM_SETTINGS,
+        "rostering/pay",
+        "core/desk",
+      ].sort(),
     );
     const { screens } = await invoke("screens.mine", {}, context(admin));
     expect(screens.find((s) => s.pack === "core")).toEqual({
@@ -176,7 +187,7 @@ describe("screens.mine (ADR 0660)", () => {
   it("a granted rosterer sees the rosterers' screens; only a pay holder sees Pay", async () => {
     const rosterer = await account("member", undefined, ["rostering:manage"]);
     expect(await mine(rosterer)).toEqual(
-      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS].sort(),
+      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS, TEAM_SETTINGS].sort(),
     );
     const payer = await account("member", undefined, ["rostering:pay"]);
     expect(await mine(payer)).toEqual(

@@ -59,10 +59,43 @@ export interface MenuRecordTab {
   label: string;
 }
 
+/**
+ * One slice (stage 86 Part B, ADR 1080 decision 2): an area of the business with its own work, a
+ * short menu and its own settings. Its links sit across the top of the staff app; the open
+ * slice's places are the sidebar, then its settings link. A slice groups places: it holds none of
+ * its own.
+ */
+export interface MenuSlice {
+  /** One camelCase word: `classes`, `shop`. */
+  key: string;
+  /** Its name across the top, in the words of this kind of business: "Classes". */
+  label: string;
+  /** A lucide icon name: `calendar-days`. */
+  icon: string;
+  /** Its places' keys, in the order its menu lists them: five at most (U29). */
+  places: string[];
+  /**
+   * The words of the link to its settings, the last entry of its menu ("Class settings"); left
+   * out, "<label> settings". The link opens Settings → Your business at this slice's group:
+   * `settings[key]`, the slice's own key there.
+   */
+  settingsLabel?: string;
+}
+
 /** A product's menu: the places, their tabs, each role's menu and Settings by place. */
 export interface Menu {
   /** The places, in menu order. A role's menu is some of these, in this order. */
   places: MenuPlace[];
+  /**
+   * The slices (stage 86, ADR 1080), in the order of their links across the top. Left out: no
+   * slices, and the menu is the places alone. Each place is in one slice, or is `landing` or in
+   * `across` (U2). A person who sees one slice gets no links across the top (U29).
+   */
+  slices?: MenuSlice[];
+  /** With slices: the place everyone lands on, Today, the first link across the top. */
+  landing?: string;
+  /** With slices: the places across every slice, under each slice's menu (People, Payments). */
+  across?: string[];
   /**
    * Each role's menu, by role key: core's (`admin`, `member`, `viewer`) and pack role keys
    * (`staffmember`, `door`, `team`, `stockroom`; ADR 0990). The value is the place keys that role sees.
@@ -75,7 +108,10 @@ export interface Menu {
    * suggested key to place key. A suggested key that is a place's own key needs no entry.
    */
   absorbs?: Record<string, string>;
-  /** Where each pack's settings and set-up lists sit in Settings → Your business, by place key. */
+  /**
+   * Where each pack's settings and set-up lists sit in Settings → Your business, by place key, or
+   * by slice key in a menu with slices (a slice's settings link opens its group).
+   */
   settings?: Record<string, MenuPlaceSettings>;
   /**
    * What a pack of the product offers that the menu puts in no place, reached by links and
@@ -90,11 +126,33 @@ export interface Menu {
   recordTabs?: Record<string, MenuRecordTab[]>;
 }
 
+/**
+ * The themes a product's staff app may wear (design/README.md, A product's theme): modes of the
+ * library's Brand that belong to a product, never a client's own (`Ghetto Movement`), which the
+ * staff app never takes. Each is a `[data-brand]` block of design/tokens/tokens.css and a brand of
+ * blocks/native-base/brands.ts, so the web and the phone wear the same one.
+ */
+export const PRODUCT_THEMES = ["Gym", "Tradies"] as const;
+
+/** One of the product themes: `Gym`, `Tradies`. */
+export type ProductTheme = (typeof PRODUCT_THEMES)[number];
+
+/** Whether a value names a product theme. */
+export function isProductTheme(value: unknown): value is ProductTheme {
+  return typeof value === "string" && (PRODUCT_THEMES as readonly string[]).includes(value);
+}
+
 export interface Product {
   /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
   id: string;
   /** The kind of business, for an operator choosing one: "Gym". */
   label: string;
+  /**
+   * The theme its staff app wears, on the web and the phone (ADR 1041 as amended 2026-12-11): a
+   * mode of the library's Brand (`PRODUCT_THEMES`), light and dark. Left out: the default look
+   * (Composable OS). A client's own brand never replaces it; its logo and accent sit over it.
+   */
+  theme?: ProductTheme;
   /**
    * The packs it runs, each with what it requires. For each, every screen and list that suggests a
    * place, every set-up list and the pack's settings must be held by the menu or named in
@@ -160,4 +218,14 @@ export function itemRef(item: PlaceItem): string {
 export function placeForSuggestion(menu: Menu, suggested: string): string | null {
   const key = menu.absorbs?.[suggested] ?? suggested;
   return menu.places.some((p) => p.key === key) ? key : null;
+}
+
+/** Where a place sits in a menu with slices: a slice's key, `across`, `landing`, or null. */
+export function sliceOfPlace(
+  menu: Pick<Menu, "slices" | "landing" | "across">,
+  key: string,
+): string | null {
+  if (menu.landing === key) return "landing";
+  for (const slice of menu.slices ?? []) if (slice.places.includes(key)) return slice.key;
+  return menu.across?.includes(key) ? "across" : null;
 }

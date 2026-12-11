@@ -1,11 +1,13 @@
 // The schema an app's test file runs in on Postgres (stage 67 step 10, as packages/core's
-// test/postgres/schema.ts): one per file, a fresh name each run. The setup file
+// test/postgres/schema.ts): FILE_SCHEMA in the file's own database, a copy of the run's template
+// (ADR 1190, file-database.ts, which points `env.HYPERDRIVE` at it when loaded). The setup file
 // (postgres-env-db.ts) and the test's `./database.ts` (postgres-database.ts) share it: a setup file
 // runs in the test file's own module graph.
 import { env } from "cloudflare:workers";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { hyperdriveConnection } from "../src/postgres-fleet.ts";
 import { meterPostgres } from "./database-meter.ts";
+import { FILE_SCHEMA } from "./file-database.ts";
 import { retryingConnect } from "./postgres-connect-retry.ts";
 
 const hyperdrive = (env as unknown as { HYPERDRIVE?: Hyperdrive }).HYPERDRIVE;
@@ -24,7 +26,7 @@ export const connectionString = hyperdrive.connectionString;
  */
 export const connection = retryingConnect(hyperdriveConnection(hyperdrive));
 
-export const schema = `t_${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
+export const schema = FILE_SCHEMA;
 
 /**
  * Every statement run through the file's handle, counted (database-meter.ts): what

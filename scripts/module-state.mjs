@@ -39,6 +39,9 @@ export const MODULE_STATE = {
     BROWSER,
   ],
   "apps/app/src/components/screens/screens.tsx#lastRefusalAsk": ["call", BROWSER],
+  // A screen's code, loaded on hover (ADR 1250): the build's own modules, no record or setting.
+  "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
+  "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],

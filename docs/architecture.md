@@ -51,7 +51,10 @@ installed from a release bundle or a fork ([ADR 0012](adr/0012-distribution.md))
 owns the root of trust: identity, the approval pipeline's floor, the operations registry and the
 gatekeepers.
 
-- **`app` Worker**: TanStack Start (SSR + server functions) with shadcn/ui, plus `/mcp`.
+- **`app` Worker**: TanStack Start (SSR + server functions) with shadcn/ui, plus `/mcp`. Pages
+  get their data in route loaders that fill TanStack Query's cache on hover; the session, the menu
+  and the objects are cached for minutes and asked for again after a write that changes them
+  ([ADR 1250](adr/1250-staff-app-navigation-from-the-query-cache.md)).
 - **`runner` Worker**: runs extension code, automations and Workflows. Its main module
   (`apps/runner/src/index.ts`) is shells that load the runner's code (`src/runner.ts`) at the
   isolate's first event, so the global scope Cloudflare times at upload stays small
@@ -167,8 +170,9 @@ client's id.
   applied with every other pending one in one transaction. The rules a trigger enforces raise a
   rule code (`packages/db/postgres/README.md`). `core_migrations` records the baseline by its
   version and each file after it by name; `CORE_SCHEMA_VERSION` is generated from the files.
-- **Locally** one Postgres container (`scripts/postgres.mjs`) serves every checkout and test run,
-  each in a schema of its own; `cos ext check` and `cos ext test` in a client's repository run on
+- **Locally** one Postgres container (`scripts/postgres.mjs`) serves every checkout and test run:
+  a checkout in a schema of its own, a test file in a database of its own copied from the run's
+  template ([ADR 1190](adr/1190-test-files-copy-a-migrated-template-database.md)); `cos ext check` and `cos ext test` in a client's repository run on
   PGlite.
 
 - **The operator's commands** (stage 66 step 7,
@@ -308,7 +312,8 @@ client's id.
   never into the cached snapshot. Its session cookies are `__Host-` prefixed. Each
   address (`BETTER_AUTH_URL`, `APP_ORIGIN`, `MCP_RESOURCE`, `CUSTOMER_AUTH_URL`, `DESK_HOSTNAME`,
   `STREAM_ALLOWED_ORIGINS`) comes from the client's verified hostnames, one marked per surface;
-  `NATIVE_REDIRECT_URIS` is a registry setting. Gatekeeper callbacks arrive on the deployment's
+  `NATIVE_REDIRECT_URIS` is a registry setting, with `cos … import`'s loopback redirects always
+  added (issue #879, ADR 0616's note of 2026-12-11). Gatekeeper callbacks arrive on the deployment's
   one callback hostname (`COS_CALLBACK_HOSTNAME`, `@composable-os/db/callbacks`), no client's;
   the gatekeeper checks the state or endpoint against what that client's connection stored. The
   payments, text, inbound webhook and email-receiving gatekeepers hold one deployment's
@@ -499,12 +504,22 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
-  `@composable-os/products`): its `packs`, its `menu` and its `words`. The menu holds its places in
+  `@composable-os/products`): its `packs`, its `menu`, its `words` and its staff `theme` (ADR 1041
+  as amended 2026-12-11: one of `PRODUCT_THEMES`, `Gym` or `Tradies`, modes of the library's Brand;
+  left out, the default look). The server renders the staff app with the theme of the product the
+  request runs under as `data-brand` on `<html>` (`apps/app/src/components/product-theme.tsx`), and
+  `apps/app/src/styles.css` loads `design/tokens/tokens.css` once over packages/ui's theme, so the
+  first paint wears it; dark is `.dark` with `data-theme="Dark"`, still the person's choice. A
+  client's `product.ts` that names a `theme` (`cos product copy` writes the product's) gets a phone
+  `brand.ts` naming it, so the phone wears the same brand. The menu holds its places in
   order, each with a label, a lucide icon and its tabs (a pack screen `<pack>/<key>`, a list
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
-  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the products
+  (`recordTabs`). A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
+  ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
+  the top (`apps/app/src/components/frame/slice-frame.tsx`). `gym` (an owner's 19 places in eight
+  slices, a coach's 6) and `crm` (no slices) ship; [the products
   guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,
@@ -1630,7 +1645,9 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   device's id; the seam gives it nothing, and its tools' own calls run as the extension.
 - **A paired screen** (stage 83 step 4, ADR 1032; ADR 0781's note of 2026-12-09) is a device of
   use `screen` and holds no role. The same check lets it reach `device.heartbeat`,
-  `screen.current` and `screen.select`, and a pack tool open to `device` only when that tool is
+  `screen.current`, `screen.select` and `screen.picture` (a live picture of the media library,
+  whose `data:` copy the TV's page puts in a slide after its check: a slide's sandboxed frame
+  loads nothing from the host itself; issue #851, ADR 1032's note of 2026-12-11), and a pack tool open to `device` only when that tool is
   the read of the **screen view** it shows (`core_device.showing_view`, migration 1630) and the
   call's input equals the arguments it shows (`showing_args`, compared as canonical JSON): the one
   place the device check looks at the input. Staff set what it shows (`screen.show`,

@@ -17,6 +17,7 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { buildSettings, buildSlices, type MyPlace, type SettingsOffer } from "../src/places.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -135,6 +136,30 @@ describe("places.mine with the fixture's menu and packs", () => {
       "Settings",
     ]);
     expect(tabsOf(answer, "today")).toEqual(["Today", "Tasks", "Waiting for you"]);
+    // Slices (stage 86 Part B): Today first, the four slices across the top, the rest across.
+    expect(answer.landing).toBe("today");
+    expect(answer.slices.map((s) => [s.label, s.places])).toEqual([
+      ["Sales", ["sales"]],
+      ["Jobs", ["jobs"]],
+      ["Bookings", ["bookings"]],
+      ["Members", ["members"]],
+    ]);
+    expect(answer.across).toEqual([
+      "inbox",
+      "people",
+      "organisations",
+      "payments",
+      "reports",
+      "settings",
+    ]);
+    // A slice's settings link opens its group of Settings → Your business; the packs its places
+    // hold are what its dot counts.
+    expect(answer.slices.find((s) => s.key === "bookings")).toMatchObject({
+      settingsRoute: "/settings/business/bookings",
+      settingsLabel: "Booking settings",
+      packs: ["bookings"],
+    });
+    expect(answer.slices.find((s) => s.key === "sales")?.packs).toEqual(["deals", "leads"]);
     // A tab of several parts: To review holds suggested contacts and duplicates.
     expect(tabsOf(answer, "people")).toEqual([
       "People",
@@ -247,6 +272,11 @@ describe("places.mine with the fixture's menu and packs", () => {
     expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3).
     expect(labels(answer)).toEqual(["Today", "People", "Bookings"]);
+    // One slice, Bookings: the coach gets no links across the top (U29).
+    expect(answer.slices.map((s) => s.key)).toEqual(["bookings"]);
+    expect(answer.landing).toBe("today");
+    expect(answer.across).toEqual(["people"]);
+    expect(answer.slices[0]?.settingsRoute).toBeNull();
     // The week's timetable (a screen over the day view, stage 96 step 7), a class's list and
     // booking someone in; a small shell has no record lists (ADR 0660).
     expect(tabsOf(answer, "bookings")).toEqual(["Timetable", "Class list", "Book someone in"]);
@@ -361,5 +391,108 @@ describe("who reaches places.mine", () => {
   it("answers anyone but a person with no places", async () => {
     const answer = await placesOf(await account("admin"), { actor: "assistant" });
     expect(answer.places).toEqual([]);
+  });
+});
+
+describe("the caller's places grouped into slices (stage 86 Part B, buildSlices)", () => {
+  const gym = PRODUCTS.gym as Product;
+  const crm = PRODUCTS.crm as Product;
+  /** A place the caller has, holding one part. */
+  const place = (
+    key: string,
+    ref: string,
+    kind: "screen" | "list" | "core" = "screen",
+  ): MyPlace => ({
+    key,
+    label: gym.menu.places.find((p) => p.key === key)?.label ?? key,
+    icon: null,
+    group: null,
+    tabs: [
+      { key: ref, label: ref, parts: [{ kind, ref, label: ref, route: `/${ref}` }], keywords: [] },
+    ],
+  });
+
+  it("groups the gym's places as its slices, in the role's order, and drops a slice the caller has nothing in", () => {
+    const places = [
+      place("today", "today", "core"),
+      place("timetable", "bookings/timetable"),
+      place("equipment", "equipment.item", "list"),
+      place("programs", "programs/bank"),
+      place("members", "memberships/queue"),
+      place("inbox", "inbox", "core"),
+      place("team", "rostering/roster"),
+      place("people", "activity", "core"),
+      place("settings", "settings", "core"),
+    ];
+    const answer = buildSlices(gym.menu, places, [
+      { place: "classes", label: "Classes", entries: [] },
+      { place: "team", label: "Team", entries: [] },
+    ]);
+    expect(answer.landing).toBe("today");
+    expect(answer.slices.map((s) => [s.key, s.places])).toEqual([
+      ["classes", ["timetable", "equipment"]],
+      ["programs", ["programs"]],
+      ["members", ["members", "inbox"]],
+      ["team", ["team"]],
+    ]);
+    expect(answer.across).toEqual(["people", "settings"]);
+    expect(answer.slices[0]).toMatchObject({
+      label: "Classes",
+      settingsRoute: "/settings/business/classes",
+      settingsLabel: "Class settings",
+      packs: ["bookings", "equipment"],
+    });
+    // A slice with no settings group the caller may read has no settings link.
+    expect(answer.slices[1]?.settingsRoute).toBeNull();
+    expect(answer.slices[3]?.settingsLabel).toBe("Team settings");
+  });
+
+  it("makes a place an addition brought a slice of its own, after the product's (ADR 1002)", () => {
+    const answer = buildSlices(
+      gym.menu,
+      [
+        place("today", "today", "core"),
+        place("timetable", "bookings/timetable"),
+        place("sales", "deals.deal", "list"),
+      ],
+      [],
+    );
+    expect(answer.slices.map((s) => [s.key, s.label, s.places])).toEqual([
+      ["classes", "Classes", ["timetable"]],
+      ["sales", "sales", ["sales"]],
+    ]);
+  });
+
+  it("gives a product without slices none: its places are the menu", () => {
+    expect(buildSlices(crm.menu, [place("today", "today", "core")], [])).toEqual({
+      landing: null,
+      slices: [],
+      across: [],
+    });
+    expect(buildSlices(null, [place("today", "today", "core")], [])).toEqual({
+      landing: null,
+      slices: [],
+      across: [],
+    });
+  });
+
+  it("files Settings → Your business by slice: a place's settings go to its slice, labelled by it", () => {
+    const offer = (ref: string, suggests: string | null): SettingsOffer => ({
+      entry: { kind: "core", ref, label: ref, route: `/settings/${ref}`, mayChange: true },
+      pack: "core",
+      suggests,
+    });
+    const groups = buildSettings(gym.menu, [
+      offer("inbox", "inbox"),
+      offer("checklists", "team"),
+      offer("orders", "payments"),
+      offer("general", null),
+    ]);
+    expect(groups.map((g) => [g.place, g.label, g.entries.map((e) => e.ref)])).toEqual([
+      ["settings", "General", ["general"]],
+      ["members", "Members", ["inbox"]],
+      ["team", "Team", ["checklists"]],
+      ["payments", "Payments", ["orders"]],
+    ]);
   });
 });

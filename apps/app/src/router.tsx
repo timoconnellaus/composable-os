@@ -1,4 +1,6 @@
+import { dehydrate, hydrate } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { PagePending } from "./components/page-pending.tsx";
 import { createQueryClient } from "./lib/query.ts";
 import { routeTree } from "./routeTree.gen.ts";
 
@@ -20,8 +22,9 @@ function viewTransition() {
 }
 
 export function getRouter() {
-  // One QueryClient per page load (and per server render). Route loaders prefetch into it on
-  // hover (intent preloading); components read it with useQuery.
+  // One QueryClient per page load (and per server render). Route loaders fill it, on hover
+  // (intent preloading) and on navigation; components read it with the same query options
+  // (lib/query.ts: opQueryOptions), so a page opened after a hover renders with its data (ADR 1250).
   const queryClient = createQueryClient();
   return createRouter({
     routeTree,
@@ -29,10 +32,25 @@ export function getRouter() {
     // Scroll regions are the app's own (PageLayout, DataTable), restored per history entry by
     // useScrollMemory; the window never scrolls.
     scrollRestoration: false,
+    // Hovering or focusing a link runs the next page's loaders, which warm the query cache, and
+    // loads its code.
     defaultPreload: "intent",
-    // Preloading only warms the query cache; TanStack Query decides freshness.
+    // The router keeps no loader data of its own: loaders only warm the query cache, so a preload
+    // or navigation always runs them, and TanStack Query's staleTime decides whether any of them
+    // asks the host (a fresh entry costs nothing). The pattern TanStack documents with Query.
     defaultPreloadStaleTime: 0,
+    // A page whose loader still waits shows its skeleton after this long (most open at once, from
+    // the cache), and keeps it at least defaultPendingMinMs so it does not flash.
+    defaultPendingComponent: PagePending,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 200,
     defaultViewTransition: viewTransition(),
+    // What the server render read (the session the route guard asked for) goes to the page's own
+    // QueryClient, so the first navigation after load does not ask for it again. Loaders read no
+    // data on the server, so this is the guard's answers only.
+    // Plain JSON: what operations and getSession answer.
+    dehydrate: () => ({ queries: JSON.stringify(dehydrate(queryClient)) }),
+    hydrate: (state: { queries: string }) => hydrate(queryClient, JSON.parse(state.queries)),
   });
 }
 

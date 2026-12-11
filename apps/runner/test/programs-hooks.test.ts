@@ -258,6 +258,7 @@ describe("the hooks against the host", () => {
         "useProgress",
         "usePublish",
         "usePublishOffered",
+        "usePublishedVersion",
         "useRemoveSet",
         "useRestoreVersion",
         "useSession",

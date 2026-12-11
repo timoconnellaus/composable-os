@@ -29,27 +29,37 @@ import {
 import { Timeline } from "#/components/record/timeline";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
-import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
 import {
   fieldsByExtension,
   type ObjectInfo,
   recordErrorMessage,
   toObjectDefinition,
   useExtensionLabel,
-  useObjectInfo,
+  useSuspenseSchemaObjects,
 } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/x/$object/$id")({
   // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it.
   validateSearch: (search: Record<string, unknown>): { tab?: string } =>
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},
+  // Rendered in the browser only: its data is read there, never in the server render (ADR 1250).
+  ssr: false,
+  // The objects (awaited: the page is drawn from them) and the record, warmed on hover.
+  loader: async ({ context, params }) => {
+    await preloadOp(context.queryClient, "schema.objects", {}, { staleTime: 5 * 60_000 });
+    void preloadOp(context.queryClient, "record.get", {
+      object: params.object,
+      id: params.id,
+    }).catch(() => undefined);
+  },
+  pendingComponent: RecordLayoutSkeleton,
   component: ExtensionRecordPage,
 });
 
 function ExtensionRecordPage() {
   const { object: name, id } = Route.useParams();
-  const { object, isPending } = useObjectInfo(name);
-  if (isPending) return <RecordLayoutSkeleton />;
+  const object = useSuspenseSchemaObjects().data.objects.find((o) => o.name === name);
   if (!object) {
     return (
       <EmptyState

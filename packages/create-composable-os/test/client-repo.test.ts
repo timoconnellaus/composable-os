@@ -486,6 +486,9 @@ describe("a bespoke product's menu", () => {
     expect(text).toContain("menu:");
     expect(text).toContain('"label": "Classes"');
     expect(text).toContain('packs: ["bookings","content","courses"');
+    // And its staff theme (ADR 1041 as amended 2026-12-11), which the host and the phone wear.
+    expect(text).toContain('theme: "Gym",');
+    expect(copied.output).toContain("Its staff apps wear its theme too: Gym.");
   });
 
   it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {
@@ -572,7 +575,7 @@ export default defineExtension({
     expect(definitionOf(pinned()).menu.places[1].holds).toEqual([{ list: "renewals.renewal" }]);
   });
 
-  it("deploys a menu in its own order and words: Events before Classes for the admin", async () => {
+  it("deploys a menu in its own order and words: Events before the Timetable for the admin", async () => {
     await publish("1.0.0");
     const dir = await created();
     expect((await cos("product", "copy", "gym")).code).toBe(0);
@@ -581,7 +584,7 @@ export default defineExtension({
     expect(admin).not.toBeNull();
     const keys: string[] = JSON.parse(`[${admin?.[1]}]`);
     const reordered = keys.filter((k) => k !== "events");
-    reordered.splice(reordered.indexOf("classes"), 0, "events");
+    reordered.splice(reordered.indexOf("timetable"), 0, "events");
     writeFileSync(
       join(dir, "product.ts"),
       text
@@ -592,7 +595,7 @@ export default defineExtension({
     expect(deployed.code, deployed.output).toBe(0);
     const definition = definitionOf(pinned());
     const order: string[] = definition.menu.menus.admin;
-    expect(order.indexOf("events")).toBeLessThan(order.indexOf("classes"));
+    expect(order.indexOf("events")).toBeLessThan(order.indexOf("timetable"));
   });
 
   it("a menu taken out of product.ts clears the pinned one", async () => {

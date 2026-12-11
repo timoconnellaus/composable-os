@@ -698,7 +698,7 @@ parallel).
   a row's field another row names stays, a chooser is named by its words (allEquipmentSelect).
   Frames check: an open menu's content is compared as its own. Phone parts: a section heading's
   line height follows the brand's size, and a list leaves the divider to a row that draws its own.
-  The builder is a wide working surface: ProgramBuilder sets `--page-max: 100%` (PageLayout's fluid
+  The builder is a wide working surface: ProgramEditor sets `--page-max: 100%` (PageLayout's fluid
   width), so its page header runs the page's width; ProgramPage is generated, so the builder screen
   holds the setting; the frames check draws those two screens at the same width (frames.json
   `"pageWidth": "fluid"`). Frames: 87 of 87 programs frames match (after gym 6579f95e4: the BarChart rule
@@ -709,6 +709,13 @@ parallel).
   After gym 85573ab36 the set editors' Stepper captions are values: SetView and CorrectSetView take
   unit, unit2 and unit3, and the session and history screens pass "s" for a timed set ("reps"
   otherwise), "kg" and "RPE"; CorrectSetView's steppers are three props, as SetView's are.
+  The open program's editor is the designed screens (branch `feat/program-builder-designed`):
+  BuilderView, WeeksView and HistoryView wired through the pack's client (`client/builder.ts`
+  reads a layout into their rows; one design state at a time, `builderState`), the document,
+  side panel and phone sheet drawn by hand in their places (`builder-parts.tsx`); the stage 41
+  editor is deleted. A coach reads a program's published version (`record.version` joins a pack
+  role's writes). Generator: `--draw` takes a layer id, in a part's slot too. Frames: the
+  builder's 18 frames with hand-drawn places are listed in frames-checks.json.
 
 - **Step 12** — in progress — branch `stage/screens-12` — Gym: progress photos
   Built (the commit naming this line), all waiting on stage 93 step 3a and stage 56 step 3 (private
@@ -723,7 +730,30 @@ parallel).
   stretched to other shapes than the part's 171 by 228 (358 by 150, 215 or 300; 114 by 150); the
   gym's Photo tile and Photo row are web parts drawn in the phone app's screens. TODO-words: 63.
 
-- **Step 13** — not built — needs: step 2, step 3, step 4, step 7, step 8, step 9, step 10, step 11, the words files of stage 94 — The words
+- **Step 13** — in progress — branch `feat/screen-words` — The words. Trade done: stage 94's words
+  files are not built yet, so each trade pack has one at stage 94's path, written from the design
+  with a `t()` that fills `{name}` values (`packs/jobs/messages/en.ts` 406 keys,
+  `packs/rostering/messages/en.ts` 60, the waiting Stock screens' `apps/screens/waiting/stock/messages/en.ts`
+  218); its checks take them over. The trade file's text is a word key or `{field}` data (the rule:
+  design/README.md, What a part's layers mean): about 4,100 layers named with FigCraft's CLI, 489
+  keys whose words held data made words with values, 7 samples written as the display helpers say
+  them. The 85 trade regions are generated without `--literal` (`gen.mjs`: an option's value is
+  data, a row's words with values are drawn when given, a toast's values are not the screen's, a
+  nested part is given its zone and the raw value it formats, an amount written round is drawn
+  round); their hand code and fixtures follow. Trade `text-not-key` 4,077 to 0; `TODO-words` 3,108
+  to 1,233 (none in a trade region; the gym's 92 regions and the library's 5 are left). Frames:
+  486 of 493 match (the one failing, `programs-builder` 177075, is the gym's and unchanged).
+  Gym done (branch `feat/gym-screen-words`): words files at stage 94's paths for Bookings
+  (`packs/bookings/messages/en.ts`, 98 keys), Programs (282) and Memberships (43), the waiting
+  screens reading their pack's. About 990 gym layers named with FigCraft's CLI (the 649 the faults
+  check found, and the class sheet, the staff timetable's open class and a session's line it did
+  not); a day's, the phone class list's and the staff timetable's open class's group labels are
+  `{label}`, as the groups are the day's and a waitlist is drawn only when someone waits.
+  Every gym region is generated without `--literal`; its hand code and fixtures follow.
+  `gen.mjs`: a word key in a row is not renamed as the row's field. Gym `text-not-key` 649 to
+  0; `TODO-words` 1,233 to 21, all of them hand code (Bookings' booked counts and errors,
+  Memberships' queue lines, a few of Jobs' and Rostering's). Frames: 487 of 493 match, 0 fail.
+  Left: those 21.
 
 ## Questions for the owner
 

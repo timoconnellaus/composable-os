@@ -19,9 +19,9 @@ import {
 } from "./core.mjs";
 import { fixtureModule, generate, generateFrom, pinnable, screenFrames } from "./generate.mjs";
 import { linkOf } from "./links.mjs";
-import { openTagEnd } from "./print.mjs";
+import { namedControl, openTagEnd } from "./print.mjs";
 import { children, node, openDocument, readDocument } from "./read.mjs";
-import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
+import { importsOf, parseSpec, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { corner, nativeFont, webFont } from "./tokens.mjs";
 
@@ -1159,6 +1159,23 @@ describe("layers placed by position", () => {
     expect(specLine(spec)).toContain("--draw run");
   });
 
+  it("draws a layer --draw names by its id, in a part's slot too: the assign sheet's class type", () => {
+    const spec = {
+      file: "design/apps/gym.figcraft",
+      id: "152300",
+      name: "BuilderView",
+      page: true,
+      words: "@composable-os/pack-programs/messages",
+      states: "assign=163007",
+      draw: "document,panel,165498",
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    };
+    const r = generate(spec);
+    expect(r.code).toContain("panelGroup: ReactNode;");
+    expect(r.code).toMatch(/data-callers>\s*\{panelGroup\}\s*<\/div>/);
+    expect(specLine(spec)).toContain("--draw document,panel,165498");
+  });
+
   it("names a chooser with no label for the words it shows until chosen (the bank's filters)", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -1226,10 +1243,10 @@ describe("layers placed by position", () => {
       name: "SetArrivedView",
       native: true,
       page: true,
-      literal: true,
+      words: "./messages/en",
       out: "apps/screens/waiting/stock/transfer.tsx",
     });
-    expect(t.code).toMatch(/caption=\{"arrived of 3 sent"/);
+    expect(t.code).toContain('caption={t("trade.transfer.arrived.of", { count: count2 })}');
   });
 
   it("draws words --optional names only when their data is given (My day's back at the depot)", () => {
@@ -1244,7 +1261,9 @@ describe("layers placed by position", () => {
       optional: "trade.myDay.backAbout",
     });
     expect(r.code).toMatch(/depot\?: string;/);
-    expect(r.code).toMatch(/\{depot !== undefined && \(/);
+    // Each value the words hold is optional, and the words are drawn when every one is given.
+    expect(r.code).toMatch(/time\?: string;/);
+    expect(r.code).toMatch(/\{depot !== undefined && time !== undefined && \(/);
   });
 
   it("draws a phone control whose press --optional names only when the press is given", () => {
@@ -1769,6 +1788,68 @@ describe("a part with a phone's design of its own (--phone)", () => {
   });
 });
 
+describe("a part whose phone's design is a set of its own (--phone joins two sets)", () => {
+  it("is one part, each variant at both widths (ProgramLine and ProgramLine / phone, each a tone)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "118584",
+      name: "ProgramLine",
+      literal: true,
+      press: "root",
+      phone: "118585",
+      out: "packs/programs/blocks/programs-parts/program-line.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("export function ProgramLine(");
+    // On a phone, one block of lines; on a desk, the columns at their widths.
+    expect(r.code).toContain("phone:flex-col");
+    expect(r.code).toMatch(/w-95 shrink-0 phone:hidden/);
+    // What only the desk draws need not be given to the phone.
+    expect(r.code).toContain("types?: string;");
+    expect(r.code).toMatch(/tone === "strong" &&/);
+  });
+});
+
+describe("a screen drawn only at a desk's width", () => {
+  const bank = {
+    file: "design/apps/gym.figcraft",
+    id: "183619",
+    name: "BankView",
+    literal: true,
+    press: "ProgramLine",
+    page: true,
+    states: "empty=182997,open=183845",
+    out: "packs/programs/blocks/programs-bank/bank-view.tsx",
+  };
+  it("wraps a row of controls on a phone, each control filling the row", () => {
+    const r = generate(bank);
+    expect(r.faults).toEqual([]);
+    // The search and its filters sit in a PanelRow: its row wraps, and it and they fill the width.
+    expect(r.code).toMatch(/<PanelRow\s+className="w-76 max-md:w-full max-md:\*:flex-wrap"/);
+    expect(r.code).toContain('className="w-80 shrink-0 max-md:w-full h-9"');
+    expect(r.code).toContain('<SelectTrigger className="w-45 shrink-0 max-md:w-full h-9"');
+  });
+  it("leaves a row that holds no controls as it is (a label and its value)", () => {
+    const r = generate(bank);
+    expect(r.code).toContain('<PanelText className="w-76 shrink-0" text={measure} />');
+  });
+  it("is left to the phone's frame where the screen has one", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "162329",
+      name: "ProgramsView",
+      literal: true,
+      press: "ProgramLine,ProgramLinePhone",
+      phone: "177073",
+      page: true,
+      states: "empty=163685,longName=163911,assistant=171586",
+      out: "packs/programs/blocks/programs-builder/programs-view.tsx",
+    });
+    expect(r.code).not.toContain("max-md:*:flex-wrap");
+    expect(r.code).not.toContain("max-md:w-full");
+  });
+});
+
 describe("a keyed text before the product has its words (--literal, no --words)", () => {
   it("is written as its words, marked, and not refused", () => {
     const r = gen(
@@ -2256,6 +2337,43 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
     expect(r.code).toContain("<Checkbox {...checkboxProps} />");
   });
 
+  it("a part inside whose link opens with another element takes its props there (SettingSentence's select)", () => {
+    const pick = [
+      { id: 41, parent: 1, type: "component", name: "SelectTrigger", layout: row() },
+      {
+        id: 8,
+        parent: 3,
+        kind: { type: "instance", component: 41, props: {} },
+        source: 41,
+        name: "SelectTrigger",
+      },
+    ];
+    const { layers, connect } = section("Semantics: SelectTrigger=props", pick);
+    const r = gen(
+      layers,
+      2,
+      {},
+      {
+        connect: [
+          ...connect,
+          {
+            component: "SelectTrigger",
+            importPath: "@composable-os/ui/components/select",
+            name: "SelectTrigger",
+            template:
+              "<Select>\n  <SelectTrigger>\n    <SelectValue />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>",
+          },
+        ],
+        styles,
+      },
+    );
+    expect(r.faults).toEqual([]);
+    // The value and its change are the Select's, so the props are a Select's and go on it.
+    expect(r.code).toContain("selectTriggerProps?: Partial<ComponentProps<typeof Select>>");
+    expect(r.code).toMatch(/<Select \{\.\.\.selectTriggerProps\}>/);
+    expect(r.code).not.toMatch(/<SelectTrigger[^>]*selectTriggerProps/);
+  });
+
   it("words the Semantics call a node may be links or marks, not only a string", () => {
     const r = make("Semantics: about=node");
     expect(r.code).toContain("about: ReactNode;");
@@ -2534,10 +2652,17 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/className="[^"]*max-md:hidden/);
   });
   it("keeps the toast a state's frame draws over its shell, as a note of when it is raised", () => {
-    const r = generate(roster);
+    // Its words are keyed (trade.roster.toast.shiftAdded: Shift added for {name}): their data is
+    // the action's to give, so the screen takes no prop for it.
+    const r = generate({
+      ...roster,
+      literal: false,
+      words: "@composable-os/pack-rostering/messages",
+    });
     expect(r.code).toContain(
-      '{/* When added: On the action that raises it: toast.message("Shift added for Pat Marsh"',
+      '{/* When added: On the action that raises it: toast.message(t("trade.roster.toast.shiftAdded", { name: name7 })',
     );
+    expect(r.code).not.toMatch(/^\s+name7[?]?:/m);
     // The call's object is filled too: its action is the undo the frame draws.
     expect(r.code).toContain("action: undoAction })");
   });
@@ -2613,8 +2738,9 @@ describe("a screen from its frame", () => {
       page: true,
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('bookingsLine: ComponentProps<typeof BackHeader>["line"];');
-    expect(r.code).toContain("line={bookingsLine}");
+    // The line is data now, its layer named {when}: the value comes from the screen's props.
+    expect(r.code).toMatch(/\bwhen: /);
+    expect(r.code).toContain("line={when}");
   });
 
   it("lists a phone screen's groups and their rows, with a count as the part takes it", () => {
@@ -2876,7 +3002,7 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toContain("count: string;");
     const fixture = fixtureModule(r, today, "apps/screens/previews/frames/bookings-today.ts");
     expect(fixture).not.toMatch(/"?count"?: "Done"/);
-    expect(fixture).toMatch(/"?count"?: 3,\s+"?label"?: "Done"/);
+    expect(fixture).toMatch(/"?label"?: "Done",\s+"?count"?: 3/);
   });
   const timetable = {
     file: "design/apps/gym.figcraft",
@@ -3032,7 +3158,59 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(
       /<div className="contents desk:hidden">\s*<Select[^>]*>\s*<SelectTrigger[^>]*size="touch"/,
     );
-    expect(r.code).toMatch(/<Switch className="[^"]*\bh-11\b[^"]*desk:hidden"/);
+    // The phone's copy is the touch Switch (its 44 target around the same track), not the
+    // desk's Switch stretched to 44.
+    expect(r.code).toMatch(/<Switch\s+className="[^"]*\bh-11\b[^"]*desk:hidden"\s+size="touch"/);
+    expect(r.code).toMatch(/<Switch\s+className="[^"]*phone:hidden"\s+defaultChecked/);
+  });
+
+  it("refuses a named control drawn at both widths: a form sends a hidden control's value too", () => {
+    expect(namedControl('<Select name="remind" defaultValue={value}>')).toBe(true);
+    expect(namedControl('<Switch className="desk:hidden" name="card" size="touch" />')).toBe(true);
+    expect(namedControl("<Select defaultValue={value}>")).toBe(false);
+    // A part's own prop called name is not a form's.
+    expect(namedControl("<PersonBand name={name} />")).toBe(false);
+  });
+
+  it('draws an empty state\'s description from its words on a screen ({has description ? " description=…"})', () => {
+    const timetable = {
+      file: "design/apps/gym.figcraft",
+      id: "10150",
+      name: "StaffTimetableView",
+      literal: true,
+      press: "VisitChip,WorkRow",
+      phone: "16465",
+      page: true,
+      unwrap: true,
+      states: "empty=17536,empty@phone=19153",
+      out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+    };
+    // The words are keyed (gym.timetable.empty.closed: The gym is closed from {from} to {to}.),
+    // so they are the design's, with their data: not a hole the caller fills.
+    const r = generate(timetable);
+    expect(r.code).not.toMatch(/emptyStateDescription/);
+    expect(r.code).toMatch(/description=\{\s*`The gym is closed from \$\{formatDay\(from,/);
+    expect(r.code).toMatch(/\bfrom: string;/);
+    // --optional: given when its data is, the empty state drawn either way.
+    const o = generate({ ...timetable, optional: "gym.timetable.empty.closed" });
+    expect(o.code).toMatch(/\bfrom\?: string;/);
+    expect(o.code).toMatch(/\bto\?: string;/);
+    expect(o.code).toMatch(
+      /description=\{\s*from !== undefined && to !== undefined\s*\?\s*`The gym is closed/,
+    );
+    expect(o.code).toMatch(/\{empty && \(\s*<EmptyState/);
+  }, 60_000);
+
+  it("leaves a switched hole to the caller in a part being written (ErrorState's description)", () => {
+    const r = generate({
+      file: "design/library.figcraft",
+      id: "ErrorState",
+      name: "ErrorState",
+      out: "packages/ui/src/components/error-state.tsx",
+    });
+    expect(r.code).toMatch(
+      /emptyStateDescription\?: ComponentProps<typeof EmptyState>\["description"\];/,
+    );
   });
 
   it("draws a part that pins its own theme in that theme whatever the page's (Paper stays light)", () => {
@@ -3074,7 +3252,7 @@ describe("a screen from its frame", () => {
       file: "design/apps/trade.figcraft",
       id: "95056",
       name: "PartOpenView",
-      literal: true,
+      words: "./messages/en",
       page: true,
       out: "apps/screens/waiting/stock/office-stock.tsx",
     });
@@ -3222,13 +3400,16 @@ describe("a screen from its frame", () => {
       id: "13228",
       name: "NewOpenView",
       page: true,
-      literal: true,
+      words: "@composable-os/pack-jobs/messages",
       out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('"Second time to offer" /* TODO-words */');
+    expect(r.code).toContain('<FieldLabel>{t("trade.workOrders.open.offerSecond")}</FieldLabel>');
     expect(r.code).toContain("<SelectTrigger");
-    expect(r.code).toContain('"Priya starts in Newtown." /* TODO-words */');
+    // Its description is words with values: who starts where is the screen's data.
+    expect(r.code).toMatch(
+      /t\("trade\.workOrders\.crewStarts", \{ person: person3, suburb: suburb2 \}\)/,
+    );
     expect(r.code).not.toContain("What members see on the class.");
   });
 
@@ -3604,11 +3785,12 @@ describe("a day and time drawn as its sample is", () => {
       states: "freed=11437,cancelClass=13816",
       out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
     });
-    const words = r.code.match(/From the waitlist, \$\{(\w+)\}/)?.[1];
+    // The freed row's "From the waitlist, …" is the row's data now ({fact2}), so no prop of the
+    // screen is given words; the cancel's moment is still a day and time.
     const moment = r.code.match(/formatDayTime\((\w+), \{ weekday: "short", year: false/)?.[1];
-    expect(words).toBeDefined();
+    expect(r.code).not.toContain("From the waitlist");
     expect(moment).toBeDefined();
-    expect(words).not.toBe(moment);
+    expect(r.code).not.toMatch(new RegExp(`\\$\\{${moment}\\}`));
   }, 60_000);
 });
 
@@ -3681,7 +3863,7 @@ describe("the frames check's frames", () => {
     expect(read("packages/ui/src/components/page-layout.tsx")).toContain(
       `fluid: "${PAGE_MAX.fluid}"`,
     );
-    expect(read("packs/programs/blocks/programs-builder/program-builder.tsx")).toContain(
+    expect(read("packs/programs/blocks/programs-builder/program-editor.tsx")).toContain(
       `"--page-max": "${PAGE_MAX.fluid}"`,
     );
   }, 60_000);
@@ -3809,7 +3991,9 @@ describe("a nested part the part exposes (an exposed instance)", () => {
     expect(r.code).toContain("checked?: boolean;");
     expect(r.code).toContain("checked = true,");
     expect(r.code).toContain("defaultChecked={checked}");
-    expect(r.code).toContain("<Select defaultValue={value}>");
+    // The caller's value, change and options go on the select and the switch (Semantics).
+    expect(r.code).toContain("<Select defaultValue={value} {...selectTriggerProps}>");
+    expect(r.code).toContain("{...switchProps}");
     expect(r.code).toContain("<SelectValue>{value}</SelectValue>");
     expect(r.code).not.toContain("TODO-words");
   });
@@ -3844,18 +4028,22 @@ describe("a nested part the part exposes (an exposed instance)", () => {
       file: "design/apps/trade.figcraft",
       id: "219525",
       name: "JobsSettingsView",
-      literal: true,
+      words: "@composable-os/pack-jobs/messages",
       phone: "220037",
       page: true,
       out: "apps/screens/waiting/jobs/settings.tsx",
     });
     expect(r.faults).toEqual([]);
-    // A list of a pick's and a switch's sentences gives each row's value and checked.
-    expect(r.code).toMatch(
-      /value=\{settingSentence\.value\}\s+checked=\{settingSentence\.checked\}/,
-    );
+    // Each sentence's words are its own keys, so the sentences are drawn one by one; the value a
+    // pick shows is the screen's data.
+    expect(r.code).toMatch(/value=\{value2\}/);
     const data = JSON.stringify(r.fixture);
-    expect(data).toContain('"value":"2 tries"');
+    expect(data).toContain('"value2":"2 tries"');
+    // A switch is on or off as the business chose: its checked is the screen's data, the design's
+    // value only the fixture's sample (never one choice drawn for every business).
+    expect(r.code).toMatch(/^\s+checked=\{checked\}$/m);
+    expect(r.code).toMatch(/^\s+checked: boolean;$/m);
+    expect(r.code).not.toMatch(/^\s+checked$/m);
     expect(data).toContain('"checked":true');
   });
 });
@@ -3885,5 +4073,67 @@ describe("children merged across states", () => {
       ]),
     );
     expect(m.children.map((c) => [...c.per.values()][0].key)).toEqual(["A", "B"]);
+  });
+});
+
+describe("words with values on a screen (stage 96 step 13)", () => {
+  it("gives a nested part the zone its clock is read in, and the values its words hold", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "139958",
+      name: "NextVisit",
+      native: true,
+      words: "@composable-os/pack-jobs/messages",
+      out: "packs/jobs/blocks/jobs-native-parts/next-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{t("trade.myDay.visitCount", { n, total })}');
+    expect(r.code).toMatch(/n: number;/);
+    expect(r.code).toContain("<Arrival minutes={minutes} time={time} timeZone={timeZone} />");
+    // The part formats its own clock: it is given the moment, not words.
+    expect(r.code).not.toContain("formatClock");
+  });
+
+  it("draws a row's words with values only when the row gives them (a chip's window ends)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "66282",
+      name: "WeekByPersonView",
+      press: "VisitChip,PersonBand",
+      phone: "66829",
+      page: true,
+      words: "@composable-os/pack-jobs/messages",
+      out: "packs/jobs/blocks/jobs-schedule/week-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/visitChip\.ends\s*\?\s*t\("trade\.schedule\.chip\.windowEnds", \{/);
+    expect(r.code).toMatch(/ends\?: string;/);
+  });
+
+  it("takes an option's value as data, not words (an OptionCard's person)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      name: "BookVisitView",
+      press: "OptionCard",
+      page: true,
+      unwrap: true,
+      draw: "PageHeader,body",
+      words: "@composable-os/pack-jobs/messages",
+      out: "packs/jobs/blocks/jobs-schedule/book-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("value={optionCard.value}");
+  });
+  it("keeps a word key whole in a row whose field shares its last name (a panel's Levels)", () => {
+    const r = generate({
+      ...parseSpec(
+        "design/apps/gym.figcraft#152300 --name BuilderView --phone 177074 --page --states selected=152752,eachSet=152978,noSets=153656,notInBank=153882,phaseBegins=157709,adding=157935,rowMenu=158161,nothingToCheck=158387,publishCheck=162555,published=162781,assign=163007,notSaved=166044,unreadable=166270,longNames=166496,newProgram=165818,selected@phone=177076 --words @composable-os/pack-programs/messages",
+      ),
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    });
+    expect(r.code).toContain("{sidePanel.levels}");
+    expect(r.code).toContain('t("gym.programs.levels")');
+    expect(r.code).not.toContain("gym.programs.sidePanel.");
   });
 });

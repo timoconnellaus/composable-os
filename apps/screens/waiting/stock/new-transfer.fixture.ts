@@ -10,6 +10,7 @@ export const fixture = {
     value: "Van 1",
     detail2: "Priya Shah",
     value2: "Van 3",
+    count: "2",
     quantityRows: [
       {
         id: "1",
@@ -26,6 +27,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    parts: "2 parts",
+    place: "Van 3",
     optionRows: [
       {
         id: "1",
@@ -51,8 +54,10 @@ export const fixture = {
     ],
     status: "Sent by Pat Marsh, today 12:40 pm",
     title: "Warehouse to Van 1",
+    count2: "1",
     status2: "Sent today 4:10 pm · Priya Shah to receive",
     title2: "Van 1 to Van 3",
+    count3: "2",
     itemRows: [
       {
         id: "1",
@@ -101,6 +106,7 @@ export const fixture = {
     value: "Van 1",
     detail2: "Priya Shah",
     value2: "Van 3",
+    count: "2",
     quantityRows: [
       {
         id: "1",
@@ -117,6 +123,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    parts: "2 parts",
+    place: "Van 3",
     optionRows: [
       {
         id: "1",
@@ -142,8 +150,10 @@ export const fixture = {
     ],
     status: "Sent by Pat Marsh, today 12:40 pm",
     title: "Warehouse to Van 1",
+    count2: "1",
     status2: "Sent today 4:10 pm · Priya Shah to receive",
     title2: "Van 1 to Van 3",
+    count3: "2",
     itemRows: [
       {
         id: "1",
@@ -193,6 +203,7 @@ export const fixture = {
     value: "Van 1",
     detail2: "2 parts, 2 items",
     value2: "Van 3",
+    count: "1",
     quantityRows: [
       {
         id: "1",
@@ -209,6 +220,8 @@ export const fixture = {
         divider: true,
       },
     ],
+    parts: "2 parts",
+    place: "Van 3",
     optionRows: [
       {
         id: "1",
@@ -254,8 +267,10 @@ export const fixture = {
     ],
     status: "Sent by Pat Marsh, today 12:40 pm",
     title: "Warehouse to Van 1",
+    count2: "1",
     status2: "Sent today 4:10 pm · Priya Shah to receive",
     title2: "Van 1 to Van 3",
+    count3: "2",
     itemRows: [
       {
         id: "1",
@@ -281,12 +296,15 @@ export const fixture = {
   },
   /** Frame 121552. */
   chooseWhere: {
+    count: "2",
     detail: "Sam Okafor",
     status: "Sent by Pat Marsh, today 12:40 pm",
     title: "Warehouse to Van 1",
+    count2: "1",
     detail2: "Priya Shah",
     status2: "Sent today 4:10 pm · Priya Shah to receive",
     title2: "Van 1 to Van 3",
+    count3: "2",
     itemRows: [
       {
         id: "1",
@@ -330,6 +348,8 @@ export const fixture = {
         hasMark: true,
       },
     ],
+    parts: "2 parts",
+    place: "Van 3",
     quantityRows: [
       {
         id: "1",

@@ -135,6 +135,10 @@ export function MoveVisit({
         names=""
         toldCards={[]}
         toldCards2={[]}
+        // The tenant's text that asked for the move waits for texts on a job.
+        meta=""
+        text=""
+        reason={REASON_WORDS[reason]}
         itemSheetOnOpenChange={onOpenChange}
         movePress={{
           onClick: submit,

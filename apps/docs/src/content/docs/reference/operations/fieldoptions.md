@@ -51,6 +51,41 @@ Add one option to an editable select field (admins), from the field's picker: gi
 | `option.fixed` | boolean | yes |   |   |
 | `added` | boolean | yes |   |   |
 
+## fieldOptions.carry
+
+Carry a text field's values into an editable select field of the same object (admins), once: a text field cannot become a select in place (a lossy type change, refused by the schema check), so a pack adds the select and this copies the old values across. Each different text, its spaces trimmed and its case not counted, becomes one option, named as most records wrote it; an option already there with that value or name is used, not made again. Every record whose select is empty is given its text's option; a record whose select is set is left as it is, so running it again changes nothing. Used by a product's setup as an upgrade entry (Equipment's Place to Location).
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 |   |
+| `from` | string | yes | min length 1, max length 80 | The text field the values are in |
+| `to` | string | yes | min length 1, max length 80 | The select field with editable options they go to |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `copied` | number | yes |   | Records given an option by this call |
+| `options` | array of object | yes |   |   |
+| `options[].value` | string | yes | min length 1, max length 100 |   |
+| `options[].label` | string | yes | min length 1, max length 100 |   |
+| `options[].color` | string |   | max length 20 |   |
+| `options[].fixed` | boolean | yes |   |   |
+| `options[].added` | boolean | yes |   | Made by this call; false when the option was there already |
+| `options[].records` | number | yes |   | Records given this option by this call |
+| `skipped` | array of object | yes |   | Texts that could not be an option (too long, or the list full), left as they are |
+| `skipped[].text` | string | yes |   |   |
+| `skipped[].records` | number | yes |   |   |
+| `skipped[].why` | string | yes |   |   |
+
 ## fieldOptions.list
 
 List the select fields whose options admins can edit (declared by extensions with editableOptions, such as a lead's status and source): the options in use and the declared defaults. Fixed options cannot be removed. Read-only.

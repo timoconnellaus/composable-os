@@ -20,6 +20,7 @@ export const fixture = {
       },
     ],
     photosLine: "Week 6 · Mon 7 Dec",
+    summary: "Week 6 · Mon 7 Dec",
   },
   shared: {
     exerciseName: "Front split",
@@ -38,6 +39,7 @@ export const fixture = {
     ],
     shared: true,
     photosLine: "Week 6 · Mon 7 Dec",
+    summary: "Week 6 · Mon 7 Dec",
   },
   coachTook: {
     exerciseName: "Standing, front",
@@ -56,6 +58,7 @@ export const fixture = {
     ],
     coachTook: true,
     photosLine: "Week 1 · Mon 2 Nov",
+    summary: "Week 1 · Mon 2 Nov",
   },
   deleting: {
     exerciseName: "Front split",
@@ -74,5 +77,6 @@ export const fixture = {
     ],
     deleting: true,
     deleteThisPhotoLine: "Week 6 · Mon 7 Dec",
+    summary: "Week 6 · Mon 7 Dec",
   },
 } satisfies Record<string, Partial<ProgressPhotoViewProps>>;

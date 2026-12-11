@@ -16,7 +16,9 @@ product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@compo
 and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
 tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
-its objects' bindings (`bindings`), a demo dataset and **scenarios**. `gym` and `crm` ship, each
+its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
+amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
+is what its staff app wears on the web and the phone. `gym` and `crm` ship, each
 held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
 never silently removed (`products/released.json`). A client names its product once
 (`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
@@ -364,6 +366,16 @@ automatically, is denied, or waits.
 
 **Floor**
 Deploy-time (env `APPROVAL_FLOOR`) rules the per-org policy can never loosen.
+
+**Slice**
+A part of the business a product groups its places into (ADR 1080, stage 86): for a gym Classes,
+Programs, Members, Events, Shop, Online, Team and Website. A product's `menu.slices` lists each
+with its places (at most five), `landing` names the place before them (Today) and `across` the
+places that serve every slice (People, Payments, Reports, Settings); every place is in exactly one
+of them, and settings are filed by slice. The staff app shows the slices as links across the top,
+a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
+one slice gets no links. The host gives each person their slices (`places.mine`).
+_Avoid_: section, module, area, app (a slice is not installed; packs are)
 
 **Preset**
 The org's approval policy: Cautious, Balanced (default) or Autonomous. Changed by human admins only.
@@ -3493,8 +3505,9 @@ _Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a
 drill, a van. It has a **tag**, the code on its sticker, which no other item in or out of service
 shares, whatever its case or outer spaces (kept upper case); it is given when the item is added
-and changed afterwards only by a manager, and a retired item gives it up. A place, a
-supplier (an Organisation), what it cost, when its warranty ends, and its **keeper**, the staff
+and changed afterwards only by a manager, and a retired item gives it up. A **location** (where
+it is: a room, an area of the floor, a van; a pick-or-add list the business adds to, never called
+a place, which is a menu section), a supplier (an Organisation), what it cost, when its warranty ends, and its **keeper**, the staff
 account who looks after it (empty means the managers). It is in service, **out of service** (why,
 and since when) or retired. Not the Shop's item, which is something sold.
 _Avoid_: asset (fine in prose), equipment (the pack's name, not one record), machine (only some are)

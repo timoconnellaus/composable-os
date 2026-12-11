@@ -374,6 +374,9 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
   return steps;
 }
 
+/** The gym's equipment locations, added to the Location field's options before the items. */
+const LOCATIONS = ["Main floor", "Rig room", "Studio"] as const;
+
 export function equipmentSteps(o: DemoOptions): DemoStep[] {
   const at = (days: number) => localInstant(addDays(o.anchor, days), "11:00", o.timeZone);
   const items = [
@@ -382,7 +385,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Rowing machine 1",
       category: "cardio",
       tag: "EQ-001",
-      place: "Main floor",
+      location: "main_floor",
       make: "Concept",
       model: "Model D",
       cost: 1650,
@@ -392,7 +395,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Rowing machine 2",
       category: "cardio",
       tag: "EQ-002",
-      place: "Main floor",
+      location: "main_floor",
       make: "Concept",
       model: "Model D",
       cost: 1650,
@@ -402,7 +405,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Ceiling rings, bay 1",
       category: "strength",
       tag: "EQ-010",
-      place: "Rig room",
+      location: "rig_room",
       make: "",
       model: "",
       cost: 140,
@@ -412,7 +415,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Pull up rig",
       category: "strength",
       tag: "EQ-011",
-      place: "Rig room",
+      location: "rig_room",
       make: "",
       model: "",
       cost: 4200,
@@ -422,7 +425,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Kettlebell rack (8-32 kg)",
       category: "free_weights",
       tag: "EQ-020",
-      place: "Studio",
+      location: "studio",
       make: "",
       model: "",
       cost: 1900,
@@ -432,7 +435,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Floor mats",
       category: "studio",
       tag: "EQ-030",
-      place: "Studio",
+      location: "studio",
       make: "",
       model: "",
       cost: 600,
@@ -442,13 +445,21 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
       name: "Studio speaker",
       category: "other",
       tag: "EQ-040",
-      place: "Studio",
+      location: "studio",
       make: "",
       model: "",
       cost: 380,
     },
   ];
   return [
+    // Where they are: Location is a pick-or-add list, each added as a person adds one from the
+    // field's picker (the value is the host's, made from the name).
+    ...LOCATIONS.map((label) => ({
+      key: `equipment:location:${label.toLowerCase().replace(/ /g, "-")}`,
+      op: "fieldOptions.add",
+      input: { object: "equipment.item", field: "location", label },
+      at: at(-61),
+    })),
     ...imports(
       "equipment.item",
       items.map((i) => ({
@@ -457,7 +468,7 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
           name: i.name,
           category: i.category,
           tag: i.tag,
-          place: i.place,
+          location: i.location,
           ...(i.make ? { make: i.make, model: i.model } : {}),
           cost: i.cost,
           boughtOn: addDays(o.anchor, -400),

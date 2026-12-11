@@ -37,6 +37,7 @@
     "./front": "./src/front.ts",
     "./testing/vitest": "./testing/vitest.ts",
     "./testing/postgres-baseline": "./testing/postgres-baseline.ts",
+    "./testing/file-database": "./testing/file-database.ts",
     "./testing/raw-sql": "./testing/raw-sql.ts",
     "./testing/postgres-suite": "./testing/postgres-suite.ts",
     "./testing/postgres-database": "./testing/postgres-database.ts",
@@ -45,7 +46,7 @@
   "scripts": {
     "postinstall": "node scripts/schema-version.mjs",
     "build": "node scripts/schema-version.mjs",
-    "typecheck": "node scripts/schema-version.mjs && tsc --noEmit",
+    "typecheck": "node scripts/schema-version.mjs && tsgo --noEmit",
     "test": "node scripts/schema-version.mjs && vitest run",
     "seed": "node scripts/seed.ts"
   },

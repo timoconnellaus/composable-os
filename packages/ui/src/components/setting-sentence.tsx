@@ -13,11 +13,17 @@ export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "child
   control?: "pick" | "switch";
   before: string;
   value?: string;
+  selectTriggerProps?: Partial<ComponentProps<typeof Select>> & {
+    [key: `data-${string}`]: string | undefined;
+  };
   hasAfter?: boolean;
   after?: string;
   hasSays?: boolean;
   says?: string;
   checked?: boolean;
+  switchProps?: Partial<ComponentProps<typeof Switch>> & {
+    [key: `data-${string}`]: string | undefined;
+  };
   selectTriggerChildren?: ReactNode;
   breakpoint?: "phone" | "desktop";
   className?: string;
@@ -27,11 +33,13 @@ export function SettingSentence({
   control = "pick",
   before,
   value,
+  selectTriggerProps,
   hasAfter = true,
   after,
   hasSays = false,
   says,
   checked = true,
+  switchProps,
   selectTriggerChildren,
   breakpoint,
   className,
@@ -52,8 +60,17 @@ export function SettingSentence({
       >
         {control === "switch" && (
           <>
-            <Switch className="w-8 shrink-0 h-[18.4px] phone:hidden" defaultChecked={checked} />
-            <Switch className="w-11 shrink-0 h-11 desk:hidden" defaultChecked={checked} />
+            <Switch
+              className="w-8 shrink-0 h-[18.4px] phone:hidden"
+              defaultChecked={checked}
+              {...switchProps}
+            />
+            <Switch
+              className="w-11 shrink-0 h-11 desk:hidden"
+              size="touch"
+              defaultChecked={checked}
+              {...switchProps}
+            />
           </>
         )}
         <span
@@ -68,7 +85,7 @@ export function SettingSentence({
         {control === "pick" && (
           <>
             <div className="contents phone:hidden">
-              <Select defaultValue={value}>
+              <Select defaultValue={value} {...selectTriggerProps}>
                 <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
                   <SelectValue>{value}</SelectValue>
                 </SelectTrigger>
@@ -76,7 +93,7 @@ export function SettingSentence({
               </Select>
             </div>
             <div className="contents desk:hidden">
-              <Select defaultValue={value}>
+              <Select defaultValue={value} {...selectTriggerProps}>
                 <SelectTrigger className="max-w-full h-11" size="touch">
                   <SelectValue>{value}</SelectValue>
                 </SelectTrigger>

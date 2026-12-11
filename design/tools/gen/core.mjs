@@ -120,7 +120,11 @@ export const DATA = [
     re: /^-?\$\s?\d{1,3}(,\d{3})*(\.\d{2})?$/,
     helper: "formatMinor",
     type: "number",
-    call: (x) => `formatMinor(${x}, currency)`,
+    // An amount the design writes round (a spending limit: "$500") is said round.
+    call: (x, sample) =>
+      sample !== undefined && !/\.\d{2}$/.test(String(sample).trim())
+        ? `formatMinor(${x}, currency, { digits: 0 })`
+        : `formatMinor(${x}, currency)`,
   },
   {
     kind: "time range",
@@ -446,6 +450,56 @@ function sizeCls(prefix, v) {
   return `${prefix}-[${p}px]`;
 }
 
+// ---- a screen drawn only at a desk's width
+
+/**
+ * A web screen whose frames are all a desk's (no --phone): on a phone a row of its controls (a
+ * search and its filters) wraps, and a control or row of them drawn at a fixed width of 160 or
+ * more fills the row, so nothing runs off the side (the exercise bank's filters ran past a
+ * phone's edge, 2026-12-11). A screen with a phone frame draws the phone's own layout instead.
+ */
+export function deskOnly(ctx) {
+  return (
+    ctx.mode === "screen" &&
+    ctx.platform !== "native" &&
+    Boolean(ctx.frameWidths?.length) &&
+    ctx.frameWidths.every((w) => w === "desktop")
+  );
+}
+
+/** A fixed width a phone cannot hold beside another (160 or more): it fills the row there. */
+const PHONE_FILLS = 160;
+
+/** The parts a person fills in or presses (a field, a dropdown, a button). */
+const FIELD_OR_BUTTON = /(^|\/ )(Input|Textarea|Select|SelectTrigger|Combobox|DatePicker|Button)\b/;
+
+/** A control in a row of controls, or the row itself: drawn at a fixed width, it fills its row on a phone. */
+function fillsOnPhone(doc, n) {
+  const parent = doc.resolved?.get(n.parent) ?? doc.nodes?.[n.parent];
+  return (
+    (isControl(doc, n) && rowOfControls(doc, parent)) ||
+    rowOfControls(doc, n) ||
+    Boolean(slotOfControls(doc, n))
+  );
+}
+
+function isControl(doc, n) {
+  return n?.type === "instance" && FIELD_OR_BUTTON.test(componentOf(doc, n)?.name ?? "");
+}
+
+/** A row of controls: two or more side by side (a list's search and its filters). */
+function rowOfControls(doc, frame) {
+  if (frame?.layout?.mode !== "horizontal" || frame.layout.wrap) return false;
+  return children(doc, frame).filter((k) => k.visible !== false && isControl(doc, k)).length >= 2;
+}
+
+/** The part's slot that is its own first layer and holds a row of controls, if any. */
+function slotOfControls(doc, n) {
+  return n?.type === "instance"
+    ? slotFrames(doc, n).find((m) => m.parent === n.id && rowOfControls(doc, m))
+    : undefined;
+}
+
 // ---- web tokens for one layer
 
 function layoutTokens(ctx, n) {
@@ -464,6 +518,7 @@ function layoutTokens(ctx, n) {
     } else out.push(`grid-cols-${L.grid_columns}`);
   } else out.push(...(L.mode === "vertical" ? ["flex", "flex-col"] : ["flex"]));
   if (L.wrap && L.mode !== "grid") out.push("flex-wrap");
+  else if (deskOnly(ctx) && rowOfControls(ctx.doc, n)) out.push("max-md:flex-wrap");
   const spaced =
     L.main_align === "spaceBetween" ||
     L.main_align === "spaceAround" ||
@@ -677,7 +732,11 @@ function sizeTokensOf(ctx, n, parentLayout, isRoot) {
     if (w === "hug") out.push("justify-self-start");
   } else if (horizontal) {
     if (w === "fill") out.push("min-w-0", "flex-1");
-    else if (w === "fixed") out.push(sizeCls("w", n.width), "shrink-0");
+    else if (w === "fixed") {
+      out.push(sizeCls("w", n.width), "shrink-0");
+      if (deskOnly(ctx) && n.width >= PHONE_FILLS && fillsOnPhone(ctx.doc, n))
+        out.push("max-md:w-full");
+    }
     // A hugging layer in a row that wraps is never wider than the row (its text wraps).
     else out.push("shrink-0", ...(parentLayout?.wrap ? ["max-w-full"] : []));
     if (h === "fill") out.push("self-stretch");
@@ -686,7 +745,11 @@ function sizeTokensOf(ctx, n, parentLayout, isRoot) {
     if (h === "fill") out.push("min-h-0", "flex-1");
     else if (h === "fixed") out.push(sizeCls("h", n.height), "shrink-0");
     if (w === "fill") out.push("self-stretch");
-    else if (w === "fixed") out.push(sizeCls("w", n.width));
+    else if (w === "fixed") {
+      out.push(sizeCls("w", n.width));
+      if (deskOnly(ctx) && n.width >= PHONE_FILLS && fillsOnPhone(ctx.doc, n))
+        out.push("max-md:w-full");
+    }
   } else {
     if (w === "fixed") out.push(sizeCls("w", n.width));
     if (h === "fixed") out.push(sizeCls("h", n.height));
@@ -1157,6 +1220,11 @@ export const headingLevel = (styleName) => {
  * the screen's caller fills with the part written by hand from the design (stage 96). The box keeps
  * the layer's size and place; what it draws is the hand part's, checked by the frames check.
  */
+/** Whether --draw names the layer, by its name or its id (a layer whose name others share). */
+function drawn(ctx, n) {
+  return ctx.draw.has(n.name ?? "") || ctx.draw.has(String(n.id ?? ""));
+}
+
 function drawnPlace(ctx, el, n) {
   el.slot = addProp(ctx, n.name ?? "drawing", {
     type: "ReactNode",
@@ -1166,7 +1234,7 @@ function drawnPlace(ctx, el, n) {
   addImport(ctx, "react", "ReactNode", true);
   // A place --draw names is the caller's own (the page a sheet opens over): marked, so the frames
   // check's structure leaves what the caller draws there out.
-  if (ctx.draw.has(n.name ?? "")) el.callers = true;
+  if (drawn(ctx, n)) el.callers = true;
   ctx.drawn ??= [];
   ctx.drawn.push({ id: n.id, prop: el.slot, path: pathOf(ctx.doc, n.id) });
   return el;
@@ -1244,7 +1312,7 @@ export function build(
     (n.type === "instance" || SHAPES.has(n.type)) &&
     ctx.mode === "screen" &&
     !isRoot &&
-    ctx.draw.has(name)
+    drawn(ctx, n)
   ) {
     el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
     return drawnPlace(ctx, el, n);
@@ -1398,7 +1466,7 @@ export function build(
     ctx.mode === "screen" &&
     !isRoot &&
     n.type !== "instance" &&
-    (DRAWING.test(name) || ctx.draw.has(name))
+    (DRAWING.test(name) || drawn(ctx, n))
   )
     return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
@@ -1841,7 +1909,7 @@ function textExpr(ctx, n, propRef, sample, layerName) {
   return wordsExpr(ctx, n, layerName, sample);
 }
 
-function wordsExpr(ctx, n, layerName, sample, partType = null) {
+function wordsExpr(ctx, n, layerName, sample, partType = null, { attr = false } = {}) {
   const k = classifyText(layerName, sample);
   if (k.kind === "key") {
     const said = ctx.words.get(k.key);
@@ -1877,12 +1945,31 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
     const unique = [...new Map(args).entries()];
     // Words drawn only when their data is given (--optional): their first value is optional, and
     // the part showing them is drawn when it is there.
-    const firstExpr = args[0]?.[1];
-    if (ctx.mode === "screen" && n && ctx.optional?.has(k.key) && ctx.props.has(firstExpr)) {
-      ctx.props.get(firstExpr).optional = true;
-      ctx.optionalOf ??= new Map();
+    // Words drawn only when their data is given (--optional): each value is optional, and they are
+    // drawn when every one is there. A value's prop is the value itself, or the prop a display
+    // helper formats (formatDay(from, …)).
+    const valueProps = [
+      ...new Set(
+        unique
+          .map(([, expr]) =>
+            [expr, String(expr ?? "").match(/^\w+\(([A-Za-z_]\w*)[,)]/)?.[1]].find(
+              (x) => x && ctx.props.has(x),
+            ),
+          )
+          .filter(Boolean),
+      ),
+    ];
+    let optional = null;
+    if (ctx.mode === "screen" && n && ctx.optional?.has(k.key) && valueProps.length) {
+      for (const p of valueProps) ctx.props.get(p).optional = true;
       // Not "" (a phone draws a bare string outside its Text as a fault).
-      ctx.optionalOf.set(n.id, `${firstExpr} !== undefined`);
+      optional = valueProps.map((p) => `${p} !== undefined`).join(" && ");
+      // Words a part takes as an attribute (an EmptyState's description) are given when their
+      // data is (at the attribute); the part itself is drawn either way.
+      if (!attr) {
+        ctx.optionalOf ??= new Map();
+        ctx.optionalOf.set(n.id, optional);
+      }
     }
     // Before the product has a words module, --literal writes the words with the values in, marked.
     if (!ctx.opts.words && ctx.opts.literal) {
@@ -1894,13 +1981,13 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
           return name ? `\${${at.get(name)}}` : part.replace(/[`\\]|\$\{/g, (s) => `\\${s}`);
         })
         .join("");
-      return { expr: `\`${text}\` /* TODO-words */`, wordKey: k.key };
+      return { expr: `\`${text}\` /* TODO-words */`, wordKey: k.key, optional };
     }
     if (!ctx.opts.words)
       fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
     else addImport(ctx, ctx.opts.words, "t");
     const object = unique.map(([name, expr]) => (name === expr ? name : `${name}: ${expr}`));
-    return { expr: `t(${JSON.stringify(k.key)}, { ${object.join(", ")} })` };
+    return { expr: `t(${JSON.stringify(k.key)}, { ${object.join(", ")} })`, optional };
   }
   if (k.kind === "mark") return { literal: k.text };
   if (k.kind === "data") {
@@ -2154,9 +2241,14 @@ function buildPart(ctx, n, el, parentLayout) {
     // the page's PageCount) is not the hole's value: the part the instance holds is (below).
     if (defs[prop]?.type === "boolean" && given[prop] !== false && heldFor(doc, n, prop)) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
+    // On a screen, words the part shows only when a switch is on ({has description ?
+    // " description=…" : ""}, an EmptyState's line) are the design's words too, as an unswitched
+    // attribute's are: the switch decides whether they are drawn, not where they come from. (In a
+    // part being written the hole stays, a prop of that part.)
+    const words = ctx.mode === "screen" && defs[prop]?.type === "text";
     template = template
       .split('"')
-      .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
+      .map((piece, i) => (i % 2 && !words ? piece : piece.replace(hole, `$1={${prop}}`)))
       .join('"');
   }
   // In a part whose own link leaves words to the caller that no layer draws, a part it holds that
@@ -2273,7 +2365,10 @@ function buildPart(ctx, n, el, parentLayout) {
             ? wordsExpr(ctx, n, String(v), own[2])
             : wordsExpr(ctx, n, own[1], own[2]);
         else if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
+        // An option's value names the option to its group (an OptionCard's "priya-shah"): data,
+        // not words.
         else if (ctx.opts.literal) values[to] = { literal: String(v), todo: true };
+        else if (prop === "value" && to === prop) values[to] = wordsExpr(ctx, n, "{value}", v);
         else {
           fault(
             ctx,
@@ -2305,7 +2400,12 @@ function buildPart(ctx, n, el, parentLayout) {
         placed[prop] === "attr" && link.name && !link.entry
           ? `ComponentProps<typeof ${link.name}>[${JSON.stringify(prop)}]`
           : null,
+        { attr: placed[prop] === "attr" },
       );
+      // Words drawn only when their data is given (--optional), as an attribute: the attribute
+      // is given then.
+      if (w.optional && w.expr && placed[prop] === "attr")
+        w.expr = `${w.optional} ? ${w.expr} : undefined`;
       // A number a held part (PageHeader's count={…}, its PageCount) shows as an attribute its code
       // takes as a number is the screen's data, of the attribute's type: a prop named for the
       // part, its sample the number drawn.
@@ -2358,6 +2458,16 @@ function buildPart(ctx, n, el, parentLayout) {
       );
       // A slot the instance hides (its boolean is off) holds nothing the code draws.
       if (!frame || !shownIn(doc, frame, n, given, defs)) continue;
+      // The slot --draw names (by its id: one sheet's content) is the caller's place.
+      if (ctx.mode === "screen" && drawn(ctx, frame)) {
+        const place = build(ctx, frame, {
+          parentLayout: frame.layout,
+          key: `${el.key}/${prop}`,
+          inSlot: true,
+        });
+        if (place) values[prop] = { elements: [place], slotFrame: frame };
+        continue;
+      }
       const seen = new Map();
       const kids = buildKids(
         ctx,
@@ -2398,6 +2508,26 @@ function buildPart(ctx, n, el, parentLayout) {
     for (const [prop, p] of ctx.opts.partProps(link.spec)) {
       if (p.exposed) {
         if (!(prop in values)) passExposed(ctx, n, deep, el, values, prop, p);
+        continue;
+      }
+      // The zone and currency the part's data is drawn in are the caller's, passed on.
+      if (p.layer == null && (prop === "timeZone" || prop === "currency")) {
+        if (prop in values) continue;
+        if (!ctx.props.has(prop))
+          ctx.props.set(prop, {
+            type: p.type,
+            sig: p.sig ?? p.type,
+            design: prop === "timeZone" ? "the zone its times are in" : "the money's currency",
+          });
+        if (ctx.mode === "screen") {
+          const at = ctx.variantAt ?? 0;
+          ctx.samples ??= new Map();
+          if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
+          ctx.samples.get(at).set(prop, prop === "timeZone" ? "Australia/Sydney" : "AUD");
+        }
+        values[prop] = { expr: prop };
+        if (!new RegExp(`\\s${prop}=`).test(el.template))
+          el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
         continue;
       }
       if (p.layer == null || prop in values) continue;
@@ -2468,7 +2598,19 @@ function buildPart(ctx, n, el, parentLayout) {
           : shownText(doc, m, n)
         : null;
       if (shown == null) continue;
-      values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
+      // A layer whose words have values ("trade.myDay.visitCount: Visit {n} of {total}") shows
+      // the value among them: the sample is the value, of the part's type.
+      const keyed = [m.id, ...mirrorChain(doc, m)]
+        .map((id) => String(node(doc, id)?.name ?? "").match(KEYED))
+        .find(Boolean);
+      const value = keyed ? valuesIn(keyed[2], shown)?.[prop] : undefined;
+      values[prop] =
+        value !== undefined
+          ? wordsExpr(ctx, m, `{${prop}}`, value, p.type)
+          : wordsExpr(ctx, m, `{${prop}}`, shown);
+      // The part formats what it is given (its money, its clock): it is given the value.
+      const raw = p.helper && String(values[prop].expr ?? "").match(/^\w+\(([A-Za-z_]\w*)[,)]/);
+      if (raw) values[prop] = { ...values[prop], raw: true };
       if (values[prop].todo)
         values[prop] = {
           expr: `${JSON.stringify(shown)} /* TODO-words */`,
@@ -2513,6 +2655,16 @@ function buildPart(ctx, n, el, parentLayout) {
           )
         : within.find((m) => m.type === "frame" && m.name === p.prop);
     if (!frame || !shownIn(doc, frame, host, hostGiven, hostDefs)) continue;
+    // The slot --draw names (by its id) is the caller's place, drawn by hand.
+    if (ctx.mode === "screen" && drawn(ctx, frame)) {
+      const place = build(ctx, frame, {
+        parentLayout: frame.layout,
+        key: `${el.key}/${p.prop}`,
+        inSlot: true,
+      });
+      if (place) values[p.prop] = { elements: [place], slotFrame: frame };
+      continue;
+    }
     const seen = new Map();
     const kids = buildKids(
       ctx,
@@ -2585,15 +2737,20 @@ function buildPart(ctx, n, el, parentLayout) {
     );
     if (!layer) continue;
     const kids = children(doc, layer).filter((k) => k.visible !== false);
-    const built = kids
-      .map((k, i) =>
-        build(ctx, k, {
-          parentLayout: layer.layout,
-          key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
-          inSlot: true,
-        }),
-      )
-      .filter(Boolean);
+    // The layer --draw names (by its id: a sheet's content) is the caller's place, drawn by hand.
+    const built =
+      (ctx.mode === "screen" && drawn(ctx, layer)
+        ? [build(ctx, layer, { parentLayout: n.layout, key: `${el.key}/${p.prop}`, inSlot: true })]
+        : null) ??
+      kids
+        .map((k, i) =>
+          build(ctx, k, {
+            parentLayout: layer.layout,
+            key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
+            inSlot: true,
+          }),
+        )
+        .filter(Boolean);
     if (built.length) values[p.prop] = { elements: slotHeld(ctx, layer, built), slotFrame: layer };
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
@@ -2741,10 +2898,14 @@ function buildPart(ctx, n, el, parentLayout) {
     });
     addImport(ctx, "react", "ComponentProps", true);
   }
-  // A part the link's Semantics give props (Checkbox=props) takes them after its own.
+  // A part the link's Semantics give props (Checkbox=props) takes them after its own. A part whose
+  // link opens with another element (SelectTrigger's Select) takes them on that element, where its
+  // value and its change are (SettingSentence's select).
   if (el.sem?.props) {
+    const opens = String(link.template ?? "").match(/^<([A-Z]\w*)/)?.[1] ?? link.name;
+    if (opens !== link.name) el.spreadOn = opens;
     el.spread = addProp(ctx, `${camel(n.name)}Props`, {
-      type: `Partial<ComponentProps<typeof ${link.name}>> & ${DATA_PROPS}`,
+      type: `Partial<ComponentProps<typeof ${opens}>> & ${DATA_PROPS}`,
       optional: true,
       design: "what the caller gives the part inside: its state, its handler, its name",
     });
@@ -2756,6 +2917,10 @@ function buildPart(ctx, n, el, parentLayout) {
         (t) => t && !(t === "shrink-0" && sizingOf(n).h !== "fixed"),
       )
     : [];
+  // On a desk-only screen, a part whose slot (its own first layer) holds a row of controls wraps
+  // that row on a phone, as the screen's own rows of controls do (the bank's filters in a
+  // PanelRow).
+  if (deskOnly(ctx) && slotOfControls(doc, n)) el.tokens.push("max-md:*:flex-wrap");
   // An icon drawn at a size of its own (not its component's) says the size: a button sizes the
   // icons it holds, a bare one would be drawn at the icon's own 24.
   if (
@@ -3135,7 +3300,20 @@ function passExposed(ctx, n, deep, el, values, prop, p) {
   if (p.exposed.axis) {
     const v = info?.variant?.[p.exposed.axis];
     if (v === undefined) return;
-    values[prop] = { bool: String(v) === "true" };
+    const on = String(v) === "true";
+    // On a screen, a value a person sets (a setting's switch) is the record's: the screen's data,
+    // the design's value its sample. Drawn as the design's, every business would see one choice.
+    values[prop] =
+      ctx.mode === "screen"
+        ? {
+            expr: addProp(ctx, prop, {
+              unique: true,
+              sample: on,
+              type: "boolean",
+              chain: mirrorChain(doc, d),
+            }),
+          }
+        : { bool: on };
   } else if (p.type === "boolean") {
     const v = d.kind?.props?.[p.exposed.prop] ?? info?.comp?.props?.[p.exposed.prop]?.default;
     values[prop] = { bool: v === true || v === "true" };

@@ -8,11 +8,13 @@ import {
   Review,
 } from "#/components/duplicates/duplicate-review";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
-import { useOp } from "#/lib/query";
+import { preloadOp, useOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/duplicates")({
   validateSearch: (search: Record<string, unknown>): { tab?: "organisations" } =>
     search.tab === "organisations" ? { tab: "organisations" } : {},
+  // The counts, read on hover (in the browser): the page opens with them (ADR 1250).
+  loader: ({ context }) => preloadOp(context.queryClient, "duplicate.count", {}),
   component: DuplicatesPage,
 });
 

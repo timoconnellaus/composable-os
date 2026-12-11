@@ -13,7 +13,7 @@
     "./testing/suite": "./src/testing/suite.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

@@ -43,6 +43,7 @@ import {
   clientStamp,
   isClientId,
   isUnder,
+  LOOPBACK_REDIRECTS,
   registrableDomain,
 } from "./registry.ts";
 
@@ -361,6 +362,17 @@ export function withoutFleetOrigins(
     .join(",");
 }
 
+/** A client's native redirects with `cos … import`'s loopback ones added, once each. */
+export function withLoopbackRedirects(value: string): string {
+  const entries = value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const loopback of LOOPBACK_REDIRECTS)
+    if (!entries.includes(loopback)) entries.push(loopback);
+  return entries.join(",");
+}
+
 /**
  * The client's environment on a host that serves many clients: a new, frozen object shaped like
  * `env`, holding only what `envNameUse` lets through.
@@ -424,6 +436,12 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
           : undefined);
     if (typeof value === "string") out[name] = value;
   }
+  // `cos … import` signs a person in through the browser and a loopback redirect (ADR 0455), as a
+  // single install allows by default: every client allows it beside its own native app's
+  // redirects (issue #879). The sign-in is still confirmed by the signed-in person (ADR 0457).
+  out.NATIVE_REDIRECT_URIS = withLoopbackRedirects(
+    typeof out.NATIVE_REDIRECT_URIS === "string" ? out.NATIVE_REDIRECT_URIS : "",
+  );
   // A client's packs are its product's and its additions (stage 81 step 3, ADR 1002); a client not
   // yet given a product keeps its own `COS_PACKS` row (above) until it is moved.
   const product = typeof out.COS_PRODUCT === "string" ? out.COS_PRODUCT : undefined;

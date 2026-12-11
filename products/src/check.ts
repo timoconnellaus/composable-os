@@ -9,6 +9,9 @@
 //     pack adds to it;
 //   - anything held twice: in two tabs, a tab and Settings, or held and also left to search (U2);
 //   - a menu naming a place the product does not have, or out of the places' order;
+//   - slices (stage 86 Part B, ADR 1080) whose places do not exist, a place in two slices, or in
+//     none and neither the landing place nor across (U2), a slice of more than five places (U29),
+//     and settings filed under a place that is in a slice rather than under the slice;
 //   - a menu naming a pack the product does not list, and a listed pack whose requirements the
 //     product does not list;
 //   - for each pack the product lists, a screen or list with a place, a set-up list or the pack's
@@ -21,6 +24,7 @@
 //   - a product with no demo dataset that is not on `DEMO_PENDING`, one on it that has one, and a
 //     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
 //     Part G);
+//   - a theme that is not one of the product themes (`PRODUCT_THEMES`: never a client's brand);
 //   - a product with no scenario (`products/<id>/scenarios/*.test.ts`) that is not on
 //     `SCENARIOS_PENDING`, and one on it that has one (stage 91 Part H);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
@@ -28,7 +32,16 @@
 // without `retiredFeatures` (stage 91).
 import type { Catalog, PackFacts } from "./catalog.ts";
 import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
-import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
+import {
+  isProductTheme,
+  itemRef,
+  type Menu,
+  type PlaceItem,
+  PRODUCT_THEMES,
+  type Product,
+  sliceOfPlace,
+  tabItems,
+} from "./product.ts";
 import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
 
@@ -40,6 +53,86 @@ export interface ProductIssue {
 
 const PLACE_KEY_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
 const ICON_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+/** The most places a slice's menu lists, besides its settings link (U29, ADR 1080). */
+export const SLICE_PLACES_MAX = 5;
+
+/**
+ * What is wrong with a menu's slices (stage 86 Part B, ADR 1080): each slice a key, a label, an
+ * icon and one to five places that exist; each place in exactly one slice, or the landing place,
+ * or across (U2); and Settings → Your business filed by slice, never by a place inside one.
+ */
+export function checkSlices(menu: Menu): ProductIssue[] {
+  const issues: ProductIssue[] = [];
+  const issue = (path: string, message: string) => issues.push({ path, message });
+  const placeKeys = new Set((menu.places ?? []).map((p) => p.key));
+  if (menu.slices === undefined) {
+    if (menu.landing !== undefined)
+      issue("landing", "a landing place belongs to a menu with slices");
+    if (menu.across !== undefined) issue("across", "places across belong to a menu with slices");
+    return issues;
+  }
+  if (!Array.isArray(menu.slices)) {
+    issue("slices", "slices are a list");
+    return issues;
+  }
+  if (menu.slices.length === 0) issue("slices", "a menu with slices has at least one");
+  /** Where each place sits, for U2. */
+  const sits = new Map<string, string>();
+  const sit = (key: string, where: string, at: string) => {
+    if (!placeKeys.has(key)) {
+      issue(at, `place "${key}" is not one of the product's places`);
+      return;
+    }
+    const before = sits.get(key);
+    if (before) issue(at, `place "${key}" is both in ${before} and here (U2, one way in)`);
+    else sits.set(key, where);
+  };
+  if (menu.landing === undefined) issue("landing", "a menu with slices names its landing place");
+  else sit(menu.landing, "landing", "landing");
+  const sliceKeys = new Set<string>();
+  for (const [i, slice] of menu.slices.entries()) {
+    const at = `slices.${slice.key || i}`;
+    if (!PLACE_KEY_RE.test(slice.key)) issue(at, `"${slice.key}" is not a slice key (camelCase)`);
+    if (sliceKeys.has(slice.key)) issue(at, `slice "${slice.key}" is declared twice`);
+    sliceKeys.add(slice.key);
+    if (typeof slice.label !== "string" || !slice.label.trim()) issue(at, "a slice has a label");
+    if (!ICON_RE.test(slice.icon)) issue(at, `"${slice.icon}" is not a lucide icon name`);
+    if (slice.settingsLabel !== undefined && !slice.settingsLabel.trim()) {
+      issue(at, "a settings link's label is words");
+    }
+    if (slice.places.length === 0) issue(at, "a slice holds at least one place");
+    if (slice.places.length > SLICE_PLACES_MAX) {
+      issue(
+        at,
+        `a slice lists ${SLICE_PLACES_MAX} places at most (U29), not ${slice.places.length}`,
+      );
+    }
+    for (const key of slice.places) sit(key, `slice ${slice.key}`, at);
+  }
+  for (const key of menu.across ?? []) sit(key, "across", "across");
+  for (const key of placeKeys) {
+    if (!sits.has(key)) {
+      issue(`places.${key}`, "a place is in a slice, or is the landing place, or is across (U2)");
+    }
+  }
+  for (const key of Object.keys(menu.settings ?? {})) {
+    if (sliceKeys.has(key)) continue;
+    const where = sliceOfPlace(menu, key);
+    if (where && where !== "across" && where !== "landing") {
+      issue(
+        `settings.${key}`,
+        `place "${key}" is in slice ${where}: file its settings under the slice`,
+      );
+    }
+  }
+  return issues;
+}
+
+/** Whether Settings → Your business may file under `key`: a place's, or a slice's. */
+function settingsKeyKnown(menu: Menu, placeKeys: ReadonlySet<string>, key: string): boolean {
+  return placeKeys.has(key) || (menu.slices ?? []).some((s) => s.key === key);
+}
 
 /** `<pack>.<object>` → [pack, object], or null when malformed. */
 function splitList(ref: string): [string, string] | null {
@@ -197,6 +290,14 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   const heldKey = (item: PlaceItem): string =>
     "list" in item ? `list ${item.list}${item.view ? `@${item.view}` : ""}` : itemRef(item);
 
+  // Its theme is one of the product themes (a client's own brand never is: ADR 1041).
+  if (product.theme !== undefined && !isProductTheme(product.theme)) {
+    issue(
+      "theme",
+      `"${String(product.theme)}" is not a product theme (${PRODUCT_THEMES.join(", ")})`,
+    );
+  }
+
   if (menu.places.length === 0) issue("places", "a product has at least one place");
   for (const [i, place] of menu.places.entries()) {
     const at = `places.${place.key || i}`;
@@ -251,6 +352,8 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  issues.push(...checkSlices(menu));
+
   // A pack's suggested place keys onto this product's places.
   for (const [suggested, key] of Object.entries(menu.absorbs ?? {})) {
     const at = `absorbs.${suggested}`;
@@ -262,7 +365,9 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   const settingsPacks = new Set<string>();
   for (const [key, held] of Object.entries(menu.settings ?? {})) {
     const at = `settings.${key}`;
-    if (!placeKeys.has(key)) issue(at, `place "${key}" is not one of the product's places`);
+    if (!settingsKeyKnown(menu, placeKeys, key)) {
+      issue(at, `"${key}" is not one of the product's places or slices`);
+    }
     for (const pack of held.packs ?? []) {
       unlisted(pack, at);
       const facts = catalog.packs[pack];
@@ -685,7 +790,9 @@ export function checkBespokeProduct(
 
   for (const [key, held] of Object.entries(menu?.settings ?? {})) {
     const at = `settings.${key}`;
-    if (!placeKeys.has(key)) issue(at, `place "${key}" is not one of the product's places`);
+    if (!settingsKeyKnown(menu, placeKeys, key)) {
+      issue(at, `"${key}" is not one of the product's places or slices`);
+    }
     for (const pack of held.packs ?? []) {
       known(pack, at, () => (own[pack]?.hasSettings ? null : `pack ${pack} has no settings`));
     }
@@ -694,6 +801,8 @@ export function checkBespokeProduct(
       holdOnce(`list ${list}`, at);
     }
   }
+
+  if (menu) issues.push(...checkSlices(menu));
 
   for (const ref of menu?.leaves ?? []) {
     known(ref.split(/[./]/)[0] ?? null, "leaves", () => missingLeft(ref, catalog));

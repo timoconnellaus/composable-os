@@ -174,6 +174,16 @@ export interface ClientMenu {
   recordTabs?: Record<string, { key: string; label: string }[]>;
 }
 
+/**
+ * The themes a product's staff apps may wear (ADR 1041 as amended 2026-12-11): the same list as
+ * `PRODUCT_THEMES` in `@composable-os/products` (which this package cannot import: a test holds
+ * the two equal). Modes of the library's Brand that belong to a product, never a client's own.
+ */
+export const CLIENT_PRODUCT_THEMES = ["Gym", "Tradies"] as const;
+
+/** One of the product themes. */
+export type ClientProductTheme = (typeof CLIENT_PRODUCT_THEMES)[number];
+
 export interface ClientProductDefinition {
   /** The company's product, lowercase: names its Workers (`<id>-web`) and the repo. */
   id: string;
@@ -198,6 +208,14 @@ export interface ClientProductDefinition {
    * menus from it. Left out: the menu is built from the packs' suggestions.
    */
   menu?: ClientMenu;
+  /**
+   * The theme its staff apps wear, web and phone (ADR 1041 as amended 2026-12-11): one of
+   * `CLIENT_PRODUCT_THEMES`. `cos product copy` writes the copied product's. On the web the host
+   * wears a bespoke product's (it is pinned with the menu); on the phone `cos client generate`
+   * names it in the app's `brand.ts`, over `mobile.app.colours`. Left out: the default look on
+   * the web, and the app's own colours on the phone. Never the client's own brand.
+   */
+  theme?: ClientProductTheme;
   /**
    * The web app, if the repo has one: its folder, its Worker's name, its hostname (else
    * workers.dev) and where its generated client is (default `src/client`).
@@ -855,6 +873,14 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
   for (const pack of definition.packs) if (!NAME.test(pack)) fail(`pack ${pack} is not an id`);
   if (new Set(definition.packs).size !== definition.packs.length) fail("a pack is listed twice");
   if (definition.web && !NAME.test(definition.web.worker)) fail("web.worker must be a Worker name");
+  if (
+    definition.theme !== undefined &&
+    !(CLIENT_PRODUCT_THEMES as readonly string[]).includes(definition.theme)
+  ) {
+    fail(
+      `theme is a product theme (${CLIENT_PRODUCT_THEMES.join(", ")}), never a client's own brand`,
+    );
+  }
   if (definition.menu !== undefined) {
     // Its shape only: cos deploy holds it to the release's packs and the own extensions.
     const { places, menus } = definition.menu as Partial<ClientMenu>;

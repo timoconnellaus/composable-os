@@ -151,3 +151,27 @@ decided:
 - **Considered:** a slide editor through the generic record form. Refused: its HTML would be written
   without the check, so the field is read-only there and the Slides screen writes through the
   pack's checked tools.
+
+## Amended 2026-12-11 (issue #851): a slide's library pictures on a screen
+
+The desk origin still serves no media route. A slide's frame is sandboxed with no same origin, so a
+request from it carries none of the screen's cookies (they are `SameSite=Strict` on the desk
+origin), and a route there would have to decide who may have a picture with no credential at all.
+Instead:
+
+- **`screen.picture`** (core, `audiences: ["device"]`, one of `SCREEN_CORE`): a paired screen asks
+  for one picture by its media id and is answered its bytes (base64) and type. Only a live picture
+  (`kind` image, not a file, a video or one in the Trash) is answered; anything else is not found.
+  It reaches any live picture of the library, as staff do: a screen is the business's own paired
+  device, and a picture's id is only known from what the business published to its screens. The
+  media store reaches the handler only on a device's call (`OutsideInvocationContext.media`).
+- **The TV's page** (`signage-tv`) reads each picture a view's data names (`/api/media/<id>`) once,
+  keeps a `data:` copy for as long as the page is open, and hands the copies to the views
+  (`ScreenInfo.pictures`).
+- **`slideDocument`** checks the slide as it is stored, then puts the copies in place of the host's
+  addresses: a copy is never checked against the slide's length, and a refused slide is still drawn
+  as its title alone. The slide's policy is unchanged (`img-src <desk origin> data:`).
+
+Considered: signed picture addresses the frame loads from the desk origin (a credential in the
+address, revoked with the device, more to keep); a `blob:` copy (an opaque-origin frame may not load
+another origin's `blob:` address in browsers that partition them).

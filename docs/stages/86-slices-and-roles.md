@@ -1290,9 +1290,18 @@ Proposed (from the owner's interview of 2026-12-02). Each build step changes its
 Amended and agreed (owner, 2026-12-03, ADR 1120): steps 11 to 17 added, and the needs of steps 3
 to 8 and 10 widened. Steps 1 and 2 are as their own PRs record them.
 
-- **Step 1** — not built — needs: the owner's agreement to this spec, stage 81 step 3, the demo
-  gym on main — The foundations: roles, slices and the frame, Today and search, the parts, the
-  queue and library, words and the lint
+- **Step 1** — in progress — branch `feat/slices-in-the-staff-app` — The foundations: roles,
+  slices and the frame, Today and search, the parts, the queue and library, words and the lint.
+  Built on this branch: a product's `menu.slices`, `landing` and `across` with their check
+  (`checkSlices`: every place in one slice, the landing place or across; at most five places a
+  slice; settings filed by slice), `places.mine` answering each person's slices, the gym's and
+  the fixture's slices, and the frame in the staff app from the library's generated parts
+  (`SliceShell`, `TopBar`, `SliceLinks`, `SliceLink`, `SliceSidebar`): links across the
+  top with Today's count and a dot from `today.get`, "More" when they do not fit, the open
+  slice's places and settings link in the sidebar, the places across, the phone's scrolling row,
+  and no links for one slice (U29). Left: the roles (Part A), Today grouped by slice and search by
+  slice, a slice's home and the Door, the dot for the host's own items (uncovered shifts), the
+  parts, the queue and library, the product's words and messages, and the lint
 
 - **Step 2** — not built — needs: step 1, stage 84 step 5 — The Shop, end to end (the pilot)
 

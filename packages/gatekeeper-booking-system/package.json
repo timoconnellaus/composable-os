@@ -14,7 +14,7 @@
   },
   "scripts": {
     "types": "wrangler types --config wrangler.fake.jsonc",
-    "typecheck": "wrangler types --config wrangler.fake.jsonc --check && tsc --noEmit",
+    "typecheck": "wrangler types --config wrangler.fake.jsonc --check && tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

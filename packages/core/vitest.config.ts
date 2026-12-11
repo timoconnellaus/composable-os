@@ -1,7 +1,8 @@
 // Core's tests (stage 67: Postgres the only database): inside workerd, reaching the local Postgres
 // (node scripts/postgres.mjs, or CI's service container) through a Hyperdrive binding's local
-// connection string. Each test file gets a schema of its own built from the whole baseline
-// (packages/db/postgres) before it, dropped after it (test/postgres/schema-per-file.ts).
+// connection string. Each test file gets a database of its own, a copy of the run's template, which
+// holds the whole baseline (packages/db/postgres) built once; it is dropped after the file
+// (test/postgres/schema-per-file.ts, ADR 1190).
 //
 // COS_POSTGRES_FILES (comma-separated test files) runs those files only.
 import { fileURLToPath } from "node:url";
@@ -76,11 +77,9 @@ export default defineConfig({
         r2Buckets: ["MEDIA_TEST"],
         bindings: {
           PRINT_API_CONTRACT: process.env.PRINT_API_CONTRACT ?? "",
-          // COS_POSTGRES_KEEP_SCHEMAS=1 keeps a file's schemas after it
-          // (test/postgres/schema-per-file.ts). Never in CI: a schema kept is about 13,000 more rows
-          // in Postgres's catalogue, and the catalogue reads that scan pg_class whole (the
-          // reconciler's `catalogue`) grew from milliseconds to seconds a call by the end of a
-          // shard, cases that take 0.03-0.2 s alone hitting 20 s (run 48084126052).
+          // COS_POSTGRES_KEEP_SCHEMAS=1 keeps a file's database after it
+          // (test/postgres/schema-per-file.ts), to look at. Never in CI: each is a copy of the
+          // whole baseline left on the server.
           COS_POSTGRES_KEEP_SCHEMAS: process.env.COS_POSTGRES_KEEP_SCHEMAS ?? "",
           // `pnpm relevance:real` (RELEVANCE_REAL=1) runs the semantic search relevance set against
           // the real Workers AI embedding model with the caller's Cloudflare credentials (ADR 0155).
@@ -98,12 +97,15 @@ export default defineConfig({
     // switches (COS_POSTGRES_REASONS): a run after a reasons run would see its messages.
     fsModuleCache: false,
     include: TEST_FILES,
-    globalSetup: [here("../db/testing/postgres-global-setup.ts")],
+    globalSetup: [
+      here("../db/testing/postgres-global-setup.ts"),
+      here("../db/testing/postgres-template-setup.ts"),
+    ],
     setupFiles: ["./test/postgres/schema-per-file.ts"],
     testTimeout: 20_000,
     hookTimeout: 120_000,
-    // Files at once. Every file's statements go to one Postgres, and a file builds a whole schema
-    // first (about 13,000 objects): at vitest's default (one file a core less than the machine has,
+    // Files at once. Every file's statements go to one Postgres, and a file used to build a whole
+    // schema first (about 13,000 objects; now it copies the run's template, ADR 1190): at vitest's default (one file a core less than the machine has,
     // 9 here) the container ran at nearly all of its 10 cores, and cases that take 0.3 to 2 s alone
     // took 5 to 20 times as long and hit their limits (stage 67 step 9's numbers). COS_POSTGRES_WORKERS
     // changes it for one run.

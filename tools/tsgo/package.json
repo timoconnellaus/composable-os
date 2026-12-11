@@ -1,0 +1,13 @@
+{
+  "name": "@composable-os/tsgo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript 7 (the Go compiler) as `tsgo`, for every package's typecheck. TypeScript 6 stays the `typescript` dependency for the code that uses its JavaScript API.",
+  "type": "module",
+  "bin": {
+    "tsgo": "./tsgo.mjs"
+  },
+  "dependencies": {
+    "typescript": "7.0.2"
+  }
+}
