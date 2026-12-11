@@ -308,7 +308,8 @@ client's id.
   never into the cached snapshot. Its session cookies are `__Host-` prefixed. Each
   address (`BETTER_AUTH_URL`, `APP_ORIGIN`, `MCP_RESOURCE`, `CUSTOMER_AUTH_URL`, `DESK_HOSTNAME`,
   `STREAM_ALLOWED_ORIGINS`) comes from the client's verified hostnames, one marked per surface;
-  `NATIVE_REDIRECT_URIS` is a registry setting. Gatekeeper callbacks arrive on the deployment's
+  `NATIVE_REDIRECT_URIS` is a registry setting, with `cos … import`'s loopback redirects always
+  added (issue #879, ADR 0616's note of 2026-12-11). Gatekeeper callbacks arrive on the deployment's
   one callback hostname (`COS_CALLBACK_HOSTNAME`, `@composable-os/db/callbacks`), no client's;
   the gatekeeper checks the state or endpoint against what that client's connection stored. The
   payments, text, inbound webhook and email-receiving gatekeepers hold one deployment's
