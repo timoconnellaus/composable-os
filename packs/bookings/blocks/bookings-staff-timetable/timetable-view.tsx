@@ -122,6 +122,13 @@ export interface StaffTimetableViewWorkRow {
   divider: boolean;
 }
 
+export interface StaffTimetableViewQueueGroup {
+  id: string;
+  label: string;
+  count: number;
+  workRows: StaffTimetableViewWorkRow[];
+}
+
 export interface StaffTimetableViewWorkRow2 {
   id: string;
   fact1: string;
@@ -161,8 +168,8 @@ export interface StaffTimetableViewProps {
   title11: string;
   workRows: StaffTimetableViewWorkRow[];
   count7: number;
-  workRows2: StaffTimetableViewWorkRow[];
   count8: number;
+  queueGroups: StaffTimetableViewQueueGroup[];
   workRows3: StaffTimetableViewWorkRow2[];
   name3: string;
   name4: string;
@@ -219,8 +226,8 @@ export function StaffTimetableView({
   title11,
   workRows,
   count7,
-  workRows2,
   count8,
+  queueGroups,
   workRows3,
   name3,
   name4,
@@ -677,62 +684,37 @@ export function StaffTimetableView({
                   label={t("gym.class.checkIn")}
                   value={t("gym.class.checkInOpens", { when })}
                 />
-                <QueueGroup
-                  className="self-stretch"
-                  tone="plain"
-                  hasNote={false}
-                  label={t("gym.bookings.booked")}
-                  rows={workRows.map((workRow) => (
-                    <WorkRow
-                      key={workRow.id}
-                      className="self-stretch"
-                      breakpoint="phone"
-                      state="default"
-                      divider={workRow.divider}
-                      fact1={workRow.fact1}
-                      fact2={workRow.fact2}
-                      hasAction={false}
-                      hasAttention={false}
-                      hasFact1
-                      hasFact2
-                      hasFact3={false}
-                      hasLine={false}
-                      hasName={false}
-                      strongFact2={false}
-                      title={workRow.title}
-                      {...workRow.workRowPress}
-                    />
-                  ))}
-                  count={count7}
-                />
-                <QueueGroup
-                  className="self-stretch"
-                  tone="plain"
-                  hasNote={false}
-                  label={t("gym.bookings.waitlist")}
-                  rows={workRows2.map((workRow) => (
-                    <WorkRow
-                      key={workRow.id}
-                      className="self-stretch"
-                      breakpoint="phone"
-                      state="default"
-                      divider={workRow.divider}
-                      fact1={workRow.fact1}
-                      fact2={workRow.fact2}
-                      hasAction={false}
-                      hasAttention={false}
-                      hasFact1
-                      hasFact2
-                      hasFact3={false}
-                      hasLine={false}
-                      hasName={false}
-                      strongFact2={false}
-                      title={workRow.title}
-                      {...workRow.workRowPress}
-                    />
-                  ))}
-                  count={count8}
-                />
+                {queueGroups.map((queueGroup) => (
+                  <QueueGroup
+                    key={queueGroup.id}
+                    className="self-stretch"
+                    tone="plain"
+                    hasNote={false}
+                    label={queueGroup.label}
+                    rows={queueGroup.workRows.map((workRow) => (
+                      <WorkRow
+                        key={workRow.id}
+                        className="self-stretch"
+                        breakpoint="phone"
+                        state="default"
+                        divider={workRow.divider}
+                        fact1={workRow.fact1}
+                        fact2={workRow.fact2}
+                        hasAction={false}
+                        hasAttention={false}
+                        hasFact1
+                        hasFact2
+                        hasFact3={false}
+                        hasLine={false}
+                        hasName={false}
+                        strongFact2={false}
+                        title={workRow.title}
+                        {...workRow.workRowPress}
+                      />
+                    ))}
+                    count={queueGroup.count}
+                  />
+                ))}
               </>
             }
           </ItemSheet>

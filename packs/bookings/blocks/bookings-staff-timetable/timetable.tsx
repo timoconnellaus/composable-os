@@ -17,6 +17,7 @@ import {
   takenLabel,
   viewerTimeZone,
 } from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
 import { useEffect, useState } from "react";
 import {
   DropdownMenu,
@@ -156,8 +157,8 @@ type SheetKey =
   | "when2"
   | "className"
   | "workRows"
-  | "workRows2"
   | "workRows3"
+  | "queueGroups"
   | "reason"
   | "count7"
   | "count8"
@@ -278,10 +279,23 @@ export function sheetProps(
     // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
     when: "",
     when2: klass.startsAt ?? "",
-    // Who is booked and who waits; the sheet under a question draws the waitlist as workRows3.
+    // Who is booked and who waits: the open sheet as groups (the waitlist only when someone
+    // waits), the sheet under a late cancel as its booked rows (workRows) and waitlist (workRows3).
+    queueGroups: [
+      { id: "booked", label: t("gym.bookings.booked"), count: booked.length, workRows: bookedRows },
+      ...(waiting.length
+        ? [
+            {
+              id: "waiting",
+              label: t("gym.bookings.waitlist"),
+              count: waiting.length,
+              workRows: waitingRows,
+            },
+          ]
+        : []),
+    ],
     workRows: bookedRows,
     count7: booked.length,
-    workRows2: waitingRows,
     workRows3: waitingRows,
     count8: waiting.length,
     count9: booked.length + waiting.length,
@@ -375,8 +389,8 @@ const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
   when2: "",
   className: "",
   workRows: [],
-  workRows2: [],
   workRows3: [],
+  queueGroups: [],
   reason: "",
   count7: 0,
   count8: 0,
