@@ -110,3 +110,22 @@ changed, and their reason in their own words. A reason that comes up twice becom
   product and stay generic, not drawn for Tradies.
 - 2026-12-11, `SettingSentence` (library 153): its select and switch take the caller's value,
   change and options, so a set-up page drawn from it saves what is chosen.
+- 2026-12-11, the gym's slices in the staff app (stage 86 step 1, ADR 1080; the gym shell in
+  `design/apps/gym.figcraft`): the design draws Today, Classes, Programs, Members and Team; ADR
+  1080 names Gym, Events, Shop, Online, Memberships, Team and Website. Built as one list, the
+  design's first: **Today, Classes, Programs, Members, Events, Shop, Online, Team, Website**, with
+  People, Payments, Reports and Settings across. Classes holds the timetable, bookings,
+  appointments, weekly classes and the equipment (the owner's answer that equipment is the gym's
+  floor); Members holds the members, memberships and the inbox (the design's Memberships screens
+  show Members as the open slice, so there is no Memberships link); Website holds the website and
+  the screens on the wall; Team holds the coach's My shifts and To read. The design's Home and Door
+  entries in the Classes menu are not built: no slice home or door screen exists yet (stage 86's
+  later steps). GUESSES.md item 6 still asks the owner to confirm the links.
+- 2026-12-11, the top bar when the links do not fit: nine links do not fit beside the business's
+  name, search, Build, Ask AI, notices and the account menu at 1280 px. The links that do not fit
+  go under a last link, "More" (a menu, with the dot when one of them waits), rather than shrinking
+  the search field further or wrapping the bar. On a phone the links are the row under the bar the
+  design draws, which scrolls sideways, the open one brought into view.
+- 2026-12-11, the phone's bar: the design draws only the menu button, the business's name and
+  notices. Search, Build, Ask AI and the account menu go in the drawer, under the menu; the
+  keyboard shortcuts still open search and the assistant.

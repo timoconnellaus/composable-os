@@ -1,6 +1,6 @@
 ---
 name: product-gym
-description: What the Gym product is - who it is for, its 12 packs, the gym's words, the owner's 14 places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+description: What the Gym product is - who it is for, its 12 packs, the gym's words, the owner's slices and places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
 ---
 
 # The Gym product
@@ -58,37 +58,44 @@ definition; nothing is redefined here.
 
 ## Screens
 
-The owner's 14 places, in order (the `admin` menu; `member` and `viewer` see the same menu, cut
-down by what they may open):
+The staff app is in slices (stage 86, ADR 1080): links across the top, the open slice's places as
+the sidebar with its settings link, then the places across the business. The owner's menu (the
+`admin` menu; `member` and `viewer` see the same menu, cut down by what they may open):
 
-1. **Today**: what needs doing now: today's page with its checklists, tasks, approvals and the desk.
-2. **Classes**: the timetable (the Bookings pack's staff week screen, `bookings/timetable`: a class
-   opens its class list; the classes' own list is reached from its empty week), booking someone
-   in, appointments, bookings and weekly classes.
-3. **Members**: everyone, memberships to sort (failing and first payments, ending, paused), memberships and passes, people to review, recent activity.
-4. **Programs**: programs, the exercise bank, who has what, the builder.
-5. **Courses**: courses, bundles and students.
-6. **Events**: events and their tickets.
-7. **Shop**: what to send, items, stock, suppliers.
-8. **Inbox**: messages in.
-9. **Payments**: orders and recurring payments.
-10. **Team**: Team home (what waits on whoever runs the team), roster, time off, pay, procedures, patterns, qualifications, checklists, read status, check history.
-11. **Equipment**: the register and faults.
-12. **Website**: posts, help pages, forms and their answers.
-13. **Reports**: dashboards.
-14. **Settings**: settings, grouped by the places below.
+- **Today** (the landing place, first across the top, with the count of what waits for review):
+  today's page with its checklists, tasks, approvals ("Waiting for you") and the desk.
+- **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens its
+  class list; Book someone in), Bookings, Appointments, Weekly classes, Equipment (the register and
+  faults); Class settings.
+- **Programs**: programs, the exercise bank, who has what, the builder.
+- **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
+  settings.
+- **Events**: events and their tickets; Event settings.
+- **Shop**: what to send, items, stock, suppliers.
+- **Online**: Courses (courses, bundles, students).
+- **Team**: Team home, roster, time off, pay, procedures, patterns, qualifications, checklists,
+  read status, check history.
+- **Website**: Website (posts, help pages, forms and their answers) and Screens (the TVs on the
+  wall).
+- **Across the business**: People (to review, recent activity), Payments (orders and recurring
+  payments), Reports (dashboards), Settings.
 
-The coach's menu (`staffmember`): **Today**, **Classes**, **Members**, **Programs**, **My shifts**
-(their shifts, shifts on offer, time off, calendar) and **To read** (procedures they must read).
-My shifts and To read are in no owner's menu.
+A slice where something on Today needs attention (a `today.get` item of one of its packs) has a
+dot. At laptop widths the links that do not fit go under "More"; on a phone they are a row under
+the bar that scrolls sideways. Why the slices are these, and what the design draws that is not
+built (a slice's Home, the Door), is in `docs/design/decisions.md` (2026-12-11).
+
+The coach's menu (`staffmember`): Today, then **Classes** (Timetable), **Programs**, **Members**
+and **Team** (**My shifts**: their shifts, shifts on offer, time off, calendar; **To read**:
+procedures they must read). My shifts and To read are in no owner's menu.
 
 A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
 **Paperwork**. A supplier's page has its own five.
 
-`absorbs`: Members absorbs People and Classes absorbs Bookings, so those are not places of their own.
+`absorbs`: Bookings' suggested place is the Timetable.
 
-Settings by place: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
-types), Courses, Events (ticket types), Shop (delivery), Team (duties, sections), Website
+Settings by slice: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
+types), Online (courses), Events (ticket types), Shop (delivery), Team (duties, sections), Website
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team.
 

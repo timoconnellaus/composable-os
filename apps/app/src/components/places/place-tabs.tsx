@@ -9,6 +9,12 @@ import { useWhere } from "#/lib/places";
 import { pointAt } from "#/lib/point";
 import { RouteLink } from "./route-link.tsx";
 
+/** Whether the page has a tab strip: a tab's own page, in a place of more than one tab. */
+export function usePlaceTabsShown(): boolean {
+  const here = useWhere();
+  return Boolean(here?.exact && here.place.tabs.length >= 2);
+}
+
 export function PlaceTabs() {
   const here = useWhere();
   if (!here || !here.exact || here.place.tabs.length < 2) return null;

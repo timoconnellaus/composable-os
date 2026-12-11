@@ -515,7 +515,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
-  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the products
+  (`recordTabs`). A menu may group its places into slices (`slices`, `landing`, `across`; stage 86,
+  ADR 1080), which `places.mine` gives each person and the staff app's frame shows as links across
+  the top (`apps/app/src/components/frame/slice-frame.tsx`). `gym` (an owner's 19 places in eight
+  slices, a coach's 6) and `crm` (no slices) ship; [the products
   guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,

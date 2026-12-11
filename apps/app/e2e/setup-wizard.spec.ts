@@ -73,7 +73,8 @@ test("an admin sets up the CRM end to end", { tag: "@phone" }, async ({ page }) 
 
   // Settings → General shows what was set, and removes the sample data in one click.
   await open(page, "/settings/general");
-  await expect(page.getByText(orgName)).toBeVisible();
+  // On the page (the frame's top bar names the business too, stage 86).
+  await expect(page.locator("#main").getByText(orgName)).toBeVisible();
   await expect(page.getByText(/AI: Workers AI/)).toHaveCount(0);
   await page.getByTestId("remove-sample-data").click();
   await expect(page.getByTestId("remove-sample-data")).toHaveCount(0);

@@ -2,7 +2,7 @@
 // count of changes on the tile, the section heading and the sidebar; approving turns the card into
 // its outcome, said once, in place: no buttons, no toast; at 390 its buttons are full width.
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open } from "./helpers.ts";
+import { expectNoHorizontalScroll, isPhone, open, sliceLink } from "./helpers.ts";
 import { seedChangeSet } from "./mcp.ts";
 
 /** How many changes wait across the organisation, as the host counts them. */
@@ -16,12 +16,9 @@ async function hostCount(page: Page): Promise<number> {
   return body.data?.pendingCount ?? Number.NaN;
 }
 
-/** The sidebar's count on Today's entry (opens and closes the drawer on a phone). */
+/** The count on Today's link across the top (stage 86; on a phone, the row under the bar). */
 async function sidebarCount(page: Page): Promise<string> {
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  const text = (await page.getByTestId("approvals-count").textContent()) ?? "";
-  if (isPhone(page)) await page.keyboard.press("Escape");
-  return text.trim();
+  return (await sliceLink(page, "today").getAttribute("data-count")) ?? "";
 }
 
 test("the approval card counts changes, and becomes its outcome when approved", {

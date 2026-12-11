@@ -1,14 +1,18 @@
-// The menu is places (stage 79 step 6, ADR 1000): the sidebar renders the caller's places from
-// `places.mine`, in its order, each once, a place of several tabs shows them as a strip over the
+// The menu is places (stage 79 step 6, ADR 1000) in slices (stage 86, ADR 1080): the frame renders
+// the caller's slices from `places.mine` as links across the top and the open slice's places as
+// the sidebar, each place once, a place of several tabs shows them as a strip over the
 // routes that exist, and the machinery is in no entry. This server runs hosts/fixture, so its
 // product is the fixture (stage 92 Part D); its whole menu, and a coach's, is proven at the host
 // (packages/core/test/places.test.ts).
 import { expect, type Page, test } from "@playwright/test";
-import { isPhone, open, openPlace, placeTabs, pressUntil } from "./helpers.ts";
+import { isPhone, open, openPlace, placeTabs, pressUntil, sliceLink } from "./helpers.ts";
 
 interface Places {
   preset: string | null;
   places: { key: string; label: string; tabs: { label: string; parts: { route: string }[] }[] }[];
+  landing: string | null;
+  slices: { key: string; label: string; places: string[] }[];
+  across: string[];
 }
 
 async function myPlaces(page: Page): Promise<Places> {
@@ -20,43 +24,79 @@ async function myPlaces(page: Page): Promise<Places> {
   return ((await response.json()) as { data: Places }).data;
 }
 
-test("an admin's menu is the preset's places in order, each once, with a place's tabs over its pages", {
+test("an admin's menu is the product's slices across the top and the open slice's places beside the page", {
   tag: "@phone",
 }, async ({ page }) => {
   await open(page, "/");
   const mine = await myPlaces(page);
   expect(mine.preset).toBe("fixture");
+  // The fixture's slices (stage 86, ADR 1080), then a slice for each place the installed packs
+  // suggest that the product does not hold.
+  expect(mine.landing).toBe("today");
+  // Its slices in its order, each with a place the caller has (a pack not installed here, as
+  // Jobs may not be, leaves its slice out).
+  const fixture = ["sales", "jobs", "bookings", "members"];
+  const theirs = mine.slices.map((s) => s.key).filter((key) => fixture.includes(key));
+  expect(theirs).toEqual(fixture.filter((key) => theirs.includes(key)));
+  expect(theirs).toEqual(expect.arrayContaining(["sales", "bookings", "members"]));
+  expect(mine.across).toEqual([
+    "inbox",
+    "people",
+    "organisations",
+    "payments",
+    "reports",
+    "settings",
+  ]);
+  // Every place once: the landing place, in one slice, or across (U2).
+  const placed = [mine.landing, ...mine.slices.flatMap((s) => s.places), ...mine.across];
+  expect([...placed].sort()).toEqual(mine.places.map((p) => p.key).sort());
+
+  // Across the top: Today, then each slice (on a phone, the row under the bar); Today is open.
+  await expect(sliceLink(page, "today")).toHaveAttribute("aria-current", "page");
+  if (isPhone(page)) {
+    const row = page.getByTestId("slice-links-phone").locator('a[data-testid^="slice-link-"]');
+    await expect(row).toHaveCount(mine.slices.length + 1);
+    // Each link is a 44px target (U10).
+    for (const height of await row.evaluateAll((links) =>
+      links.map((l) => l.getBoundingClientRect().height),
+    )) {
+      expect(height).toBeGreaterThanOrEqual(44);
+    }
+  }
+
+  const label = (key: string) => mine.places.find((p) => p.key === key)?.label ?? key;
+  const entries = (list: string) =>
+    page.getByTestId(list).locator('[data-testid^="place-nav-"]').getByRole("link");
+  // On Today the sidebar is the places across the business only.
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
   const nav = page.getByLabel("Main navigation");
-  // Each entry's link (its count, when it has one, is beside it).
-  const entries = page
-    .getByTestId("places-nav")
-    .locator('[data-testid^="place-nav-"]')
-    .getByRole("link");
-  // Exactly the host's places, in its order (U1, U3): the fixture's first, then the places the
-  // installed packs suggest that the product does not hold.
-  await expect(entries).toHaveText(mine.places.map((p) => p.label));
-  expect(mine.places.slice(0, 4).map((p) => p.label)).toEqual([
-    "Today",
-    "Inbox",
-    "People",
-    "Organisations",
-  ]);
-  // No entry twice (U2), and no machinery (U14): each is reached by its address and by search.
-  const labels = await entries.allTextContents();
-  expect(new Set(labels).size).toBe(labels.length);
+  await expect(entries("places-nav-across")).toHaveText(mine.across.map(label));
+  await expect(entries("places-nav")).toHaveCount(0);
+  // No machinery in any entry (U14): each is reached by its address and by search.
   for (const name of ["Extensions", "System status", "Assistant", "Trash", "Automations"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }
   // On a phone, every entry is a 44px target (U10).
   if (isPhone(page)) {
-    for (const box of await entries
-      .getByRole("link")
-      .evaluateAll((links) => links.map((l) => l.getBoundingClientRect().height))) {
-      expect(box).toBeGreaterThanOrEqual(44);
+    for (const height of await entries("places-nav-across").evaluateAll((links) =>
+      links.map((l) => l.getBoundingClientRect().height),
+    )) {
+      expect(height).toBeGreaterThanOrEqual(44);
     }
     await page.keyboard.press("Escape");
   }
+
+  // A slice's link opens its first place, and the sidebar is its places, its settings, then
+  // the places across.
+  const bookings = mine.slices.find((s) => s.key === "bookings");
+  if (!bookings) throw new Error("no Bookings slice");
+  await sliceLink(page, "bookings").click();
+  await expect(sliceLink(page, "bookings")).toHaveAttribute("aria-current", "page");
+  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await expect(entries("places-nav")).toHaveText(bookings.places.map(label));
+  await expect(entries("places-nav").first()).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("slice-settings-bookings")).toHaveText("Booking settings");
+  if (isPhone(page)) await page.keyboard.press("Escape");
 
   // People's tabs, over the routes that exist: To review opens Suggested contacts.
   // The fixture's three first; then what installed packs suggest for `people`.
@@ -78,7 +118,7 @@ test("an admin's menu is the preset's places in order, each once, with a place's
   await openPlace(page, "organisations");
   await expect(page).toHaveURL(/\/organisations$/);
   await expect(page.getByTestId("place-tabs")).toHaveCount(0);
-  await openPlace(page, "today");
+  await sliceLink(page, "today").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
 });
