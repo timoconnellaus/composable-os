@@ -56,6 +56,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { InlineEdit, InsertPoint } from "../ui-inline-edit/inline-edit.tsx";
 import { OutlineGroup, OutlineRow, OutlineSubRow, OutlineText } from "../ui-outline/outline.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
@@ -874,9 +875,9 @@ function SetCells({
         );
       })}
       {wrong ? (
-        <span className="basis-full text-xs text-destructive" role="alert" data-testid="fault">
+        <FieldError className="basis-full" data-testid="fault">
           {wrong.message}
-        </span>
+        </FieldError>
       ) : null}
     </>
   );

@@ -185,7 +185,7 @@ export function ProgramList({
                 if (out.programId) onOpen(out.programId);
               }}
             >
-              {t("gym.programs.import")}
+              {t("gym.programs.importText")}
             </Button>
           </div>
           {unread.length ? (

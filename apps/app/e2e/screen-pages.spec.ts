@@ -95,7 +95,13 @@ test("the program builder fits a phone, its set table too", { tag: "@phone" }, a
   await expect(page.locator("h1:visible")).toHaveCount(1);
   await expectBodyFits(page);
   // The item open: on a phone its sheet, at a desk the side panel; the set table inside the page.
-  await builder.getByTestId("item").filter({ visible: true }).first().click();
+  await builder
+    .getByTestId("item")
+    .filter({ visible: true })
+    .first()
+    .getByRole("button")
+    .first()
+    .click();
   const holder = isPhone(page) ? page.getByRole("dialog") : builder.getByTestId("item-panel");
   const cells = holder.locator('[data-slot="set-cell"]');
   await expect(cells).toHaveCount(5);

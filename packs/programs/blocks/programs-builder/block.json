@@ -29,12 +29,9 @@
   ],
   "dependsOn": [
     "ui-button",
-    "ui-card",
     "ui-input",
     "ui-select",
     "ui-textarea",
-    "ui-table",
-    "ui-checkbox",
     "ui-field",
     "programs-parts",
     "ui-alert",

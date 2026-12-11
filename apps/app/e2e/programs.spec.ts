@@ -44,9 +44,9 @@ async function addExercise(page: Page, builder: Locator, name: string) {
   await builder.getByRole("button", { name: "Add session" }).click();
   await builder.getByRole("button", { name: "Block", exact: true }).click();
   await builder.getByRole("button", { name: "Exercise", exact: true }).click();
-  await page.getByLabel("Add an item to block A").fill(name);
+  await page.getByRole("combobox", { name: "Add an item to block A" }).fill(name);
   await page.getByRole("option", { name }).click();
-  await expect(builder.getByTestId("item").first()).toContainText(name);
+  await expect(builder.getByTestId("item").filter({ visible: true }).first()).toContainText(name);
 }
 
 /** Publishes from the header's Publish (its sheet), then assigns to a client from the first day offered. */
@@ -100,7 +100,13 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(builder).toBeVisible();
   await addExercise(page, builder, rowName);
   // Its sets in the side panel: a cell typed in, a value it cannot keep said where it is.
-  await builder.getByTestId("item").first().click();
+  await builder
+    .getByTestId("item")
+    .filter({ visible: true })
+    .first()
+    .getByRole("button")
+    .first()
+    .click();
   const panel = builder.getByTestId("item-panel");
   const typeIn = async (label: string, value: string) => {
     await panel.locator('[data-slot="set-cell"]').filter({ hasText: label }).first().click();

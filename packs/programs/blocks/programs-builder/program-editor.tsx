@@ -31,6 +31,7 @@ import {
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   DropdownMenu,
@@ -174,7 +175,8 @@ export function ProgramEditor({
   const current = (versions.data?.items ?? []).find((v) => v.current) ?? null;
   const published = programs.usePublishedVersion(programId, Boolean(current));
   const kind = String(copy.program?.values.kind ?? "");
-  const forClasses = kind !== "client";
+  // Unknown until the program is read: no class types are asked for before then.
+  const forClasses = kind !== "" && kind !== "client";
   const classTypes = programs.useClassTypes(forClasses);
 
   const [view, setView] = useState<View>("sessions");
@@ -191,18 +193,26 @@ export function ProgramEditor({
   const people = programs.usePeople(search);
   const [startDate, setStartDate] = useState("");
   const [more, setMore] = useState(false);
+  const [justPublished, setJustPublished] = useState(false);
   const state = copy.state;
   const was = useRef(state);
   useEffect(() => {
     if (was.current !== "saved" && state === "saved") setSavedAt(formatClock(new Date()));
-    if (state === "unsaved") setSaid(null);
+    if (state === "unsaved") {
+      setSaid(null);
+      setJustPublished(false);
+    }
     was.current = state;
   }, [state]);
 
   if (copy.isPending || bankPage.isPending)
     return <p aria-busy="true">{t("gym.programs.loadingTheProgram")}</p>;
   if (copy.error || !copy.layout)
-    return <p role="alert">{t("gym.programs.weCouldNotLoadThisProgram")}</p>;
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>{t("gym.programs.weCouldNotLoadThisProgram")}</AlertTitle>
+      </Alert>
+    );
   const layout = copy.layout;
 
   // The bank's names, once the program's own exercises are read (else a missing one is unknown).
@@ -239,7 +249,11 @@ export function ProgramEditor({
     layout,
     names,
   );
-  const changed = !current || changes.length > 0 || state !== "saved";
+  // Just published, nothing is changed until the next edit (the versions read back after it).
+  const changed =
+    justPublished && state === "saved"
+      ? false
+      : !current || changes.length > 0 || state !== "saved";
   const status =
     said ?? statusWords({ state, savedAt, version: current?.version ?? null, changed });
   const identity = `${kindWords(kind)} · ${lengthWords(layout)}`;
@@ -287,8 +301,9 @@ export function ProgramEditor({
       });
       setSaid(t("gym.programs.publishedAsVersion", { version: out.version }));
       setSheet(null);
-      versions.refetch?.();
-      published.refetch?.();
+      setJustPublished(true);
+      await versions.refetch?.();
+      await published.refetch?.();
     } catch (error) {
       setSaid((error as { message?: string }).message ?? t("gym.programs.notPublished"));
     }

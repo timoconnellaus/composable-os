@@ -991,8 +991,8 @@ phone's height.
 desk's width and a phone's, and finds one visible `h1`. The build names the screens whose view
 holds a `PageHeader` (`screens-plugin.ts`); the page also looks at what the screen shows.
 
-**Example:** the exercise bank with its own header and no page title passes. A program open in the
-builder, which has no design yet, keeps "Program builder" as the page's title.
+**Example:** the exercise bank with its own header and no page title passes; so does a program open
+in the builder, whose header (BuilderView's) names the program, with no "Program builder" above it.
 
 **Source:** the owner's phone, the live gym app, 2026-12-11.
 

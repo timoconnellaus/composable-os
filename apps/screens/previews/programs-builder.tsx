@@ -13,7 +13,10 @@ const programs = createProgramsHooks(
     "record.get": handstandProgram,
     "record.list": listRead,
     "record.versions": versions,
-    "record.version": { ...(versions.items[0] as (typeof versions.items)[number]), values: handstandProgram.values },
+    "record.version": {
+      ...(versions.items[0] as (typeof versions.items)[number]),
+      values: handstandProgram.values,
+    },
     "access.mine": staffAccess,
   }),
 );

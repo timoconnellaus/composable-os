@@ -346,7 +346,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.holds": "Holds",
   "gym.programs.holdsHold": "{holds} × {seconds} s hold",
   "gym.programs.holdsIsANumberFrom2": "Holds is a number from 2 to 10",
-  "gym.programs.import": "Import",
+  "gym.programs.importText": "Import",
   "gym.programs.isNotInTheBank": "{name} is not in the exercise bank",
   "gym.programs.itsExercises": "Its exercises",
   "gym.programs.itsPhaseTakenOff": "Its phase taken off",
