@@ -454,7 +454,8 @@ const isUnderDomain = (host: string, domain: string) =>
 /** A native app's sign-in redirect's one shape: `<scheme>://staff-sign-in` (client-repo.ts). */
 const APP_REDIRECT = /^([a-z][a-z0-9+.-]{1,40}):\/\/staff-sign-in$/;
 /** The command-line tools' loopback sign-in (`cos … import`, ADR 0470): any port is allowed. */
-const LOOPBACK_REDIRECTS = ["http://127.0.0.1/cos-sign-in", "http://[::1]/cos-sign-in"];
+/** `cos … import`'s sign-in redirects (ADR 0455): every client allows them (issue #879). */
+export const LOOPBACK_REDIRECTS = ["http://127.0.0.1/cos-sign-in", "http://[::1]/cos-sign-in"];
 const NOT_APP_SCHEMES = new Set([
   "http",
   "https",
