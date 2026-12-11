@@ -30,6 +30,17 @@ export const setup = [
       values: { name: "Memberships and passes", order: 2, icon: "credit-card" },
     },
   },
+  // Equipment 0.2.0: an item's Place became Location, a pick-or-add list (the owner, 2026-12-11).
+  // A running gym's places are copied in once, each its own location, written one way; a new gym
+  // has none and this makes nothing. Safe to run again: an item with a location is left alone.
+  {
+    key: "equipment:location-from-place",
+    upgrade: true,
+    call: {
+      op: "fieldOptions.carry",
+      input: { object: "equipment.item", from: "place", to: "location" },
+    },
+  },
   // Content: the category the website's posts start in.
   {
     key: "content:category:news",

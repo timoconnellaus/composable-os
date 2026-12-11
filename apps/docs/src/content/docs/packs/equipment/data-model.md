@@ -30,7 +30,8 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
 | `category` | `select` | Category |   | one of `cardio`, `strength`, `free_weights`, `studio`, `wet_area`, `tool`, `test_gear`, `vehicle`, `other` |   |
-| `place` | `text` | Place |   |   | Where it is: a room, an area of the floor, a van. |
+| `location` | `select` | Location |   | one of | Where it is: a room, an area of the floor, a van. Pick one, or add a new one, which is then offered for every item. |
+| `place` | `text` | Place (before Location) |   | read-only | The free-text place an item had before Location, copied into Location once. |
 | `tag` | `text` | Tag |   |   | The code on its sticker. No two items in the register share one; an import matches on it. Given when the item is added; after that only a manager changes it (correctTag). |
 | `make` | `text` | Make |   |   |   |
 | `model` | `text` | Model |   |   |   |
@@ -67,7 +68,7 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
     "fields": [
       "name",
       "category",
-      "place",
+      "location",
       "tag"
     ]
   },
@@ -75,7 +76,7 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
     "read": [
       "name",
       "category",
-      "place",
+      "location",
       "state",
       "outSince"
     ],
