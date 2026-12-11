@@ -67,7 +67,9 @@ the sidebar with its settings link, then the places across the business. The own
 - **Classes**: Timetable (the Bookings pack's staff week, `bookings/timetable`; a class opens its
   class list; Book someone in), Bookings, Appointments, Weekly classes, Equipment (the register and
   faults); Class settings.
-- **Programs**: programs, the exercise bank, who has what, the builder.
+- **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
+  program opens in it to be edited where it stands; there is no generic list of programs), the
+  exercise bank, who has what.
 - **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
   settings.
 - **Events**: events and their tickets; Event settings.
@@ -116,6 +118,8 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1000](../../docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md): places and presets.
 - [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
+- [ADR 1260](../../docs/adr/1260-a-screen-as-a-records-page.md): a screen as the page of an
+  object's records. A link to a program opens the builder on it.
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 

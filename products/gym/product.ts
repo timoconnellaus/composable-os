@@ -106,10 +106,9 @@ export const gym = defineProduct({
         label: "Programs",
         icon: "dumbbell",
         holds: [
-          { list: "programs.program" },
+          { screen: "programs/builder" },
           { screen: "programs/bank" },
           { list: "programs.assignment", label: "Who has what" },
-          { screen: "programs/builder" },
         ],
       },
       {
