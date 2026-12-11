@@ -347,14 +347,10 @@ describe("copying to other weeks", () => {
 
   it("a copy moves on by the rule for each week between, and never past what a set may hold", () => {
     const copied = e.copyItemToWeeks(PRESS, A1, [1, 3], { kind: "percent", step: 2.5 });
-    const percents = (w: number) =>
-      copied.weeks[w]?.sessions[0]?.blocks[0]?.items[0]?.kind === "all"
-        ? (
-            copied.weeks[w]?.sessions[0]?.blocks[0]?.items[0] as {
-              exercises: { sets: SetTarget[] }[];
-            }
-          ).exercises[0]?.sets.map((set) => set.percent)
-        : null;
+    const percents = (w: number) => {
+      const item = copied.weeks[w]?.sessions[0]?.blocks[0]?.items[0];
+      return item?.kind === "all" ? item.exercises[0]?.sets.map((set) => set.percent) : null;
+    };
     expect(percents(1)).toEqual([62.5, 67.5, 72.5, 72.5]);
     expect(percents(3)).toEqual([67.5, 72.5, 77.5, 77.5]);
     // Week 3 was not chosen: nothing goes there.

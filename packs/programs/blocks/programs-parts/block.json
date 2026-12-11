@@ -30,7 +30,7 @@
     "week-box.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["ui-button", "ui-inline-edit", "ui-pressable", "ui-select", "ui-utils"],
+  "dependsOn": ["ui-button", "ui-inline-edit", "ui-pressable", "ui-utils"],
   "packages": {
     "lucide-react": "1.67.0"
   }

@@ -63,6 +63,7 @@ import {
   PlanRow,
   PlanTop,
 } from "../ui-plan-grid/plan-grid.tsx";
+import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
 import {
   Select,
   SelectContent,
@@ -70,7 +71,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
-import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
 import { PanelGroup } from "../ui-side-panel/side-panel.tsx";
 import {
   type BankEntry,

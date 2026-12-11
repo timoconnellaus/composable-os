@@ -75,6 +75,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { InlineEdit, InsertPoint } from "../ui-inline-edit/inline-edit.tsx";
 import { Input } from "../ui-input/input.tsx";
@@ -588,11 +589,7 @@ export function PrescriptionSets({
         countCell={!inRounds(block)}
         onWrong={setWrong}
       />
-      {wrong ? (
-        <span className="text-[13px] leading-4.5 text-destructive" data-testid="fault">
-          {wrong}
-        </span>
-      ) : null}
+      {wrong ? <FieldError data-testid="fault">{wrong}</FieldError> : null}
     </div>
   );
 }
