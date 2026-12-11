@@ -4,6 +4,7 @@ import { ValidationError } from "../errors.ts";
 import { type FieldOption, fieldStorage, mergeOptions } from "../extensions/schema.ts";
 import { getObject, listObjects, optionLabel, optionValue } from "../fields/index.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { visibleSource } from "../visibility/index.ts";
 
 const optionSchema = z.object({
   value: z.string().trim().min(1).max(100),
@@ -301,7 +302,7 @@ export const fieldOptionsCarry = defineOperation({
         field: "from",
       });
     }
-    if (!to || to.type !== "select" || !to.column || !target?.options?.editableOptions) {
+    if (to?.type !== "select" || !to.column || !target?.options?.editableOptions) {
       throw new ValidationError(
         `${input.object}.${input.to} is not a select field with editable options`,
         { field: "to" },
@@ -316,12 +317,14 @@ export const fieldOptionsCarry = defineOperation({
         field: "to",
       });
     }
-    // Every record with a text and no option yet, in the Trash too (it may come back).
-    const { rows } = await sql<{ id: string; text: string | null }>`SELECT id, ${sql.ref(
+    // Every live record with a text and no option yet, read through the seam (an admin reads
+    // them all). One in the Trash keeps its text: a second run after it comes back carries it.
+    const source = visibleSource(ctx, object, "r");
+    const { rows } = await sql<{ id: string; text: string | null }>`SELECT r.id AS id, r.${sql.ref(
       from.column,
-    )} AS text FROM ${sql.table(from.table)} WHERE ${sql.ref(to.column)} IS NULL AND ${sql.ref(
+    )} AS text FROM ${source} WHERE r.${sql.ref(to.column)} IS NULL AND r.${sql.ref(
       from.column,
-    )} IS NOT NULL ORDER BY id`.execute(ctx.db);
+    )} IS NOT NULL ORDER BY r.id`.execute(ctx.db);
     // One option per text, case not counted, named as most records wrote it (of those as many,
     // the first read).
     const groups = new Map<string, { names: Map<string, number>; ids: string[] }>();
