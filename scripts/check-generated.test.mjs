@@ -20,6 +20,14 @@ import {
   SNAPSHOT_FIX,
 } from "./check-generated.mjs";
 
+// CI's quick check skips the generated-files check, and the Postgres core's contract test needs,
+// on a change that reaches neither core nor the products (COS_SKIP_GENERATED,
+// .github/workflows/ci.yml, as scripts/i747.test.mjs): the tests that run those suites skip with it.
+const skipped = process.env.COS_SKIP_GENERATED === "1";
+const needsSuites = skipped
+  ? { skip: "COS_SKIP_GENERATED: the change reaches neither core nor the products" }
+  : {};
+
 const work = mkdtempSync(join(tmpdir(), "check-generated-"));
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
@@ -58,6 +66,7 @@ function contractDir(name, change) {
 }
 
 before(async () => {
+  if (skipped) return;
   const computed = await computeContract();
   assert.equal(computed.error, undefined, computed.error);
   contract = computed.contract;
@@ -68,41 +77,49 @@ test("pnpm lint runs the check and its test", () => {
   assert.match(pkg.scripts.lint, /scripts\/check-generated\.test\.mjs/);
 });
 
-test("a stale expanded-objects snapshot fails, names the file and its fix, and is not rewritten", async () => {
-  const file = staleSnapshot("stale.json");
-  const before = readFileSync(file, "utf8");
-  const problems = await checkSnapshot({ snapshot: file });
-  assert.equal(problems.length, 1);
-  assert.equal(problems[0].file, file);
-  assert.match(problems[0].what, /stale/);
-  assert.equal(problems[0].fix, SNAPSHOT_FIX);
-  assert.equal(readFileSync(file, "utf8"), before, "the check never updates the snapshot");
-});
+test(
+  "a stale expanded-objects snapshot fails, names the file and its fix, and is not rewritten",
+  needsSuites,
+  async () => {
+    const file = staleSnapshot("stale.json");
+    const before = readFileSync(file, "utf8");
+    const problems = await checkSnapshot({ snapshot: file });
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0].file, file);
+    assert.match(problems[0].what, /stale/);
+    assert.equal(problems[0].fix, SNAPSHOT_FIX);
+    assert.equal(readFileSync(file, "utf8"), before, "the check never updates the snapshot");
+  },
+);
 
-test("a fresh expanded-objects snapshot passes", async () => {
+test("a fresh expanded-objects snapshot passes", needsSuites, async () => {
   assert.deepEqual(await checkSnapshot({ snapshot: freshSnapshot("fresh.json") }), []);
 });
 
-test("a stale API contract file fails, named with its fix, and is not rewritten", async () => {
-  const dir = contractDir("stale-contract", {
-    staff: (c) => {
-      c.operations.pop();
-    },
-    roles: (c) => {
-      c.roles[0].label = "A role no pack declares";
-    },
-  });
-  const before = readFileSync(join(dir, "staff.json"), "utf8");
-  const problems = await checkContract({ contractDir: dir, contract });
-  assert.deepEqual(
-    problems.map((p) => p.file),
-    [join(dir, "staff.json"), join(dir, "roles.json")],
-  );
-  for (const p of problems) assert.equal(p.fix, CONTRACT_FIX);
-  assert.equal(readFileSync(join(dir, "staff.json"), "utf8"), before);
-});
+test(
+  "a stale API contract file fails, named with its fix, and is not rewritten",
+  needsSuites,
+  async () => {
+    const dir = contractDir("stale-contract", {
+      staff: (c) => {
+        c.operations.pop();
+      },
+      roles: (c) => {
+        c.roles[0].label = "A role no pack declares";
+      },
+    });
+    const before = readFileSync(join(dir, "staff.json"), "utf8");
+    const problems = await checkContract({ contractDir: dir, contract });
+    assert.deepEqual(
+      problems.map((p) => p.file),
+      [join(dir, "staff.json"), join(dir, "roles.json")],
+    );
+    for (const p of problems) assert.equal(p.fix, CONTRACT_FIX);
+    assert.equal(readFileSync(join(dir, "staff.json"), "utf8"), before);
+  },
+);
 
-test("a missing API contract file fails too", async () => {
+test("a missing API contract file fails too", needsSuites, async () => {
   const dir = contractDir("missing-contract");
   writeFileSync(join(dir, "practitioner.json"), "not json");
   const problems = await checkContract({ contractDir: dir, contract });
@@ -112,14 +129,18 @@ test("a missing API contract file fails too", async () => {
   );
 });
 
-test("a fresh API contract passes, and the committed files are the registry's", async () => {
-  assert.deepEqual(
-    await checkContract({ contractDir: contractDir("fresh-contract"), contract }),
-    [],
-  );
-  assert.deepEqual(CONTRACT_FILES.length, 5);
-  assert.equal(CONTRACT_DIR, "packages/core/api/v1");
-});
+test(
+  "a fresh API contract passes, and the committed files are the registry's",
+  needsSuites,
+  async () => {
+    assert.deepEqual(
+      await checkContract({ contractDir: contractDir("fresh-contract"), contract }),
+      [],
+    );
+    assert.deepEqual(CONTRACT_FILES.length, 5);
+    assert.equal(CONTRACT_DIR, "packages/core/api/v1");
+  },
+);
 
 test("the report names each stale file and the command that fixes it", () => {
   const text = report([

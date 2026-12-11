@@ -593,13 +593,25 @@ test("a coach's browser is refused a server function its role does not reach", a
     body: string | null;
   };
   const calls: Call[] = [];
-  // Each button's own call (Refresh also asks for the session, which a coach may).
+  // Each button's own call (Refresh also asks for the session, which a coach may, and reruns the
+  // shell's loaders, whose operations are POSTs too: the workflow's call is system.ts's own).
+  const fileOf = (r: Answer) => {
+    const id = new URL(r.url()).pathname.slice("/_serverFn/".length);
+    try {
+      return String(JSON.parse(Buffer.from(id, "base64url").toString("utf8")).file ?? "");
+    } catch {
+      return "";
+    }
+  };
   const theirs: [string, (r: Answer) => Promise<boolean>][] = [
     [
       "Refresh",
       async (r) => r.request().method() === "GET" && /schemaVersion/.test(await r.text()),
     ],
-    ["Run workflow", async (r) => r.request().method() === "POST"],
+    [
+      "Run workflow",
+      async (r) => r.request().method() === "POST" && fileOf(r).includes("/server/system.ts"),
+    ],
   ];
   for (const [button, mine] of theirs) {
     const [response] = await Promise.all([
