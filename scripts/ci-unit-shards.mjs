@@ -110,9 +110,37 @@ export const OUTSIDE_SAFE = [
   /^docs\//,
   /^[^/]+\.md$/,
   /^\.(kim|claude)\//,
+  // The design files (FigCraft, exported pictures, the design tools) and the skills: no unit test
+  // reads them (`check-skills-version` in `pnpm lint` checks the skills).
+  /^design\//,
+  /^skills\//,
   /^(package\.json|biome\.json|orca\.yaml|LICENSE|NOTICE)$/,
   /^scripts\/[^/]+\.test\.mjs$/,
 ];
+
+/**
+ * A change that only touches how things look: styles, pictures, documents, the docs site and the
+ * screens' previews, tests and end-to-end specs, and components (`.tsx`) outside the packages that hold the rules (core, db,
+ * auth, the runner) and outside server functions. Such a change runs only the tests of the packages
+ * it touches, not of every package that depends on them (ADR 1170, amended 2026-12-11): a block's
+ * or a shared part's look is not something core's, the runner's or the products' suites test, and
+ * Typecheck still checks every package that uses it. The nightly and the release run everything.
+ */
+export const LOOK_ONLY = [
+  /\.(css|png|jpe?g|gif|svg|webp|avif|ico|woff2?|md|mdx)$/,
+  /^apps\/(docs|screens)\//,
+];
+const RULES_PACKAGES = /^(packages\/(core|db|auth)|apps\/runner)\//;
+const SERVER_CODE = /(\.server\.|\.public\.|\/server\/|\/functions\/)/;
+
+/** Whether `file` changes only how things look (LOOK_ONLY, above). */
+export function lookOnly(file) {
+  if (OUTSIDE_SAFE.some((re) => re.test(file))) return true;
+  if (LOOK_ONLY.some((re) => re.test(file))) return true;
+  // A test or an end-to-end spec: its own package's tests run, and nothing depends on it.
+  if (/\.(test|spec)\.[cm]?[jt]sx?$/.test(file) || /(^|\/)e2e\//.test(file)) return true;
+  return file.endsWith(".tsx") && !RULES_PACKAGES.test(file) && !SERVER_CODE.test(file);
+}
 
 /**
  * Packages whose test task (turbo.json's `<package>#test`) reads files outside the package
@@ -137,12 +165,19 @@ export function rootInputs(turbo) {
 /**
  * The packages whose tests a change can reach, or null when every shard must run. `files`: the
  * changed files (null when the diff is unknown); `packages`: every workspace package's path;
- * `affected`: what `turbo ls --affected` names; `turbo`: turbo.json.
+ * `affected`: what `turbo ls --affected` names; `turbo`: turbo.json; `names`: each package's
+ * name by its path (without it, a look-only change is treated as any other).
  */
-export function affectedTestPackages({ files, packages, affected, turbo }) {
+export function affectedTestPackages({ files, packages, affected, turbo, names }) {
   if (!files || files.length === 0) return null;
   const inPackage = (f) => packages.some((p) => f.startsWith(`${p}/`));
   if (files.some((f) => !inPackage(f) && !OUTSIDE_SAFE.some((re) => re.test(f)))) return null;
+  // A change to how things look: only the packages it touches (`names`: path to package name).
+  if (names && files.every(lookOnly)) {
+    const owner = (f) =>
+      packages.filter((p) => f.startsWith(`${p}/`)).sort((a, b) => b.length - a.length)[0];
+    return [...new Set(files.map(owner).filter(Boolean).map((p) => names[p] ?? p))].sort();
+  }
   const reached = new Set(affected);
   for (const [pkg, matches] of rootInputs(turbo)) {
     if (files.some(matches)) reached.add(pkg);
@@ -298,9 +333,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     // The changed files on stdin; turbo's own diff base from TURBO_SCM_BASE and TURBO_SCM_HEAD.
     const files = readFileSync(0, "utf8").split("\n").filter(Boolean);
     const ls = (extra) => JSON.parse(turbo(["exec", "turbo", "ls", ...extra, "--output=json"]));
+    const items = ls([]).packages.items;
     const only = affectedTestPackages({
       files,
-      packages: ls([]).packages.items.map((p) => p.path),
+      packages: items.map((p) => p.path),
+      names: Object.fromEntries(items.map((p) => [p.path, p.name])),
       affected: ls(["--affected"]).packages.items.map((p) => p.name),
       turbo: JSON.parse(readFileSync(new URL("../turbo.json", import.meta.url), "utf8")),
     });

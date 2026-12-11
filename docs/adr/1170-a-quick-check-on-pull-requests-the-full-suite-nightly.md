@@ -2,6 +2,18 @@
 
 Status: accepted, 2026-12-07 (`ci/nightly-full-suite`). Amends [ADR 0630](0630-ci-on-namespace-runners.md).
 
+_Amended 2026-12-11 (the owner: "I want to be able to do lots of little UI fixes in PRs and not run
+unnecessary CI"): `design/` and `skills/` join `OUTSIDE_SAFE` (no unit test reads them; lint checks
+the skills), and a **look-only change** runs only the tests of the packages it touches, not of
+every package that depends on them or reads its files. A file is look-only when it is a style, a
+picture, a document, the docs site or the screens' previews, a test or an end-to-end spec, or a
+component (`.tsx`) outside core, db, auth and the runner and outside server functions
+(`lookOnly` in `scripts/ci-unit-shards.mjs`). One other file makes the whole change an ordinary
+one. Lint and Typecheck still run in full, and the nightly and the release run everything. Replayed
+on recent pull requests: a fix to a block and an e2e spec (#887) runs the app's two shards and
+"the rest" instead of nine shards with the runner's three; a design-tools change (#882) runs "the
+rest" instead of every shard._
+
 _Amended 2026-12-08: the factory is retired. `OUTSIDE_SAFE` no longer names `.factory/`, which is
 gone; the agents' settings and `.kim/` stay._
 
