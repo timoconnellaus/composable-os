@@ -51,7 +51,10 @@ installed from a release bundle or a fork ([ADR 0012](adr/0012-distribution.md))
 owns the root of trust: identity, the approval pipeline's floor, the operations registry and the
 gatekeepers.
 
-- **`app` Worker**: TanStack Start (SSR + server functions) with shadcn/ui, plus `/mcp`.
+- **`app` Worker**: TanStack Start (SSR + server functions) with shadcn/ui, plus `/mcp`. Pages
+  get their data in route loaders that fill TanStack Query's cache on hover; the session, the menu
+  and the objects are cached for minutes and asked for again after a write that changes them
+  ([ADR 1250](adr/1250-staff-app-navigation-from-the-query-cache.md)).
 - **`runner` Worker**: runs extension code, automations and Workflows. Its main module
   (`apps/runner/src/index.ts`) is shells that load the runner's code (`src/runner.ts`) at the
   isolate's first event, so the global scope Cloudflare times at upload stays small
