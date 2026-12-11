@@ -9,7 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { gatekeeperBaseUrl, isCallbackHostname, isCallbackRequest } from "../src/callbacks.ts";
 import { ENV_NAMES } from "../src/client-env-names.ts";
 import { ClientDirectory, envNameUse } from "../src/client-environment.ts";
-import { buildClientEnvironment } from "../src/client-environment-build.ts";
+import { buildClientEnvironment, withLoopbackRedirects } from "../src/client-environment-build.ts";
 import type { CrmDb } from "../src/handle.ts";
 import type { ClientId, ClientRecord } from "../src/registry.ts";
 import { base64url, hex, SEALING_SUITE } from "../src/registry-hpke.ts";
@@ -661,7 +661,8 @@ describe("addresses", () => {
     expect(b.BETTER_AUTH_URL).toBe("https://gym-b-admin.fleet.example");
     expect(b.CUSTOMER_AUTH_URL).toBe("https://gym-b-admin.fleet.example");
     expect("DESK_HOSTNAME" in b).toBe(false);
-    expect("NATIVE_REDIRECT_URIS" in b).toBe(false);
+    // Never the host's own native redirects; only `cos … import`'s loopback ones (issue #879).
+    expect(b.NATIVE_REDIRECT_URIS).toBe("http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in");
     for (const value of Object.values(a)) {
       if (typeof value === "string") expect(value).not.toContain("the-host-wide");
     }
@@ -1048,3 +1049,12 @@ function deepText(value: unknown, seen = new Set<unknown>()): string {
     .map(([k, v]) => ` ${k}${deepText(v, seen)}`)
     .join("");
 }
+
+describe("a client's native redirects (issue #879)", () => {
+  it("always allow cos … import's loopback sign-in, beside the client's own app's, once each", () => {
+    expect(withLoopbackRedirects("")).toBe("http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in");
+    expect(withLoopbackRedirects("gymapp://staff-sign-in, http://127.0.0.1/cos-sign-in")).toBe(
+      "gymapp://staff-sign-in,http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in",
+    );
+  });
+});

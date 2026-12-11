@@ -486,6 +486,9 @@ describe("a bespoke product's menu", () => {
     expect(text).toContain("menu:");
     expect(text).toContain('"label": "Classes"');
     expect(text).toContain('packs: ["bookings","content","courses"');
+    // And its staff theme (ADR 1041 as amended 2026-12-11), which the host and the phone wear.
+    expect(text).toContain('theme: "Gym",');
+    expect(copied.output).toContain("Its staff apps wear its theme too: Gym.");
   });
 
   it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {

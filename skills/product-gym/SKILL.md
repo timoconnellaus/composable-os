@@ -92,6 +92,16 @@ types), Courses, Events (ticket types), Shop (delivery), Team (duties, sections)
 (categories, help topics). Rostering's own Team settings screen (the trades' page) is left out:
 a gym sets Rostering on Settings, under Team.
 
+## Theme
+
+The staff app wears the `Gym` brand, on the web and the phone: `theme: "Gym"` in `product.ts`
+(the navy frame, the lime main action, round buttons, bold capital headings; light and dark, as
+each person chooses). The colours are the library's (`design/tokens/tokens.css`,
+`[data-brand="Gym"]`); change them in the design library, never in the app. A gym's own brand
+(`Ghetto Movement`) is its member app's and website's; the staff app never takes it, only its
+logo and accent ([ADR 1041](../../docs/adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md),
+amended 2026-12-11).
+
 ## Decisions
 
 The reasons are written elsewhere; read them, do not copy them here.
@@ -109,7 +119,7 @@ The reasons are written elsewhere; read them, do not copy them here.
 
 ## Where things live
 
-- `products/gym/product.ts`: packs, menu, words.
+- `products/gym/product.ts`: packs, menu, words, theme.
 - `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
   sections, two help topics, the News category).
 - `packages/demo-data/src/gym`: the demo gym.

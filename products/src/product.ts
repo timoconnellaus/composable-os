@@ -90,11 +90,33 @@ export interface Menu {
   recordTabs?: Record<string, MenuRecordTab[]>;
 }
 
+/**
+ * The themes a product's staff app may wear (design/README.md, A product's theme): modes of the
+ * library's Brand that belong to a product, never a client's own (`Ghetto Movement`), which the
+ * staff app never takes. Each is a `[data-brand]` block of design/tokens/tokens.css and a brand of
+ * blocks/native-base/brands.ts, so the web and the phone wear the same one.
+ */
+export const PRODUCT_THEMES = ["Gym", "Tradies"] as const;
+
+/** One of the product themes: `Gym`, `Tradies`. */
+export type ProductTheme = (typeof PRODUCT_THEMES)[number];
+
+/** Whether a value names a product theme. */
+export function isProductTheme(value: unknown): value is ProductTheme {
+  return typeof value === "string" && (PRODUCT_THEMES as readonly string[]).includes(value);
+}
+
 export interface Product {
   /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
   id: string;
   /** The kind of business, for an operator choosing one: "Gym". */
   label: string;
+  /**
+   * The theme its staff app wears, on the web and the phone (ADR 1041 as amended 2026-12-11): a
+   * mode of the library's Brand (`PRODUCT_THEMES`), light and dark. Left out: the default look
+   * (Composable OS). A client's own brand never replaces it; its logo and accent sit over it.
+   */
+  theme?: ProductTheme;
   /**
    * The packs it runs, each with what it requires. For each, every screen and list that suggests a
    * place, every set-up list and the pack's settings must be held by the menu or named in

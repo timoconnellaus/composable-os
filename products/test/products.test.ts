@@ -376,6 +376,8 @@ describe("a release changing a product (stage 81 step 4)", () => {
       retiredFeatures: {},
       menu: JSON.parse(JSON.stringify(gym.menu)),
       setup: (gym.setup ?? []).map((e) => e.key),
+      // Its staff theme (ADR 1041 as amended 2026-12-11), which `cos product copy` writes.
+      theme: "Gym",
     });
     // A retired pack is carried as the product says it (stage 81 step 4).
     expect(carried.fixture).toMatchObject({ label: "Fixture", retired: ["offers"] });
