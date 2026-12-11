@@ -16,15 +16,28 @@ import { type ActivityType, toTimelineItem } from "#/components/record/adapters"
 import { TimelineEntry, TimelineFilter, TimelineSkeleton } from "#/components/record/timeline";
 import { parseFilter } from "#/components/views/view-state";
 import { useRecordCount } from "#/lib/count";
-import { useInfiniteOp } from "#/lib/query";
+import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/activity")({
   validateSearch: (search: Record<string, unknown>): { filter?: Filter } => {
     const filter = parseFilter(search.filter);
     return filter ? { filter } : {};
   },
+  loaderDeps: ({ search }) => ({ filter: search.filter }),
+  // The feed's first page, warmed on hover (in the browser; ADR 1250).
+  loader: ({ context, deps }) =>
+    preloadInfiniteOp(context.queryClient, "activity.list", activityInput(deps.filter)),
   component: ActivityPage,
 });
+
+/** The feed's input for a filter. */
+function activityInput(filter: Filter | undefined) {
+  return {
+    ...(filter ? { filter } : {}),
+    sort: { field: "occurredAt", direction: "desc" as const },
+    limit: 30,
+  };
+}
 
 function ActivityPage() {
   const { user } = Route.useRouteContext();
@@ -41,12 +54,7 @@ function ActivityPage() {
     return parts.length === 1 ? parts[0] : { and: parts };
   }, [types, mineOnly, user.id, linked]);
 
-  const input = {
-    ...(filter ? { filter } : {}),
-    sort: { field: "occurredAt", direction: "desc" as const },
-    limit: 30,
-  };
-  const feed = useInfiniteOp("activity.list", input);
+  const feed = useInfiniteOp("activity.list", activityInput(filter));
   const items = useMemo(
     () => feed.data?.pages.flatMap((p) => p.items.map(toTimelineItem)) ?? [],
     [feed.data],

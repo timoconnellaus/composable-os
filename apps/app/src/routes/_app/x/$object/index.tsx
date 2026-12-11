@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 import { ListToolbar } from "@composable-os/ui/components/page-layout";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BoxIcon, DownloadIcon, EllipsisIcon, PlusIcon, UploadIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -19,7 +18,13 @@ import { toast } from "sonner";
 import { useManualAutomations } from "#/components/automations/hooks";
 import { AutomationBulkActions } from "#/components/automations/record-automations";
 import { ColumnPicker } from "#/components/data-table/column-picker";
-import { DataTable, type ListPage, type ListPageRequest } from "#/components/data-table/data-table";
+import {
+  DataTable,
+  type ListPage,
+  type ListPageRequest,
+  listFields,
+  listQueryOptions,
+} from "#/components/data-table/data-table";
 import { EmptyState } from "#/components/empty-state";
 import { CreateRecordDialog } from "#/components/fields/create-record-dialog";
 import { FieldDisplay } from "#/components/fields/field-widgets";
@@ -33,32 +38,87 @@ import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
   parseViewSearchLoose,
+  searchToViewState,
   useViewState,
   type ViewDefaults,
   type ViewSearch,
 } from "#/components/views/view-state";
-import { useRecordCount } from "#/lib/count";
+import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { callOp } from "#/lib/operations";
-import { errorMessage } from "#/lib/query";
-import { type ObjectInfo, toObjectDefinition, useObjectInfo } from "#/lib/schema";
-
-export const Route = createFileRoute("/_app/x/$object/")({
-  validateSearch: (search: Record<string, unknown>): ViewSearch => parseViewSearchLoose(search),
-  component: ExtensionListPage,
-});
+import { errorMessage, readCached } from "#/lib/query";
+import {
+  type ObjectInfo,
+  schemaObjectsQuery,
+  toObjectDefinition,
+  useSuspenseSchemaObjects,
+} from "#/lib/schema";
 
 type Row = Record<string, unknown> & { id: string };
 
+/** What the list of one object shows by default and how it reads a page: the loader's and the page's. */
+function listSetup(info: ObjectInfo) {
+  const definition = toObjectDefinition(info);
+  const available = [
+    // The host's own bookkeeping (internal fields) is never a column (U14).
+    ...info.fields
+      .filter((f) => f.extension && !f.internal && !f.options?.snapshotOf)
+      .map((f) => f.name),
+    "createdAt",
+    "updatedAt",
+  ];
+  const defaults: ViewDefaults = { sort: definition.defaultSort, columns: available.slice(0, 6) };
+  const titleField = definition.titleField ?? "id";
+  const fetchPage = async (input: ListPageRequest): Promise<ListPage<Row>> => {
+    const fields = input.fields.filter((f) => !["createdAt", "updatedAt", "id"].includes(f));
+    const page = await callOp("record.list", { ...input, fields, object: info.name });
+    return {
+      items: page.items.map((r) => ({
+        ...r.values,
+        id: r.id,
+        title: r.title,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+      })),
+      nextCursor: page.nextCursor,
+    };
+  };
+  return { definition, available, defaults, titleField, fetchPage };
+}
+
+const listKey = (object: string) => ["op", "record.list", object] as const;
+
+export const Route = createFileRoute("/_app/x/$object/")({
+  validateSearch: (search: Record<string, unknown>): ViewSearch => parseViewSearchLoose(search),
+  // Rendered in the browser only: its data is read there, never in the server render (ADR 1250).
+  ssr: false,
+  loaderDeps: ({ search }) => ({ search }),
+  // The objects (awaited: the page is drawn from them), then the first page and the count, warmed
+  // on hover so the list opens with its rows.
+  loader: async ({ context, params, deps }) => {
+    const { objects } = await readCached(context.queryClient, schemaObjectsQuery());
+    const info = objects.find((o) => o.name === params.object);
+    if (!info) return;
+    const { definition, available, defaults, titleField, fetchPage } = listSetup(info);
+    const state = searchToViewState(definition, deps.search, defaults);
+    void context.queryClient.ensureQueryData(countQueryOptions(info.name, state.filter));
+    if (state.type !== "table") return;
+    const { fields } = listFields(definition, state.columns, available, [titleField]);
+    void context.queryClient.ensureInfiniteQueryData(
+      listQueryOptions({
+        queryKey: listKey(info.name),
+        fetchPage,
+        filter: state.filter,
+        sort: state.sort,
+        fields,
+      }),
+    );
+  },
+  component: ExtensionListPage,
+});
+
 function ExtensionListPage() {
   const { object: name } = Route.useParams();
-  const { object, isPending } = useObjectInfo(name);
-  if (isPending) {
-    return (
-      <PageLayout title={<Skeleton className="h-7 w-40" />}>
-        <Skeleton className="h-64 w-full" />
-      </PageLayout>
-    );
-  }
+  const object = useSuspenseSchemaObjects().data.objects.find((o) => o.name === name);
   if (!object) {
     return (
       <PageLayout title="Not found">
@@ -74,27 +134,14 @@ function ExtensionListPage() {
 }
 
 function ObjectList({ info }: { info: ObjectInfo }) {
-  const definition: ObjectDefinition = useMemo(() => toObjectDefinition(info), [info]);
+  const setup = useMemo(() => listSetup(info), [info]);
+  const { available, defaults, fetchPage } = setup;
+  const definition: ObjectDefinition = setup.definition;
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/x/$object/" });
   const setSearch = useCallback(
     (update: (current: ViewSearch) => ViewSearch) => navigate({ search: update, replace: true }),
     [navigate],
-  );
-  const available = useMemo(
-    () => [
-      // The host's own bookkeeping (internal fields) is never a column (U14).
-      ...info.fields
-        .filter((f) => f.extension && !f.internal && !f.options?.snapshotOf)
-        .map((f) => f.name),
-      "createdAt",
-      "updatedAt",
-    ],
-    [info],
-  );
-  const defaults: ViewDefaults = useMemo(
-    () => ({ sort: definition.defaultSort, columns: available.slice(0, 6) }),
-    [definition, available],
   );
   const view = useViewState({ object: definition, defaults, search, setSearch });
   const [creating, setCreating] = useState(false);
@@ -123,24 +170,6 @@ function ObjectList({ info }: { info: ObjectInfo }) {
       setExporting(false);
     }
   }
-
-  const fetchPage = useCallback(
-    async (input: ListPageRequest): Promise<ListPage<Row>> => {
-      const fields = input.fields.filter((f) => !["createdAt", "updatedAt", "id"].includes(f));
-      const page = await callOp("record.list", { ...input, fields, object: info.name });
-      return {
-        items: page.items.map((r) => ({
-          ...r.values,
-          id: r.id,
-          title: r.title,
-          createdAt: r.createdAt,
-          updatedAt: r.updatedAt,
-        })),
-        nextCursor: page.nextCursor,
-      };
-    },
-    [info.name],
-  );
 
   const renderCell = useMemo(() => {
     const cells: Record<string, (row: Row) => React.ReactNode> = {};
@@ -249,7 +278,7 @@ function ObjectList({ info }: { info: ObjectInfo }) {
         <DataTable<Row>
           object={definition}
           label={plural}
-          queryKey={["op", "record.list", info.name]}
+          queryKey={listKey(info.name)}
           fetchPage={fetchPage}
           columns={view.state.columns}
           availableColumns={available}

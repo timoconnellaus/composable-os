@@ -33,9 +33,16 @@ import {
 } from "#/components/record/organisation-picker";
 import { jobChangeEvidence } from "#/components/suggestions/evidence";
 import { formatDateTime, formatRelative } from "#/lib/format";
-import { errorMessage, useOp, useOpMutation } from "#/lib/query";
+import { errorMessage, preloadOp, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/suggested-contacts")({
+  // Both lists, read on hover (in the browser): the page opens with them (ADR 1250).
+  loader: async ({ context }) => {
+    await Promise.all([
+      preloadOp(context.queryClient, "suggestedContact.list", { limit: 100 }),
+      preloadOp(context.queryClient, "jobChange.list", { limit: 200 }),
+    ]);
+  },
   component: SuggestedContactsPage,
 });
 

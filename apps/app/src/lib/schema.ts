@@ -3,13 +3,27 @@
 // generic DataTable, FilterBuilder and ColumnPicker take.
 import type { FieldInfo, ObjectInfo } from "@composable-os/core";
 import type { FieldDefinition, FieldType, ObjectDefinition } from "@composable-os/core/client";
-import { useOp } from "./query.ts";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { opQueryOptions, useOp } from "./query.ts";
 
 export type { FieldInfo, ObjectInfo };
 
-/** All objects, cached for a minute (schema changes come with extension installs). */
+/**
+ * All objects (`schema.objects`), shared by route loaders and components. Kept for minutes: the
+ * schema changes with what is installed, and a write that installs asks again (SHELL_WRITES,
+ * lib/query.ts; ADR 1250).
+ */
+export const schemaObjectsQuery = () =>
+  opQueryOptions("schema.objects", {}, { staleTime: 5 * 60_000 });
+
+/** All objects. */
 export function useSchemaObjects() {
-  return useOp("schema.objects", {}, { staleTime: 60_000 });
+  return useQuery(schemaObjectsQuery());
+}
+
+/** All objects, already in the cache (the route's loader awaited `schemaObjectsQuery`). */
+export function useSuspenseSchemaObjects() {
+  return useSuspenseQuery(schemaObjectsQuery());
 }
 
 export function useObjectInfo(name: string): {

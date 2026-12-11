@@ -24,7 +24,7 @@ import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
 import { formatDate } from "#/lib/format";
 import { formatMoney } from "#/lib/money";
-import { useInfiniteOp } from "#/lib/query";
+import { preloadInfiniteOp, useInfiniteOp } from "#/lib/query";
 
 type SubscriptionsView = "all" | "trials" | "failing" | "ending" | "offers";
 const VIEWS: readonly SubscriptionsView[] = ["all", "trials", "failing", "ending", "offers"];
@@ -57,6 +57,12 @@ export const Route = createFileRoute("/_app/subscriptions/")({
     VIEWS.includes(search.view as SubscriptionsView) && search.view !== "all"
       ? { view: search.view as SubscriptionsView }
       : {},
+  loaderDeps: ({ search }) => ({ view: search.view ?? "all" }),
+  // The tab's first page, warmed on hover (in the browser; ADR 1250).
+  loader: ({ context, deps }) => {
+    if (deps.view === "offers") return;
+    preloadInfiniteOp(context.queryClient, "subscription.list", subscriptionsInput(deps.view));
+  },
   component: SubscriptionsPage,
 });
 
@@ -93,9 +99,10 @@ function SubscriptionsPage() {
   );
 }
 
-function SubscriptionsTable({ view }: { view: ListView }) {
+/** One tab's list input. */
+function subscriptionsInput(view: ListView): ListInput {
   const filter = FILTERS[view];
-  const input: ListInput = {
+  return {
     ...(filter ? { filter } : {}),
     sort:
       view === "failing"
@@ -105,7 +112,10 @@ function SubscriptionsTable({ view }: { view: ListView }) {
           : { field: "currentPeriodEnd", direction: "asc" },
     limit: 50,
   };
-  const list = useInfiniteOp("subscription.list", input);
+}
+
+function SubscriptionsTable({ view }: { view: ListView }) {
+  const list = useInfiniteOp("subscription.list", subscriptionsInput(view));
   const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
 
   if (list.isPending) {

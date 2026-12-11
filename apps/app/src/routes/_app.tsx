@@ -11,6 +11,7 @@ import {
   SidebarTrigger,
 } from "@composable-os/ui/components/sidebar";
 import { cn } from "@composable-os/ui/lib/utils";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   Link,
@@ -46,14 +47,15 @@ import { CreatePersonDialog } from "../components/people/create-person-dialog.ts
 import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs } from "../components/places/place-tabs.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
+import { readMyScreens } from "../components/screens/screens.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
 import { CreateTaskDialog } from "../components/tasks/create-task-dialog.tsx";
 import { UserMenu } from "../components/user-menu.tsx";
 import { formatDateTime } from "../lib/format.ts";
 import { useHotkey } from "../lib/hotkeys.ts";
-import { callOp } from "../lib/operations.ts";
-import { splitRoute } from "../lib/places.ts";
-import { getSession } from "../server/session.public.ts";
+import { readMyPlaces, splitRoute } from "../lib/places.ts";
+import { schemaObjectsQuery } from "../lib/schema.ts";
+import { readSession } from "../lib/session.ts";
 
 /**
  * For a fixed-role account: where a record's page `/x/<object>/<id>` opens instead, the route of a
@@ -61,11 +63,15 @@ import { getSession } from "../server/session.public.ts";
  * or null. It asks the host the one question such an account may ask (`screens.mine`); nothing
  * here decides who may read the record: the screen's own calls are the host's to answer.
  */
-async function recordScreenFor(pathname: string): Promise<string | null> {
+async function recordScreenFor(
+  client: QueryClient,
+  userId: string,
+  pathname: string,
+): Promise<string | null> {
   const match = /^\/x\/([a-z][a-z0-9]*\.[a-z][a-z0-9]*)\/([A-Za-z0-9_-]{1,64})\/?$/.exec(pathname);
   if (!match) return null;
   const [, object, id] = match as unknown as [string, string, string];
-  const mine = await callOp("screens.mine", {}).catch(() => null);
+  const mine = await readMyScreens(client, userId).catch(() => null);
   const screen = mine?.screens.find((s) => s.record?.object === object);
   if (!screen) return null;
   return `/s/${encodeURIComponent(screen.pack)}/${encodeURIComponent(screen.key)}?record=${encodeURIComponent(id)}`;
@@ -75,8 +81,8 @@ async function recordScreenFor(pathname: string): Promise<string | null> {
  * Whether a fixed-role account's places (`places.mine`) open `pathname`: a tab's own route, or a
  * person's page under Members when Members is theirs (a coach's basics, stage 79 step 12).
  */
-async function placesOpen(pathname: string): Promise<boolean> {
-  const mine = await callOp("places.mine", {}).catch(() => null);
+async function placesOpen(client: QueryClient, userId: string, pathname: string): Promise<boolean> {
+  const mine = await readMyPlaces(client, userId).catch(() => null);
   const routes = (mine?.places ?? []).flatMap((p) =>
     p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
   );
@@ -86,7 +92,9 @@ async function placesOpen(pathname: string): Promise<boolean> {
 }
 
 export const Route = createFileRoute("/_app")({
-  beforeLoad: async ({ location }) => {
+  // The session and the menu come from the page's query cache (lib/session.ts, ADR 1250): a
+  // navigation, or the hover that preloads it, asks the host only when they have gone stale.
+  beforeLoad: async ({ location, context }) => {
     const {
       principal,
       user,
@@ -96,7 +104,7 @@ export const Route = createFileRoute("/_app")({
       setupOpen,
       identityProvider,
       support,
-    } = await getSession();
+    } = await readSession(context.queryClient);
     if (!principal || !user) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
     }
@@ -107,11 +115,11 @@ export const Route = createFileRoute("/_app")({
       packRole &&
       location.pathname !== "/" &&
       !location.pathname.startsWith("/s/") &&
-      !(await placesOpen(location.pathname))
+      !(await placesOpen(context.queryClient, user.id, location.pathname))
     ) {
       // A record's own page (a notice's link, `/x/<object>/<id>`) opens the record screen the host
       // lists for this account on that object, if there is one (ADR 0708: a procedure's reader).
-      const opens = await recordScreenFor(location.pathname);
+      const opens = await recordScreenFor(context.queryClient, user.id, location.pathname);
       if (opens) throw redirect({ href: opens });
       throw notFound();
     }
@@ -129,6 +137,17 @@ export const Route = createFileRoute("/_app")({
       support,
       isAdmin: user.role === "admin",
     };
+  },
+  // The shell's reads, started before it renders: the menu, the screens and the objects every
+  // generic page needs. In the browser only, and never waited on: the shell draws its own
+  // skeletons, and pages wait for what they need in their own loaders.
+  loader: ({ context }) => {
+    if (typeof window === "undefined") return;
+    const { queryClient, user, packRole } = context;
+    void readMyPlaces(queryClient, user.id).catch(() => undefined);
+    void readMyScreens(queryClient, user.id).catch(() => undefined);
+    // A fixed-role account reads no schema (its role is refused it).
+    if (!packRole) void queryClient.prefetchQuery(schemaObjectsQuery());
   },
   component: AppLayout,
   notFoundComponent: () => <NotFoundPage />,
