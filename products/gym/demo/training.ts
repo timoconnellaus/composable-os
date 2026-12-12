@@ -588,7 +588,7 @@ export function trainingSteps(o: DemoOptions, r: Random, list: Member[]): DemoSt
           theme: e.theme,
           level: e.level,
           equipment: e.equipment,
-          bodyAreas: e.areas,
+          joints: e.areas,
           measure: e.measure,
           cues: e.cues,
         },
