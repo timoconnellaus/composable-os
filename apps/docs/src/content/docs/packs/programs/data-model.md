@@ -21,7 +21,7 @@ One exercise of the bank every program is built from.
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 20 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
-| Indexes | `theme`; `measure` |
+| Indexes | `theme`; `measure`; `type` |
 
 ### Fields
 
@@ -33,7 +33,10 @@ One exercise of the bank every program is built from.
 | `theme` | `select` | Theme |   | one of `mobility`, `strength`, `handstands`, `skill`, `conditioning` |   |
 | `level` | `select` | Level |   | one of `beginner`, `intermediate`, `advanced` |   |
 | `equipment` | `multiSelect` | Equipment |   | one of `none`, `rings`, `bar`, `parallettes`, `kettlebell`, `dumbbell`, `barbell`, `band`, `box` |   |
-| `bodyAreas` | `multiSelect` | Body areas |   | one of `shoulders`, `wrists`, `spine`, `hips`, `legs`, `core`, `upper` |   |
+| `type` | `select` | Training type |   | one of `strength`, `power`, `muscle`, `muscularEndurance`, `conditioning`, `aerobicEndurance`, `skill`, `mobility`, `stability`, `recovery` | The main kind of training it is: one of ten, the same in every gym. |
+| `secondType` | `select` | Second type |   | one of `strength`, `power`, `muscle`, `muscularEndurance`, `conditioning`, `aerobicEndurance`, `skill`, `mobility`, `stability`, `recovery` | Another kind of training it also is, never the main one. Counts half. |
+| `area` | `multiSelect` | Body areas |   | one of `push`, `pull`, `legs`, `core`, `fullBody` | What it works: one or two of push, pull, legs, core and full body. |
+| `joints` | `multiSelect` | Joints and regions |   | one of `shoulders`, `wrists`, `spine`, `hips`, `legs`, `core`, `upper` |   |
 | `measure` | `select` | Measured by | yes | one of `weight_reps`, `reps`, `time`, `hold`; default `"reps"` | What one set of it records. |
 | `easier` | `relation` | Easier versions |   | to `programs.exercise`, many |   |
 | `harder` | `relation` | Harder versions |   | to `programs.exercise`, many |   |
@@ -54,6 +57,7 @@ One exercise of the bank every program is built from.
     "label": "New exercise",
     "fields": [
       "name",
+      "type",
       "measure"
     ]
   },
@@ -65,7 +69,10 @@ One exercise of the bank every program is built from.
       "theme",
       "level",
       "equipment",
-      "bodyAreas",
+      "type",
+      "secondType",
+      "area",
+      "joints",
       "measure",
       "easier",
       "harder"

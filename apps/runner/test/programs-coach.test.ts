@@ -377,6 +377,9 @@ describe("the coach role (ADR 0889)", () => {
         "x.programs.assign",
         // The bank's usage counts, read as the bank is (stage 96 step 11).
         "x.programs.bankUsage",
+        // Adding to the bank in bulk (stage 93 step 1, ADR 1270): a change to an exercise already
+        // there is still refused by the role's writes.
+        "x.programs.exercisesUpsert",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",

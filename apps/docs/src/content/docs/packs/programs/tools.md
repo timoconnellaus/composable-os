@@ -572,6 +572,46 @@ Draft a program from a brief ("12 weeks of handstand strength, 3 sessions a week
 | `exercises[].id` | string | yes |   |   |
 | `exercises[].name` | string | yes |   |   |
 
+### exercisesUpsert
+
+Add exercises to the bank, or change ones already in it, many at once: what loading a gym's programs starts with, before x.programs.programSave names them. Each is matched by id, or else by its exact name (case, spaces and punctuation aside); a name the bank has twice is a problem, never guessed. Give each its training type (one of ten, with an optional second that is never the same) and one or two body areas. A new exercise left without a measure is measured as its type is (strength: weight and reps; skill: a hold). Only the fields given change. Answers each as made, changed or unchanged; with dryRun, says so and writes nothing. Run it twice with the same input and the second run changes nothing. Example: { exercises: [{ name: "Back squat", type: "strength", area: ["legs"] }] }
+
+|  |  |
+| --- | --- |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Permission | `programs:bank` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exercises` | array of object | yes | at least 1, at most 200 |   |
+| `exercises[].id` | string |   | min length 1, max length 64 | The bank exercise to change, by id; left out, matched by name |
+| `exercises[].name` | string | yes | min length 1, max length 120 | Its name. Matched case, spaces and punctuation aside; never guessed |
+| `exercises[].type` | `"strength"`, `"power"`, `"muscle"`, `"muscularEndurance"`, `"conditioning"`, `"aerobicEndurance"`, `"skill"`, `"mobility"`, `"stability"`, `"recovery"` |   |   | The main kind of training it is: strength, power, muscle, muscularEndurance, conditioning, aerobicEndurance, skill, mobility, stability or recovery |
+| `exercises[].secondType` | `"strength"`, `"power"`, `"muscle"`, `"muscularEndurance"`, `"conditioning"`, `"aerobicEndurance"`, `"skill"`, `"mobility"`, `"stability"`, `"recovery"` |   |   | Another kind it also is, never the main one |
+| `exercises[].area` | array of `"push"`, `"pull"`, `"legs"`, `"core"`, `"fullBody"` |   | at least 1, at most 2 | What it works, one or two of: push, pull, legs, core, fullBody |
+| `exercises[].joints` | array of string |   | at most 10 | The gym's joints and regions for filtering: shoulders, wrists, hips |
+| `exercises[].measure` | `"weight_reps"`, `"reps"`, `"time"`, `"hold"` |   |   | What one set records. A new exercise left without it is measured as its type is |
+| `exercises[].theme` | string |   | max length 40 | The gym's own grouping: mobility, handstands |
+| `exercises[].level` | `"beginner"`, `"intermediate"`, `"advanced"` |   |   |   |
+| `exercises[].equipment` | array of string |   | at most 10 |   |
+| `exercises[].video` | string (uri) |   | max length 500 | A link to a demo video |
+| `exercises[].cues` | string |   | max length 2000 | The coach's cues, one a line |
+| `dryRun` | boolean |   |   | Say what would happen, and write nothing |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exercises` | array of object | yes |   |   |
+| `exercises[].name` | string | yes |   |   |
+| `exercises[].id` | string or null | yes |   | Its bank id; null on a dry run of a new one |
+| `exercises[].outcome` | `"made"`, `"changed"`, `"unchanged"`, `"problem"` | yes |   |   |
+| `exercises[].problem` | string |   |   |   |
+| `dryRun` | boolean | yes |   |   |
+
 ### programSave
 
 Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance for coaches, and its weeks of sessions (a name, a day of the week 1 to 7, a focus, a warm-up's words and exercises), blocks (A, B, … with rounds as a number and, when written otherwise, as words such as 'Approx 4-7 rounds') and items (labels as written, A1, B3, B4). An item has exercises for everyone, up to five levels (1 to 5, numbers may skip; a level is one exercise, or two or three done together or as alternatives, written 'or'), or both. Each exercise is a bank exercise, named by its id or its exact bank name, with one entry per set (reps with a range, load, tempo such as 32X1 and rest; time; or holds) and the coach's own words as its note. Notes are for coaches only, never shown to members or on the TV, unless marked members: true. An exercise the bank does not have is a problem, never guessed: add it to the bank (record.create on programs.exercise) and save again. Without programId or key it creates a program; with programId it replaces that program's title, kind, theme, guidance and layout; with key (the document's name in the source) it makes one program per key, saved again it is changed while it still holds what was last saved under that key, unchanged when the data is the same, and a conflict, left alone, when someone has edited it since. dryRun checks everything and says what would happen, writing nothing; a save with problems is refused with them. Always a working copy: a person publishes it, and a published version is what is assigned to a person or a class type. Read it back with x.programs.programGet.

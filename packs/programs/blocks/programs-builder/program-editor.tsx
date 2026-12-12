@@ -288,6 +288,7 @@ export function ProgramEditor({
       name: String(e.values.name ?? ""),
       measure: (e.values.measure as string | undefined) ?? null,
       equipment: equipmentLine(e.values.equipment),
+      type: (e.values.type as string | undefined) ?? null,
     }),
   );
   const names: BankNames | null =

@@ -126,6 +126,8 @@ The reasons are written elsewhere; read them, do not copy them here.
 - [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
 - [ADR 1260](../../docs/adr/1260-a-screen-as-a-records-page.md): a screen as the page of an
   object's records. A link to a program opens the builder on it.
+- [ADR 1270](../../docs/adr/1270-training-types-and-body-areas.md): an exercise's training type
+  (ten fixed keys) and body areas (five); the gym's old body areas are now "Joints and regions".
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 

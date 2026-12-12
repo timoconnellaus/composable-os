@@ -36,6 +36,7 @@ import type {
   standing,
   today,
 } from "../tools.ts";
+import { defaultRest, isTrainingType } from "../training.ts";
 import {
   createSessionLog,
   logExercisesOf,
@@ -47,6 +48,7 @@ import {
 /** A date as every screen words it: `3 Dec 2026` (issue #577). */
 export { formatDay } from "@composable-os/client";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
+export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./logging.ts";
 export * from "./sheet.ts";
@@ -650,14 +652,30 @@ export function emptyLayout(): Layout {
   return { weeks: [{ sessions: [] }] };
 }
 
-/** A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold. */
-export function newSet(measure?: string | null): SetTarget {
-  if (measure === "time") return { kind: "time", seconds: 30 };
-  if (measure === "hold") return { kind: "hold", seconds: 20 };
-  return { kind: "reps", reps: 8 };
+/**
+ * What a new set is made from: the exercise's measure, or the bank entry with its measure and
+ * training type (stage 93 step 1), whose type suggests the set's rest.
+ */
+export type NewSetFrom =
+  | string
+  | null
+  | undefined
+  | { measure?: string | null; type?: string | null };
+
+/**
+ * A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold; with the rest its
+ * exercise's training type suggests, when it has one (ADR 1270).
+ */
+export function newSet(from?: NewSetFrom): SetTarget {
+  const measure = typeof from === "object" && from !== null ? from.measure : from;
+  const type = typeof from === "object" && from !== null ? from.type : null;
+  const rest = isTrainingType(type) ? { rest: defaultRest(type) } : {};
+  if (measure === "time") return { kind: "time", seconds: 30, ...rest };
+  if (measure === "hold") return { kind: "hold", seconds: 20, ...rest };
+  return { kind: "reps", reps: 8, ...rest };
 }
 
-export function newPrescription(exercise: string, measure?: string | null, sets = 3): Prescription {
+export function newPrescription(exercise: string, measure?: NewSetFrom, sets = 3): Prescription {
   return { exercise, sets: Array.from({ length: sets }, () => newSet(measure)) };
 }
 
@@ -895,7 +913,7 @@ export const layoutEdits = {
     layout: Layout,
     at: At,
     exercise: string,
-    measure?: string | null,
+    measure?: NewSetFrom,
     kind: Item["kind"] = "all",
   ) =>
     edit(layout, (l) => {
@@ -977,7 +995,7 @@ export const layoutEdits = {
       }
     }),
   /** A new block with its first item: a block is never left with nothing in it. */
-  addBlockWithItem: (layout: Layout, at: At, exercise: string, measure?: string | null) =>
+  addBlockWithItem: (layout: Layout, at: At, exercise: string, measure?: NewSetFrom) =>
     edit(layout, (l) => {
       const s = sessionAt(l, at);
       const label = nextLabel(s.blocks.map((b) => b.label));
@@ -1069,7 +1087,7 @@ export const layoutEdits = {
       }
     }),
   /** A new level (the lowest free number) with one exercise. */
-  addLevel: (layout: Layout, at: At, exercise: string, measure?: string | null, level?: number) =>
+  addLevel: (layout: Layout, at: At, exercise: string, measure?: NewSetFrom, level?: number) =>
     edit(layout, (l) => {
       const item = itemAt(l, at);
       if (item.kind !== "levels") return;
@@ -1110,7 +1128,7 @@ export const layoutEdits = {
           : { mode, level: level.level, exercises };
     }),
   /** Another exercise beside the ones at `at` (an "all" item's, everyone's, or a level's). */
-  addExercise: (layout: Layout, at: At, exercise: string, measure?: string | null) =>
+  addExercise: (layout: Layout, at: At, exercise: string, measure?: NewSetFrom) =>
     edit(layout, (l) => {
       const item = itemAt(l, at);
       const p = newPrescription(exercise, measure);

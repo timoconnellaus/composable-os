@@ -925,6 +925,7 @@ export async function createRecord(
   // At most so many shifts follow one record's times (ADR 0751), counted when one is made.
   await assertFollowerRoom(ctx, object, null, valuesOf(prepared));
   assertOneOf(object, valuesOf(prepared));
+  assertDiffer(object, valuesOf(prepared));
   assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).
@@ -1323,6 +1324,22 @@ function assertOneOf(object: ObjectDefinition, values: Record<string, unknown>):
   }
 }
 
+/** `differ` (ADR 1270): the two fields of each pair may not hold the same value. */
+function assertDiffer(object: ObjectDefinition, values: Record<string, unknown>): void {
+  for (const [a, b] of object.differ ?? []) {
+    const x = values[a];
+    const y = values[b];
+    if (x === null || x === undefined || x === "" || y === null || y === undefined) continue;
+    if (JSON.stringify(x) !== JSON.stringify(y)) continue;
+    const label = (name: string) => object.fields.find((f) => f.name === name)?.label ?? name;
+    throw new ValidationError(`${label(b)} cannot be the same as ${label(a)}`, {
+      field: b,
+      fields: [a, b],
+      reason: "differ",
+    });
+  }
+}
+
 /** Titles of records by id (relation targets), for timeline labels. */
 async function titleOf(ctx: HandlerContext, to: string | undefined, id: unknown) {
   if (typeof id !== "string" || !to) return null;
@@ -1499,6 +1516,10 @@ export async function updateRecord(
     ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
   });
   assertOneOf(object, {
+    ...before.values,
+    ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
+  });
+  assertDiffer(object, {
     ...before.values,
     ...Object.fromEntries(prepared.map((p) => [p.field.name, p.value])),
   });

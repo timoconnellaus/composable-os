@@ -782,7 +782,7 @@ sheet; programs for one person and online and how online programs are sold are d
 of where one person stands on an exercise (`x.programs.standing`) were built ahead of the steps,
 on what the layout holds today (ADR 0448, amended 2026-12-12).
 
-- **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`) — Training types and body areas
+- **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 
 - **Step 2** — not built — needs: step 1 — Progressions and each person's step
 

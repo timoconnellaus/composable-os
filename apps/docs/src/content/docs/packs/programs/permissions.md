@@ -14,6 +14,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | --- | --- | --- | --- | --- | --- |
 | `programs:assign` | [assign](/packs/programs/tools/#assign) |   |   | `programs.staffmember` |   |
 | `programs:coach` | [today](/packs/programs/tools/#today), [sessionGet](/packs/programs/tools/#sessionget), [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [logUpdate](/packs/programs/tools/#logupdate), [sessionComplete](/packs/programs/tools/#sessioncomplete), [history](/packs/programs/tools/#history), [progress](/packs/programs/tools/#progress), [standing](/packs/programs/tools/#standing), [bankUsage](/packs/programs/tools/#bankusage) |   |   | `programs.staffmember` |   |
+| `programs:bank` | [exercisesUpsert](/packs/programs/tools/#exercisesupsert) |   |   | `programs.staffmember` |   |
 | `programs:screen` | [screenClass](/packs/programs/tools/#screenclass) |   |   |   |   |
 
 ## Roles
@@ -24,6 +25,6 @@ Clients: sees the clients they coach (an active program naming them their coach)
 
 |  |  |
 | --- | --- |
-| Permissions | `programs:coach`, `programs:assign` |
+| Permissions | `programs:coach`, `programs:assign`, `programs:bank` |
 | Reads | `programs.assignment`, `programs.session`, `programs.exercise` |
 | Only the People its holder looks after | `programs.assignment`, `programs.session`, `programs.log` |
