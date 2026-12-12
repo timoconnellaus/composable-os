@@ -57,7 +57,13 @@ interface Out {
     latest: { date: string; value: number; tested: boolean; best: boolean } | null;
     change: { by: number; since: string } | null;
     trend: number[];
-    history: { date: string; value: number; reps: number | null; load: number | null; best: boolean }[];
+    history: {
+      date: string;
+      value: number;
+      reps: number | null;
+      load: number | null;
+      best: boolean;
+    }[];
     loads: { percent: number; kg: number }[];
   }[];
   capped: boolean;
@@ -130,7 +136,11 @@ describe("standing", () => {
       "standing",
       {
         personId: "per_sam",
-        exercises: [{ exerciseId: row, percents: [70] }, { exerciseId: hollow }, { exerciseId: squat }],
+        exercises: [
+          { exerciseId: row, percents: [70] },
+          { exerciseId: hollow },
+          { exerciseId: squat },
+        ],
       },
       { caller: STAFF },
     );

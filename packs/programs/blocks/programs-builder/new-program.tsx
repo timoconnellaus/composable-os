@@ -369,7 +369,7 @@ export function NewProgram({
           </PageBack>
         }
       />
-      <div className="flex flex-col items-start self-stretch px-6 pt-4 pb-8 phone:px-4">
+      <div className="flex flex-col items-start self-stretch desk:px-8 pt-4 pb-8 phone:px-4">
         <div className="flex flex-col items-start self-stretch max-w-190">
           {staff ? (
             <FormRow

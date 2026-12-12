@@ -54,18 +54,24 @@ async function startProgram(page: Page, client: string, title: string, staff: bo
   await page.getByRole("option", { name: client }).click();
   await form.getByRole("button", { name: "Blank" }).click();
   await form.getByLabel("Name", { exact: true }).fill(title);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/new-person.png`, fullPage: true });
   await form.getByRole("radio", { name: "1 session a week" }).click();
   // Eight weeks come filled in with their phases; this one is a week long.
   await expect(form.getByTestId("phase-strip")).toContainText("Base");
   for (let week = 8; week > 1; week -= 1)
     await form.getByRole("button", { name: "One week fewer" }).filter({ visible: true }).click();
-  await form.getByRole("button", { name: "Create and open session 1" }).filter({ visible: true }).click();
+  await form
+    .getByRole("button", { name: "Create and open session 1" })
+    .filter({ visible: true })
+    .click();
 }
 
 /** The open session's first block, started with an exercise picked from the bank by typing. */
 async function addExercise(page: Page, builder: Locator, name: string) {
   await builder.getByRole("button", { name: "Block", exact: true }).click();
-  await page.getByLabel("The first exercise of a new block").fill(name);
+  // The field is drawn at both widths (AddingRow and its phone design), one shown.
+  await page.getByLabel("The first exercise of a new block").filter({ visible: true }).fill(name);
   await page.getByRole("option", { name }).click();
   await expect(builder.getByTestId("item").filter({ visible: true }).first()).toContainText(name);
 }
@@ -118,9 +124,18 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
     .getByRole("button", { name: "New program" })
     .first()
     .click();
-  await startProgram(page, clientName, unique("Block "), true);
+  const title = unique("Block ");
+  await startProgram(page, clientName, title, true);
   const builder = page.getByTestId("program-builder");
   await expect(builder).toBeVisible();
+  // The host holds it as the client's own program.
+  const made = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
+    page.request,
+    "record.list",
+    { object: "programs.program", filter: { field: "title", op: "eq", value: title } },
+  );
+  const program = made.items[0] as { id: string; values: Record<string, unknown> };
+  expect(program.values).toMatchObject({ kind: "client", person: client.id });
   // It is the client's: the session says who it is for, and its sessions are numbered.
   await expect(builder.getByTestId("session")).toContainText(`For ${clientName}`);
   await expect(builder.getByTestId("session-tab").filter({ visible: true })).toHaveText([
@@ -157,12 +172,15 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await card.getByRole("button", { name: "Same for all" }).click();
   await expect(card.getByTestId("sets")).toHaveCount(1);
   // A note for coaches, then for members.
+  // The row draws its note at each width (ExerciseRow and its phone design), one shown.
   await card.getByRole("button", { name: "Add note" }).click();
-  await card.getByLabel("Note on A1").fill("Elbows in");
-  await card.getByLabel("Note on A1").press("Enter");
-  await card.getByRole("button", { name: "Who sees the note" }).click();
+  await card.getByLabel("Note on A1").filter({ visible: true }).fill("Elbows in");
+  await card.getByLabel("Note on A1").filter({ visible: true }).press("Enter");
+  await card.getByRole("button", { name: "Who sees the note" }).filter({ visible: true }).click();
   await expect(card).toContainText("For members");
   await saved(builder);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/session-person.png`, fullPage: true });
   // A second week, filled from the first (the session's menu).
   await builder.getByRole("button", { name: "Week", exact: true }).click();
   await builder.getByRole("button", { name: "Week 1" }).first().click();

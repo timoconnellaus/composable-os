@@ -74,9 +74,9 @@ export const ALLOW = [
     why: "the text box inside the chip input: the chips and the box share one border, which Input draws for itself",
   },
   {
-    file: "packs/programs/blocks/programs-parts/exercise-card.tsx",
-    element: "error line",
-    why: "generated from the design's ExerciseCard, which draws its fault as words (gym.figcraft): the owner is having the card redrawn (2026-12-12), and the new one takes FieldError; this entry goes with it",
+    file: "packs/programs/blocks/programs-builder/sheet-cell.tsx",
+    element: "text input",
+    why: "the field inside a cell of the sheet's set grid, typed where the number stands (the library's SetCell does the same): the cell draws the ring, and Input would draw a border of its own inside it",
   },
 ];
 

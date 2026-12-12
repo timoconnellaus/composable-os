@@ -55,7 +55,7 @@ import {
   weeksByPhase,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { AddRow } from "../programs-parts/add-row.tsx";
 import { AddingRow } from "../programs-parts/adding-row.tsx";
 import { Block } from "../programs-parts/block.tsx";
@@ -113,6 +113,35 @@ import { ToCheckItem } from "../ui-to-check/to-check.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { SheetCell } from "./sheet-cell.tsx";
+
+/**
+ * How wide an element is drawn, kept as it changes: a row is laid out by the room the document
+ * has, not by the window (the document sits beside the contents, and the page beside a menu).
+ * Nothing (0) until it is measured, when the row is drawn as on a wide page.
+ */
+function useWidth(): [(el: HTMLElement | null) => void, number] {
+  const [width, setWidth] = useState(0);
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.round(entry?.contentRect.width ?? 0)),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return [setEl, width];
+}
+
+// What a row needs across, as the design draws it: the gutter beside a block, the label and name
+// columns with their gaps, a grid's lead and each of its columns, the cell beside it in one
+// person's program, and a ladder's level column and the room it keeps at its right.
+const GUTTER = 56;
+const NAME = 34 + 250 + 36;
+const GRID_LEAD = 44;
+const GRID_COLUMN = 72;
+const PROGRESS = 222;
+const LADDER = 34 + 150 + 130;
 
 /** One exercise of the bank as a picker lists it. */
 export interface BankEntry {
@@ -430,6 +459,10 @@ const askFor = (measure: string | null | undefined) =>
         : "gym.programs.addTheReps",
   );
 
+/** What a set shows in a column of the grid: a percentage without its sign, which the column says. */
+const cellValue = (set: SetTarget, column: SetColumn) =>
+  column === "percent" ? columnValue(set, column).replace("%", "") : columnValue(set, column);
+
 /** A grid column's width on a desk; on a phone the columns share the row. */
 const COLUMN = "desk:w-18 desk:shrink-0 phone:min-w-0 phone:flex-1";
 const LEAD = "desk:w-11 phone:w-9 shrink-0";
@@ -451,6 +484,7 @@ function SetRows({
   each,
   columns,
   standing,
+  compact,
   onWrong,
 }: {
   layout: Layout;
@@ -464,10 +498,11 @@ function SetRows({
   each: boolean;
   columns: readonly { key: SetColumn; label: string }[];
   standing?: Standing | undefined;
+  /** Drawn as on a phone: the columns share the row, each cell 44 high. */
+  compact: boolean;
   onWrong: (message: string | null) => void;
 }) {
-  const phone = useIsMobile();
-  const size = phone ? "touch" : "default";
+  const size = compact ? "touch" : "default";
   const [wrong, setWrongCell] = useState<Wrong | null>(null);
   const setWrong = (next: Wrong | null) => {
     setWrongCell(next);
@@ -513,7 +548,7 @@ function SetRows({
                 {columns.map((column, c) => {
                   const bad =
                     wrong && wrong.row === row.n && wrong.column === column.key ? wrong : null;
-                  const value = p.sets.length ? columnValue(row.set, column.key) : "";
+                  const value = p.sets.length ? cellValue(row.set, column.key) : "";
                   const missing = !p.sets.length && c === 0;
                   const cell = (
                     <SheetCell
@@ -752,16 +787,32 @@ function StandingCell({ name, standing }: { name: string; standing: Standing }) 
 
 // --- An exercise's row ------------------------------------------------------------------------------
 
+/**
+ * A row's links and its grip and more button are drawn when the row is pointed at or holds the
+ * focus. Their place is kept while they are not, so nothing under the pointer moves as it crosses
+ * the sheet; a row with a menu or a panel open keeps them (`is-open`).
+ */
+const QUIET =
+  "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-[.is-open]/row:opacity-100";
+
 /** A row's action as the design draws it: a quiet link under the name, a full press on a phone. */
-function RowLink({ label, onPress }: { label: string; onPress: () => void }) {
-  const phone = useIsMobile();
-  return phone ? (
+function RowLink({
+  label,
+  compact,
+  onPress,
+}: {
+  label: string;
+  /** The row is drawn as on a phone. */
+  compact: boolean;
+  onPress: () => void;
+}) {
+  return compact ? (
     <Button className="h-11 text-muted-foreground" variant="link" size="touch" onClick={onPress}>
       {label}
     </Button>
   ) : (
     <Button
-      className="text-xs font-normal text-muted-foreground"
+      className={cn("text-xs font-normal text-muted-foreground", QUIET)}
       variant="link"
       size="inline"
       onClick={onPress}
@@ -798,6 +849,7 @@ function ItemRow({
   useBankSearch,
   onAddToBank,
   standing,
+  room,
   dragging,
   onDrag,
 }: {
@@ -810,6 +862,8 @@ function ItemRow({
   useBankSearch: UseBankSearch;
   onAddToBank?: AddToBank | undefined;
   standing?: ReadonlyMap<string, Standing> | undefined;
+  /** How wide the document is drawn; 0 until it is measured. */
+  room: number;
   dragging: At | null;
   onDrag: (at: At | null) => void;
 }) {
@@ -822,7 +876,8 @@ function ItemRow({
   const [noting, setNoting] = useState(false);
   const [picking, setPicking] = useState<"swap" | "level" | null>(null);
   const [copying, setCopying] = useState(false);
-  const [within, setWithin] = useState(false);
+  const [pointed, setPointed] = useState(false);
+  const [focused, setFocused] = useState(false);
   const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
   const block = session?.blocks[at.block ?? -1];
   if (!session || !block) return null;
@@ -846,7 +901,7 @@ function ItemRow({
     event.preventDefault();
     move(event.key === "ArrowUp" ? -1 : 1);
   };
-  const columns = one ? setColumns(one.p.sets, asked, phone) : [];
+  const columns = one ? setColumns(one.p.sets, asked, true) : [];
   const shown = columns.map((c) => c.key);
   // A ladder's columns are those any of its levels uses.
   const ladder = one
@@ -854,11 +909,23 @@ function ItemRow({
     : setColumns(
         all.flatMap((x) => x.p.sets),
         [],
-        phone,
+        true,
       );
+  // The row is laid out by the room it has: on one line as the design's desk draws it, the
+  // person's figures under the sets when they do not fit beside them, and as on a phone (the sets
+  // under the name) when the sets do not fit beside the name.
+  const kilos = Boolean(stands?.loads.length) && shown.includes("percent");
+  const across = room ? room - GUTTER : Number.POSITIVE_INFINITY;
+  const grid = GRID_LEAD + GRID_COLUMN * ((one ? columns.length : ladder.length) + (kilos ? 1 : 0));
+  const needs = NAME + grid + (one ? 0 : LADDER);
+  const compact = phone || across < needs;
+  const beside = !compact && across >= needs + PROGRESS;
+  const size = compact ? "touch" : "default";
   const levelNumber = (place: (typeof all)[number]["at"]) =>
     item.kind !== "levels" || place.everyone ? 0 : (item.levels[place.level ?? 0]?.level ?? 0);
-  const active = within || menu || copying || noting;
+  const open = menu || copying || noting;
+  // A row that is not right yet is marked until it is worked on.
+  const marked = Boolean(fault || empty) && !(pointed || focused || open);
 
   if (picking === "swap" && one)
     return (
@@ -881,15 +948,15 @@ function ItemRow({
         {/* The row is moved by dragging its grip onto another, or by Alt and an arrow key on it. */}
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the grip inside is the control; this holds its drag, where it drops, and whether the row is pointed at */}
         <div
-          className="relative self-stretch"
+          className={cn("group/row relative self-stretch", open && "is-open")}
           data-testid="item"
           data-label={item.label}
           draggable={armed}
-          onMouseEnter={() => setWithin(true)}
-          onMouseLeave={() => setWithin(false)}
-          onFocus={() => setWithin(true)}
+          onMouseEnter={() => setPointed(true)}
+          onMouseLeave={() => setPointed(false)}
+          onFocus={() => setFocused(true)}
           onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setWithin(false);
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
           }}
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = "move";
@@ -916,21 +983,22 @@ function ItemRow({
         >
           <ExerciseRow
             className="self-stretch"
-            state={active ? "focused" : fault || empty ? "fault" : "default"}
+            {...(compact && !phone ? { breakpoint: "phone" as const } : {})}
+            state={marked ? "fault" : "focused"}
             code={item.label}
             name={title}
             hasDetail={Boolean(detail)}
             {...(detail ? { detail } : {})}
             gymProgramsMovePress={{
               "aria-label": t("gym.programs.moveName", { name: item.label }),
-              className: "w-8 shrink-0 h-8 cursor-grab touch-none",
+              className: cn("w-8 shrink-0 h-8 cursor-grab touch-none", QUIET),
               onPointerDown: () => setArmed(true),
               onPointerUp: () => setArmed(false),
               onKeyDown: keys,
             }}
             gymProgramsRowMorePress={{
               "aria-label": t("gym.programs.moreFor", { name: item.label }),
-              ...(phone ? {} : { className: "w-8 shrink-0 h-8" }),
+              ...(compact ? {} : { className: cn("w-8 shrink-0 h-8", QUIET) }),
               onClick: () => setMenu(true),
             }}
             sets={
@@ -938,17 +1006,13 @@ function ItemRow({
                 {one ? (
                   <SetGrid
                     className="phone:self-stretch"
-                    size={phone ? "touch" : "default"}
+                    size={size}
                     rows={
                       <>
                         <SetGridRow
                           className="phone:self-stretch"
-                          size={phone ? "touch" : "default"}
-                          cells={headCells(columns, {
-                            rounds,
-                            kilos: Boolean(stands?.loads.length),
-                            phone,
-                          })}
+                          size={size}
+                          cells={headCells(columns, { rounds, kilos, phone: compact })}
                         />
                         <SetRows
                           layout={layout}
@@ -960,6 +1024,7 @@ function ItemRow({
                           each={each}
                           columns={columns}
                           standing={stands}
+                          compact={compact}
                           onWrong={setWrong}
                         />
                       </>
@@ -991,14 +1056,14 @@ function ItemRow({
                         sets={
                           <SetGrid
                             className="phone:self-stretch"
-                            size={phone ? "touch" : "default"}
+                            size={size}
                             rows={
                               <>
-                                {phone ? (
+                                {compact ? (
                                   <SetGridRow
                                     className="self-stretch"
                                     size="touch"
-                                    cells={headCells(ladder, { rounds, kilos: false, phone })}
+                                    cells={headCells(ladder, { rounds, kilos: false, phone: true })}
                                   />
                                 ) : null}
                                 <SetRows
@@ -1010,6 +1075,7 @@ function ItemRow({
                                   rounds={rounds}
                                   each={false}
                                   columns={ladder}
+                                  compact={compact}
                                   onWrong={setWrong}
                                 />
                               </>
@@ -1020,6 +1086,11 @@ function ItemRow({
                     ))}
                   />
                 )}
+                {stands?.latest && !beside && !compact ? (
+                  <div className="pt-1 pl-2">
+                    <StandingCell name={title} standing={stands} />
+                  </div>
+                ) : null}
                 {wrong || hostFault ? (
                   <FieldError className="px-2 pt-1" data-testid="fault">
                     {wrong ?? hostFault}
@@ -1040,21 +1111,31 @@ function ItemRow({
                 ) : null}
               </>
             }
-            hasProgress={Boolean(stands?.latest)}
-            progress={stands?.latest ? <StandingCell name={title} standing={stands} /> : null}
+            hasProgress={Boolean(stands?.latest) && (beside || compact)}
+            progress={
+              stands?.latest && (beside || compact) ? (
+                <StandingCell name={title} standing={stands} />
+              ) : null
+            }
             links={
               <>
                 {one && !rounds ? (
                   <RowLink
+                    compact={compact}
                     label={t("gym.programs.addSet")}
                     onPress={() => change(layoutEdits.addSet(layout, { ...at, ...one.at }))}
                   />
                 ) : null}
                 {one && !rounds && one.p.sets.length > 1 ? (
                   sameSets(one.p.sets) && !each ? (
-                    <RowLink label={t("gym.programs.eachSet")} onPress={() => setEach(true)} />
+                    <RowLink
+                      compact={compact}
+                      label={t("gym.programs.eachSet")}
+                      onPress={() => setEach(true)}
+                    />
                   ) : (
                     <RowLink
+                      compact={compact}
                       label={t("gym.programs.sameForAll")}
                       onPress={() => {
                         const first = one.p.sets[0];
@@ -1072,15 +1153,17 @@ function ItemRow({
                   )
                 ) : null}
                 {item.kind === "levels" && item.levels.length < 5 ? (
-                  <RowLink label={t("gym.programs.addLevel")} onPress={() => setPicking("level")} />
+                  <RowLink
+                    compact={compact}
+                    label={t("gym.programs.addLevel")}
+                    onPress={() => setPicking("level")}
+                  />
                 ) : null}
                 {!note && !noting ? (
-                  <RowLink label={t("gym.programs.addNote")} onPress={() => setNoting(true)} />
-                ) : null}
-                {item.kind === "all" ? (
                   <RowLink
-                    label={t("gym.programs.addLevels")}
-                    onPress={() => change(layoutEdits.setItemKind(layout, at, "levels"))}
+                    compact={compact}
+                    label={t("gym.programs.addNote")}
+                    onPress={() => setNoting(true)}
                   />
                 ) : null}
               </>
@@ -1106,7 +1189,7 @@ function ItemRow({
             noteEdit={
               <InlineEdit
                 key={note ? "note" : "new"}
-                className="max-w-full text-muted-foreground"
+                className="max-w-full text-muted-foreground [&_*]:text-xs"
                 size="text"
                 label={t("gym.programs.noteOn", { name: item.label })}
                 state={note ? "rest" : "editing"}
@@ -1186,7 +1269,13 @@ function ItemRow({
               <DropdownMenuItem onSelect={() => change(layoutEdits.setItemKind(layout, at, "all"))}>
                 {t("gym.programs.oneExerciseForEveryone")}
               </DropdownMenuItem>
-            ) : null}
+            ) : (
+              <DropdownMenuItem
+                onSelect={() => change(layoutEdits.setItemKind(layout, at, "levels"))}
+              >
+                {t("gym.programs.addLevels")}
+              </DropdownMenuItem>
+            )}
             {note ? (
               <DropdownMenuItem onSelect={() => change(layoutEdits.setNote(layout, at, 0, null))}>
                 {t("gym.programs.removeTheNote")}
@@ -1275,6 +1364,7 @@ function BlockPart({
   useBankSearch,
   onAddToBank,
   standing,
+  room,
   dragging,
   onDrag,
 }: {
@@ -1286,6 +1376,7 @@ function BlockPart({
   useBankSearch: UseBankSearch;
   onAddToBank?: AddToBank | undefined;
   standing?: ReadonlyMap<string, Standing> | undefined;
+  room: number;
   dragging: At | null;
   onDrag: (at: At | null) => void;
 }) {
@@ -1330,7 +1421,10 @@ function BlockPart({
         name={block.name ?? ""}
         nameEdit={
           <InlineEdit
-            className={cn("-ml-1.5", !block.name && "text-muted-foreground")}
+            className={cn(
+              "-ml-1.5",
+              !block.name && "[&_*]:font-normal [&_*]:text-muted-foreground",
+            )}
             size="text"
             label={t("gym.programs.nameOfBlock", { block: block.label })}
             value={block.name || t("gym.programs.nameThisBlock")}
@@ -1356,6 +1450,7 @@ function BlockPart({
                 useBankSearch={useBankSearch}
                 onAddToBank={onAddToBank}
                 standing={standing}
+                room={room}
                 dragging={dragging}
                 onDrag={onDrag}
               />
@@ -1556,6 +1651,7 @@ export function ProgramDocument({
   const [newBlock, setNewBlock] = useState(false);
   const [warming, setWarming] = useState(false);
   const [focusing, setFocusing] = useState(false);
+  const [measure, room] = useWidth();
   const week = layout.weeks[at.week];
   const session = week?.sessions[at.session ?? -1];
   const forClass = audience?.kind !== "person";
@@ -1595,6 +1691,7 @@ export function ProgramDocument({
     <>
       {refused}
       <div
+        ref={measure}
         className="relative self-stretch"
         id={`session-${at.week}-${at.session}`}
         data-testid="session"
@@ -1776,6 +1873,7 @@ export function ProgramDocument({
                   useBankSearch={useBankSearch}
                   onAddToBank={onAddToBank}
                   standing={standing}
+                  room={room}
                   dragging={dragging}
                   onDrag={setDragging}
                 />
