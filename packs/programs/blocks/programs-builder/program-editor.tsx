@@ -1,6 +1,8 @@
-// The program builder (stage 96 step 11, redrawn 2026-12-12): the designed screens over one
-// program's working copy. BuilderView (gym.figcraft, "Builder") is the open program, its session
-// drawn by hand in its place and edited where it stands (builder-parts.tsx); WeeksView ("Weeks")
+// The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12): the designed screens
+// over one program's working copy. BuilderView (gym.figcraft, "Session") is the open program, its
+// session drawn by hand in its place and edited where it stands (builder-parts.tsx), for a class
+// or for one person (where that person stands on each exercise is the host's
+// `x.programs.standing`); NewProgram ("New program") starts one; WeeksView ("Weeks")
 // the weeks side by side, a row filled across them; HistoryView (#163233) its versions and the
 // changes not yet published. It holds no rules: what a layout may hold is the host's schema (a
 // refused save comes back as faults, shown on the card they are on and under "to check"), who may
@@ -18,6 +20,7 @@ import {
   contentsOf,
   copyRulesOf,
   endDay,
+  equipmentLine,
   exercisesIn,
   firstWeekSessions,
   isEmptyLayout,
@@ -27,6 +30,9 @@ import {
   layoutEdits,
   lengthWords,
   type ProgramsHooks,
+  percentsOf,
+  prescriptionsOf,
+  type Standing,
   sessionChoice,
   startDays,
   statusWords,
@@ -79,9 +85,11 @@ import {
   ProgramDocument,
   ToCheckList,
   type UseBankSearch,
+  type UseLevelCounts,
 } from "./builder-parts.tsx";
 import { BuilderView } from "./builder-view.tsx";
 import { HistoryView } from "./history-view.tsx";
+import { NewProgram, type NewProgramHooks } from "./new-program.tsx";
 import { type ListHooks, ProgramList } from "./program-list.tsx";
 import { WeeksView } from "./weeks-view.tsx";
 
@@ -105,11 +113,26 @@ function bankSearch(programs: BuilderHooks, entries: readonly BankEntry[]): UseB
   };
 }
 
+/**
+ * Where the open program's people are on a progression (its hook, called once a progression row):
+ * how many of the class at each level, or the person's own level and since when.
+ */
+function levelCountsOf(programs: BuilderHooks, programId: string): UseLevelCounts {
+  // biome-ignore lint/correctness/noComponentHookFactories: a progression row calls it once a render as its hook; whose program it is is the editor's
+  return function useCounts(progressionId: string) {
+    const found = programs.useLevelCounts({ programId, progressionId });
+    return found.data ?? null;
+  };
+}
+
 /** The hooks the builder calls. */
 export type BuilderHooks = ListHooks &
+  NewProgramHooks &
   Pick<
     ProgramsHooks,
     | "useAssign"
+    | "useLevelCounts"
+    | "useStanding"
     | "useBank"
     | "useBankAccess"
     | "useClassTypes"
@@ -140,12 +163,21 @@ export function ProgramWorkspace({
 }) {
   // Without the admin's links (the blocks page), the open program is held here.
   const [held, setHeld] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const open = recordId ?? held;
   const go = (id: string | null) => {
+    setStarting(false);
     if (links) links.go(links.screen("builder", id ?? undefined));
     else setHeld(id);
   };
-  if (!open) return <ProgramList programs={programs} onOpen={(id) => go(id)} />;
+  if (starting && !open)
+    return (
+      <NewProgram programs={programs} onOpen={(id) => go(id)} onCancel={() => setStarting(false)} />
+    );
+  if (!open)
+    return (
+      <ProgramList programs={programs} onOpen={(id) => go(id)} onNew={() => setStarting(true)} />
+    );
   return (
     <ProgramEditor
       key={open}
@@ -193,6 +225,9 @@ export function ProgramEditor({
   // Unknown until the program is read: no class types are asked for before then.
   const forClasses = kind !== "" && kind !== "client";
   const classTypes = programs.useClassTypes(forClasses);
+  // Whose program it is, when it was written for one person, or for which class.
+  const ownerId = (copy.program?.values.person as string | null | undefined) ?? "";
+  const ownClass = (copy.program?.values.classType as string | null | undefined) ?? "";
 
   const [view, setView] = useState<View>("sessions");
   const [place, setPlace] = useState<{ week: number; session: number }>({ week: 0, session: 0 });
@@ -204,13 +239,51 @@ export function ProgramEditor({
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [cell, setCell] = useState<{ week: number; at: At } | null>(null);
   const [gridSession, setGridSession] = useState(0);
-  const [classType, setClassType] = useState("");
-  const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
+  const [chosenClass, setClassType] = useState<string | null>(null);
+  const classType = chosenClass ?? ownClass;
+  const [chosenPerson, setPerson] = useState<{ id: string; name: string } | null | undefined>(
+    undefined,
+  );
   const [search, setSearch] = useState("");
   const people = programs.usePeople(search);
   const [startDate, setStartDate] = useState("");
   const [more, setMore] = useState(false);
   const [justPublished, setJustPublished] = useState(false);
+  // Where the program's person stands on each exercise of the open session, as the host works
+  // it out, and their name.
+  const openSession =
+    copy.layout?.weeks[Math.min(place.week, copy.layout.weeks.length - 1)]?.sessions[place.session];
+  const asked = new Map<string, Set<number>>();
+  for (const block of openSession?.blocks ?? [])
+    for (const item of block.items) {
+      for (const { p } of prescriptionsOf(item)) {
+        const percents = asked.get(p.exercise) ?? new Set<number>();
+        for (const percent of percentsOf(p.sets)) percents.add(percent);
+        asked.set(p.exercise, percents);
+      }
+      // A progression's levels are exercises too: the person's own level shows their best at it.
+      if (item.kind === "progression")
+        for (const exercise of progressions.find((p) => p.id === item.progression)?.levels ?? [])
+          if (!asked.has(exercise)) asked.set(exercise, new Set<number>());
+    }
+  const stands = programs.useStanding(
+    {
+      personId: ownerId,
+      exercises: [...asked].slice(0, 60).map(([exerciseId, percents]) => ({
+        exerciseId,
+        ...(percents.size ? { percents: [...percents].slice(0, 20) } : {}),
+      })),
+    },
+    Boolean(ownerId),
+  );
+  const ownerName = stands.data?.person.name ?? "";
+  // The person an assignment goes to: the one chosen in the sheet, else the program's own.
+  const person =
+    chosenPerson === undefined
+      ? ownerId && ownerName
+        ? { id: ownerId, name: ownerName }
+        : null
+      : chosenPerson;
   const state = copy.state;
   const was = useRef(state);
   useEffect(() => {
@@ -238,13 +311,22 @@ export function ProgramEditor({
       id: e.id,
       name: String(e.values.name ?? ""),
       measure: (e.values.measure as string | undefined) ?? null,
+      equipment: equipmentLine(e.values.equipment),
       type: (e.values.type as string | undefined) ?? null,
     }),
   );
   const names: BankNames | null =
     own.isPending && exercisesIn(layout).length
       ? null
-      : new Map(entries.map((e) => [e.id, { name: e.name, measure: e.measure }]));
+      : new Map(
+          entries.map((e) => [
+            e.id,
+            { name: e.name, measure: e.measure, equipment: e.equipment ?? "" },
+          ]),
+        );
+  const standing: ReadonlyMap<string, Standing> = new Map(
+    (stands.data?.exercises ?? []).map((s) => [s.exerciseId, s as Standing]),
+  );
   const searchBank = bankSearch(programs, entries);
   const addToBank = bankAccess.create
     ? async (name: string): Promise<BankEntry | null> => {
@@ -565,6 +647,14 @@ export function ProgramEditor({
               }
             : null
         }
+        audience={
+          kind === "course"
+            ? { kind: "online" }
+            : forClasses
+              ? { kind: "class", name: classTypeName(classTypes.data?.items ?? [], ownClass) }
+              : { kind: "person", id: ownerId || undefined, name: ownerName || undefined, standing }
+        }
+        useLevelCounts={levelCountsOf(programs, programId)}
       />
     </>
   );
@@ -590,21 +680,40 @@ export function ProgramEditor({
             setPlace({ week: layout.weeks.length, session: 0 });
           },
         }}
+        week2={String(week)}
+        weekSelect={{
+          value: String(week),
+          onValueChange: (value) => setPlace({ week: Number(value), session: 0 }),
+        }}
+        weekOptions={layout.weeks.map((w, n) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a week is its place in the program
+          <SelectItem key={n} value={String(n)}>
+            {w.label?.trim()
+              ? `${t("gym.programs.weekN", { n: n + 1 })} · ${w.label.trim()}`
+              : t("gym.programs.weekN", { n: n + 1 })}
+          </SelectItem>
+        ))}
         contentsGroups={contentsOf(layout, { week, session }).map((g) => ({
           id: g.id,
           label: g.label,
-          contentsRows: g.rows.map((r) => ({
-            id: r.id,
-            title: r.title,
-            ...(r.detail ? { detail: r.detail } : {}),
-            level: r.level,
-            state: r.state,
-            hasDetail: Boolean(r.detail),
-            contentsRowPress: {
-              onPress: () =>
-                goTo({ week: r.week, ...(r.session !== undefined ? { session: r.session } : {}) }),
-            },
-          })),
+          // The week's sessions are the tabs over the session, not rows here.
+          contentsRows: g.rows
+            .filter((r) => r.level === "top")
+            .map((r) => ({
+              id: r.id,
+              title: r.title,
+              ...(r.detail ? { detail: r.detail } : {}),
+              level: r.level,
+              state: r.state,
+              hasDetail: Boolean(r.detail),
+              contentsRowPress: {
+                onPress: () =>
+                  goTo({
+                    week: r.week,
+                    ...(r.session !== undefined ? { session: r.session } : {}),
+                  }),
+              },
+            })),
         }))}
         document={phone ? null : sessionDoc}
         panel={null}
@@ -1200,21 +1309,32 @@ function ProgramSetupRow({
     options: readonly { value: string; label: string }[],
     set: (value: string) => void,
   ) => (
-    <Select value={value} onValueChange={set}>
-      <SelectTrigger className="h-8 w-44" size="sm" aria-label={label}>
-        <SelectValue placeholder={label} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    // As the sheet draws a setting beside what it changes: its label, quiet, then a small select.
+    <div className="flex items-center gap-2 phone:self-stretch">
+      <span className="shrink-0 text-[13px] leading-4.5 text-muted-foreground">{label}</span>
+      <Select value={value} onValueChange={set}>
+        <SelectTrigger
+          className="h-8 w-44 phone:h-11 phone:min-w-0 phone:flex-1"
+          size="sm"
+          aria-label={label}
+        >
+          <SelectValue placeholder={label} />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
   return (
-    <div className="flex flex-wrap items-center gap-2 self-stretch" data-testid="program-setup">
+    <div
+      className="flex flex-wrap items-center gap-x-6 gap-y-2 self-stretch border-b border-border pb-3 phone:flex-col phone:items-stretch"
+      data-testid="program-setup"
+    >
       {online ? (
         <>
           {choose(

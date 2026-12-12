@@ -70,7 +70,13 @@ the sidebar with its settings link, then the places across the business. The own
 - **Programs**: Programs (the Programs pack's builder, `programs/builder`: the list, and a
   program opens in it to be edited where it stands; there is no generic list of programs), the
   exercise bank, who has what, and Progressions (their list until the library screen is drawn;
-  each person's levels and level changes are left out of the menu).
+  each person's levels and level changes are left out of the menu). The builder is "the sheet" (the owner,
+  2026-12-12): a block is a letter in the margin with a line down it, an exercise a flat row whose
+  sets are a grid of cells typed into, a progression a ladder of levels each with its own sets, a
+  week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
+  they stand on each exercise beside it. "New program" opens its own page, for a class or for one
+  person. Its frames are on the Programs page of `design/apps/gym.figcraft` ("Session", "New
+  program"); a ladder's rungs are **levels**, never steps.
 - **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
   settings.
 - **Events**: events and their tickets; Event settings.

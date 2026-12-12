@@ -23,7 +23,9 @@ spec the same day, taking the recommended answer to each of its five questions (
 18). It waits on the pull request that removes the program text
 form (branch `programs-no-text`) and, for the TV, on stage 83 step 5 (PR #852). *Amended
 2026-12-09:* the owner added progress photos the same day (decisions 19 to 22, step 3a) and then
-confirmed its open points (decisions 23 to 27).
+confirmed its open points (decisions 23 to 27). *Amended 2026-12-12:* a progression's rung is a
+**level**, not a step; the builder's design is the sheet; and programs for one person and online,
+and how online programs are sold, are decided (decisions 28 to 31, below).
 
 ## Goal
 
@@ -138,6 +140,69 @@ The owner confirmed the amendment's open points the same day (2026-12-09):
     shares or deletes one, and none is on MCP.
 26. **A member shares only with a coach who coaches them.**
 27. **Photos count towards the existing file storage cap.**
+
+### Amended 2026-12-12: levels, the sheet, one person and online (the owner, that day)
+
+Decided in the interview on the program builder's own components. Nothing here is built by this
+note: the sheet's look and the new program page are (ADR 0448, amended 2026-12-12); progressions,
+each person's level and online programs are still this stage's steps.
+
+28. **A progression's rung is a level, not a step.** "Step" in this spec (a progression's steps,
+    a person's step, `stepSet`, `stepMove`, `steps`, "step not set", a result of kind `step`)
+    reads "level" in everything a person sees, and in the names chosen when step 2 is built
+    (`levelSet`, `levelMove`, `levels`). `CONTEXT.md` has the entry (**Level**). A build step of
+    this stage is still a step.
+29. **The builder's design is the sheet,** made of the Programs pack's own components, with the
+    shared parts kept for menus, popovers and inputs. No boxes: a block is a letter in the margin
+    with a line down it and a name ("A Strength"); an exercise is a flat row; its sets are a grid
+    of cells typed into. A progression comes from the library, marked by a rising-bar meter, each
+    level with its own sets; the sheet shows the levels the block covers, the others read "Add
+    sets", and beside each level is how many of the class are at it. Levels typed by hand are an
+    unsaved progression, with "Save to library". An exercise is added in place or from a library
+    panel, one search for both, progressions first; an exercise that is a level of a progression
+    offers the progression instead. A new program is one page: it starts from a copy of the
+    class's current program with an optional "Make it harder" rule, and its phases come filled
+    in and are moved on the week strip. A phone has its own layout: the set grid under the name,
+    levels stacked, the library as a bottom sheet. The frames are on the Programs page of
+    `design/apps/gym.figcraft`, with their pictures in `design/apps/gym/programs/`:
+    [the session](../../design/apps/gym/programs/session.png),
+    [adding in place](../../design/apps/gym/programs/adding-in-place.png),
+    [the library panel](../../design/apps/gym/programs/library-panel.png),
+    [a new program](../../design/apps/gym/programs/new-program.png),
+    [the session on a phone](../../design/apps/gym/programs/session-phone.png) and
+    [in dark](../../design/apps/gym/programs/session-dark.png).
+30. **The same editor for a class, one person and online.** Only the header, the sessions' names,
+    the column beside each level and the set-up page change.
+    - **One person**
+      ([the session](../../design/apps/gym/programs/session-for-one-person.png),
+      [a new program](../../design/apps/gym/programs/new-program-for-one-person.png)): sessions
+      are numbered; the person is marked on their own level; each exercise has a "where they
+      are" column, a small trend with the latest figure, its date and its change, and their
+      history when it is pointed at; kilograms are worked out from their one-rep max. Set-up
+      starts from the person: their goal, their levels now and their last program. A program
+      starts from any program: the person's earlier ones, the library's, or another person's.
+      Picking one makes a linked copy; the tile is "Program library"; "Save to library" makes a
+      named program to reuse; a library program can be given to several people unchanged. No
+      automatic grouping.
+    - **Online**
+      ([the session](../../design/apps/gym/programs/session-online.png),
+      [a new program](../../design/apps/gym/programs/new-program-online.png)): sessions are
+      numbered and each person starts the day they join. The column reads "Members at this
+      level". Each member picks their own starting level, from each level's video and standard.
+      Set-up covers sessions a week, home or gym, how the starting level is set, and how it is
+      sold.
+31. **An online program is sold as a course,** in every way listed: bought once; a subscription
+    to all online programs with a free trial; included with a gym membership; in a bundle; and
+    coached online (one person's program billed monthly, with check-ins), which needs its own
+    design later.
+
+What the sheet's build left for later steps: the library panel and the Progressions library
+screen, a person's goal and "Levels now" in the set-up summary, "Save to library" for levels typed
+by hand, online programs and selling them. Their components are drawn in the design file and not
+wired. Built on step 2: a progression row with its meter and the levels it covers, the ladder
+with each level's own sets and its standard to move on, "Add sets" on a level outside it, how
+many of the class are at each level, the person's own level marked, and progressions first when
+an exercise is added in place.
 
 ## The design in one page
 
@@ -823,6 +888,12 @@ Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTIN
 Amended 2026-12-09: the owner added progress photos as step 3a, after assessments (decisions 19
 to 22); no other step's number or needs changed. He then confirmed its open points (decisions 23
 to 27).
+
+Amended 2026-12-12: a progression's rung is a level, not a step; the builder's design is the
+sheet; programs for one person and online and how online programs are sold are decided (decisions
+28 to 31). No step's number or needs changed. The sheet's look, the new program page and the read
+of where one person stands on an exercise (`x.programs.standing`) were built beside the steps
+(ADR 0448, amended 2026-12-12), and step 2's progression item is drawn as the sheet's ladder.
 
 - **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 

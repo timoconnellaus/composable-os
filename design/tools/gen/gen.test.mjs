@@ -1162,7 +1162,7 @@ describe("layers placed by position", () => {
   it("draws a layer --draw names by its id, in a part's slot too: the assign sheet's class type", () => {
     const spec = {
       file: "design/apps/gym.figcraft",
-      id: "241905",
+      id: "326609",
       name: "BuilderView",
       page: true,
       words: "@composable-os/pack-programs/messages",
@@ -2916,12 +2916,12 @@ describe("a screen from its frame", () => {
   it("draws a sheet only a desk opens in its state, at its width", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
-      id: "241905",
+      id: "326609",
       name: "BuilderView",
       page: true,
       literal: true,
-      phone: "242544",
-      // As the view is generated: the session's cards are drawn by hand (builder-parts.tsx).
+      phone: "335383",
+      // As the view is generated: the session's rows are drawn by hand (builder-parts.tsx).
       draw: "document,panel,ProgramSession,DropdownMenu,165498",
       states: "publishCheck=261179",
       out: "packs/programs/blocks/programs-builder/builder-view.tsx",

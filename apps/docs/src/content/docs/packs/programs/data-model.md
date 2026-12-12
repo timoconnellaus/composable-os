@@ -94,7 +94,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 21 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
-| Indexes | `kind`; `library` |
+| Indexes | `kind`; `person`; `classType`; `library` |
 
 ### Fields
 
@@ -102,6 +102,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
 | `kind` | `select` | Kind | yes | one of `class`, `client`, `course`; default `"client"` |   |
+| `person` | `relation` | For |   | to `person` | Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged. |
+| `classType` | `relation` | Class |   | to `bookings.classtype` | The class a class program is written for. |
 | `theme` | `text` | Theme |   |   |   |
 | `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | Online: how the sessions' suggested days are spread from the day a person joins. |
 | `where` | `select` | Where |   | one of `home`, `gym` |   |
@@ -115,6 +117,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 
 ### Relations
 
+- `person` → `person`
+- `classType` → `bookings.classtype`
 - `copiedFrom` → `programs.program`
 
 ### Behaviour declarations

@@ -642,6 +642,12 @@ function ratioOf(width, height) {
   return [W / g, H / g];
 }
 
+/** A component with the other variants of its set, or alone. */
+function everyVariant(doc, n) {
+  const set = n.parent != null ? doc.nodes[n.parent] : null;
+  return set?.type === "componentSet" ? children(doc, set) : [n];
+}
+
 function sizeTokensOf(ctx, n, parentLayout, isRoot) {
   const out = [];
   const c = { ...(n.child_layout ?? {}), sizing_h: sizingOf(n).h, sizing_v: sizingOf(n).v };
@@ -677,6 +683,16 @@ function sizeTokensOf(ctx, n, parentLayout, isRoot) {
       if (c.sizing_h === "hug" && c.min_w != null && ctx.mode === "component")
         out.push(sizeCls("min-w", c.min_w));
     }
+    // A part with nothing in it in any of its variants (a bar, a mark) has only its own width:
+    // where it is placed without one (inside another part, which leaves a part to size itself),
+    // it would have none.
+    if (
+      c.sizing_h === "fixed" &&
+      ctx.mode === "component" &&
+      typeof n.width === "number" &&
+      everyVariant(ctx.doc, n).every((v) => !children(ctx.doc, v).some((k) => k.visible !== false))
+    )
+      out.push(sizeCls("w", n.width), "shrink-0");
     if (c.sizing_v === "fixed" && ctx.mode === "component") out.push(sizeCls("h", n.height));
     // A part that hugs its height but is never shorter than a floor (a row a finger presses, a
     // table's cell) keeps the floor.
@@ -2325,8 +2341,11 @@ function buildPart(ctx, n, el, parentLayout) {
       mapped === "true" || mapped === "false" || typeof mapped === "boolean"
         ? { bool: mapped === "true" || mapped === true }
         : typeof mapped === "number" ||
-            // A value the link maps to words (Display's size="64") stays words.
-            (/^-?\d+(\.\d+)?$/.test(String(mapped)) && link.values?.[axis]?.[value] === undefined)
+            // A value the link maps to words (Display's size="64") stays words, and so does one of
+            // a part this tool wrote, whose variant is typed by its values as written ("1" | "2").
+            (/^-?\d+(\.\d+)?$/.test(String(mapped)) &&
+              link.values?.[axis]?.[value] === undefined &&
+              !link.generated)
           ? { expr: String(mapped) }
           : { literal: String(mapped) };
   }

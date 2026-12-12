@@ -383,7 +383,7 @@ one for each flow, stay beside them until the owner removes them.
   day"). A chip that needs attention in a grid row drops its third line (`hasWhat` off) and carries
   that fact on its first. A cell with no shift takes `empty`, not a gap. The check compares the
   cards in the cells of a grid row by height whatever part each is, and fails a cell with none. A chart's legend is not a grid: a row
-  of `LegendKey` is left out of the check, and nothing else is.
+  of `LegendKey`, or of the gym's `PhaseKey` (the key under a week strip), is left out of the check, and nothing else is.
 - A screen's shell is as tall as the screen: a shell shorter than its frame cuts the page off
   inside a frame that looks long enough.
 - A variant exists only where a component's own structure changes, such as desktop and phone. State

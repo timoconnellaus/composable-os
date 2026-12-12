@@ -475,6 +475,61 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `assignments[].planned` | number | yes |   |   |
 | `capped` | boolean | yes |   |   |
 
+### standing
+
+Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 | The person |
+| `exercises` | array of object | yes | at most 60 | The exercises to answer; none answers the person's name alone |
+| `exercises[].exerciseId` | string | yes | min length 1, max length 64 |   |
+| `exercises[].percents` | array of number |   | at most 20 | Percentages of the one-rep max to answer in kilograms |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `person` | object | yes |   |   |
+| `person.id` | string | yes |   |   |
+| `person.name` | string or null | yes |   |   |
+| `from` | string | yes |   | The first day of the window |
+| `exercises` | array of object | yes |   |   |
+| `exercises[].exerciseId` | string | yes |   |   |
+| `exercises[].measure` | `"oneRepMax"`, `"reps"`, `"seconds"` or null | yes |   | What the figures are; null with no sets in the window |
+| `exercises[].latest` | object or null | yes |   |   |
+| `exercises[].latest.date` | string | yes |   | The day, YYYY-MM-DD |
+| `exercises[].latest.value` | number | yes |   | The day's figure, in the measure's unit |
+| `exercises[].latest.reps` | number or null | yes |   | The reps of the set the figure comes from |
+| `exercises[].latest.load` | number or null | yes |   | Its load in kilograms |
+| `exercises[].latest.seconds` | number or null | yes |   | Its time or hold in seconds |
+| `exercises[].latest.tested` | boolean | yes |   | A one-rep max lifted for one rep, not estimated |
+| `exercises[].latest.best` | boolean | yes |   | The best day of the window |
+| `exercises[].change` | object or null | yes |   | Null with one day only |
+| `exercises[].change.by` | number | yes |   | The latest figure less the first, in the measure's unit |
+| `exercises[].change.since` | string | yes |   | The first day of the window with a figure |
+| `exercises[].trend` | array of number | yes |   | The day's figures, oldest first, the latest last |
+| `exercises[].history` | array of object | yes |   | The latest days, newest first |
+| `exercises[].history[].date` | string | yes |   | The day, YYYY-MM-DD |
+| `exercises[].history[].value` | number | yes |   | The day's figure, in the measure's unit |
+| `exercises[].history[].reps` | number or null | yes |   | The reps of the set the figure comes from |
+| `exercises[].history[].load` | number or null | yes |   | Its load in kilograms |
+| `exercises[].history[].seconds` | number or null | yes |   | Its time or hold in seconds |
+| `exercises[].history[].tested` | boolean | yes |   | A one-rep max lifted for one rep, not estimated |
+| `exercises[].history[].best` | boolean | yes |   | The best day of the window |
+| `exercises[].loads` | array of object | yes |   | Each percent asked for as kilograms; empty without a one-rep max |
+| `exercises[].loads[].percent` | number | yes |   |   |
+| `exercises[].loads[].kg` | number | yes |   |   |
+| `capped` | boolean | yes |   | More sets than were read: a figure may be out of date |
+
 ### bankUsage
 
 How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.
@@ -606,6 +661,7 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
 | `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
+| `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
 | `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
 | `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
@@ -686,6 +742,7 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
 | `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
+| `program.weeks[].sessions[].blocks[].name` | string |   | max length 60 | What the block is, beside its letter: Strength, Skill, Core circuit |
 | `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
 | `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
@@ -917,7 +974,7 @@ A person's levels on their progressions, each with its history of moves, newest 
 
 ### levelCounts
 
-For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. An online program: the same for the people it is assigned to. A person's program: each person it is assigned to, with their level and when they reached it. Staff only. Read-only.
+For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. An online program: the same for the people it is assigned to. A person's program: each person it is assigned to or was written for, with their level and when they reached it. A class program counts the class it was written for too. Staff only. Read-only.
 
 |  |  |
 | --- | --- |

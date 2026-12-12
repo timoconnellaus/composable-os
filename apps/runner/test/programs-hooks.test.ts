@@ -244,6 +244,8 @@ describe("the hooks against the host", () => {
         "useBank",
         "useBankAccess",
         "useBankUsage",
+        // The class's current program, for the new program page (the role lists assignments).
+        "useClassProgram",
         "useClassTypes",
         "useClientPastSessions",
         "useClientSessions",
@@ -251,6 +253,8 @@ describe("the hooks against the host", () => {
         "useCreateProgram",
         "useExercises",
         "useHistory",
+        // Where a program's people are on a progression, beside each level in the builder.
+        "useLevelCounts",
         "useLogSet",
         "useMarkSession",
         "useProgramAccess",
@@ -264,6 +268,8 @@ describe("the hooks against the host", () => {
         "useRestoreVersion",
         "useSession",
         "useSessionLog",
+        // Where a client stands on an exercise, beside it in the builder.
+        "useStanding",
         "useToday",
         "useUnsavedSets",
         "useUpdateExercise",

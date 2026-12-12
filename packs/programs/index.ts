@@ -45,6 +45,7 @@ import {
   screenClass,
   sessionComplete,
   sessionGet,
+  standing,
   today,
 } from "./tools.ts";
 import { areaOptions, typeOptions } from "./training.ts";
@@ -229,6 +230,20 @@ export default defineExtension({
             { value: "course", label: "Online" },
           ],
         },
+        person: {
+          type: "relation",
+          label: "For",
+          to: "person",
+          description:
+            "Whose program it is, for a client program written for one person. Left empty, a " +
+            "client program is one to reuse: it can be given to several people unchanged.",
+        },
+        classType: {
+          type: "relation",
+          label: "Class",
+          to: "bookings.classtype",
+          description: "The class a class program is written for.",
+        },
         theme: { type: "text", label: "Theme" },
         // An online program's set-up (decision 36): how often, where, and how each person's
         // starting level on a progression is set.
@@ -316,7 +331,7 @@ export default defineExtension({
       },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
-      indexes: [["kind"], ["library"]],
+      indexes: [["kind"], ["person"], ["classType"], ["library"]],
     },
     assignment: {
       label: "Assignment",
@@ -996,6 +1011,7 @@ export default defineExtension({
     sessionComplete,
     history,
     progress,
+    standing,
     bankUsage,
     draft,
     exercisesUpsert,

@@ -177,6 +177,43 @@ What is on the screen, and why each is there:
 One view is open at a time: Sessions, Weeks, Picture, History. They are four views of the same
 program, switched under the title.
 
+### The sheet (the owner, 2026-12-12)
+
+The session was drawn again as "the sheet", from the Programs pack's own components (Components,
+"Program sheet parts"), with the library kept for menus, popovers and inputs. It takes the place
+of the session in B and of the panel: nothing opens beside the session any more.
+
+- **A block** is a big letter in the margin with a line down it, then its name and what it holds
+  ("A Strength · Superset · 4 sets"). A block done in rounds carries its rounds under the letter.
+- **An exercise** is a flat row: its label, name and equipment, then its sets as a grid of cells
+  typed into. Sets that are the same are one row ("4×"); each set on its own row draws a value
+  that repeats the set above faint. A value that is missing is asked for in the cell, in red. The
+  row's links (Add set, Each set, Add note), its grip and its menu show when it is pointed at or
+  holds the focus.
+- **A progression** comes from the library, marked by a rising-bar meter. Each **level** (never
+  "step") has its own sets; the sheet shows the levels the block covers, and beside each how many
+  of the class are at it.
+- **A week's sessions are tabs** over the session: a class's by day, one person's numbered.
+- **Adding** is typed in place, with the library's matches under the row, progressions first
+  (`adding-in-place.png`), or browsed in a library panel (`library-panel.png`,
+  `library-phone.png`).
+- **For one person** each exercise also shows where they stand on it: a trend, the latest figure
+  with its date and change, their history when it is pointed at, and kilograms worked out from a
+  percentage of their one-rep max (`session-for-one-person.png`). **Online** has numbered
+  sessions and "Members at this level" (`session-online.png`).
+- **A new program is one page** (`new-program.png`, `new-program-for-one-person.png`,
+  `new-program-online.png`): who it is for, what it starts from (a copy of the class's current
+  program, another program, the program library, or blank) with "Make it harder", its name, its
+  days or sessions a week, and its weeks with their phases on a strip.
+- **A phone has its own layout:** the set grid under the name, levels stacked, the library as a
+  bottom sheet (`session-phone.png`, `new-program-phone.png`).
+
+Pictures: `session.png`, `session-dark.png`, `session-phone.png`, `session-phone-dark.png` and
+the ones named above. The frames that draw a menu, a copy panel, To check, publishing and
+assigning show the sheet behind them. Built so far: the sheet for a class and for one person,
+progressions with their ladder, counts and the person's own level, adding in place, and the new
+program page; the library panel, "Save to library" and online wait.
+
 ### One item, four kinds
 
 The kind is chosen at the top of the panel: Everyone does the same, An exercise for each level,
@@ -188,10 +225,10 @@ gives its last phase.
 
 ### How a program is added
 
-Two ways, and no others. The coach builds it in the builder: "New program" on the list opens an
-empty program (`a-new-program.png`). Or the assistant writes it: the coach asks in the assistant
+Two ways, and no others. The coach builds it in the builder: "New program" on the list opens the
+new program page (`new-program.png`; an empty program is `a-new-program.png`). Or the assistant writes it: the coach asks in the assistant
 panel, or an agent adds it over MCP, and it arrives as a draft with To check first
-(`asking-the-assistant.png`, then `builder.png`). A draft the assistant
+(`asking-the-assistant.png`, then `session.png`). A draft the assistant
 wrote shows its own words for an item it could not finish, under "The assistant wrote"
 (`to-check-no-sets.png`, `to-check-not-in-the-bank.png`). There is no import and no way to bring
 in a document.
@@ -329,10 +366,10 @@ result beside it (`an-assessment-in-class.png`).
 
 ### States drawn
 
-No programs (`programs-none-yet.png`), a long program name (`programs-a-long-name.png`), long
-names in a session (`long-names.png`), a change that did not save (`not-saved.png`), a value that
+No programs (`programs-none-yet.png`), a long program name (`programs-a-long-name.png`), a
+change that did not save (`not-saved.png`), a value that
 cannot be read (`a-value-that-cannot-be-read.png`), an empty bank (`exercise-bank-none-yet.png`),
-and dark (`builder-dark.png`, `weeks-dark.png`, `picture-dark.png`).
+and dark (`session-dark.png`, `weeks-dark.png`, `picture-dark.png`).
 
 ### Choices that change what the product does
 

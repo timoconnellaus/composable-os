@@ -10075,6 +10075,18 @@
         "required": true,
         "type": "select"
       },
+      "person": {
+        "description": "Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged.",
+        "label": "For",
+        "to": "person",
+        "type": "relation"
+      },
+      "classType": {
+        "description": "The class a class program is written for.",
+        "label": "Class",
+        "to": "bookings.classtype",
+        "type": "relation"
+      },
       "theme": {
         "label": "Theme",
         "type": "text"
@@ -10155,6 +10167,12 @@
                   "description": "A, B, …",
                   "max": 4,
                   "min": 1,
+                  "type": "text"
+                },
+                "name": {
+                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
+                  "max": 60,
+                  "optional": true,
                   "type": "text"
                 },
                 "rounds": {
@@ -10775,6 +10793,12 @@
         "kind"
       ],
       [
+        "person"
+      ],
+      [
+        "classType"
+      ],
+      [
         "library"
       ]
     ],
@@ -11193,6 +11217,12 @@
                   "description": "A, B, …",
                   "max": 4,
                   "min": 1,
+                  "type": "text"
+                },
+                "name": {
+                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit",
+                  "max": 60,
+                  "optional": true,
                   "type": "text"
                 },
                 "rounds": {

@@ -315,6 +315,12 @@ const BLOCK: DocumentObjectNode = {
   type: "object",
   fields: {
     label: { type: "text", min: 1, max: 4, description: "A, B, …" },
+    name: {
+      type: "text",
+      max: 60,
+      optional: true,
+      description: "What the block is, beside its letter: Strength, Skill, Core circuit",
+    },
     rounds: { type: "number", min: 1, max: 50, integer: true, optional: true },
     roundsText: {
       type: "text",
@@ -527,6 +533,8 @@ export type Item =
     };
 export interface Block {
   label: string;
+  /** What the block is, beside its letter: Strength. */
+  name?: string;
   rounds?: number;
   roundsText?: string;
   loading?: string;

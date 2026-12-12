@@ -19,7 +19,10 @@ interface Place {
 }
 
 /** The bank's exercises a builder knows, by id: their names (and how each is measured). */
-export type BankNames = ReadonlyMap<string, { name: string; measure?: string | null }>;
+export type BankNames = ReadonlyMap<
+  string,
+  { name: string; measure?: string | null; equipment?: string }
+>;
 
 const DAY_KEYS = [
   "gym.programs.monday",

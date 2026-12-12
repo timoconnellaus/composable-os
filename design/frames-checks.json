@@ -7,9 +7,6 @@
     "85520": "Plan the day on a phone: the run is drawn by hand, one person's (the day by person); the order, drives and the van wait for an operation that plans runs and for equipment",
     "86558": "Send the runs: the day behind the dialog is drawn by hand by person, as 85520",
     "213191": "Plan the day on a phone, dark: as 85520",
-    "241905": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's",
-    "242544": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's (a phone)",
-    "243898": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; the exercise being added and the bank under it open from the block's Exercise",
     "244723": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; the copy panel opens from the card's menu",
     "249897": "Weeks, a cell open: the grid and the cell's menu are drawn by hand (program-editor.tsx's WeeksGrid) from a sample program",
     "250554": "Weeks, fill a row: the grid and the fill bar are drawn by hand (program-editor.tsx's WeeksGrid) from a sample program; the bar opens from a cell's menu",
@@ -21,11 +18,11 @@
     "262000": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; published",
     "262826": "Assign: the class type group is drawn by hand (a client program's is a person search) in the design's place",
     "263640": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; the last change not saved",
-    "264461": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; the card's menu opens from its more button",
-    "265355": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; long names",
-    "266176": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's (1440 wide)",
-    "268195": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's (a phone, 320 wide)",
-    "268836": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; dark",
-    "270236": "Program builder: the session is drawn by hand (builder-parts.tsx: its cards, set tables and notes) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's (a phone, dark)"
+    "264461": "Program builder: the session is drawn by hand (builder-parts.tsx: its blocks, rows and set grid) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; the row's menu opens from its more button",
+    "326609": "Program builder: the session is drawn by hand (builder-parts.tsx: its blocks, rows and set grid) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's",
+    "328355": "Program builder: the session is drawn by hand (builder-parts.tsx: its blocks, rows and set grid) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; the exercise being added and the bank under it open from the block's Exercise",
+    "335383": "Program builder: the session is drawn by hand (builder-parts.tsx: its blocks, rows and set grid) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's (a phone)",
+    "342893": "Program builder: the session is drawn by hand (builder-parts.tsx: its blocks, rows and set grid) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's; dark",
+    "344533": "Program builder: the session is drawn by hand (builder-parts.tsx: its blocks, rows and set grid) from a sample program (programs-sample.ts), not the design's text; the page around it is the design's (a phone, dark)"
   }
 }

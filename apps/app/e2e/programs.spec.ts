@@ -39,11 +39,37 @@ const block = (name: string, component: string, props: Record<string, unknown> =
 const saved = (builder: Locator) =>
   expect(builder).toHaveAttribute("data-save", "saved", { timeout: 15_000 });
 
-/** A session, and its first block started with an exercise picked from the bank by typing. */
+/**
+ * The new program page, for one person: the person found by name, started blank with one session
+ * a week for one week, named, then created and opened in the builder.
+ */
+async function startProgram(page: Page, client: string, title: string, staff: boolean) {
+  const form = page.getByTestId("new-program");
+  await expect(form).toBeVisible();
+  // Staff choose who it is for; a coach writes one person's only, and is not asked.
+  if (staff) await form.getByRole("radio", { name: "One person" }).click();
+  else await expect(form.getByRole("radio", { name: "A class" })).toHaveCount(0);
+  await form.getByRole("combobox", { name: /^Person/ }).click();
+  await page.getByRole("combobox", { name: "Search person" }).fill(client.slice(0, 12));
+  await page.getByRole("option", { name: client }).click();
+  await form.getByRole("button", { name: "Blank" }).click();
+  await form.getByLabel("Name", { exact: true }).fill(title);
+  await form.getByRole("radio", { name: "1 session a week" }).click();
+  // Eight weeks come filled in with their phases; this one is a week long.
+  await expect(form.getByTestId("phase-strip")).toContainText("Base");
+  for (let week = 8; week > 1; week -= 1)
+    await form.getByRole("button", { name: "One week fewer" }).filter({ visible: true }).click();
+  await form
+    .getByRole("button", { name: "Create and open session 1" })
+    .filter({ visible: true })
+    .click();
+}
+
+/** The open session's first block, started with an exercise picked from the bank by typing. */
 async function addExercise(page: Page, builder: Locator, name: string) {
-  await builder.getByRole("button", { name: "Add session" }).click();
   await builder.getByRole("button", { name: "Block", exact: true }).click();
-  await page.getByLabel("The first exercise of a new block").fill(name);
+  // The field is drawn at both widths (AddingRow and its phone design), one shown.
+  await page.getByLabel("The first exercise of a new block").filter({ visible: true }).fill(name);
   await page.getByRole("option", { name }).click();
   await expect(builder.getByTestId("item").filter({ visible: true }).first()).toContainText(name);
 }
@@ -89,17 +115,44 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   ).values.name;
   const clientName = unique("Client ");
   const client = await op<{ id: string }>(page.request, "person.create", { givenName: clientName });
-  const program = await op<{ id: string }>(page.request, "record.create", {
-    object: "programs.program",
-    values: { title: unique("Block "), kind: "client", layout: { weeks: [{ sessions: [] }] } },
+  // A progression of two levels in the library, and the client at its second.
+  const ladderName = unique("Ladder ");
+  const lib = await op<{ progressionId: string }>(page.request, "x.programs.progressionWrite", {
+    name: ladderName,
+    levels: [{ exercise: bank.pike }, { exercise: bank.row }],
   });
-
-  await page.goto(block("programs-builder", "ProgramEditor", { programId: program.id }));
+  await op(page.request, "x.programs.levelSet", {
+    personId: client.id,
+    progressionId: lib.progressionId,
+    level: 2,
+  });
+  // A new program is started on its own page, for the client, and opens in the builder.
+  await page.goto(block("programs-builder", "ProgramWorkspace"));
+  await page
+    .getByTestId("program-list")
+    .getByRole("button", { name: "New program" })
+    .first()
+    .click();
+  const title = unique("Block ");
+  await startProgram(page, clientName, title, true);
   const builder = page.getByTestId("program-builder");
   await expect(builder).toBeVisible();
+  // The host holds it as the client's own program.
+  const made = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
+    page.request,
+    "record.list",
+    { object: "programs.program", filter: { field: "title", op: "eq", value: title } },
+  );
+  const program = made.items[0] as { id: string; values: Record<string, unknown> };
+  expect(program.values).toMatchObject({ kind: "client", person: client.id });
+  // It is the client's: the session says who it is for, and its sessions are numbered.
+  await expect(builder.getByTestId("session")).toContainText(`For ${clientName}`);
+  await expect(builder.getByTestId("session-tab").filter({ visible: true })).toHaveText([
+    "Session 1",
+  ]);
   await addExercise(page, builder, rowName);
-  // Its sets are typed where they stand, on its card: a column added from its menu, and a value
-  // it cannot keep said on the card.
+  // Its sets are typed where they stand, in its row: a column added from its menu, and a value
+  // it cannot keep said on the row.
   const card = builder.getByTestId("item").filter({ visible: true }).first();
   const cell = (n: number) => card.locator('[data-slot="set-cell"]').nth(n);
   const typeIn = async (n: number, label: string, value: string) => {
@@ -125,14 +178,32 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   // Each set on its own row, and back to one row for them all.
   await card.getByRole("button", { name: "Each set" }).click();
   await expect(card.getByTestId("sets")).toHaveCount(3);
-  await card.getByRole("button", { name: "Same for all sets" }).click();
+  await card.getByRole("button", { name: "Same for all" }).click();
   await expect(card.getByTestId("sets")).toHaveCount(1);
   // A note for coaches, then for members.
+  // The row draws its note at each width (ExerciseRow and its phone design), one shown.
   await card.getByRole("button", { name: "Add note" }).click();
-  await card.getByLabel("Note on A1").fill("Elbows in");
-  await card.getByLabel("Note on A1").press("Enter");
-  await card.getByRole("button", { name: "Who sees the note" }).click();
+  await card.getByLabel("Note on A1").filter({ visible: true }).fill("Elbows in");
+  await card.getByLabel("Note on A1").filter({ visible: true }).press("Enter");
+  await card.getByRole("button", { name: "Who sees the note" }).filter({ visible: true }).click();
   await expect(card).toContainText("For members");
+  await saved(builder);
+  // A progression from the library is added in place, listed before the exercises: its levels
+  // are a ladder, each with its own sets, and the client's own level is marked on it.
+  await builder
+    .getByRole("button", { name: "Exercise", exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page
+    .getByLabel("Add an item to block A")
+    .filter({ visible: true })
+    .fill(ladderName.slice(0, 12));
+  await page.getByTestId("pick-progression").first().click();
+  const ladder = builder.getByTestId("item").filter({ visible: true }).nth(1);
+  await expect(ladder).toContainText(ladderName);
+  await expect(ladder.getByTestId("level")).toHaveCount(2);
+  await expect(ladder.locator('[data-here="true"]')).toHaveAttribute("data-level", "2");
   await saved(builder);
   // A second week, filled from the first (the session's menu).
   await builder.getByRole("button", { name: "Week", exact: true }).click();
@@ -221,6 +292,39 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(page.getByRole("button", { name: /^New / })).toHaveCount(0);
 });
 
+// On a phone the session is read down the page: a long warm-up wraps inside the screen and is
+// never cut at its edge (the sheet, 2026-12-12). Layout only a browser can measure, so it is here.
+test("a coach reads a long warm-up on a phone", { tag: "@phone" }, async ({ page }) => {
+  await setUp(page);
+  // Long enough to need a second line at a desk's width too, so the check holds at both.
+  const warmup =
+    "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates, then easy hangs from the bar, " +
+    "cat and cow on all fours, a slow walk-out to a plank and back, and ten deep squats";
+  const program = await op<{ id: string }>(page.request, "record.create", {
+    object: "programs.program",
+    values: {
+      title: unique("Phone "),
+      kind: "client",
+      layout: {
+        weeks: [
+          { sessions: [{ name: "Session 1", day: 1, warmup: { text: warmup }, blocks: [] }] },
+        ],
+      },
+    },
+  });
+  await page.goto(block("programs-builder", "ProgramEditor", { programId: program.id }));
+  const words = page
+    .getByTestId("program-builder")
+    .getByRole("button", { name: warmup })
+    .filter({ visible: true });
+  await expect(words).toBeVisible();
+  const box = await words.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  // All of it is inside the screen, on more than one line.
+  expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  expect(box?.height ?? 0).toBeGreaterThan(30);
+});
+
 // Stage 79 step 12 (ADR 1001): a coach (the coach role, nothing else) builds a program for a
 // client they look after in the admin's Programs, and adds to the exercise bank. The host decides
 // what they may do and the screens offer only that (U3): no draft or import, no editing the bank,
@@ -288,7 +392,8 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await bankScreen.getByLabel("Name").fill(added);
     await bankScreen.getByRole("button", { name: "Save" }).click();
     // The row draws its name at each width (ProgramLine and its phone design), one shown.
-    await expect(bankScreen.getByText(added).filter({ visible: true })).toBeVisible();
+    // It has no training type yet, so it is listed under "No type" too (stage 93 step 1).
+    await expect(bankScreen.getByText(added).filter({ visible: true }).first()).toBeVisible();
 
     // The builder: their client's program is listed, a class program is not; no draft or import.
     await openPlace(coach.page, "programs", "Programs");
@@ -301,8 +406,9 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await openPlace(coach.page, "programs", "Programs");
     await expect(coach.page.getByRole("button", { name: "Draft from the bank" })).toHaveCount(0);
     await expect(coach.page.getByRole("button", { name: "Import" })).toHaveCount(0);
-    // A new client program, started untitled, built, published and assigned to their client.
+    // A new program for their client, started on its page, built, published and assigned.
     await programs.getByRole("button", { name: "New program" }).first().click();
+    await startProgram(coach.page, clientName, unique("Theirs "), false);
     const builder = coach.page.getByTestId("program-builder");
     await expect(builder).toBeVisible();
     await addExercise(coach.page, builder, rowName);
@@ -584,11 +690,13 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     // The card names the new piece by its label, not its value.
     await expect(card.getByText(piece, { exact: true })).toBeVisible();
 
-    // A short list (body areas, seven) has an Add button for the admin.
+    // A short list (joints and regions, seven) has an Add button for the admin.
     await card.getByRole("button", { name: "Edit Details" }).click();
-    await card.getByRole("button", { name: "Add to Body areas" }).click();
-    await page.getByRole("combobox", { name: "Search body areas" }).fill("Neck");
-    await expect(page.getByRole("option", { name: "Add “Neck” to Body areas" })).toBeVisible();
+    await card.getByRole("button", { name: "Add to Joints and regions" }).click();
+    await page.getByRole("combobox", { name: "Search joints and regions" }).fill("Neck");
+    await expect(
+      page.getByRole("option", { name: "Add “Neck” to Joints and regions" }),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await card.getByRole("button", { name: "Cancel" }).click();
 
@@ -597,7 +705,7 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     await open(member.page, `/x/programs.exercise/${bank.row}`);
     const theirs = member.page.getByTestId("record-fields");
     await theirs.getByRole("button", { name: "Edit Details" }).click();
-    await expect(theirs.getByRole("button", { name: "Add to Body areas" })).toHaveCount(0);
+    await expect(theirs.getByRole("button", { name: "Add to Joints and regions" })).toHaveCount(0);
     await theirs.getByRole("combobox", { name: /equipment/i }).click();
     await member.page.getByRole("combobox", { name: "Search equipment" }).fill("Foam roller");
     await expect(

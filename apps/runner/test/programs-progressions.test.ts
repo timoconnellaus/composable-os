@@ -342,6 +342,20 @@ describe("each person's level", () => {
     expect(counts.people).toEqual([
       expect.objectContaining({ personId: a.personId, level: 2, since: expect.any(String) }),
     ]);
+    // A draft written for a person, not yet assigned, answers that person too: the builder
+    // marks their level before the program is published (ADR 0448, amended 2026-12-12).
+    const draft = await create(admin, PROGRAM, {
+      title: "A's next levers",
+      kind: "client",
+      person: a.personId,
+      layout: layout(),
+    });
+    const drafted = await run<{ people: { personId: string; level: number | null }[] }>(
+      "x.programs.levelCounts",
+      { programId: draft, progressionId: lever },
+      staff(admin),
+    );
+    expect(drafted.people).toEqual([expect.objectContaining({ personId: a.personId, level: 2 })]);
     // On the person's own session, today reads their level.
     const today = await run<Read>("x.programs.today", { date: "2027-08-02" }, as(a));
     expect(itemOf(today).progression).toMatchObject({ level: 2 });
