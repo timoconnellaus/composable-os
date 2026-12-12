@@ -4,19 +4,27 @@ import { describe, expect, it } from "vitest";
 import {
   type BankNames,
   builderState,
+  columnsToAdd,
+  columnValue,
   contentsOf,
+  copyRulesOf,
   layoutEdits as e,
   endDay,
   itemRow,
   layoutChanges,
   otherWeeksOf,
+  previewLine,
+  progressed,
   readCell,
+  readColumn,
   restText,
   setCells,
+  setColumns,
   setFacts,
   startDays,
   statusWords,
   toCheckOf,
+  weeksByPhase,
   weeksGrid,
 } from "../client/index.ts";
 import type { Layout, SetTarget } from "../layout.ts";
@@ -221,8 +229,7 @@ describe("assigning, the status and the state", () => {
   it("one design state at a time, a sheet first", () => {
     const base = {
       sheet: null,
-      phone: false,
-      itemOpen: false,
+      toCheckOpen: false,
       empty: false,
       untitled: false,
       publishedUnchanged: false,
@@ -230,12 +237,240 @@ describe("assigning, the status and the state", () => {
       checks: 0,
     };
     expect(builderState({ ...base, sheet: "assign", notSaved: true })).toBe("assign");
-    expect(builderState({ ...base, phone: true, itemOpen: true })).toBe("selected");
     expect(builderState({ ...base, empty: true, untitled: true })).toBe("newProgram");
     expect(builderState({ ...base, publishedUnchanged: true })).toBe("published");
     expect(builderState({ ...base, notSaved: true })).toBe("notSaved");
     expect(builderState(base)).toBe("nothingToCheck");
-    expect(builderState({ ...base, checks: 2, itemOpen: true })).toBe("selected");
+    // The list of what is still to check opens only while there is something in it.
+    expect(builderState({ ...base, checks: 2, toCheckOpen: true })).toBe("toCheck");
+    expect(builderState({ ...base, toCheckOpen: true })).toBe("nothingToCheck");
     expect(builderState({ ...base, checks: 2 })).toBeNull();
+  });
+});
+
+describe("an exercise's set table", () => {
+  it("shows only the columns its sets use, and those asked for", () => {
+    const press = times(4, reps(5, { percent: 60, tempo: "31X1", rest: 120 }));
+    expect(setColumns(press).map((c) => [c.key, c.label])).toEqual([
+      ["reps", "Reps"],
+      ["percent", "Load, % of 1RM"],
+      ["tempo", "Tempo"],
+      ["rest", "Rest"],
+    ]);
+    expect(setColumns(times(5, hold(8, { rest: 120 }))).map((c) => c.key)).toEqual([
+      "hold",
+      "rest",
+    ]);
+    // A column the coach asked for shows before it has a value; a hold never has a tempo.
+    expect(setColumns([hold(30)], ["load", "tempo"]).map((c) => c.key)).toEqual(["hold", "load"]);
+    // Kilograms beside a percentage: the percentage is no longer the only load.
+    expect(setColumns([reps(5, { percent: 70, load: 20 })]).map((c) => c.label)).toEqual([
+      "Reps",
+      "% of 1RM",
+      "Load",
+    ]);
+    expect(setColumns([reps(5, { percent: 70 })], [], true)[1]?.label).toBe("% 1RM");
+    expect(columnsToAdd([reps(5)], ["reps"]).map((c) => c.label)).toEqual([
+      "Add load",
+      "Add % of 1RM",
+      "Add tempo",
+      "Add rest",
+    ]);
+  });
+
+  it("a cell's words: times as a clock, a load with its unit", () => {
+    const set = reps(6, { repsMax: 8, percent: 62.5, load: 10, tempo: "30X1", rest: 90 });
+    expect(
+      (["reps", "percent", "load", "tempo", "rest"] as const).map((c) => columnValue(set, c)),
+    ).toEqual(["6–8", "62.5%", "10 kg", "30X1", "1:30"]);
+    expect(columnValue(hold(8), "hold")).toBe("0:08");
+    expect(columnValue(hold(8), "rest")).toBe("");
+  });
+
+  it("reads what is typed in a column", () => {
+    expect(readColumn("hold", "0:20")).toEqual({ ok: true, values: { seconds: 20 } });
+    expect(readColumn("percent", "72.5%")).toEqual({ ok: true, values: { percent: 72.5 } });
+    expect(readColumn("percent", "")).toEqual({ ok: true, values: { percent: undefined } });
+    expect(readColumn("percent", "20").ok).toBe(false);
+    expect(readColumn("load", "12.5 kg")).toEqual({ ok: true, values: { load: 12.5 } });
+    expect(readColumn("reps", "lots").ok).toBe(false);
+  });
+});
+
+describe("copying to other weeks", () => {
+  const PRESS: Layout = {
+    weeks: [0, 1, 2, 3].map((w) => ({
+      label: w < 3 ? "Base" : "Ease off",
+      sessions: [
+        {
+          name: "Push",
+          day: 1,
+          blocks:
+            w === 0
+              ? [
+                  {
+                    label: "A",
+                    items: [
+                      {
+                        kind: "all" as const,
+                        label: "A1",
+                        exercises: [
+                          {
+                            exercise: "ohp",
+                            sets: [60, 65, 70, 70].map((percent) => reps(5, { percent })),
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ]
+              : [],
+        },
+      ],
+    })),
+  };
+
+  it("the rules an item may be copied with follow the numbers its sets have", () => {
+    const item = PRESS.weeks[0]?.sessions[0]?.blocks[0]?.items[0];
+    if (!item) throw new Error("no item");
+    expect(copyRulesOf(item).map((r) => [r.id, r.label, r.aWeek])).toEqual([
+      ["same", "The same", "The same every week"],
+      ["percent", "Add 2.5% of 1RM", "Add 2.5% of 1RM a week"],
+      ["reps", "Add 1 rep", "Add 1 rep a week"],
+    ]);
+    const next = progressed(item, { kind: "percent", step: 2.5 }, 2);
+    expect(previewLine(next.kind === "all" ? (next.exercises[0]?.sets ?? []) : [])).toBe(
+      "5 at 65%, 70%, 75%, 75%",
+    );
+    expect(previewLine(times(3, hold(20)))).toBe("3 × 0:20");
+  });
+
+  it("a copy moves on by the rule for each week between, and never past what a set may hold", () => {
+    const copied = e.copyItemToWeeks(PRESS, A1, [1, 3], { kind: "percent", step: 2.5 });
+    const percents = (w: number) => {
+      const item = copied.weeks[w]?.sessions[0]?.blocks[0]?.items[0];
+      return item?.kind === "all" ? item.exercises[0]?.sets.map((set) => set.percent) : null;
+    };
+    expect(percents(1)).toEqual([62.5, 67.5, 72.5, 72.5]);
+    expect(percents(3)).toEqual([67.5, 72.5, 77.5, 77.5]);
+    // Week 3 was not chosen: nothing goes there.
+    expect(copied.weeks[2]?.sessions[0]?.blocks).toEqual([]);
+    const far = progressed(
+      {
+        kind: "all",
+        label: "A1",
+        exercises: [{ exercise: "ohp", sets: [reps(5, { percent: 105 })] }],
+      },
+      { kind: "percent", step: 2.5 },
+      8,
+    );
+    expect(far.kind === "all" && far.exercises[0]?.sets[0]?.percent).toBe(110);
+  });
+
+  it("a session goes in place of the one on its day; a week's sessions in place of another's", () => {
+    const other = e.setSession(PRESS, { week: 2, session: 0 }, { day: 3, name: "Pull" });
+    const copied = e.copySessionToWeeks(other, { week: 0, session: 0 }, [1, 2]);
+    expect(copied.weeks[1]?.sessions.map((s) => [s.day, s.blocks.length])).toEqual([[1, 1]]);
+    // Week 3 had nothing on Monday: the session is added beside its Wednesday.
+    expect(copied.weeks[2]?.sessions.map((s) => [s.day, s.name])).toEqual([
+      [1, "Push"],
+      [3, "Pull"],
+    ]);
+    const weeks = e.copyWeekToWeeks(other, 0, [2, 3]);
+    expect(weeks.weeks[2]?.sessions.map((s) => s.name)).toEqual(["Push"]);
+    // A week keeps its own phase.
+    expect(weeks.weeks[3]?.label).toBe("Ease off");
+    expect(weeks.weeks[3]?.sessions[0]?.blocks).toHaveLength(1);
+  });
+
+  it("the weeks a copy may go to, in their phases", () => {
+    expect(
+      weeksByPhase(PRESS, [1, 2, 3]).map((g) => [g.phase, g.weeks.map((w) => w.label)]),
+    ).toEqual([
+      ["Base", ["2", "3"]],
+      ["Ease off", ["4"]],
+    ]);
+  });
+});
+
+describe("moving, adding and taking out", () => {
+  it("an item moved is named again in order, and a block goes with its last item", () => {
+    const moved = e.placeItem(
+      LAYOUT,
+      { week: 0, session: 0, block: 1, item: 2 },
+      { block: 1, item: 0 },
+    );
+    expect(moved.weeks[0]?.sessions[0]?.blocks[1]?.items.map((i) => i.label)).toEqual([
+      "B1",
+      "B2",
+      "B3",
+    ]);
+    expect(moved.weeks[0]?.sessions[0]?.blocks[1]?.items[0]?.kind).toBe("all");
+    // Into another block: both are named again, and the block left empty goes.
+    const over = e.placeItem(LAYOUT, A1, { block: 1, item: 0 });
+    expect(over.weeks[0]?.sessions[0]?.blocks.map((b) => b.items.map((i) => i.label))).toEqual([
+      ["B1", "B2", "B3", "B4"],
+    ]);
+    const taken = e.takeItem(LAYOUT, A1);
+    expect(taken.weeks[0]?.sessions[0]?.blocks.map((b) => b.label)).toEqual(["B"]);
+  });
+
+  it("a new block starts with its first exercise, so it is never empty", () => {
+    const next = e.addBlockWithItem(LAYOUT, { week: 0, session: 0 }, "rdip", "reps");
+    const block = next.weeks[0]?.sessions[0]?.blocks[2];
+    expect([block?.label, block?.items.map((i) => i.label)]).toEqual(["C", ["C1"]]);
+  });
+
+  it("the weeks' cells: a percentage under the sets, and what a draft still needs", () => {
+    const grid = weeksGrid(
+      {
+        weeks: [
+          {
+            sessions: [
+              {
+                name: "Push",
+                day: 1,
+                blocks: [
+                  {
+                    label: "A",
+                    items: [
+                      {
+                        kind: "all",
+                        label: "A1",
+                        exercises: [
+                          {
+                            exercise: "ohp",
+                            sets: [60, 65, 70, 70].map((percent) => reps(5, { percent })),
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                  {
+                    label: "B",
+                    rounds: 3,
+                    items: [
+                      {
+                        kind: "all",
+                        label: "B1",
+                        exercises: [{ exercise: "rsh", sets: [hold(30)] }],
+                      },
+                      { kind: "all", label: "B2", exercises: [{ exercise: "pike", sets: [] }] },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      0,
+      NAMES,
+    );
+    expect(grid.rows.map((r) => [r.label, r.cells[0]?.value, r.cells[0]?.second])).toEqual([
+      ["A1", "4 × 5", "60–70%"],
+      ["B1", "0:30", undefined],
+      ["B2", "Add the sets", undefined],
+    ]);
   });
 });

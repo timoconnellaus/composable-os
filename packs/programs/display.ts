@@ -45,6 +45,7 @@ export function setsLine(sets: readonly SetTarget[]): string {
     else
       parts.push(set.holds ? `${set.holds} × ${set.seconds} sec hold` : `${set.seconds} sec hold`);
     if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
+    else if (set.percent) parts[0] = `${parts[0]} @ ${set.percent}%`;
     if (set.rest) parts.push(`rest ${set.rest} sec`);
     return parts.join(", ");
   };

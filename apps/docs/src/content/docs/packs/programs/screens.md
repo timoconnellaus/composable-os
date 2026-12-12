@@ -13,7 +13,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
 | `bank` | Exercise bank | [programs-bank](/reference/blocks/programs-bank/) (`ExerciseBank`) | `programs`, 10 |  writes `programs.exercise` |   |
-| `builder` | Program builder | [programs-builder](/reference/blocks/programs-builder/) (`ProgramWorkspace`) | `programs`, 20 |  writes `programs.program` |   |
+| `builder` | Programs | [programs-builder](/reference/blocks/programs-builder/) (`ProgramWorkspace`) | `programs`, 5 |  writes `programs.program` |   |
 | `client` | Programs | [programs-coach-client](/reference/blocks/programs-coach-client/) (`CoachClient`) |   | [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [sessionComplete](/packs/programs/tools/#sessioncomplete) | `person`, tab `training` |
 
 ## Blocks
@@ -28,9 +28,9 @@ Web. The exercise bank (stage 41; its view stage 96, BankView from the design): 
 
 ### programs-builder
 
-Web. The program builder (stage 96, step 11): the designed screens over one program's working copy. [The block](/reference/blocks/programs-builder/).
+Web. The program builder (stage 96 step 11, redrawn 2026-12-12): the designed screens over one program's working copy. [The block](/reference/blocks/programs-builder/).
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="679" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="911" loading="lazy" decoding="async" />
 
 ### programs-class-today
 

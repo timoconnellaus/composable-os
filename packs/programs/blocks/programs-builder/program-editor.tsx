@@ -1,10 +1,11 @@
-// The program builder (stage 96, step 11): the designed screens over one program's working copy.
-// BuilderView (gym.figcraft#152300) is the open program, its document and side panel drawn by hand
-// in their places (builder-parts.tsx); WeeksView (#160450) the weeks side by side; HistoryView
-// (#163233) its versions and the changes not yet published. It holds no rules: what a layout may
-// hold is the host's schema (a refused save comes back as faults, shown where they are and in To
-// check), who may publish is the host's (offered from `access.mine`), and assigning makes its
-// dates in the host. Every value comes through the pack's client.
+// The program builder (stage 96 step 11, redrawn 2026-12-12): the designed screens over one
+// program's working copy. BuilderView (gym.figcraft, "Builder") is the open program, its session
+// drawn by hand in its place and edited where it stands (builder-parts.tsx); WeeksView ("Weeks")
+// the weeks side by side, a row filled across them; HistoryView (#163233) its versions and the
+// changes not yet published. It holds no rules: what a layout may hold is the host's schema (a
+// refused save comes back as faults, shown on the card they are on and under "to check"), who may
+// publish is the host's (offered from `access.mine`), and assigning makes its dates in the host.
+// Every value comes through the pack's client.
 
 import { formatClock, formatDay, plural, type ScreenLinks, todayIn } from "@composable-os/client";
 import {
@@ -12,7 +13,9 @@ import {
   type BankNames,
   builderState,
   type CheckData,
+  type CopyRule,
   contentsOf,
+  copyRulesOf,
   endDay,
   exercisesIn,
   firstWeekSessions,
@@ -28,11 +31,20 @@ import {
   statusWords,
   toCheckOf,
   weeksGrid,
+  weeksWords,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { FillBar } from "../programs-parts/fill-bar.tsx";
 import { Alert, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui-dialog/dialog.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +52,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui-dropdown-menu/dropdown-menu.tsx";
+import { Field, FieldLabel } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -50,6 +63,7 @@ import {
   PlanRow,
   PlanTop,
 } from "../ui-plan-grid/plan-grid.tsx";
+import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
 import {
   Select,
   SelectContent,
@@ -57,20 +71,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
-import { PanelGroup, SidePanel } from "../ui-side-panel/side-panel.tsx";
+import { PanelGroup } from "../ui-side-panel/side-panel.tsx";
 import {
   type BankEntry,
-  type Chosen,
-  ItemPanel,
-  ItemPanelContent,
-  itemTitle,
-  PhoneSession,
   PrescriptionSets,
   ProgramDocument,
-  panelTitle,
-  SessionPanelContent,
+  ToCheckList,
   type UseBankSearch,
-  WeekPanelContent,
 } from "./builder-parts.tsx";
 import { BuilderView } from "./builder-view.tsx";
 import { HistoryView } from "./history-view.tsx";
@@ -111,6 +118,7 @@ export type BuilderHooks = ListHooks &
     | "usePublish"
     | "usePublishOffered"
     | "usePublishedVersion"
+    | "useRemoveProgram"
     | "useRestoreVersion"
     | "useVersions"
     | "useWorkingCopy"
@@ -170,8 +178,10 @@ export function ProgramEditor({
   const publish = programs.usePublish();
   const restore = programs.useRestoreVersion();
   const assign = programs.useAssign();
+  const remove = programs.useRemoveProgram();
   const createExercise = programs.useCreateExercise();
   const bankAccess = programs.useBankAccess([]);
+  const programAccess = programs.useProgramAccess([programId]);
   const current = (versions.data?.items ?? []).find((v) => v.current) ?? null;
   const published = programs.usePublishedVersion(programId, Boolean(current));
   const kind = String(copy.program?.values.kind ?? "");
@@ -181,7 +191,9 @@ export function ProgramEditor({
 
   const [view, setView] = useState<View>("sessions");
   const [place, setPlace] = useState<{ week: number; session: number }>({ week: 0, session: 0 });
-  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [filling, setFilling] = useState<Filling | null>(null);
   const [sheet, setSheet] = useState<"publish" | "assign" | "publishChanges" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -257,11 +269,9 @@ export function ProgramEditor({
   const status =
     said ?? statusWords({ state, savedAt, version: current?.version ?? null, changed });
   const identity = `${kindWords(kind)} · ${lengthWords(layout)}`;
-  const itemAt = chosen?.kind === "item" ? chosen.at : null;
   const flag = builderState({
     sheet: sheet === "publish" || sheet === "assign" ? sheet : null,
-    phone,
-    itemOpen: Boolean(itemAt),
+    toCheckOpen: checking,
     empty: isEmptyLayout(layout),
     untitled: !copy.title || copy.title === t("gym.programs.untitledProgram"),
     publishedUnchanged: Boolean(current) && !changed,
@@ -277,19 +287,32 @@ export function ProgramEditor({
         ?.scrollIntoView({ block: "start" });
   };
   const openCheck = (c: CheckData) => {
-    goTo(c.at);
-    if (c.at.item !== undefined)
-      setChosen({
-        kind: "item",
-        at: {
-          week: c.at.week,
-          session: c.at.session ?? 0,
-          block: c.at.block ?? 0,
-          item: c.at.item,
-        },
-      });
+    setChecking(false);
     setView("sessions");
+    goTo(c.at);
   };
+  // What is still to check, under the header's button (and under the phone's).
+  const countToCheckPress = {
+    hidden: checks.length === 0,
+    "aria-expanded": checking,
+    "data-testid": "to-check-count",
+    onClick: () => setChecking(!checking),
+  };
+  const toCheckList = (
+    <DropdownMenu open={checking && checks.length > 0} onOpenChange={setChecking} modal={false}>
+      {/* Opened by the header's button: anchored under it, at the page's top right. */}
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden="true"
+          tabIndex={-1}
+          className="absolute top-16 right-36 size-0 max-md:top-40 max-md:right-auto max-md:left-4"
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-140 max-w-[calc(100vw-2rem)] p-1">
+        <ToCheckList checks={checks} onCheck={openCheck} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   const doPublish = async (note?: string) => {
     try {
@@ -340,15 +363,33 @@ export function ProgramEditor({
     <HeaderMore
       open={more}
       onOpenChange={setMore}
-      layout={layout}
       week={week}
       versions={(versions.data?.items ?? []).map((v) => v.version)}
-      onWeek={() => setChosen({ kind: "week", week })}
+      onDetails={() => setDetails(true)}
+      onRemoveWeek={
+        layout.weeks.length > 1
+          ? () => {
+              change(layoutEdits.removeWeek(layout, week));
+              setPlace({ week: Math.max(0, week - 1), session: 0 });
+            }
+          : undefined
+      }
       onSaveNow={() => void copy.saveNow()}
       onRestore={(v) => void doRestore(v)}
       onAssign={current ? () => setSheet("assign") : undefined}
       onPublishWithNote={offered ? (note) => void doPublish(note) : undefined}
       onBack={onBack}
+      onTrash={
+        programAccess.change.has(programId)
+          ? () =>
+              void remove
+                .mutateAsync({ object: "programs.program", id: programId })
+                .then(() => onBack?.())
+                .catch((error: { message?: string }) =>
+                  setSaid(error.message ?? t("gym.programs.notMovedToTrash")),
+                )
+          : undefined
+      }
     />
   );
   const toggles = {
@@ -365,6 +406,23 @@ export function ProgramEditor({
     onClick: () => (phone ? void doPublish() : setSheet("publish")),
   };
   const page = { "--page-max": "100%" } as CSSProperties;
+
+  const detailsDialog = (
+    <ProgramDetails
+      key={`${details}-${week}`}
+      open={details}
+      onOpenChange={setDetails}
+      title={copy.title}
+      week={week}
+      phase={layout.weeks[week]?.label ?? ""}
+      onSave={(title, phase) => {
+        if (title.trim() && title !== copy.title) copy.rename(title.trim());
+        if (phase !== (layout.weeks[week]?.label ?? ""))
+          change(layoutEdits.setWeekLabel(layout, week, phase));
+        setDetails(false);
+      }}
+    />
+  );
 
   if (view === "history" && !phone)
     return (
@@ -430,6 +488,7 @@ export function ProgramEditor({
           restoring={restore.isPending}
         />
         {moreMenu}
+        {detailsDialog}
       </div>
     );
 
@@ -438,87 +497,75 @@ export function ProgramEditor({
     return (
       <div style={page} className="relative" data-testid="program-builder" data-save={state}>
         <WeeksView
-          cellOpen={Boolean(cell)}
+          cellOpen={Boolean(cell) && !filling}
+          fill={Boolean(filling)}
           summary={status}
+          count={checks.length}
+          countToCheckPress={countToCheckPress}
           morePress={{ "aria-label": t("gym.programs.more"), onClick: () => setMore(true) }}
           publishPress={publishPress}
           summary2={identity}
           programName={copy.title || t("gym.programs.untitledProgram")}
           weeks="Weeks"
           {...toggles}
-          toCheckItems={checks.map((c) => ({
-            id: c.id,
-            action: c.action,
-            problem: c.problem,
-            where: c.where,
-            toCheckItemPress: { onAction: () => openCheck(c) },
-          }))}
-          value={checks.length}
           planGrid={
             <WeeksGrid
               layout={layout}
               grid={grid}
               session={gridSession}
-              onSession={setGridSession}
+              onSession={(s) => {
+                setFilling(null);
+                setGridSession(s);
+              }}
               cell={cell}
               onCell={setCell}
+              filling={filling}
+              onFilling={setFilling}
               change={change}
               onOpen={(at) => {
                 setCell(null);
                 goTo(at);
-                setChosen({ kind: "item", at });
                 setView("sessions");
               }}
             />
           }
           dropdownMenu={null}
         />
+        {toCheckList}
         {moreMenu}
+        {detailsDialog}
       </div>
     );
   }
 
-  const panel =
-    chosen?.kind === "item" ? (
-      <ItemPanel
-        key={JSON.stringify(chosen.at)}
-        layout={layout}
-        at={chosen.at}
-        names={names}
-        change={change}
-        useBankSearch={searchBank}
-        onAddToBank={addToBank}
-        onClose={() => setChosen(null)}
-      />
-    ) : chosen ? (
-      <SidePanel
-        className="w-86 shrink-0 self-stretch"
-        title={panelTitle(layout, chosen)}
-        hasClose
-        closeLabel={t("gym.programs.close")}
-        onClose={() => setChosen(null)}
-        content={
-          chosen.kind === "session" ? (
-            <SessionPanelContent layout={layout} at={chosen.at} change={change} />
-          ) : (
-            <WeekPanelContent
-              layout={layout}
-              week={chosen.week}
-              title={copy.title}
-              onRename={(title) => copy.rename(title)}
-              change={change}
-              onWeek={(w) => setPlace({ week: w, session: 0 })}
-            />
-          )
-        }
-      />
-    ) : null;
+  const sessionDoc = (
+    <ProgramDocument
+      layout={layout}
+      at={{ week, session }}
+      names={names}
+      faults={faults}
+      change={change}
+      useBankSearch={searchBank}
+      onAddToBank={addToBank}
+      onShow={(at) => setPlace({ week: at.week, session: at.session ?? 0 })}
+      notSaved={
+        notSaved
+          ? {
+              message: copy.message ?? t("gym.programs.theChangeIsKeptOnThis"),
+              onRetry: () => void copy.saveNow(),
+            }
+          : null
+      }
+    />
+  );
   const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");
   return (
     <div style={page} className="relative" data-testid="program-builder" data-save={state}>
       <BuilderView
         {...(flag ? { [flag]: true } : {})}
         summary={status}
+        count={checks.length}
+        countToCheckPress={countToCheckPress}
         morePress={{ "aria-label": t("gym.programs.more"), onClick: () => setMore(true) }}
         publishPress={publishPress}
         assignPress={{ onClick: () => setSheet("assign") }}
@@ -545,71 +592,28 @@ export function ProgramEditor({
             hasDetail: Boolean(r.detail),
             contentsRowPress: {
               onPress: () =>
-                r.session === undefined && r.week === week
-                  ? setChosen({ kind: "week", week })
-                  : goTo({
-                      week: r.week,
-                      ...(r.session !== undefined ? { session: r.session } : {}),
-                    }),
+                goTo({ week: r.week, ...(r.session !== undefined ? { session: r.session } : {}) }),
             },
           })),
         }))}
-        document={
-          <ProgramDocument
-            layout={layout}
-            week={week}
-            names={names}
-            faults={faults}
-            checks={checks}
-            chosen={chosen}
-            onChoose={setChosen}
-            onCheck={openCheck}
-            change={change}
-            useBankSearch={searchBank}
-            notSaved={
-              notSaved
-                ? {
-                    message: copy.message ?? t("gym.programs.theChangeIsKeptOnThis"),
-                    onRetry: () => void copy.saveNow(),
-                  }
-                : null
-            }
-          />
-        }
-        panel={phone ? null : panel}
+        document={phone ? null : sessionDoc}
+        panel={null}
         summary3={
           flag === "assign"
             ? formatDay(endDay(assignStart, layout.weeks.length))
             : `${kindWords(kind)} · ${status}`
         }
-        phones={checks.map((c) => ({
-          id: c.id,
-          action: c.action,
-          problem: c.problem,
-          where: c.where,
-          toCheckItemPress: { onAction: () => openCheck(c) },
-        }))}
-        value={checks.length}
-        programSession={
-          <PhoneSession
-            layout={layout}
-            at={{ week, session }}
-            names={names}
-            faults={faults}
-            onShow={(at) => setPlace({ week: at.week, session: at.session ?? 0 })}
-            onChoose={(at) => setChosen({ kind: "item", at })}
-            change={change}
-          />
-        }
+        programSession={phone ? sessionDoc : null}
         dropdownMenu={null}
         toCheckItems={checks.map((c) => ({ id: c.id, action: c.problem, where: c.where }))}
+        value={checks.length}
         classType={
           forClasses
             ? (classTypeName(classTypes.data?.items ?? [], classType) ?? "its")
             : "the client's"
         }
         publishPress2={{ disabled: publish.isPending, onClick: () => void doPublish() }}
-        cancelPress={{ onClick: () => (phone ? setChosen(null) : setSheet(null)) }}
+        cancelPress={{ onClick: () => setSheet(null) }}
         program={copy.title}
         panelGroup={
           forClasses ? (
@@ -685,41 +689,24 @@ export function ProgramEditor({
         label6={forClasses ? t("gym.programs.week1Starts") : t("gym.programs.starts")}
         outlineSubRows={firstWeekSessions(layout)}
         summary4={
-          flag === "selected" && itemAt
-            ? itemTitle(layout, itemAt, names)
-            : current
-              ? t("gym.programs.versionPublished", {
-                  version: current.version,
-                  day: formatDay(current.publishedAt),
-                })
-              : ""
+          current
+            ? t("gym.programs.versionPublished", {
+                version: current.version,
+                day: formatDay(current.publishedAt),
+              })
+            : ""
         }
         assignPress2={{
           disabled: assign.isPending || !assignStart || (!person && !classType),
           onClick: () => void doAssign(),
         }}
-        content={
-          itemAt ? (
-            <ItemPanelContent
-              key={JSON.stringify(itemAt)}
-              layout={layout}
-              at={itemAt}
-              names={names}
-              change={change}
-              useBankSearch={searchBank}
-              onAddToBank={addToBank}
-              touch
-            />
-          ) : null
-        }
-        donePress={{ onClick: () => setChosen(null) }}
         pageHeaderHref={backHref ?? "#"}
         sheetOnOpenChange={(open) => {
-          if (open) return;
-          setSheet(null);
-          if (phone) setChosen(null);
+          if (!open) setSheet(null);
         }}
       />
+      {toCheckList}
+      {detailsDialog}
       {/* The summary of assigning and publishing, for a screen reader as for the eye. */}
       <span className="sr-only" aria-live="polite" data-testid="builder-said">
         {said ?? ""}
@@ -742,29 +729,31 @@ function classTypeName(
  * header and versions did that the design gives no place.
  */
 function HeaderMore({
-  layout,
   week,
   versions,
-  onWeek,
+  onDetails,
+  onRemoveWeek,
   onSaveNow,
   onRestore,
   onAssign,
   onPublishWithNote,
   onBack,
+  onTrash,
   open,
   onOpenChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  layout: Layout;
   week: number;
   versions: number[];
-  onWeek: () => void;
+  onDetails: () => void;
+  onRemoveWeek?: (() => void) | undefined;
   onSaveNow: () => void;
   onRestore: (version: number) => void;
   onAssign?: () => void;
   onPublishWithNote?: (note: string) => void;
-  onBack?: () => void;
+  onBack?: (() => void) | undefined;
+  onTrash?: (() => void) | undefined;
 }) {
   const [note, setNote] = useState("");
   return (
@@ -774,8 +763,9 @@ function HeaderMore({
         <span aria-hidden="true" tabIndex={-1} className="absolute top-16 right-36 size-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" data-testid="program-more">
-        <DropdownMenuItem onSelect={onWeek}>
-          {t("gym.programs.weekOf", { n: week + 1, count: layout.weeks.length })}
+        <DropdownMenuItem onSelect={onDetails}>{t("gym.programs.nameAndPhase")}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!onRemoveWeek} onSelect={() => onRemoveWeek?.()}>
+          {t("gym.programs.removeWeekN", { n: week + 1 })}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onSaveNow}>{t("gym.programs.saveNow")}</DropdownMenuItem>
         {onAssign ? (
@@ -812,8 +802,66 @@ function HeaderMore({
             <DropdownMenuItem onSelect={onBack}>{t("gym.programs.allPrograms")}</DropdownMenuItem>
           </>
         ) : null}
+        {onTrash ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onTrash}>
+              {t("gym.programs.moveToTrash")}
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The program's name and the open week's phase (no design of their own: a dialog of the shared
+ * parts), opened from the header's more menu.
+ */
+function ProgramDetails({
+  open,
+  onOpenChange,
+  title,
+  week,
+  phase,
+  onSave,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  week: number;
+  phase: string;
+  onSave: (title: string, phase: string) => void;
+}) {
+  const [name, setName] = useState(title);
+  const [label, setLabel] = useState(phase);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent data-testid="program-details">
+        <DialogHeader>
+          <DialogTitle>{t("gym.programs.nameAndPhase")}</DialogTitle>
+        </DialogHeader>
+        <Field>
+          <FieldLabel htmlFor="program-name">{t("gym.programs.programName")}</FieldLabel>
+          <Input id="program-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="week-phase">
+            {t("gym.programs.weekPhase", { n: week + 1 })}
+          </FieldLabel>
+          <Input id="week-phase" value={label} onChange={(e) => setLabel(e.target.value)} />
+        </Field>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t("gym.programs.cancel")}
+          </Button>
+          <Button disabled={!name.trim()} onClick={() => onSave(name, label.trim())}>
+            {t("gym.programs.save")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -846,7 +894,18 @@ function VersionsList({
   );
 }
 
-/** The weeks side by side (WeeksView's grid, drawn from `weeksGrid`): a cell opens its sets. */
+/** A row being filled from one of its weeks: the item copied, and the later weeks it goes to. */
+export interface Filling {
+  row: string;
+  at: At;
+  weeks: number[];
+  rule: string;
+}
+
+/**
+ * The weeks side by side (WeeksView's grid, drawn from `weeksGrid`): a cell opens its sets, and a
+ * row is filled from one of its weeks into the later ones chosen, by a rule.
+ */
 export function WeeksGrid({
   layout,
   grid,
@@ -854,6 +913,8 @@ export function WeeksGrid({
   onSession,
   cell,
   onCell,
+  filling,
+  onFilling,
   change,
   onOpen,
 }: {
@@ -863,13 +924,15 @@ export function WeeksGrid({
   onSession: (session: number) => void;
   cell: { week: number; at: At } | null;
   onCell: (cell: { week: number; at: At } | null) => void;
+  filling: Filling | null;
+  onFilling: (filling: Filling | null) => void;
   change: (next: Layout) => void;
   onOpen: (at: At) => void;
 }) {
   const width = { width: `${17.5 + layout.weeks.length * 7}rem` };
   const choices = (layout.weeks[0]?.sessions ?? []).map((_, s) => s);
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div className="max-w-full overflow-x-auto" data-testid="weeks-grid">
       <PlanGrid
         rows={
           <>
@@ -888,7 +951,11 @@ export function WeeksGrid({
               style={width}
               lead={
                 <Select value={String(session)} onValueChange={(v) => onSession(Number(v))}>
-                  <SelectTrigger className="w-66 shrink-0 h-8" size="sm" aria-label="Session">
+                  <SelectTrigger
+                    className="w-66 shrink-0 h-8"
+                    size="sm"
+                    aria-label={t("gym.programs.session")}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -908,6 +975,8 @@ export function WeeksGrid({
               <PlanRow
                 key={row.id}
                 style={width}
+                data-testid="weeks-row"
+                data-label={row.label}
                 level={row.level}
                 label={row.label}
                 title={row.title}
@@ -915,22 +984,44 @@ export function WeeksGrid({
                 tag={row.tag}
                 cells={row.cells.map((c) => {
                   const open =
+                    !filling &&
                     cell &&
                     c.at &&
                     cell.week === c.week &&
                     JSON.stringify(cell.at) === JSON.stringify(c.at);
+                  const mine = filling?.row === row.id;
+                  const source = mine && filling?.at.week === c.week;
+                  const target = mine && filling?.weeks.includes(c.week);
                   return (
                     <WeekCell
                       key={c.id}
                       layout={layout}
                       value={c.value}
                       second={c.second}
-                      state={open ? "selected" : c.state}
+                      state={open || target ? "selected" : c.state}
                       at={c.at}
+                      week={c.week}
                       open={Boolean(open)}
                       onOpenChange={(o) => onCell(o && c.at ? { week: c.week, at: c.at } : null)}
                       change={change}
                       onOpenInSessions={onOpen}
+                      filling={source ? filling : null}
+                      onFilling={onFilling}
+                      {...(mine && !source && filling && c.week > filling.at.week
+                        ? {
+                            onToggle: () =>
+                              onFilling({
+                                ...filling,
+                                weeks: filling.weeks.includes(c.week)
+                                  ? filling.weeks.filter((w) => w !== c.week)
+                                  : [...filling.weeks, c.week].sort((a, b) => a - b),
+                              }),
+                          }
+                        : {})}
+                      onFill={(at, weeks) => {
+                        onCell(null);
+                        onFilling({ row: row.id, at, weeks, rule: "same" });
+                      }}
                     />
                   );
                 })}
@@ -949,21 +1040,34 @@ function WeekCell({
   second,
   state,
   at,
+  week,
   open,
   onOpenChange,
   change,
   onOpenInSessions,
+  filling,
+  onFilling,
+  onToggle,
+  onFill,
 }: {
   layout: Layout;
   value: string;
-  second?: string;
+  second?: string | undefined;
   state: "changed" | "same" | "none" | "check" | "selected";
-  at?: At;
+  at?: At | undefined;
+  week: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   change: (next: Layout) => void;
   onOpenInSessions: (at: At) => void;
+  /** This cell is the one its row is being filled from. */
+  filling: Filling | null;
+  onFilling: (filling: Filling | null) => void;
+  /** The row is being filled from an earlier week: pressing this cell takes it in or out. */
+  onToggle?: () => void;
+  onFill: (at: At, weeks: number[]) => void;
 }) {
+  const press = onToggle ?? (at ? () => onOpenChange(true) : undefined);
   const cellPart = (
     <PlanCell
       className="w-28 shrink-0 h-11"
@@ -971,52 +1075,99 @@ function WeekCell({
       value={value}
       hasSecond={Boolean(second)}
       second={second}
-      {...(at ? { onPress: () => onOpenChange(true) } : {})}
+      {...(press ? { onPress: press } : {})}
     />
   );
   if (!at) return cellPart;
   const later = layout.weeks
     .map((_, w) => w)
     .filter((w) => w > at.week && layout.weeks[w]?.sessions[at.session ?? -1]);
+  const item =
+    layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1]?.items[at.item ?? -1];
+  const rules = item ? copyRulesOf(item) : [];
+  const rule: CopyRule = rules.find((r) => r.id === filling?.rule)?.rule ?? { kind: "same" };
   return (
-    <div className="relative flex shrink-0">
-      {cellPart}
-      <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
-        {/* Opened by the cell: anchored under it. */}
-        <DropdownMenuTrigger asChild>
-          <span aria-hidden="true" tabIndex={-1} className="absolute bottom-0 left-0 size-0" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-72">
-          <div className="p-1">
-            <PrescriptionSets layout={layout} at={at} change={change} />
-          </div>
-          <DropdownMenuSeparator />
-          {later.length ? (
-            <DropdownMenuItem
-              onSelect={() => change(layoutEdits.copyItemToWeeks(layout, at, later))}
-            >
-              {later.length === 1
-                ? t("gym.programs.copyToWeek", { n: (later[0] ?? 0) + 1 })
-                : t("gym.programs.copyToWeeksTo", {
-                    first: (later[0] ?? 0) + 1,
-                    last: (later.at(-1) ?? 0) + 1,
-                  })}
-            </DropdownMenuItem>
-          ) : null}
-          <DropdownMenuItem
-            onSelect={() =>
-              onOpenInSessions({
-                week: at.week,
-                session: at.session ?? 0,
-                block: at.block ?? 0,
-                item: at.item ?? 0,
-              })
+    <Popover open={Boolean(filling)}>
+      <PopoverAnchor asChild>
+        <div className="relative flex shrink-0" data-testid="weeks-cell" data-week={week + 1}>
+          {cellPart}
+          <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
+            {/* Opened by the cell: anchored under it. */}
+            <DropdownMenuTrigger asChild>
+              <span aria-hidden="true" tabIndex={-1} className="absolute bottom-0 left-0 size-0" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-85">
+              <div className="p-1">
+                <PrescriptionSets layout={layout} at={at} change={change} />
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!later.length} onSelect={() => onFill(at, later)}>
+                {t("gym.programs.fillLaterWeeksFromThis")}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() =>
+                  onOpenInSessions({
+                    week: at.week,
+                    session: at.session ?? 0,
+                    block: at.block ?? 0,
+                    item: at.item ?? 0,
+                  })
+                }
+              >
+                {t("gym.programs.openInSessions")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        className="w-auto p-0"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        {filling ? (
+          <FillBar
+            data-testid="fill-bar"
+            title={
+              filling.weeks.length
+                ? t("gym.programs.fillWeeksFromWeek", {
+                    weeks: weeksWords(filling.weeks),
+                    n: at.week + 1,
+                  })
+                : t("gym.programs.chooseTheWeeksToFill")
             }
-          >
-            {t("gym.programs.openInSessions")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+            rule={
+              <Select
+                value={filling.rule}
+                onValueChange={(value) => onFilling({ ...filling, rule: value })}
+              >
+                <SelectTrigger
+                  className="h-8 self-stretch"
+                  size="sm"
+                  aria-label={t("gym.programs.eachWeek")}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {rules.map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.aWeek}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            }
+            gymProgramsCancelPress={{ onClick: () => onFilling(null) }}
+            gymProgramsFillPress={{
+              disabled: filling.weeks.length === 0,
+              onClick: () => {
+                change(layoutEdits.copyItemToWeeks(layout, at, filling.weeks, rule));
+                onFilling(null);
+              },
+            }}
+          />
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }

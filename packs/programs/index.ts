@@ -765,14 +765,18 @@ export default defineExtension({
       place: { key: "programs", order: 10 },
       writes: ["programs.exercise"],
     },
+    // The programs and the builder one opens in: the list, then the program edited where it
+    // stands. It is a program's page (ADR 1260), so a link to a program from search, an
+    // assignment or a session opens the builder on it.
     builder: {
-      label: "Program builder",
+      label: "Programs",
       block: "programs-builder",
       export: "ProgramWorkspace",
-      place: { key: "programs", order: 20 },
+      place: { key: "programs", order: 5 },
       // Whoever makes or changes programs (a coach too, ADR 1001); its import and draft are
       // offered to whoever may call them (`access.mine`).
       writes: ["programs.program"],
+      page: { object: "programs.program" },
     },
     client: {
       label: "Programs",

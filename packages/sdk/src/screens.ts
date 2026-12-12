@@ -68,6 +68,8 @@ export function screenGateFingerprint(m: Partial<ExtensionManifest>): string | n
           opens: [...(s.opens ?? [])],
           writes: [...(s.writes ?? [])],
           record: s.record ? { object: s.record.object, as: s.record.as } : null,
+          // Left out when absent, so a pack without one keeps its fingerprint (ADR 1260).
+          ...(s.page ? { page: { object: s.page.object } } : {}),
         },
       ]),
     ),

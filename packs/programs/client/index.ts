@@ -112,6 +112,12 @@ export type ProgramsOperations = {
     input: { object: string; id: string; values: Record<string, unknown> };
     output: RecordOut;
   };
+  /** Moves a record to Trash, where it can be restored from for 30 days. */
+  "record.delete": {
+    kind: "mutation";
+    input: { object: string; id: string };
+    output: { id: string; restorableUntil: string };
+  };
   "record.versions": {
     kind: "query";
     input: { object: string; id: string; limit?: number };
@@ -192,6 +198,7 @@ export function describeSet(set: SetTarget): string {
   else if (set.kind === "time") parts.push(`${set.seconds} s`);
   else parts.push(set.holds ? `${set.holds} × ${set.seconds} s hold` : `${set.seconds} s hold`);
   if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
+  else if (set.percent) parts[0] = `${parts[0]} @ ${set.percent}%`;
   if (set.kind === "reps" && set.tempo) parts.push(set.tempo);
   if (set.rest) parts.push(`rest ${set.rest} s`);
   return parts.join(", ");
@@ -714,6 +721,57 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
   return out;
 }
 
+/** How a copy moves on each week: nothing, or a step added to one of its numbers. */
+export type CopyRule =
+  | { kind: "same" }
+  | { kind: "percent" | "load" | "reps" | "seconds"; step: number };
+
+const within = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+
+/** One set moved on by a rule, `weeks` weeks later; a number the set does not have stays out. */
+function progressedSet(set: SetTarget, rule: CopyRule, weeks: number): SetTarget {
+  if (rule.kind === "same") return set;
+  const by = rule.step * weeks;
+  if (rule.kind === "percent")
+    return set.percent ? { ...set, percent: within(set.percent + by, 30, 110) } : set;
+  if (rule.kind === "load")
+    return set.load ? { ...set, load: within(set.load + by, 0, 1000) } : set;
+  if (rule.kind === "reps") {
+    if (set.kind !== "reps") return set;
+    return {
+      ...set,
+      reps: within(set.reps + by, 1, 999),
+      ...(set.repsMax ? { repsMax: within(set.repsMax + by, 1, 999) } : {}),
+    };
+  }
+  return set.kind === "reps" ? set : { ...set, seconds: within(set.seconds + by, 1, 600) };
+}
+
+/** An item as a rule leaves it `weeks` weeks on: every set of every exercise moved by its step. */
+export function progressed(item: Item, rule: CopyRule | undefined, weeks: number): Item {
+  const copy = clone(item);
+  if (!rule || rule.kind === "same") return copy;
+  const move = (p: Prescription) => {
+    p.sets = p.sets.map((set) => progressedSet(set, rule, weeks));
+  };
+  if (copy.kind === "all") copy.exercises.forEach(move);
+  else {
+    (copy.exercises ?? []).forEach(move);
+    for (const level of copy.levels) levelExercises(level).forEach(move);
+  }
+  return copy;
+}
+
+/** Names a block's items in order when they are named the usual way (A1, A2): others keep theirs. */
+function relabel(block: Block): void {
+  const usual = (label: string) =>
+    label.startsWith(block.label) && /^\d+$/.test(label.slice(block.label.length));
+  if (!block.items.every((item) => usual(item.label))) return;
+  block.items.forEach((item, i) => {
+    item.label = `${block.label}${i + 1}`;
+  });
+}
+
 export const layoutEdits = {
   addWeek: (layout: Layout) =>
     edit(layout, (l) => {
@@ -845,12 +903,15 @@ export const layoutEdits = {
         b.label,
       );
       b.items.splice((at.item ?? 0) + 1, 0, item);
+      relabel(b);
     }),
   /**
    * An item copied into the same session of other weeks (by the session's place in each week): in
    * the block of its label, made there when the week has none, replacing an item of its label.
+   * With a rule, each week's copy moves on from the one copied by the rule's step for every week
+   * between them (`progressed`).
    */
-  copyItemToWeeks: (layout: Layout, at: At, weeks: readonly number[]) =>
+  copyItemToWeeks: (layout: Layout, at: At, weeks: readonly number[], rule?: CopyRule) =>
     edit(layout, (l) => {
       const block = blockAt(l, at);
       const item = itemAt(l, at);
@@ -865,10 +926,82 @@ export const layoutEdits = {
           session.blocks.push(there);
           session.blocks.sort((a, b) => a.label.localeCompare(b.label));
         }
+        const copy = progressed(item, rule, w - at.week);
         const i = there.items.findIndex((x) => x.label === item.label);
-        if (i >= 0) there.items[i] = clone(item);
-        else there.items.push(clone(item));
+        if (i >= 0) there.items[i] = copy;
+        else there.items.push(copy);
       }
+    }),
+  /**
+   * A session copied into other weeks: in place of the session on its day there, or added to a
+   * week with none on that day.
+   */
+  copySessionToWeeks: (layout: Layout, at: At, weeks: readonly number[]) =>
+    edit(layout, (l) => {
+      const session = sessionAt(l, at);
+      for (const w of weeks) {
+        const week = l.weeks[w];
+        if (!week || w === at.week) continue;
+        const i = week.sessions.findIndex((s) => s.day === session.day);
+        if (i >= 0) week.sessions[i] = clone(session);
+        else week.sessions.push(clone(session));
+        week.sessions.sort((a, b) => a.day - b.day);
+      }
+    }),
+  /** A week's sessions copied into other weeks, in place of theirs; each week keeps its phase. */
+  copyWeekToWeeks: (layout: Layout, week: number, weeks: readonly number[]) =>
+    edit(layout, (l) => {
+      const from = l.weeks[week];
+      if (!from) return;
+      for (const w of weeks) {
+        const to = l.weeks[w];
+        if (to && w !== week) to.sessions = clone(from.sessions);
+      }
+    }),
+  /** A new block with its first item: a block is never left with nothing in it. */
+  addBlockWithItem: (layout: Layout, at: At, exercise: string, measure?: string | null) =>
+    edit(layout, (l) => {
+      const s = sessionAt(l, at);
+      const label = nextLabel(s.blocks.map((b) => b.label));
+      s.blocks.push({
+        label,
+        items: [
+          { kind: "all", label: `${label}1`, exercises: [newPrescription(exercise, measure)] },
+        ],
+      });
+    }),
+  /** Takes an item out; its block goes with its last item, and the items after it are named again. */
+  takeItem: (layout: Layout, at: At) =>
+    edit(layout, (l) => {
+      const s = sessionAt(l, at);
+      const b = blockAt(l, at);
+      b.items.splice(at.item ?? -1, 1);
+      if (b.items.length) relabel(b);
+      else s.blocks.splice(at.block ?? -1, 1);
+    }),
+  /**
+   * Moves an item to a place in its session (drag and drop, or a key) and names the items of the
+   * blocks it left and joined again, in order: A1, A2, A3.
+   */
+  placeItem: (layout: Layout, at: At, to: { block: number; item: number }) =>
+    edit(layout, (l) => {
+      const s = sessionAt(l, at);
+      const from = s.blocks[at.block ?? -1];
+      const target = s.blocks[to.block];
+      if (!from || !target) return;
+      const [item] = from.items.splice(at.item ?? -1, 1);
+      if (!item) return;
+      // In another block it takes that block's next label, so the block's names stay its own.
+      if (from !== target)
+        item.label = nextLabel(
+          target.items.map((i) => i.label),
+          target.label,
+        );
+      target.items.splice(Math.max(0, Math.min(to.item, target.items.length)), 0, item);
+      relabel(target);
+      if (from === target) return;
+      if (from.items.length) relabel(from);
+      else s.blocks.splice(at.block ?? -1, 1);
     }),
   removeItem: (layout: Layout, at: At) =>
     edit(layout, (l) => {
@@ -1032,9 +1165,9 @@ export const layoutEdits = {
       const kind = values.kind ?? old.kind;
       const merged = { ...old, ...values, kind } as Record<string, unknown>;
       const keep: Record<SetTarget["kind"], string[]> = {
-        reps: ["kind", "reps", "repsMax", "load", "tempo", "rest"],
-        time: ["kind", "seconds", "load", "rest"],
-        hold: ["kind", "seconds", "holds", "load", "rest"],
+        reps: ["kind", "reps", "repsMax", "load", "percent", "tempo", "rest"],
+        time: ["kind", "seconds", "load", "percent", "rest"],
+        hold: ["kind", "seconds", "holds", "load", "percent", "rest"],
       };
       const next: Record<string, unknown> = {};
       for (const key of keep[kind]) {
@@ -1173,6 +1306,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useUpdateExercise: ["record.update"],
   usePrograms: ["record.list"],
   useCreateProgram: ["record.create"],
+  useRemoveProgram: ["record.delete"],
   useDraft: ["x.programs.draft"],
   useImportText: ["x.programs.importText"],
   useAssign: ["x.programs.assign"],
@@ -1402,6 +1536,10 @@ function allProgramsHooks(
     },
     useCreateProgram() {
       return useMutation(api.mutation("record.create"));
+    },
+    /** Moves a program to Trash (the host's `record.delete`): restored from there for 30 days. */
+    useRemoveProgram() {
+      return useMutation(api.mutation("record.delete"));
     },
     useDraft() {
       return useMutation(api.mutation("x.programs.draft"));

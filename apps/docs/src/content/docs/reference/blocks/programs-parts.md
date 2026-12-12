@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-parts` |
-| Files | `body-desktop-empty-gap-16.tsx`, `body-desktop-gap-0.tsx`, `body-desktop-gap-16.tsx`, `body-phone-gap-12.tsx`, `body-phone-gap-16.tsx`, `body-phone-gap-8.tsx`, `page-band.tsx`, `photo-row.tsx`, `photo-tile.tsx`, `program-line-phone.tsx`, `program-line.tsx`, `program-page.tsx`, `program-session.tsx`, `session-title.tsx`, `week-box.tsx`, `LICENSE` |
+| Files | `body-desktop-empty-gap-16.tsx`, `body-desktop-gap-0.tsx`, `body-desktop-gap-16.tsx`, `body-phone-gap-12.tsx`, `body-phone-gap-16.tsx`, `body-phone-gap-8.tsx`, `copy-panel.tsx`, `copy-preview-line.tsx`, `exercise-card.tsx`, `fill-bar.tsx`, `level-sets.tsx`, `page-band.tsx`, `phase-weeks.tsx`, `photo-row.tsx`, `photo-tile.tsx`, `program-line-phone.tsx`, `program-line.tsx`, `program-page.tsx`, `program-session.tsx`, `session-title.tsx`, `set-head-cell.tsx`, `set-head.tsx`, `set-row.tsx`, `week-box.tsx`, `LICENSE` |
 | Depends on | [ui-button](/reference/blocks/ui-button/), [ui-inline-edit](/reference/blocks/ui-inline-edit/), [ui-pressable](/reference/blocks/ui-pressable/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `lucide-react` |
 

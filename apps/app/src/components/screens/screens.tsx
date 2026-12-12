@@ -384,3 +384,22 @@ export function useEditingScreen(
   const page = built.find((s) => s.place && !s.record && s.writes.includes(object));
   return page ? { label: page.label, route: page.route } : null;
 }
+
+/**
+ * The screen that is the page of `object`'s records (ADR 1260), when the signed-in person may
+ * open it and this build holds it: a link to a record of the object opens that screen on it
+ * (`<route>?record=<id>`) in place of the generic record page.
+ */
+export function useRecordPageScreen(object: string): {
+  isPending: boolean;
+  screen: { label: string; route: string } | null;
+} {
+  const mine = useMyScreens();
+  const screen = (mine.data?.screens ?? []).find(
+    (s) => s.page?.object === object && isBuiltScreen(s.pack, s.key),
+  );
+  return {
+    isPending: mine.isPending,
+    screen: screen ? { label: screen.label, route: screen.route } : null,
+  };
+}

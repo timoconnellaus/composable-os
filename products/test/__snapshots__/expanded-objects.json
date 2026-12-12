@@ -10319,6 +10319,14 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "rest": {
                       "description": "Seconds of rest after the set",
                       "integer": true,
@@ -10354,6 +10362,14 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "tempo": {
                       "chars": "0123456789X",
                       "description": "Four characters, down-pause-up-pause: 32X1",
@@ -10387,6 +10403,14 @@
                       "min": 0,
                       "optional": true,
                       "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
                       "type": "number"
                     },
                     "rest": {
@@ -11143,6 +11167,14 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "rest": {
                       "description": "Seconds of rest after the set",
                       "integer": true,
@@ -11178,6 +11210,14 @@
                       "step": 0.25,
                       "type": "number"
                     },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
+                      "type": "number"
+                    },
                     "tempo": {
                       "chars": "0123456789X",
                       "description": "Four characters, down-pause-up-pause: 32X1",
@@ -11211,6 +11251,14 @@
                       "min": 0,
                       "optional": true,
                       "step": 0.25,
+                      "type": "number"
+                    },
+                    "percent": {
+                      "description": "The load as a percentage of the person's one-rep max on the exercise, instead of or beside the kilograms: 70",
+                      "max": 110,
+                      "min": 30,
+                      "optional": true,
+                      "step": 0.5,
                       "type": "number"
                     },
                     "rest": {

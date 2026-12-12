@@ -855,6 +855,11 @@ export const screenManifestSchema = z
       })
       .strict()
       .optional(),
+    // The page of an object's records (ADR 1260): one of the objects the screen writes.
+    page: z
+      .object({ object: z.string().min(1).max(81) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ScreenManifest = z.infer<typeof screenManifestSchema>;
@@ -1339,6 +1344,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                   : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
+                ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
                       record: {
@@ -1680,6 +1686,8 @@ export function formulaFields(
 export function screenIssues(m: ExtensionManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
+  // The screen that is each object's page: an object has one.
+  const pages = new Map<string, string>();
   for (const [name, screen] of Object.entries(m.screens ?? {})) {
     const path = `screens.${name}`;
     if (!SCREEN_NAME_RE.test(name)) add(path, `Screen name "${name}" must be camelCase`);
@@ -1747,6 +1755,21 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+    }
+    if (screen.page) {
+      const { object } = screen.page;
+      if (!writes.includes(object)) {
+        add(
+          `${path}.page.object`,
+          `"${object}" must be one of the objects this screen writes: a record's page is where it is changed`,
+        );
+      }
+      if (screen.record) {
+        add(`${path}.page`, "A record screen is a tab on a record's page, never the page itself");
+      }
+      const other = pages.get(object);
+      if (other) add(`${path}.page.object`, `"${object}" already has its page: screens.${other}`);
+      pages.set(object, name);
     }
   }
   return issues;
