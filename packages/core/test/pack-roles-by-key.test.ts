@@ -128,6 +128,8 @@ describe("one role per key", () => {
       "programs:coach",
       // Assigning a program to a client they look after (ADR 1001).
       "programs:assign",
+      // Adding to the exercise bank in bulk (ADR 1270).
+      "programs:bank",
       "rostering:team",
     ]);
     expect(coach?.read).toEqual([
@@ -229,6 +231,7 @@ describe("one role per key", () => {
       expect(packRole?.permissions).toEqual([
         "programs:coach",
         "programs:assign",
+        "programs:bank",
         "rostering:team",
       ]);
       expect(packRole && packRoleReaches(packRole, tool("x.bookings.roster"))).toBe(false);
