@@ -38,6 +38,7 @@ export const COMPONENTS = [
   "input",
   "item",
   "item-sheet",
+  "kbd",
   "label",
   "messages",
   "page-layout",
