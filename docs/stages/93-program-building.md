@@ -734,6 +734,115 @@ mockup and the owner's agreement. What each is, from the decisions above:
   `check`'s answer, and the approval shows it to the person who publishes. The check never blocks;
   a person decides.
 
+## Online programs (step 19, amended 2026-12-12)
+
+*Amended 2026-12-12:* the owner decided online programs, a person's numbered sessions and how
+programs are reused in the interview of 2026-12-12. These are decisions 32 to 39. They follow
+decisions 28 to 31, which record the builder's design from the same interview. Step 19 builds
+what they need, after step 2.
+
+### Decided by the owner (2026-12-12)
+
+32. **A program's kind gains Online,** besides a class's and a person's own. An online program is
+    done by people on their own, each from the day they join.
+33. **Its sessions are numbered** (Session 1, 2, 3), not named for weekdays. Each person starts the
+    day they join, so there are no class days.
+34. **Each person picks their own starting level** on a progression item, from each level's video
+    and its standard to move on.
+35. **The builder shows "Members at this level"** beside each level, as it shows the class's
+    counts for a class program.
+36. **Setting one up** asks for: its name; whether it starts from the program library or blank;
+    sessions a week; where it is done (home or gym); how the starting level is set (each person
+    picks, a test on day 1, or everyone at level 1); and its weeks and phases.
+37. **It is sold as a course** (the Courses pack), in every way a course is:
+    - bought once;
+    - in a bundle;
+    - a subscription to all online programs, with a free trial (the existing course plan);
+    - included with a gym membership (Memberships);
+    - coached online: one person's program billed monthly, with check-ins. This needs its own
+      design later and is not part of step 19.
+
+    Joining makes an assignment for that person, starting that day.
+38. **A person's sessions are numbered** (Session 1, 2, 3) and done on any day. This holds for a
+    person's own program as well as an online one.
+39. **Programs are reused, never grouped automatically.**
+    - Starting from another program makes a linked copy, which records the program it was
+      copied from.
+    - "Save to library" makes a named program to reuse.
+    - A library program can be given to several people unchanged.
+    - The start tile is called "Program library".
+
+### What step 19 builds
+
+- **The kind.** Stage 42 already shipped a program kind for an online course's sessions, stored
+  as `course`. That kind is the online program. Everything a person reads calls it **Online**,
+  and its stored key stays `course`. The platform has no rename for a select's option, and a
+  migration of pack records is not worth a label.
+  `programSave` takes `online` as well as `course`. An online program is assigned to a person,
+  never to a class type.
+- **Set-up on the program:** `sessionsPerWeek` (1 to 7), `where` (`home`, `gym`) and
+  `startLevel`:
+  - `pick`: each person picks;
+  - `test`: a test on day 1, which needs step 3's assessments and is refused until step 3 is
+    built;
+  - `first`: everyone starts at the item's first level.
+
+  Weeks and phases are the layout's (phases with step 4).
+- **Numbered sessions.** Assigning an online or a person's own program makes its sessions in
+  order, each with a `number` (1, 2, 3 …).
+  - Each session's date is only a suggestion, spread over `sessionsPerWeek` from the start.
+  - A person may do any session on any day.
+  - `today` answers a person's next session not yet done, plus any marked done that day. A
+    class program's sessions stay dated to the class's days.
+- **Joining.** Courses already assigns a course's session programs to a student from the day they
+  open it (stage 42, step 6), and that is the joining. Access comes from:
+  - a bought course;
+  - a bundle;
+  - a course plan subscription;
+  - a membership: new. The host's `subscription` access source may name a plan object of
+    another extension that the declaring extension lists as optional. The business chooses which
+    membership plans include online programs (a Courses setting). A plan that is not chosen, or
+    an extension that is not installed, gives nothing. Platform work, with an ADR.
+- **The starting level, picked.** `levelPick { progressionId, level }`, for a member.
+  - It sets their starting position once, only on a progression that an online program assigned
+    to them names, and only where that program's `startLevel` is `pick`.
+  - A position already set is the level operations' to move (step 2).
+  - It reads each level's exercise video and `moveOn`.
+  - The pick is a move (`reason: "set"`, `byRole: "member"`).
+- **Counts.** `levelCounts` answers an online program as it answers a class: the people it is
+  assigned to (active), counted at each level.
+- **Reuse.**
+  - `programCopy { programId, title? }` makes a working copy whose `copiedFrom` names the program
+    it came from.
+  - `library` (yes or no) on a program marks it "Save to library"; the builder's start offers
+    the "Program library".
+  - Assigning one library program to several people is `assign`, as now.
+
+### Acceptance criteria (step 19)
+
+19. **Step 19, online programs.**
+    - The Online kind, `sessionsPerWeek`, `where` and `startLevel` on a program.
+    - Numbered sessions for online and person's programs, and `today`'s next session.
+    - The `subscription` access source reaching chosen membership plans (ADR).
+    - `levelPick`, `levelCounts` for online programs, `programCopy` with `copiedFrom`, and
+      `library`.
+    - The builder's minimum to set these up. Its look is the sheet's.
+
+    Tests:
+    - A student who buys an online course, holds a bundle with it, subscribes to the course plan,
+      or holds a chosen membership plan is assigned its program from that day. One on a plan
+      that is not chosen is not.
+    - Sessions are numbered and the next one is today's.
+    - A member picks a starting level once, only where the program says `pick`, and moves it
+      afterwards only as step 2 allows.
+    - `levelCounts` counts an online program's people.
+    - A copy names its source.
+    - A library program given to two people is one program with two assignments.
+    - A `test` start is refused until step 3 is built.
+
+    The screens with no agreed frame are listed in its pull request and not built: the online
+    set-up page, the member's level picker, and the library start.
+
 ## Decided by this spec, open to override
 
 - **The ten types are a fixed list in the pack,** with their behaviour in one table the host reads.
@@ -824,6 +933,8 @@ of where one person stands on an exercise (`x.programs.standing`) were built bes
 - **Step 17** — not built — needs: step 11, the charts in use at a gym — Planned: coach development and hiring
 
 - **Step 18** — not built — needs: step 6, the charts in use at a gym — Planned: the assistant checks a draft before publishing
+
+- **Step 19** — not built — needs: step 2, the Courses pack's sale and access — Online programs: the Online kind, numbered sessions, joining from a course sale or access (a membership too), levels picked by the member, reuse (added 2026-12-12, decisions 32 to 39)
 
 ## Questions for the owner
 
