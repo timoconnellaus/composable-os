@@ -27,6 +27,7 @@ import {
   newSet,
   notInBank,
   type Prescription,
+  type ProgressionItem,
   pathOf,
   prescriptionsOf,
   previewLine,
@@ -1066,6 +1067,157 @@ export function moveBy(layout: Layout, at: At, by: -1 | 1): Layout {
 const ROUNDS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** One block of a session: its rounds when it is done in rounds, its cards, and where a new one goes. */
+/**
+ * An item naming a progression (stage 93 step 2): the levels it covers, from and to, and the sets
+ * of each level that has its own (a level without does the nearest below's). Only what the item
+ * needs to be made and changed; how it looks is the builder redesign's.
+ */
+function ProgressionCard({
+  layout,
+  at,
+  item,
+  names,
+  progression,
+  change,
+  rounds,
+}: {
+  layout: Layout;
+  at: At;
+  item: ProgressionItem;
+  names: BankNames | null;
+  progression: ProgressionChoice | undefined;
+  change: Change;
+  rounds: boolean;
+}) {
+  const [wrong, setWrong] = useState<string | null>(null);
+  const count = Math.max(progression?.levels.length ?? 0, item.to, 1);
+  const numbers = Array.from({ length: count }, (_, i) => i + 1);
+  const own = new Set(item.levels.map((l) => l.level));
+  const nameAt = (level: number) => {
+    const exercise = progression?.levels[level - 1];
+    return exercise ? (names?.get(exercise)?.name ?? "") : "";
+  };
+  const range = (which: "from" | "to") => (
+    <Select
+      value={String(item[which])}
+      onValueChange={(value) => {
+        const n = Number(value);
+        change(
+          layoutEdits.setProgressionRange(
+            layout,
+            at,
+            which === "from" ? n : item.from,
+            which === "to" ? n : item.to,
+          ),
+        );
+      }}
+    >
+      <SelectTrigger
+        className="h-8 w-28"
+        size="sm"
+        aria-label={t(which === "from" ? "gym.programs.firstLevelOf" : "gym.programs.lastLevelOf", {
+          name: item.label,
+        })}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {numbers.map((n) => (
+          <SelectItem key={n} value={String(n)}>
+            {t("gym.programs.levelN", { n })}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  return (
+    <div
+      className="flex flex-col gap-2 self-stretch rounded-lg border p-3"
+      data-testid="progression-item"
+      data-label={item.label}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">
+          {item.label} {item.name ?? progression?.name ?? t("gym.programs.progression")}
+        </span>
+        {range("from")}
+        {range("to")}
+        <Button
+          className="h-8 ml-auto"
+          variant="ghost"
+          size="sm"
+          onClick={() => change(layoutEdits.removeItem(layout, at))}
+        >
+          {t("gym.programs.remove")}
+        </Button>
+      </div>
+      {item.levels.map((entry, index) => (
+        <LevelSets
+          key={entry.level}
+          className="self-stretch"
+          data-testid="level"
+          level={t("gym.programs.levelN", { n: entry.level })}
+          name={nameAt(entry.level)}
+          sets={
+            <div className="flex flex-col gap-1 self-stretch">
+              <SetTable
+                layout={layout}
+                at={{ ...at, level: index }}
+                p={{ exercise: progression?.levels[entry.level - 1] ?? "", sets: entry.sets }}
+                measure={names?.get(progression?.levels[entry.level - 1] ?? "")?.measure}
+                change={change}
+                rounds={rounds}
+                each={false}
+                asked={[]}
+                labelled
+                onWrong={setWrong}
+              />
+              {item.levels.length > 1 ? (
+                <Button
+                  className="h-8 self-start"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() =>
+                    change(layoutEdits.removeProgressionLevel(layout, { ...at, level: index }))
+                  }
+                >
+                  {t("gym.programs.removeLevelN", { level: entry.level })}
+                </Button>
+              ) : null}
+            </div>
+          }
+        />
+      ))}
+      {numbers.some((n) => !own.has(n)) ? (
+        <Select
+          value=""
+          onValueChange={(value) =>
+            change(layoutEdits.addProgressionLevel(layout, at, Number(value)))
+          }
+        >
+          <SelectTrigger
+            className="h-8 w-48"
+            size="sm"
+            aria-label={t("gym.programs.setsForALevelOf", { name: item.label })}
+          >
+            <SelectValue placeholder={t("gym.programs.addLevel")} />
+          </SelectTrigger>
+          <SelectContent>
+            {numbers
+              .filter((n) => !own.has(n))
+              .map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {t("gym.programs.levelN", { n })}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      ) : null}
+      {wrong ? <FieldError data-testid="fault">{wrong}</FieldError> : null}
+    </div>
+  );
+}
+
 function BlockPart({
   layout,
   at,
@@ -1076,6 +1228,7 @@ function BlockPart({
   onAddToBank,
   dragging,
   onDrag,
+  progressions,
 }: {
   layout: Layout;
   at: At;
@@ -1086,9 +1239,11 @@ function BlockPart({
   onAddToBank?: AddToBank | undefined;
   dragging: At | null;
   onDrag: (at: At | null) => void;
+  progressions: readonly ProgressionChoice[];
 }) {
   const phone = useIsMobile();
   const [adding, setAdding] = useState(false);
+  const [naming, setNaming] = useState(false);
   const block = layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1];
   if (!block) return null;
   const rounds = inRounds(block);
@@ -1137,21 +1292,62 @@ function BlockPart({
               </SelectContent>
             </Select>
           ) : null}
-          {block.items.map((item, i) => (
-            <ItemCard
-              key={item.label}
-              layout={layout}
-              at={{ ...at, item: i }}
-              item={item}
-              names={names}
-              faults={faults}
-              change={change}
-              useBankSearch={useBankSearch}
-              onAddToBank={onAddToBank}
-              dragging={dragging}
-              onDrag={onDrag}
-            />
-          ))}
+          {block.items.map((item, i) =>
+            item.kind === "progression" ? (
+              <ProgressionCard
+                key={item.label}
+                layout={layout}
+                at={{ ...at, item: i }}
+                item={item}
+                names={names}
+                progression={progressions.find((p) => p.id === item.progression)}
+                change={change}
+                rounds={rounds}
+              />
+            ) : (
+              <ItemCard
+                key={item.label}
+                layout={layout}
+                at={{ ...at, item: i }}
+                item={item}
+                names={names}
+                faults={faults}
+                change={change}
+                useBankSearch={useBankSearch}
+                onAddToBank={onAddToBank}
+                dragging={dragging}
+                onDrag={onDrag}
+              />
+            ),
+          )}
+          {naming ? (
+            <Select
+              defaultOpen
+              onOpenChange={(open) => (open ? null : setNaming(false))}
+              onValueChange={(id) => {
+                const found = progressions.find((p) => p.id === id);
+                if (found) {
+                  change(layoutEdits.addProgressionItem(layout, at, found.id, found.levels.length));
+                }
+                setNaming(false);
+              }}
+            >
+              <SelectTrigger
+                className="h-8 w-60"
+                size="sm"
+                aria-label={t("gym.programs.addAProgressionTo", { block: block.label })}
+              >
+                <SelectValue placeholder={t("gym.programs.progression")} />
+              </SelectTrigger>
+              <SelectContent>
+                {progressions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
           {adding ? (
             <ExercisePicker
               label={`${block.label}${block.items.length + 1}`}
@@ -1171,6 +1367,12 @@ function BlockPart({
           ) : (
             <div className="flex gap-2 items-center self-stretch">
               <InsertPoint label={t("gym.programs.exercise")} onPress={() => setAdding(true)} />
+              {progressions.length ? (
+                <InsertPoint
+                  label={t("gym.programs.progression")}
+                  onPress={() => setNaming(true)}
+                />
+              ) : null}
               {rounds ? null : (
                 <InsertPoint label={t("gym.programs.rounds")} onPress={() => setRounds(3)} />
               )}
@@ -1283,6 +1485,15 @@ export interface ProgramDocumentProps {
   onShow: (at: At) => void;
   /** The last change could not be saved for a reason the host gave no place for (or none). */
   notSaved: { message: string; onRetry: () => void } | null;
+  /** The progressions an item may name, each with its levels' exercises in order. */
+  progressions?: readonly ProgressionChoice[] | undefined;
+}
+
+/** A progression an item may name (stage 93 step 2). */
+export interface ProgressionChoice {
+  id: string;
+  name: string;
+  levels: readonly string[];
 }
 
 /**
@@ -1299,6 +1510,7 @@ export function ProgramDocument({
   onAddToBank,
   onShow,
   notSaved,
+  progressions,
 }: ProgramDocumentProps) {
   const phone = useIsMobile();
   const [dragging, setDragging] = useState<At | null>(null);
@@ -1497,6 +1709,7 @@ export function ProgramDocument({
                   onAddToBank={onAddToBank}
                   dragging={dragging}
                   onDrag={setDragging}
+                  progressions={progressions ?? []}
                 />
               ))}
               {newBlock ? (

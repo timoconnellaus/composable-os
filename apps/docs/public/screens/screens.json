@@ -57,7 +57,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "acd259de991ececa"
+    "fingerprint": "b85451cb482a7eea"
   },
   "bookings-staff-timetable": {
     "skin": "web",
@@ -429,103 +429,103 @@
     "skin": "web",
     "width": 1280,
     "height": 1709,
-    "fingerprint": "03488909efc0dcb9"
+    "fingerprint": "ebd7ae40a42479ee"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1024,
     "height": 911,
-    "fingerprint": "f3db94221de0da43"
+    "fingerprint": "a671844e1364b783"
   },
   "programs-class-today": {
     "skin": "web",
     "width": 880,
     "height": 1230,
-    "fingerprint": "f283188378d71c5b"
+    "fingerprint": "2421bf91f5070572"
   },
   "programs-coach-client": {
     "skin": "web",
     "width": 880,
     "height": 919,
-    "fingerprint": "dd3741b9fc0e86c0"
+    "fingerprint": "118815169648d760"
   },
   "programs-history": {
     "skin": "web",
     "width": 880,
     "height": 1267,
-    "fingerprint": "517fccfe17f1ea2e"
+    "fingerprint": "e35eed17f0227e78"
   },
   "programs-native-class-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "084c4abfa7d3e68a"
+    "fingerprint": "05b5d15a0c4d4789"
   },
   "programs-native-coach-client": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c40e3d5bdc3cddc9"
+    "fingerprint": "63d1707c57d3182d"
   },
   "programs-native-history": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a81e0bbe52d9fddb"
+    "fingerprint": "e4685b4505d84608"
   },
   "programs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "64b1f1526c596b96"
+    "fingerprint": "81fcf64c1b1a9a89"
   },
   "programs-native-progress": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "da6c585b79aaed80"
+    "fingerprint": "c65afc75cd49b992"
   },
   "programs-native-session": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "8c8618e2be4b75b4"
+    "fingerprint": "189db3fd899c491a"
   },
   "programs-native-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "353ac7f6305ab056"
+    "fingerprint": "18c2d986c05e7884"
   },
   "programs-parts": {
     "skin": "web",
     "width": 1024,
     "height": 355,
-    "fingerprint": "63a2dd4af14cf6ac"
+    "fingerprint": "826c050fb8536670"
   },
   "programs-progress": {
     "skin": "web",
     "width": 820,
     "height": 1256,
-    "fingerprint": "b8960bcf92c01c1d"
+    "fingerprint": "dba3ee87255712ca"
   },
   "programs-screen-class": {
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "c980d3607d6752ea"
+    "fingerprint": "cde08e173f64adbe"
   },
   "programs-session": {
     "skin": "web",
     "width": 820,
     "height": 1568,
-    "fingerprint": "84e8bb4e96743c7c"
+    "fingerprint": "0979e9265d69306c"
   },
   "programs-today": {
     "skin": "web",
     "width": 880,
     "height": 1708,
-    "fingerprint": "3d5a8d79dd68f3e3"
+    "fingerprint": "7136a5b5dc9cbe8d"
   },
   "rostering-away": {
     "skin": "web",
@@ -675,25 +675,25 @@
     "skin": "web",
     "width": 1024,
     "height": 925,
-    "fingerprint": "1d9311e57bfd4535"
+    "fingerprint": "f51c74ccc8e588a3"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "eeed5c76e82dae18"
+    "fingerprint": "68bc5b8f5b5c6af9"
   },
   "signage-tv": {
     "skin": "web",
     "width": 1280,
     "height": 730,
-    "fingerprint": "fd930ec5546e3ece"
+    "fingerprint": "5cddc83d6c2d01ac"
   },
   "signage-views": {
     "skin": "web",
     "width": 1264,
     "height": 1073,
-    "fingerprint": "abd508bd7dcd136c"
+    "fingerprint": "82511f9e389fdeb2"
   },
   "ticketing-checkout": {
     "skin": "web",
@@ -1101,7 +1101,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "a23846d311f4fe00"
+    "fingerprint": "7e229e3aa0a9f124"
   },
   "ui-week": {
     "skin": "web",

@@ -4604,6 +4604,25 @@ counts evenly across (ADR 1270).
 _Avoid_: joints and regions (the gym's editable list of shoulders, wrists, hips…, for filtering
 the bank and never charted; once called body areas)
 
+### Progression
+
+(Programs)
+
+An ordered list of 2 to 12 levels, each an exercise of the bank (tuck, advanced tuck, straddle,
+full front lever), with the standard to move on. A program item may name one, and each person
+then does their own level of it (ADR 1270, amended).
+_Avoid_: steps, ladder (the field that keeps the levels)
+
+### Level
+
+(Programs, of a progression)
+
+Where one person stands on one progression: their position. A coach sets it; the person moves it
+up one, or back down one to undo their own move up. Every change is a level change (`programs.move`)
+saying from, to, by whom and why. Not an item's levels in a class program, which are what a class
+offers rather than where a person stands.
+_Avoid_: step, rung
+
 ### Program
 
 (Programs)

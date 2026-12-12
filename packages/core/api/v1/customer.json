@@ -10878,6 +10878,14 @@
                 "level": {
                   "type": ["number", "null"]
                 },
+                "progression": {
+                  "description": "An item naming a progression: which one",
+                  "type": ["string", "null"]
+                },
+                "progressionLevel": {
+                  "description": "The progression's level the set was done at",
+                  "type": ["number", "null"]
+                },
                 "target": {
                   "type": "object",
                   "properties": {
@@ -10936,6 +10944,8 @@
                 "exercise",
                 "setNumber",
                 "level",
+                "progression",
+                "progressionLevel",
                 "target",
                 "actual",
                 "rpe",
@@ -10978,6 +10988,218 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.levelMove",
+      "description": "Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "direction": {
+            "type": "string",
+            "enum": ["up", "down"]
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "required": ["progressionId", "direction"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string"
+          },
+          "progressionName": {
+            "type": ["string", "null"]
+          },
+          "level": {
+            "type": "number"
+          },
+          "levels": {
+            "type": "number",
+            "description": "How many levels the progression has"
+          },
+          "exerciseId": {
+            "description": "The bank exercise at this level",
+            "type": ["string", "null"]
+          },
+          "changedByName": {
+            "type": ["string", "null"]
+          },
+          "changedAt": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "progressionId",
+          "progressionName",
+          "level",
+          "levels",
+          "exerciseId",
+          "changedByName",
+          "changedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levels",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levels",
+      "description": "A person's levels on their progressions, each with its history of moves, newest first. A member reads their own; staff name the person. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "progressionId": {
+                  "type": "string"
+                },
+                "progressionName": {
+                  "type": ["string", "null"]
+                },
+                "level": {
+                  "type": "number"
+                },
+                "levels": {
+                  "type": "number",
+                  "description": "How many levels the progression has"
+                },
+                "exerciseId": {
+                  "description": "The bank exercise at this level",
+                  "type": ["string", "null"]
+                },
+                "changedByName": {
+                  "type": ["string", "null"]
+                },
+                "changedAt": {
+                  "type": ["string", "null"]
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "progressionId": {
+                        "type": ["string", "null"]
+                      },
+                      "from": {
+                        "type": ["number", "null"]
+                      },
+                      "to": {
+                        "type": ["number", "null"]
+                      },
+                      "byName": {
+                        "type": ["string", "null"]
+                      },
+                      "byRole": {
+                        "type": ["string", "null"]
+                      },
+                      "reason": {
+                        "type": ["string", "null"]
+                      },
+                      "note": {
+                        "type": ["string", "null"]
+                      },
+                      "at": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "progressionId",
+                      "from",
+                      "to",
+                      "byName",
+                      "byRole",
+                      "reason",
+                      "note",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "progressionId",
+                "progressionName",
+                "level",
+                "levels",
+                "exerciseId",
+                "changedByName",
+                "changedAt",
+                "moves"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["positions"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.logAdd",
       "description": "Log one set done on a session: the item (A1), the exercise when the item has more than one, the level taken when it has levels, which set (1, 2, …), what was done (reps, seconds, load) and how hard it felt (RPE). The target is taken from the session's plan, and who recorded it is the caller. A member logs on their own sessions and their class types'; a coach logs for a client (on a class session, naming them). Nobody logs on a session that is not theirs. A set already logged (a retried save, a second device) is not logged twice: its numbers and effort become these, and its note is kept unless one is given. Returns the set. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -11005,6 +11227,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5
+          },
+          "progressionLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "An item naming a progression: the level done, when not the person's own (default)"
           },
           "setNumber": {
             "type": "integer",
@@ -11071,6 +11299,14 @@
           "level": {
             "type": ["number", "null"]
           },
+          "progression": {
+            "description": "An item naming a progression: which one",
+            "type": ["string", "null"]
+          },
+          "progressionLevel": {
+            "description": "The progression's level the set was done at",
+            "type": ["number", "null"]
+          },
           "target": {
             "type": "object",
             "properties": {
@@ -11126,6 +11362,8 @@
           "exercise",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "target",
           "actual",
           "rpe",
@@ -11153,6 +11391,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11233,6 +11472,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11314,6 +11554,14 @@
           "level": {
             "type": ["number", "null"]
           },
+          "progression": {
+            "description": "An item naming a progression: which one",
+            "type": ["string", "null"]
+          },
+          "progressionLevel": {
+            "description": "The progression's level the set was done at",
+            "type": ["number", "null"]
+          },
           "target": {
             "type": "object",
             "properties": {
@@ -11369,6 +11617,8 @@
           "exercise",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "target",
           "actual",
           "rpe",
@@ -11396,6 +11646,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11637,6 +11888,7 @@
         "my.list",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levels",
         "x.programs.progress",
         "x.programs.sessionGet",
         "x.programs.today"
@@ -11821,6 +12073,14 @@
                 "level": {
                   "type": ["number", "null"]
                 },
+                "progression": {
+                  "description": "An item naming a progression: which one",
+                  "type": ["string", "null"]
+                },
+                "progressionLevel": {
+                  "description": "The progression's level the set was done at",
+                  "type": ["number", "null"]
+                },
                 "target": {
                   "type": "object",
                   "properties": {
@@ -11876,6 +12136,8 @@
                 "exercise",
                 "setNumber",
                 "level",
+                "progression",
+                "progressionLevel",
                 "target",
                 "actual",
                 "rpe",

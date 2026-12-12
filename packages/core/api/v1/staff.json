@@ -131183,6 +131183,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -131596,6 +131598,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -131804,6 +131808,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -131896,6 +131902,20 @@
                   ]
                 },
                 "level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "progression": {
+                  "description": "An item naming a progression: which one",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "progressionLevel": {
+                  "description": "The progression's level the set was done at",
                   "type": [
                     "number",
                     "null"
@@ -132003,6 +132023,8 @@
                 "exercise",
                 "setNumber",
                 "level",
+                "progression",
+                "progressionLevel",
                 "target",
                 "actual",
                 "rpe",
@@ -132063,6 +132085,518 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.levelCounts",
+      "description": "For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. A person's program: each person it is assigned to, with their level and when they reached it. Staff only. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "programId",
+          "progressionId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "class",
+              "personal"
+            ]
+          },
+          "progression": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "level": {
+                      "type": "number"
+                    },
+                    "exerciseId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "level",
+                    "exerciseId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "levels"
+            ],
+            "additionalProperties": false
+          },
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "number"
+                },
+                "people": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "level",
+                "people"
+              ],
+              "additionalProperties": false
+            },
+            "description": "A class program: people at each level (levels with none included)"
+          },
+          "notSet": {
+            "type": "number",
+            "description": "A class program: its people with no level set"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "personId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "since": {
+                  "description": "When they reached it",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "personId",
+                "name",
+                "level",
+                "since"
+              ],
+              "additionalProperties": false
+            },
+            "description": "A person's program: each person it is assigned to"
+          }
+        },
+        "required": [
+          "kind",
+          "progression",
+          "counts",
+          "notSet",
+          "people"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levelMove",
+      "description": "Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          }
+        },
+        "required": [
+          "progressionId",
+          "direction"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string"
+          },
+          "progressionName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "type": "number"
+          },
+          "levels": {
+            "type": "number",
+            "description": "How many levels the progression has"
+          },
+          "exerciseId": {
+            "description": "The bank exercise at this level",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "progressionId",
+          "progressionName",
+          "level",
+          "levels",
+          "exerciseId",
+          "changedByName",
+          "changedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levelSet",
+      "description": "Set a person's level on a progression, their starting level included: a coach's to set, at any level of it. Writes a move (who, from, to) the coaches see. Returns the position. (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "The level, 1 the progression's first"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "personId",
+          "progressionId",
+          "level"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string"
+          },
+          "progressionName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "type": "number"
+          },
+          "levels": {
+            "type": "number",
+            "description": "How many levels the progression has"
+          },
+          "exerciseId": {
+            "description": "The bank exercise at this level",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "progressionId",
+          "progressionName",
+          "level",
+          "levels",
+          "exerciseId",
+          "changedByName",
+          "changedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levels",
+      "description": "A person's levels on their progressions, each with its history of moves, newest first. A member reads their own; staff name the person. Read-only. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Staff: the person. A member is always themselves."
+          },
+          "progressionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "progressionId": {
+                  "type": "string"
+                },
+                "progressionName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "level": {
+                  "type": "number"
+                },
+                "levels": {
+                  "type": "number",
+                  "description": "How many levels the progression has"
+                },
+                "exerciseId": {
+                  "description": "The bank exercise at this level",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "changedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "changedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "progressionId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "from": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "to": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "byName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "byRole": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "progressionId",
+                      "from",
+                      "to",
+                      "byName",
+                      "byRole",
+                      "reason",
+                      "note",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "progressionId",
+                "progressionName",
+                "level",
+                "levels",
+                "exerciseId",
+                "changedByName",
+                "changedAt",
+                "moves"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "positions"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.logAdd",
       "description": "Log one set done on a session: the item (A1), the exercise when the item has more than one, the level taken when it has levels, which set (1, 2, …), what was done (reps, seconds, load) and how hard it felt (RPE). The target is taken from the session's plan, and who recorded it is the caller. A member logs on their own sessions and their class types'; a coach logs for a client (on a class session, naming them). Nobody logs on a session that is not theirs. A set already logged (a retried save, a second device) is not logged twice: its numbers and effort become these, and its note is kept unless one is given. Returns the set. (Extension tool from Programs 0.1.0.)",
       "risk": "write",
@@ -132092,6 +132626,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 5
+          },
+          "progressionLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "An item naming a progression: the level done, when not the person's own (default)"
           },
           "setNumber": {
             "type": "integer",
@@ -132170,6 +132710,20 @@
             ]
           },
           "level": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "progression": {
+            "description": "An item naming a progression: which one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progressionLevel": {
+            "description": "The progression's level the set was done at",
             "type": [
               "number",
               "null"
@@ -132271,6 +132825,8 @@
           "exercise",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "target",
           "actual",
           "rpe",
@@ -132285,6 +132841,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -132363,6 +132921,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -132461,6 +133021,20 @@
               "null"
             ]
           },
+          "progression": {
+            "description": "An item naming a progression: which one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progressionLevel": {
+            "description": "The progression's level the set was done at",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "target": {
             "type": "object",
             "properties": {
@@ -132557,6 +133131,8 @@
           "exercise",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "target",
           "actual",
           "rpe",
@@ -132571,6 +133147,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -133220,6 +133798,203 @@
                                         },
                                         "description": "Up to five levels, each its own number; a member takes one"
                                       },
+                                      "progression": {
+                                        "type": "object",
+                                        "properties": {
+                                          "progression": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200,
+                                            "description": "The progression: its id, or its exact name (case and punctuation aside). Make it first with x.programs.progressionWrite; a name not found is a problem, never guessed"
+                                          },
+                                          "from": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 12,
+                                            "description": "The first level this week covers"
+                                          },
+                                          "to": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 12,
+                                            "description": "The last level this week covers"
+                                          },
+                                          "levels": {
+                                            "minItems": 1,
+                                            "maxItems": 12,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "level": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 12,
+                                                  "description": "The progression's level, 1 its first"
+                                                },
+                                                "sets": {
+                                                  "minItems": 1,
+                                                  "maxItems": 12,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "oneOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "reps"
+                                                          },
+                                                          "reps": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 999,
+                                                            "description": "Reps, or the bottom of a range"
+                                                          },
+                                                          "repsMax": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 999,
+                                                            "description": "The top of a range: 8-12 reps is reps 8, repsMax 12"
+                                                          },
+                                                          "load": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000,
+                                                            "multipleOf": 0.25,
+                                                            "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                          },
+                                                          "tempo": {
+                                                            "type": "string",
+                                                            "pattern": "^[0-9X]{4}$",
+                                                            "description": "Tempo as written, four characters: lowering, pause, lifting, pause, X for explosive (32X1)"
+                                                          },
+                                                          "rest": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 1800,
+                                                            "description": "Seconds of rest after the set"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "reps"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "time"
+                                                          },
+                                                          "seconds": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 7200,
+                                                            "description": "Seconds of work: 30 sec is 30, 2 min is 120"
+                                                          },
+                                                          "load": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000,
+                                                            "multipleOf": 0.25,
+                                                            "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                          },
+                                                          "rest": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 1800,
+                                                            "description": "Seconds of rest after the set"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "seconds"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "hold"
+                                                          },
+                                                          "seconds": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 600,
+                                                            "description": "Seconds each hold"
+                                                          },
+                                                          "holds": {
+                                                            "type": "integer",
+                                                            "minimum": 2,
+                                                            "maximum": 10,
+                                                            "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                          },
+                                                          "load": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000,
+                                                            "multipleOf": 0.25,
+                                                            "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                          },
+                                                          "rest": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 1800,
+                                                            "description": "Seconds of rest after the set"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "seconds"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      }
+                                                    ],
+                                                    "description": "One set's target: reps (an exercise counted in reps), time (worked for seconds) or hold (a static hold)"
+                                                  },
+                                                  "description": "The sets a person at this level does"
+                                                },
+                                                "rx": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 160,
+                                                  "description": "The target as written"
+                                                },
+                                                "note": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 300
+                                                }
+                                              },
+                                              "required": [
+                                                "level",
+                                                "sets"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "description": "The sets for each level. A person at a level with none does the nearest level below's"
+                                          }
+                                        },
+                                        "required": [
+                                          "progression",
+                                          "from",
+                                          "to",
+                                          "levels"
+                                        ],
+                                        "additionalProperties": false,
+                                        "description": "A progression's levels instead of exercises: each person does their own level's exercise"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 80,
+                                        "description": "The movement's name, shown above it"
+                                      },
                                       "notes": {
                                         "maxItems": 10,
                                         "type": "array",
@@ -133248,7 +134023,7 @@
                                       "label"
                                     ],
                                     "additionalProperties": false,
-                                    "description": "One item of a block: exercises for everyone, levels, or both (at least one)"
+                                    "description": "One item of a block: exercises for everyone, levels, or both (at least one); or a progression alone"
                                   }
                                 },
                                 "notes": {
@@ -134025,6 +134800,203 @@
                                         },
                                         "description": "Up to five levels, each its own number; a member takes one"
                                       },
+                                      "progression": {
+                                        "type": "object",
+                                        "properties": {
+                                          "progression": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200,
+                                            "description": "The progression: its id, or its exact name (case and punctuation aside). Make it first with x.programs.progressionWrite; a name not found is a problem, never guessed"
+                                          },
+                                          "from": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 12,
+                                            "description": "The first level this week covers"
+                                          },
+                                          "to": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 12,
+                                            "description": "The last level this week covers"
+                                          },
+                                          "levels": {
+                                            "minItems": 1,
+                                            "maxItems": 12,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "level": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 12,
+                                                  "description": "The progression's level, 1 its first"
+                                                },
+                                                "sets": {
+                                                  "minItems": 1,
+                                                  "maxItems": 12,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "oneOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "reps"
+                                                          },
+                                                          "reps": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 999,
+                                                            "description": "Reps, or the bottom of a range"
+                                                          },
+                                                          "repsMax": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 999,
+                                                            "description": "The top of a range: 8-12 reps is reps 8, repsMax 12"
+                                                          },
+                                                          "load": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000,
+                                                            "multipleOf": 0.25,
+                                                            "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                          },
+                                                          "tempo": {
+                                                            "type": "string",
+                                                            "pattern": "^[0-9X]{4}$",
+                                                            "description": "Tempo as written, four characters: lowering, pause, lifting, pause, X for explosive (32X1)"
+                                                          },
+                                                          "rest": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 1800,
+                                                            "description": "Seconds of rest after the set"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "reps"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "time"
+                                                          },
+                                                          "seconds": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 7200,
+                                                            "description": "Seconds of work: 30 sec is 30, 2 min is 120"
+                                                          },
+                                                          "load": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000,
+                                                            "multipleOf": 0.25,
+                                                            "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                          },
+                                                          "rest": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 1800,
+                                                            "description": "Seconds of rest after the set"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "seconds"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "kind": {
+                                                            "type": "string",
+                                                            "const": "hold"
+                                                          },
+                                                          "seconds": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 600,
+                                                            "description": "Seconds each hold"
+                                                          },
+                                                          "holds": {
+                                                            "type": "integer",
+                                                            "minimum": 2,
+                                                            "maximum": 10,
+                                                            "description": "Holds in the set when more than one: 3 reps with a 5 sec hold is seconds 5, holds 3"
+                                                          },
+                                                          "load": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000,
+                                                            "multipleOf": 0.25,
+                                                            "description": "Kilograms added to the body (a vest, a belt, a bar), in quarters"
+                                                          },
+                                                          "rest": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 1800,
+                                                            "description": "Seconds of rest after the set"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "kind",
+                                                          "seconds"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                      }
+                                                    ],
+                                                    "description": "One set's target: reps (an exercise counted in reps), time (worked for seconds) or hold (a static hold)"
+                                                  },
+                                                  "description": "The sets a person at this level does"
+                                                },
+                                                "rx": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 160,
+                                                  "description": "The target as written"
+                                                },
+                                                "note": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 300
+                                                }
+                                              },
+                                              "required": [
+                                                "level",
+                                                "sets"
+                                              ],
+                                              "additionalProperties": {}
+                                            },
+                                            "description": "The sets for each level. A person at a level with none does the nearest level below's"
+                                          }
+                                        },
+                                        "required": [
+                                          "progression",
+                                          "from",
+                                          "to",
+                                          "levels"
+                                        ],
+                                        "additionalProperties": {},
+                                        "description": "A progression's levels instead of exercises: each person does their own level's exercise"
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 80,
+                                        "description": "The movement's name, shown above it"
+                                      },
                                       "notes": {
                                         "maxItems": 10,
                                         "type": "array",
@@ -134053,7 +135025,7 @@
                                       "label"
                                     ],
                                     "additionalProperties": {},
-                                    "description": "One item of a block: exercises for everyone, levels, or both (at least one)"
+                                    "description": "One item of a block: exercises for everyone, levels, or both (at least one); or a progression alone"
                                   }
                                 },
                                 "notes": {
@@ -134255,6 +135227,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -134413,6 +135387,105 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.progressionWrite",
+      "description": "Make a progression, or change one: a name and its levels in order, 2 to 12, each an exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the first. Each exercise is named by its bank id or its exact bank name (case, spaces and punctuation aside); a name the bank does not have, or has twice, is refused, never guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; without, a progression of the same name is changed rather than made twice. A program item names it next, through x.programs.programSave. Example: { name: \"Front lever\", levels: [{ exercise: \"Tuck front lever\", moveOn: \"3 x 10 s\" }, { exercise: \"Straddle front lever\" }] } (Extension tool from Programs 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The progression to change"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "levels": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exercise": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The level's bank exercise: its id, or its exact name (case and punctuation aside)"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Its own name, if not the exercise's"
+                },
+                "moveOn": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The standard to move up from it: 3 x 10 s clean"
+                }
+              },
+              "required": [
+                "exercise"
+              ],
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "name",
+          "levels"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "progressionId": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "made",
+              "changed",
+              "unchanged"
+            ]
+          }
+        },
+        "required": [
+          "progressionId",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
       "pack": "programs"
     },
     {
@@ -134576,6 +135649,8 @@
         "x.programs.bankUsage",
         "x.programs.classToday",
         "x.programs.history",
+        "x.programs.levelCounts",
+        "x.programs.levels",
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
@@ -134857,6 +135932,20 @@
                     "null"
                   ]
                 },
+                "progression": {
+                  "description": "An item naming a progression: which one",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "progressionLevel": {
+                  "description": "The progression's level the set was done at",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
                 "target": {
                   "type": "object",
                   "properties": {
@@ -134953,6 +136042,8 @@
                 "exercise",
                 "setNumber",
                 "level",
+                "progression",
+                "progressionLevel",
                 "target",
                 "actual",
                 "rpe",

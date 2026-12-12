@@ -573,6 +573,8 @@ function levelExercises(level: Level): Prescription[] {
 
 /** Every prescription of an item, with where it is under the item. */
 export function prescriptionsOf(item: Item): { p: Prescription; at: Omit<Place, "week"> }[] {
+  // A progression's exercises are its levels', each person's own: none is in the layout.
+  if (item.kind === "progression") return [];
   if (item.kind === "all") return item.exercises.map((p, exercise) => ({ p, at: { exercise } }));
   return [
     ...(item.exercises ?? []).map((p, exercise) => ({ p, at: { everyone: true, exercise } })),
@@ -637,6 +639,23 @@ export function itemRow(
             title: exerciseName(p, names),
             facts: setFacts(p.sets),
           })),
+    };
+  }
+  if (item.kind === "progression") {
+    const levels = [...item.levels].sort((a, b) => a.level - b.level);
+    return {
+      label: item.label,
+      title: item.name || t("gym.programs.progression"),
+      tag: t("gym.programs.levelsFromTo", { from: item.from, to: item.to }),
+      ...(faults.length ? { facts: faults[0] } : {}),
+      tone: faults.length ? "check" : "plain",
+      ...firstNote,
+      under: levels.map((level) => ({
+        id: `l${level.level}`,
+        label: `L${level.level}`,
+        title: level.rx ?? "",
+        facts: setFacts(level.sets),
+      })),
     };
   }
   const levels = [...item.levels].sort((a, b) => a.level - b.level);

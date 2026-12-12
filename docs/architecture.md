@@ -2910,12 +2910,16 @@ operations: `assign`, `today`, `sessionGet`, `classToday`, `logAdd`, `logUpdate`
 set ticked by mistake, to the Trash: `my.delete` for its person), `sessionComplete`, `history`,
 `progress`, and, for staff, `exercisesUpsert` (the bank in bulk: by id or exact name, made,
 changed or unchanged, `dryRun`; stage 93 step 1, ADR 1270),
+`progressionWrite`, `levelSet`, `levelMove`, `levels` and `levelCounts` (a progression's levels
+and each person's level on it, every change a `programs.move`; stage 93 step 2, ADR 1270 as
+amended),
 `draft` (a working copy from a brief, with the `extract` model role), `programSave` (a whole program as
 data, `program-data.ts`: each exercise by its bank id or exact bank name, never guessed, problems
 named by path; with a key, one program per key and a coach's edit since kept; with `dryRun`,
 nothing written) and `programGet` (the same data back). Programs are data with no text form: an
 agent loads a coach's documents through these over MCP (ADR 0448, amended 2026-12-09). An item of
-the layout is for everyone, has levels, or both; a block has rounds, and the rounds as written.
+the layout is for everyone, has levels, or both, or names a progression, which the session reads
+make each person's own level of (a coach's read about no one gets every level it covers); a block has rounds, and the rounds as written.
 An exercise has a training type (one of ten fixed keys, `training.ts`, each with its behaviour)
 and an optional second that the host refuses when it equals the first (`differ`, a platform rule
 any object may declare beside `requireOneOf`), and one or two of five body areas (ADR 1270). The staff side is declarations: the

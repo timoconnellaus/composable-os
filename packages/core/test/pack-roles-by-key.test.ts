@@ -138,6 +138,8 @@ describe("one role per key", () => {
       "programs.session",
       // The exercise bank, read whole (ADR 1001: it adds to it and changes nothing there).
       "programs.exercise",
+      // Progressions, read whole as the bank is (stage 93 step 2, ADR 1270).
+      "programs.progression",
     ]);
     expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.

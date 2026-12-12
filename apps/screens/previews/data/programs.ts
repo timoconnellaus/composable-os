@@ -526,6 +526,7 @@ function exercisesOf(plan: Session): ExerciseOut[] {
   const ids = new Set<string>();
   for (const block of plan.blocks)
     for (const item of block.items) {
+      if (item.kind === "progression") continue;
       for (const p of item.exercises ?? []) ids.add(p.exercise);
       if (item.kind === "levels")
         for (const l of item.levels)
@@ -568,6 +569,8 @@ function logged(
     exercise,
     setNumber,
     level: done.level ?? null,
+    progression: null,
+    progressionLevel: null,
     target: {
       reps: target.reps ?? null,
       seconds: target.seconds ?? null,
