@@ -715,7 +715,7 @@ Amended 2026-12-09: the owner added progress photos as step 3a, after assessment
 to 22); no other step's number or needs changed. He then confirmed its open points (decisions 23
 to 27).
 
-- **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`) — Training types and body areas
+- **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 
 - **Step 2** — not built — needs: step 1 — Progressions and each person's step
 

@@ -182,6 +182,7 @@ export interface ObjectDefinitionJson {
     staffNames?: (string | { field: string; order: string })[] | undefined;
   };
   requireOneOf?: string[][];
+  differ?: [string, string][];
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
   calendar?: { date: string; end?: string | undefined };
@@ -1704,6 +1705,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.requireOneOf?.length
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),
+      ...(object.definition.differ?.length ? { differ: object.definition.differ } : {}),
     });
   }
   return map;

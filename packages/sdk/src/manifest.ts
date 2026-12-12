@@ -534,6 +534,10 @@ const objectManifestSchema = z.object({
     .array(z.array(z.string().max(40)).min(2).max(8))
     .max(8)
     .optional(),
+  differ: z
+    .array(z.tuple([z.string().max(40), z.string().max(40)]))
+    .max(8)
+    .optional(),
   titleDefault: z
     .object({
       from: z.array(z.string().max(40)).min(1).max(8),
@@ -2534,6 +2538,14 @@ function validateWhole(
           contract(`${path}.requireOneOf.${i}`, `"${field}" is not a field of ${name}`);
         }
       }
+    });
+    object.differ?.forEach((pair, i) => {
+      for (const field of pair) {
+        if (!object.fields[field]) {
+          contract(`${path}.differ.${i}`, `"${field}" is not a field of ${name}`);
+        }
+      }
+      if (pair[0] === pair[1]) contract(`${path}.differ.${i}`, "name two different fields");
     });
     for (const field of object.titleDefault?.from ?? []) {
       if (object.fields[field]?.type !== "relation") {

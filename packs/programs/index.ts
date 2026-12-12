@@ -27,6 +27,7 @@ import {
   bankUsage,
   classToday,
   draft,
+  exercisesUpsert,
   history,
   logAdd,
   logRemove,
@@ -39,6 +40,7 @@ import {
   sessionGet,
   today,
 } from "./tools.ts";
+import { areaOptions, typeOptions } from "./training.ts";
 
 export {
   type Item,
@@ -97,7 +99,7 @@ export default defineExtension({
       icon: "dumbbell",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New exercise", fields: ["name", "measure"] },
+      byHand: { label: "New exercise", fields: ["name", "type", "measure"] },
       description: "One exercise of the bank every program is built from.",
       place: { key: "programs", order: 20 },
       fields: {
@@ -121,11 +123,35 @@ export default defineExtension({
           editableOptions: true,
           options: [...EXERCISE_OPTIONS.equipment],
         },
-        bodyAreas: {
+        // The kind of training it is (stage 93 step 1, ADR 1270): one of ten fixed keys, with an
+        // optional second that is never the main one (`differ`). Exercises from before have none
+        // and are counted as "No type" until a coach gives them one.
+        type: {
+          type: "select",
+          label: "Training type",
+          description: "The main kind of training it is: one of ten, the same in every gym.",
+          options: typeOptions(),
+        },
+        secondType: {
+          type: "select",
+          label: "Second type",
+          description: "Another kind of training it also is, never the main one. Counts half.",
+          options: typeOptions(),
+        },
+        area: {
           type: "multiSelect",
           label: "Body areas",
+          description: "What it works: one or two of push, pull, legs, core and full body.",
+          options: areaOptions(),
+        },
+        // The gym's own list of joints and regions, once "Body areas" (decision 15): kept for
+        // filtering the bank, never charted. Its values moved across with the field.
+        joints: {
+          type: "multiSelect",
+          label: "Joints and regions",
           editableOptions: true,
-          options: [...EXERCISE_OPTIONS.bodyAreas],
+          renamedFrom: "bodyAreas",
+          options: [...EXERCISE_OPTIONS.joints],
         },
         measure: {
           type: "select",
@@ -157,13 +183,17 @@ export default defineExtension({
           "theme",
           "level",
           "equipment",
-          "bodyAreas",
+          "type",
+          "secondType",
+          "area",
+          "joints",
           "measure",
           "easier",
           "harder",
         ],
       },
-      indexes: [["theme"], ["measure"]],
+      differ: [["type", "secondType"]],
+      indexes: [["theme"], ["measure"], ["type"]],
     },
     program: {
       label: "Program",
@@ -715,7 +745,7 @@ export default defineExtension({
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
         "them; builds and changes client programs (shared templates) and assigns them to their " +
         "clients, and adds to the exercise bank; no other clients, and no class programs.",
-      permissions: ["programs:coach", "programs:assign"],
+      permissions: ["programs:coach", "programs:assign", "programs:bank"],
       read: ["programs.assignment", "programs.session", "programs.exercise"],
       looksAfter: {
         "programs.assignment": "person",
@@ -746,6 +776,7 @@ export default defineExtension({
     progress,
     bankUsage,
     draft,
+    exercisesUpsert,
     programSave,
     programGet,
     screenClass,

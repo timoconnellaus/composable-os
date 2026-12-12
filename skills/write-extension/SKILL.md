@@ -68,7 +68,8 @@ Read these before writing. They are the source of truth; this skill only gives t
    `publishedVersion`: a date from the last publish, ADR 0706). See Deals:
    `objects.deal.fields`, `weightedValue`.
    `ObjectSpec` has more than the examples use; read it for `owner` (the record's user field),
-   `titleDefault` (a title taken from a relation) and `requireOneOf` (Leads uses all three).
+   `titleDefault` (a title taken from a relation) and `requireOneOf` (Leads uses all three), and
+   `differ` (two fields that may not hold the same value: Programs' `type` and `secondType`).
    A number a person or a device records has bounds: `min`, `max` and `step` on a `number`,
    `currency` or `percent` field (an RPE `{ min: 1, max: 10, step: 0.5 }`, a count `{ min: 0,
    step: 1 }`); the host refuses a value outside them for every actor. Never bound it only in a

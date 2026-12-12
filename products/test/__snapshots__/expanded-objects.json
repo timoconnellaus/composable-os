@@ -9680,11 +9680,18 @@
     "byHand": {
       "fields": [
         "name",
+        "type",
         "measure"
       ],
       "label": "New exercise"
     },
     "description": "One exercise of the bank every program is built from.",
+    "differ": [
+      [
+        "type",
+        "secondType"
+      ]
+    ],
     "fields": {
       "name": {
         "label": "Name",
@@ -9787,9 +9794,130 @@
         ],
         "type": "multiSelect"
       },
-      "bodyAreas": {
-        "editableOptions": true,
+      "type": {
+        "description": "The main kind of training it is: one of ten, the same in every gym.",
+        "label": "Training type",
+        "options": [
+          {
+            "label": "Strength",
+            "value": "strength"
+          },
+          {
+            "label": "Power",
+            "value": "power"
+          },
+          {
+            "label": "Muscle",
+            "value": "muscle"
+          },
+          {
+            "label": "Muscular endurance",
+            "value": "muscularEndurance"
+          },
+          {
+            "label": "Conditioning",
+            "value": "conditioning"
+          },
+          {
+            "label": "Aerobic endurance",
+            "value": "aerobicEndurance"
+          },
+          {
+            "label": "Skill",
+            "value": "skill"
+          },
+          {
+            "label": "Mobility",
+            "value": "mobility"
+          },
+          {
+            "label": "Stability and balance",
+            "value": "stability"
+          },
+          {
+            "label": "Recovery and prehab",
+            "value": "recovery"
+          }
+        ],
+        "type": "select"
+      },
+      "secondType": {
+        "description": "Another kind of training it also is, never the main one. Counts half.",
+        "label": "Second type",
+        "options": [
+          {
+            "label": "Strength",
+            "value": "strength"
+          },
+          {
+            "label": "Power",
+            "value": "power"
+          },
+          {
+            "label": "Muscle",
+            "value": "muscle"
+          },
+          {
+            "label": "Muscular endurance",
+            "value": "muscularEndurance"
+          },
+          {
+            "label": "Conditioning",
+            "value": "conditioning"
+          },
+          {
+            "label": "Aerobic endurance",
+            "value": "aerobicEndurance"
+          },
+          {
+            "label": "Skill",
+            "value": "skill"
+          },
+          {
+            "label": "Mobility",
+            "value": "mobility"
+          },
+          {
+            "label": "Stability and balance",
+            "value": "stability"
+          },
+          {
+            "label": "Recovery and prehab",
+            "value": "recovery"
+          }
+        ],
+        "type": "select"
+      },
+      "area": {
+        "description": "What it works: one or two of push, pull, legs, core and full body.",
         "label": "Body areas",
+        "options": [
+          {
+            "label": "Push",
+            "value": "push"
+          },
+          {
+            "label": "Pull",
+            "value": "pull"
+          },
+          {
+            "label": "Legs",
+            "value": "legs"
+          },
+          {
+            "label": "Core",
+            "value": "core"
+          },
+          {
+            "label": "Full body",
+            "value": "fullBody"
+          }
+        ],
+        "type": "multiSelect"
+      },
+      "joints": {
+        "editableOptions": true,
+        "label": "Joints and regions",
         "options": [
           {
             "label": "Shoulders",
@@ -9820,6 +9948,7 @@
             "value": "upper"
           }
         ],
+        "renamedFrom": "bodyAreas",
         "type": "multiSelect"
       },
       "measure": {
@@ -9867,6 +9996,9 @@
       ],
       [
         "measure"
+      ],
+      [
+        "type"
       ]
     ],
     "label": "Exercise",
@@ -9883,7 +10015,10 @@
         "theme",
         "level",
         "equipment",
-        "bodyAreas",
+        "type",
+        "secondType",
+        "area",
+        "joints",
         "measure",
         "easier",
         "harder"

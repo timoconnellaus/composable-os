@@ -13,6 +13,7 @@ import {
   type BankExercise,
   type DraftPlan,
   draftLayout,
+  norm,
   pickExercises,
   readBrief,
 } from "./draft.ts";
@@ -24,6 +25,7 @@ import {
   type SetTarget,
 } from "./layout.ts";
 import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
+import { BODY_AREAS, defaultMeasure, TRAINING_TYPES } from "./training.ts";
 
 const EXERCISE = "programs.exercise";
 const PROGRAM = "programs.program";
@@ -1710,5 +1712,171 @@ export const screenClass = defineTool({
       },
       page: Math.min(input.page, Math.max(0, pages.length - 1)),
     };
+  },
+});
+
+// --- The bank in bulk (stage 93 step 1, ADR 1270) ----------------------------------------------------
+
+/** Who adds to and changes the bank in bulk: staff, and coaches through their role. */
+const BANK = "programs:bank";
+
+const typeKey = z.enum(TRAINING_TYPES);
+const areaKey = z.enum(BODY_AREAS);
+const exerciseIn = z
+  .object({
+    id: id.optional().describe("The bank exercise to change, by id; left out, matched by name"),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .describe("Its name. Matched case, spaces and punctuation aside; never guessed"),
+    type: typeKey
+      .optional()
+      .describe(
+        "The main kind of training it is: strength, power, muscle, muscularEndurance, " +
+          "conditioning, aerobicEndurance, skill, mobility, stability or recovery",
+      ),
+    secondType: typeKey.optional().describe("Another kind it also is, never the main one"),
+    area: z
+      .array(areaKey)
+      .min(1)
+      .max(2)
+      .optional()
+      .describe("What it works, one or two of: push, pull, legs, core, fullBody"),
+    joints: z
+      .array(z.string().min(1).max(40))
+      .max(10)
+      .optional()
+      .describe("The gym's joints and regions for filtering: shoulders, wrists, hips"),
+    measure: z
+      .enum(["weight_reps", "reps", "time", "hold"])
+      .optional()
+      .describe("What one set records. A new exercise left without it is measured as its type is"),
+    theme: z.string().max(40).optional().describe("The gym's own grouping: mobility, handstands"),
+    level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+    equipment: z.array(z.string().min(1).max(40)).max(10).optional(),
+    video: z.string().url().max(500).optional().describe("A link to a demo video"),
+    cues: z.string().max(2000).optional().describe("The coach's cues, one a line"),
+  })
+  .refine((e) => !e.type || !e.secondType || e.type !== e.secondType, {
+    message: "The second type cannot be the main type",
+    path: ["secondType"],
+  });
+
+const FIELDS = [
+  "name",
+  "type",
+  "secondType",
+  "area",
+  "joints",
+  "measure",
+  "theme",
+  "level",
+  "equipment",
+  "video",
+  "cues",
+] as const;
+
+const exerciseOutcome = z.object({
+  name: z.string(),
+  id: z.string().nullable().describe("Its bank id; null on a dry run of a new one"),
+  outcome: z.enum(["made", "changed", "unchanged", "problem"]),
+  problem: z.string().optional(),
+});
+
+/** A bank value as the upsert compares it: arrays in order, empty as nothing. */
+const same = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(Array.isArray(b) && !b.length ? null : (b ?? null));
+
+export const exercisesUpsert = defineTool({
+  description:
+    "Add exercises to the bank, or change ones already in it, many at once: what loading a " +
+    "gym's programs starts with, before x.programs.programSave names them. Each is matched by " +
+    "id, or else by its exact name (case, spaces and punctuation aside); a name the bank has " +
+    "twice is a problem, never guessed. Give each its training type (one of ten, with an " +
+    "optional second that is never the same) and one or two body areas. A new exercise left " +
+    "without a measure is measured as its type is (strength: weight and reps; skill: a hold). " +
+    "Only the fields given change. Answers each as made, changed or unchanged; with dryRun, " +
+    "says so and writes nothing. Run it twice with the same input and the second run changes " +
+    'nothing. Example: { exercises: [{ name: "Back squat", type: "strength", area: ["legs"] }] }',
+  input: z.object({
+    exercises: z.array(exerciseIn).min(1).max(200),
+    dryRun: z.boolean().optional().describe("Say what would happen, and write nothing"),
+  }),
+  output: z.object({
+    exercises: z.array(exerciseOutcome),
+    dryRun: z.boolean(),
+  }),
+  risk: "bulk-write",
+  permission: BANK,
+  async handler(input, ctx) {
+    const rows = await all(ctx, EXERCISE, undefined, { field: "name", direction: "asc" }, 5000);
+    const byId = new Map(rows.items.map((r) => [r.id, r]));
+    const byName = new Map<string, RecordShape[]>();
+    for (const r of rows.items) {
+      const key = norm(text(r.values.name) ?? "");
+      byName.set(key, [...(byName.get(key) ?? []), r]);
+    }
+    const out: z.infer<typeof exerciseOutcome>[] = [];
+    const seen = new Set<string>();
+    for (const e of input.exercises) {
+      const key = norm(e.name);
+      if (seen.has(e.id ?? key)) {
+        out.push({ name: e.name, id: null, outcome: "problem", problem: "Given twice" });
+        continue;
+      }
+      seen.add(e.id ?? key);
+      const named = byName.get(key) ?? [];
+      const found = e.id ? byId.get(e.id) : named.length === 1 ? named[0] : undefined;
+      if (e.id && !found) {
+        out.push({ name: e.name, id: e.id, outcome: "problem", problem: "No such exercise" });
+        continue;
+      }
+      if (!e.id && named.length > 1) {
+        out.push({
+          name: e.name,
+          id: null,
+          outcome: "problem",
+          problem: `The bank has ${named.length} exercises with this name: give the id`,
+        });
+        continue;
+      }
+      const given: Record<string, unknown> = {};
+      for (const field of FIELDS) if (e[field] !== undefined) given[field] = e[field];
+      if (!found) {
+        const values = { ...given, measure: e.measure ?? defaultMeasure(e.type) };
+        if (input.dryRun) {
+          out.push({ name: e.name, id: null, outcome: "made" });
+          continue;
+        }
+        const made = await ctx.ops.call<RecordShape>("record.create", { object: EXERCISE, values });
+        out.push({ name: e.name, id: made.id, outcome: "made" });
+        continue;
+      }
+      // What changes: only the fields given, and only those whose value differs.
+      const changes = Object.fromEntries(
+        Object.entries(given).filter(([field, value]) => !same(value, found.values[field])),
+      );
+      const next = { ...found.values, ...changes };
+      if (next.type && next.type === next.secondType) {
+        out.push({
+          name: e.name,
+          id: found.id,
+          outcome: "problem",
+          problem: "The second type cannot be the main type",
+        });
+        continue;
+      }
+      if (!Object.keys(changes).length) {
+        out.push({ name: e.name, id: found.id, outcome: "unchanged" });
+        continue;
+      }
+      if (!input.dryRun) {
+        await ctx.ops.call("record.update", { object: EXERCISE, id: found.id, values: changes });
+      }
+      out.push({ name: e.name, id: found.id, outcome: "changed" });
+    }
+    return { exercises: out, dryRun: Boolean(input.dryRun) };
   },
 });

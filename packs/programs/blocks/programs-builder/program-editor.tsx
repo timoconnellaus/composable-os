@@ -233,6 +233,7 @@ export function ProgramEditor({
       id: e.id,
       name: String(e.values.name ?? ""),
       measure: (e.values.measure as string | undefined) ?? null,
+      type: (e.values.type as string | undefined) ?? null,
     }),
   );
   const names: BankNames | null =

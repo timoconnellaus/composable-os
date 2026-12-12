@@ -279,6 +279,8 @@ export interface ObjectDefinition {
   live?: readonly string[];
   /** Extension objects: groups of fields of which a record must have at least one. */
   requireOneOf?: readonly (readonly string[])[];
+  /** Extension objects: pairs of fields that may not hold the same value (ADR 1270). */
+  differ?: readonly (readonly [string, string])[];
   /** Extension objects: how a record created without a title is named (ADR 0246). */
   titleDefault?: { from: readonly string[]; suffix?: string | undefined };
   /**
