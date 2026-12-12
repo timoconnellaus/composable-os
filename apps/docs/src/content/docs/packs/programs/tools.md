@@ -550,7 +550,8 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
 | `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
-| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 80 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
 | `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
@@ -624,7 +625,8 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
 | `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
 | `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
-| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 80 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
 | `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
 | `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |

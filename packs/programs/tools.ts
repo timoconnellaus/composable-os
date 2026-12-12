@@ -8,6 +8,7 @@
 // Called by a customer, a tool runs as that customer (ADR 0414): its calls are my.* and see only
 // what the seam shows them. Called by staff, it uses record.* and names the person.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
 import {
   type BankExercise,
   type DraftPlan,
@@ -15,7 +16,6 @@ import {
   pickExercises,
   readBrief,
 } from "./draft.ts";
-import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
 import {
   type Layout,
   type Prescription,

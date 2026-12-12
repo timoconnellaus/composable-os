@@ -18,16 +18,16 @@ import {
   recordTriggerSource,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import bookings from "../../../packs/bookings/index.ts";
 import programs from "../../../packs/programs/index.ts";
 import { boundTestEnv } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const EXERCISE = "programs.exercise";
 const SESSION = "programs.session";
 const LOG = "programs.log";
@@ -179,11 +179,10 @@ describe("the import door on a pack's records", () => {
     await importTraining("ben");
     const mentions = async (id: string) =>
       (
-        await env.DB.prepare(
-          "SELECT count(*) AS n FROM core_import_key WHERE instr(lower(import_key), lower(?1)) > 0 OR instr(lower(written), lower(?1)) > 0",
+        await rawSql.first<{ n: number }>(
+          "SELECT count(*) AS n FROM core_import_key WHERE lower(import_key) LIKE '%' || lower(?1) || '%' OR lower(CAST(written AS text)) LIKE '%' || lower(?1) || '%'",
+          id,
         )
-          .bind(id)
-          .first<{ n: number }>()
       )?.n ?? 0;
     expect(await mentions(person.ana as string)).toBeGreaterThan(0);
     await invoke("person.erase", { id: person.ana as string }, staff());
