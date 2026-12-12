@@ -1,7 +1,7 @@
 // The new program page (design/apps/gym.figcraft, "New program" and "New program, for one
 // person"): one page for a class and for one person. A class's program starts from a copy of the
 // class's current one, another program or nothing; a person's from the program library (their own
-// programs, the ones written for nobody, other people's) or nothing. A copy can be made harder by
+// programs, the ones saved to the library, other people's) or nothing. A copy can be made harder by
 // a rule. Then its name, the class's days or the person's sessions a week, and its weeks with
 // their phases, which come filled in and are moved on the strip. It holds no rules: the layout it
 // starts with is made by the pack's client (`startingLayout`) and saved by the host's
@@ -188,6 +188,8 @@ export function NewProgram({
           title: name.trim(),
           kind: forClass ? "class" : "client",
           ...(forClass ? { classType } : { person: person?.id }),
+          // Started from another program, it is a linked copy: it names where it came from.
+          ...(source ? { copiedFrom: source.id } : {}),
           layout: startingLayout({
             weeks,
             phases,
@@ -230,9 +232,14 @@ export function NewProgram({
       </>
     ) : null;
   const theirs = found.filter((p) => person && p.values.person === person.id);
-  const saved = found.filter((p) => p.values.kind === "client" && !p.values.person);
+  // The program library is what was saved to it ("In the program library", ADR 1280).
+  const saved = found.filter((p) => p.values.library === true && p.values.person !== person?.id);
   const others = found.filter(
-    (p) => p.values.kind === "client" && p.values.person && p.values.person !== person?.id,
+    (p) =>
+      p.values.kind === "client" &&
+      !p.values.library &&
+      p.values.person &&
+      p.values.person !== person?.id,
   );
   const picker = (
     <ProgramPicker
@@ -592,7 +599,7 @@ export function NewProgram({
           ) : (
             <FormRow
               className="self-stretch"
-              label={t("gym.programs.sessionsAWeekLabel")}
+              label={t("gym.programs.sessionsAWeek")}
               control={
                 <ToggleGroup
                   type="single"
@@ -607,7 +614,7 @@ export function NewProgram({
                       className={phone ? "h-11 min-w-11" : "h-9 min-w-9"}
                       size={phone ? "touch" : "default"}
                       value={String(n)}
-                      aria-label={t("gym.programs.sessionsAWeek", {
+                      aria-label={t("gym.programs.perWeek", {
                         sessions: plural(n, "session"),
                       })}
                     >

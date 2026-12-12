@@ -12,7 +12,7 @@ Each tool is called as `x.programs.<tool>`. Its description is the one a model r
 
 ### assign
 
-Give a published program to a person or to a class type from a start date: pins the program's current published version and makes one dated session per session of its layout (week w's session on day d is dated start + 7(w-1) + (d-1)). Editing the program later changes none of them; publish a new version and assign again. Refused when the program has never been published. Safe to call again with the same program, person or class type and start date: it finishes what an interrupted call began.
+Give a published program to a person or to a class type from a start date: pins the program's current published version and makes one session per session of its layout, numbered 1, 2, 3 in order (week w's session on day d is dated start + 7(w-1) + (d-1)). An online program goes to a person only; its sessions are done in order on any day, each dated only as a suggestion, spread by its sessions a week from the start. Editing the program later changes none of them; publish a new version and assign again. Refused when the program has never been published. Safe to call again with the same program, person or class type and start date: it finishes what an interrupted call began.
 
 |  |  |
 | --- | --- |
@@ -41,7 +41,7 @@ Give a published program to a person or to a class type from a start date: pins 
 
 ### today
 
-A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
+A person's own sessions on a date (default today, UTC: pass the person's local date); for an online program, done in order on any day, its next session not yet done and any done that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -66,6 +66,7 @@ A person's own sessions on a date (default today, UTC: pass the person's local d
 | `sessions[].name` | string or null | yes |   |   |
 | `sessions[].date` | string or null | yes |   |   |
 | `sessions[].week` | number or null | yes |   |   |
+| `sessions[].number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19) |
 | `sessions[].day` | number or null | yes |   |   |
 | `sessions[].kind` | string or null | yes |   |   |
 | `sessions[].classType` | string or null | yes |   |   |
@@ -117,6 +118,7 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `session.name` | string or null | yes |   |   |
 | `session.date` | string or null | yes |   |   |
 | `session.week` | number or null | yes |   |   |
+| `session.number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19) |
 | `session.day` | number or null | yes |   |   |
 | `session.kind` | string or null | yes |   |   |
 | `session.classType` | string or null | yes |   |   |
@@ -188,6 +190,7 @@ A class type's sessions on a date (default today, UTC), with their plans: every 
 | `sessions[].name` | string or null | yes |   |   |
 | `sessions[].date` | string or null | yes |   |   |
 | `sessions[].week` | number or null | yes |   |   |
+| `sessions[].number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19) |
 | `sessions[].day` | number or null | yes |   |   |
 | `sessions[].kind` | string or null | yes |   |   |
 | `sessions[].classType` | string or null | yes |   |   |
@@ -366,6 +369,7 @@ Mark one of a person's sessions done or skipped (or back to planned). A member m
 | `session.name` | string or null | yes |   |   |
 | `session.date` | string or null | yes |   |   |
 | `session.week` | number or null | yes |   |   |
+| `session.number` | number or null |   |   | Session 1, 2, 3 of its assignment, in order (stage 93 step 19) |
 | `session.day` | number or null | yes |   |   |
 | `session.kind` | string or null | yes |   |   |
 | `session.classType` | string or null | yes |   |   |
@@ -636,8 +640,11 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | --- | --- | --- | --- | --- |
 | `program` | object | yes |   |   |
 | `program.title` | string | yes | min length 1, max length 200 |   |
-| `program.kind` | `"class"`, `"client"`, `"course"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; course: an online course's sessions |
+| `program.kind` | `"class"`, `"client"`, `"course"`, `"online"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; online (stored and read back as course): done by each person on their own from the day they join, sold as a course |
 | `program.theme` | string |   | min length 1, max length 200 |   |
+| `program.sessionsPerWeek` | integer |   | ≥ 1, ≤ 7 | Online: sessions a week, which spreads the suggested days |
+| `program.where` | `"home"`, `"gym"` |   |   | Online: where it is done |
+| `program.startLevel` | `"pick"`, `"test"`, `"first"` |   |   | Online: how a person's starting level on a progression is set: each picks, a test on day 1 (refused until assessments are built), or everyone at level 1 |
 | `program.guidance` | string |   | min length 1, max length 5000 | Guidance for coaches on running it; never shown to members |
 | `program.weeks` | array of object | yes | at least 1, at most 52 | Its weeks in order, each with its sessions; a program of one repeating week is one week |
 | `program.weeks[].label` | string |   | min length 1, max length 60 | Week 1, Deload week |
@@ -714,8 +721,11 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `programId` | string | yes |   |   |
 | `program` | object | yes |   |   |
 | `program.title` | string | yes | min length 1, max length 200 |   |
-| `program.kind` | `"class"`, `"client"`, `"course"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; course: an online course's sessions |
+| `program.kind` | `"class"`, `"client"`, `"course"`, `"online"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; online (stored and read back as course): done by each person on their own from the day they join, sold as a course |
 | `program.theme` | string |   | min length 1, max length 200 |   |
+| `program.sessionsPerWeek` | integer |   | ≥ 1, ≤ 7 | Online: sessions a week, which spreads the suggested days |
+| `program.where` | `"home"`, `"gym"` |   |   | Online: where it is done |
+| `program.startLevel` | `"pick"`, `"test"`, `"first"` |   |   | Online: how a person's starting level on a progression is set: each picks, a test on day 1 (refused until assessments are built), or everyone at level 1 |
 | `program.guidance` | string |   | min length 1, max length 5000 | Guidance for coaches on running it; never shown to members |
 | `program.weeks` | array of object | yes | at least 1, at most 52 | Its weeks in order, each with its sessions; a program of one repeating week is one week |
 | `program.weeks[].label` | string |   | min length 1, max length 60 | Week 1, Deload week |
@@ -964,7 +974,7 @@ A person's levels on their progressions, each with its history of moves, newest 
 
 ### levelCounts
 
-For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. A person's program: each person it is assigned to or was written for, with their level and when they reached it. A class program counts the class it was written for too. Staff only. Read-only.
+For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. An online program: the same for the people it is assigned to. A person's program: each person it is assigned to or was written for, with their level and when they reached it. A class program counts the class it was written for too. Staff only. Read-only.
 
 |  |  |
 | --- | --- |
@@ -983,7 +993,7 @@ For a program item that names a progression: where its people are. A class progr
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `kind` | `"class"`, `"personal"` | yes |   |   |
+| `kind` | `"class"`, `"online"`, `"personal"` | yes |   |   |
 | `progression` | object | yes |   |   |
 | `progression.id` | string | yes |   |   |
 | `progression.name` | string | yes |   |   |
@@ -999,6 +1009,61 @@ For a program item that names a progression: where its people are. A class progr
 | `people[].name` | string or null | yes |   |   |
 | `people[].level` | number or null | yes |   |   |
 | `people[].since` | string or null | yes |   | When they reached it |
+
+### levelPick
+
+Pick a starting level on a progression, from its levels' videos and standards (read with x.programs.levels and the bank): once, only on a progression an online program assigned to the person names, and only where that program has each person pick. A level already set is moved with x.programs.levelMove. Writes a move. Returns the position.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+| `level` | integer | yes | ≥ 1, ≤ 12 |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `progressionName` | string or null | yes |   |   |
+| `level` | number | yes |   |   |
+| `levels` | number | yes |   | How many levels the progression has |
+| `exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `changedByName` | string or null | yes |   |   |
+| `changedAt` | string or null | yes |   |   |
+
+### programCopy
+
+Start a program from another (decision 39): a working copy of it, with its layout and set-up, that names the program it was copied from. With library, the copy is put in the program library under its title. Returns the copy, never published: a person publishes it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 | The program to start from |
+| `title` | string |   | min length 1, max length 200 | Left out: the same title |
+| `library` | boolean |   | default `false` | Put the copy in the program library |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes |   |   |
+| `title` | string | yes |   |   |
+| `copiedFrom` | string | yes |   |   |
 
 ## Automations
 

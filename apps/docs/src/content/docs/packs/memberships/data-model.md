@@ -39,6 +39,7 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
 | `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
+| `includesOnline` | `boolean` | Includes online courses |   |   | Members on this plan get every online course, online programs included, at no extra cost. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
 | `pauseMaxDays` | `number` | Longest pause (days) |   | min 1; max 366 | And at most this long. Empty: a year. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |

@@ -262,6 +262,14 @@ export default defineExtension({
           step: 1,
           description: "Empty or 0: charged from the start. A person gets one trial on any plan.",
         },
+        // Holding this plan gives the online programs a business sells as courses (stage 93
+        // step 19, ADR 1280): Courses' access reads it, and nothing does without Courses.
+        includesOnline: {
+          type: "boolean",
+          label: "Includes online courses",
+          description:
+            "Members on this plan get every online course, online programs included, at no extra cost.",
+        },
         pauseMinDays: {
           type: "number",
           label: "Shortest pause (days)",

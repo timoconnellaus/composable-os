@@ -1617,7 +1617,11 @@ function ProgressionItemRow({
             <LevelLadder
               className="self-stretch"
               hasCountLabel={!person}
-              countLabel={t("gym.programs.atThisLevel")}
+              countLabel={t(
+                audience?.kind === "online"
+                  ? "gym.programs.membersAtThisLevel"
+                  : "gym.programs.atThisLevel",
+              )}
               columns={
                 <>
                   {headCells(columns, { rounds, kilos: false, phone: false })}
@@ -2085,6 +2089,8 @@ export interface ProgramDocumentProps {
    */
   audience?:
     | { kind: "class"; name?: string | undefined }
+    /** An online program: each person follows it from the day they join, its sessions numbered. */
+    | { kind: "online" }
     | {
         kind: "person";
         /** The person, to find their own level on a progression. */
@@ -2129,7 +2135,7 @@ export function ProgramDocument({
   const [measure, room] = useWidth();
   const week = layout.weeks[at.week];
   const session = week?.sessions[at.session ?? -1];
-  const forClass = audience?.kind !== "person";
+  const forClass = audience?.kind === "class" || !audience;
   const standing = audience?.kind === "person" ? audience.standing : undefined;
   const refused = notSaved ? (
     <Alert className="self-stretch max-w-190" variant="destructive" data-testid="save-refused">
@@ -2153,12 +2159,14 @@ export function ProgramDocument({
   const focus = session.focus?.trim() ?? "";
   const others = layout.weeks.map((_, w) => w).filter((w) => w !== at.week);
   const dayWords = dayName(session.day);
-  const perWeek = t("gym.programs.sessionsAWeek", {
+  const perWeek = t("gym.programs.perWeek", {
     sessions: plural(week.sessions.length, "session"),
   });
   const meta = forClass
-    ? [audience?.name, daysLine(week.sessions)].filter(Boolean).join(" · ")
-    : audience?.name
+    ? [audience?.kind === "class" ? audience.name : "", daysLine(week.sessions)]
+        .filter(Boolean)
+        .join(" · ")
+    : audience?.kind === "person" && audience.name
       ? `${t("gym.programs.forName", { name: audience.name })} · ${perWeek}`
       : perWeek;
   const person = audience?.kind === "person" && audience.name ? audience.name : null;

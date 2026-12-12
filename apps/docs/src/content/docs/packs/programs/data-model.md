@@ -85,7 +85,7 @@ One exercise of the bank every program is built from.
 
 ## Program (`programs.program`)
 
-A plan of weeks of sessions, built from the bank: a class program, a client's own, or the sessions of an online course. Coaches edit the working copy; people are given a published version.
+A plan of weeks of sessions, built from the bank: a class program, a client's own, or an online program, sold as a course and done by each person from the day they join. Coaches edit the working copy; people are given a published version.
 
 |  |  |
 | --- | --- |
@@ -94,7 +94,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 21 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
-| Indexes | `kind`; `person`; `classType` |
+| Indexes | `kind`; `person`; `classType`; `library` |
 
 ### Fields
 
@@ -105,6 +105,11 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | `person` | `relation` | For |   | to `person` | Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged. |
 | `classType` | `relation` | Class |   | to `bookings.classtype` | The class a class program is written for. |
 | `theme` | `text` | Theme |   |   |   |
+| `sessionsPerWeek` | `number` | Sessions a week |   | min 1; max 7 | Online: how the sessions' suggested days are spread from the day a person joins. |
+| `where` | `select` | Where |   | one of `home`, `gym` |   |
+| `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first` | Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments. |
+| `copiedFrom` | `relation` | Copied from |   | to `programs.program` |   |
+| `library` | `boolean` | In the program library |   |   | A named program to start others from, or to give to several people as it is. |
 | `guidance` | `longText` | Guidance for coaches |   |   | For whoever runs it. Never shown to members. |
 | `layout` | `document` | Layout | yes |   | Weeks of sessions of blocks of items, each item bank exercises with typed sets, or up to five levels; notes for coaches unless marked as shown to members. |
 | `importKey` | `text` | Import key |   | read-only | The key it was saved under (its document's name in the source): one program per key. |
@@ -114,6 +119,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 
 - `person` → `person`
 - `classType` → `bookings.classtype`
+- `copiedFrom` → `programs.program`
 
 ### Behaviour declarations
 
@@ -136,7 +142,10 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
       "kind",
       "theme",
       "guidance",
-      "layout"
+      "layout",
+      "sessionsPerWeek",
+      "where",
+      "startLevel"
     ]
   },
   "unique": [
@@ -177,6 +186,8 @@ A published version of a program given to a person or to a class type from a sta
 | `startDate` | `date` | Starts | yes |   |   |
 | `endDate` | `date` | Ends |   |   |   |
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
+| `numbered` | `boolean` | Done in order |   | read-only |   |
+| `startLevel` | `select` | Starting level |   | one of `pick`, `test`, `first`; read-only |   |
 | `state` | `select` | State |   | one of `generating`, `active`, `ended`, `cancelled` |   |
 | `assignedBy` | `user` | Assigned by |   |   |   |
 | `assignedByName` | `text` | Assigned by |   |   |   |
@@ -246,7 +257,9 @@ A published version of a program given to a person or to a class type from a sta
       "classType",
       "startDate",
       "endDate",
-      "state"
+      "state",
+      "numbered",
+      "startLevel"
     ],
     "write": []
   },
@@ -299,6 +312,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | `classTypeName` | `text` | Class type |   | read-only |   |
 | `date` | `date` | Date | yes |   |   |
 | `week` | `number` | Week |   | min 1; max 52; read-only |   |
+| `number` | `number` | Session |   | min 1; read-only |   |
 | `day` | `number` | Day of the week |   | min 1; max 7; read-only |   |
 | `position` | `number` | Place in its week |   | read-only | The session's index in its week of the layout, from 0. |
 | `key` | `text` | Key |   | read-only | Assignment, week and place: one session per place. |
@@ -372,6 +386,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "classTypeName",
       "date",
       "week",
+      "number",
       "day",
       "position",
       "focus",
@@ -393,6 +408,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
       "classTypeName",
       "date",
       "week",
+      "number",
       "day",
       "position",
       "focus",

@@ -1881,6 +1881,22 @@ function allProgramsHooks(
         async saveNow() {
           if (current) await store(current);
         },
+        /**
+         * An online program's set-up and whether the program is in the library (stage 93 step
+         * 19), as the host has them. Each change is saved at once.
+         */
+        setup: programSetupOf(program.data?.values ?? {}),
+        async setSetup(values: Partial<ProgramSetup>) {
+          setState("saving");
+          try {
+            await save.mutateAsync({ object: PROGRAM, id: programId, values });
+            await program.refetch?.();
+            setState("saved");
+          } catch (error) {
+            setMessage((error as { message?: string }).message ?? "The host refused this change");
+            setState("refused");
+          }
+        },
         /** The working copy as a version had it (after restoring one). */
         reset(layout: Layout, title?: string) {
           setDraft({
@@ -1893,6 +1909,29 @@ function allProgramsHooks(
         },
       };
     },
+  };
+}
+
+/** An online program's set-up, and whether a program is in the library (stage 93 step 19). */
+export interface ProgramSetup {
+  kind: string | null;
+  sessionsPerWeek: number | null;
+  where: "home" | "gym" | null;
+  startLevel: "pick" | "test" | "first" | null;
+  library: boolean;
+  copiedFrom: string | null;
+}
+
+export function programSetupOf(values: Record<string, unknown>): ProgramSetup {
+  const where = values.where;
+  const start = values.startLevel;
+  return {
+    kind: typeof values.kind === "string" ? values.kind : null,
+    sessionsPerWeek: typeof values.sessionsPerWeek === "number" ? values.sessionsPerWeek : null,
+    where: where === "home" || where === "gym" ? where : null,
+    startLevel: start === "pick" || start === "test" || start === "first" ? start : null,
+    library: values.library === true,
+    copiedFrom: typeof values.copiedFrom === "string" ? values.copiedFrom : null,
   };
 }
 

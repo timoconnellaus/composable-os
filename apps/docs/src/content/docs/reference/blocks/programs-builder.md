@@ -6,7 +6,7 @@ editUrl: false
 
 The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12): the designed screens over one program's working copy. BuilderView (gym.figcraft, "Session") is the open program, its session drawn by hand in its place and edited where it stands (builder-parts.tsx), for a class or for one person (where that person stands on each exercise is the host's `x.programs.standing`); NewProgram ("New program") starts one; WeeksView ("Weeks") the weeks side by side, a row filled across them; HistoryView (#163233) its versions and the changes not yet published. It holds no rules: what a layout may hold is the host's schema (a refused save comes back as faults, shown on the card they are on and under "to check"), who may publish is the host's (offered from `access.mine`), and assigning makes its dates in the host. Every value comes through the pack's client.
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="1064" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="1117" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 

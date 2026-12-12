@@ -31,11 +31,13 @@ import {
   history,
   levelCounts,
   levelMove,
+  levelPick,
   levelSet,
   levels,
   logAdd,
   logRemove,
   logUpdate,
+  programCopy,
   programGet,
   programSave,
   progress,
@@ -210,8 +212,8 @@ export default defineExtension({
       byHand: { label: "New program", fields: ["title", "kind", "layout"] },
       description:
         "A plan of weeks of sessions, built from the bank: a class program, a client's own, or " +
-        "the sessions of an online course. Coaches edit the working copy; people are given a " +
-        "published version.",
+        "an online program, sold as a course and done by each person from the day they join. " +
+        "Coaches edit the working copy; people are given a published version.",
       place: { key: "programs", order: 21 },
       fields: {
         title: { type: "text", label: "Title", required: true },
@@ -223,7 +225,9 @@ export default defineExtension({
           options: [
             { value: "class", label: "Class" },
             { value: "client", label: "Client" },
-            { value: "course", label: "Course" },
+            // Online (stage 93 step 19, decision 32): stage 42's kind for a course's sessions,
+            // its stored key kept.
+            { value: "course", label: "Online" },
           ],
         },
         person: {
@@ -241,6 +245,45 @@ export default defineExtension({
           description: "The class a class program is written for.",
         },
         theme: { type: "text", label: "Theme" },
+        // An online program's set-up (decision 36): how often, where, and how each person's
+        // starting level on a progression is set.
+        sessionsPerWeek: {
+          type: "number",
+          label: "Sessions a week",
+          min: 1,
+          max: 7,
+          step: 1,
+          description:
+            "Online: how the sessions' suggested days are spread from the day a person joins.",
+        },
+        where: {
+          type: "select",
+          label: "Where",
+          options: [
+            { value: "home", label: "At home" },
+            { value: "gym", label: "At the gym" },
+          ],
+        },
+        startLevel: {
+          type: "select",
+          label: "Starting level",
+          description:
+            "Online: how each person's starting level on a progression is set. A test on day 1 " +
+            "comes with assessments.",
+          options: [
+            { value: "pick", label: "Each person picks" },
+            { value: "test", label: "A test on day 1" },
+            { value: "first", label: "Everyone at level 1" },
+          ],
+        },
+        // Reuse (decision 39): the program it was copied from, and whether it is in the library.
+        copiedFrom: { type: "relation", label: "Copied from", to: "programs.program" },
+        library: {
+          type: "boolean",
+          label: "In the program library",
+          description:
+            "A named program to start others from, or to give to several people as it is.",
+        },
         guidance: {
           type: "longText",
           label: "Guidance for coaches",
@@ -274,10 +317,21 @@ export default defineExtension({
             "What was last saved under its key, so a save again never overwrites an edit.",
         },
       },
-      publishable: { content: ["title", "kind", "theme", "guidance", "layout"] },
+      publishable: {
+        content: [
+          "title",
+          "kind",
+          "theme",
+          "guidance",
+          "layout",
+          "sessionsPerWeek",
+          "where",
+          "startLevel",
+        ],
+      },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
-      indexes: [["kind"], ["person"], ["classType"]],
+      indexes: [["kind"], ["person"], ["classType"], ["library"]],
     },
     assignment: {
       label: "Assignment",
@@ -303,6 +357,19 @@ export default defineExtension({
         startDate: { type: "date", label: "Starts", required: true },
         endDate: { type: "date", label: "Ends" },
         sessionCount: { type: "number", label: "Sessions", readOnly: true, min: 0, step: 1 },
+        // An online program's (stage 93 step 19): its sessions are done in order on any day, and
+        // how a person's starting level is set, as the assigned version had it.
+        numbered: { type: "boolean", label: "Done in order", readOnly: true },
+        startLevel: {
+          type: "select",
+          label: "Starting level",
+          readOnly: true,
+          options: [
+            { value: "pick", label: "Each person picks" },
+            { value: "test", label: "A test on day 1" },
+            { value: "first", label: "Everyone at level 1" },
+          ],
+        },
         state: {
           type: "select",
           label: "State",
@@ -342,7 +409,17 @@ export default defineExtension({
       },
       customer: {
         field: "person",
-        read: ["title", "programVersion", "kind", "classType", "startDate", "endDate", "state"],
+        read: [
+          "title",
+          "programVersion",
+          "kind",
+          "classType",
+          "startDate",
+          "endDate",
+          "state",
+          "numbered",
+          "startLevel",
+        ],
         write: [],
       },
       signedIn: {
@@ -400,6 +477,8 @@ export default defineExtension({
         },
         date: { type: "date", label: "Date", required: true },
         week: { type: "number", label: "Week", readOnly: true, min: 1, max: 52, step: 1 },
+        // Session 1, 2, 3 of the assignment, in order (decisions 33 and 38).
+        number: { type: "number", label: "Session", readOnly: true, min: 1, step: 1 },
         day: {
           type: "number",
           label: "Day of the week",
@@ -482,6 +561,7 @@ export default defineExtension({
           "classTypeName",
           "date",
           "week",
+          "number",
           "day",
           "position",
           "focus",
@@ -504,6 +584,7 @@ export default defineExtension({
           "classTypeName",
           "date",
           "week",
+          "number",
           "day",
           "position",
           "focus",
@@ -942,6 +1023,8 @@ export default defineExtension({
     levelMove,
     levels,
     levelCounts,
+    levelPick,
+    programCopy,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

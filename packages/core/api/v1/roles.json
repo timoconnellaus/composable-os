@@ -118,6 +118,7 @@
         "x.programs.history",
         "x.programs.levelCounts",
         "x.programs.levelMove",
+        "x.programs.levelPick",
         "x.programs.levelSet",
         "x.programs.levels",
         "x.programs.logAdd",

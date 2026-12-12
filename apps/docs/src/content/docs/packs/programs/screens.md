@@ -30,7 +30,7 @@ Web. The exercise bank (stage 41; its view stage 96, BankView from the design): 
 
 Web. The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12): the designed screens over one program's working copy. [The block](/reference/blocks/programs-builder/).
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="1064" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="1117" loading="lazy" decoding="async" />
 
 ### programs-class-today
 

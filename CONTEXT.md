@@ -3752,12 +3752,11 @@ _Avoid_: step, rung
 
 **Program** (Programs)
 A plan of weeks of sessions of blocks of items, stored as one layout document: a class program
-(items with up to five levels), a client's own (typed sets) or an online course's sessions, all
-the same object and the same schema. Publishable: coaches edit the working copy, people are given
+(items with up to five levels), a client's own (typed sets) or an online program, all the same
+object and the same schema. Publishable: coaches edit the working copy, people are given
 a version. A program is data, made and changed through the pack's operations (the builder, or an
 agent over MCP with `x.programs.programSave`); it has no text form (ADR 0448, amended 2026-12-09).
-It may say who it was written for: one person, or a class; a client program written for nobody
-is one to reuse (ADR 0448, amended 2026-12-12).
+It may say who it was written for: one person, or a class (ADR 0448, amended 2026-12-12).
 _Avoid_: programme, plan (alone), workout, program text, shorthand
 
 **Level** (Programs)
@@ -3776,6 +3775,18 @@ most reps or longest hold; the latest figure, how far it has moved, and its hist
 shows it beside each exercise of that person's program. Staff and coaches only.
 _Avoid_: progress (a person's `progress` is their sets and sessions at a glance), profile (stage
 93's training profile)
+
+**Online program** (Programs)
+A program each person follows on their own from the day they join, its sessions numbered and done
+in order on any day, sold as a course (bought once, in a bundle, by the course plan, or included
+with a membership plan that includes online courses). Stored as the `course` kind (ADR 1280).
+_Avoid_: course program, remote program
+
+**Program library** (Programs)
+The programs saved to reuse ("Save to library"): a new program starts from one as a linked copy
+that names where it was copied from, and one can be given to several people as it is. Nothing is
+grouped automatically (ADR 1280).
+_Avoid_: templates, folders
 
 **Assignment** (Programs)
 A published version of a program given to a person or to a class type from a start date. It pins

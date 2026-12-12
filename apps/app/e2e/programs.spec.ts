@@ -296,7 +296,10 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
 // never cut at its edge (the sheet, 2026-12-12). Layout only a browser can measure, so it is here.
 test("a coach reads a long warm-up on a phone", { tag: "@phone" }, async ({ page }) => {
   await setUp(page);
-  const warmup = "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates, then easy hangs";
+  // Long enough to need a second line at a desk's width too, so the check holds at both.
+  const warmup =
+    "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates, then easy hangs from the bar, " +
+    "cat and cow on all fours, a slow walk-out to a plank and back, and ten deep squats";
   const program = await op<{ id: string }>(page.request, "record.create", {
     object: "programs.program",
     values: {

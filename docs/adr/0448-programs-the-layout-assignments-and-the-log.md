@@ -300,8 +300,9 @@ day). Three things changed in the data and the operations, each the least that t
 
 - **A program says who it was written for.** `programs.program` gains two optional relations:
   `person` (a client program written for one person) and `classType` (the class a class program
-  is written for). A client program with no person is one to reuse: it can be given to several
-  people unchanged. Neither changes who a program may be assigned to; an assignment still names
+  is written for). Which programs are in the program library is its own flag, `library` (stage
+  93 step 19, ADR 1280), not the absence of a person; a program started from another names it in
+  `copiedFrom`. Neither changes who a program may be assigned to; an assignment still names
   its own person or class type, and the builder's assign sheet starts from the program's. The
   class's current program, which a new class program starts from a copy of, is the one its
   latest live assignment follows.
