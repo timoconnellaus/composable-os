@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#0e0e10;color:#f2f2f2;min-height:100%}
+.app{display:flex;min-height:100vh}
+.main{flex:1;max-width:760px;margin:0 auto;padding:20px 16px 60px}
+.title{font-size:13px;color:#8a8a92;margin-bottom:4px}
+h1{font-size:22px;font-weight:700}
+.blk{display:flex;align-items:baseline;gap:10px;margin:22px 0 10px}
+.blk .L{font-weight:800;font-size:18px;color:#5aa9ff}
+.blk .n{font-weight:700;font-size:16px}
+.blk .r{margin-left:auto;font-size:13px;color:#8a8a92}
+.ex{background:#1b1b1f;border-radius:14px;padding:14px;margin-bottom:10px}
+.exh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:36px;height:36px;border-radius:50%;background:#2a2a31;display:grid;place-items:center;font-size:12px;color:#5aa9ff;font-weight:700;flex:none}
+.nm{color:#5aa9ff;font-weight:600;font-size:15px}
+.mt{font-size:12.5px;color:#8a8a92}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th{color:#7d7d86;font-weight:500;text-align:left;padding:4px 0;font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 0;border-top:1px solid #26262c}
+.lv{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#5aa9ff;color:#0b1a2b;font-weight:700;font-size:12px}
+.add{color:#5aa9ff;font-size:14px;font-weight:600;padding:10px 0}
+.pill{border-radius:999px;padding:7px 14px;font-size:14px;color:#c9c9d1;background:#1b1b1f;white-space:nowrap;cursor:pointer}
+.pill.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.note{font-size:12px;color:#8a8a92;margin-top:28px;border-top:1px solid #222;padding-top:12px;line-height:1.5}
+@media(max-width:700px){.rail{display:none!important}}
+
+.pc{background:#1b1b1f;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.seg{display:flex;gap:3px;margin-top:5px}.seg i{width:12px;height:4px;border-radius:2px;background:#5aa9ff}
+.lnk{color:#5aa9ff;margin-left:5px;vertical-align:-1px}
+.res{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.res:hover,.res.hi{background:#26262c}
+.thumb{width:38px;height:38px;border-radius:50%;background:#2a2a31;flex:none;display:grid;place-items:center;color:#7d7d86;font-size:11px}
+.rn{font-size:14.5px;font-weight:600}.rm{font-size:12px;color:#8a8a92}
+.inp{display:flex;align-items:center;gap:10px;background:#16161a;border:1.5px solid #5aa9ff;border-radius:10px;padding:10px 12px;font-size:15px}
+.inp .cur{width:1.5px;height:18px;background:#5aa9ff;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+.dd{background:#1f1f24;border:1px solid #2e2e36;border-radius:12px;padding:6px;margin-top:6px;box-shadow:0 14px 30px rgba(0,0,0,.5)}
+.sec{font-size:11px;color:#6d6d76;text-transform:uppercase;letter-spacing:.05em;padding:8px 10px 4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.chips span{background:#232329;border-radius:999px;padding:6px 12px;font-size:13px;color:#c9c9d1}.chips span.on{background:#5aa9ff;color:#0b1a2b;font-weight:600}
+.ck{margin-left:auto;width:22px;height:22px;border-radius:50%;border:1.5px solid #4a4a54}.ck.on{background:#5aa9ff;border-color:#5aa9ff}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center}
+.panel{width:min(560px,94vw);max-height:86vh;overflow:auto;background:#18181c;border-radius:18px;padding:16px;border:1px solid #2a2a31}
+.btn{background:#5aa9ff;color:#0b1a2b;font-weight:700;border-radius:12px;padding:12px;text-align:center;margin-top:10px}
+.kbd{margin-left:auto;font-size:11px;color:#6d6d76;border:1px solid #33333b;border-radius:5px;padding:1px 6px}
+.split{display:grid;grid-template-columns:1fr 330px;gap:20px;max-width:1180px;margin:0 auto;padding:20px 16px}
+.bank{background:#16161a;border-radius:16px;padding:12px;position:sticky;top:20px;height:fit-content}
+@media(max-width:800px){.split{grid-template-columns:1fr}.bank{display:none}}
+</style></head><body><div class="app"><div class="main" style="opacity:.35"><div class="title">Handstands · Week 1</div><h1 style="margin-bottom:6px">Press day</h1>
+<div class="blk"><span class="L">A</span><span class="n">Press</span><span class="r">4 rounds</span></div>
+<div class="pc"><div class="exh" style="margin:0"><div class="av">A1</div><div><div class="nm">Press to handstand<span class="lnk"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></div><div class="seg"><i></i><i></i><i></i><i></i></div></div></div></div>
+<div class="pc"><div class="exh" style="margin:0"><div class="av">A2</div><div><div class="nm">Compression lift</div><div class="mt">4 × 8</div></div></div></div></div></div>
+<div class="sheet"><div class="panel" data-name="picker">
+<div style="display:flex;align-items:center;margin-bottom:10px"><span style="color:#8a8a92">Cancel</span><b style="margin:0 auto">Add exercises</b><span style="color:#5aa9ff;font-weight:600">New</span></div>
+<div class="inp" style="border-color:#33333b;color:#7d7d86">Search</div>
+<div class="chips"><span class="on">All</span><span>Progressions</span><span>Strength</span><span>Skill</span><span>Mobility</span><span>Shoulders</span><span>Core</span></div>
+<div class="sec">Recent</div>
+<div class="res" data-name="Wall-free hold"><div class="thumb">▶</div><div><div class="rn">Wall-free hold</div><div class="rm">Skill · Shoulders</div><div class="seg"><i></i><i></i><i></i></div></div><span class="ck on"></span></div>
+<div class="res" data-name="Hollow body rock"><div class="thumb">▶</div><div><div class="rn">Hollow body rock</div><div class="rm">Strength · Core</div></div><span class="ck"></span></div>
+<div class="sec">All</div>
+<div class="res" data-name="Back lever"><div class="thumb">▶</div><div><div class="rn">Back lever<span class=lnk><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></div><div class="rm">Strength · Back</div><div class="seg"><i></i><i></i><i></i><i></i><i></i></div></div><span class="ck"></span></div>
+<div class="res" data-name="Compression lift"><div class="thumb">▶</div><div><div class="rn">Compression lift</div><div class="rm">Strength · Core</div></div><span class="ck on"></span></div>
+<div class="res" data-name="Pike press negatives"><div class="thumb">▶</div><div><div class="rn">Pike press negatives</div><div class="rm">Strength · Shoulders</div></div><span class="ck"></span></div>
+<div class="res" data-name="Press to handstand"><div class="thumb">▶</div><div><div class="rn">Press to handstand<span class=lnk><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></span></div><div class="rm">Skill · Shoulders</div><div class="seg"><i></i><i></i><i></i><i></i></div></div><span class="ck"></span></div>
+<div class="btn">Add 2</div></div></div><div style="position:fixed;bottom:10px;left:0;right:0;text-align:center"><span class="note" style="border:0;background:#0e0e10;padding:6px 10px;border-radius:8px">B: a picker over the session, as Hevy does it. Search, filter, tick several, Add 2. Recent first.</span></div></body></html>

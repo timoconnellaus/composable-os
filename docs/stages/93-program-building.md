@@ -171,6 +171,9 @@ each person's level and online programs are still this stage's steps.
     [a new program](../../design/apps/gym/programs/new-program.png),
     [the session on a phone](../../design/apps/gym/programs/session-phone.png) and
     [in dark](../../design/apps/gym/programs/session-dark.png).
+    *Amended 2026-12-13:* for class programs the sheet's look gives way to the card design of
+    decisions 46 to 58 (ADR 1300); decision 30 stands, and one person and online are redrawn on it
+    before their screens change.
 30. **The same editor for a class, one person and online.** Only the header, the sessions' names,
     the column beside each level and the set-up page change.
     - **One person**
@@ -843,6 +846,127 @@ what they need, after step 2.
     The screens with no agreed frame are listed in its pull request and not built: the online
     set-up page, the member's level picker, and the library start.
 
+## Class programs follow the timetable (step 20, amended 2026-12-13)
+
+*Amended 2026-12-13:* in the interview about the program builder, the owner decided how a class
+program meets the timetable. These are decisions 40 to 45, recorded in ADR 1290. Step 20 builds
+them.
+
+### Decided by the owner (2026-12-13)
+
+40. **A class program's week has sessions numbered 1, 2, 3, each with an optional name.** No
+    weekday. One session a week is the common case; blocks inside keep their letters (A1, A2).
+41. **Each weekly class in the timetable runs one session number** of its class type's current
+    program: Tuesday's Handstands runs 1, Thursday's 2, Saturday's 3. A class type with one
+    session a week runs it at every class, with nothing to set.
+42. **A class type's programming is a queue of programs, each from a start week.** When one ends
+    the next starts. With nothing queued the classes run without a program, and the programs list
+    says so.
+43. **Two different programs on one class type in the same week are left out** for now.
+44. **People read "Handstands 1 · Press day"**, the name leading where there is one. A class type
+    with one session a week reads only "Bodyweight".
+45. **Live programs move across once:** each week's sessions numbered in weekday order, the
+    series set to match, checked by a person before publishing.
+
+### What step 20 builds
+
+- The session `number` and optional `name` in the layout for class programs; `day` kept read only
+  for old versions and refused on new class saves once the move is done.
+- A Programs field on `bookings.series`: the session number the class runs (empty is 1).
+- The class type's queue: `assign` for a class type adds the program at a start week; the class
+  type's programs page lists the queue, the current program and the classes whose number the week
+  lacks.
+- `classToday` and `screenClass` answer a class by its series and date, from the queue's current
+  program and week.
+- Coverage (chart F) reads the session each series runs.
+- The one-off move of live class programs (decision 45), as a script a person runs and checks.
+- The builder's week and session picking as ADR 1300 draws it (decision 46); the rest of the
+  builder is step 21.
+
+### Acceptance criteria (step 20)
+
+- A one-session class program runs the same session at every class of its class type that week.
+- A three-session program runs session 1, 2 or 3 at each class as its series says.
+- Queuing a second program from a later start week switches the classes over on that week.
+- A class whose series names a number the week lacks runs no session and is listed on the class
+  type's programs page.
+- A person's past sessions and logged sets read as before.
+
+## The class program builder (step 21, amended 2026-12-13)
+
+*Amended 2026-12-13:* the owner designed the builder for class programs one step at a time in the
+interview of 2026-12-13, Hevy-like and subtle: the interface shows what things are, with no words
+explaining them. These are decisions 46 to 58, recorded in ADR 1300, with the mockups in
+`.kim/mockups/class-builder-*.html` and the plan in `.kim/plans/2026-12-13-class-program-builder.md`.
+Step 21 builds them.
+
+### Decided by the owner (2026-12-13)
+
+46. **Getting around:** the program's phases as a strip of week tiles across the top, then the
+    week's sessions as numbered pills with their names. Two screens a tap apart: the session and
+    the whole program.
+47. **Phases are the gym's labels,** like Trello: one list for the gym (name, colour, optionally
+    what it's for), picked on the strip, the same in every program, edited once for all. Deleting
+    one in use asks which replaces it. A new gym starts with Base, Build, Peak, Deload and Test.
+48. **Repeats look looped:** a phase's first week solid, its repeats striped with ↻; a striped week
+    can be made different, which splits it off as a copy.
+49. **Editing the weeks:** "+" at the end and between phases; the phase menu (rename, colour,
+    number of weeks, make a week different, duplicate after, delete); drag a phase by its name.
+50. **Reordering** in a reorder view (⇅): blocks by their letter, exercises within and across
+    blocks; letters renumber; dropping below every block makes a block and an empty block goes; in
+    a repeating phase it applies to every week. Dragging over a session or week holds 0.7 s with a
+    filling bar, then opens it; dropping outside goes back.
+51. **Progressions:** always every level. Level bars under the name, solid from the library (with
+    a tint and a link icon, folded at first), outlined for a program's own. Editing a library
+    exercise offers changing the library or making a copy; "Save to library" promotes a program's
+    own.
+52. **The exercise card** is a summary that opens to edit. **No weights in class programs;** % of
+    best and RPE are optional, per set.
+53. **Editing an open card:** a set table; the column's name picks reps, time or distance; "+" in
+    the header adds % of best, RPE or tempo; changing set 1 changes the matching sets below; rest
+    from the clock; a note members see and a coach-only note; "Change by round" in a rounds block.
+54. **Adding:** a search where the card goes, the full picker one tap away; a new card starts with
+    the exercise's last-used sets.
+55. **Blocks:** exercises done together joined by a blue line; kinds Rounds, Every minute, AMRAP,
+    Intervals, For time (optional cap), Practice, Ladder and Death by, each with a tooltip.
+56. **Sessions:** added to and deleted from every week; dragging a pill renumbers; the warm-up is
+    its own card above A with no letter, folded, and can be a saved warm-up.
+57. **The whole program:** a grid of phases across and sessions down, each cell its blocks and
+    exercises, repeats as thin striped columns; a cell opens the session, a session's pill shows
+    its exercises across the weeks.
+58. **Empty, saving and the phone:** a new program opens straight in the builder (no set-up
+    steps); a search with no match offers "Create", adding the exercise to the bank by name; the
+    working copy saves as you go and a live program's changes wait for Publish, which lists them
+    with Discard; one undo for the page; on a phone everything works, "+ Block" is a sheet with
+    each kind explained, long-press reorders, and the whole program is a list of weeks.
+
+### What step 21 builds
+
+- Built from the mockups, which the owner agreed screen by screen and said to build from
+  (2026-12-13); the FigCraft Programs page is redrawn to match after the build.
+- The gym's phase list (a Programs object with name, colour and purpose, five seeded), a program's
+  phases by reference to it, and "made different" on a repeated week.
+- A block's kind and settings, a card's two notes, the measured column (reps, time, distance) and
+  the optional % of best, RPE and tempo columns in the layout schema, with its migration; class
+  programs refuse a load.
+- Saved warm-ups, reused by reference.
+- The session screen, the reorder view with spring-loaded drops, the open card, the search and
+  picker, "+ Block", sessions, the whole program and its one-session view, empty states, saving
+  and Publish with its list of changes, and undo; the phone layouts.
+- "Create" through the bank's own operation.
+
+### Acceptance criteria (step 21)
+
+- A coach builds a three-session, eight-week class program with looped phases from an empty start
+  without leaving the builder, on a computer and on a phone.
+- Renaming a phase in one program renames it in every program that uses it.
+- Reordering in a repeating phase changes every week of it; undo puts it back.
+- A library progression's exercise changed in the library shows changed in every program using it;
+  a copy does not.
+- A live program's edits reach no class until Publish; Publish lists them; Discard returns to the
+  live version.
+- A class program refuses a set with a load.
+
 ## Decided by this spec, open to override
 
 - **The ten types are a fixed list in the pack,** with their behaviour in one table the host reads.
@@ -888,6 +1012,11 @@ Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTIN
 Amended 2026-12-09: the owner added progress photos as step 3a, after assessments (decisions 19
 to 22); no other step's number or needs changed. He then confirmed its open points (decisions 23
 to 27).
+
+Amended 2026-12-13: class programs follow the timetable (decisions 40 to 45, step 20, ADR 1290).
+
+Amended 2026-12-13: the class program builder (decisions 46 to 58, step 21, ADR 1300); decision 29's
+look gives way to it for class programs.
 
 Amended 2026-12-12: a progression's rung is a level, not a step; the builder's design is the
 sheet; programs for one person and online and how online programs are sold are decided (decisions
@@ -935,6 +1064,10 @@ of where one person stands on an exercise (`x.programs.standing`) were built bes
 - **Step 18** — not built — needs: step 6, the charts in use at a gym — Planned: the assistant checks a draft before publishing
 
 - **Step 19** — built — PR #904 — Online programs: the Online kind, numbered sessions, joining from a course sale or access (a membership too), levels picked by the member (`levelPick`), reuse (`programCopy`, `library`), the `subscription` source reaching chosen membership plans; set-up page, level picker and library start not built (need agreed frames); ADR 1280
+
+- **Step 20** — not built — needs: step 19 — Class programs follow the timetable: numbered sessions, each weekly class runs one, a class type's queue of programs, the move of live programs (added 2026-12-13, decisions 40 to 45, ADR 1290)
+
+- **Step 21** — not built — needs: step 20 — The class program builder: phases as the gym's labels, looped repeats, the reorder view, cards that open, block kinds, sessions and warm-ups, the whole program, saving with Publish, undo, the phone (added 2026-12-13, decisions 46 to 58, ADR 1300)
 
 ## Questions for the owner
 

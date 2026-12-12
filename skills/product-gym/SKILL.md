@@ -76,7 +76,11 @@ the sidebar with its settings link, then the places across the business. The own
   week's sessions tabs (a class's by day, one person's numbered). One person's program shows where
   they stand on each exercise beside it. "New program" opens its own page, for a class or for one
   person. Its frames are on the Programs page of `design/apps/gym.figcraft` ("Session", "New
-  program"); a ladder's rungs are **levels**, never steps.
+  program"); a ladder's rungs are **levels**, never steps. Decided 2026-12-13, not built (stage 93 steps 20
+  and 21, ADRs 1290 and 1300): a class program's sessions are numbered with no weekday, and its
+  builder becomes Hevy-like cards: the gym's phases as labels on a strip of weeks, looped
+  repeats, block kinds, no weights, saving as you go with Publish. Mockups:
+  `.kim/mockups/class-builder-*.html`.
 - **Members**: Members (everyone, memberships to sort, memberships, passes) and Inbox; Member
   settings.
 - **Events**: events and their tickets; Event settings.

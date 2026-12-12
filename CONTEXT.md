@@ -2222,7 +2222,8 @@ A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Prog
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,
 when the waitlist stops, the reminder, and whether only staff book it). Each rule left empty is the
 organisation's setting (Settings → Your business → Classes in the gym preset): 7 days, at the start, 60 minutes, 120
-minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class programs to it.
+minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class programs to it
+(a queue of programs, each from a start week, ADR 1290).
 
 **Class** (Bookings)
 One dated occurrence of a series, or a one-off: a class type at a time in a zone, with a room, a
@@ -3757,7 +3758,19 @@ object and the same schema. Publishable: coaches edit the working copy, people a
 a version. A program is data, made and changed through the pack's operations (the builder, or an
 agent over MCP with `x.programs.programSave`); it has no text form (ADR 0448, amended 2026-12-09).
 It may say who it was written for: one person, or a class (ADR 0448, amended 2026-12-12).
+A class program's week has sessions numbered 1, 2, 3, each with an optional name and no weekday;
+each weekly class in the timetable runs one of them, and a class type runs a **queue** of
+programs, each from a start week (ADR 1290, being built). A session's blocks have a kind (Rounds,
+Every minute, AMRAP, Intervals, For time, Practice, Ladder, Death by), and a class program carries
+no weights (ADR 1300, being built).
 _Avoid_: programme, plan (alone), workout, program text, shorthand
+
+**Phase** (Programs)
+A run of a program's weeks with one purpose (Base, Build, Peak, Deload, Test), drawn as the strip
+across the builder's top. Phases are the gym's labels: one list for the gym, each a name, a colour
+and what it's for, used by every program and edited once for all. A phase's first week is written;
+its other weeks repeat it unless one is made different (ADR 1300, being built).
+_Avoid_: block (a block is a lettered part of a session), cycle, mesocycle
 
 **Level** (Programs)
 One rung of a ladder of exercises that get harder, each with its own sets: tuck, advanced tuck,
