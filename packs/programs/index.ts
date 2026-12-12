@@ -28,10 +28,11 @@ import {
   classToday,
   draft,
   history,
-  importText,
   logAdd,
   logRemove,
   logUpdate,
+  programGet,
+  programSave,
   progress,
   screenClass,
   sessionComplete,
@@ -39,15 +40,6 @@ import {
   today,
 } from "./tools.ts";
 
-// The pack's public entry: its shorthand reader, for an import that reads a folder of programs
-// (`cos programs import`) as `x.programs.importText` reads one.
-export {
-  type BankExercise,
-  type ImportResult as ProgramTextResult,
-  type ProgramKind,
-  readProgramText,
-  type UnreadLine,
-} from "./authoring.ts";
 export {
   type Item,
   LAYOUT_SCHEMA,
@@ -56,6 +48,9 @@ export {
   type Prescription,
   type SetTarget,
 } from "./layout.ts";
+// The pack's public entry: the layout's schema and types, and a program as data (what
+// `x.programs.programSave` takes and `x.programs.programGet` returns).
+export { PROGRAM_DATA, type ProgramData, type ProgramProblem } from "./program-data.ts";
 
 /** Where a session or a set came from: left empty for the platform's own, `import` for before. */
 const source = {
@@ -217,18 +212,20 @@ export default defineExtension({
           label: "Import key",
           readOnly: true,
           internal: true,
-          description: "The name its text had where it came from: one program per key.",
+          description:
+            "The key it was saved under (its document's name in the source): one program per key.",
         },
         importedHash: {
           type: "text",
           label: "Imported content",
           readOnly: true,
           internal: true,
-          description: "What the text import last wrote, so a re-run never overwrites an edit.",
+          description:
+            "What was last saved under its key, so a save again never overwrites an edit.",
         },
       },
       publishable: { content: ["title", "kind", "theme", "guidance", "layout"] },
-      // `x.programs.importText` with a key: one live program per key, however many run at once.
+      // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
       indexes: [["kind"]],
     },
@@ -749,7 +746,8 @@ export default defineExtension({
     progress,
     bankUsage,
     draft,
-    importText,
+    programSave,
+    programGet,
     screenClass,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
@@ -773,7 +771,7 @@ export default defineExtension({
       block: "programs-builder",
       export: "ProgramWorkspace",
       place: { key: "programs", order: 5 },
-      // Whoever makes or changes programs (a coach too, ADR 1001); its import and draft are
+      // Whoever makes or changes programs (a coach too, ADR 1001); its draft is
       // offered to whoever may call them (`access.mine`).
       writes: ["programs.program"],
       page: { object: "programs.program" },

@@ -53,7 +53,7 @@ describe("what cos ext check reads of a pack", () => {
   it("the extension's files, as the release bundles them: not client/, blocks/ or tests", () => {
     const files = Object.keys(readExtensionFiles(shipped("programs")));
     expect(files).toContain("index.ts");
-    expect(files).toContain("authoring.ts");
+    expect(files).toContain("program-data.ts");
     expect(
       files.some(
         (f) => f.startsWith("client/") || f.startsWith("blocks/") || f.startsWith("test/"),

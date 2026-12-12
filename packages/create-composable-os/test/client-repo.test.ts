@@ -718,7 +718,7 @@ describe("a pack role's client in the mobile app (ADR 0451)", () => {
     // One coach role (ADR 0990): Programs, in the product, adds its part's tools and reads.
     expect(coach).toContain('"x.programs.logAdd"');
     expect(coach).toContain('"programs.session"');
-    expect(coach).not.toContain('"x.programs.importText"');
+    expect(coach).not.toContain('"x.programs.programSave"');
     const team = read(dir, "apps/mobile/src/client/roles/rostering.team.ts");
     expect(team).toContain('"x.rostering.me"');
     expect(team).not.toContain('"x.bookings.roster"');

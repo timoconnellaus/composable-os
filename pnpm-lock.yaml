@@ -1122,9 +1122,6 @@ importers:
       '@composable-os/hosts':
         specifier: workspace:*
         version: link:../../hosts
-      '@composable-os/pack-programs':
-        specifier: workspace:*
-        version: link:../../packs/programs
       '@composable-os/product':
         specifier: workspace:*
         version: link:../product

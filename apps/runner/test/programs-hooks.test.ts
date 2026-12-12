@@ -274,7 +274,7 @@ describe("the hooks against the host", () => {
     // The bank is read whole; changing an exercise is refused (it only adds to it).
     hooks.hooks.useBank();
     await hooks.last();
-    for (const absent of ["usePeople", "useDraft", "useImportText", "useClassToday"]) {
+    for (const absent of ["usePeople", "useDraft", "useClassToday"]) {
       expect(absent in hooks.hooks, absent).toBe(false);
     }
     // Its own client's sessions; a client it does not coach has none to show.

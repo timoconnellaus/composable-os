@@ -10468,14 +10468,14 @@
         "type": "document"
       },
       "importKey": {
-        "description": "The name its text had where it came from: one program per key.",
+        "description": "The key it was saved under (its document's name in the source): one program per key.",
         "internal": true,
         "label": "Import key",
         "readOnly": true,
         "type": "text"
       },
       "importedHash": {
-        "description": "What the text import last wrote, so a re-run never overwrites an edit.",
+        "description": "What was last saved under its key, so a save again never overwrites an edit.",
         "internal": true,
         "label": "Imported content",
         "readOnly": true,

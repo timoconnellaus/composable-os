@@ -3630,7 +3630,7 @@ The name a record has in the system it was imported from (an old post's file nam
 host with what the import last wrote (`record.import`, ADR 0470). A re-run of the import finds the
 record by it: it updates only what the source changed, and reports a record someone changed since
 as a conflict instead of overwriting it. What the import writes starts no automation and sends no
-notification. (`x.programs.importText` keeps a key of its own on the program, to the same rule.)
+notification. (`x.programs.programSave` keeps a key of its own on the program, to the same rule.)
 _Avoid_: external id (a synced email's), source id
 
 **Media** (a media item; the **media library**)
@@ -3726,8 +3726,9 @@ Every program is built from the bank; every signed-in member reads it.
 A plan of weeks of sessions of blocks of items, stored as one layout document: a class program
 (items with up to five levels), a client's own (typed sets) or an online course's sessions, all
 the same object and the same schema. Publishable: coaches edit the working copy, people are given
-a version.
-_Avoid_: programme, plan (alone), workout
+a version. A program is data, made and changed through the pack's operations (the builder, or an
+agent over MCP with `x.programs.programSave`); it has no text form (ADR 0448, amended 2026-12-09).
+_Avoid_: programme, plan (alone), workout, program text, shorthand
 
 **Assignment** (Programs)
 A published version of a program given to a person or to a class type from a start date. It pins
@@ -3739,8 +3740,8 @@ _Avoid_: enrolment (stage 42), subscription
 One dated session of an assignment, carrying its plan as the assigned version had it (blocks,
 items, levels, typed targets) and whether it was done or skipped. A person's **past sessions** are their
 own sessions dated today or before, newest first, each with its sets done of planned. An **imported session** is one
-done before the platform, brought in by `cos programs import`: done, with no assignment and no
-plan, `source: import`.
+done before the platform, brought in through the import door (`record.import`): done, with no
+assignment and no plan, `source: import`.
 _Avoid_: workout, class (a class is the timetable's, stage 31)
 
 **Log** (Programs; a **logged set**)

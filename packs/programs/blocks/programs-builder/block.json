@@ -15,8 +15,7 @@
     "access.mine",
     "person.find",
     "x.programs.assign",
-    "x.programs.draft",
-    "x.programs.importText"
+    "x.programs.draft"
   ],
   "files": [
     "program-editor.tsx",
@@ -32,7 +31,6 @@
     "ui-button",
     "ui-input",
     "ui-select",
-    "ui-textarea",
     "ui-field",
     "programs-parts",
     "ui-alert",

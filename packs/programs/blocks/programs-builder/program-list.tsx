@@ -1,6 +1,6 @@
 // The Programs list (stage 96, ProgramsView, gym.figcraft#162329): drafts to finish and programs
-// running, a new one started untitled, and what the person may draft or import (not designed
-// yet, under the view). Opening a program opens the builder on it (ProgramEditor).
+// running, a new one started untitled, and what the person may draft (not designed yet, under
+// the view). Opening a program opens the builder on it (ProgramEditor).
 import {
   kindWords,
   lengthWords,
@@ -10,9 +10,7 @@ import {
 import { t } from "@composable-os/pack-programs/messages";
 import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Field, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Textarea } from "../ui-textarea/textarea.tsx";
 import {
   ProgramsView,
   type ProgramsViewAssistantMessage,
@@ -22,7 +20,7 @@ import {
 /** The hooks the list calls. */
 export type ListHooks = Pick<
   ProgramsHooks,
-  "useCreateProgram" | "useDraft" | "useImportText" | "useProgramAccess" | "usePrograms"
+  "useCreateProgram" | "useDraft" | "useProgramAccess" | "usePrograms"
 >;
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -64,7 +62,7 @@ export function programsProps(
 
 /**
  * The Programs page: drafts to finish and programs running, a new one started untitled. What the
- * person may draft or import is below it, not designed yet; a drafted program is told in the
+ * person may draft is below it, not designed yet; a drafted program is told in the
  * assistant panel with a way to open it.
  */
 export function ProgramList({
@@ -77,15 +75,12 @@ export function ProgramList({
   const list = programs.usePrograms();
   const create = programs.useCreateProgram();
   const draft = programs.useDraft();
-  const importText = programs.useImportText();
-  // What the host lets this person do (ADR 1001): a coach starts client programs, and neither
-  // drafts nor imports; staff do all three.
+  // What the host lets this person do (ADR 1001): a coach starts client programs and does
+  // not draft; staff do both.
   const may = programs.useProgramAccess([]);
   const [brief, setBrief] = useState("");
   const [ask, setAsk] = useState("");
   const [talk, setTalk] = useState<ProgramsViewAssistantMessage[]>([]);
-  const [text, setText] = useState("");
-  const [unread, setUnread] = useState<{ line: number; text: string; reason: string }[]>([]);
   const startDraft = async (said: string) => {
     const out = await draft.mutateAsync({ brief: said });
     setTalk((was) => [
@@ -162,42 +157,6 @@ export function ProgramList({
           >
             {t("gym.programs.draftFromTheBank")}
           </Button>
-        </div>
-      ) : null}
-      {may.importText ? (
-        <div className="grid gap-2 px-6 pb-8">
-          <Field className="gap-2">
-            <FieldLabel htmlFor="import-text">{t("gym.programs.pasteAProgram")}</FieldLabel>
-            <Textarea
-              id="import-text"
-              className="min-h-32 font-mono text-xs"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
-          <div>
-            <Button
-              variant="outline"
-              disabled={!text.trim() || importText.isPending}
-              onClick={async () => {
-                const out = await importText.mutateAsync({ text });
-                setUnread(out.unread);
-                if (out.programId) onOpen(out.programId);
-              }}
-            >
-              {t("gym.programs.importText")}
-            </Button>
-          </div>
-          {unread.length ? (
-            <ul className="grid gap-1 text-sm" aria-label={t("gym.programs.linesNotRead")}>
-              {unread.map((u) => (
-                <li key={`${u.line}-${u.text}`}>
-                  {u.line ? t("gym.programs.lineN", { n: u.line }) : ""}
-                  <code>{u.text}</code> ({u.reason})
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </div>
       ) : null}
     </div>
