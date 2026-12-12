@@ -24,13 +24,15 @@
 // - set to end at its period's end (or on a date set at the provider): until that moment and not
 //   a minute after, even before the provider's event saying it ended arrives;
 // - nothing while it is incomplete, unpaid or paused, and nothing once it has ended or expired.
-import { type RawBuilder, sql } from "kysely";
+import type { CoreDatabase } from "@composable-os/db";
+import { type Kysely, type RawBuilder, sql } from "kysely";
 import { liveViewOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { AccessSource, ObjectDefinition } from "../fields/types.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { type AccessQuery, registerAccessSource } from "../visibility/access.ts";
+import { orgReader, visibleSource } from "../visibility/index.ts";
 import { PAST_DUE_GRACE_DAYS } from "./sweep.ts";
 
 const SUBSCRIPTION_ACCESS_KIND = "subscription";
@@ -132,9 +134,18 @@ async function holders(query: AccessQuery, source: AccessSource): Promise<Readon
     const column = field ? viewColumnOf(field) : null;
     if (!column) continue;
     const ids = rows.rows.map((r) => String(r.plan_id));
-    const chosen = await sql<{ id: string }>`SELECT id FROM ${sql.table(plan.source)}
-      WHERE id IN ${jsonList(ids)} AND ${sql.ref(column)} = true LIMIT 1`.execute(query.db);
-    if (chosen.rows.length) {
+    // Read as the org: whether a plan includes the object is the business's setting, not the
+    // caller's record (ADR 0244, ADR 1280).
+    // The access query's db is untyped; the org reader wants the core one (same connection).
+    const db = query.db as unknown as Kysely<CoreDatabase>;
+    const chosen = await db
+      .selectFrom(visibleSource(orgReader(db), plan))
+      .select("id")
+      .where("id", "in", ids)
+      .where(sql.ref(column), "=", true)
+      .limit(1)
+      .execute();
+    if (chosen.length) {
       giving = true;
       break;
     }
