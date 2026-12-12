@@ -3,7 +3,7 @@
 // program with levels and a client program with typed sets: there is one layout.
 //
 //   program → weeks → sessions (a name, a focus, a day of its week, a warm-up)
-//           → blocks (a label, rounds, notes) → items (a label such as A1)
+//           → blocks (a label, rounds and the rounds as written, notes) → items (a label such as A1)
 //
 // An item is for everyone (`kind: "all"`: one or more bank exercises done together) or has
 // levels (`kind: "levels"`: up to five, possibly sparse, each one exercise, several done

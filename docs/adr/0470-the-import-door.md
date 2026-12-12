@@ -161,3 +161,8 @@ unknown field in a post file let through (1).
   the courses import: the folder checked before signing in, every record dry-run on the host, then
   the batches in order.
 
+> Amended 2026-12-09 (ADR 0448, amended): `cos programs import` is removed; programs are loaded
+> as data over MCP. The two rules above are unchanged and are now proved on the door itself in
+> `apps/app/test/import-door.test.ts` (Programs' past sessions and sets written with
+> `record.import`), which replaces `apps/app/test/programs-import.test.ts`.
+

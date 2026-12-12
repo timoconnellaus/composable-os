@@ -7,30 +7,23 @@
 //
 // Called by a customer, a tool runs as that customer (ADR 0414): its calls are my.* and see only
 // what the seam shows them. Called by staff, it uses record.* and names the person.
-import {
-  defineTool,
-  type ExtensionContext,
-  OpsCallError,
-  validateDocument,
-  z,
-} from "@composable-os/sdk";
+import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
 import {
   type BankExercise,
   type DraftPlan,
   draftLayout,
   pickExercises,
   readBrief,
-  readProgramText,
-} from "./authoring.ts";
-import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
+} from "./draft.ts";
 import {
-  LAYOUT_SCHEMA,
   type Layout,
   type Prescription,
   prescriptions,
   type Session,
   type SetTarget,
 } from "./layout.ts";
+import { dataOf, layoutOf, PROGRAM_DATA, type ProgramData } from "./program-data.ts";
 
 const EXERCISE = "programs.exercise";
 const PROGRAM = "programs.program";
@@ -1216,9 +1209,9 @@ export const progress = defineTool({
   },
 });
 
-// --- Drafting and importing (step 6) ---------------------------------------------------------------
+// --- Drafting, saving and reading a program ------------------------------------------------------------
 
-/** The bank, as the authoring functions read it. */
+/** The bank, as a draft and a saved program find exercises in it. */
 async function bankOf(ctx: ExtensionContext): Promise<BankExercise[]> {
   const rows = await all(ctx, EXERCISE, undefined, { field: "name", direction: "asc" }, 2000);
   return rows.items.map((e) => ({
@@ -1334,100 +1327,113 @@ function contentHash(text: string): string {
   return `${one(1)}${one(2)}`;
 }
 
-/** What a text import writes of a program, as one hash: what it last wrote, kept beside it. */
-function importedHashOf(values: Record<string, unknown>): string {
+/** What a save writes of a program, as one hash: kept beside a keyed program, so a re-run never overwrites an edit. */
+function savedHashOf(values: Record<string, unknown>): string {
   return contentHash(
     canonical({
       title: values.title,
       kind: values.kind,
+      theme: values.theme,
       guidance: values.guidance,
       layout: values.layout,
     }),
   );
 }
 
-export const importText = defineTool({
+const PROBLEM = z.object({ path: z.string(), message: z.string() });
+
+export const programSave = defineTool({
   description:
-    "Turn pasted program shorthand, or a document's text, into a working copy with structured " +
-    "targets: Title:, Kind:, Guidance:, Week:, Session: (a weekday names its day), Focus:, " +
-    "Warm-up: with - lines, Block A: with its rounds, items A1: with an exercise (for everyone), " +
-    'with level lines 1: to 5: ("+" done together, "|" alternatives), or with both, * notes for ' +
-    "coaches and TV: notes shown to members. Exercises are matched to the bank by name. Every " +
-    "line it could not read is listed with why, for the coach to fix; nothing is guessed. With " +
-    "a key (the text's name in its source), running it again changes the same program: updated " +
-    "while it still holds what the import last wrote, unchanged when the text is the same, and a " +
-    "conflict, left alone, when someone has edited it since. dryRun reads and checks the text " +
-    "and says what would happen, writing nothing. Never publishes. Returns the program and the " +
-    "unread lines.",
+    "Make or change a program from structured data: how an agent loads a coach's program from " +
+    "their document (programs are data; there is no text form). Give the whole program: title, " +
+    "kind (class, client or course), guidance for coaches, and its weeks of sessions (a name, a " +
+    "day of the week 1 to 7, a focus, a warm-up's words and exercises), blocks (A, B, … with " +
+    "rounds as a number and, when written otherwise, as words such as 'Approx 4-7 rounds') and " +
+    "items (labels as written, A1, B3, B4). An item has exercises for everyone, up to five levels " +
+    "(1 to 5, numbers may skip; a level is one exercise, or two or three done together or as " +
+    "alternatives, written 'or'), or both. Each exercise is a bank exercise, named by its id or " +
+    "its exact bank name, with one entry per set (reps with a range, load, tempo such as 32X1 and " +
+    "rest; time; or holds) and the coach's own words as its note. Notes are for coaches only, " +
+    "never shown to members or on the TV, unless marked members: true. An exercise the bank does " +
+    "not have is a problem, never guessed: add it to the bank (record.create on " +
+    "programs.exercise) and save again. Without programId or key it creates a program; with " +
+    "programId it replaces that program's title, kind, theme, guidance and layout; with key (the " +
+    "document's name in the source) it makes one program per key, saved again it is changed while " +
+    "it still holds what was last saved under that key, unchanged when the data is the same, and " +
+    "a conflict, left alone, when someone has edited it since. dryRun checks everything and says " +
+    "what would happen, writing nothing; a save with problems is refused with them. Always a " +
+    "working copy: a person publishes it, and a published version is what is assigned to a person " +
+    "or a class type. Read it back with x.programs.programGet.",
   input: z.object({
-    text: z.string().min(1).max(200_000),
-    title: z.string().trim().min(1).max(200).optional(),
-    kind: z
-      .enum(["class", "client", "course"])
-      .optional()
-      .describe("Left out: what a Kind: line says, else class"),
+    program: PROGRAM_DATA,
+    programId: id.optional().describe("Change this program; leave out to make one"),
     key: z
       .string()
       .trim()
       .min(1)
       .max(200)
       .optional()
-      .describe("The text's import key (its file name in the source): one program per key"),
-    dryRun: z.boolean().default(false).describe("Read and check only; write nothing"),
+      .describe("The program's key in the source (its document's name): one program per key"),
+    dryRun: z
+      .boolean()
+      .default(false)
+      .describe("Check only and say what would happen; write nothing"),
   }),
   output: workingCopy.extend({
-    programId: z.string().nullable().describe("Null only for a dry run that would create one"),
+    programId: z.string().nullable().describe("Null only for a dry run that would make one"),
     outcome: z.enum(["created", "updated", "unchanged", "conflict", "invalid"]),
     items: z.number(),
-    unread: z.array(z.object({ line: z.number(), text: z.string(), reason: z.string() })),
-    faults: z
-      .array(z.object({ path: z.string(), message: z.string() }))
-      .describe("Where the layout breaks the schema (a dry run's check; a write is refused)"),
+    problems: z
+      .array(PROBLEM)
+      .describe("What keeps it from being saved, with where it is (a dry run's check)"),
   }),
   risk: "write",
   async handler(input, ctx) {
+    if (input.programId && input.key) {
+      throw new OpsCallError("invalid_input", "Give programId or key, not both");
+    }
     const bank = await bankOf(ctx);
-    const read = readProgramText(input.text, bank);
-    const title = input.title ?? read.title ?? "Imported program";
+    const { layout, problems } = layoutOf(input.program, bank);
     const values: Record<string, unknown> = {
-      title,
-      kind: input.kind ?? read.kind ?? "class",
-      // Null when the text has none, so an update clears what an earlier text said.
-      guidance: read.guidance,
-      layout: read.layout,
+      title: input.program.title,
+      kind: input.program.kind,
+      // Null when the data has none, so a change clears what an earlier save said.
+      theme: input.program.theme ?? null,
+      guidance: input.program.guidance ?? null,
+      layout,
     };
-    const sessions = read.layout.weeks.flatMap((w) => w.sessions);
+    const sessions = layout.weeks.flatMap((w) => w.sessions);
     const summary = {
-      title,
-      weeks: read.layout.weeks.length,
+      title: input.program.title,
+      weeks: layout.weeks.length,
       sessions: sessions.length,
       items: sessions.reduce((n, s) => n + s.blocks.reduce((m, b) => m + b.items.length, 0), 0),
       published: false as const,
-      unread: read.unread,
+      problems,
     };
-    const checked = validateDocument(LAYOUT_SCHEMA, read.layout);
-    const faults = checked.ok
-      ? []
-      : checked.issues.map((i) => ({ path: ["layout", ...i.path].join("."), message: i.message }));
-    const hash = importedHashOf(values);
-    const existing = input.key
-      ? (
-          await ctx.ops.call<ListShape>("record.list", {
-            object: PROGRAM,
-            filter: { field: "importKey", op: "eq", value: input.key },
-            limit: 1,
-          })
-        ).items[0]
-      : undefined;
-    // Someone edited it since the import wrote it: left alone (a save between this read and the
-    // update below is not seen: record.update has no version guard, ADR 0448).
+    const hash = savedHashOf(values);
+    const existing = input.programId
+      ? await ctx.ops.call<RecordShape>("record.get", { object: PROGRAM, id: input.programId })
+      : input.key
+        ? (
+            await ctx.ops.call<ListShape>("record.list", {
+              object: PROGRAM,
+              filter: { field: "importKey", op: "eq", value: input.key },
+              limit: 1,
+            })
+          ).items[0]
+        : undefined;
+    // Under a key: someone edited it since it was last saved under that key, so it is left alone
+    // (a save between this read and the update below is not seen: record.update has no version
+    // guard, ADR 0448).
     const edited =
+      input.key !== undefined &&
       existing !== undefined &&
-      importedHashOf(existing.values) !== text(existing.values.importedHash);
+      savedHashOf(existing.values) !== text(existing.values.importedHash);
     const outcome = existing
       ? edited
         ? "conflict"
-        : hash === text(existing.values.importedHash)
+        : hash === savedHashOf(existing.values)
           ? "unchanged"
           : "updated"
       : "created";
@@ -1435,24 +1441,83 @@ export const importText = defineTool({
       ...summary,
       programId,
       outcome: said,
-      faults,
     });
-    if (input.dryRun) return answer(existing?.id ?? null, faults.length ? "invalid" : outcome);
+    if (input.dryRun) return answer(existing?.id ?? null, problems.length ? "invalid" : outcome);
+    if (problems.length) {
+      const shown = problems.slice(0, 20).map((p) => `${p.path}: ${p.message}`);
+      const more = problems.length > 20 ? ` (and ${problems.length - 20} more)` : "";
+      throw new OpsCallError(
+        "invalid_input",
+        `The program cannot be saved: ${shown.join("; ")}${more}`,
+      );
+    }
     if (existing && outcome !== "updated") return answer(existing.id, outcome);
-    const imported = input.key ? { importKey: input.key, importedHash: hash } : {};
+    const keyed = input.key ? { importKey: input.key, importedHash: hash } : {};
     if (existing) {
       await ctx.ops.call<RecordShape>("record.update", {
         object: PROGRAM,
         id: existing.id,
-        values: { ...values, importedHash: hash },
+        values: { ...values, ...(input.key ? { importedHash: hash } : {}) },
       });
       return answer(existing.id, "updated");
     }
     const created = await ctx.ops.call<RecordShape>("record.create", {
       object: PROGRAM,
-      values: { ...values, ...imported },
+      values: { ...values, ...keyed },
     });
     return answer(created.id, "created");
+  },
+});
+
+export const programGet = defineTool({
+  description:
+    "Read a program as data, in the shape x.programs.programSave takes: its title, kind, theme, " +
+    "guidance and weeks of sessions, blocks, items, levels and sets, each exercise by its bank " +
+    "id, with the names of the bank exercises it uses beside it. The working copy, as a coach " +
+    "last saved it, and which version is published. Use it to check a program after saving it, " +
+    "or to change one: read it, change the data, and save it with its programId.",
+  input: z.object({ programId: id }),
+  output: z.object({
+    programId: z.string(),
+    program: PROGRAM_DATA,
+    exercises: z
+      .array(z.object({ id: z.string(), name: z.string() }))
+      .describe("The bank exercises it uses, by id"),
+    publishedVersion: z.number().nullable().describe("The published version, or null if none"),
+    key: z.string().nullable().describe("The key it was saved under, if any"),
+  }),
+  risk: "read",
+  async handler(input, ctx) {
+    const record = await ctx.ops.call<RecordShape>("record.get", {
+      object: PROGRAM,
+      id: input.programId,
+    });
+    const layout = (record.values.layout ?? { weeks: [{ sessions: [] }] }) as Layout;
+    const kind = text(record.values.kind);
+    const program: ProgramData = dataOf(
+      {
+        title: text(record.values.title) ?? "",
+        kind: kind === "class" || kind === "course" ? kind : "client",
+        theme: text(record.values.theme),
+        guidance: text(record.values.guidance),
+      },
+      layout,
+    );
+    const used = new Set<string>();
+    for (const w of layout.weeks) {
+      for (const s of w.sessions) {
+        for (const p of s.warmup?.exercises ?? []) used.add(p.exercise);
+        for (const x of prescriptions(s)) used.add(x.prescription.exercise);
+      }
+    }
+    const bank = used.size > 0 ? await bankOf(ctx) : [];
+    return {
+      programId: record.id,
+      program,
+      exercises: bank.filter((e) => used.has(e.id)).map((e) => ({ id: e.id, name: e.name })),
+      publishedVersion: num(record.values.publishedVersion),
+      key: text(record.values.importKey),
+    };
   },
 });
 

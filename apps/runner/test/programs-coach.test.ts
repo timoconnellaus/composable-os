@@ -432,11 +432,15 @@ describe("the coach role (ADR 0889)", () => {
     expect(
       (await refusal(run("record.get", { object: PROGRAM, id: "rec_x" }, staff(kim)))).code,
     ).toBe("not_found");
-    // Not the builder's draft or import, or a class's tools.
+    // Not the builder's draft, the program operations an agent loads programs with, or a class's tools.
     for (const [name, input] of [
       ["x.programs.classToday", { classTypeId: classType }],
       ["x.programs.draft", { brief: "Four weeks of pressing" }],
-      ["x.programs.importText", { text: "Week 1" }],
+      [
+        "x.programs.programSave",
+        { program: { title: "P", kind: "class", weeks: [{ sessions: [] }] } },
+      ],
+      ["x.programs.programGet", { programId: clientProgram }],
       ["person.get", { id: ada.personId }],
       ["person.list", {}],
       ["record.update", { object: SESSION, id: "rec_x", values: { state: "done" } }],

@@ -917,7 +917,7 @@ describe("logging (criterion 5)", () => {
   });
 });
 
-describe("an imported session (cos programs import)", () => {
+describe("an imported session (record.import, the door)", () => {
   it("is done, and its member cannot move it back to planned; staff can", async () => {
     const key = unique("past");
     const made = await run<{ results: { id: string; outcome: string }[] }>(

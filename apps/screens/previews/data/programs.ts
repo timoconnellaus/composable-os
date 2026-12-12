@@ -262,6 +262,7 @@ export const lowerBodyA: Session = {
     {
       label: "C",
       rounds: 3,
+      roundsText: "Approx 3-4 rounds",
       notes: [
         {
           text: "Move straight from one to the other, rest at the end of the round.",
@@ -1053,6 +1054,7 @@ const builderSession: Session = {
     {
       label: "B",
       rounds: 3,
+      roundsText: "Approx 3-4 rounds",
       items: [
         {
           kind: "all",

@@ -236,6 +236,56 @@ objects are now `exercise`, `program`, `assignment`, `session` and `log`. `cos p
 still reads `classtypes.csv` and writes Bookings' class types. A plain move with no migration: no
 host held Programs data.
 
+## Amendment, 2026-12-09 (owner): programs are data, with no text form
+
+The owner, on the Programs screen's text editor (the program shorthand, with its parsed view
+beside it): "This is a legacy quirk. We don't need programs represented as text. It's just data in
+the DB - and getting it in there can be done with claude outside of the product through the MCP."
+
+- **Programs are data,** made and changed through the Programs pack's operations, which an agent
+  reaches over MCP (`describe_operations`, `call_operation`); the product has no text form of a
+  program. Removed: the shorthand reader (`readProgramText`, `authoring.ts`, no longer exported),
+  `x.programs.importText`, the builder's "Paste a program" box, and `cos programs import` with its
+  folder (`docs/importing.md` no longer has a Programs section). The amendments above that
+  describe them are kept as the record of what was built.
+- **`x.programs.programSave { program, programId?, key?, dryRun? }`** (staff, `write`) makes or
+  changes a program from data: `PROGRAM_DATA` (`packs/programs/program-data.ts`), the layout in
+  a coach's document's words. Each exercise is named by its bank id or its exact bank name, case
+  and punctuation aside; a name the bank does not have, or has twice, is a problem with its path,
+  never guessed. A level's exercises are one list with a `mode` (together, the default, or
+  alternatives); an item has exercises for everyone, levels, or both. What is saved is still the
+  layout schema's to accept: its faults are problems too. With `key`, `importText`'s rule holds
+  unchanged (`importKey` and `importedHash`, one program per key, a declared unique rule;
+  `updated`, `unchanged`, or a `conflict` left alone when someone has edited it since; the
+  read-then-write window above still stands); the hash now covers `theme` too, which the save
+  writes (a program saved with no theme hashes as before). With `programId` it replaces that
+  program's title, kind, theme, guidance and layout. A dry run lists the problems and says what
+  would happen; a save with problems is refused, naming them. It never publishes.
+- **`x.programs.programGet { programId }`** (staff, `read`) reads a program back as the same data,
+  each exercise by its id, with the names of the bank exercises it uses, its published version and
+  its key: what an agent checks a saved program against its document with, and changes one from.
+- **A block's rounds as written and its loading:** `roundsText` (up to 160 characters) and
+  `loading` (up to 600), both optional beside `rounds` in the layout schema, came in with the
+  designed screens (stage 96); `PROGRAM_DATA` carries both, so "Approx 4-7 rounds" is
+  saved as the coach wrote it. Additive: every stored layout and plan stays valid.
+- **Kept:** the draft from a brief (`x.programs.draft`, its functions now `draft.ts`): a starting
+  point the host lays out from the bank, not a text form of a program. A session's and a set's
+  `source: import`, the session's `requireOneOf` and its `imported` formula, and the rules on
+  them: the shape past training has when the door (`record.import`, ADR 0470) writes it. Nothing in
+  the product writes it now; the door's rules are proved on it in `apps/app/test/import-door.test.ts`.
+- **Not kept, and why.** `cos programs import` also read the exercise bank, class types and past
+  training. The bank and the class types are a few dozen records an agent makes with
+  `record.create` while it loads the programs that name them, so a folder format for them adds
+  nothing. Past training has no source anyone has named; a way to bring it in is a new piece when a
+  gym asks for it. `record.import` stays a person's door, never MCP's: an agent's writes are
+  ordinary ones, audited as the person and under the approval policy.
+- `skills/import-programs` is the way now: read the documents, check the bank and class types,
+  `programSave` with a key (a dry run, then for real), `programGet` against the document, then a
+  person publishes and assigns. Proof: `packs/programs/test/program-save.test.ts` and
+  `apps/runner/test/programs-authoring.test.ts` (a whole class program with warm-up, rounds as
+  written, labels B1, B3, B4, five levels, together and alternatives, an item with both, tempo,
+  load, holds and coaches' notes, saved, read back and saved again unchanged).
+
 ## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
 
 Where this ADR says D1, read the client's Postgres schema, which the host reaches through

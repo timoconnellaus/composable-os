@@ -517,9 +517,9 @@ Draft a program from a brief ("12 weeks of handstand strength, 3 sessions a week
 | `exercises[].id` | string | yes |   |   |
 | `exercises[].name` | string | yes |   |   |
 
-### importText
+### programSave
 
-Turn pasted program shorthand, or a document's text, into a working copy with structured targets: Title:, Kind:, Guidance:, Week:, Session: (a weekday names its day), Focus:, Warm-up: with - lines, Block A: with its rounds, items A1: with an exercise (for everyone), with level lines 1: to 5: ("+" done together, "|" alternatives), or with both, * notes for coaches and TV: notes shown to members. Exercises are matched to the bank by name. Every line it could not read is listed with why, for the coach to fix; nothing is guessed. With a key (the text's name in its source), running it again changes the same program: updated while it still holds what the import last wrote, unchanged when the text is the same, and a conflict, left alone, when someone has edited it since. dryRun reads and checks the text and says what would happen, writing nothing. Never publishes. Returns the program and the unread lines.
+Make or change a program from structured data: how an agent loads a coach's program from their document (programs are data; there is no text form). Give the whole program: title, kind (class, client or course), guidance for coaches, and its weeks of sessions (a name, a day of the week 1 to 7, a focus, a warm-up's words and exercises), blocks (A, B, … with rounds as a number and, when written otherwise, as words such as 'Approx 4-7 rounds') and items (labels as written, A1, B3, B4). An item has exercises for everyone, up to five levels (1 to 5, numbers may skip; a level is one exercise, or two or three done together or as alternatives, written 'or'), or both. Each exercise is a bank exercise, named by its id or its exact bank name, with one entry per set (reps with a range, load, tempo such as 32X1 and rest; time; or holds) and the coach's own words as its note. Notes are for coaches only, never shown to members or on the TV, unless marked members: true. An exercise the bank does not have is a problem, never guessed: add it to the bank (record.create on programs.exercise) and save again. Without programId or key it creates a program; with programId it replaces that program's title, kind, theme, guidance and layout; with key (the document's name in the source) it makes one program per key, saved again it is changed while it still holds what was last saved under that key, unchanged when the data is the same, and a conflict, left alone, when someone has edited it since. dryRun checks everything and says what would happen, writing nothing; a save with problems is refused with them. Always a working copy: a person publishes it, and a published version is what is assigned to a person or a class type. Read it back with x.programs.programGet.
 
 |  |  |
 | --- | --- |
@@ -530,30 +530,122 @@ Turn pasted program shorthand, or a document's text, into a working copy with st
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `text` | string | yes | min length 1, max length 200000 |   |
-| `title` | string |   | min length 1, max length 200 |   |
-| `kind` | `"class"`, `"client"`, `"course"` |   |   | Left out: what a Kind: line says, else class |
-| `key` | string |   | min length 1, max length 200 | The text's import key (its file name in the source): one program per key |
-| `dryRun` | boolean |   | default `false` | Read and check only; write nothing |
+| `program` | object | yes |   |   |
+| `program.title` | string | yes | min length 1, max length 200 |   |
+| `program.kind` | `"class"`, `"client"`, `"course"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; course: an online course's sessions |
+| `program.theme` | string |   | min length 1, max length 200 |   |
+| `program.guidance` | string |   | min length 1, max length 5000 | Guidance for coaches on running it; never shown to members |
+| `program.weeks` | array of object | yes | at least 1, at most 52 | Its weeks in order, each with its sessions; a program of one repeating week is one week |
+| `program.weeks[].label` | string |   | min length 1, max length 60 | Week 1, Deload week |
+| `program.weeks[].sessions` | array of object | yes | at most 14 |   |
+| `program.weeks[].sessions[].name` | string | yes | min length 1, max length 60 | As the coach named it: Monday, Session A, Pull day |
+| `program.weeks[].sessions[].day` | integer | yes | ≥ 1, ≤ 7 | Day of its week, Monday 1 to Sunday 7: an assignment dates the session from its start date with it |
+| `program.weeks[].sessions[].focus` | string |   | min length 1, max length 200 | What the session is about |
+| `program.weeks[].sessions[].warmup` | object |   |   |   |
+| `program.weeks[].sessions[].warmup.text` | string |   | min length 1, max length 1200 | The warm-up's words as written |
+| `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
+| `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
+| `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
+| `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
+| `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
+| `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
+| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
+| `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
+| `program.weeks[].sessions[].blocks[].items[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].blocks[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.weeks[].sessions[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.notes` | array of object |   | at most 10 | At most ten notes |
+| `program.notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `programId` | string |   | min length 1, max length 64 | Change this program; leave out to make one |
+| `key` | string |   | min length 1, max length 200 | The program's key in the source (its document's name): one program per key |
+| `dryRun` | boolean |   | default `false` | Check only and say what would happen; write nothing |
 
 #### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `programId` | string or null | yes |   | Null only for a dry run that would create one |
+| `programId` | string or null | yes |   | Null only for a dry run that would make one |
 | `title` | string | yes |   |   |
 | `weeks` | number | yes |   |   |
 | `sessions` | number | yes |   |   |
 | `published` | `false` | yes |   | Always false: a person publishes it |
 | `outcome` | `"created"`, `"updated"`, `"unchanged"`, `"conflict"`, `"invalid"` | yes |   |   |
 | `items` | number | yes |   |   |
-| `unread` | array of object | yes |   |   |
-| `unread[].line` | number | yes |   |   |
-| `unread[].text` | string | yes |   |   |
-| `unread[].reason` | string | yes |   |   |
-| `faults` | array of object | yes |   | Where the layout breaks the schema (a dry run's check; a write is refused) |
-| `faults[].path` | string | yes |   |   |
-| `faults[].message` | string | yes |   |   |
+| `problems` | array of object | yes |   | What keeps it from being saved, with where it is (a dry run's check) |
+| `problems[].path` | string | yes |   |   |
+| `problems[].message` | string | yes |   |   |
+
+### programGet
+
+Read a program as data, in the shape x.programs.programSave takes: its title, kind, theme, guidance and weeks of sessions, blocks, items, levels and sets, each exercise by its bank id, with the names of the bank exercises it uses beside it. The working copy, as a coach last saved it, and which version is published. Use it to check a program after saving it, or to change one: read it, change the data, and save it with its programId.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes |   |   |
+| `program` | object | yes |   |   |
+| `program.title` | string | yes | min length 1, max length 200 |   |
+| `program.kind` | `"class"`, `"client"`, `"course"` | yes |   | class: run in a class type's classes (a person assigns it to the class type); client: one person's own; course: an online course's sessions |
+| `program.theme` | string |   | min length 1, max length 200 |   |
+| `program.guidance` | string |   | min length 1, max length 5000 | Guidance for coaches on running it; never shown to members |
+| `program.weeks` | array of object | yes | at least 1, at most 52 | Its weeks in order, each with its sessions; a program of one repeating week is one week |
+| `program.weeks[].label` | string |   | min length 1, max length 60 | Week 1, Deload week |
+| `program.weeks[].sessions` | array of object | yes | at most 14 |   |
+| `program.weeks[].sessions[].name` | string | yes | min length 1, max length 60 | As the coach named it: Monday, Session A, Pull day |
+| `program.weeks[].sessions[].day` | integer | yes | ≥ 1, ≤ 7 | Day of its week, Monday 1 to Sunday 7: an assignment dates the session from its start date with it |
+| `program.weeks[].sessions[].focus` | string |   | min length 1, max length 200 | What the session is about |
+| `program.weeks[].sessions[].warmup` | object |   |   |   |
+| `program.weeks[].sessions[].warmup.text` | string |   | min length 1, max length 1200 | The warm-up's words as written |
+| `program.weeks[].sessions[].warmup.exercises` | array of object |   | at most 15 | Bank exercises of the warm-up, with their sets |
+| `program.weeks[].sessions[].warmup.exercises[].exercise` | string | yes | min length 1, max length 200 | The bank exercise: its id, or its exact name in the bank (case and punctuation aside). A name the bank does not have is a problem, never guessed: add the exercise to the bank first (record.create on programs.exercise) or use the bank's name for it |
+| `program.weeks[].sessions[].warmup.exercises[].sets` | array of object | yes | at least 1, at most 12 | One entry per set. An exercise in a block of 4 rounds has four sets: 4 rounds of 8 reps is four of {"kind":"reps","reps":8} |
+| `program.weeks[].sessions[].warmup.exercises[].note` | string |   | min length 1, max length 300 | The coach's words beside the numbers, kept as written: legs as straight as possible, a video link |
+| `program.weeks[].sessions[].blocks` | array of object | yes | at most 10 |   |
+| `program.weeks[].sessions[].blocks[].label` | string | yes | min length 1, max length 4 | A, B, …; unique in its session |
+| `program.weeks[].sessions[].blocks[].rounds` | integer |   | ≥ 1, ≤ 50 | The number of rounds when the coach gives one number |
+| `program.weeks[].sessions[].blocks[].roundsText` | string |   | min length 1, max length 160 | The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members |
+| `program.weeks[].sessions[].blocks[].loading` | string |   | min length 1, max length 600 | How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps |
+| `program.weeks[].sessions[].blocks[].items` | array of object | yes | at least 1, at most 12 |   |
+| `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
+| `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
+| `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
+| `program.weeks[].sessions[].blocks[].items[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].blocks[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].blocks[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.weeks[].sessions[].notes` | array of object |   | at most 10 | At most ten notes |
+| `program.weeks[].sessions[].notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.weeks[].sessions[].notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `program.notes` | array of object |   | at most 10 | At most ten notes |
+| `program.notes[].text` | string | yes | min length 1, max length 800 |   |
+| `program.notes[].members` | boolean |   |   | true: shown to members (in the app and on the gym's TV). Left out: for coaches only, never shown to a member or on the TV |
+| `exercises` | array of object | yes |   | The bank exercises it uses, by id |
+| `exercises[].id` | string | yes |   |   |
+| `exercises[].name` | string | yes |   |   |
+| `publishedVersion` | number or null | yes |   | The published version, or null if none |
+| `key` | string or null | yes |   | The key it was saved under, if any |
 
 ### screenClass
 

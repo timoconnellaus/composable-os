@@ -88,12 +88,6 @@ installing a product with no repository.
   cos subscriptions offers report --host <url> [--status taken] [--out <file.csv>]
                                          who has taken their offer and when they are charged from,
                                          so you end exactly those old subscriptions
-  cos programs import <folder> --host <url> [--email <you>] [--dry-run]
-                                         load exercises, class types, programs in the pack's
-                                         shorthand and past training (sessions and their sets), as
-                                         you; checks everything first, a re-run makes nothing
-                                         twice, an edit since is kept; what it brings in starts no
-                                         automation and sends no message (docs/importing.md)
   cos rostering import <roster.csv> --host <url> [--email <you>] [--apply]
                                          duties and who works them (weekly patterns, one-off
                                          shifts); the host checks every date for someone on two

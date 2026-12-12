@@ -1,11 +1,14 @@
-// Stage 41, step 6 in the real host (criterion 8): the assistant's draft uses only bank exercises
-// and is never published without a person (its publish request waits for one, ADR 0480); pasted
-// shorthand becomes structured targets, with the lines it could not read listed. This runner has no AI configured, so the draft reads the brief
-// without a model: the model role is asked for and its refusal is the fallback (what never runs
-// here is a real model reading a brief).
+// Stage 41 in the real host (criterion 8): the assistant's draft uses only bank exercises and is
+// never published without a person (its publish request waits for one, ADR 0480); and a program
+// as data (ADR 0448, amended 2026-12-09): `x.programs.programSave` makes and changes one with
+// every exercise found in the bank and its refs checked by the host, `x.programs.programGet`
+// reads it back. This runner has no AI configured, so the draft reads the brief without a model:
+// the model role is asked for and its refusal is the fallback (what never runs here is a real
+// model reading a brief).
 import type { ActingUser } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { SHORTHAND, SHORTHAND_BANK } from "../../../packs/programs/test/shorthand.ts";
+import type { ProgramData } from "../../../packs/programs/program-data.ts";
+import { BANK, PROGRAM as DATA } from "../../../packs/programs/test/program.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, unique } from "./helpers.ts";
 import {
@@ -24,7 +27,8 @@ const bank: Record<string, string> = {};
 beforeAll(async () => {
   admin = await createAdmin();
   await installPrograms(admin);
-  for (const e of SHORTHAND_BANK) bank[e.name] = await create(admin, EXERCISE, { ...e });
+  for (const e of BANK)
+    bank[e.name] = await create(admin, EXERCISE, { name: e.name, measure: e.measure });
 }, 120_000);
 
 const refsOf = (layout: unknown) => [
@@ -89,44 +93,15 @@ describe("the assistant's draft (criterion 8)", () => {
   });
 });
 
-describe("the text import (criterion 8)", () => {
-  it("turns shorthand into structured targets and lists every line it could not read", async () => {
-    const out = await run<{
-      programId: string;
-      title: string;
-      sessions: number;
-      items: number;
-      published: boolean;
-      unread: { line: number; text: string; reason: string }[];
-    }>("x.programs.importText", { text: SHORTHAND }, staff(admin));
-    expect(out).toMatchObject({ title: "Strength block", sessions: 2, items: 5, published: false });
-    expect(out.unread.map((u) => [u.line, u.text])).toEqual([
-      [8, "- Wrist circles"],
-      [23, "B2: Dragon flag x 5"],
-      [29, "A2: Muscle up x lots"],
-      [30, "Something nobody wrote a rule for"],
-    ]);
-    const program = await run<{
-      values: { layout: { weeks: { sessions: { blocks: { items: unknown[] }[] }[] }[] } };
-    }>("record.get", { object: PROGRAM, id: out.programId }, staff(admin));
-    const a2 = program.values.layout.weeks[0]?.sessions[0]?.blocks[0]?.items[1];
-    expect(a2).toEqual({
-      kind: "all",
-      label: "A2",
-      exercises: [
-        {
-          exercise: bank["Ring rows"],
-          sets: Array.from({ length: 4 }, () => ({ kind: "reps", reps: 5, tempo: "5050" })),
-        },
-      ],
-      notes: [{ text: "elevate the feet to make it harder" }],
-    });
-    for (const id of refsOf(program.values.layout)) expect(Object.values(bank)).toContain(id);
-  });
-});
-
-describe("the text import, run again (criterion 8)", () => {
-  type Out = { programId: string | null; outcome: string; unread: unknown[]; faults: unknown[] };
+describe("a program as data (criterion 8)", () => {
+  type Out = {
+    programId: string | null;
+    outcome: string;
+    sessions: number;
+    items: number;
+    published: boolean;
+    problems: { path: string; message: string }[];
+  };
   const byKey = async (key: string) =>
     (
       await rawSql.first<{ n: number }>(
@@ -135,34 +110,101 @@ describe("the text import, run again (criterion 8)", () => {
       )
     )?.n;
 
+  it("saves a whole program with its exercises found in the bank, and reads it back as data", async () => {
+    const out = await run<Out>("x.programs.programSave", { program: DATA }, staff(admin));
+    expect(out).toMatchObject({
+      outcome: "created",
+      sessions: 2,
+      items: 6,
+      published: false,
+      problems: [],
+    });
+    const program = await run<{ values: Record<string, unknown> }>(
+      "record.get",
+      { object: PROGRAM, id: out.programId },
+      staff(admin),
+    );
+    expect(program.values.publishedVersion).toBeNull();
+    for (const id of refsOf(program.values.layout)) expect(Object.values(bank)).toContain(id);
+    const read = await run<{ program: ProgramData; exercises: { id: string; name: string }[] }>(
+      "x.programs.programGet",
+      { programId: out.programId },
+      staff(admin),
+    );
+    const block = read.program.weeks[0]?.sessions[0]?.blocks[0];
+    expect(block?.roundsText).toBe("Approx 4-7 rounds");
+    expect(block?.items[0]?.levels?.map((l) => [l.level, l.mode ?? null])).toEqual([
+      [1, "together"],
+      [3, "alternatives"],
+      [5, null],
+    ]);
+    expect(read.program.weeks[0]?.sessions[0]?.blocks[1]?.items.map((i) => i.label)).toEqual([
+      "B1",
+      "B3",
+      "B4",
+    ]);
+    expect(read.exercises).toContainEqual({ id: bank["Ring rows"], name: "Ring rows" });
+    // Saved back as read: nothing changes.
+    const same = await run<Out>(
+      "x.programs.programSave",
+      { program: read.program, programId: out.programId },
+      staff(admin),
+    );
+    expect(same.outcome).toBe("unchanged");
+  });
+
+  it("names an exercise the bank does not have, and writes nothing", async () => {
+    const bad = JSON.parse(JSON.stringify(DATA)) as ProgramData;
+    const b1 = bad.weeks[0]?.sessions[0]?.blocks[1]?.items[0]?.exercises?.[0];
+    if (!b1) throw new Error("B1");
+    b1.exercise = "Wrist circles";
+    const key = unique("bad");
+    const dry = await run<Out>(
+      "x.programs.programSave",
+      { program: bad, key, dryRun: true },
+      staff(admin),
+    );
+    expect(dry.outcome).toBe("invalid");
+    expect(dry.problems.map((p) => p.path)).toEqual([
+      "weeks.0.sessions.0.blocks.1.items.0.exercises.0.exercise",
+    ]);
+    const refused = await refusal(
+      run("x.programs.programSave", { program: bad, key }, staff(admin)),
+    );
+    expect(refused.message).toContain("Wrist circles");
+    expect(await byKey(key)).toBe(0);
+  });
+
   it("with a key makes one program, however often it runs; an edit since is kept", async () => {
     const key = unique("strength");
     const dry = await run<Out>(
-      "x.programs.importText",
-      { text: SHORTHAND, key, dryRun: true },
+      "x.programs.programSave",
+      { program: DATA, key, dryRun: true },
       staff(admin),
     );
-    expect(dry).toMatchObject({ programId: null, outcome: "created", faults: [] });
-    expect(dry.unread).toHaveLength(4);
+    expect(dry).toMatchObject({ programId: null, outcome: "created", problems: [] });
     expect(await byKey(key)).toBe(0);
-    const first = await run<Out>("x.programs.importText", { text: SHORTHAND, key }, staff(admin));
+    const first = await run<Out>("x.programs.programSave", { program: DATA, key }, staff(admin));
     expect(first.outcome).toBe("created");
-    const again = await run<Out>("x.programs.importText", { text: SHORTHAND, key }, staff(admin));
+    const again = await run<Out>("x.programs.programSave", { program: DATA, key }, staff(admin));
     expect(again).toMatchObject({ programId: first.programId, outcome: "unchanged" });
+    const thursday = JSON.parse(JSON.stringify(DATA)) as ProgramData;
+    const second = thursday.weeks[0]?.sessions[1];
+    if (second) second.day = 5;
     const changed = await run<Out>(
-      "x.programs.importText",
-      { text: SHORTHAND.replace("Session: Thursday", "Session: Friday"), key },
+      "x.programs.programSave",
+      { program: thursday, key },
       staff(admin),
     );
     expect(changed).toMatchObject({ programId: first.programId, outcome: "updated" });
     expect(await byKey(key)).toBe(1);
-    // A coach edits the working copy: the import leaves it as the coach left it.
+    // A coach edits the working copy: saving under the key leaves it as the coach left it.
     await run(
       "record.update",
       { object: PROGRAM, id: first.programId, values: { title: "The coach's title" } },
       staff(admin),
     );
-    const kept = await run<Out>("x.programs.importText", { text: SHORTHAND, key }, staff(admin));
+    const kept = await run<Out>("x.programs.programSave", { program: DATA, key }, staff(admin));
     expect(kept).toMatchObject({ programId: first.programId, outcome: "conflict" });
     const program = await run<{ values: Record<string, unknown> }>(
       "record.get",
@@ -170,9 +212,6 @@ describe("the text import, run again (criterion 8)", () => {
       staff(admin),
     );
     expect(program.values.title).toBe("The coach's title");
-    expect(await byKey(key)).toBe(1);
-    // Without a key it is a new working copy each time, as pasting it twice is.
-    await run("x.programs.importText", { text: SHORTHAND }, staff(admin));
     expect(await byKey(key)).toBe(1);
   });
 });
