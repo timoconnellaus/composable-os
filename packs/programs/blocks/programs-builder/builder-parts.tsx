@@ -98,6 +98,8 @@ export interface BankEntry {
   id: string;
   name: string;
   measure?: string | null;
+  /** Its training type, which suggests a new set's rest (stage 93 step 1). */
+  type?: string | null;
 }
 
 /**
@@ -825,7 +827,7 @@ function ItemCard({
                     useBankSearch={useBankSearch}
                     onAddToBank={onAddToBank}
                     onPick={(entry) => {
-                      change(layoutEdits.addLevel(layout, at, entry.id, entry.measure));
+                      change(layoutEdits.addLevel(layout, at, entry.id, entry));
                       setPicking(null);
                     }}
                     onClose={() => setPicking(null)}
@@ -1159,8 +1161,8 @@ function BlockPart({
               onPick={(entry) => {
                 change(
                   rounds
-                    ? oneSetEach(layoutEdits.addItem(layout, at, entry.id, entry.measure), at)
-                    : layoutEdits.addItem(layout, at, entry.id, entry.measure),
+                    ? oneSetEach(layoutEdits.addItem(layout, at, entry.id, entry), at)
+                    : layoutEdits.addItem(layout, at, entry.id, entry),
                 );
                 setAdding(false);
               }}
@@ -1505,7 +1507,7 @@ export function ProgramDocument({
                     useBankSearch={useBankSearch}
                     onAddToBank={onAddToBank}
                     onPick={(entry) => {
-                      change(layoutEdits.addBlockWithItem(layout, at, entry.id, entry.measure));
+                      change(layoutEdits.addBlockWithItem(layout, at, entry.id, entry));
                       setNewBlock(false);
                     }}
                     onClose={() => setNewBlock(false)}

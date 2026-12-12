@@ -1,5 +1,5 @@
 // The choices an exercise's fields declare (stage 41): the pack's manifest declares them, and the
-// bank's screens say a value's words from them. Theme, equipment and body areas are lists an admin
+// bank's screens say a value's words from them. Theme, equipment and joints are lists an admin
 // may add to (`editableOptions`); a value added there has no words here, and is shown as it is.
 export const EXERCISE_OPTIONS = {
   theme: [
@@ -25,7 +25,7 @@ export const EXERCISE_OPTIONS = {
     { value: "band", label: "Band" },
     { value: "box", label: "Box" },
   ],
-  bodyAreas: [
+  joints: [
     { value: "shoulders", label: "Shoulders" },
     { value: "wrists", label: "Wrists" },
     { value: "spine", label: "Spine" },

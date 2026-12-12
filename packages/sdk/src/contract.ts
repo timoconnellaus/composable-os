@@ -520,6 +520,12 @@ export interface ObjectSpec {
    */
   requireOneOf?: readonly (readonly string[])[];
   /**
+   * Pairs of fields that may not hold the same value (ADR 1270): `[["type", "secondType"]]`
+   * refuses an exercise whose second type is its main one. Checked by the host on every create
+   * and update, when both have a value.
+   */
+  differ?: readonly (readonly [string, string])[];
+  /**
    * Names a record created without a title (ADR 0246): the title of the first of these relation
    * fields that has a value, then `suffix` (a lead is "Ada Lovelace lead"). The title field can
    * then be left blank in the create form.

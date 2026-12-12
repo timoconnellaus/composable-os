@@ -235,6 +235,7 @@ execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "i
       "dashboards.ts",
       "draft.ts",
       "program-data.ts",
+      "training.ts",
       "display.ts",
       "exercise-options.ts",
     ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),

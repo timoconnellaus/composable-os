@@ -3,12 +3,23 @@
 // versions. Built on the web base layer. What an exercise may hold is the host's (a refused save
 // shows its words); how many programs use each is the host's (`x.programs.bankUsage`). Adding
 // and editing are offered as the host says this person may (`access.mine`, ADR 1001): a coach
-// adds, and edits nothing. The add and edit form has no design yet and stays below the view.
+// adds, and edits nothing. The add and edit form has no design yet and stays below the view, as do
+// the filter by training type and the exercises with no type (stage 93 step 1, ADR 1270), each
+// with the type its old theme suggests for a coach to confirm: nothing is set silently.
 import {
+  areaLabel,
+  areaOptions,
+  defaultMeasure,
   EXERCISE_OPTIONS,
+  isBodyArea,
+  isTrainingType,
   type ProgramsHooks,
   type RecordOut,
+  suggestedType,
+  typeLabel,
+  typeOptions,
 } from "@composable-os/pack-programs/client";
+import { t } from "@composable-os/pack-programs/messages";
 import { useMemo, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
@@ -34,6 +45,12 @@ const labelOf = (options: readonly { value: string; label: string }[], v: unknow
 const said = (field: Choice, v: unknown) =>
   list(v)
     .map((x) => labelOf(EXERCISE_OPTIONS[field], x) || x)
+    .join(", ");
+const typeSaid = (v: unknown) => (isTrainingType(v) ? typeLabel(v) : "");
+const areasSaid = (v: unknown) =>
+  list(v)
+    .filter(isBodyArea)
+    .map((a) => areaLabel(a))
     .join(", ");
 const programsUsing = (n: number | undefined) =>
   n === undefined ? "" : n === 1 ? "1 program" : `${n} programs`;
@@ -67,7 +84,11 @@ export function bankProps(
     programLines: items.map((e) => ({
       id: e.id,
       title: String(e.values.name ?? ""),
-      types: [labelOf(MEASURES, e.values.measure), said("bodyAreas", e.values.bodyAreas)]
+      types: [
+        labelOf(MEASURES, e.values.measure),
+        typeSaid(e.values.type) || t("gym.programs.noType"),
+        areasSaid(e.values.area),
+      ]
         .filter(Boolean)
         .join(" · "),
       summary: said("equipment", e.values.equipment) || "None",
@@ -81,6 +102,9 @@ export function bankProps(
     summary13: open
       ? [
           labelOf(MEASURES, v.measure),
+          [typeSaid(v.type) || t("gym.programs.noType"), typeSaid(v.secondType)]
+            .filter(Boolean)
+            .join(" and "),
           labelOf(LEVELS, v.level),
           usage.has(open.id) ? `used in ${programsUsing(usage.get(open.id))}` : "",
         ]
@@ -94,7 +118,7 @@ export function bankProps(
       .map((note, i) => ({ id: String(i + 1), note })),
     measure: labelOf(MEASURES, v.measure),
     equipment: said("equipment", v.equipment) || "None",
-    bodyAreas: said("bodyAreas", v.bodyAreas),
+    bodyAreas: areasSaid(v.area),
     theme2: said("theme", v.theme),
     // Easier versions, this one, then harder ones, in order.
     steps: open
@@ -118,6 +142,7 @@ export function ExerciseBank({
   const [search, setSearch] = useState("");
   const [equipment, setEquipment] = useState<string | null>(null);
   const [bodyArea, setBodyArea] = useState<string | null>(null);
+  const [type, setType] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const bank = programs.useBank(search);
   const all = programs.useBank();
@@ -129,18 +154,21 @@ export function ExerciseBank({
       found.filter(
         (e) =>
           (!equipment || list(e.values.equipment).includes(equipment)) &&
-          (!bodyArea || list(e.values.bodyAreas).includes(bodyArea)) &&
+          (!bodyArea || list(e.values.area).includes(bodyArea)) &&
+          (!type ||
+            (type === "none" ? !isTrainingType(e.values.type) : e.values.type === type)) &&
           (!level || e.values.level === level),
       ),
-    [found, equipment, bodyArea, level],
+    [found, equipment, bodyArea, type, level],
   );
   const ids = items.map((e) => e.id);
-  const may = programs.useBankAccess(ids);
+  const untyped = (all.data?.items ?? []).filter((e) => !isTrainingType(e.values.type));
+  const may = programs.useBankAccess([...new Set([...ids, ...untyped.map((e) => e.id)])]);
   const usage = programs.useBankUsage(ids);
   const open = (all.data?.items ?? []).find((e) => e.id === openId) ?? null;
   const close = () => setOpenId(null);
   const chooser = (
-    field: Choice,
+    options: readonly { value: string; label: string }[],
     every: string,
     value: string | null,
     set: (v: string | null) => void,
@@ -152,7 +180,7 @@ export function ExerciseBank({
     options: (
       <>
         <SelectItem value="all">{every}</SelectItem>
-        {EXERCISE_OPTIONS[field].map((o) => (
+        {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}
           </SelectItem>
@@ -160,10 +188,20 @@ export function ExerciseBank({
       </>
     ),
   });
-  const byEquipment = chooser("equipment", "All equipment", equipment, setEquipment);
-  const byArea = chooser("bodyAreas", "All body areas", bodyArea, setBodyArea);
-  const byLevel = chooser("level", "All levels", level, setLevel);
+  const byEquipment = chooser(EXERCISE_OPTIONS.equipment, "All equipment", equipment, setEquipment);
+  const byArea = chooser(areaOptions(), "All body areas", bodyArea, setBodyArea);
+  const byLevel = chooser(EXERCISE_OPTIONS.level, "All levels", level, setLevel);
+  const byType = chooser(
+    [...typeOptions(), { value: "none", label: t("gym.programs.noType") }],
+    t("gym.programs.allTypes"),
+    type,
+    setType,
+  );
   const video = String(open?.values.video ?? "");
+  const refresh = () => {
+    bank.refetch?.();
+    all.refetch?.();
+  };
   return (
     <div className="grid gap-4" data-testid="exercise-bank">
       <BankView
@@ -199,6 +237,19 @@ export function ExerciseBank({
         }}
       />
       {/* Under the view, inside its body's padding (the page gives none around a designed screen). */}
+      <div className="grid gap-3 px-6">
+        <div className="max-w-56">
+          <Select {...byType.select}>
+            <SelectTrigger aria-label={t("gym.programs.trainingType")}>
+              <SelectValue placeholder={t("gym.programs.allTypes")} />
+            </SelectTrigger>
+            <SelectContent>{byType.options}</SelectContent>
+          </Select>
+        </div>
+        {untyped.length ? (
+          <UntypedList programs={programs} exercises={untyped} may={may.change} onDone={refresh} />
+        ) : null}
+      </div>
       {editing ? (
         <div className="px-6 pb-8">
           <ExerciseForm
@@ -207,8 +258,7 @@ export function ExerciseBank({
             bank={all.data?.items ?? []}
             onDone={() => {
               setEditing(null);
-              bank.refetch?.();
-              all.refetch?.();
+              refresh();
             }}
           />
         </div>
@@ -235,6 +285,11 @@ function ExerciseForm({
   const [video, setVideo] = useState(String(v.video ?? ""));
   const [cues, setCues] = useState(String(v.cues ?? ""));
   const [measure, setMeasure] = useState(String(v.measure ?? "reps"));
+  const [type, setType] = useState<string>(isTrainingType(v.type) ? v.type : "");
+  const [secondType, setSecondType] = useState<string>(
+    isTrainingType(v.secondType) ? v.secondType : "",
+  );
+  const [areas, setAreas] = useState<string[]>(list(v.area).filter(isBodyArea));
   const [easier, setEasier] = useState<string[]>((v.easier as string[] | null) ?? []);
   const [harder, setHarder] = useState<string[]>((v.harder as string[] | null) ?? []);
   const [error, setError] = useState<string | null>(null);
@@ -246,6 +301,9 @@ function ExerciseForm({
       video: video.trim() || null,
       cues: cues.trim() || null,
       measure,
+      type: type || null,
+      secondType: secondType && secondType !== type ? secondType : null,
+      area: areas.length ? areas : null,
       easier: easier.length ? easier : null,
       harder: harder.length ? harder : null,
     };
@@ -281,6 +339,62 @@ function ExerciseForm({
             onChange={(e) => setCues(e.target.value)}
           />
         </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="exercise-type">{t("gym.programs.trainingType")}</FieldLabel>
+          <Select
+            value={type}
+            onValueChange={(next) => {
+              setType(next);
+              // A new exercise is measured as its type is, until someone says otherwise.
+              if (!exercise) setMeasure(defaultMeasure(next));
+              if (secondType === next) setSecondType("");
+            }}
+          >
+            <SelectTrigger id="exercise-type">
+              <SelectValue placeholder={t("gym.programs.noType")} />
+            </SelectTrigger>
+            <SelectContent>
+              {typeOptions().map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="exercise-second-type">{t("gym.programs.secondType")}</FieldLabel>
+          <Select
+            value={secondType || "none"}
+            onValueChange={(next) => setSecondType(next === "none" ? "" : next)}
+          >
+            <SelectTrigger id="exercise-second-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">{t("gym.programs.noSecondType")}</SelectItem>
+              {typeOptions()
+                .filter((o) => o.value !== type)
+                .map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <FieldSet className="gap-1">
+          <FieldLegend variant="label" className="mb-0 text-muted-foreground text-xs">
+            {t("gym.programs.bodyAreas")}
+          </FieldLegend>
+          <Picker
+            label={t("gym.programs.bodyAreas")}
+            placeholder={t("gym.programs.oneOrTwoAreas")}
+            options={areaOptions()}
+            value={areas}
+            onValueChange={(next) => setAreas(next.slice(-2))}
+          />
+        </FieldSet>
         <Field className="gap-1">
           <FieldLabel htmlFor="exercise-measure">Measured by</FieldLabel>
           <Select value={measure} onValueChange={setMeasure}>
@@ -325,6 +439,65 @@ function ExerciseForm({
             Cancel
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The exercises with no training type, each with the type its old theme suggests: a coach who may
+ * change it confirms the suggestion with one press, or opens it to choose another.
+ */
+function UntypedList({
+  programs,
+  exercises,
+  may,
+  onDone,
+}: {
+  programs: Pick<ProgramsHooks, "useUpdateExercise">;
+  exercises: RecordOut[];
+  may: ReadonlySet<string>;
+  onDone: () => void;
+}) {
+  const update = programs.useUpdateExercise();
+  return (
+    <Card data-testid="exercises-no-type">
+      <CardHeader>
+        <CardTitle>
+          {t("gym.programs.noType")} ({exercises.length})
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-2 text-sm">
+        {exercises.map((e) => {
+          const suggested = suggestedType(e.values.theme);
+          return (
+            <div key={e.id} className="flex flex-wrap items-center gap-3">
+              <span className="min-w-48">{String(e.values.name ?? "")}</span>
+              {suggested ? (
+                <span className="text-muted-foreground">
+                  {t("gym.programs.suggestedType", { type: typeLabel(suggested) })}
+                </span>
+              ) : null}
+              {suggested && may.has(e.id) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={update.isPending}
+                  onClick={async () => {
+                    await update.mutateAsync({
+                      object: "programs.exercise",
+                      id: e.id,
+                      values: { type: suggested },
+                    });
+                    onDone();
+                  }}
+                >
+                  {t("gym.programs.useSuggestedType", { type: typeLabel(suggested) })}
+                </Button>
+              ) : null}
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
   );
