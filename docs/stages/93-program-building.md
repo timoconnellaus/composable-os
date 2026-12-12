@@ -717,7 +717,7 @@ to 27).
 
 - **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 
-- **Step 2** — not built — needs: step 1 — Progressions and each person's step
+- **Step 2** — in progress — branch `stage-93-step-2-progressions` — Progressions and each person's level
 
 - **Step 3** — not built — needs: step 2 — Assessments and results
 

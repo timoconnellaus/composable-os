@@ -21,7 +21,7 @@
 import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
-import { LAYOUT_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
+import { LAYOUT_SCHEMA, PROGRESSION_LEVELS_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
 import {
   assign,
   bankUsage,
@@ -29,12 +29,17 @@ import {
   draft,
   exercisesUpsert,
   history,
+  levelCounts,
+  levelMove,
+  levelSet,
+  levels,
   logAdd,
   logRemove,
   logUpdate,
   programGet,
   programSave,
   progress,
+  progressionWrite,
   screenClass,
   sessionComplete,
   sessionGet,
@@ -499,6 +504,116 @@ export default defineExtension({
         ["key"],
       ],
     },
+    // A progression and each person's level on it (stage 93 step 2, ADR 1270): an ordered list of
+    // levels, each a bank exercise; one position per person and progression; every change a move.
+    progression: {
+      label: "Progression",
+      plural: "Progressions",
+      icon: "trending-up",
+      titleField: "name",
+      byHand: { label: "New progression", fields: ["name", "ladder"] },
+      description:
+        "An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, " +
+        "full). A program item names one, and each person does their own level.",
+      place: { key: "programs", order: 24 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        description: { type: "longText", label: "Description" },
+        ladder: {
+          type: "document",
+          label: "Levels",
+          required: true,
+          description:
+            "2 to 12 levels in order, each a bank exercise, with the standard to move on.",
+          schema: PROGRESSION_LEVELS_SCHEMA,
+        },
+      },
+      // Every signed-in member reads a progression's name and levels, as the bank (ADR 0447).
+      signedIn: { read: ["name", "description", "ladder"] },
+    },
+    position: {
+      label: "Level",
+      plural: "Levels",
+      icon: "signal",
+      titleField: "label",
+      description:
+        "One person's current level on one progression. Changed only by the level operations; " +
+        "every change is a move.",
+      place: { key: "programs", order: 25 },
+      fields: {
+        label: { type: "text", label: "Level", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        progression: {
+          type: "relation",
+          label: "Progression",
+          to: "programs.progression",
+          required: true,
+        },
+        level: { type: "number", label: "Level", required: true, min: 1, max: 12, step: 1 },
+        changedBy: { type: "user", label: "Changed by (coach)" },
+        changedByName: { type: "text", label: "Changed by" },
+        changedAt: { type: "datetime", label: "Changed" },
+      },
+      unique: [{ fields: ["person", "progression"] }],
+      customer: {
+        field: "person",
+        read: ["label", "progression", "level", "changedByName", "changedAt"],
+        write: [],
+      },
+      timelineLinks: ["person"],
+      indexes: [["progression", "level"]],
+    },
+    move: {
+      label: "Level change",
+      plural: "Level changes",
+      icon: "history",
+      titleField: "label",
+      description:
+        "One change of a person's level on a progression: from, to, who and why. A position's history.",
+      place: { key: "programs", order: 26 },
+      fields: {
+        label: { type: "text", label: "Change", required: true },
+        person: { type: "relation", label: "Person", to: "person", required: true },
+        progression: {
+          type: "relation",
+          label: "Progression",
+          to: "programs.progression",
+          required: true,
+        },
+        from: { type: "number", label: "From level", min: 1, max: 12, step: 1 },
+        to: { type: "number", label: "To level", required: true, min: 1, max: 12, step: 1 },
+        byUser: { type: "user", label: "By (coach)" },
+        byName: { type: "text", label: "By" },
+        byRole: {
+          type: "select",
+          label: "By whom",
+          required: true,
+          options: [
+            { value: "coach", label: "A coach" },
+            { value: "member", label: "Themselves" },
+          ],
+        },
+        reason: {
+          type: "select",
+          label: "Why",
+          required: true,
+          options: [
+            { value: "set", label: "Set" },
+            { value: "up", label: "Up a level" },
+            { value: "down", label: "Down a level" },
+          ],
+        },
+        note: { type: "text", label: "Note" },
+        at: { type: "datetime", label: "When", required: true },
+      },
+      customer: {
+        field: "person",
+        read: ["label", "progression", "from", "to", "byName", "byRole", "reason", "note", "at"],
+        write: [],
+      },
+      timelineLinks: ["person"],
+      indexes: [["person", "progression", "at"]],
+    },
     log: {
       label: "Logged set",
       plural: "Logged sets",
@@ -524,6 +639,20 @@ export default defineExtension({
         item: { type: "text", label: "Item", description: "The item's label: A1." },
         setNumber: { type: "number", label: "Set number", min: 1, max: 30, step: 1 },
         level: { type: "number", label: "Level taken", min: 1, max: 5, step: 1 },
+        progression: {
+          type: "relation",
+          label: "Progression",
+          to: "programs.progression",
+          description: "The progression a set of a progression item was on (stage 93 step 2).",
+        },
+        progressionLevel: {
+          type: "number",
+          label: "Progression level",
+          min: 1,
+          max: 12,
+          step: 1,
+          description: "The person's level on that progression when they did the set.",
+        },
         date: { type: "date", label: "Date", required: true },
         targetReps: { type: "number", label: "Target reps", min: 0, max: 999, step: 1 },
         targetSeconds: { type: "number", label: "Target seconds", min: 0, max: 7200, step: 1 },
@@ -579,6 +708,8 @@ export default defineExtension({
           "item",
           "setNumber",
           "level",
+          "progression",
+          "progressionLevel",
           "date",
           "targetReps",
           "targetSeconds",
@@ -743,14 +874,22 @@ export default defineExtension({
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; builds and changes client programs (shared templates) and assigns them to their " +
-        "clients, and adds to the exercise bank; no other clients, and no class programs.",
+        "them; sets and moves their levels on progressions; builds and changes client programs " +
+        "(shared templates) and assigns them to their clients, and adds to the exercise bank " +
+        "and the progressions; no other clients, and no class programs.",
       permissions: ["programs:coach", "programs:assign", "programs:bank"],
-      read: ["programs.assignment", "programs.session", "programs.exercise"],
+      read: [
+        "programs.assignment",
+        "programs.session",
+        "programs.exercise",
+        "programs.progression",
+      ],
       looksAfter: {
         "programs.assignment": "person",
         "programs.session": "person",
         "programs.log": "person",
+        "programs.position": "person",
+        "programs.move": "person",
       },
       writes: {
         "programs.program": {
@@ -760,6 +899,8 @@ export default defineExtension({
           change: { any: true },
         },
         "programs.exercise": { create: true },
+        // Progressions as the bank: a coach adds one, and changes none already there.
+        "programs.progression": { create: true },
       },
     },
   },
@@ -780,6 +921,11 @@ export default defineExtension({
     programSave,
     programGet,
     screenClass,
+    progressionWrite,
+    levelSet,
+    levelMove,
+    levels,
+    levelCounts,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

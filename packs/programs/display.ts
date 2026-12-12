@@ -191,6 +191,17 @@ function laneLevel(l: Level, name: (id: string) => string): LaneLevel {
 
 export function laneMovement(item: Item, name: (id: string) => string): LaneMovement {
   const ex = (p: Prescription) => laneExercise(p, name);
+  // A progression is shown once resolved for the wall (`resolveProgressions`, every level it
+  // covers); one not resolved has nothing to draw.
+  if (item.kind === "progression")
+    return {
+      label: item.label,
+      name: item.name ?? "",
+      kind: "all",
+      everyone: [],
+      levels: [],
+      notes: [],
+    };
   if (item.kind === "all")
     return {
       label: item.label,

@@ -146,6 +146,8 @@ One session: its plan, the bank exercises it uses with the person's last numbers
 | `logged[].exercise` | string or null | yes |   |   |
 | `logged[].setNumber` | number or null | yes |   |   |
 | `logged[].level` | number or null | yes |   |   |
+| `logged[].progression` | string or null | yes |   | An item naming a progression: which one |
+| `logged[].progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `logged[].target` | object | yes |   |   |
 | `logged[].target.reps` | number or null | yes |   |   |
 | `logged[].target.seconds` | number or null | yes |   |   |
@@ -228,6 +230,7 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 | `item` | string | yes | min length 1, max length 6 |   |
 | `exerciseId` | string |   | min length 1, max length 64 |   |
 | `level` | integer |   | ≥ 1, ≤ 5 |   |
+| `progressionLevel` | integer |   | ≥ 1, ≤ 12 | An item naming a progression: the level done, when not the person's own (default) |
 | `setNumber` | integer | yes | ≥ 1, ≤ 30 |   |
 | `actual` | object | yes |   |   |
 | `actual.reps` | integer |   | ≥ 0, ≤ 999 |   |
@@ -246,6 +249,8 @@ Log one set done on a session: the item (A1), the exercise when the item has mor
 | `exercise` | string or null | yes |   |   |
 | `setNumber` | number or null | yes |   |   |
 | `level` | number or null | yes |   |   |
+| `progression` | string or null | yes |   | An item naming a progression: which one |
+| `progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `target` | object | yes |   |   |
 | `target.reps` | number or null | yes |   |   |
 | `target.seconds` | number or null | yes |   |   |
@@ -318,6 +323,8 @@ Change a logged set's numbers, effort or note. A member changes their own sets o
 | `exercise` | string or null | yes |   |   |
 | `setNumber` | number or null | yes |   |   |
 | `level` | number or null | yes |   |   |
+| `progression` | string or null | yes |   | An item naming a progression: which one |
+| `progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `target` | object | yes |   |   |
 | `target.reps` | number or null | yes |   |   |
 | `target.seconds` | number or null | yes |   |   |
@@ -402,6 +409,8 @@ Every set a person logged of one exercise, oldest first (date, set, level, targe
 | `sets[].exercise` | string or null | yes |   |   |
 | `sets[].setNumber` | number or null | yes |   |   |
 | `sets[].level` | number or null | yes |   |   |
+| `sets[].progression` | string or null | yes |   | An item naming a progression: which one |
+| `sets[].progressionLevel` | number or null | yes |   | The progression's level the set was done at |
 | `sets[].target` | object | yes |   |   |
 | `sets[].target.reps` | number or null | yes |   |   |
 | `sets[].target.seconds` | number or null | yes |   |   |
@@ -596,6 +605,8 @@ Make or change a program from structured data: how an agent loads a coach's prog
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
 | `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
 | `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
+| `program.weeks[].sessions[].blocks[].items[].progression` | object |   |   | A progression's levels instead of exercises: each person does their own level's exercise |
+| `program.weeks[].sessions[].blocks[].items[].name` | string |   | min length 1, max length 80 | The movement's name, shown above it |
 | `program.weeks[].sessions[].blocks[].items[].notes` | array of object |   | at most 10 | At most ten notes |
 | `program.weeks[].sessions[].blocks[].notes` | array of object |   | at most 10 | At most ten notes |
 | `program.weeks[].sessions[].blocks[].notes[].text` | string | yes | min length 1, max length 800 |   |
@@ -671,6 +682,8 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `program.weeks[].sessions[].blocks[].items[].label` | string | yes | min length 1, max length 6 | Its label as written (A1, B3, B4: numbers may skip); unique in its block |
 | `program.weeks[].sessions[].blocks[].items[].exercises` | array of object |   | at least 1, at most 3 | For everyone: one exercise, or two or three done together. Beside levels: what everyone does whatever level they take |
 | `program.weeks[].sessions[].blocks[].items[].levels` | array of object |   | at least 1, at most 5 | Up to five levels, each its own number; a member takes one |
+| `program.weeks[].sessions[].blocks[].items[].progression` | object |   |   | A progression's levels instead of exercises: each person does their own level's exercise |
+| `program.weeks[].sessions[].blocks[].items[].name` | string |   | min length 1, max length 80 | The movement's name, shown above it |
 | `program.weeks[].sessions[].blocks[].items[].notes` | array of object |   | at most 10 | At most ten notes |
 | `program.weeks[].sessions[].blocks[].notes` | array of object |   | at most 10 | At most ten notes |
 | `program.weeks[].sessions[].blocks[].notes[].text` | string | yes | min length 1, max length 800 |   |
@@ -761,6 +774,174 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.pages[].groups[].rows[].gap` | array of number |   |   |   |
 | `session.pages[].notes` | array of string | yes |   | Notes written for everyone in the class |
 | `page` | number | yes |   |   |
+
+### progressionWrite
+
+Make a progression, or change one: a name and its levels in order, 2 to 12, each an exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the first. Each exercise is named by its bank id or its exact bank name (case, spaces and punctuation aside); a name the bank does not have, or has twice, is refused, never guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; without, a progression of the same name is changed rather than made twice. A program item names it next, through x.programs.programSave. Example: { name: "Front lever", levels: [{ exercise: "Tuck front lever", moveOn: "3 x 10 s" }, { exercise: "Straddle front lever" }] }
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:bank` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string |   | min length 1, max length 64 | The progression to change |
+| `name` | string | yes | min length 1, max length 120 |   |
+| `description` | string |   | max length 2000 |   |
+| `levels` | array of object | yes | at least 2, at most 12 |   |
+| `levels[].exercise` | string | yes | min length 1, max length 200 | The level's bank exercise: its id, or its exact name (case and punctuation aside) |
+| `levels[].label` | string |   | min length 1, max length 60 | Its own name, if not the exercise's |
+| `levels[].moveOn` | string |   | min length 1, max length 200 | The standard to move up from it: 3 x 10 s clean |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `outcome` | `"made"`, `"changed"`, `"unchanged"` | yes |   |   |
+
+### levelSet
+
+Set a person's level on a progression, their starting level included: a coach's to set, at any level of it. Writes a move (who, from, to) the coaches see. Returns the position.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string | yes | min length 1, max length 64 |   |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+| `level` | integer | yes | ≥ 1, ≤ 12 | The level, 1 the progression's first |
+| `note` | string |   | max length 300 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `progressionName` | string or null | yes |   |   |
+| `level` | number | yes |   |   |
+| `levels` | number | yes |   | How many levels the progression has |
+| `exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `changedByName` | string or null | yes |   |   |
+| `changedAt` | string or null | yes |   |   |
+
+### levelMove
+
+Move a person up one level on a progression, or down one. A member moves only their own: up one, or back down one to undo their own last move up. A coach moves anyone's up or down one (x.programs.levelSet sets any level). The starting level is the coach's to set: with none set, nobody moves it. Writes a move the coaches see. Returns the position.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+| `direction` | `"up"`, `"down"` | yes |   |   |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `progressionId` | string | yes |   |   |
+| `progressionName` | string or null | yes |   |   |
+| `level` | number | yes |   |   |
+| `levels` | number | yes |   | How many levels the progression has |
+| `exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `changedByName` | string or null | yes |   |   |
+| `changedAt` | string or null | yes |   |   |
+
+### levels
+
+A person's levels on their progressions, each with its history of moves, newest first. A member reads their own; staff name the person. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff`, `customer` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `personId` | string |   | min length 1, max length 64 | Staff: the person. A member is always themselves. |
+| `progressionId` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `positions` | array of object | yes |   |   |
+| `positions[].progressionId` | string | yes |   |   |
+| `positions[].progressionName` | string or null | yes |   |   |
+| `positions[].level` | number | yes |   |   |
+| `positions[].levels` | number | yes |   | How many levels the progression has |
+| `positions[].exerciseId` | string or null | yes |   | The bank exercise at this level |
+| `positions[].changedByName` | string or null | yes |   |   |
+| `positions[].changedAt` | string or null | yes |   |   |
+| `positions[].moves` | array of object | yes |   |   |
+| `positions[].moves[].id` | string | yes |   |   |
+| `positions[].moves[].progressionId` | string or null | yes |   |   |
+| `positions[].moves[].from` | number or null | yes |   |   |
+| `positions[].moves[].to` | number or null | yes |   |   |
+| `positions[].moves[].byName` | string or null | yes |   |   |
+| `positions[].moves[].byRole` | string or null | yes |   |   |
+| `positions[].moves[].reason` | string or null | yes |   |   |
+| `positions[].moves[].note` | string or null | yes |   |   |
+| `positions[].moves[].at` | string or null | yes |   |   |
+
+### levelCounts
+
+For a program item that names a progression: where its people are. A class program: how many of the people of its class types (those who logged a set on one of their latest 400 sessions) are at each level, and how many have no level set. A person's program: each person it is assigned to, with their level and when they reached it. Staff only. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `programId` | string | yes | min length 1, max length 64 |   |
+| `progressionId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `kind` | `"class"`, `"personal"` | yes |   |   |
+| `progression` | object | yes |   |   |
+| `progression.id` | string | yes |   |   |
+| `progression.name` | string | yes |   |   |
+| `progression.levels` | array of object | yes |   |   |
+| `progression.levels[].level` | number | yes |   |   |
+| `progression.levels[].exerciseId` | string | yes |   |   |
+| `counts` | array of object | yes |   | A class program: people at each level (levels with none included) |
+| `counts[].level` | number | yes |   |   |
+| `counts[].people` | number | yes |   |   |
+| `notSet` | number | yes |   | A class program: its people with no level set |
+| `people` | array of object | yes |   | A person's program: each person it is assigned to |
+| `people[].personId` | string | yes |   |   |
+| `people[].name` | string or null | yes |   |   |
+| `people[].level` | number or null | yes |   |   |
+| `people[].since` | string or null | yes |   | When they reached it |
 
 ## Automations
 

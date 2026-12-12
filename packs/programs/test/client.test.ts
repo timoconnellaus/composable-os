@@ -214,6 +214,8 @@ describe("past sessions", () => {
     item: "A1",
     exercise: row,
     setNumber: 1,
+    progression: null,
+    progressionLevel: null,
     level: null,
     target: { reps: 8, seconds: null, load: 20 },
     actual: { reps: 8, seconds: null, load: 20 },

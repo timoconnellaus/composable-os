@@ -122,7 +122,9 @@ export type BuilderHooks = ListHooks &
     | "useRestoreVersion"
     | "useVersions"
     | "useWorkingCopy"
-  >;
+  > &
+  // Optional: a host without progressions (and the pictures) has none to offer.
+  Partial<Pick<ProgramsHooks, "useProgressions">>;
 
 /** The builder's screen in the product's admin (stage 47): the list, or the program it has open. */
 export function ProgramWorkspace({
@@ -173,6 +175,8 @@ export function ProgramEditor({
   const copy = programs.useWorkingCopy(programId);
   const bankPage = programs.useBank();
   const own = programs.useExercises(copy.layout ? exercisesIn(copy.layout) : []);
+  // Present or not for the whole life of the screen, so the hooks keep their order.
+  const progressions = programs.useProgressions?.() ?? [];
   const versions = programs.useVersions(programId);
   const offered = programs.usePublishOffered(programId);
   const publish = programs.usePublish();
@@ -547,6 +551,7 @@ export function ProgramEditor({
       faults={faults}
       change={change}
       useBankSearch={searchBank}
+      progressions={progressions}
       onAddToBank={addToBank}
       onShow={(at) => setPlace({ week: at.week, session: at.session ?? 0 })}
       notSaved={

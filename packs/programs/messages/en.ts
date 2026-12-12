@@ -535,6 +535,11 @@ export const WORDS: Record<string, string> = {
   "gym.programs.suggestedType": "Suggested: {type}",
   "gym.programs.useSuggestedType": "Use {type}",
   "gym.programs.oneOrTwoAreas": "Pick one or two body areas",
+  "gym.programs.levelsFromTo": "Levels {from} to {to}",
+  "gym.programs.addAProgressionTo": "Add a progression to block {block}",
+  "gym.programs.firstLevelOf": "First level of {name}",
+  "gym.programs.lastLevelOf": "Last level of {name}",
+  "gym.programs.setsForALevelOf": "Sets for another level of {name}",
 };
 
 /** The words for a key, with each {name} filled from the values given (nothing for a value not given). */

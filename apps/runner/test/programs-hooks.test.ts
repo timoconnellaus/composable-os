@@ -256,6 +256,7 @@ describe("the hooks against the host", () => {
         "useProgramAccess",
         "usePrograms",
         "useProgress",
+        "useProgressions",
         "usePublish",
         "usePublishOffered",
         "usePublishedVersion",

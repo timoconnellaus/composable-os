@@ -143,6 +143,38 @@ const LEVEL = z.object({
     ),
 });
 
+const PROGRESSION = z
+  .object({
+    progression: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe(
+        "The progression: its id, or its exact name (case and punctuation aside). Make it first " +
+          "with x.programs.progressionWrite; a name not found is a problem, never guessed",
+      ),
+    from: z.number().int().min(1).max(12).describe("The first level this week covers"),
+    to: z.number().int().min(1).max(12).describe("The last level this week covers"),
+    levels: z
+      .array(
+        z.object({
+          level: z.number().int().min(1).max(12).describe("The progression's level, 1 its first"),
+          sets: z.array(SET).min(1).max(12).describe("The sets a person at this level does"),
+          rx: z.string().trim().min(1).max(160).optional().describe("The target as written"),
+          note: z.string().trim().min(1).max(300).optional(),
+        }),
+      )
+      .min(1)
+      .max(12)
+      .describe(
+        "The sets for each level. A person at a level with none does the nearest level below's",
+      ),
+  })
+  .describe(
+    "A progression's levels instead of exercises: each person does their own level's exercise",
+  );
+
 const ITEM = z
   .object({
     label: z
@@ -166,9 +198,19 @@ const ITEM = z
       .max(5)
       .optional()
       .describe("Up to five levels, each its own number; a member takes one"),
+    progression: PROGRESSION.optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .optional()
+      .describe("The movement's name, shown above it"),
     notes: NOTES,
   })
-  .describe("One item of a block: exercises for everyone, levels, or both (at least one)");
+  .describe(
+    "One item of a block: exercises for everyone, levels, or both (at least one); or a progression alone",
+  );
 
 const BLOCK = z.object({
   label: z.string().trim().min(1).max(4).describe("A, B, …; unique in its session"),
@@ -312,8 +354,15 @@ const clean = <T extends object>(value: T): T =>
 export function layoutOf(
   data: ProgramData,
   bank: readonly BankExercise[],
+  progressions: readonly { id: string; name: string }[] = [],
 ): { layout: Layout; problems: ProgramProblem[] } {
   const find = bankLookup(bank);
+  const findProgression = (named: string): string | null => {
+    const byId = progressions.find((p) => p.id === named);
+    if (byId) return byId.id;
+    const hits = progressions.filter((p) => norm(p.name) === norm(named));
+    return hits.length === 1 ? (hits[0] as { id: string }).id : null;
+  };
   const problems: ProgramProblem[] = [];
   const prescription = (p: z.infer<typeof PRESCRIPTION>, path: string): Prescription => {
     const found = find(p.exercise);
@@ -353,6 +402,47 @@ export function layoutOf(
               ...(block.loading ? { loading: block.loading } : {}),
               items: block.items.map((item, i): Item => {
                 const iat = `${bat}.items.${i}`;
+                if (item.progression) {
+                  const g = item.progression;
+                  const found = findProgression(g.progression);
+                  if (!found) {
+                    const twice = progressions.filter((x) => norm(x.name) === norm(g.progression));
+                    problems.push({
+                      path: `${iat}.progression`,
+                      message: twice.length
+                        ? `${twice.length} progressions are called "${g.progression}": name it by its id`
+                        : `no progression is called "${g.progression}": make it first with x.programs.progressionWrite`,
+                    });
+                  }
+                  if (item.exercises?.length || item.levels?.length) {
+                    problems.push({
+                      path: iat,
+                      message: `item ${item.label} names a progression: it has no other exercises or levels`,
+                    });
+                  }
+                  if (g.from > g.to) {
+                    problems.push({ path: `${iat}.progression`, message: "from is after to" });
+                  }
+                  return {
+                    kind: "progression",
+                    label: item.label,
+                    ...(item.name ? { name: item.name } : {}),
+                    progression: found ?? g.progression,
+                    from: g.from,
+                    to: g.to,
+                    levels: g.levels
+                      .map((l) =>
+                        clean({
+                          level: l.level,
+                          sets: l.sets.map((x) => clean({ ...x }) as SetTarget),
+                          rx: l.rx,
+                          note: l.note,
+                        }),
+                      )
+                      .sort((a, b) => a.level - b.level),
+                    ...notesOf(item.notes),
+                  };
+                }
                 const everyone = item.exercises?.map((p, k) =>
                   prescription(p, `${iat}.exercises.${k}`),
                 );
@@ -366,6 +456,7 @@ export function layoutOf(
                   return {
                     kind: "all",
                     label: item.label,
+                    ...(item.name ? { name: item.name } : {}),
                     exercises: everyone ?? [],
                     ...notesOf(item.notes),
                   };
@@ -383,6 +474,7 @@ export function layoutOf(
                 return {
                   kind: "levels",
                   label: item.label,
+                  ...(item.name ? { name: item.name } : {}),
                   ...(everyone?.length ? { exercises: everyone } : {}),
                   levels,
                   ...notesOf(item.notes),
@@ -449,20 +541,40 @@ export function dataOf(
           ...(b.rounds ? { rounds: b.rounds } : {}),
           ...(b.roundsText ? { roundsText: b.roundsText } : {}),
           ...(b.loading ? { loading: b.loading } : {}),
-          items: b.items.map((i) => ({
-            label: i.label,
-            ...(i.exercises?.length ? { exercises: i.exercises.map(p) } : {}),
-            ...(i.kind === "levels"
+          items: b.items.map((i) =>
+            i.kind === "progression"
               ? {
-                  levels: i.levels.map((l) => ({
-                    level: l.level,
-                    exercises: levelExercises(l).map(p),
-                    ...(l.mode === "one" ? {} : { mode: l.mode }),
-                  })),
+                  label: i.label,
+                  ...(i.name ? { name: i.name } : {}),
+                  progression: {
+                    progression: i.progression,
+                    from: i.from,
+                    to: i.to,
+                    levels: i.levels.map((l) => ({
+                      level: l.level,
+                      sets: l.sets.map((x) => ({ ...x })),
+                      ...(l.rx ? { rx: l.rx } : {}),
+                      ...(l.note ? { note: l.note } : {}),
+                    })),
+                  },
+                  ...notes(i.notes),
                 }
-              : {}),
-            ...notes(i.notes),
-          })),
+              : {
+                  label: i.label,
+                  ...(i.name ? { name: i.name } : {}),
+                  ...(i.exercises?.length ? { exercises: i.exercises.map(p) } : {}),
+                  ...(i.kind === "levels"
+                    ? {
+                        levels: i.levels.map((l) => ({
+                          level: l.level,
+                          exercises: levelExercises(l).map(p),
+                          ...(l.mode === "one" ? {} : { mode: l.mode }),
+                        })),
+                      }
+                    : {}),
+                  ...notes(i.notes),
+                },
+          ),
           ...notes(b.notes),
         })),
         ...notes(s.notes),
