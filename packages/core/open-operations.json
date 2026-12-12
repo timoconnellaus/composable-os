@@ -947,6 +947,18 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.levelMove",
+      "audiences": ["staff", "customer"],
+      "risk": "write",
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.levels",
+      "audiences": ["staff", "customer"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.logAdd",
       "audiences": ["staff", "customer"],
       "risk": "write",
