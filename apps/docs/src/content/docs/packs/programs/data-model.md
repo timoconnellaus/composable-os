@@ -87,7 +87,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 21 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
-| Indexes | `kind` |
+| Indexes | `kind`; `person`; `classType` |
 
 ### Fields
 
@@ -95,11 +95,18 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
 | `kind` | `select` | Kind | yes | one of `class`, `client`, `course`; default `"client"` |   |
+| `person` | `relation` | For |   | to `person` | Whose program it is, for a client program written for one person. Left empty, a client program is one to reuse: it can be given to several people unchanged. |
+| `classType` | `relation` | Class |   | to `bookings.classtype` | The class a class program is written for. |
 | `theme` | `text` | Theme |   |   |   |
 | `guidance` | `longText` | Guidance for coaches |   |   | For whoever runs it. Never shown to members. |
 | `layout` | `document` | Layout | yes |   | Weeks of sessions of blocks of items, each item bank exercises with typed sets, or up to five levels; notes for coaches unless marked as shown to members. |
 | `importKey` | `text` | Import key |   | read-only | The key it was saved under (its document's name in the source): one program per key. |
 | `importedHash` | `text` | Imported content |   | read-only | What was last saved under its key, so a save again never overwrites an edit. |
+
+### Relations
+
+- `person` → `person`
+- `classType` → `bookings.classtype`
 
 ### Behaviour declarations
 

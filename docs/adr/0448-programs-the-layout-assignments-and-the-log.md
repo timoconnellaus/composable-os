@@ -292,3 +292,35 @@ Where this ADR says D1, read the client's Postgres schema, which the host reache
 Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
 the code as they are. Costs once measured on D1 are held as statements and round trips
 (`meterDatabase()`); D1's rows-read counts are gone.
+
+## Amended 2026-12-12 (the sheet): whose program it is, a block's name, and where a person stands
+
+The program builder was redrawn as "the sheet" (the owner, 2026-12-12; stage 93's note of that
+day). Three things changed in the data and the operations, each the least that the design needs:
+
+- **A program says who it was written for.** `programs.program` gains two optional relations:
+  `person` (a client program written for one person) and `classType` (the class a class program
+  is written for). A client program with no person is one to reuse: it can be given to several
+  people unchanged. Neither changes who a program may be assigned to; an assignment still names
+  its own person or class type, and the builder's assign sheet starts from the program's. The
+  class's current program, which a new class program starts from a copy of, is the one its
+  latest live assignment follows.
+- **A block has a name beside its letter** ("A Strength"): `name`, optional, in the layout's
+  block and in the program data shape (`programSave`, `programGet`).
+- **Where one person stands on an exercise is a read in the host:** `x.programs.standing`
+  (staff and the coach role, risk read). From the person's logged sets of the last 90 days it
+  answers, for each exercise named, the measure (an estimated one-rep max by Epley's formula,
+  a single rep taken as lifted; else the most reps, or the longest hold or time), the latest
+  day's figure, how far it has moved, the figures day by day and the latest days as history, and
+  each percentage asked for as kilograms of that one-rep max to the nearest 2.5 kg. The builder
+  draws it beside each exercise of one person's program; no screen works a figure out from raw
+  sets. `history` and `progress` were considered and do not cover it: neither answers a trend,
+  an estimate or a percentage in kilograms. Stage 93's `profile` (chart G) is a different read,
+  over training types and goals, and is still to build.
+
+A new program's layout (a copy of another program on the days chosen, made harder by a rule, its
+weeks named by their phases) is made by the pack's client (`startingLayout`) and saved by
+`record.create`, as every builder edit is one of `layoutEdits` saved by `record.update`: the
+layout schema stays the rule. Proof: `packs/programs/test/standing.test.ts`, `sheet.test.ts`,
+`apps/runner/test/programs-history.test.ts` and `programs-coach.test.ts`, and
+`apps/app/e2e/programs.spec.ts`.

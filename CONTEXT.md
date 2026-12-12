@@ -3728,7 +3728,26 @@ A plan of weeks of sessions of blocks of items, stored as one layout document: a
 the same object and the same schema. Publishable: coaches edit the working copy, people are given
 a version. A program is data, made and changed through the pack's operations (the builder, or an
 agent over MCP with `x.programs.programSave`); it has no text form (ADR 0448, amended 2026-12-09).
+It may say who it was written for: one person, or a class; a client program written for nobody
+is one to reuse (ADR 0448, amended 2026-12-12).
 _Avoid_: programme, plan (alone), workout, program text, shorthand
+
+**Level** (Programs)
+One rung of a ladder of exercises that get harder, each with its own sets: tuck, advanced tuck,
+straddle, full. Today a coach types an item's levels in the builder (up to five), and a member
+takes one. From stage 93 a progression is a library record of ordered levels, a program item
+names it with the levels it covers, and each person has their own level on it. The owner chose
+the word on 2026-12-12; stage 93's spec, written before, says "step" for the same thing. An
+exercise's own `level` (beginner to advanced) is a different field of the bank.
+_Avoid_: step (a step is a stage's build step, or a step of an automation), rung, stage
+
+**Standing** (Programs)
+Where one person stands on one exercise, worked out by the host from the sets they logged in the
+last 90 days (`x.programs.standing`): an estimated one-rep max for a loaded exercise, else their
+most reps or longest hold; the latest figure, how far it has moved, and its history. The builder
+shows it beside each exercise of that person's program. Staff and coaches only.
+_Avoid_: progress (a person's `progress` is their sets and sessions at a glance), profile (stage
+93's training profile)
 
 **Assignment** (Programs)
 A published version of a program given to a person or to a class type from a start date. It pins

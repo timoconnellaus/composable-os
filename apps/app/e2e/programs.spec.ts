@@ -54,8 +54,6 @@ async function startProgram(page: Page, client: string, title: string, staff: bo
   await page.getByRole("option", { name: client }).click();
   await form.getByRole("button", { name: "Blank" }).click();
   await form.getByLabel("Name", { exact: true }).fill(title);
-  if (process.env.SHOTS)
-    await page.screenshot({ path: `${process.env.SHOTS}/new-person.png`, fullPage: true });
   await form.getByRole("radio", { name: "1 session a week" }).click();
   // Eight weeks come filled in with their phases; this one is a week long.
   await expect(form.getByTestId("phase-strip")).toContainText("Base");
@@ -179,8 +177,6 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await card.getByRole("button", { name: "Who sees the note" }).filter({ visible: true }).click();
   await expect(card).toContainText("For members");
   await saved(builder);
-  if (process.env.SHOTS)
-    await page.screenshot({ path: `${process.env.SHOTS}/session-person.png`, fullPage: true });
   // A second week, filled from the first (the session's menu).
   await builder.getByRole("button", { name: "Week", exact: true }).click();
   await builder.getByRole("button", { name: "Week 1" }).first().click();

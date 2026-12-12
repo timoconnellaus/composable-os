@@ -116,12 +116,28 @@ describe("where a person stands, in words", () => {
   const bench: Standing = {
     exerciseId: "rec_bench",
     measure: "oneRepMax",
-    latest: { date: "2026-12-03", value: 80, reps: 1, load: 80, seconds: null, tested: true, best: true },
+    latest: {
+      date: "2026-12-03",
+      value: 80,
+      reps: 1,
+      load: 80,
+      seconds: null,
+      tested: true,
+      best: true,
+    },
     change: { by: 10, since: "2026-09-21" },
     trend: [70, 75, 77.5, 80],
     history: [
       { date: "2026-12-03", value: 80, reps: 1, load: 80, seconds: null, tested: true, best: true },
-      { date: "2026-11-19", value: 72.9, reps: 5, load: 62.5, seconds: null, tested: false, best: false },
+      {
+        date: "2026-11-19",
+        value: 72.9,
+        reps: 5,
+        load: 62.5,
+        seconds: null,
+        tested: false,
+        best: false,
+      },
     ],
     loads: [{ percent: 75, kg: 60 }],
   };
@@ -144,12 +160,36 @@ describe("where a person stands, in words", () => {
     const rows: Standing = {
       exerciseId: "rec_row",
       measure: "reps",
-      latest: { date: "2026-12-09", value: 12, reps: 12, load: null, seconds: null, tested: false, best: true },
+      latest: {
+        date: "2026-12-09",
+        value: 12,
+        reps: 12,
+        load: null,
+        seconds: null,
+        tested: false,
+        best: true,
+      },
       change: { by: 0, since: "2026-11-01" },
       trend: [12, 12],
       history: [
-        { date: "2026-12-09", value: 12, reps: 12, load: null, seconds: null, tested: false, best: true },
-        { date: "2026-11-01", value: 12, reps: 12, load: null, seconds: null, tested: false, best: false },
+        {
+          date: "2026-12-09",
+          value: 12,
+          reps: 12,
+          load: null,
+          seconds: null,
+          tested: false,
+          best: true,
+        },
+        {
+          date: "2026-11-01",
+          value: 12,
+          reps: 12,
+          load: null,
+          seconds: null,
+          tested: false,
+          best: false,
+        },
       ],
       loads: [],
     };
@@ -157,10 +197,22 @@ describe("where a person stands, in words", () => {
     const hold: Standing = {
       ...rows,
       measure: "seconds",
-      latest: { date: "2026-12-09", value: 6, reps: null, load: null, seconds: 6, tested: false, best: false },
+      latest: {
+        date: "2026-12-09",
+        value: 6,
+        reps: null,
+        load: null,
+        seconds: 6,
+        tested: false,
+        best: false,
+      },
       change: { by: -2, since: "2026-11-14" },
     };
-    expect(standingWords(hold)).toMatchObject({ figure: "0:06", change: "↓ 0:02", tail: "since Nov" });
+    expect(standingWords(hold)).toMatchObject({
+      figure: "0:06",
+      change: "↓ 0:02",
+      tail: "since Nov",
+    });
     expect(
       standingWords({ ...rows, measure: null, latest: null, change: null, trend: [], history: [] }),
     ).toBeNull();
@@ -220,8 +272,20 @@ describe("a new program", () => {
       forClass: true,
     });
     expect(blank.weeks.map((w) => [w.label, w.sessions.map((s) => [s.name, s.day])])).toEqual([
-      ["Base", [["Monday", 1], ["Friday", 5]]],
-      [undefined, [["Monday", 1], ["Friday", 5]]],
+      [
+        "Base",
+        [
+          ["Monday", 1],
+          ["Friday", 5],
+        ],
+      ],
+      [
+        undefined,
+        [
+          ["Monday", 1],
+          ["Friday", 5],
+        ],
+      ],
     ]);
     expect(validateDocument(LAYOUT_SCHEMA, blank).ok).toBe(true);
     const person = startingLayout({ weeks: 1, phases: [""], days: spreadDays(3), forClass: false });
@@ -244,13 +308,27 @@ describe("a new program", () => {
     });
     // The source's weeks, its last one again for the third; a day with no session there is blank.
     expect(copy.weeks.map((w) => w.sessions.map((s) => [s.name, s.day, s.blocks.length]))).toEqual([
-      [["Monday", 2, 1], ["Thursday", 4, 1], ["Saturday", 6, 0]],
-      [["Monday", 2, 1], ["Thursday", 4, 0], ["Saturday", 6, 0]],
-      [["Monday", 2, 1], ["Thursday", 4, 0], ["Saturday", 6, 0]],
+      [
+        ["Monday", 2, 1],
+        ["Thursday", 4, 1],
+        ["Saturday", 6, 0],
+      ],
+      [
+        ["Monday", 2, 1],
+        ["Thursday", 4, 0],
+        ["Saturday", 6, 0],
+      ],
+      [
+        ["Monday", 2, 1],
+        ["Thursday", 4, 0],
+        ["Saturday", 6, 0],
+      ],
     ]);
     const items = copy.weeks[0]?.sessions[0]?.blocks[0]?.items ?? [];
     // 2.5% more of the one-rep max, five seconds more on a hold, and reps left as they are.
-    expect(items[0]).toMatchObject({ exercises: [{ sets: [{ percent: 77.5 }, { percent: 77.5 }] }] });
+    expect(items[0]).toMatchObject({
+      exercises: [{ sets: [{ percent: 77.5 }, { percent: 77.5 }] }],
+    });
     expect(items[1]).toMatchObject({ levels: [{ exercise: { sets: [{ seconds: 15 }] } }] });
     expect(items[2]).toMatchObject({ exercises: [{ sets: [{ reps: 10 }] }] });
     expect(validateDocument(LAYOUT_SCHEMA, copy).ok).toBe(true);

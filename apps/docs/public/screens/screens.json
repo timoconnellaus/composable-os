@@ -57,7 +57,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "1f428571b818a3c5"
+    "fingerprint": "701a782cb110c39c"
   },
   "bookings-staff-timetable": {
     "skin": "web",
@@ -429,103 +429,103 @@
     "skin": "web",
     "width": 1280,
     "height": 1435,
-    "fingerprint": "1e556dd0b9fd7ca9"
+    "fingerprint": "24755b5a92ad1555"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1024,
-    "height": 884,
-    "fingerprint": "9116a2ea12e6799b"
+    "height": 1064,
+    "fingerprint": "cc99f54eec6435e3"
   },
   "programs-class-today": {
     "skin": "web",
     "width": 880,
     "height": 1230,
-    "fingerprint": "8f1a1f3552e5d3d4"
+    "fingerprint": "37f7f511fe1865d4"
   },
   "programs-coach-client": {
     "skin": "web",
     "width": 880,
     "height": 919,
-    "fingerprint": "95f1355ed5624828"
+    "fingerprint": "dc2e60f26f368c13"
   },
   "programs-history": {
     "skin": "web",
     "width": 880,
     "height": 1267,
-    "fingerprint": "02929fdde345faf6"
+    "fingerprint": "aa336cc2e1f9d237"
   },
   "programs-native-class-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ea13e4a5f0b24c2d"
+    "fingerprint": "ca4749416dea7209"
   },
   "programs-native-coach-client": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f1cd99ed6c4b5556"
+    "fingerprint": "1f2e45a41f635c72"
   },
   "programs-native-history": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "50293e618805a78d"
+    "fingerprint": "4287da1703c7376c"
   },
   "programs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a6839ac1ec6443f7"
+    "fingerprint": "5c4adf2adaa6e297"
   },
   "programs-native-progress": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "18df6d4a73e865bb"
+    "fingerprint": "20bab378b7ae627c"
   },
   "programs-native-session": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a9908641ce1f2455"
+    "fingerprint": "ff5a235545b59c5f"
   },
   "programs-native-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "13abac2bc9248972"
+    "fingerprint": "3cdbf44920da2acd"
   },
   "programs-parts": {
     "skin": "web",
     "width": 1024,
     "height": 355,
-    "fingerprint": "90c306ff1312b493"
+    "fingerprint": "e2eb539a40b4b591"
   },
   "programs-progress": {
     "skin": "web",
     "width": 820,
     "height": 1256,
-    "fingerprint": "d10075bff9295a71"
+    "fingerprint": "343d72b1fb9572ec"
   },
   "programs-screen-class": {
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "1400f56145f676e0"
+    "fingerprint": "0e0d17f591a71a18"
   },
   "programs-session": {
     "skin": "web",
     "width": 820,
     "height": 1568,
-    "fingerprint": "c43bba33ce71b693"
+    "fingerprint": "f58795759a123c0f"
   },
   "programs-today": {
     "skin": "web",
     "width": 880,
     "height": 1708,
-    "fingerprint": "c263866a37f73c53"
+    "fingerprint": "1b330fb2e7e6e9d1"
   },
   "rostering-away": {
     "skin": "web",
@@ -675,25 +675,25 @@
     "skin": "web",
     "width": 1024,
     "height": 925,
-    "fingerprint": "8385e9ec9b042083"
+    "fingerprint": "099a5dbe72e733d4"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "21ffe87f7fbcded8"
+    "fingerprint": "6cfc262d9a78e574"
   },
   "signage-tv": {
     "skin": "web",
     "width": 1280,
     "height": 730,
-    "fingerprint": "8a9abeb8df58652f"
+    "fingerprint": "5427bb68b9753b2e"
   },
   "signage-views": {
     "skin": "web",
     "width": 1264,
     "height": 1073,
-    "fingerprint": "595e2096f9f66762"
+    "fingerprint": "b9ab3e5eca1e9b1d"
   },
   "ticketing-checkout": {
     "skin": "web",
@@ -856,6 +856,12 @@
     "width": 640,
     "height": 528,
     "fingerprint": "fe2da38a223adfd9"
+  },
+  "ui-kbd": {
+    "skin": "web",
+    "width": 480,
+    "height": 68,
+    "fingerprint": "57c21ae6265c9b0e"
   },
   "ui-label": {
     "skin": "web",
@@ -1101,7 +1107,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "7a18964dde3a5d78"
+    "fingerprint": "298170d8115c53e8"
   },
   "ui-week": {
     "skin": "web",
