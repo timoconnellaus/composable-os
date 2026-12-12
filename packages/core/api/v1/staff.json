@@ -131604,6 +131604,214 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.exercisesUpsert",
+      "description": "Add exercises to the bank, or change ones already in it, many at once: what loading a gym's programs starts with, before x.programs.programSave names them. Each is matched by id, or else by its exact name (case, spaces and punctuation aside); a name the bank has twice is a problem, never guessed. Give each its training type (one of ten, with an optional second that is never the same) and one or two body areas. A new exercise left without a measure is measured as its type is (strength: weight and reps; skill: a hold). Only the fields given change. Answers each as made, changed or unchanged; with dryRun, says so and writes nothing. Run it twice with the same input and the second run changes nothing. Example: { exercises: [{ name: \"Back squat\", type: \"strength\", area: [\"legs\"] }] } (Extension tool from Programs 0.1.0.)",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "The bank exercise to change, by id; left out, matched by name"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "Its name. Matched case, spaces and punctuation aside; never guessed"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "strength",
+                    "power",
+                    "muscle",
+                    "muscularEndurance",
+                    "conditioning",
+                    "aerobicEndurance",
+                    "skill",
+                    "mobility",
+                    "stability",
+                    "recovery"
+                  ],
+                  "description": "The main kind of training it is: strength, power, muscle, muscularEndurance, conditioning, aerobicEndurance, skill, mobility, stability or recovery"
+                },
+                "secondType": {
+                  "type": "string",
+                  "enum": [
+                    "strength",
+                    "power",
+                    "muscle",
+                    "muscularEndurance",
+                    "conditioning",
+                    "aerobicEndurance",
+                    "skill",
+                    "mobility",
+                    "stability",
+                    "recovery"
+                  ],
+                  "description": "Another kind it also is, never the main one"
+                },
+                "area": {
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "push",
+                      "pull",
+                      "legs",
+                      "core",
+                      "fullBody"
+                    ]
+                  },
+                  "description": "What it works, one or two of: push, pull, legs, core, fullBody"
+                },
+                "joints": {
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "description": "The gym's joints and regions for filtering: shoulders, wrists, hips"
+                },
+                "measure": {
+                  "type": "string",
+                  "enum": [
+                    "weight_reps",
+                    "reps",
+                    "time",
+                    "hold"
+                  ],
+                  "description": "What one set records. A new exercise left without it is measured as its type is"
+                },
+                "theme": {
+                  "type": "string",
+                  "maxLength": 40,
+                  "description": "The gym's own grouping: mobility, handstands"
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "beginner",
+                    "intermediate",
+                    "advanced"
+                  ]
+                },
+                "equipment": {
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "video": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "format": "uri",
+                  "description": "A link to a demo video"
+                },
+                "cues": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "description": "The coach's cues, one a line"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "Say what would happen, and write nothing"
+          }
+        },
+        "required": [
+          "exercises"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "id": {
+                  "description": "Its bank id; null on a dry run of a new one",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "outcome": {
+                  "type": "string",
+                  "enum": [
+                    "made",
+                    "changed",
+                    "unchanged",
+                    "problem"
+                  ]
+                },
+                "problem": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "id",
+                "outcome"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exercises",
+          "dryRun"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.programs.bankUsage",
+        "x.programs.classToday",
+        "x.programs.history",
+        "x.programs.programGet",
+        "x.programs.progress",
+        "x.programs.sessionGet",
+        "x.programs.today"
+      ],
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.history",
       "description": "Every set a person logged of one exercise, oldest first (date, set, level, target and what was done, effort), and their bests at it (heaviest load, most reps, longest time). A member reads their own; staff name the person. At most 2,000 sets; `capped` says when there were more. Read-only. (Extension tool from Programs 0.1.0.)",
       "risk": "read",

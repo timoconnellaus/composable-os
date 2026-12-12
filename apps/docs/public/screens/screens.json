@@ -57,7 +57,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "1f428571b818a3c5"
+    "fingerprint": "acd259de991ececa"
   },
   "bookings-staff-timetable": {
     "skin": "web",
@@ -428,104 +428,104 @@
   "programs-bank": {
     "skin": "web",
     "width": 1280,
-    "height": 1435,
-    "fingerprint": "1e556dd0b9fd7ca9"
+    "height": 1709,
+    "fingerprint": "03488909efc0dcb9"
   },
   "programs-builder": {
     "skin": "web",
     "width": 1024,
     "height": 911,
-    "fingerprint": "68230e4df2533733"
+    "fingerprint": "396c102372d60cd5"
   },
   "programs-class-today": {
     "skin": "web",
     "width": 880,
     "height": 1230,
-    "fingerprint": "8f1a1f3552e5d3d4"
+    "fingerprint": "3723628d371e4bc8"
   },
   "programs-coach-client": {
     "skin": "web",
     "width": 880,
     "height": 919,
-    "fingerprint": "95f1355ed5624828"
+    "fingerprint": "4306d2c6313287e7"
   },
   "programs-history": {
     "skin": "web",
     "width": 880,
     "height": 1267,
-    "fingerprint": "02929fdde345faf6"
+    "fingerprint": "fc8b39351e070beb"
   },
   "programs-native-class-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ea13e4a5f0b24c2d"
+    "fingerprint": "749bcc41d6e3ffec"
   },
   "programs-native-coach-client": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "f1cd99ed6c4b5556"
+    "fingerprint": "6dab95978064538d"
   },
   "programs-native-history": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "50293e618805a78d"
+    "fingerprint": "c5fea6068b76d8a5"
   },
   "programs-native-parts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a6839ac1ec6443f7"
+    "fingerprint": "64b1f1526c596b96"
   },
   "programs-native-progress": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "18df6d4a73e865bb"
+    "fingerprint": "630e357a407c3b4a"
   },
   "programs-native-session": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a9908641ce1f2455"
+    "fingerprint": "d88182500bc904ad"
   },
   "programs-native-today": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "13abac2bc9248972"
+    "fingerprint": "e6ede137c17e61cb"
   },
   "programs-parts": {
     "skin": "web",
     "width": 1024,
     "height": 355,
-    "fingerprint": "90c306ff1312b493"
+    "fingerprint": "63a2dd4af14cf6ac"
   },
   "programs-progress": {
     "skin": "web",
     "width": 820,
     "height": 1256,
-    "fingerprint": "d10075bff9295a71"
+    "fingerprint": "9aa3a3982e8767a2"
   },
   "programs-screen-class": {
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "1400f56145f676e0"
+    "fingerprint": "c980d3607d6752ea"
   },
   "programs-session": {
     "skin": "web",
     "width": 820,
     "height": 1568,
-    "fingerprint": "c43bba33ce71b693"
+    "fingerprint": "65359cfee0bfb32a"
   },
   "programs-today": {
     "skin": "web",
     "width": 880,
     "height": 1708,
-    "fingerprint": "c263866a37f73c53"
+    "fingerprint": "86b3c4491c170d07"
   },
   "rostering-away": {
     "skin": "web",
@@ -675,25 +675,25 @@
     "skin": "web",
     "width": 1024,
     "height": 925,
-    "fingerprint": "8385e9ec9b042083"
+    "fingerprint": "1d9311e57bfd4535"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "21ffe87f7fbcded8"
+    "fingerprint": "eeed5c76e82dae18"
   },
   "signage-tv": {
     "skin": "web",
     "width": 1280,
     "height": 730,
-    "fingerprint": "8a9abeb8df58652f"
+    "fingerprint": "fd930ec5546e3ece"
   },
   "signage-views": {
     "skin": "web",
     "width": 1264,
     "height": 1073,
-    "fingerprint": "595e2096f9f66762"
+    "fingerprint": "abd508bd7dcd136c"
   },
   "ticketing-checkout": {
     "skin": "web",
@@ -1101,7 +1101,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "7a18964dde3a5d78"
+    "fingerprint": "a23846d311f4fe00"
   },
   "ui-week": {
     "skin": "web",

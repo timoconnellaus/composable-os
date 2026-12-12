@@ -653,7 +653,11 @@ export function emptyLayout(): Layout {
  * What a new set is made from: the exercise's measure, or the bank entry with its measure and
  * training type (stage 93 step 1), whose type suggests the set's rest.
  */
-export type NewSetFrom = string | null | undefined | { measure?: string | null; type?: string | null };
+export type NewSetFrom =
+  | string
+  | null
+  | undefined
+  | { measure?: string | null; type?: string | null };
 
 /**
  * A set as a new one starts: 8 reps, or 30 seconds for time, 20 for a hold; with the rest its

@@ -4579,9 +4579,30 @@ _Avoid_: share link, draft link
 
 (Programs)
 
-One exercise of a gym's bank: a name, a demo video, cues, theme, level, equipment, body areas,
-how a set of it is measured (weight and reps, reps, time, hold), and easier and harder versions.
-Every program is built from the bank; every signed-in member reads it.
+One exercise of a gym's bank: a name, a demo video, cues, theme, level, equipment, its training
+type and an optional second, one or two body areas, joints and regions, how a set of it is
+measured (weight and reps, reps, time, hold), and easier and harder versions. Every program is
+built from the bank; every signed-in member reads it.
+
+### Training type
+
+(Programs)
+
+The kind of training an exercise is: one of ten fixed keys (Strength, Power, Muscle, Muscular
+endurance, Conditioning, Aerobic endurance, Skill, Mobility, Stability and balance, Recovery and
+prehab), the same in every gym. Each carries behaviour: a new exercise's measure, what an
+assessment of it records, a new set's rest, and where it charts. An exercise has one, and an
+optional second that is never the same (ADR 1270). A product may rename a label, not a key.
+_Avoid_: theme (the gym's own grouping), category
+
+### Body area
+
+(Programs)
+
+What an exercise works: one or two of push, pull, legs, core and full body, a fixed list a set
+counts evenly across (ADR 1270).
+_Avoid_: joints and regions (the gym's editable list of shoulders, wrists, hips…, for filtering
+the bank and never charted; once called body areas)
 
 ### Program
 

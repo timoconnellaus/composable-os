@@ -22,7 +22,6 @@ import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
 import { LAYOUT_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
-import { areaOptions, typeOptions } from "./training.ts";
 import {
   assign,
   bankUsage,
@@ -41,6 +40,7 @@ import {
   sessionGet,
   today,
 } from "./tools.ts";
+import { areaOptions, typeOptions } from "./training.ts";
 
 export {
   type Item,

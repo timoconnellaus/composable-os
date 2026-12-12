@@ -24,7 +24,7 @@ Each drawn with dummy data.
 
 Web. The exercise bank (stage 41; its view stage 96, BankView from the design): browse, search and filter the gym's exercises, open one to read it, add one, and edit one with its easier and harder versions. [The block](/reference/blocks/programs-bank/).
 
-<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="1280" height="1435" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="1280" height="2269" loading="lazy" decoding="async" />
 
 ### programs-builder
 

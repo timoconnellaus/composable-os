@@ -2908,13 +2908,17 @@ set against its target, one row per set and person (`unique` on `person` and `se
 retried or doubled save changes the set instead of logging it twice). Its tools compose the host's
 operations: `assign`, `today`, `sessionGet`, `classToday`, `logAdd`, `logUpdate`, `logRemove` (a
 set ticked by mistake, to the Trash: `my.delete` for its person), `sessionComplete`, `history`,
-`progress`, and, for staff,
+`progress`, and, for staff, `exercisesUpsert` (the bank in bulk: by id or exact name, made,
+changed or unchanged, `dryRun`; stage 93 step 1, ADR 1270),
 `draft` (a working copy from a brief, with the `extract` model role), `programSave` (a whole program as
 data, `program-data.ts`: each exercise by its bank id or exact bank name, never guessed, problems
 named by path; with a key, one program per key and a coach's edit since kept; with `dryRun`,
 nothing written) and `programGet` (the same data back). Programs are data with no text form: an
 agent loads a coach's documents through these over MCP (ADR 0448, amended 2026-12-09). An item of
-the layout is for everyone, has levels, or both; a block has rounds, and the rounds as written. The staff side is declarations: the
+the layout is for everyone, has levels, or both; a block has rounds, and the rounds as written.
+An exercise has a training type (one of ten fixed keys, `training.ts`, each with its behaviour)
+and an optional second that the host refuses when it equals the first (`differ`, a platform rule
+any object may declare beside `requireOneOf`), and one or two of five body areas (ADR 1270). The staff side is declarations: the
 Training dashboard, saved views, the Person page's Training tab and panels. Its headless entry
 (`@composable-os/pack-programs/client`) holds the layout's pure edits, a self-saving working
 copy, a person's past sessions with their sets done of planned (`loadPastSessions`, over a

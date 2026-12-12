@@ -63,7 +63,11 @@ describe("exercisesUpsert", () => {
       ],
     };
     type Out = { exercises: { id: string | null; outcome: string }[] };
-    const dry = await run<Out>("x.programs.exercisesUpsert", { ...input, dryRun: true }, staff(admin));
+    const dry = await run<Out>(
+      "x.programs.exercisesUpsert",
+      { ...input, dryRun: true },
+      staff(admin),
+    );
     expect(dry.exercises.map((e) => e.outcome)).toEqual(["changed", "made"]);
     const first = await run<Out>("x.programs.exercisesUpsert", input, staff(admin));
     expect(first.exercises.map((e) => e.outcome)).toEqual(["changed", "made"]);

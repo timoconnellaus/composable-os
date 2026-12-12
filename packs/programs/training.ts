@@ -159,12 +159,18 @@ export function isBodyArea(value: unknown): value is BodyArea {
 }
 
 /** A type's label in the given words (the pack's, or a product's renaming of them). */
-export function typeLabel(type: TrainingType, words: Readonly<Record<string, string>> = TRAINING_WORDS): string {
+export function typeLabel(
+  type: TrainingType,
+  words: Readonly<Record<string, string>> = TRAINING_WORDS,
+): string {
   return words[`gym.programs.type.${type}`] ?? type;
 }
 
 /** A body area's label in the given words. */
-export function areaLabel(area: BodyArea, words: Readonly<Record<string, string>> = TRAINING_WORDS): string {
+export function areaLabel(
+  area: BodyArea,
+  words: Readonly<Record<string, string>> = TRAINING_WORDS,
+): string {
   return words[`gym.programs.area.${area}`] ?? area;
 }
 

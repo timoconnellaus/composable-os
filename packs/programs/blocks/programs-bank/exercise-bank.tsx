@@ -102,9 +102,6 @@ export function bankProps(
     summary13: open
       ? [
           labelOf(MEASURES, v.measure),
-          [typeSaid(v.type) || t("gym.programs.noType"), typeSaid(v.secondType)]
-            .filter(Boolean)
-            .join(" and "),
           labelOf(LEVELS, v.level),
           usage.has(open.id) ? `used in ${programsUsing(usage.get(open.id))}` : "",
         ]
@@ -119,7 +116,12 @@ export function bankProps(
     measure: labelOf(MEASURES, v.measure),
     equipment: said("equipment", v.equipment) || "None",
     bodyAreas: areasSaid(v.area),
-    theme2: said("theme", v.theme),
+    // The design's "Training type" line: the main type, and the second when there is one.
+    theme2: open
+      ? [typeSaid(v.type) || t("gym.programs.noType"), typeSaid(v.secondType)]
+          .filter(Boolean)
+          .join(", ")
+      : "",
     // Easier versions, this one, then harder ones, in order.
     steps: open
       ? [
@@ -155,8 +157,7 @@ export function ExerciseBank({
         (e) =>
           (!equipment || list(e.values.equipment).includes(equipment)) &&
           (!bodyArea || list(e.values.area).includes(bodyArea)) &&
-          (!type ||
-            (type === "none" ? !isTrainingType(e.values.type) : e.values.type === type)) &&
+          (!type || (type === "none" ? !isTrainingType(e.values.type) : e.values.type === type)) &&
           (!level || e.values.level === level),
       ),
     [found, equipment, bodyArea, type, level],

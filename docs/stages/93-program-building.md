@@ -715,7 +715,7 @@ Amended 2026-12-09: the owner added progress photos as step 3a, after assessment
 to 22); no other step's number or needs changed. He then confirmed its open points (decisions 23
 to 27).
 
-- **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`) — Training types and body areas
+- **Step 1** — in progress — branch `stage-93-step-1-training-types` — Training types and body areas
 
 - **Step 2** — not built — needs: step 1 — Progressions and each person's step
 

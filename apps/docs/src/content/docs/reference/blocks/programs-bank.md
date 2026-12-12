@@ -4,9 +4,9 @@ description: "The exercise bank (stage 41; its view stage 96, BankView from the 
 editUrl: false
 ---
 
-The exercise bank (stage 41; its view stage 96, BankView from the design): browse, search and filter the gym's exercises, open one to read it, add one, and edit one with its easier and harder versions. Built on the web base layer. What an exercise may hold is the host's (a refused save shows its words); how many programs use each is the host's (`x.programs.bankUsage`). Adding and editing are offered as the host says this person may (`access.mine`, ADR 1001): a coach adds, and edits nothing. The add and edit form has no design yet and stays below the view.
+The exercise bank (stage 41; its view stage 96, BankView from the design): browse, search and filter the gym's exercises, open one to read it, add one, and edit one with its easier and harder versions. Built on the web base layer. What an exercise may hold is the host's (a refused save shows its words); how many programs use each is the host's (`x.programs.bankUsage`). Adding and editing are offered as the host says this person may (`access.mine`, ADR 1001): a coach adds, and edits nothing. The add and edit form has no design yet and stays below the view, as do the filter by training type and the exercises with no type (stage 93 step 1, ADR 1270), each with the type its old theme suggests for a coach to confirm: nothing is set silently.
 
-<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="1280" height="1435" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="1280" height="2269" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
