@@ -101,7 +101,7 @@ export const SOLUTIONS: readonly Solution[] = [
         },
         {
           title: "Memberships and passes",
-          body: "Monthly memberships, unlimited or a number of classes a week or month, and passes bought once: class packs that expire, drop-ins, an intro offer one per person, and packs of one-to-one sessions. Members see what they have left, used up as they book classes, and change plan on your website: a dearer plan at once, a cheaper one from the next billing period. Staff pause a membership for a set time, with nothing charged meanwhile.",
+          body: "Monthly memberships, unlimited or a number of classes a week or month, and passes bought once: class packs that expire, drop-ins, an intro offer one per person, and packs of one-to-one sessions. Members see what they have left, used up as they book classes, and change plan on your website: a dearer plan at once, a cheaper one from the next billing period. Staff pause a membership for a set time, with nothing charged meanwhile. A plan can include every online course, online programs too, at no extra cost.",
           status: "built",
         },
         {
@@ -131,7 +131,7 @@ export const SOLUTIONS: readonly Solution[] = [
         },
         {
           title: "Online courses",
-          body: "Video lessons sold one at a time or in bundles, on your site and in your app, with progress. Only people who paid can play them. Your courses and students come across with an import.",
+          body: "Video lessons sold one at a time or in bundles, on your site and in your app, with progress. Only people who paid can play them. Your courses and students come across with an import. A training program can be sold as a course too.",
           status: "built",
         },
         {
@@ -146,7 +146,7 @@ export const SOLUTIONS: readonly Solution[] = [
         },
         {
           title: "Training programs",
-          body: "Programs built from your exercise bank, given to a member or a whole class, with every set logged against its target. Your coaches' existing programs are loaded from their documents.",
+          body: "Programs built from your exercise bank, given to a member or a whole class, with every set logged against its target. Your coaches' existing programs are loaded from their documents. A program can also be sold online, as a course: each member does its numbered sessions in order and picks their own starting level. The screens for setting one up and for picking a level are not built yet.",
           status: "built",
         },
         {
