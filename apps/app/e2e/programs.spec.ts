@@ -331,7 +331,8 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await bankScreen.getByLabel("Name").fill(added);
     await bankScreen.getByRole("button", { name: "Save" }).click();
     // The row draws its name at each width (ProgramLine and its phone design), one shown.
-    await expect(bankScreen.getByText(added).filter({ visible: true })).toBeVisible();
+    // It has no training type yet, so it is listed under "No type" too (stage 93 step 1).
+    await expect(bankScreen.getByText(added).filter({ visible: true }).first()).toBeVisible();
 
     // The builder: their client's program is listed, a class program is not; no draft or import.
     await openPlace(coach.page, "programs", "Programs");
@@ -628,11 +629,11 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     // The card names the new piece by its label, not its value.
     await expect(card.getByText(piece, { exact: true })).toBeVisible();
 
-    // A short list (body areas, seven) has an Add button for the admin.
+    // A short list (joints and regions, seven) has an Add button for the admin.
     await card.getByRole("button", { name: "Edit Details" }).click();
-    await card.getByRole("button", { name: "Add to Body areas" }).click();
-    await page.getByRole("combobox", { name: "Search body areas" }).fill("Neck");
-    await expect(page.getByRole("option", { name: "Add “Neck” to Body areas" })).toBeVisible();
+    await card.getByRole("button", { name: "Add to Joints and regions" }).click();
+    await page.getByRole("combobox", { name: "Search joints and regions" }).fill("Neck");
+    await expect(page.getByRole("option", { name: "Add “Neck” to Joints and regions" })).toBeVisible();
     await page.keyboard.press("Escape");
     await card.getByRole("button", { name: "Cancel" }).click();
 
@@ -641,7 +642,7 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     await open(member.page, `/x/programs.exercise/${bank.row}`);
     const theirs = member.page.getByTestId("record-fields");
     await theirs.getByRole("button", { name: "Edit Details" }).click();
-    await expect(theirs.getByRole("button", { name: "Add to Body areas" })).toHaveCount(0);
+    await expect(theirs.getByRole("button", { name: "Add to Joints and regions" })).toHaveCount(0);
     await theirs.getByRole("combobox", { name: /equipment/i }).click();
     await member.page.getByRole("combobox", { name: "Search equipment" }).fill("Foam roller");
     await expect(
