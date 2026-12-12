@@ -717,7 +717,7 @@ to 27).
 
 - **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 
-- **Step 2** — in progress — branch `stage-93-step-2-progressions` — Progressions and each person's level
+- **Step 2** — built — PR #901 — Progressions and each person's level: `programs.progression`, `position` and `move`; the layout's progression item resolved per person in `today`, `sessionGet`, `classToday` and `screenClass`; logged sets keep the level; `progressionWrite`, `levelSet`, `levelMove`, `levels`, `levelCounts` (the spec's step operations, named for levels); a minimal builder card; the Progressions library screen not built (needs an agreed frame); ADR 1270 amended
 
 - **Step 3** — not built — needs: step 2 — Assessments and results
 
