@@ -248,8 +248,9 @@ beforeAll(async () => {
   await run("extension.install", { id: "content", shipped: true }, staff(admin));
   await run("extension.install", { id: "courses", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
-  // Enrolments for a course, for a bundle, and a course subscription (stage 32a, ADR 0488).
-  expect(getObject(COURSE)?.access?.sources).toHaveLength(3);
+  // Enrolments for a course, for a bundle, a course subscription (stage 32a, ADR 0488), and a
+  // membership whose plan includes online courses (ADR 1280; nothing here without Memberships).
+  expect(getObject(COURSE)?.access?.sources).toHaveLength(4);
   expect(getObject("courses.plan")?.sellable?.recurring).toEqual({
     interval: "month",
     trialDays: "trialDays",

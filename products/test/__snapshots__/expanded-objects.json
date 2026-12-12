@@ -2313,6 +2313,14 @@
             "covers": "all",
             "plans": "courses.plan"
           }
+        },
+        {
+          "kind": "subscription",
+          "options": {
+            "covers": "all",
+            "plans": "memberships.plan",
+            "where": "includesOnline"
+          }
         }
       ]
     },
@@ -8297,6 +8305,11 @@
         "step": 1,
         "type": "number"
       },
+      "includesOnline": {
+        "description": "Members on this plan get every online course, online programs included, at no extra cost.",
+        "label": "Includes online courses",
+        "type": "boolean"
+      },
       "pauseMinDays": {
         "description": "Staff pause a membership for at least this long. Empty: 1 day.",
         "label": "Shortest pause (days)",
@@ -10035,7 +10048,7 @@
       ],
       "label": "New program"
     },
-    "description": "A plan of weeks of sessions, built from the bank: a class program, a client's own, or the sessions of an online course. Coaches edit the working copy; people are given a published version.",
+    "description": "A plan of weeks of sessions, built from the bank: a class program, a client's own, or an online program, sold as a course and done by each person from the day they join. Coaches edit the working copy; people are given a published version.",
     "fields": {
       "title": {
         "label": "Title",
@@ -10055,7 +10068,7 @@
             "value": "client"
           },
           {
-            "label": "Course",
+            "label": "Online",
             "value": "course"
           }
         ],
@@ -10065,6 +10078,57 @@
       "theme": {
         "label": "Theme",
         "type": "text"
+      },
+      "sessionsPerWeek": {
+        "description": "Online: how the sessions' suggested days are spread from the day a person joins.",
+        "label": "Sessions a week",
+        "max": 7,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "where": {
+        "label": "Where",
+        "options": [
+          {
+            "label": "At home",
+            "value": "home"
+          },
+          {
+            "label": "At the gym",
+            "value": "gym"
+          }
+        ],
+        "type": "select"
+      },
+      "startLevel": {
+        "description": "Online: how each person's starting level on a progression is set. A test on day 1 comes with assessments.",
+        "label": "Starting level",
+        "options": [
+          {
+            "label": "Each person picks",
+            "value": "pick"
+          },
+          {
+            "label": "A test on day 1",
+            "value": "test"
+          },
+          {
+            "label": "Everyone at level 1",
+            "value": "first"
+          }
+        ],
+        "type": "select"
+      },
+      "copiedFrom": {
+        "label": "Copied from",
+        "to": "programs.program",
+        "type": "relation"
+      },
+      "library": {
+        "description": "A named program to start others from, or to give to several people as it is.",
+        "label": "In the program library",
+        "type": "boolean"
       },
       "guidance": {
         "description": "For whoever runs it. Never shown to members.",
@@ -10709,6 +10773,9 @@
     "indexes": [
       [
         "kind"
+      ],
+      [
+        "library"
       ]
     ],
     "label": "Program",
@@ -10723,7 +10790,10 @@
         "kind",
         "theme",
         "guidance",
-        "layout"
+        "layout",
+        "sessionsPerWeek",
+        "where",
+        "startLevel"
       ]
     },
     "titleField": "title",
@@ -10745,7 +10815,9 @@
         "classType",
         "startDate",
         "endDate",
-        "state"
+        "state",
+        "numbered",
+        "startLevel"
       ],
       "write": []
     },
@@ -10809,6 +10881,30 @@
         "readOnly": true,
         "step": 1,
         "type": "number"
+      },
+      "numbered": {
+        "label": "Done in order",
+        "readOnly": true,
+        "type": "boolean"
+      },
+      "startLevel": {
+        "label": "Starting level",
+        "options": [
+          {
+            "label": "Each person picks",
+            "value": "pick"
+          },
+          {
+            "label": "A test on day 1",
+            "value": "test"
+          },
+          {
+            "label": "Everyone at level 1",
+            "value": "first"
+          }
+        ],
+        "readOnly": true,
+        "type": "select"
       },
       "state": {
         "label": "State",
@@ -10964,6 +11060,7 @@
         "classTypeName",
         "date",
         "week",
+        "number",
         "day",
         "position",
         "focus",
@@ -11044,6 +11141,13 @@
       "week": {
         "label": "Week",
         "max": 52,
+        "min": 1,
+        "readOnly": true,
+        "step": 1,
+        "type": "number"
+      },
+      "number": {
+        "label": "Session",
         "min": 1,
         "readOnly": true,
         "step": 1,
@@ -11741,6 +11845,7 @@
         "classTypeName",
         "date",
         "week",
+        "number",
         "day",
         "position",
         "focus",

@@ -125,6 +125,10 @@ The reasons are written elsewhere; read them, do not copy them here.
   (ten fixed keys) and body areas (five); the gym's old body areas are now "Joints and regions".
   Amended 2026-12-12: progressions, whose rungs the gym calls levels (never steps), and each
   person's level on one, which a coach sets and the member moves up one at a time.
+- [ADR 1280](../../docs/adr/1280-online-programs-and-membership-access.md): online programs (the
+  `course` kind, shown as Online), done from the day a person joins in numbered sessions, sold as
+  a course; a membership plan ticked "Includes online courses" gives every online course; the
+  program library and linked copies.
 - [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
 - The mockups in [`.kim/mockups/`](../../.kim/mockups/).
 

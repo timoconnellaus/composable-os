@@ -283,12 +283,28 @@ const SESSION = z.object({
 export const PROGRAM_DATA = z.object({
   title: z.string().trim().min(1).max(200),
   kind: z
-    .enum(["class", "client", "course"])
+    .enum(["class", "client", "course", "online"])
     .describe(
       "class: run in a class type's classes (a person assigns it to the class type); client: one " +
-        "person's own; course: an online course's sessions",
+        "person's own; online (stored and read back as course): done by each person on their " +
+        "own from the day they join, sold as a course",
     ),
   theme: z.string().trim().min(1).max(200).optional(),
+  sessionsPerWeek: z
+    .number()
+    .int()
+    .min(1)
+    .max(7)
+    .optional()
+    .describe("Online: sessions a week, which spreads the suggested days"),
+  where: z.enum(["home", "gym"]).optional().describe("Online: where it is done"),
+  startLevel: z
+    .enum(["pick", "test", "first"])
+    .optional()
+    .describe(
+      "Online: how a person's starting level on a progression is set: each picks, a test on " +
+        "day 1 (refused until assessments are built), or everyone at level 1",
+    ),
   guidance: z
     .string()
     .trim()
@@ -508,6 +524,9 @@ export function dataOf(
     kind: ProgramData["kind"];
     theme?: string | null;
     guidance?: string | null;
+    sessionsPerWeek?: number | null;
+    where?: string | null;
+    startLevel?: string | null;
   },
   layout: Layout,
 ): ProgramData {
@@ -522,6 +541,13 @@ export function dataOf(
     kind: values.kind,
     ...(values.theme ? { theme: values.theme } : {}),
     ...(values.guidance ? { guidance: values.guidance } : {}),
+    ...(values.sessionsPerWeek ? { sessionsPerWeek: values.sessionsPerWeek } : {}),
+    ...(values.where === "home" || values.where === "gym" ? { where: values.where } : {}),
+    ...(values.startLevel === "pick" ||
+    values.startLevel === "test" ||
+    values.startLevel === "first"
+      ? { startLevel: values.startLevel }
+      : {}),
     weeks: layout.weeks.map((w) => ({
       ...(w.label ? { label: w.label } : {}),
       sessions: w.sessions.map((s) => ({

@@ -195,6 +195,12 @@ export default defineExtension({
           // A running course subscription (stage 32a, ADR 0488): every live course, including
           // ones published later, while the host's subscription record says it gives access.
           { kind: "subscription", options: { plans: "courses.plan", covers: "all" } },
+          // A membership whose plan includes online programs (stage 93 step 19, ADR 1280): the
+          // business ticks the plans; with no Memberships installed it gives nothing.
+          {
+            kind: "subscription",
+            options: { plans: "memberships.plan", where: "includesOnline", covers: "all" },
+          },
         ],
       },
       indexes: [["theme"]],

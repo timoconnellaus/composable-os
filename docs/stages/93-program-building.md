@@ -863,7 +863,7 @@ to 27).
 
 - **Step 18** — not built — needs: step 6, the charts in use at a gym — Planned: the assistant checks a draft before publishing
 
-- **Step 19** — not built — needs: step 2, the Courses pack's sale and access — Online programs: the Online kind, numbered sessions, joining from a course sale or access (a membership too), levels picked by the member, reuse (added 2026-12-12, decisions 32 to 39)
+- **Step 19** — in progress — branch `stage-93-step-19-online` — Online programs: the Online kind, numbered sessions, joining from a course sale or access (a membership too), levels picked by the member, reuse (added 2026-12-12, decisions 32 to 39)
 
 ## Questions for the owner
 

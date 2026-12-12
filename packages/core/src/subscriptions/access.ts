@@ -6,8 +6,12 @@
 // Declared on the object it gives access to:
 //   access: { sources: [{ kind: "subscription", options: { plans: "courses.plan", covers: "all" } }] }
 //
-// - `plans`: the plan object, one of the same extension that declares `sellable.recurring`. Every
-//   record of it gives the access (a second course plan later covers the same).
+// - `plans`: the plan object, declaring `sellable.recurring`. Every record
+//   of it gives the access (a second course plan later covers the same). A plan object of another
+//   extension (Memberships' plans for Courses, ADR 1280) gives nothing while that extension is not
+//   installed.
+// - `where` (optional): a yes-or-no field of the plan; only plans with it on give the access (the
+//   membership plans a business chose to include online programs, ADR 1280).
 // - `covers: "all"`: every live record of the object, including ones added later. The only cover
 //   in 32a; a list of records is left for later.
 //
@@ -24,6 +28,7 @@ import { type RawBuilder, sql } from "kysely";
 import { liveViewOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
 import type { AccessSource, ObjectDefinition } from "../fields/types.ts";
+import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { type AccessQuery, registerAccessSource } from "../visibility/access.ts";
 import { PAST_DUE_GRACE_DAYS } from "./sweep.ts";
@@ -36,29 +41,49 @@ export const GIVING_STATES = ["trialing", "active", "past_due"] as const;
 const optionsOf = (source: AccessSource): Record<string, unknown> =>
   ("options" in source ? (source.options ?? {}) : {}) as Record<string, unknown>;
 
+/** The plan object a source names (ADR 0488; another extension's, ADR 1280). */
+function plansOf(source: AccessSource): string[] {
+  const plans = optionsOf(source).plans;
+  return typeof plans === "string" && plans ? [plans] : [];
+}
+
 function problems(object: ObjectDefinition, source: AccessSource): string[] {
   const options = optionsOf(source);
   const out: string[] = [];
   for (const key of Object.keys(options)) {
-    if (key !== "plans" && key !== "covers")
+    if (key !== "plans" && key !== "covers" && key !== "where")
       out.push(`a subscription source has no option "${key}"`);
   }
   if (options.covers !== "all") out.push('covers must be "all" (every live record)');
-  const plans = options.plans;
-  if (typeof plans !== "string" || !plans) {
+  const plans = plansOf(source);
+  if (!plans.length) {
     out.push("plans must name the plan object");
     return out;
   }
-  const plan = getObject(plans);
-  if (
-    !plan ||
-    !object.extension ||
-    plan.extension !== object.extension ||
-    plan.name === object.name
-  ) {
-    out.push(`plans "${plans}" must be another object of the same extension`);
-  } else if (!plan.sellable?.recurring) {
-    out.push(`plans "${plans}" must be a plan: an object whose sellable declares recurring`);
+  const where = options.where;
+  if (where !== undefined && (typeof where !== "string" || !where)) {
+    out.push("where must name a yes-or-no field of the plan");
+  }
+  for (const name of plans) {
+    const plan = getObject(name);
+    const ownExtension = object.extension !== undefined && name.startsWith(`${object.extension}.`);
+    if (!plan) {
+      // Another extension's plan gives nothing until that extension is installed (ADR 1280).
+      if (ownExtension || !object.extension) {
+        out.push(`plans "${name}" must be another object of the same extension`);
+      }
+      continue;
+    }
+    if (plan.name === object.name || !plan.extension || !object.extension) {
+      out.push(`plans "${name}" must be another object of the same extension`);
+    } else if (!plan.sellable?.recurring) {
+      out.push(`plans "${name}" must be a plan: an object whose sellable declares recurring`);
+    } else if (typeof where === "string" && where) {
+      const field = plan.fields.find((f) => f.name === where);
+      if (!field || field.fieldType !== "boolean") {
+        out.push(`where "${where}" must be a yes-or-no field of ${name}`);
+      }
+    }
   }
   return out;
 }
@@ -68,15 +93,15 @@ function givingSubscriptionSql(
   personId: string,
   planObject: string,
   now: string,
-): RawBuilder<{ id: string }> {
-  return sql<{ id: string }>`SELECT id FROM core_subscription
+): RawBuilder<{ id: string; plan_id: string }> {
+  return sql<{ id: string; plan_id: string }>`SELECT id, plan_id FROM core_subscription
     WHERE holder_person_id = ${personId}
       AND plan_object = ${planObject}
       AND state IN (${sql.join(GIVING_STATES.map((s) => sql`${s}`))})
       AND NOT (cancel_at_period_end AND current_period_end IS NOT NULL AND current_period_end <= ${now})
       AND NOT (cancel_at IS NOT NULL AND cancel_at <= ${now})
       AND NOT (state = 'past_due' AND failing_since IS NOT NULL AND failing_since <= ${pastDueLapsesBefore(now)})
-    LIMIT 1`;
+    LIMIT 20`;
 }
 
 /**
@@ -90,9 +115,31 @@ function pastDueLapsesBefore(now: string): string {
 
 async function holders(query: AccessQuery, source: AccessSource): Promise<ReadonlySet<string>> {
   if (problems(query.object, source).length) return new Set();
-  const plans = String(optionsOf(source).plans);
-  const rows = await givingSubscriptionSql(query.personId, plans, query.now).execute(query.db);
-  if (!rows.rows.length) return new Set();
+  const where = optionsOf(source).where;
+  let giving = false;
+  for (const name of plansOf(source)) {
+    const plan = getObject(name);
+    // A plan object not installed gives nothing (ADR 1280).
+    if (!plan) continue;
+    const rows = await givingSubscriptionSql(query.personId, name, query.now).execute(query.db);
+    if (!rows.rows.length) continue;
+    if (typeof where !== "string" || !where) {
+      giving = true;
+      break;
+    }
+    // Only the plans the business chose: the plan record's yes-or-no field is on (ADR 1280).
+    const field = plan.fields.find((f) => f.name === where);
+    const column = field ? viewColumnOf(field) : null;
+    if (!column) continue;
+    const ids = rows.rows.map((r) => String(r.plan_id));
+    const chosen = await sql<{ id: string }>`SELECT id FROM ${sql.table(plan.source)}
+      WHERE id IN ${jsonList(ids)} AND ${sql.ref(column)} = true LIMIT 1`.execute(query.db);
+    if (chosen.rows.length) {
+      giving = true;
+      break;
+    }
+  }
+  if (!giving) return new Set();
   // covers "all": every live record of the object, and only those. The ids are checked against
   // the object's live rows (its published ones, for an object the public reads as published), so
   // a trashed, unpublished or made-up id is never answered "held" (review of 32a).
