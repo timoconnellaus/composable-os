@@ -633,7 +633,9 @@ test("an admin adds a piece of equipment while editing an exercise", async ({
     await card.getByRole("button", { name: "Edit Details" }).click();
     await card.getByRole("button", { name: "Add to Joints and regions" }).click();
     await page.getByRole("combobox", { name: "Search joints and regions" }).fill("Neck");
-    await expect(page.getByRole("option", { name: "Add “Neck” to Joints and regions" })).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: "Add “Neck” to Joints and regions" }),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await card.getByRole("button", { name: "Cancel" }).click();
 
