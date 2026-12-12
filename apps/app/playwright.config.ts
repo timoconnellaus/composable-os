@@ -80,6 +80,8 @@ export default defineConfig({
     // `pnpm dev`): otherwise the run refuses to start, rather than write into another checkout's
     // database when several sessions run e2e on one machine. Pick a free port with E2E_PORT.
     reuseExistingServer: !process.env.CI && process.env.E2E_REUSE_SERVER === "1",
-    timeout: 120_000,
+    // The dev server builds before it answers; with several factory items running e2e at once it
+    // can take longer than two minutes to start (s39-4), so it gets five.
+    timeout: 300_000,
   },
 });
