@@ -147,6 +147,13 @@ const PROGRESS = 222;
 const LADDER = 34 + 150 + 130;
 const LADDER_PERSON = 60 + 150 + PROGRESS;
 
+/**
+ * Words edited in place that may run to more than a line (a warm-up, a note, a focus): they wrap
+ * inside their place. InlineEdit draws its words on one line, so a long line ran off a phone's
+ * edge.
+ */
+const WRAPS = "max-w-full text-left whitespace-normal [&>span]:min-w-0 [&>span]:shrink";
+
 /** One exercise of the bank as a picker lists it. */
 export interface BankEntry {
   id: string;
@@ -1280,7 +1287,7 @@ function ItemRow({
             noteEdit={
               <InlineEdit
                 key={note ? "note" : "new"}
-                className="max-w-full text-muted-foreground [&_*]:text-xs"
+                className={cn(WRAPS, "text-muted-foreground [&_*]:text-xs")}
                 size="text"
                 label={t("gym.programs.noteOn", { name: item.label })}
                 state={note ? "rest" : "editing"}
@@ -2236,7 +2243,7 @@ export function ProgramDocument({
                   {focus || focusing ? (
                     <InlineEdit
                       key={focus ? "focus" : "new"}
-                      className="-ml-1.5 mt-2 max-w-full text-muted-foreground"
+                      className={cn(WRAPS, "-ml-1.5 mt-2 text-muted-foreground")}
                       size="text"
                       label={t("gym.programs.focus")}
                       state={focus ? "rest" : "editing"}
@@ -2310,7 +2317,7 @@ export function ProgramDocument({
                     content={
                       <InlineEdit
                         key={warmup ? "warm-up" : "new"}
-                        className="max-w-full"
+                        className={WRAPS}
                         size="text"
                         label={t("gym.programs.warmUp")}
                         state={warmup ? "rest" : "editing"}

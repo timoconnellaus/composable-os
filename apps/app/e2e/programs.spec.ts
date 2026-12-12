@@ -292,6 +292,36 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(page.getByRole("button", { name: /^New / })).toHaveCount(0);
 });
 
+// On a phone the session is read down the page: a long warm-up wraps inside the screen and is
+// never cut at its edge (the sheet, 2026-12-12). Layout only a browser can measure, so it is here.
+test("a coach reads a long warm-up on a phone", { tag: "@phone" }, async ({ page }) => {
+  await setUp(page);
+  const warmup = "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates, then easy hangs";
+  const program = await op<{ id: string }>(page.request, "record.create", {
+    object: "programs.program",
+    values: {
+      title: unique("Phone "),
+      kind: "client",
+      layout: {
+        weeks: [
+          { sessions: [{ name: "Session 1", day: 1, warmup: { text: warmup }, blocks: [] }] },
+        ],
+      },
+    },
+  });
+  await page.goto(block("programs-builder", "ProgramEditor", { programId: program.id }));
+  const words = page
+    .getByTestId("program-builder")
+    .getByRole("button", { name: warmup })
+    .filter({ visible: true });
+  await expect(words).toBeVisible();
+  const box = await words.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  // All of it is inside the screen, on more than one line.
+  expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+  expect(box?.height ?? 0).toBeGreaterThan(30);
+});
+
 // Stage 79 step 12 (ADR 1001): a coach (the coach role, nothing else) builds a program for a
 // client they look after in the admin's Programs, and adds to the exercise bank. The host decides
 // what they may do and the screens offer only that (U3): no draft or import, no editing the bank,
