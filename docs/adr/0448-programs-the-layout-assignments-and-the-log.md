@@ -318,6 +318,10 @@ day). Three things changed in the data and the operations, each the least that t
   an estimate or a percentage in kilograms. Stage 93's `profile` (chart G) is a different read,
   over training types and goals, and is still to build.
 
+- **`x.programs.levelCounts` counts a draft's own people** (stage 93 step 2's read): the person
+  a program was written for, and the class it was written for, beside those it is assigned to.
+  The builder marks a person's level, and counts a class, before the program is published.
+
 A new program's layout (a copy of another program on the days chosen, made harder by a rule, its
 weeks named by their phases) is made by the pack's client (`startingLayout`) and saved by
 `record.create`, as every builder edit is one of `layoutEdits` saved by `record.update`: the

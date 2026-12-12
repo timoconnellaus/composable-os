@@ -12,7 +12,7 @@
 // and every change is one of `layoutEdits`, handed to `change`, which saves the working copy
 // through the host's `record.update`.
 
-import { plural } from "@composable-os/client";
+import { formatDay, plural } from "@composable-os/client";
 import {
   type At,
   type BankNames,
@@ -37,6 +37,7 @@ import {
   newSet,
   notInBank,
   type Prescription,
+  type ProgressionItem,
   pathOf,
   prescriptionsOf,
   previewLine,
@@ -64,6 +65,7 @@ import { CopyPreviewLine } from "../programs-parts/copy-preview-line.tsx";
 import { ExerciseRow } from "../programs-parts/exercise-row.tsx";
 import { HistoryRow } from "../programs-parts/history-row.tsx";
 import { LevelBar } from "../programs-parts/level-bar.tsx";
+import { LevelCount } from "../programs-parts/level-count.tsx";
 import { LevelLadder } from "../programs-parts/level-ladder.tsx";
 import { LevelRow } from "../programs-parts/level-row.tsx";
 import { PhaseWeeks } from "../programs-parts/phase-weeks.tsx";
@@ -71,6 +73,7 @@ import { PickerResult } from "../programs-parts/picker-result.tsx";
 import { ProgramSession } from "../programs-parts/program-session.tsx";
 import { ProgressCell } from "../programs-parts/progress-cell.tsx";
 import { ProgressHistory } from "../programs-parts/progress-history.tsx";
+import { ProgressionRow } from "../programs-parts/progression-row.tsx";
 import { RoundsMark } from "../programs-parts/rounds-mark.tsx";
 import { SessionHeader } from "../programs-parts/session-header.tsx";
 import { SessionTabs } from "../programs-parts/session-tabs.tsx";
@@ -142,6 +145,7 @@ const GRID_LEAD = 44;
 const GRID_COLUMN = 72;
 const PROGRESS = 222;
 const LADDER = 34 + 150 + 130;
+const LADDER_PERSON = 60 + 150 + PROGRESS;
 
 /** One exercise of the bank as a picker lists it. */
 export interface BankEntry {
@@ -185,7 +189,8 @@ const MEASURE: Record<string, string> = {
 /**
  * The design's "Adding in place": the row being added, its name typed where the name will stand,
  * and the bank's matches under it. Enter takes the first; what the bank does not have is added to
- * it from here by who may. (Progressions are listed first once the bank holds them: stage 93.)
+ * it from here by who may. Where a progression may go, the progressions are listed first, and an
+ * exercise that is a level of one says so.
  */
 export function ExercisePicker({
   label,
@@ -194,6 +199,10 @@ export function ExercisePicker({
   onPick,
   onAddToBank,
   onClose,
+  progressions = [],
+  onPickProgression,
+  names,
+  forClass = true,
 }: {
   /** The label the new exercise will take (`B3`), or what is being swapped. */
   label: string;
@@ -203,6 +212,13 @@ export function ExercisePicker({
   onPick: (entry: BankEntry) => void;
   onAddToBank?: AddToBank | undefined;
   onClose: () => void;
+  /** The progressions to list first; none where only an exercise may go (a swap, a level). */
+  progressions?: readonly ProgressionChoice[] | undefined;
+  onPickProgression?: ((progression: ProgressionChoice) => void) | undefined;
+  /** The bank's names, to say a progression's levels. */
+  names?: BankNames | null | undefined;
+  /** A class's program: an exercise that is a level of a progression says to use that instead. */
+  forClass?: boolean | undefined;
 }) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
@@ -210,6 +226,30 @@ export function ExercisePicker({
   const typed = query.trim();
   const exact = found.some((entry) => entry.name.toLowerCase() === typed.toLowerCase());
   const offerNew = Boolean(onAddToBank) && typed.length > 0 && !exact;
+  // Progressions whose name, or a level's, holds what was typed: listed before the exercises.
+  const levelName = (p: ProgressionChoice, n: number) =>
+    p.labels?.[n] || names?.get(p.levels[n] ?? "")?.name || "";
+  const ladders = onPickProgression
+    ? progressions
+        .filter((p) => {
+          const q = typed.toLowerCase();
+          if (!q) return true;
+          return (
+            p.name.toLowerCase().includes(q) ||
+            p.levels.some((_, n) => levelName(p, n).toLowerCase().includes(q))
+          );
+        })
+        .slice(0, 4)
+    : [];
+  // The progression an exercise is a level of, and which level.
+  const levelOf = (exercise: string) => {
+    if (!onPickProgression) return null;
+    for (const p of progressions) {
+      const n = p.levels.indexOf(exercise);
+      if (n >= 0) return { progression: p, level: n + 1 };
+    }
+    return null;
+  };
   const add = async () => {
     if (!onAddToBank || adding) return;
     setAdding(true);
@@ -254,28 +294,71 @@ export function ExercisePicker({
           onEscapeKeyDown={onClose}
         >
           <CommandList>
-            {found.length ? (
-              <CommandGroup heading={t("gym.programs.exercises")}>
-                {found.map((entry) => (
+            {ladders.length ? (
+              <CommandGroup heading={t("gym.programs.progressions")}>
+                {ladders.map((p) => (
                   <CommandItem
-                    key={entry.id}
+                    key={p.id}
                     className="self-stretch p-0"
-                    value={entry.id}
-                    onSelect={() => onPick(entry)}
+                    value={`progression-${p.id}`}
+                    data-testid="pick-progression"
+                    onSelect={() => onPickProgression?.(p)}
                   >
                     <PickerResult
                       className="min-w-0 flex-1"
-                      kind="exercise"
-                      name={entry.name}
-                      meta={
-                        entry.measure && MEASURE[entry.measure]
-                          ? t(MEASURE[entry.measure] ?? "")
-                          : ""
-                      }
-                      hasDetail={false}
+                      kind="progression"
+                      name={p.name}
+                      levels={p.levels.map((_, n) => levelName(p, n)).join(" › ")}
+                      meta={plural(p.levels.length, "level")}
                     />
                   </CommandItem>
                 ))}
+              </CommandGroup>
+            ) : null}
+            {found.length ? (
+              <CommandGroup heading={t("gym.programs.exercises")}>
+                {found.map((entry) => {
+                  const rung = levelOf(entry.id);
+                  return (
+                    <CommandItem
+                      key={entry.id}
+                      className="self-stretch p-0"
+                      value={entry.id}
+                      onSelect={() => onPick(entry)}
+                    >
+                      <PickerResult
+                        className="min-w-0 flex-1"
+                        kind="exercise"
+                        name={entry.name}
+                        meta={
+                          entry.measure && MEASURE[entry.measure]
+                            ? t(MEASURE[entry.measure] ?? "")
+                            : ""
+                        }
+                        hasDetail={Boolean(rung)}
+                        {...(rung
+                          ? {
+                              detail: t("gym.programs.levelNOfName", {
+                                n: rung.level,
+                                name: rung.progression.name,
+                              }),
+                            }
+                          : {})}
+                        hasHint={Boolean(rung)}
+                        {...(rung
+                          ? {
+                              hint: t(
+                                forClass
+                                  ? "gym.programs.useNameInsteadEachMember"
+                                  : "gym.programs.useNameInstead",
+                                { name: rung.progression.name },
+                              ),
+                            }
+                          : {})}
+                      />
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
             ) : null}
             {offerNew ? (
@@ -487,6 +570,7 @@ function SetRows({
   columns,
   standing,
   compact,
+  inherited = false,
   onWrong,
 }: {
   layout: Layout;
@@ -502,6 +586,8 @@ function SetRows({
   standing?: Standing | undefined;
   /** Drawn as on a phone: the columns share the row, each cell 44 high. */
   compact: boolean;
+  /** The sets are the level below's, shown faint until one is typed over. */
+  inherited?: boolean;
   onWrong: (message: string | null) => void;
 }) {
   const size = compact ? "touch" : "default";
@@ -559,7 +645,10 @@ function SetRows({
                       size={size}
                       value={bad ? bad.value : missing ? askFor(measure) : value}
                       fault={Boolean(bad) || missing}
-                      faint={Boolean(above && value && columnValue(above, column.key) === value)}
+                      faint={
+                        inherited ||
+                        Boolean(above && value && cellValue(above, column.key) === value)
+                      }
                       whole={column.key === "reps" || column.key === "holds"}
                       name={
                         collapsed
@@ -857,7 +946,7 @@ function ItemRow({
 }: {
   layout: Layout;
   at: At;
-  item: Item;
+  item: Exclude<Item, ProgressionItem>;
   names: BankNames | null;
   faults: ReadonlyMap<string, string>;
   change: Change;
@@ -1348,6 +1437,336 @@ export function moveBy(layout: Layout, at: At, by: -1 | 1): Layout {
   return layoutEdits.placeItem(layout, at, { block: to, item: by < 0 ? target.items.length : 0 });
 }
 
+// --- A progression's row ----------------------------------------------------------------------------
+
+/** A progression an item may name: its levels' exercises in order, their names and standards. */
+export interface ProgressionChoice {
+  id: string;
+  name: string;
+  levels: readonly string[];
+  /** Each level's own name, where the progression gives one. */
+  labels?: readonly string[] | undefined;
+  /** Each level's standard to move on, as the coach wrote it. */
+  moveOn?: readonly string[] | undefined;
+}
+
+/** Where a program's people are on a progression, as `x.programs.levelCounts` answers it. */
+export interface LevelsOfPeople {
+  counts: readonly { level: number; people: number }[];
+  people: readonly {
+    personId: string;
+    name: string | null;
+    level: number | null;
+    since: string | null;
+  }[];
+}
+
+/**
+ * Where the open program's people are on one progression: a hook (it reads the host), called once
+ * a progression row. Left out (a picture, a host without progressions), a row shows no one.
+ */
+export type UseLevelCounts = (progressionId: string) => LevelsOfPeople | null;
+
+/** The rising bars that mark a progression: one for each level, those it covers drawn dark. */
+function Meter({ total, from, to }: { total: number; from: number; to: number }) {
+  return (
+    <div className="flex gap-0.5 items-end w-fit" aria-hidden="true">
+      {Array.from({ length: Math.min(total, 6) }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a bar is its place in the ladder
+        <LevelBar key={i} step={String(i + 1) as "1"} on={i + 1 >= from && i + 1 <= to} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * An item that names a progression, as its row: the meter and name, the levels it covers of how
+ * many, and the ladder: each level's exercise with its own sets (a level with none of its own
+ * shows the level below's, faint, and takes its own when one is typed), the standard to move on,
+ * and beside it how many of the class are at that level, or the person's own level marked. A
+ * level outside what the item covers reads "Add sets".
+ */
+function ProgressionItemRow({
+  layout,
+  at,
+  item,
+  names,
+  progression,
+  change,
+  rounds,
+  room,
+  audience,
+  useLevelCounts,
+}: {
+  layout: Layout;
+  at: At;
+  item: ProgressionItem;
+  names: BankNames | null;
+  progression: ProgressionChoice | undefined;
+  change: Change;
+  rounds: boolean;
+  room: number;
+  audience: ProgramDocumentProps["audience"];
+  useLevelCounts: UseLevelCounts;
+}) {
+  const phone = useIsMobile();
+  const [menu, setMenu] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const where = useLevelCounts(item.progression);
+  const total = Math.max(progression?.levels.length ?? 0, item.to, 1);
+  const numbers = Array.from({ length: total }, (_, i) => i + 1);
+  const own = new Map(item.levels.map((entry, index) => [entry.level, index]));
+  const exerciseAt = (level: number) => progression?.levels[level - 1] ?? "";
+  const nameAt = (level: number) =>
+    progression?.labels?.[level - 1] ||
+    names?.get(exerciseAt(level))?.name ||
+    t("gym.programs.levelN", { n: level });
+  const person = audience?.kind === "person" ? audience : null;
+  const here = person
+    ? (where?.people.find((p) => p.personId === person.id) ?? where?.people[0])
+    : undefined;
+  const columns = setColumns(
+    item.levels.flatMap((entry) => entry.sets),
+    [],
+    true,
+  );
+  const across = room ? room - GUTTER : Number.POSITIVE_INFINITY;
+  const grid = GRID_LEAD + GRID_COLUMN * columns.length;
+  const compact = phone || across < NAME + grid + (person ? LADDER_PERSON : LADDER);
+  const size = compact ? "touch" : "default";
+  // Every pair of levels the item may cover, as the select lists them.
+  const ranges = numbers.flatMap((from) =>
+    numbers.filter((to) => to >= from).map((to) => [from, to]),
+  );
+  const rangeWords = (from: number, to: number) =>
+    from === to ? String(from) : t("gym.programs.coversFromTo", { from, to });
+  const title = item.name || progression?.name || t("gym.programs.progression");
+  return (
+    <div
+      className={cn("group/row relative self-stretch", menu && "is-open")}
+      data-testid="item"
+      data-label={item.label}
+    >
+      <ProgressionRow
+        className="self-stretch"
+        {...(compact && !phone ? { breakpoint: "phone" as const } : {})}
+        state="focused"
+        code={item.label}
+        meter={<Meter total={total} from={item.from} to={item.to} />}
+        name={title}
+        detail={
+          person
+            ? t("gym.programs.progression")
+            : t("gym.programs.progressionEachMemberAtTheirOwnLevel")
+        }
+        covers={
+          <Select
+            value={`${item.from}-${item.to}`}
+            onValueChange={(value) => {
+              const [from, to] = value.split("-").map(Number);
+              if (from && to) change(layoutEdits.setProgressionRange(layout, at, from, to));
+            }}
+          >
+            <SelectTrigger
+              className={compact ? "h-11 w-26" : "h-8 w-23"}
+              size={compact ? "touch" : "sm"}
+              aria-label={t("gym.programs.levelsNameCovers", { name: item.label })}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ranges.map(([from, to]) => (
+                <SelectItem key={`${from}-${to}`} value={`${from}-${to}`}>
+                  {rangeWords(from ?? 1, to ?? 1)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+        total={t("gym.programs.ofN", { n: total })}
+        gymProgramsMovePress={{ className: "hidden" }}
+        gymProgramsRowMorePress={{
+          "aria-label": t("gym.programs.moreFor", { name: item.label }),
+          ...(compact ? {} : { className: cn("w-8 shrink-0 h-8", QUIET) }),
+          onClick: () => setMenu(true),
+        }}
+        links={
+          item.levels.length > 1 ? (
+            <RowLink
+              compact={compact}
+              label={t("gym.programs.sameSetsForEveryLevel")}
+              onPress={() => {
+                // Every level but the lowest gives up its own sets, and does the lowest's.
+                let next = layout;
+                for (let index = item.levels.length - 1; index > 0; index -= 1)
+                  next = layoutEdits.removeProgressionLevel(next, { ...at, level: index });
+                change(next);
+              }}
+            />
+          ) : null
+        }
+        ladder={
+          <>
+            <LevelLadder
+              className="self-stretch"
+              hasCountLabel={!person}
+              countLabel={t("gym.programs.atThisLevel")}
+              columns={
+                <>
+                  {headCells(columns, { rounds, kilos: false, phone: false })}
+                  {person ? <div className="w-55.5 shrink-0" /> : null}
+                </>
+              }
+              levels={numbers.map((level) => {
+                const mark = (on: boolean) => (
+                  <LevelBar step={String(Math.min(6, level)) as "1"} on={on} />
+                );
+                if (level < item.from || level > item.to) {
+                  const cover = () =>
+                    change(
+                      layoutEdits.addProgressionLevel(
+                        layoutEdits.setProgressionRange(
+                          layout,
+                          at,
+                          Math.min(item.from, level),
+                          Math.max(item.to, level),
+                        ),
+                        at,
+                        level,
+                      ),
+                    );
+                  return (
+                    <LevelRow
+                      key={level}
+                      className="self-stretch"
+                      data-testid="level"
+                      data-level={level}
+                      mode={person ? "person" : "count"}
+                      state="uncovered"
+                      level={String(level)}
+                      name={nameAt(level)}
+                      mark={mark(false)}
+                      addSetsPress={{ onPress: cover }}
+                      gymProgramsAddSetsPress={{ onClick: cover }}
+                    />
+                  );
+                }
+                // A level with no sets of its own shows the level below's, and takes its own
+                // when one of them is typed over.
+                const index = own.get(level);
+                const base =
+                  index === undefined ? layoutEdits.addProgressionLevel(layout, at, level) : layout;
+                const place = index ?? [...own.keys(), level].sort((a, b) => a - b).indexOf(level);
+                const entry =
+                  index === undefined
+                    ? ([...item.levels].filter((x) => x.level < level).at(-1) ?? item.levels[0])
+                    : item.levels[index];
+                const people = where?.counts.find((c) => c.level === level)?.people ?? 0;
+                const isHere = Boolean(here && here.level === level);
+                const stands = isHere ? person?.standing?.get(exerciseAt(level)) : undefined;
+                const words = stands ? standingWords(stands) : null;
+                const since = here?.since
+                  ? t("gym.programs.hereSince", { day: formatDay(here.since, { year: false }) })
+                  : "";
+                return (
+                  <LevelRow
+                    key={level}
+                    className="self-stretch"
+                    data-testid="level"
+                    data-level={level}
+                    {...(isHere ? { "data-here": "true" } : {})}
+                    mode={person ? "person" : "count"}
+                    state={isHere ? "here" : "covered"}
+                    level={String(level)}
+                    name={nameAt(level)}
+                    mark={mark(true)}
+                    {...(isHere && person?.name ? { avatarChildren: initialsOf(person.name) } : {})}
+                    {...(progression?.moveOn?.[level - 1]
+                      ? {
+                          moveOn: t("gym.programs.moveOnStandard", {
+                            standard: progression.moveOn[level - 1] ?? "",
+                          }),
+                        }
+                      : {})}
+                    count={
+                      people > 0 ? (
+                        <LevelCount
+                          dots={String(Math.min(9, people)) as "1"}
+                          count={String(people)}
+                        />
+                      ) : null
+                    }
+                    progress={
+                      isHere ? (
+                        <ProgressCell
+                          className="desk:w-52.5 desk:shrink-0 phone:self-stretch"
+                          figure={words?.figure ?? since}
+                          when={words ? words.when : ""}
+                          hasChange={false}
+                          hasTail={Boolean(words && since)}
+                          {...(words && since ? { tail: since } : {})}
+                          sparklinePoints={stands?.trend ?? []}
+                        />
+                      ) : null
+                    }
+                    sets={
+                      <SetGrid
+                        className="phone:self-stretch"
+                        size={size}
+                        rows={
+                          <>
+                            {compact ? (
+                              <SetGridRow
+                                className="self-stretch"
+                                size="touch"
+                                cells={headCells(columns, { rounds, kilos: false, phone: true })}
+                              />
+                            ) : null}
+                            <SetRows
+                              layout={base}
+                              at={{ ...at, level: place }}
+                              p={{ exercise: exerciseAt(level), sets: entry?.sets ?? [] }}
+                              measure={names?.get(exerciseAt(level))?.measure}
+                              change={change}
+                              rounds={rounds}
+                              each={false}
+                              columns={columns}
+                              compact={compact}
+                              inherited={index === undefined}
+                              onWrong={setWrong}
+                            />
+                          </>
+                        }
+                      />
+                    }
+                  />
+                );
+              })}
+            />
+            {wrong ? (
+              <FieldError className="px-2 pt-1" data-testid="fault">
+                {wrong}
+              </FieldError>
+            ) : null}
+          </>
+        }
+      />
+      <AnchoredMenu open={menu} onOpenChange={setMenu}>
+        <DropdownMenuItem onSelect={() => change(layoutEdits.duplicateItem(layout, at))}>
+          {t("gym.programs.duplicate")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => change(layoutEdits.takeItem(layout, at))}
+        >
+          {t("gym.programs.remove")}
+        </DropdownMenuItem>
+      </AnchoredMenu>
+    </div>
+  );
+}
+
 // --- A session --------------------------------------------------------------------------------------
 
 /** The rounds a block may be done in, as its menu lists them. */
@@ -1367,6 +1786,9 @@ function BlockPart({
   onAddToBank,
   standing,
   room,
+  audience,
+  progressions,
+  useLevelCounts,
   dragging,
   onDrag,
 }: {
@@ -1379,6 +1801,9 @@ function BlockPart({
   onAddToBank?: AddToBank | undefined;
   standing?: ReadonlyMap<string, Standing> | undefined;
   room: number;
+  audience: ProgramDocumentProps["audience"];
+  progressions: readonly ProgressionChoice[];
+  useLevelCounts: UseLevelCounts;
   dragging: At | null;
   onDrag: (at: At | null) => void;
 }) {
@@ -1440,29 +1865,60 @@ function BlockPart({
         }}
         rows={
           <>
-            {block.items.map((item, i) => (
-              <ItemRow
-                key={item.label}
-                layout={layout}
-                at={{ ...at, item: i }}
-                item={item}
-                names={names}
-                faults={faults}
-                change={change}
-                useBankSearch={useBankSearch}
-                onAddToBank={onAddToBank}
-                standing={standing}
-                room={room}
-                dragging={dragging}
-                onDrag={onDrag}
-              />
-            ))}
+            {block.items.map((item, i) =>
+              item.kind === "progression" ? (
+                <ProgressionItemRow
+                  key={item.label}
+                  layout={layout}
+                  at={{ ...at, item: i }}
+                  item={item}
+                  names={names}
+                  progression={progressions.find((p) => p.id === item.progression)}
+                  change={change}
+                  rounds={rounds}
+                  room={room}
+                  audience={audience}
+                  useLevelCounts={useLevelCounts}
+                />
+              ) : (
+                <ItemRow
+                  key={item.label}
+                  layout={layout}
+                  at={{ ...at, item: i }}
+                  item={item}
+                  names={names}
+                  faults={faults}
+                  change={change}
+                  useBankSearch={useBankSearch}
+                  onAddToBank={onAddToBank}
+                  standing={standing}
+                  room={room}
+                  dragging={dragging}
+                  onDrag={onDrag}
+                />
+              ),
+            )}
             {adding ? (
               <ExercisePicker
                 label={`${block.label}${block.items.length + 1}`}
                 name={t("gym.programs.addAnItemToBlock", { block: block.label })}
                 useBankSearch={useBankSearch}
                 onAddToBank={onAddToBank}
+                progressions={progressions}
+                names={names}
+                forClass={audience?.kind !== "person"}
+                onPickProgression={(found) => {
+                  change(
+                    layoutEdits.addProgressionItem(
+                      layout,
+                      at,
+                      found.id,
+                      found.levels.length,
+                      names?.get(found.levels[0] ?? ""),
+                    ),
+                  );
+                  setAdding(false);
+                }}
                 onPick={(entry) => {
                   change(
                     rounds
@@ -1624,11 +2080,19 @@ export interface ProgramDocumentProps {
     | { kind: "class"; name?: string | undefined }
     | {
         kind: "person";
+        /** The person, to find their own level on a progression. */
+        id?: string | undefined;
         name?: string | undefined;
         standing?: ReadonlyMap<string, Standing> | undefined;
       }
     | undefined;
+  /** The progressions an item may name, each with its levels' exercises in order. */
+  progressions?: readonly ProgressionChoice[] | undefined;
+  /** Where the program's people are on a progression (a hook, called once a progression row). */
+  useLevelCounts?: UseLevelCounts | undefined;
 }
+
+const noLevelCounts: UseLevelCounts = () => null;
 
 /**
  * The open session, edited where it stands: its name, who it is for, the week's sessions as tabs,
@@ -1645,6 +2109,8 @@ export function ProgramDocument({
   onShow,
   notSaved,
   audience,
+  progressions = [],
+  useLevelCounts = noLevelCounts,
 }: ProgramDocumentProps) {
   const phone = useIsMobile();
   const [dragging, setDragging] = useState<At | null>(null);
@@ -1876,6 +2342,9 @@ export function ProgramDocument({
                   onAddToBank={onAddToBank}
                   standing={standing}
                   room={room}
+                  audience={audience}
+                  progressions={progressions}
+                  useLevelCounts={useLevelCounts}
                   dragging={dragging}
                   onDrag={setDragging}
                 />

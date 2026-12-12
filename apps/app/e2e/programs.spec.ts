@@ -115,6 +115,17 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   ).values.name;
   const clientName = unique("Client ");
   const client = await op<{ id: string }>(page.request, "person.create", { givenName: clientName });
+  // A progression of two levels in the library, and the client at its second.
+  const ladderName = unique("Ladder ");
+  const lib = await op<{ progressionId: string }>(page.request, "x.programs.progressionWrite", {
+    name: ladderName,
+    levels: [{ exercise: bank.pike }, { exercise: bank.row }],
+  });
+  await op(page.request, "x.programs.levelSet", {
+    personId: client.id,
+    progressionId: lib.progressionId,
+    level: 2,
+  });
   // A new program is started on its own page, for the client, and opens in the builder.
   await page.goto(block("programs-builder", "ProgramWorkspace"));
   await page
@@ -176,6 +187,23 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await card.getByLabel("Note on A1").filter({ visible: true }).press("Enter");
   await card.getByRole("button", { name: "Who sees the note" }).filter({ visible: true }).click();
   await expect(card).toContainText("For members");
+  await saved(builder);
+  // A progression from the library is added in place, listed before the exercises: its levels
+  // are a ladder, each with its own sets, and the client's own level is marked on it.
+  await builder
+    .getByRole("button", { name: "Exercise", exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page
+    .getByLabel("Add an item to block A")
+    .filter({ visible: true })
+    .fill(ladderName.slice(0, 12));
+  await page.getByTestId("pick-progression").first().click();
+  const ladder = builder.getByTestId("item").filter({ visible: true }).nth(1);
+  await expect(ladder).toContainText(ladderName);
+  await expect(ladder.getByTestId("level")).toHaveCount(2);
+  await expect(ladder.locator('[data-here="true"]')).toHaveAttribute("data-level", "2");
   await saved(builder);
   // A second week, filled from the first (the session's menu).
   await builder.getByRole("button", { name: "Week", exact: true }).click();

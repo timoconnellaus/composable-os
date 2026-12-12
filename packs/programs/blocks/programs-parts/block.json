@@ -47,6 +47,7 @@
     "program-session.tsx",
     "progress-cell.tsx",
     "progress-history.tsx",
+    "progression-row.tsx",
     "rounds-mark.tsx",
     "session-header.tsx",
     "session-tabs.tsx",

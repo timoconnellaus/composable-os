@@ -410,6 +410,174 @@ One dated session of an assignment: its plan as the assigned version had it, and
 
 </details>
 
+## Progression (`programs.progression`)
+
+An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, full). A program item names one, and each person does their own level.
+
+|  |  |
+| --- | --- |
+| Plural | Progressions |
+| Title field | `name` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 24 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `name` | `text` | Name | yes |   |   |
+| `description` | `longText` | Description |   |   |   |
+| `ladder` | `document` | Levels | yes |   | 2 to 12 levels in order, each a bank exercise, with the standard to move on. |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New progression",
+    "fields": [
+      "name",
+      "ladder"
+    ]
+  },
+  "signedIn": {
+    "read": [
+      "name",
+      "description",
+      "ladder"
+    ]
+  }
+}
+```
+
+</details>
+
+## Level (`programs.position`)
+
+One person's current level on one progression. Changed only by the level operations; every change is a move.
+
+|  |  |
+| --- | --- |
+| Plural | Levels |
+| Title field | `label` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 25 |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
+| Indexes | `progression, level` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Level | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `progression` | `relation` | Progression | yes | to `programs.progression` |   |
+| `level` | `number` | Level | yes | min 1; max 12 |   |
+| `changedBy` | `user` | Changed by (coach) |   |   |   |
+| `changedByName` | `text` | Changed by |   |   |   |
+| `changedAt` | `datetime` | Changed |   |   |   |
+
+### Relations
+
+- `person` → `person`
+- `progression` → `programs.progression`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "unique": [
+    {
+      "fields": [
+        "person",
+        "progression"
+      ]
+    }
+  ],
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "progression",
+      "level",
+      "changedByName",
+      "changedAt"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
+## Level change (`programs.move`)
+
+One change of a person's level on a progression: from, to, who and why. A position's history.
+
+|  |  |
+| --- | --- |
+| Plural | Level changes |
+| Title field | `label` |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 26 |
+| Behaviours | [`customer`](/reference/behaviours/#customer) |
+| Indexes | `person, progression, at` |
+
+### Fields
+
+| Field | Type | Label | Required | Details | Description |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `text` | Change | yes |   |   |
+| `person` | `relation` | Person | yes | to `person` |   |
+| `progression` | `relation` | Progression | yes | to `programs.progression` |   |
+| `from` | `number` | From level |   | min 1; max 12 |   |
+| `to` | `number` | To level | yes | min 1; max 12 |   |
+| `byUser` | `user` | By (coach) |   |   |   |
+| `byName` | `text` | By |   |   |   |
+| `byRole` | `select` | By whom | yes | one of `coach`, `member` |   |
+| `reason` | `select` | Why | yes | one of `set`, `up`, `down` |   |
+| `note` | `text` | Note |   |   |   |
+| `at` | `datetime` | When | yes |   |   |
+
+### Relations
+
+- `person` → `person`
+- `progression` → `programs.progression`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "customer": {
+    "field": "person",
+    "read": [
+      "label",
+      "progression",
+      "from",
+      "to",
+      "byName",
+      "byRole",
+      "reason",
+      "note",
+      "at"
+    ],
+    "write": []
+  }
+}
+```
+
+</details>
+
 ## Logged set (`programs.log`)
 
 One set someone did: the exercise, the target and what was done, how hard it felt, the level taken, and who recorded it. The table training data comes from.
@@ -436,6 +604,8 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | `item` | `text` | Item |   |   | The item's label: A1. |
 | `setNumber` | `number` | Set number |   | min 1; max 30 |   |
 | `level` | `number` | Level taken |   | min 1; max 5 |   |
+| `progression` | `relation` | Progression |   | to `programs.progression` | The progression a set of a progression item was on (stage 93 step 2). |
+| `progressionLevel` | `number` | Progression level |   | min 1; max 12 | The person's level on that progression when they did the set. |
 | `date` | `date` | Date | yes |   |   |
 | `targetReps` | `number` | Target reps |   | min 0; max 999 |   |
 | `targetSeconds` | `number` | Target seconds |   | min 0; max 7200 |   |
@@ -457,6 +627,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 - `session` → `programs.session`
 - `assignment` → `programs.assignment`
 - `exercise` → `programs.exercise`
+- `progression` → `programs.progression`
 
 ### Behaviour declarations
 
@@ -484,6 +655,8 @@ One set someone did: the exercise, the target and what was done, how hard it fel
       "item",
       "setNumber",
       "level",
+      "progression",
+      "progressionLevel",
       "date",
       "targetReps",
       "targetSeconds",

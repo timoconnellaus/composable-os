@@ -17,6 +17,11 @@
 // on a session, block, item or level is for coaches only unless marked `members: true`; the host
 // removes the others from what a member reads.
 //
+// An item may instead name a progression (`kind: "progression"`, stage 93 step 2, ADR 1270): its
+// ordered levels are a `programs.progression`'s, each a bank exercise. The item says which levels
+// the week covers (`from`..`to`) and the sets for each level; each person does their own level.
+// The session reads turn it into the person's own exercise (`resolveProgressions`).
+//
 // A generated session carries its own slice of the layout (SESSION_PLAN_SCHEMA): the session
 // node and the definitions it uses, so a session is read in one record and keeps the version it
 // was made from.
@@ -197,6 +202,65 @@ const LEVEL: DocumentUnionNode = {
   },
 };
 
+/** The most levels a progression has. */
+export const MAX_PROGRESSION_LEVELS = 12;
+
+const LEVEL_NUMBER = {
+  type: "number",
+  min: 1,
+  max: MAX_PROGRESSION_LEVELS,
+  integer: true,
+} as const;
+
+/** One level of a progression item: the sets a person at that level does. */
+const PROGRESSION_LEVEL: DocumentObjectNode = {
+  type: "object",
+  fields: {
+    level: { ...LEVEL_NUMBER, description: "The progression's level, 1 its first" },
+    sets: { type: "array", min: 1, max: 12, of: { type: "use", def: "set" } },
+    rx: {
+      type: "text",
+      max: 160,
+      optional: true,
+      description: "The target as the coach writes it, shown as written: 3 x 10 s clean",
+    },
+    note: {
+      type: "text",
+      max: 300,
+      optional: true,
+      description: "The coach's wording beside the numbers",
+    },
+  },
+};
+
+const PROGRESSION_ITEM: DocumentObjectNode = {
+  type: "object",
+  description:
+    "A progression's levels, each person doing their own: the levels the week covers and the sets for each",
+  fields: {
+    label: { type: "text", min: 1, max: 6 },
+    name: {
+      type: "text",
+      max: 80,
+      optional: true,
+      description: "The movement's name, shown above it; left out, the progression's",
+    },
+    progression: { type: "ref", to: "programs.progression" },
+    from: { ...LEVEL_NUMBER, description: "The first level the week covers" },
+    to: { ...LEVEL_NUMBER, description: "The last level the week covers" },
+    levels: {
+      type: "array",
+      min: 1,
+      max: MAX_PROGRESSION_LEVELS,
+      unique: "level",
+      description:
+        "The sets for each level. A person at a level with none does the nearest level below's (else the first's)",
+      of: { type: "use", def: "progressionLevel" },
+    },
+    notes: NOTES,
+  },
+};
+
 const ITEM: DocumentUnionNode = {
   type: "union",
   tag: "kind",
@@ -243,6 +307,7 @@ const ITEM: DocumentUnionNode = {
         notes: NOTES,
       },
     },
+    progression: PROGRESSION_ITEM,
   },
 };
 
@@ -317,6 +382,7 @@ const DEFS: Record<string, DocumentNode> = {
   level: LEVEL,
   item: ITEM,
   block: BLOCK,
+  progressionLevel: PROGRESSION_LEVEL,
 };
 
 /** The most weeks a program has, and sessions a week: 52 × 14 sessions at most per assignment. */
@@ -349,6 +415,47 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
     },
   },
 };
+
+/**
+ * A progression's levels (`programs.progression.ladder`): `{ levels }`, 2 to 12 in order, each a
+ * bank exercise. Level n is `levels[n - 1]`.
+ */
+export const PROGRESSION_LEVELS_SCHEMA: DocumentSchema = {
+  defs: {},
+  root: {
+    type: "object",
+    fields: {
+      levels: {
+        type: "array",
+        min: 2,
+        max: MAX_PROGRESSION_LEVELS,
+        of: {
+          type: "object",
+          fields: {
+            exercise: { type: "ref", to: "programs.exercise" },
+            label: {
+              type: "text",
+              max: 60,
+              optional: true,
+              description: "The level's own name, when it is not the exercise's: Advanced tuck",
+            },
+            moveOn: {
+              type: "text",
+              max: 200,
+              optional: true,
+              description: "The coach's standard to move up: 3 x 10 s clean",
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+/** A progression's ladder as stored. */
+export interface Ladder {
+  levels: { exercise: string; label?: string; moveOn?: string }[];
+}
 
 /** One generated session's plan: a session of the layout, as the version had it. */
 export const SESSION_PLAN_SCHEMA: DocumentSchema = { defs: DEFS, root: SESSION };
@@ -394,8 +501,27 @@ export type Level =
       exercises: Prescription[];
       notes?: Note[];
     };
+/** One level of a progression item: its sets. */
+export interface ProgressionLevel {
+  level: number;
+  sets: SetTarget[];
+  rx?: string;
+  note?: string;
+}
+/** An item naming a progression: each person does their own level (stage 93 step 2). */
+export interface ProgressionItem {
+  kind: "progression";
+  label: string;
+  name?: string;
+  progression: string;
+  from: number;
+  to: number;
+  levels: ProgressionLevel[];
+  notes?: Note[];
+}
 export type Item =
   | { kind: "all"; label: string; name?: string; exercises: Prescription[]; notes?: Note[] }
+  | ProgressionItem
   | {
       kind: "levels";
       label: string;
@@ -440,6 +566,8 @@ export function prescriptions(
   const out: { item: string; level: number | null; prescription: Prescription }[] = [];
   for (const block of session.blocks) {
     for (const item of block.items) {
+      // A progression's exercise is each person's own: none is in the layout itself.
+      if (item.kind === "progression") continue;
       if (item.kind === "all") {
         for (const p of item.exercises)
           out.push({ item: item.label, level: null, prescription: p });
@@ -456,4 +584,126 @@ export function prescriptions(
     }
   }
   return out;
+}
+
+// --- Progressions: each person's own level (stage 93 step 2, ADR 1270) ----------------------------
+
+/** A progression as the session reads need it: its name and each level's exercise, in order. */
+export interface ProgressionShape {
+  id: string;
+  name: string;
+  /** Level n is `levels[n - 1]`. */
+  levels: { exercise: string; label?: string }[];
+}
+
+/** What a resolved progression item says about it, beside the exercise it became. */
+export interface ProgressionFacts {
+  id: string;
+  name: string;
+  from: number;
+  to: number;
+  /** The level shown: the person's, the one asked for, or the item's first when none is set. */
+  level: number | null;
+  /** The person has a position on it (false: "level not set", for the coach). */
+  levelSet: boolean;
+  /** The person's level is outside the item's range; they still do their own. */
+  outOfRange: boolean;
+  levels: { level: number; exercise: string; label?: string }[];
+}
+
+/** Every progression an item of the session names. */
+export function progressionsIn(session: Session): string[] {
+  const ids = new Set<string>();
+  for (const block of session.blocks) {
+    for (const item of block.items) if (item.kind === "progression") ids.add(item.progression);
+  }
+  return [...ids];
+}
+
+/** The sets for a level: its own entry, else the nearest level below with one, else the first. */
+export function progressionEntry(item: ProgressionItem, level: number): ProgressionLevel {
+  const sorted = [...item.levels].sort((a, b) => a.level - b.level);
+  const below = sorted.filter((l) => l.level <= level);
+  return (below.at(-1) ?? sorted[0]) as ProgressionLevel;
+}
+
+/**
+ * A session's plan with each progression item made what one person, or a class, does
+ * (stage 93 step 2). For a person (`levelOf` given): an item for everyone with one exercise,
+ * the exercise of their level (or the level asked for, or the item's first when none is set),
+ * with that level's sets. For a class read about no one (`levelOf` null): an item with levels,
+ * one per level the item covers. Either way the item keeps a `progression` field with the facts,
+ * so a screen can say the level and the coach can see "level not set". A progression the caller
+ * may not read, or that has no such level, leaves the item out.
+ */
+export function resolveProgressions(
+  session: Session,
+  shapes: ReadonlyMap<string, ProgressionShape>,
+  levelOf: ((progressionId: string, item: string) => number | null) | null,
+): Session {
+  if (!progressionsIn(session).length) return session;
+  return {
+    ...session,
+    blocks: session.blocks.map((block) => ({
+      ...block,
+      items: block.items.flatMap((item): Item[] => {
+        if (item.kind !== "progression") return [item];
+        const shape = shapes.get(item.progression);
+        if (!shape || !shape.levels.length) return [];
+        const levels = shape.levels.map((l, i) => ({ level: i + 1, ...l }));
+        const facts = (level: number | null, levelSet: boolean): ProgressionFacts => ({
+          id: shape.id,
+          name: shape.name,
+          from: item.from,
+          to: item.to,
+          level,
+          levelSet,
+          outOfRange: level !== null && (level < item.from || level > item.to),
+          levels,
+        });
+        const prescriptionAt = (level: number): Prescription | null => {
+          const at = shape.levels[level - 1];
+          if (!at) return null;
+          const entry = progressionEntry(item, level);
+          return {
+            exercise: at.exercise,
+            sets: entry.sets,
+            ...(entry.rx ? { rx: entry.rx } : {}),
+            ...(entry.note ? { note: entry.note } : {}),
+          };
+        };
+        const name = item.name ?? shape.name;
+        if (levelOf) {
+          const own = levelOf(item.progression, item.label);
+          const level = Math.min(own ?? item.from, shape.levels.length);
+          const p = prescriptionAt(level);
+          if (!p) return [];
+          const out = {
+            kind: "all" as const,
+            label: item.label,
+            name,
+            exercises: [p],
+            ...(item.notes ? { notes: item.notes } : {}),
+            progression: facts(level, own !== null),
+          };
+          return [out as Item];
+        }
+        const covered: Level[] = [];
+        for (let n = item.from; n <= Math.min(item.to, shape.levels.length); n += 1) {
+          const p = prescriptionAt(n);
+          if (p) covered.push({ mode: "one", level: n, exercise: p });
+        }
+        if (!covered.length) return [];
+        const out = {
+          kind: "levels" as const,
+          label: item.label,
+          name,
+          levels: covered,
+          ...(item.notes ? { notes: item.notes } : {}),
+          progression: facts(null, false),
+        };
+        return [out as Item];
+      }),
+    })),
+  };
 }

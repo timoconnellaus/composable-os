@@ -37,5 +37,6 @@ Through its hooks; the host decides what each caller may do.
 - [`x.programs.assign`](/packs/programs/tools/#assign)
 - [`x.programs.draft`](/packs/programs/tools/#draft)
 - [`x.programs.standing`](/packs/programs/tools/#standing)
+- [`x.programs.levelCounts`](/packs/programs/tools/#levelcounts)
 
 Source: [packs/programs/blocks/programs-builder](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-builder).

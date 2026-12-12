@@ -18,9 +18,14 @@ import {
   readBrief,
 } from "./draft.ts";
 import {
+  type Ladder,
   type Layout,
   type Prescription,
+  type ProgressionFacts,
+  type ProgressionShape,
   prescriptions,
+  progressionsIn,
+  resolveProgressions,
   type Session,
   type SetTarget,
 } from "./layout.ts";
@@ -332,6 +337,8 @@ const loggedSet = z.object({
   exercise: z.string().nullable(),
   setNumber: z.number().nullable(),
   level: z.number().nullable(),
+  progression: z.string().nullable().describe("An item naming a progression: which one"),
+  progressionLevel: z.number().nullable().describe("The progression's level the set was done at"),
   target: z.object({
     reps: z.number().nullable(),
     seconds: z.number().nullable(),
@@ -397,6 +404,8 @@ function loggedOf(record: RecordShape): z.infer<typeof loggedSet> {
     exercise: text(v.exercise),
     setNumber: num(v.setNumber),
     level: num(v.level),
+    progression: text(v.progression),
+    progressionLevel: num(v.progressionLevel),
     target: { reps: num(v.targetReps), seconds: num(v.targetSeconds), load: num(v.targetLoad) },
     actual: { reps: num(v.actualReps), seconds: num(v.actualSeconds), load: num(v.actualLoad) },
     rpe: num(v.rpe),
@@ -504,7 +513,8 @@ export const today = defineTool({
     });
     const sessions = [];
     for (const record of page.items) {
-      const session = sessionOf(record);
+      // A progression item is the person's own level of it.
+      const session = await resolvedSession(ctx, sessionOf(record), person);
       sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
     }
     // Who programs the person: the one who assigned their latest active program.
@@ -539,7 +549,6 @@ export const sessionGet = defineTool({
   permission: COACH,
   async handler(input, ctx) {
     const record = await get(ctx, SESSION, input.sessionId);
-    const session = sessionOf(record);
     const owner = sessionPerson(ctx, record, input.personId);
     // A coach reading a class session for no one in particular: every logged set, no last times.
     const person = owner
@@ -547,6 +556,8 @@ export const sessionGet = defineTool({
       : isCustomer(ctx)
         ? null
         : false;
+    // A progression item is the person's own level of it; read about no one, every level it covers.
+    const session = await resolvedSession(ctx, sessionOf(record), person);
     const logged = await all(
       ctx,
       LOG,
@@ -619,12 +630,11 @@ export const classToday = defineTool({
     });
     const sessions = [];
     for (const record of page.items) {
-      const session = sessionOf(record);
-      // A member's own last numbers on a class's exercises are theirs; a coach's call is about no one.
-      sessions.push({
-        ...session,
-        exercises: await exercisesFor(ctx, session, isCustomer(ctx) ? null : false),
-      });
+      // A member's own last numbers and levels on a class's exercises are theirs; a coach's call
+      // is about no one, so a progression item shows every level it covers.
+      const person = isCustomer(ctx) ? null : false;
+      const session = await resolvedSession(ctx, sessionOf(record), person);
+      sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
     }
     return { date: day, sessions };
   },
@@ -737,6 +747,15 @@ export const logAdd = defineTool({
     item: z.string().min(1).max(6),
     exerciseId: id.optional(),
     level: z.number().int().min(1).max(5).optional(),
+    progressionLevel: z
+      .number()
+      .int()
+      .min(1)
+      .max(12)
+      .optional()
+      .describe(
+        "An item naming a progression: the level done, when not the person's own (default)",
+      ),
     setNumber: z.number().int().min(1).max(30),
     actual,
     rpe,
@@ -757,6 +776,8 @@ export const logAdd = defineTool({
       "item",
       "setNumber",
       "level",
+      "progression",
+      "progressionLevel",
       "date",
       "targetReps",
       "targetSeconds",
@@ -774,8 +795,16 @@ export const logAdd = defineTool({
       throw new OpsCallError("invalid_input", "A class session: name the person (personId)");
     }
     if (!session.plan) throw new OpsCallError("invalid_input", "This session has no plan");
+    // A progression item is logged at the person's own level, or the level they say they did.
+    const resolved = await resolvedSession(
+      ctx,
+      session,
+      person ? { field: "person", op: "eq", value: person } : null,
+      input.progressionLevel ? { item: input.item, level: input.progressionLevel } : undefined,
+    );
+    const facts = factsOf(resolved.plan, input.item);
     const { prescription, target, level } = targetIn(
-      session.plan as unknown as Session,
+      resolved.plan as unknown as Session,
       input.item,
       input.exerciseId,
       input.level,
@@ -790,6 +819,8 @@ export const logAdd = defineTool({
       item: input.item,
       setNumber: input.setNumber,
       level,
+      progression: facts?.id ?? null,
+      progressionLevel: facts?.level ?? null,
       date: session.date,
       targetReps: target?.kind === "reps" ? target.reps : null,
       targetSeconds: target && target.kind !== "reps" ? target.seconds : null,
@@ -818,6 +849,8 @@ export const logAdd = defineTool({
           id: row.id,
           values: {
             level,
+            progression: values.progression,
+            progressionLevel: values.progressionLevel,
             actualReps: values.actualReps,
             actualSeconds: values.actualSeconds,
             actualLoad: values.actualLoad,
@@ -1588,7 +1621,10 @@ export const programSave = defineTool({
       throw new OpsCallError("invalid_input", "Give programId or key, not both");
     }
     const bank = await bankOf(ctx);
-    const { layout, problems } = layoutOf(input.program, bank);
+    // An item naming a progression names one the host has, by its id or its name.
+    const named = await list(ctx, "programs.progression", { limit: 200 });
+    const progressions = named.items.map((r) => ({ id: r.id, name: text(r.values.name) ?? "" }));
+    const { layout, problems } = layoutOf(input.program, bank, progressions);
     const values: Record<string, unknown> = {
       title: input.program.title,
       kind: input.program.kind,
@@ -1877,7 +1913,8 @@ export const screenClass = defineTool({
     if (!found || !input.classTypeId) {
       return { date: on, classTypes, session: null, page: 0 };
     }
-    const plan = found.plan as Session | null;
+    // On the wall a progression item is every level it covers, as a coach reads it.
+    const plan = (await resolvedSession(ctx, found, false)).plan as Session | null;
     const ids = plan
       ? [
           ...new Set([
@@ -2071,5 +2108,615 @@ export const exercisesUpsert = defineTool({
       out.push({ name: e.name, id: found.id, outcome: "changed" });
     }
     return { exercises: out, dryRun: Boolean(input.dryRun) };
+  },
+});
+
+// --- Progressions and each person's level (stage 93 step 2, ADR 1270) ----------------------------
+//
+// The owner calls a progression's rungs levels (2026-12-12); the spec's "step" operations are the
+// level operations here. A position is one person's level on one progression, changed only by
+// these tools; every change is a move.
+
+const PROGRESSION = "programs.progression";
+const POSITION = "programs.position";
+const MOVE = "programs.move";
+
+/** A progression's ladder as the host keeps it: level n is `levels[n - 1]`. */
+function ladderOf(record: RecordShape): Ladder["levels"] {
+  const ladder = record.values.ladder as Ladder | null | undefined;
+  return Array.isArray(ladder?.levels) ? ladder.levels : [];
+}
+
+/** The progressions a session's plan names, as the reads resolve them. */
+async function progressionShapes(
+  ctx: ExtensionContext,
+  ids: readonly string[],
+): Promise<Map<string, ProgressionShape>> {
+  if (!ids.length) return new Map();
+  const page = await list(ctx, PROGRESSION, {
+    filter: { field: "id", op: "in", value: [...ids] },
+    limit: 200,
+  });
+  return new Map(
+    page.items.map((r) => [
+      r.id,
+      { id: r.id, name: text(r.values.name) ?? "", levels: ladderOf(r) },
+    ]),
+  );
+}
+
+/**
+ * Each progression's level for one person: a member's own (`person` null, the seam holds them to
+ * it), the named person's for staff (a filter), or none for a read about no one (`false`).
+ */
+async function levelsFor(
+  ctx: ExtensionContext,
+  ids: readonly string[],
+  person: Filter | null | false,
+): Promise<Map<string, number> | null> {
+  if (person === false) return null;
+  if (!ids.length) return new Map();
+  const page = await list(ctx, POSITION, {
+    filter: and({ field: "progression", op: "in", value: [...ids] }, person) as Filter,
+    limit: 200,
+  });
+  return new Map(
+    page.items.map((r) => [text(r.values.progression) ?? "", num(r.values.level) ?? 1]),
+  );
+}
+
+/**
+ * A session with each progression item made the person's own level (or, read about no one, every
+ * level it covers). `asked` is a level the caller names for one item (a set logged at it).
+ */
+async function resolvedSession(
+  ctx: ExtensionContext,
+  session: SessionOut,
+  person: Filter | null | false,
+  asked?: { item: string; level: number },
+): Promise<SessionOut> {
+  const plan = session.plan as Session | null;
+  if (!plan) return session;
+  const ids = progressionsIn(plan);
+  if (!ids.length) return session;
+  const [shapes, levels] = await Promise.all([
+    progressionShapes(ctx, ids),
+    levelsFor(ctx, ids, person),
+  ]);
+  const levelOf =
+    levels === null && !asked
+      ? null
+      : (progressionId: string, item: string) =>
+          asked && asked.item === item ? asked.level : (levels?.get(progressionId) ?? null);
+  return {
+    ...session,
+    plan: resolveProgressions(plan, shapes, levelOf) as unknown as Record<string, unknown>,
+  };
+}
+
+/** The progression facts a resolved item carries, by its label. */
+function factsOf(plan: unknown, item: string): ProgressionFacts | null {
+  for (const block of (plan as Session | null)?.blocks ?? []) {
+    for (const i of block.items) {
+      if (i.label === item) {
+        return ((i as { progression?: unknown }).progression as ProgressionFacts) ?? null;
+      }
+    }
+  }
+  return null;
+}
+
+const ladderLevelIn = z.object({
+  exercise: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .describe("The level's bank exercise: its id, or its exact name (case and punctuation aside)"),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(60)
+    .optional()
+    .describe("Its own name, if not the exercise's"),
+  moveOn: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("The standard to move up from it: 3 x 10 s clean"),
+});
+
+export const progressionWrite = defineTool({
+  description:
+    "Make a progression, or change one: a name and its levels in order, 2 to 12, each an " +
+    "exercise of the bank (front lever: tuck, advanced tuck, straddle, full). Level 1 is the " +
+    "first. Each exercise is named by its bank id or its exact bank name (case, spaces and " +
+    "punctuation aside); a name the bank does not have, or has twice, is refused, never " +
+    "guessed: add it first with x.programs.exercisesUpsert. With id it changes that progression; " +
+    "without, a progression of the same name is changed rather than made twice. A program item " +
+    'names it next, through x.programs.programSave. Example: { name: "Front lever", levels: ' +
+    '[{ exercise: "Tuck front lever", moveOn: "3 x 10 s" }, { exercise: "Straddle front lever" }] }',
+  input: z.object({
+    id: id.optional().describe("The progression to change"),
+    name: z.string().trim().min(1).max(120),
+    description: z.string().max(2000).optional(),
+    levels: z.array(ladderLevelIn).min(2).max(12),
+  }),
+  output: z.object({
+    progressionId: z.string(),
+    outcome: z.enum(["made", "changed", "unchanged"]),
+  }),
+  risk: "write",
+  permission: BANK,
+  async handler(input, ctx) {
+    const bank = await bankOf(ctx);
+    const byName = new Map<string, BankExercise[]>();
+    for (const e of bank) byName.set(norm(e.name), [...(byName.get(norm(e.name)) ?? []), e]);
+    const problems: string[] = [];
+    const levels = input.levels.map((l, i) => {
+      const hit = bank.find((e) => e.id === l.exercise);
+      const named = byName.get(norm(l.exercise)) ?? [];
+      const found = hit ?? (named.length === 1 ? named[0] : undefined);
+      if (!found) {
+        problems.push(
+          named.length > 1
+            ? `level ${i + 1}: ${named.length} exercises are called "${l.exercise}": name it by its id`
+            : `level ${i + 1}: no exercise in the bank is called "${l.exercise}"`,
+        );
+      }
+      return {
+        exercise: found?.id ?? l.exercise,
+        ...(l.label ? { label: l.label } : {}),
+        ...(l.moveOn ? { moveOn: l.moveOn } : {}),
+      };
+    });
+    if (problems.length) {
+      throw new OpsCallError("invalid_input", problems.join("; "), { problems });
+    }
+    const values = {
+      name: input.name,
+      description: input.description ?? null,
+      ladder: { levels },
+    };
+    let existing: RecordShape | undefined;
+    if (input.id) existing = await get(ctx, PROGRESSION, input.id);
+    else {
+      const all = await list(ctx, PROGRESSION, { limit: 200 });
+      const same = all.items.filter((r) => norm(text(r.values.name) ?? "") === norm(input.name));
+      if (same.length > 1) {
+        throw new OpsCallError(
+          "invalid_input",
+          `${same.length} progressions are called "${input.name}": give its id`,
+        );
+      }
+      existing = same[0];
+    }
+    if (!existing) {
+      const made = await ctx.ops.call<RecordShape>("record.create", {
+        object: PROGRESSION,
+        values,
+      });
+      return { progressionId: made.id, outcome: "made" as const };
+    }
+    const unchanged =
+      text(existing.values.name) === values.name &&
+      (text(existing.values.description) ?? null) === values.description &&
+      canonical(existing.values.ladder) === canonical(values.ladder);
+    if (unchanged) return { progressionId: existing.id, outcome: "unchanged" as const };
+    await ctx.ops.call("record.update", { object: PROGRESSION, id: existing.id, values });
+    return { progressionId: existing.id, outcome: "changed" as const };
+  },
+});
+
+const positionOut = z.object({
+  progressionId: z.string(),
+  progressionName: z.string().nullable(),
+  level: z.number(),
+  levels: z.number().describe("How many levels the progression has"),
+  exerciseId: z.string().nullable().describe("The bank exercise at this level"),
+  changedByName: z.string().nullable(),
+  changedAt: z.string().nullable(),
+});
+const moveOut = z.object({
+  id: z.string(),
+  progressionId: z.string().nullable(),
+  from: z.number().nullable(),
+  to: z.number().nullable(),
+  byName: z.string().nullable(),
+  byRole: z.string().nullable(),
+  reason: z.string().nullable(),
+  note: z.string().nullable(),
+  at: z.string().nullable(),
+});
+
+const moveOf = (r: RecordShape): z.infer<typeof moveOut> => ({
+  id: r.id,
+  progressionId: text(r.values.progression),
+  from: num(r.values.from),
+  to: num(r.values.to),
+  byName: text(r.values.byName),
+  byRole: text(r.values.byRole),
+  reason: text(r.values.reason),
+  note: text(r.values.note),
+  at: text(r.values.at),
+});
+
+/** One person's position on a progression, with the ladder; null when they have none. */
+async function positionAt(
+  ctx: ExtensionContext,
+  progressionId: string,
+  person: Filter | null,
+): Promise<{ progression: RecordShape; ladder: Ladder["levels"]; position: RecordShape | null }> {
+  const progression = await get(ctx, PROGRESSION, progressionId);
+  const page = await list(ctx, POSITION, {
+    filter: and({ field: "progression", op: "eq", value: progressionId }, person) as Filter,
+    limit: 1,
+  });
+  return { progression, ladder: ladderOf(progression), position: page.items[0] ?? null };
+}
+
+/**
+ * Sets a person's level and writes the move that says so: the position made or changed (one per
+ * person and progression, declared unique), as the caller (a member's own, or staff for anyone).
+ */
+async function writeLevel(
+  ctx: ExtensionContext,
+  at: {
+    progression: RecordShape;
+    position: RecordShape | null;
+    personId: string | null;
+    to: number;
+    reason: "set" | "up" | "down";
+    note?: string | undefined;
+  },
+): Promise<z.infer<typeof positionOut>> {
+  const customer = isCustomer(ctx);
+  const staff = ctx.caller?.kind === "staff" ? ctx.caller : null;
+  const now = new Date().toISOString();
+  const name = text(at.progression.values.name) ?? "";
+  const from = at.position ? num(at.position.values.level) : null;
+  const ladder = ladderOf(at.progression);
+  const values = {
+    label: `${name}: level ${at.to}`,
+    level: at.to,
+    changedAt: now,
+    changedByName: customer ? null : (staff?.name ?? null),
+    ...(staff ? { changedBy: staff.userId } : {}),
+  };
+  const make = { ...values, progression: at.progression.id };
+  if (at.position) {
+    await ctx.ops.call(customer ? "my.update" : "record.update", {
+      object: POSITION,
+      id: at.position.id,
+      values,
+    });
+  } else if (customer) {
+    await ctx.ops.call("my.create", { object: POSITION, values: make });
+  } else {
+    await ctx.ops.call("record.create", {
+      object: POSITION,
+      values: { ...make, person: at.personId },
+    });
+  }
+  const move = {
+    label: `${name}: ${from ?? "-"} to ${at.to}`,
+    progression: at.progression.id,
+    from,
+    to: at.to,
+    byRole: customer ? "member" : "coach",
+    byName: customer ? null : (staff?.name ?? null),
+    ...(staff ? { byUser: staff.userId } : {}),
+    reason: at.reason,
+    note: at.note ?? null,
+    at: now,
+  };
+  await ctx.ops.call(customer ? "my.create" : "record.create", {
+    object: MOVE,
+    values: customer ? move : { ...move, person: at.personId },
+  });
+  return {
+    progressionId: at.progression.id,
+    progressionName: name,
+    level: at.to,
+    levels: ladder.length,
+    exerciseId: ladder[at.to - 1]?.exercise ?? null,
+    changedByName: values.changedByName,
+    changedAt: now,
+  };
+}
+
+export const levelSet = defineTool({
+  description:
+    "Set a person's level on a progression, their starting level included: a coach's to set, " +
+    "at any level of it. Writes a move (who, from, to) the coaches see. Returns the position.",
+  input: z.object({
+    personId: id,
+    progressionId: id,
+    level: z.number().int().min(1).max(12).describe("The level, 1 the progression's first"),
+    note: z.string().max(300).optional(),
+  }),
+  output: positionOut,
+  risk: "write",
+  permission: COACH,
+  async handler(input, ctx) {
+    const person = { field: "person", op: "eq", value: input.personId };
+    const at = await positionAt(ctx, input.progressionId, person);
+    if (input.level > at.ladder.length) {
+      throw new OpsCallError(
+        "invalid_input",
+        `This progression has ${at.ladder.length} levels: choose 1 to ${at.ladder.length}`,
+      );
+    }
+    return writeLevel(ctx, {
+      progression: at.progression,
+      position: at.position,
+      personId: input.personId,
+      to: input.level,
+      reason: "set",
+      note: input.note,
+    });
+  },
+});
+
+export const levelMove = defineTool({
+  description:
+    "Move a person up one level on a progression, or down one. A member moves only their own: up " +
+    "one, or back down one to undo their own last move up. A coach moves anyone's up or down one " +
+    "(x.programs.levelSet sets any level). The starting level is the coach's to set: with none " +
+    "set, nobody moves it. Writes a move the coaches see. Returns the position.",
+  input: z.object({
+    progressionId: id,
+    direction: z.enum(["up", "down"]),
+    personId: personInput,
+  }),
+  output: positionOut,
+  risk: "write",
+  audiences: ["staff", "customer"],
+  permission: COACH,
+  customerFields: {
+    [POSITION]: ["label", "progression", "level", "changedByName", "changedAt"],
+    [MOVE]: ["label", "progression", "from", "to", "byName", "byRole", "reason", "note", "at"],
+  },
+  async handler(input, ctx) {
+    const person = personFilter(ctx, input.personId);
+    const at = await positionAt(ctx, input.progressionId, person);
+    if (!at.position) {
+      throw new OpsCallError(
+        "invalid_input",
+        isCustomer(ctx)
+          ? "Your coach sets your starting level first"
+          : "No level set yet: set the starting level (x.programs.levelSet)",
+      );
+    }
+    const level = num(at.position.values.level) ?? 1;
+    const to = input.direction === "up" ? level + 1 : level - 1;
+    if (to < 1 || to > at.ladder.length) {
+      throw new OpsCallError(
+        "invalid_input",
+        input.direction === "up" ? "Already at the last level" : "Already at the first level",
+      );
+    }
+    if (isCustomer(ctx) && input.direction === "down") {
+      // A member's move down only undoes their own last move up.
+      const last = await list(ctx, MOVE, {
+        filter: { field: "progression", op: "eq", value: input.progressionId },
+        sort: { field: "at", direction: "desc" },
+        limit: 1,
+      });
+      const m = last.items[0]?.values;
+      if (!m || m.byRole !== "member" || m.reason !== "up" || num(m.to) !== level) {
+        throw new OpsCallError(
+          "forbidden",
+          "You can move back down only to undo your own last move up: ask your coach",
+        );
+      }
+    }
+    return writeLevel(ctx, {
+      progression: at.progression,
+      position: at.position,
+      personId: input.personId ?? null,
+      to,
+      reason: input.direction,
+    });
+  },
+});
+
+export const levels = defineTool({
+  description:
+    "A person's levels on their progressions, each with its history of moves, newest first. A " +
+    "member reads their own; staff name the person. Read-only.",
+  input: z.object({ personId: personInput, progressionId: id.optional() }),
+  output: z.object({
+    positions: z.array(positionOut.extend({ moves: z.array(moveOut) })),
+  }),
+  risk: "read",
+  audiences: ["staff", "customer"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const person = personFilter(ctx, input.personId);
+    const only = input.progressionId
+      ? { field: "progression", op: "eq", value: input.progressionId }
+      : null;
+    const positions = await all(
+      ctx,
+      POSITION,
+      and(only, person),
+      { field: "changedAt", direction: "desc" },
+      200,
+    );
+    const ids = [...new Set(positions.items.map((p) => text(p.values.progression) ?? ""))];
+    const [shapes, moves] = await Promise.all([
+      progressionShapes(ctx, ids),
+      ids.length
+        ? all(
+            ctx,
+            MOVE,
+            and({ field: "progression", op: "in", value: ids }, person),
+            { field: "at", direction: "desc" },
+            400,
+          )
+        : Promise.resolve({ items: [] as RecordShape[], capped: false }),
+    ]);
+    return {
+      positions: positions.items.map((p) => {
+        const progressionId = text(p.values.progression) ?? "";
+        const shape = shapes.get(progressionId);
+        const level = num(p.values.level) ?? 1;
+        return {
+          progressionId,
+          progressionName: shape?.name ?? null,
+          level,
+          levels: shape?.levels.length ?? 0,
+          exerciseId: shape?.levels[level - 1]?.exercise ?? null,
+          changedByName: text(p.values.changedByName),
+          changedAt: text(p.values.changedAt),
+          moves: moves.items.filter((m) => m.values.progression === progressionId).map(moveOf),
+        };
+      }),
+    };
+  },
+});
+
+export const levelCounts = defineTool({
+  description:
+    "For a program item that names a progression: where its people are. A class program: how " +
+    "many of the people of its class types (those who logged a set on one of their latest 400 " +
+    "sessions) are at each level, and how many have no level set. A person's program: each " +
+    "person it is assigned to or was written for, with their level and when they reached it. " +
+    "A class program counts the class it was written for too. Staff only. Read-only.",
+  input: z.object({ programId: id, progressionId: id }),
+  output: z.object({
+    kind: z.enum(["class", "personal"]),
+    progression: z.object({
+      id: z.string(),
+      name: z.string(),
+      levels: z.array(z.object({ level: z.number(), exerciseId: z.string() })),
+    }),
+    counts: z
+      .array(z.object({ level: z.number(), people: z.number() }))
+      .describe("A class program: people at each level (levels with none included)"),
+    notSet: z.number().describe("A class program: its people with no level set"),
+    people: z
+      .array(
+        z.object({
+          personId: z.string(),
+          name: z.string().nullable(),
+          level: z.number().nullable(),
+          since: z.string().nullable().describe("When they reached it"),
+        }),
+      )
+      .describe("A person's program: each person it is assigned to"),
+  }),
+  risk: "read",
+  permission: COACH,
+  async handler(input, ctx) {
+    const program = await get(ctx, PROGRAM, input.programId);
+    const progression = await get(ctx, PROGRESSION, input.progressionId);
+    const ladder = ladderOf(progression);
+    const shape = {
+      id: progression.id,
+      name: text(progression.values.name) ?? "",
+      levels: ladder.map((l, i) => ({ level: i + 1, exerciseId: l.exercise })),
+    };
+    const assignments = await all(
+      ctx,
+      ASSIGNMENT,
+      and(
+        { field: "program", op: "eq", value: input.programId },
+        { field: "state", op: "eq", value: "active" },
+      ),
+      { field: "startDate", direction: "desc" },
+      200,
+    );
+    const positionsOf = async (people: string[]) =>
+      people.length
+        ? (
+            await all(
+              ctx,
+              POSITION,
+              and(
+                { field: "progression", op: "eq", value: input.progressionId },
+                { field: "person", op: "in", value: people },
+              ),
+              { field: "level", direction: "asc" },
+              2000,
+            )
+          ).items
+        : [];
+    if (text(program.values.kind) === "class") {
+      // The class types it is assigned to, and the one it was written for (ADR 0448, amended
+      // 2026-12-12): a draft's class has people before the draft is assigned.
+      const classTypes = [
+        ...new Set(
+          [
+            ...assignments.items.map((a) => text(a.values.classType)),
+            text(program.values.classType),
+          ].filter(Boolean),
+        ),
+      ] as string[];
+      const sessions = classTypes.length
+        ? await all(
+            ctx,
+            SESSION,
+            and(
+              { field: "kind", op: "eq", value: "class" },
+              { field: "classType", op: "in", value: classTypes },
+            ),
+            { field: "date", direction: "desc" },
+            400,
+          )
+        : { items: [] as RecordShape[] };
+      const sessionIds = sessions.items.map((s) => s.id);
+      const sets = sessionIds.length
+        ? await all(
+            ctx,
+            LOG,
+            { field: "session", op: "in", value: sessionIds },
+            { field: "date", direction: "desc" },
+            SETS_READ_MAX,
+          )
+        : { items: [] as RecordShape[] };
+      const people = [
+        ...new Set(sets.items.map((l) => text(l.values.person)).filter(Boolean)),
+      ] as string[];
+      const positions = await positionsOf(people);
+      return {
+        kind: "class" as const,
+        progression: shape,
+        counts: shape.levels.map(({ level }) => ({
+          level,
+          people: positions.filter((p) => num(p.values.level) === level).length,
+        })),
+        notSet: people.length - positions.length,
+        people: [],
+      };
+    }
+    // Each person it is assigned to, and the one it was written for.
+    const people = [
+      ...new Set(
+        [
+          ...assignments.items.map((a) => text(a.values.person)),
+          text(program.values.person),
+        ].filter(Boolean),
+      ),
+    ] as string[];
+    const positions = await positionsOf(people);
+    const out = [];
+    for (const personId of people) {
+      const p = positions.find((x) => x.values.person === personId);
+      const who = await ctx.ops
+        .call<{ displayName?: string | null }>("person.get", { id: personId })
+        .catch(() => null);
+      out.push({
+        personId,
+        name: who?.displayName ?? null,
+        level: p ? num(p.values.level) : null,
+        since: p ? text(p.values.changedAt) : null,
+      });
+    }
+    return { kind: "personal" as const, progression: shape, counts: [], notSet: 0, people: out };
   },
 });

@@ -16,7 +16,8 @@
     "person.find",
     "x.programs.assign",
     "x.programs.draft",
-    "x.programs.standing"
+    "x.programs.standing",
+    "x.programs.levelCounts"
   ],
   "files": [
     "program-editor.tsx",

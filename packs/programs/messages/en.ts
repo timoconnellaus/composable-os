@@ -592,6 +592,20 @@ export const WORDS: Record<string, string> = {
   "gym.programs.weeksAndSessionsOnly": "Weeks and sessions only",
   "gym.programs.weeksRange": "weeks {range}",
   "gym.programs.weeksUnit": "weeks",
+  "gym.programs.atThisLevel": "At this level",
+  "gym.programs.hereSince": "here since {day}",
+  "gym.programs.levelNOfName": "Level {n} of {name}",
+  "gym.programs.coversFromTo": "{from} to {to}",
+  "gym.programs.levelsNameCovers": "Levels {name} covers",
+  "gym.programs.moveOnStandard": "Move on: {standard}",
+  "gym.programs.ofN": "of {n}",
+  "gym.programs.progressionEachMemberAtTheirOwnLevel":
+    "Progression · each member at their own level",
+  "gym.programs.progressions": "Progressions",
+  "gym.programs.sameSetsForEveryLevel": "Same sets for every level",
+  "gym.programs.useNameInstead": "Use {name} instead",
+  "gym.programs.useNameInsteadEachMember":
+    "Use {name} instead, so each member works at their own level",
   "gym.programs.type.strength": "Strength",
   "gym.programs.type.power": "Power",
   "gym.programs.type.muscle": "Muscle",
@@ -614,6 +628,11 @@ export const WORDS: Record<string, string> = {
   "gym.programs.suggestedType": "Suggested: {type}",
   "gym.programs.useSuggestedType": "Use {type}",
   "gym.programs.oneOrTwoAreas": "Pick one or two body areas",
+  "gym.programs.levelsFromTo": "Levels {from} to {to}",
+  "gym.programs.addAProgressionTo": "Add a progression to block {block}",
+  "gym.programs.firstLevelOf": "First level of {name}",
+  "gym.programs.lastLevelOf": "Last level of {name}",
+  "gym.programs.setsForALevelOf": "Sets for another level of {name}",
 };
 
 /** The words for a key, with each {name} filled from the values given (nothing for a value not given). */

@@ -11,7 +11,7 @@ export function PhaseMark({ phase = "1", className, ...props }: PhaseMarkProps) 
   return (
     <div
       className={cn(
-        "flex flex-col items-start h-2.5 rounded-xs",
+        "flex flex-col items-start w-2.5 shrink-0 h-2.5 rounded-xs",
         phase === "1" && "bg-kind-indigo",
         phase === "2" && "bg-kind-sky",
         phase === "3" && "bg-kind-emerald",

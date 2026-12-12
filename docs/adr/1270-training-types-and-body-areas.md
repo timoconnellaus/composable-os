@@ -56,3 +56,37 @@ training a program has, and which body areas it works. The bank could not say an
 - Body areas are capped at two by the upsert's input and by the bank's form. The host does not
   cap a multi-select's length; nothing else in the platform needed that rule yet.
 - `differ` is general: any extension may declare it.
+
+## Amendment, 2026-12-12: progressions and each person's level (stage 93 step 2)
+
+The owner decided on 2026-12-12 to call a progression's rungs **levels**, not steps. Every word a
+person reads says "level", and the new schema does too. The spec's `stepSet`, `stepMove` and
+`steps` are built as `levelSet`, `levelMove` and `levels`; nothing shipped used "step".
+
+1. **Three objects.** `programs.progression`: a name, a description and `ladder`, a document of
+   2 to 12 levels in order, each a bank exercise with an optional label and the standard to move
+   on. Every signed-in member reads it, as the bank. `programs.position`: one person's level on
+   one progression, `unique` on person and progression, read by its person and changed only by
+   the level operations. `programs.move`: every change of a position, from, to, by whom (a coach
+   or the member), why (set, up, down) and when.
+2. **A layout item that names a progression** (`kind: "progression"`): its label, the progression,
+   the levels it covers (`from`, `to`) and the sets of each level that has its own. A person at a
+   level with none does the nearest level below's. `programSave` names a progression by id or
+   exact name, and a name not found or found twice is a problem, never guessed.
+3. **Reads answer with the person's level.** `today`, `sessionGet` and `classToday` turn each
+   progression item into the person's own level of it: the level's exercise and sets, and a
+   `progression` field saying which, the level, whether it was set and whether it is outside the
+   item's range. A person with no level set does the range's first. Read about no one (a coach's
+   `classToday`, the screen on the wall), the item shows every level it covers, as an item with
+   levels does. So the session blocks and the logging client read it unchanged.
+4. **A logged set records the level.** `logAdd` logs a progression item at the person's level, or
+   the level they say (`progressionLevel`), and the log keeps `progression` and `progressionLevel`.
+5. **The level operations.** `progressionWrite` (staff, `programs:bank`). `levelSet` (staff,
+   `programs:coach`): any level, a starting level included. `levelMove` (staff and customer): one
+   up or one down. A member moves only their own, never before a coach has set a starting level,
+   and moves down only to undo their own last move up. `levels`: a person's positions with their
+   moves. `levelCounts` (staff): for the builder, a class program's people at each level (the
+   people who logged on its class types' sessions) or a person's program's people, each with
+   their level and when they reached it. Each change writes its move in the same call.
+6. The coach role reads progressions and adds them as it adds to the bank, and reaches the
+   positions and moves of the people it looks after.

@@ -380,6 +380,13 @@ describe("the coach role (ADR 0889)", () => {
         // Adding to the bank in bulk (stage 93 step 1, ADR 1270): a change to an exercise already
         // there is still refused by the role's writes.
         "x.programs.exercisesUpsert",
+        // Progressions and its clients' levels (stage 93 step 2, ADR 1270): a progression added as
+        // the bank is, a level set or moved for a client it looks after, and where they stand.
+        "x.programs.progressionWrite",
+        "x.programs.levelSet",
+        "x.programs.levelMove",
+        "x.programs.levels",
+        "x.programs.levelCounts",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",

@@ -12,7 +12,7 @@ export function LevelBar({ step = "1", on = true, className, ...props }: LevelBa
   return (
     <div
       className={cn(
-        "flex flex-col items-start rounded-[1px]",
+        "flex flex-col items-start w-0.75 shrink-0 rounded-[1px]",
         step === "1" && "h-1",
         on && "bg-foreground",
         step === "2" && "h-1.75",

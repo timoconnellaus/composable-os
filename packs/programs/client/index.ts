@@ -18,15 +18,19 @@ import type {
   Level,
   Note,
   Prescription,
+  ProgressionItem,
+  ProgressionLevel,
   Session,
   SetTarget,
 } from "../layout.ts";
+import { MAX_PROGRESSION_LEVELS, progressionEntry } from "../layout.ts";
 import type {
   assign,
   bankUsage,
   classToday,
   draft,
   history,
+  levelCounts,
   logAdd,
   logRemove,
   logUpdate,
@@ -52,7 +56,18 @@ export * from "../training.ts";
 export * from "./builder.ts";
 export * from "./logging.ts";
 export * from "./sheet.ts";
-export type { Block, Item, Layout, Level, Note, Prescription, Session, SetTarget };
+export type {
+  Block,
+  Item,
+  Layout,
+  Level,
+  Note,
+  Prescription,
+  ProgressionItem,
+  ProgressionLevel,
+  Session,
+  SetTarget,
+};
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -99,6 +114,7 @@ export type ProgramsOperations = {
   "x.programs.history": { kind: "query" } & Io<typeof history>;
   "x.programs.progress": { kind: "query" } & Io<typeof progress>;
   "x.programs.standing": { kind: "query" } & Io<typeof standing>;
+  "x.programs.levelCounts": { kind: "query" } & Io<typeof levelCounts>;
   "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
   "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
@@ -338,7 +354,12 @@ export function sessionSets<L extends SetPlace>(
       let level: number | null = null;
       let list: Prescription[];
       if (item.kind === "all") list = item.exercises;
-      else {
+      else if (item.kind === "progression") {
+        // Each person's own level: what they logged is what they did (stage 93 step 2).
+        list = [...new Set(mine.map((l) => l.exercise ?? ""))]
+          .filter(Boolean)
+          .map((exercise) => ({ exercise, sets: [] }));
+      } else {
         const takenLevel = mine.find((l) => l.level !== null)?.level;
         const chosen = item.levels.find((l) => l.level === takenLevel) ?? item.levels[0];
         if (!chosen) continue;
@@ -713,6 +734,13 @@ function itemAt(layout: Layout, at: At): Item {
 /** The prescription at `at`: an "all" item's `exercise`, everyone's beside levels, or a level's. */
 export function prescriptionAt(layout: Layout, at: At): Prescription {
   const item = itemAt(layout, at);
+  if (item.kind === "progression") {
+    // A progression's level holds sets and words, not an exercise (each person's is their own
+    // level's): the set edits change its sets in place. Its `exercise` is empty (stage 93 step 2).
+    const level = item.levels[at.level ?? 0];
+    if (!level) throw new Error("No level there");
+    return level as unknown as Prescription;
+  }
   if (item.kind === "all" || at.everyone) {
     const p = (item.kind === "all" ? item.exercises : (item.exercises ?? []))[at.exercise ?? 0];
     if (!p) throw new Error("No exercise there");
@@ -774,6 +802,8 @@ export function progressed(item: Item, rule: CopyRule | undefined, weeks: number
     p.sets = p.sets.map((set) => progressedSet(set, rule, weeks));
   };
   if (copy.kind === "all") copy.exercises.forEach(move);
+  else if (copy.kind === "progression")
+    for (const level of copy.levels) move(level as unknown as Prescription);
   else {
     (copy.exercises ?? []).forEach(move);
     for (const level of copy.levels) levelExercises(level).forEach(move);
@@ -928,6 +958,62 @@ export const layoutEdits = {
           ? { kind: "all", label, exercises: [p] }
           : { kind: "levels", label, levels: [{ mode: "one", level: 1, exercise: p }] },
       );
+    }),
+  /**
+   * An item naming a progression (stage 93 step 2): each person does their own level. It covers
+   * its first `upTo` levels, each with one set of the measure's default target to start from.
+   */
+  addProgressionItem: (
+    layout: Layout,
+    at: At,
+    progression: string,
+    upTo: number,
+    measure?: NewSetFrom,
+  ) =>
+    edit(layout, (l) => {
+      const b = blockAt(l, at);
+      const label = nextLabel(
+        b.items.map((i) => i.label),
+        b.label,
+      );
+      const to = Math.max(1, Math.min(upTo, MAX_PROGRESSION_LEVELS));
+      const sets = newPrescription("", measure).sets;
+      b.items.push({
+        kind: "progression",
+        label,
+        progression,
+        from: 1,
+        to,
+        levels: Array.from({ length: to }, (_, i) => ({
+          level: i + 1,
+          sets: sets.map((x) => ({ ...x })),
+        })),
+      });
+    }),
+  /** The levels a progression item covers: a level's own sets outside the range are kept. */
+  setProgressionRange: (layout: Layout, at: At, from: number, to: number) =>
+    edit(layout, (l) => {
+      const item = itemAt(l, at);
+      if (item.kind !== "progression") return;
+      item.from = Math.min(from, to);
+      item.to = Math.max(from, to);
+    }),
+  /** A level of a progression item with sets of its own (a copy of the nearest below's). */
+  addProgressionLevel: (layout: Layout, at: At, level: number) =>
+    edit(layout, (l) => {
+      const item = itemAt(l, at);
+      if (item.kind !== "progression" || item.levels.some((x) => x.level === level)) return;
+      const below = progressionEntry(item, level);
+      item.levels.push({ level, sets: below.sets.map((x) => ({ ...x })) });
+      item.levels.sort((a, b) => a.level - b.level);
+    }),
+  /** A level's own sets taken out (`at.level` its index): it does the nearest below's. */
+  removeProgressionLevel: (layout: Layout, at: At) =>
+    edit(layout, (l) => {
+      const item = itemAt(l, at);
+      if (item.kind === "progression" && item.levels.length > 1) {
+        item.levels.splice(at.level ?? -1, 1);
+      }
     }),
   /** A copy of an item right after it in its block, with the next free label. */
   duplicateItem: (layout: Layout, at: At) =>
@@ -1132,6 +1218,7 @@ export const layoutEdits = {
     edit(layout, (l) => {
       const item = itemAt(l, at);
       const p = newPrescription(exercise, measure);
+      if (item.kind === "progression") return;
       if (item.kind === "all") {
         item.exercises.push(p);
         return;
@@ -1152,6 +1239,7 @@ export const layoutEdits = {
     edit(layout, (l) => {
       const item = itemAt(l, at);
       const index = at.exercise ?? -1;
+      if (item.kind === "progression") return;
       if (item.kind === "all") {
         item.exercises.splice(index, 1);
         return;
@@ -1267,9 +1355,11 @@ export function exercisesIn(layout: Layout): string[] {
       for (const b of s.blocks) {
         for (const i of b.items) {
           const all =
-            i.kind === "all"
-              ? i.exercises
-              : [...(i.exercises ?? []), ...i.levels.flatMap(levelExercises)];
+            i.kind === "progression"
+              ? []
+              : i.kind === "all"
+                ? i.exercises
+                : [...(i.exercises ?? []), ...i.levels.flatMap(levelExercises)];
           for (const p of all) ids.add(p.exercise);
         }
       }
@@ -1330,6 +1420,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useHistory: ["x.programs.history"],
   useProgress: ["x.programs.progress"],
   useStanding: ["x.programs.standing"],
+  useLevelCounts: ["x.programs.levelCounts"],
   useClientSessions: ["record.list"],
   usePastSessions: ["my.list"],
   useClientPastSessions: ["record.list"],
@@ -1338,6 +1429,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
   useBank: ["record.list"],
   useBankUsage: ["x.programs.bankUsage"],
+  useProgressions: ["record.list"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1462,6 +1554,17 @@ function allProgramsHooks(
         enabled: enabled && Boolean(input.personId),
       });
     },
+    /**
+     * Where a program's people are on one progression (`x.programs.levelCounts`): how many of a
+     * class at each level, or one person's level and since when. The builder's column beside
+     * each level. Not asked without a program and a progression.
+     */
+    useLevelCounts(input: In<"x.programs.levelCounts">) {
+      return useQuery({
+        ...api.query("x.programs.levelCounts", input),
+        enabled: Boolean(input.programId) && Boolean(input.progressionId),
+      });
+    },
     /** A client's sessions, newest first (staff): the coach's client view. */
     useClientSessions(personId: string) {
       return useQuery(
@@ -1547,6 +1650,31 @@ function allProgramsHooks(
           limit: 200,
         }),
       );
+    },
+    /** The progressions, by name, each with how many levels it has: what a program item names. */
+    useProgressions() {
+      const page = useQuery(
+        api.query("record.list", {
+          object: "programs.progression",
+          sort: { field: "name", direction: "asc" },
+          limit: 200,
+        }),
+      );
+      return (page.data?.items ?? []).map((r) => {
+        const ladder = r.values.ladder as
+          | { levels?: { exercise: string; label?: string; moveOn?: string }[] }
+          | null
+          | undefined;
+        return {
+          id: r.id,
+          name: typeof r.values.name === "string" ? r.values.name : "",
+          levels: (ladder?.levels ?? []).map((x) => x.exercise),
+          /** Each level's own name, where the progression gives one. */
+          labels: (ladder?.levels ?? []).map((x) => x.label ?? ""),
+          /** Each level's standard to move on, as the coach wrote it. */
+          moveOn: (ladder?.levels ?? []).map((x) => x.moveOn ?? ""),
+        };
+      });
     },
     /** How many programs use each of these exercises (`x.programs.bankUsage`), by id. */
     useBankUsage(ids: readonly string[]) {

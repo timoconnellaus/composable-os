@@ -109,6 +109,8 @@ export const gym = defineProduct({
           { screen: "programs/builder" },
           { screen: "programs/bank" },
           { list: "programs.assignment", label: "Who has what" },
+          // Until the Progressions library is drawn and agreed (stage 93 step 2), its list.
+          { list: "programs.progression", label: "Progressions" },
         ],
       },
       {
@@ -295,6 +297,9 @@ export const gym = defineProduct({
       "programs.program",
       "programs.exercise",
       "programs.log",
+      // Each person's levels and their changes are read from the person and the level operations.
+      "programs.position",
+      "programs.move",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",

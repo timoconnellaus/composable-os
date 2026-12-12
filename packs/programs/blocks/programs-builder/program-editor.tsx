@@ -84,6 +84,7 @@ import {
   ProgramDocument,
   ToCheckList,
   type UseBankSearch,
+  type UseLevelCounts,
 } from "./builder-parts.tsx";
 import { BuilderView } from "./builder-view.tsx";
 import { HistoryView } from "./history-view.tsx";
@@ -111,12 +112,25 @@ function bankSearch(programs: BuilderHooks, entries: readonly BankEntry[]): UseB
   };
 }
 
+/**
+ * Where the open program's people are on a progression (its hook, called once a progression row):
+ * how many of the class at each level, or the person's own level and since when.
+ */
+function levelCountsOf(programs: BuilderHooks, programId: string): UseLevelCounts {
+  // biome-ignore lint/correctness/noComponentHookFactories: a progression row calls it once a render as its hook; whose program it is is the editor's
+  return function useCounts(progressionId: string) {
+    const found = programs.useLevelCounts({ programId, progressionId });
+    return found.data ?? null;
+  };
+}
+
 /** The hooks the builder calls. */
 export type BuilderHooks = ListHooks &
   NewProgramHooks &
   Pick<
     ProgramsHooks,
     | "useAssign"
+    | "useLevelCounts"
     | "useStanding"
     | "useBank"
     | "useBankAccess"
@@ -131,7 +145,9 @@ export type BuilderHooks = ListHooks &
     | "useRestoreVersion"
     | "useVersions"
     | "useWorkingCopy"
-  >;
+  > &
+  // Optional: a host without progressions (and the pictures) has none to offer.
+  Partial<Pick<ProgramsHooks, "useProgressions">>;
 
 /** The builder's screen in the product's admin (stage 47): the list, or the program it has open. */
 export function ProgramWorkspace({
@@ -191,6 +207,8 @@ export function ProgramEditor({
   const copy = programs.useWorkingCopy(programId);
   const bankPage = programs.useBank();
   const own = programs.useExercises(copy.layout ? exercisesIn(copy.layout) : []);
+  // Present or not for the whole life of the screen, so the hooks keep their order.
+  const progressions = programs.useProgressions?.() ?? [];
   const versions = programs.useVersions(programId);
   const offered = programs.usePublishOffered(programId);
   const publish = programs.usePublish();
@@ -236,12 +254,17 @@ export function ProgramEditor({
     copy.layout?.weeks[Math.min(place.week, copy.layout.weeks.length - 1)]?.sessions[place.session];
   const asked = new Map<string, Set<number>>();
   for (const block of openSession?.blocks ?? [])
-    for (const item of block.items)
+    for (const item of block.items) {
       for (const { p } of prescriptionsOf(item)) {
         const percents = asked.get(p.exercise) ?? new Set<number>();
         for (const percent of percentsOf(p.sets)) percents.add(percent);
         asked.set(p.exercise, percents);
       }
+      // A progression's levels are exercises too: the person's own level shows their best at it.
+      if (item.kind === "progression")
+        for (const exercise of progressions.find((p) => p.id === item.progression)?.levels ?? [])
+          if (!asked.has(exercise)) asked.set(exercise, new Set<number>());
+    }
   const stands = programs.useStanding(
     {
       personId: ownerId,
@@ -610,6 +633,7 @@ export function ProgramEditor({
       faults={faults}
       change={change}
       useBankSearch={searchBank}
+      progressions={progressions}
       onAddToBank={addToBank}
       onShow={(at) => setPlace({ week: at.week, session: at.session ?? 0 })}
       notSaved={
@@ -623,8 +647,9 @@ export function ProgramEditor({
       audience={
         forClasses
           ? { kind: "class", name: classTypeName(classTypes.data?.items ?? [], ownClass) }
-          : { kind: "person", name: ownerName || undefined, standing }
+          : { kind: "person", id: ownerId || undefined, name: ownerName || undefined, standing }
       }
+      useLevelCounts={levelCountsOf(programs, programId)}
     />
   );
   const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");

@@ -10238,6 +10238,61 @@
                     }
                   },
                   "type": "object"
+                },
+                "progression": {
+                  "description": "A progression's levels, each person doing their own: the levels the week covers and the sets for each",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it; left out, the progression's",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "progression": {
+                      "to": "programs.progression",
+                      "type": "ref"
+                    },
+                    "from": {
+                      "description": "The first level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "to": {
+                      "description": "The last level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "levels": {
+                      "description": "The sets for each level. A person at a level with none does the nearest level below's (else the first's)",
+                      "max": 12,
+                      "min": 1,
+                      "of": {
+                        "def": "progressionLevel",
+                        "type": "use"
+                      },
+                      "type": "array",
+                      "unique": "level"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
                 }
               }
             },
@@ -10374,6 +10429,39 @@
                 "rx": {
                   "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
                   "max": 160,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
+            "progressionLevel": {
+              "fields": {
+                "level": {
+                  "description": "The progression's level, 1 its first",
+                  "integer": true,
+                  "max": 12,
+                  "min": 1,
+                  "type": "number"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "rx": {
+                  "description": "The target as the coach writes it, shown as written: 3 x 10 s clean",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers",
+                  "max": 300,
                   "optional": true,
                   "type": "text"
                 }
@@ -11160,6 +11248,61 @@
                     }
                   },
                   "type": "object"
+                },
+                "progression": {
+                  "description": "A progression's levels, each person doing their own: the levels the week covers and the sets for each",
+                  "fields": {
+                    "label": {
+                      "max": 6,
+                      "min": 1,
+                      "type": "text"
+                    },
+                    "name": {
+                      "description": "The movement's name, shown above it; left out, the progression's",
+                      "max": 80,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "progression": {
+                      "to": "programs.progression",
+                      "type": "ref"
+                    },
+                    "from": {
+                      "description": "The first level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "to": {
+                      "description": "The last level the week covers",
+                      "integer": true,
+                      "max": 12,
+                      "min": 1,
+                      "type": "number"
+                    },
+                    "levels": {
+                      "description": "The sets for each level. A person at a level with none does the nearest level below's (else the first's)",
+                      "max": 12,
+                      "min": 1,
+                      "of": {
+                        "def": "progressionLevel",
+                        "type": "use"
+                      },
+                      "type": "array",
+                      "unique": "level"
+                    },
+                    "notes": {
+                      "max": 10,
+                      "of": {
+                        "def": "note",
+                        "type": "use"
+                      },
+                      "optional": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
                 }
               }
             },
@@ -11296,6 +11439,39 @@
                 "rx": {
                   "description": "The prescription as the coach writes it, shown as written on the wall and to members: 8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets stay the numbers a set is logged against. Empty: no target shown here (a level that is only a choice of set-up, the movement's own target applying).",
                   "max": 160,
+                  "optional": true,
+                  "type": "text"
+                }
+              },
+              "type": "object"
+            },
+            "progressionLevel": {
+              "fields": {
+                "level": {
+                  "description": "The progression's level, 1 its first",
+                  "integer": true,
+                  "max": 12,
+                  "min": 1,
+                  "type": "number"
+                },
+                "sets": {
+                  "max": 12,
+                  "min": 1,
+                  "of": {
+                    "def": "set",
+                    "type": "use"
+                  },
+                  "type": "array"
+                },
+                "rx": {
+                  "description": "The target as the coach writes it, shown as written: 3 x 10 s clean",
+                  "max": 160,
+                  "optional": true,
+                  "type": "text"
+                },
+                "note": {
+                  "description": "The coach's wording beside the numbers",
+                  "max": 300,
                   "optional": true,
                   "type": "text"
                 }
@@ -11643,6 +11819,281 @@
     },
     "titleField": "name"
   },
+  "programs.progression": {
+    "byHand": {
+      "fields": [
+        "name",
+        "ladder"
+      ],
+      "label": "New progression"
+    },
+    "description": "An ordered list of levels, each an exercise of the bank (tuck, advanced tuck, straddle, full). A program item names one, and each person does their own level.",
+    "fields": {
+      "name": {
+        "label": "Name",
+        "required": true,
+        "type": "text"
+      },
+      "description": {
+        "label": "Description",
+        "type": "longText"
+      },
+      "ladder": {
+        "description": "2 to 12 levels in order, each a bank exercise, with the standard to move on.",
+        "label": "Levels",
+        "required": true,
+        "schema": {
+          "defs": {},
+          "root": {
+            "fields": {
+              "levels": {
+                "max": 12,
+                "min": 2,
+                "of": {
+                  "fields": {
+                    "exercise": {
+                      "to": "programs.exercise",
+                      "type": "ref"
+                    },
+                    "label": {
+                      "description": "The level's own name, when it is not the exercise's: Advanced tuck",
+                      "max": 60,
+                      "optional": true,
+                      "type": "text"
+                    },
+                    "moveOn": {
+                      "description": "The coach's standard to move up: 3 x 10 s clean",
+                      "max": 200,
+                      "optional": true,
+                      "type": "text"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "document"
+      }
+    },
+    "icon": "trending-up",
+    "label": "Progression",
+    "place": {
+      "key": "programs",
+      "order": 24
+    },
+    "plural": "Progressions",
+    "signedIn": {
+      "read": [
+        "name",
+        "description",
+        "ladder"
+      ]
+    },
+    "titleField": "name"
+  },
+  "programs.position": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "label",
+        "progression",
+        "level",
+        "changedByName",
+        "changedAt"
+      ],
+      "write": []
+    },
+    "description": "One person's current level on one progression. Changed only by the level operations; every change is a move.",
+    "fields": {
+      "label": {
+        "label": "Level",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "progression": {
+        "label": "Progression",
+        "required": true,
+        "to": "programs.progression",
+        "type": "relation"
+      },
+      "level": {
+        "label": "Level",
+        "max": 12,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "changedBy": {
+        "label": "Changed by (coach)",
+        "type": "user"
+      },
+      "changedByName": {
+        "label": "Changed by",
+        "type": "text"
+      },
+      "changedAt": {
+        "label": "Changed",
+        "type": "datetime"
+      }
+    },
+    "icon": "signal",
+    "indexes": [
+      [
+        "progression",
+        "level"
+      ]
+    ],
+    "label": "Level",
+    "place": {
+      "key": "programs",
+      "order": 25
+    },
+    "plural": "Levels",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "label",
+    "unique": [
+      {
+        "fields": [
+          "person",
+          "progression"
+        ]
+      }
+    ]
+  },
+  "programs.move": {
+    "customer": {
+      "field": "person",
+      "read": [
+        "label",
+        "progression",
+        "from",
+        "to",
+        "byName",
+        "byRole",
+        "reason",
+        "note",
+        "at"
+      ],
+      "write": []
+    },
+    "description": "One change of a person's level on a progression: from, to, who and why. A position's history.",
+    "fields": {
+      "label": {
+        "label": "Change",
+        "required": true,
+        "type": "text"
+      },
+      "person": {
+        "label": "Person",
+        "required": true,
+        "to": "person",
+        "type": "relation"
+      },
+      "progression": {
+        "label": "Progression",
+        "required": true,
+        "to": "programs.progression",
+        "type": "relation"
+      },
+      "from": {
+        "label": "From level",
+        "max": 12,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "to": {
+        "label": "To level",
+        "max": 12,
+        "min": 1,
+        "required": true,
+        "step": 1,
+        "type": "number"
+      },
+      "byUser": {
+        "label": "By (coach)",
+        "type": "user"
+      },
+      "byName": {
+        "label": "By",
+        "type": "text"
+      },
+      "byRole": {
+        "label": "By whom",
+        "options": [
+          {
+            "label": "A coach",
+            "value": "coach"
+          },
+          {
+            "label": "Themselves",
+            "value": "member"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "reason": {
+        "label": "Why",
+        "options": [
+          {
+            "label": "Set",
+            "value": "set"
+          },
+          {
+            "label": "Up a level",
+            "value": "up"
+          },
+          {
+            "label": "Down a level",
+            "value": "down"
+          }
+        ],
+        "required": true,
+        "type": "select"
+      },
+      "note": {
+        "label": "Note",
+        "type": "text"
+      },
+      "at": {
+        "label": "When",
+        "required": true,
+        "type": "datetime"
+      }
+    },
+    "icon": "history",
+    "indexes": [
+      [
+        "person",
+        "progression",
+        "at"
+      ]
+    ],
+    "label": "Level change",
+    "place": {
+      "key": "programs",
+      "order": 26
+    },
+    "plural": "Level changes",
+    "timelineLinks": [
+      "person"
+    ],
+    "titleField": "label"
+  },
   "programs.log": {
     "customer": {
       "delete": true,
@@ -11656,6 +12107,8 @@
         "item",
         "setNumber",
         "level",
+        "progression",
+        "progressionLevel",
         "date",
         "targetReps",
         "targetSeconds",
@@ -11728,6 +12181,20 @@
       "level": {
         "label": "Level taken",
         "max": 5,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      },
+      "progression": {
+        "description": "The progression a set of a progression item was on (stage 93 step 2).",
+        "label": "Progression",
+        "to": "programs.progression",
+        "type": "relation"
+      },
+      "progressionLevel": {
+        "description": "The person's level on that progression when they did the set.",
+        "label": "Progression level",
+        "max": 12,
         "min": 1,
         "step": 1,
         "type": "number"

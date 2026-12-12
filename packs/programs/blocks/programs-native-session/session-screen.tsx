@@ -75,6 +75,8 @@ export function clockText(seconds: number): string {
 
 /** The exercises an item has the person do: everyone's, then the chosen level's. */
 function exercisesOf(item: Item, state: LogState) {
+  // A plan read for a person has each progression made their own level (an item for everyone).
+  if (item.kind === "progression") return [];
   if (item.kind === "all") return item.exercises;
   const level = item.levels.find((l) => l.level === levelOf(state, item.label));
   return [...(item.exercises ?? []), ...(level ? levelExercises(level) : [])];

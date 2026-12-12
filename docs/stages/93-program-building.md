@@ -196,9 +196,13 @@ each person's level and online programs are still this stage's steps.
     coached online (one person's program billed monthly, with check-ins), which needs its own
     design later.
 
-What the sheet's first build left for these steps: progressions from the library, the level
-ladder with its counts, a person's level and goal, "Save to library", online programs and selling
-them. Their components are drawn in the design file and not wired.
+What the sheet's build left for later steps: the library panel and the Progressions library
+screen, a person's goal and "Levels now" in the set-up summary, "Save to library" for levels typed
+by hand, online programs and selling them. Their components are drawn in the design file and not
+wired. Built on step 2: a progression row with its meter and the levels it covers, the ladder
+with each level's own sets and its standard to move on, "Add sets" on a level outside it, how
+many of the class are at each level, the person's own level marked, and progressions first when
+an exercise is added in place.
 
 ## The design in one page
 
@@ -779,12 +783,12 @@ to 27).
 Amended 2026-12-12: a progression's rung is a level, not a step; the builder's design is the
 sheet; programs for one person and online and how online programs are sold are decided (decisions
 28 to 31). No step's number or needs changed. The sheet's look, the new program page and the read
-of where one person stands on an exercise (`x.programs.standing`) were built ahead of the steps,
-on what the layout holds today (ADR 0448, amended 2026-12-12).
+of where one person stands on an exercise (`x.programs.standing`) were built beside the steps
+(ADR 0448, amended 2026-12-12), and step 2's progression item is drawn as the sheet's ladder.
 
 - **Step 1** — built — PR #900 — Training types and body areas: the fixed lists with their behaviour (`training.ts`), `type`, `secondType` and `area` on an exercise (`bodyAreas` renamed `joints`), the platform's `differ` rule, `exercisesUpsert`, the bank's types, filter and "No type" list, ADR 1270
 
-- **Step 2** — not built — needs: step 1 — Progressions and each person's step
+- **Step 2** — built — PR #901 — Progressions and each person's level: `programs.progression`, `position` and `move`; the layout's progression item resolved per person in `today`, `sessionGet`, `classToday` and `screenClass`; logged sets keep the level; `progressionWrite`, `levelSet`, `levelMove`, `levels`, `levelCounts` (the spec's step operations, named for levels); a minimal builder card; the Progressions library screen not built (needs an agreed frame); ADR 1270 amended
 
 - **Step 3** — not built — needs: step 2 — Assessments and results
 

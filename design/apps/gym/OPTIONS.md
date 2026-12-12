@@ -211,8 +211,8 @@ of the session in B and of the panel: nothing opens beside the session any more.
 Pictures: `session.png`, `session-dark.png`, `session-phone.png`, `session-phone-dark.png` and
 the ones named above. The frames that draw a menu, a copy panel, To check, publishing and
 assigning show the sheet behind them. Built so far: the sheet for a class and for one person,
-adding in place, and the new program page; progressions from the library, the counts beside a
-level, the library panel and online wait for stage 93.
+progressions with their ladder, counts and the person's own level, adding in place, and the new
+program page; the library panel, "Save to library" and online wait.
 
 ### One item, four kinds
 
