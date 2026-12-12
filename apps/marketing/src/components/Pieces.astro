@@ -4,7 +4,9 @@
 // plus the Deals and Leads packs, ready today. Every other card is a pack built and merged but not
 // yet used by a customer, and says so ("Built, not yet live"):
 // - Ticketing (stage 27 steps 1 to 5), Content (stage 28), Programs (stage 41) and Courses (stage
-//   42, with its monthly subscription and moving subscribers, stage 32a steps 3 and 4).
+//   42, with its monthly subscription and moving subscribers, stage 32a steps 3 and 4). Online
+//   programs, a member's own starting level and a membership plan that includes online courses:
+//   stage 93 step 19 (ADR 1280); its set-up and level-picker screens are not built, and say so.
 // - Bookings: stage 31a steps 1 to 9 (the timetable and its rules, spending a membership's use,
 //   the waiting list, parents for children, attendance, moves and cancelling a class, drop-ins, the
 //   emails and reminder, the coach's list in the app) and stage 49 step 5 (one-to-one sessions
@@ -47,12 +49,12 @@ const pieces = [
   {
     soon: BUILT,
     title: "Programs",
-    body: "Training programs built from your exercise bank, given to a person or a class, with every set logged on the web and in the app.",
+    body: "Training programs built from your exercise bank, given to a person or a class, with every set logged on the web and in the app. A program can also be sold online, as a course: each person does its numbered sessions in order and picks their own starting level. The screens for setting one up and for picking a level are not built yet.",
   },
   {
     soon: BUILT,
     title: "Courses",
-    body: "Video lessons sold one at a time, in bundles or by a monthly subscription with a free trial, with progress, and only those who hold them can play them. Members cancel and update their card on the web. Subscribers moving from another platform continue free until the date they have already paid up to.",
+    body: "Video lessons sold one at a time, in bundles or by a monthly subscription with a free trial, with progress, and only those who hold them can play them. Members cancel and update their card on the web. Subscribers moving from another platform continue free until the date they have already paid up to. A training program can be one of the courses.",
   },
   {
     soon: BUILT,
@@ -62,7 +64,7 @@ const pieces = [
   {
     soon: BUILT,
     title: "Memberships",
-    body: "Monthly memberships, unlimited or a number of classes a week or month, and passes bought once: class packs that expire, drop-ins, an intro offer one per person, and packs of one-to-one sessions. Members see what they have left, used up as they book classes, and change plan on the web; staff pause a membership for a set time.",
+    body: "Monthly memberships, unlimited or a number of classes a week or month, and passes bought once: class packs that expire, drop-ins, an intro offer one per person, and packs of one-to-one sessions. Members see what they have left, used up as they book classes, and change plan on the web; staff pause a membership for a set time. A plan can include every online course, online programs too, at no extra cost.",
   },
   {
     soon: BUILT,
