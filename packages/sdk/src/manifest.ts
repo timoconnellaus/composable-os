@@ -3110,14 +3110,22 @@ function validateWhole(
       if ("kind" in given && given.kind === "subscription") {
         const options = (given.options ?? {}) as Record<string, unknown>;
         for (const key of Object.keys(options)) {
-          if (key !== "plans" && key !== "covers") {
+          if (key !== "plans" && key !== "covers" && key !== "where") {
             contract(`${path}.options.${key}`, `a subscription source has no option "${key}"`);
           }
         }
         if (options.covers !== "all") {
           contract(`${path}.options.covers`, 'covers must be "all": every live record');
         }
+        if (options.where !== undefined && (typeof options.where !== "string" || !options.where)) {
+          contract(`${path}.options.where`, "where must name a yes-or-no field of the plan");
+        }
         const plans = typeof options.plans === "string" ? options.plans : "";
+        // Another extension's plan object (ADR 1280): the host checks it once that one is
+        // installed, and it gives nothing until then.
+        if (/^[a-z][a-z0-9-]*\.[a-z][a-zA-Z0-9]*$/.test(plans) && !plans.startsWith(`${m.id}.`)) {
+          return;
+        }
         const planLocal = plans.startsWith(`${m.id}.`) ? plans.slice(m.id.length + 1) : null;
         const plan = planLocal && planLocal !== name ? m.objects[planLocal] : undefined;
         if (!plan) {
@@ -3130,6 +3138,11 @@ function validateWhole(
             `${path}.options.plans`,
             "plans must name a plan: its sellable declares recurring",
           );
+        } else if (
+          typeof options.where === "string" &&
+          (plan.fields as Record<string, { type?: string }>)[options.where]?.type !== "boolean"
+        ) {
+          contract(`${path}.options.where`, `where must name a yes-or-no field of ${plans}`);
         }
         return;
       }

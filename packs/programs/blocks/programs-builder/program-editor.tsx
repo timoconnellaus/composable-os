@@ -8,6 +8,7 @@
 // Every value comes through the pack's client.
 
 import { formatClock, formatDay, plural, type ScreenLinks, todayIn } from "@composable-os/client";
+import type { ProgramSetup } from "@composable-os/pack-programs/client";
 import {
   type At,
   type BankNames,
@@ -544,25 +545,28 @@ export function ProgramEditor({
   }
 
   const sessionDoc = (
-    <ProgramDocument
-      layout={layout}
-      at={{ week, session }}
-      names={names}
-      faults={faults}
-      change={change}
-      useBankSearch={searchBank}
-      progressions={progressions}
-      onAddToBank={addToBank}
-      onShow={(at) => setPlace({ week: at.week, session: at.session ?? 0 })}
-      notSaved={
-        notSaved
-          ? {
-              message: copy.message ?? t("gym.programs.theChangeIsKeptOnThis"),
-              onRetry: () => void copy.saveNow(),
-            }
-          : null
-      }
-    />
+    <>
+      <ProgramSetupRow setup={copy.setup} onChange={(values) => void copy.setSetup(values)} />
+      <ProgramDocument
+        layout={layout}
+        at={{ week, session }}
+        names={names}
+        faults={faults}
+        change={change}
+        useBankSearch={searchBank}
+        progressions={progressions}
+        onAddToBank={addToBank}
+        onShow={(at) => setPlace({ week: at.week, session: at.session ?? 0 })}
+        notSaved={
+          notSaved
+            ? {
+                message: copy.message ?? t("gym.programs.theChangeIsKeptOnThis"),
+                onRetry: () => void copy.saveNow(),
+              }
+            : null
+        }
+      />
+    </>
   );
   const assignStart = startDate || (startDays(todayIn(), forClasses)[0]?.value ?? "");
   return (
@@ -1175,5 +1179,82 @@ function WeekCell({
         ) : null}
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * An online program's set-up (stage 93 step 19, decision 36) and "Save to library" (decision 39),
+ * as plain controls: their look is the program sheet's (the redesign), which draws the set-up page.
+ */
+function ProgramSetupRow({
+  setup,
+  onChange,
+}: {
+  setup: ProgramSetup;
+  onChange: (values: Partial<ProgramSetup>) => void;
+}) {
+  const online = setup.kind === "course";
+  const choose = (
+    label: string,
+    value: string,
+    options: readonly { value: string; label: string }[],
+    set: (value: string) => void,
+  ) => (
+    <Select value={value} onValueChange={set}>
+      <SelectTrigger className="h-8 w-44" size="sm" aria-label={label}>
+        <SelectValue placeholder={label} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2 self-stretch" data-testid="program-setup">
+      {online ? (
+        <>
+          {choose(
+            t("gym.programs.sessionsAWeek"),
+            setup.sessionsPerWeek ? String(setup.sessionsPerWeek) : "",
+            [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+              value: String(n),
+              label: t("gym.programs.nSessionsAWeek", { n }),
+            })),
+            (value) => onChange({ sessionsPerWeek: Number(value) }),
+          )}
+          {choose(
+            t("gym.programs.where"),
+            setup.where ?? "",
+            [
+              { value: "home", label: t("gym.programs.atHome") },
+              { value: "gym", label: t("gym.programs.atTheGym") },
+            ],
+            (value) => onChange({ where: value as ProgramSetup["where"] }),
+          )}
+          {choose(
+            t("gym.programs.startingLevel"),
+            setup.startLevel ?? "",
+            [
+              { value: "pick", label: t("gym.programs.eachPersonPicks") },
+              { value: "first", label: t("gym.programs.everyoneAtLevel1") },
+            ],
+            (value) => onChange({ startLevel: value as ProgramSetup["startLevel"] }),
+          )}
+        </>
+      ) : null}
+      {choose(
+        t("gym.programs.programLibrary"),
+        setup.library ? "yes" : "no",
+        [
+          { value: "no", label: t("gym.programs.notInTheLibrary") },
+          { value: "yes", label: t("gym.programs.inTheProgramLibrary") },
+        ],
+        (value) => onChange({ library: value === "yes" }),
+      )}
+    </div>
   );
 }

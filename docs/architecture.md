@@ -2867,7 +2867,10 @@ kinds of source are the host's to add (`registerAccessSource`), with no change t
 `subscription` kind (stage 32a, [ADR 0488](adr/0488-the-subscription-access-source.md),
 `subscriptions/access.ts`) gives a subscription's holder every live record of the object while
 the host's record is on trial, active or past due, and until its period's end when it is set to
-end; `options: { plans, covers: "all" }` name a plan object of the same extension.
+end; `options: { plans, covers: "all" }` name a plan object of the same extension, or of another
+extension (giving nothing until it is installed), and `where` a yes-or-no field of the plan that
+chooses which plans give it: a membership plan that includes online courses (stage 93 step 19,
+[ADR 1280](adr/1280-online-programs-and-membership-access.md)).
 
 **The import door** ([ADR 0470](adr/0470-the-import-door.md), `packages/core/src/operations/
 record-import.ts`, `packages/create-composable-os/src/content-import/`). `cos content import
@@ -2912,7 +2915,11 @@ set ticked by mistake, to the Trash: `my.delete` for its person), `sessionComple
 changed or unchanged, `dryRun`; stage 93 step 1, ADR 1270),
 `progressionWrite`, `levelSet`, `levelMove`, `levels` and `levelCounts` (a progression's levels
 and each person's level on it, every change a `programs.move`; stage 93 step 2, ADR 1270 as
-amended),
+amended), `levelPick` (a member's own starting level on an online program that lets them pick)
+and `programCopy` (a linked copy, `copiedFrom`, optionally into the program library; stage 93
+step 19, ADR 1280). An online program (the `course` kind, shown as Online) is a person's from the
+day they join: `assign` numbers every assignment's sessions, and `today` answers an online one with
+its next session not done,
 `draft` (a working copy from a brief, with the `extract` model role), `programSave` (a whole program as
 data, `program-data.ts`: each exercise by its bank id or exact bank name, never guessed, problems
 named by path; with a key, one program per key and a coach's edit since kept; with `dryRun`,

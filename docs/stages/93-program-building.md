@@ -863,7 +863,7 @@ to 27).
 
 - **Step 18** — not built — needs: step 6, the charts in use at a gym — Planned: the assistant checks a draft before publishing
 
-- **Step 19** — not built — needs: step 2, the Courses pack's sale and access — Online programs: the Online kind, numbered sessions, joining from a course sale or access (a membership too), levels picked by the member, reuse (added 2026-12-12, decisions 32 to 39)
+- **Step 19** — built — PR #904 — Online programs: the Online kind, numbered sessions, joining from a course sale or access (a membership too), levels picked by the member (`levelPick`), reuse (`programCopy`, `library`), the `subscription` source reaching chosen membership plans; set-up page, level picker and library start not built (need agreed frames); ADR 1280
 
 ## Questions for the owner
 

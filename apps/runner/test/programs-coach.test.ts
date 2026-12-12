@@ -371,6 +371,9 @@ describe("the coach role (ADR 0889)", () => {
         "x.programs.levelMove",
         "x.programs.levels",
         "x.programs.levelCounts",
+        // A member's own pick of a starting level on an online program (stage 93 step 19), as
+        // the level operations are.
+        "x.programs.levelPick",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",

@@ -139,13 +139,23 @@ const and = (...filters: (Filter | null | undefined)[]): Filter | undefined => {
   return kept.length === 0 ? undefined : kept.length === 1 ? kept[0] : { and: kept };
 };
 
+/** A test on day 1 needs assessments, stage 93 step 3: refused until they are built. */
+const TEST_START_PROBLEM = {
+  path: "startLevel",
+  message:
+    "A test on day 1 sets the starting level once assessments are built: choose each person " +
+    "picks, or everyone at level 1",
+};
+
 // --- Assign --------------------------------------------------------------------------------------
 
 export const assign = defineTool({
   description:
     "Give a published program to a person or to a class type from a start date: pins the " +
-    "program's current published version and makes one dated session per session of its " +
-    "layout (week w's session on day d is dated start + 7(w-1) + (d-1)). Editing the program " +
+    "program's current published version and makes one session per session of its layout, " +
+    "numbered 1, 2, 3 in order (week w's session on day d is dated start + 7(w-1) + (d-1)). " +
+    "An online program goes to a person only; its sessions are done in order on any day, each " +
+    "dated only as a suggestion, spread by its sessions a week from the start. Editing the program " +
     "later changes none of them; publish a new version and assign again. Refused when the " +
     "program has never been published. Safe to call again with the same program, person or " +
     "class type and start date: it finishes what an interrupted call began.",
@@ -191,8 +201,27 @@ export const assign = defineTool({
     }
     const layout = version.values.layout as Layout;
     const weeks = layout.weeks.length;
-    const endDate = addDays(input.startDate, weeks * 7 - 1);
+    let endDate = addDays(input.startDate, weeks * 7 - 1);
     const kind = input.personId ? "personal" : "class";
+    // An online program (stage 93 step 19): one person's, done in order from the day they join.
+    const online = text(version.values.kind) === "course";
+    if (online && !input.personId) {
+      throw new OpsCallError(
+        "invalid_input",
+        "An online program is given to a person, from the day they join, never to a class type",
+      );
+    }
+    const perWeek =
+      num(version.values.sessionsPerWeek) ??
+      Math.max(1, Math.min(7, layout.weeks[0]?.sessions.length ?? 1));
+    const startLevel = online ? (text(version.values.startLevel) ?? "pick") : null;
+    if (startLevel === "test") {
+      throw new OpsCallError("invalid_input", TEST_START_PROBLEM.message);
+    }
+    if (online) {
+      const total = layout.weeks.reduce((n, w) => n + w.sessions.length, 0);
+      endDate = addDays(input.startDate, Math.max(0, Math.floor(((total - 1) * 7) / perWeek)));
+    }
     const programTitle = text(version.values.title) ?? program.title ?? "Program";
     const forWhom = input.personId
       ? text(
@@ -241,6 +270,7 @@ export const assign = defineTool({
             [who.field]: who.value,
             startDate: input.startDate,
             endDate,
+            ...(online ? { numbered: true, startLevel } : {}),
             ...(ctx.caller?.kind === "staff"
               ? { assignedBy: ctx.caller.userId, assignedByName: ctx.caller.name }
               : {}),
@@ -260,8 +290,10 @@ export const assign = defineTool({
       ).items.map((s) => text(s.values.key)),
     );
     const wanted: Record<string, unknown>[] = [];
+    let number = 0;
     layout.weeks.forEach((week, w) => {
       week.sessions.forEach((session, position) => {
+        number += 1;
         const key = `${assignmentId}:${w + 1}:${position}`;
         if (made.has(key)) return;
         wanted.push({
@@ -271,8 +303,12 @@ export const assign = defineTool({
           programVersion: version.version,
           kind,
           [who.field]: who.value,
-          date: addDays(input.startDate, w * 7 + session.day - 1),
+          // Online: a suggested day, the sessions spread evenly over each week from the start.
+          date: online
+            ? addDays(input.startDate, Math.floor(((number - 1) * 7) / perWeek))
+            : addDays(input.startDate, w * 7 + session.day - 1),
           week: w + 1,
+          number,
           day: session.day,
           position,
           key,
@@ -360,6 +396,11 @@ const sessionOut = z.object({
   name: z.string().nullable(),
   date: z.string().nullable(),
   week: z.number().nullable(),
+  number: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("Session 1, 2, 3 of its assignment, in order (stage 93 step 19)"),
   day: z.number().nullable(),
   kind: z.string().nullable(),
   classType: z.string().nullable(),
@@ -383,6 +424,7 @@ function sessionOf(record: RecordShape): SessionOut {
     name: text(v.name),
     date: text(v.date),
     week: num(v.week),
+    number: num(v.number),
     day: num(v.day),
     kind: text(v.kind),
     classType: text(v.classType),
@@ -482,10 +524,60 @@ async function exercisesFor(
 
 const personInput = id.optional().describe("Staff: the person. A member is always themselves.");
 
+/**
+ * A person's sessions of a day, with their online programs' (stage 93 step 19, decisions 33 and
+ * 38): an online program's sessions are done in order on any day, so its session for today is the
+ * next one not yet done, with any marked done that day, never one by its suggested date.
+ */
+async function withNumbered(
+  ctx: ExtensionContext,
+  dated: RecordShape[],
+  person: Filter | null,
+  day: string,
+): Promise<RecordShape[]> {
+  const numbered = await list(ctx, ASSIGNMENT, {
+    filter: and(
+      { field: "numbered", op: "eq", value: true },
+      { field: "state", op: "eq", value: "active" },
+      person,
+    ) as Filter,
+    sort: { field: "startDate", direction: "asc" },
+    limit: 50,
+  });
+  if (!numbered.items.length) return dated;
+  const ids = new Set(numbered.items.map((a) => a.id));
+  const out = dated.filter((r) => !ids.has(text(r.values.assignment) ?? ""));
+  for (const assignment of numbered.items) {
+    const mine = { field: "assignment", op: "eq", value: assignment.id };
+    const [done, next] = await Promise.all([
+      list(ctx, SESSION, {
+        filter: and(
+          mine,
+          { field: "completedAt", op: "gte", value: `${day}T00:00:00.000Z` },
+          { field: "completedAt", op: "lt", value: `${addDays(day, 1)}T00:00:00.000Z` },
+          person,
+        ) as Filter,
+        sort: { field: "number", direction: "asc" },
+        limit: 20,
+      }),
+      list(ctx, SESSION, {
+        filter: and(mine, { field: "state", op: "eq", value: "planned" }, person) as Filter,
+        sort: { field: "number", direction: "asc" },
+        limit: 1,
+      }),
+    ]);
+    for (const r of [...done.items, ...next.items]) {
+      if (!out.some((o) => o.id === r.id)) out.push(r);
+    }
+  }
+  return out;
+}
+
 export const today = defineTool({
   description:
-    "A person's own sessions on a date (default today, UTC: pass the person's local date), " +
-    "each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
+    "A person's own sessions on a date (default today, UTC: pass the person's local date); for " +
+    "an online program, done in order on any day, its next session not yet done and any done " +
+    "that day. Each with its plan (blocks, items, levels and typed targets), the bank exercises it uses " +
     "and the numbers of the last time they did each. A member sees their own; staff name the " +
     "person. A class type's sessions are programs.classToday. coachName is who assigned the " +
     "person's latest active program, when someone did, so an empty day can name who programs " +
@@ -512,7 +604,7 @@ export const today = defineTool({
       limit: 50,
     });
     const sessions = [];
-    for (const record of page.items) {
+    for (const record of await withNumbered(ctx, page.items, person, day)) {
       // A progression item is the person's own level of it.
       const session = await resolvedSession(ctx, sessionOf(record), person);
       sessions.push({ ...session, exercises: await exercisesFor(ctx, session, person) });
@@ -1371,6 +1463,16 @@ function savedHashOf(values: Record<string, unknown>): string {
       theme: values.theme,
       guidance: values.guidance,
       layout: values.layout,
+      // An online program's set-up, only when it has one, so an earlier save's hash still holds.
+      ...(values.sessionsPerWeek != null || values.where != null || values.startLevel != null
+        ? {
+            setup: [
+              values.sessionsPerWeek ?? null,
+              values.where ?? null,
+              values.startLevel ?? null,
+            ],
+          }
+        : {}),
     }),
   );
 }
@@ -1432,13 +1534,20 @@ export const programSave = defineTool({
     const named = await list(ctx, "programs.progression", { limit: 200 });
     const progressions = named.items.map((r) => ({ id: r.id, name: text(r.values.name) ?? "" }));
     const { layout, problems } = layoutOf(input.program, bank, progressions);
+    if (input.program.startLevel === "test") problems.push(TEST_START_PROBLEM);
     const values: Record<string, unknown> = {
       title: input.program.title,
-      kind: input.program.kind,
+      // Online is stored as stage 42's `course` kind (stage 93 step 19).
+      kind: input.program.kind === "online" ? "course" : input.program.kind,
       // Null when the data has none, so a change clears what an earlier save said.
       theme: input.program.theme ?? null,
       guidance: input.program.guidance ?? null,
       layout,
+      ...(input.program.sessionsPerWeek !== undefined
+        ? { sessionsPerWeek: input.program.sessionsPerWeek }
+        : {}),
+      ...(input.program.where !== undefined ? { where: input.program.where } : {}),
+      ...(input.program.startLevel !== undefined ? { startLevel: input.program.startLevel } : {}),
     };
     const sessions = layout.weeks.flatMap((w) => w.sessions);
     const summary = {
@@ -1538,6 +1647,9 @@ export const programGet = defineTool({
         kind: kind === "class" || kind === "course" ? kind : "client",
         theme: text(record.values.theme),
         guidance: text(record.values.guidance),
+        sessionsPerWeek: num(record.values.sessionsPerWeek),
+        where: text(record.values.where),
+        startLevel: text(record.values.startLevel),
       },
       layout,
     );
@@ -2391,11 +2503,12 @@ export const levelCounts = defineTool({
   description:
     "For a program item that names a progression: where its people are. A class program: how " +
     "many of the people of its class types (those who logged a set on one of their latest 400 " +
-    "sessions) are at each level, and how many have no level set. A person's program: each " +
+    "sessions) are at each level, and how many have no level set. An online program: the same " +
+    "for the people it is assigned to. A person's program: each " +
     "person it is assigned to, with their level and when they reached it. Staff only. Read-only.",
   input: z.object({ programId: id, progressionId: id }),
   output: z.object({
-    kind: z.enum(["class", "personal"]),
+    kind: z.enum(["class", "online", "personal"]),
     progression: z.object({
       id: z.string(),
       name: z.string(),
@@ -2497,6 +2610,19 @@ export const levelCounts = defineTool({
       ...new Set(assignments.items.map((a) => text(a.values.person)).filter(Boolean)),
     ] as string[];
     const positions = await positionsOf(people);
+    // An online program (stage 93 step 19, decision 35): "Members at this level", as a class's.
+    if (text(program.values.kind) === "course") {
+      return {
+        kind: "online" as const,
+        progression: shape,
+        counts: shape.levels.map(({ level }) => ({
+          level,
+          people: positions.filter((p) => num(p.values.level) === level).length,
+        })),
+        notSet: people.length - positions.length,
+        people: [],
+      };
+    }
     const out = [];
     for (const personId of people) {
       const p = positions.find((x) => x.values.person === personId);
@@ -2511,5 +2637,126 @@ export const levelCounts = defineTool({
       });
     }
     return { kind: "personal" as const, progression: shape, counts: [], notSet: 0, people: out };
+  },
+});
+
+// --- Online programs and reuse (stage 93 step 19) ----------------------------------------------
+
+export const levelPick = defineTool({
+  description:
+    "Pick a starting level on a progression, from its levels' videos and standards (read with " +
+    "x.programs.levels and the bank): once, only on a progression an online program assigned to " +
+    "the person names, and only where that program has each person pick. A level already set is " +
+    "moved with x.programs.levelMove. Writes a move. Returns the position.",
+  input: z.object({
+    progressionId: id,
+    level: z.number().int().min(1).max(12),
+    personId: personInput,
+  }),
+  output: positionOut,
+  risk: "write",
+  audiences: ["staff", "customer"],
+  permission: COACH,
+  customerFields: {
+    [POSITION]: ["label", "progression", "level", "changedByName", "changedAt"],
+    [MOVE]: ["label", "progression", "from", "to", "byName", "byRole", "reason", "note", "at"],
+  },
+  async handler(input, ctx) {
+    const person = personFilter(ctx, input.personId);
+    const at = await positionAt(ctx, input.progressionId, person);
+    if (at.position) {
+      throw new OpsCallError(
+        "invalid_input",
+        "A starting level is already set: move it a level at a time",
+      );
+    }
+    if (input.level > at.ladder.length) {
+      throw new OpsCallError(
+        "invalid_input",
+        `This progression has ${at.ladder.length} levels: choose 1 to ${at.ladder.length}`,
+      );
+    }
+    // The person's active online programs that have them pick, and whose sessions name it.
+    const assignments = await list(ctx, ASSIGNMENT, {
+      filter: and(
+        { field: "numbered", op: "eq", value: true },
+        { field: "startLevel", op: "eq", value: "pick" },
+        { field: "state", op: "eq", value: "active" },
+        person,
+      ) as Filter,
+      sort: { field: "startDate", direction: "desc" },
+      limit: 20,
+    });
+    let named = false;
+    for (const a of assignments.items) {
+      const sessions = await all(
+        ctx,
+        SESSION,
+        and({ field: "assignment", op: "eq", value: a.id }, person),
+        { field: "number", direction: "asc" },
+        400,
+      );
+      if (
+        sessions.items.some((r) =>
+          progressionsIn((r.values.plan ?? { blocks: [] }) as Session).includes(
+            input.progressionId,
+          ),
+        )
+      ) {
+        named = true;
+        break;
+      }
+    }
+    if (!named) {
+      throw new OpsCallError(
+        "forbidden",
+        "Your starting level on this progression is your coach's to set",
+      );
+    }
+    return writeLevel(ctx, {
+      progression: at.progression,
+      position: null,
+      personId: input.personId ?? null,
+      to: input.level,
+      reason: "set",
+    });
+  },
+});
+
+export const programCopy = defineTool({
+  description:
+    "Start a program from another (decision 39): a working copy of it, with its layout and " +
+    "set-up, that names the program it was copied from. With library, the copy is put in the " +
+    "program library under its title. Returns the copy, never published: a person publishes it.",
+  input: z.object({
+    programId: id.describe("The program to start from"),
+    title: z.string().trim().min(1).max(200).optional().describe("Left out: the same title"),
+    library: z.boolean().default(false).describe("Put the copy in the program library"),
+  }),
+  output: z.object({ programId: z.string(), title: z.string(), copiedFrom: z.string() }),
+  risk: "write",
+  async handler(input, ctx) {
+    const source = await ctx.ops.call<RecordShape>("record.get", {
+      object: PROGRAM,
+      id: input.programId,
+    });
+    const v = source.values;
+    const title = input.title ?? text(v.title) ?? "Program";
+    const made = await ctx.ops.call<RecordShape>("record.create", {
+      object: PROGRAM,
+      values: {
+        title,
+        kind: v.kind,
+        theme: v.theme ?? null,
+        guidance: v.guidance ?? null,
+        layout: v.layout,
+        ...(v.sessionsPerWeek != null ? { sessionsPerWeek: v.sessionsPerWeek } : {}),
+        ...(v.where != null ? { where: v.where } : {}),
+        ...(v.startLevel != null ? { startLevel: v.startLevel } : {}),
+        copiedFrom: input.programId,
+        library: input.library,
+      },
+    });
+    return { programId: made.id, title, copiedFrom: input.programId };
   },
 });
