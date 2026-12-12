@@ -14,6 +14,7 @@
 // these permissions. Sending a quote, issuing an invoice and credit notes are later steps: no
 // operation here gives a number, and the database refuses any change to a document once it has
 // one.
+import { flag } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
@@ -941,14 +942,14 @@ async function ratesInUse(ctx: HandlerContext, keys: string[]) {
     ["core_invoice_line", "core_invoice", "invoice_id"],
     ["core_credit_note_line", "core_credit_note", "credit_note_id"],
   ] as const) {
-    const { rows } = await sql<{ key: string; issued: number }>`SELECT l.tax_key AS key,
-        MAX(d.state != 'draft') AS issued
+    const { rows } = await sql<{ key: string; issued: unknown }>`SELECT l.tax_key AS key,
+        count(*) FILTER (WHERE d.state <> 'draft') > 0 AS issued
       FROM ${sql.table(line)} l JOIN ${sql.table(doc)} d ON d.id = ${sql.ref(`l.${fk}`)}
       WHERE l.tax_key IN (${sql.join(keys)})
       GROUP BY l.tax_key`.execute(ctx.db);
     for (const row of rows) {
       used.add(row.key);
-      if (Number(row.issued) === 1) issued.add(row.key);
+      if (flag(row.issued)) issued.add(row.key);
     }
   }
   return { used, issued };

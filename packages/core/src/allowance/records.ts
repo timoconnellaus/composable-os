@@ -15,7 +15,10 @@
 //
 // In the approval queue's dry run (writes discarded) a spend is judged exactly as a real one is,
 // against the counters as they are plus what the same call has already spent or given back.
+
+import { flag } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import {
   type AllowanceRefusalDetails,
   type AllowanceRefusalReason,
@@ -238,8 +241,8 @@ function fromTermsRow(row: TermsRow): StoredTerms {
     validUntil: row.valid_until,
     fromDate: row.from_date,
     untilDate: row.until_date,
-    live: row.live === 1,
-    trashed: row.trashed === 1,
+    live: flag(row.live),
+    trashed: flag(row.trashed),
     prevPer: row.prev_per,
     prevZone: row.prev_zone,
     appliesFrom: row.applies_from,
@@ -697,7 +700,7 @@ const NOTHING: SpenderOutcome = Object.freeze({ values: {}, statements: [] }) as
 
 const changedIn = (written: Values, before: Values | null, field: string) =>
   Object.hasOwn(written, field) &&
-  JSON.stringify(written[field] ?? null) !== JSON.stringify(before?.[field] ?? null);
+  sortedJson(written[field] ?? null) !== sortedJson(before?.[field] ?? null);
 
 /**
  * Chooses the holder that pays and queues its spend (ADR 0494). `named` is the holder the spender

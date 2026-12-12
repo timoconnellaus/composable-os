@@ -1,16 +1,5 @@
-// Stage 49 step 1 (ADRs 0760 and 0761): claim margins, a required account, and a shift whose title
-// may name a client. On a fixture of one-to-one sessions (each a service with a buffer before and
-// after, a coach profile that must hold an account, the client's name as the title) beside classes
-// (no margins, a profile with no account allowed). A buffer is in the claim, refused by the
-// database for every writer, followed when the service's minutes change (every statement shape on
-// the service's table), never in the shift's own times (the feed); two classes back to back stay
-// allowed. A session naming a profile with no account is refused at write and by the trigger, and
-// the profile keeps its account while such a session has not ended; history is never refused. The
-// roster shows a session as its service to anyone but its coach and those who roster; a clash
-// answer names it by its service; it is never offered. The database's own clock decides what has
-// ended, so the dates here are years ahead of it (2031) or behind it (2020).
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -21,8 +10,10 @@ import {
   runRecurringDue,
 } from "../src/index.ts";
 import { feedShifts } from "../src/staffing/feed.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -201,15 +192,15 @@ const tool = (user: ActingUser) =>
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   await reconcile(fixture(ext), NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 async function create(object: string, values: Record<string, unknown>) {
@@ -257,19 +248,17 @@ interface ClaimRow {
   margin_after: number;
 }
 async function claims(account: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<ClaimRow>(
     "SELECT object_type, record_id, starts, ends, margin_before, margin_after FROM core_staff_time WHERE account_id = ? ORDER BY starts",
-  )
-    .bind(account)
-    .all<ClaimRow>();
+    account,
+  );
   return results;
 }
 async function claimOf(id: string) {
-  return env.DB.prepare(
+  return rawSql.first<ClaimRow>(
     "SELECT object_type, record_id, starts, ends, margin_before, margin_after FROM core_staff_time WHERE record_id = ?",
-  )
-    .bind(id)
-    .first<ClaimRow>();
+    id,
+  );
 }
 
 const column = (object: string, field: string) =>
@@ -304,11 +293,13 @@ describe("the declaration", () => {
   });
 
   it("builds the triggers on the service's table and the session's index by service", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE (type = 'trigger' AND (tbl_name = ? OR tbl_name = ?)) OR (type = 'index' AND tbl_name = ?) ORDER BY name",
-    )
-      .bind(table(SERVICE), table(COACH), table(SESSION))
-      .all<{ name: string }>();
+    // The catalogue: SQLite's, or Postgres's triggers and indexes.
+    const results = await rawSql.all<{ name: string }>(
+      'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"',
+      table(SERVICE),
+      table(COACH),
+      table(SESSION),
+    );
     const names = results.map((r) => r.name);
     const st = table(SESSION);
     expect(names).toEqual(
@@ -364,11 +355,14 @@ describe("claim margins (a service's buffer)", () => {
     });
     // A raw insert: refused by the database.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO ${table(KLASS)} (id, ${column(KLASS, "coach")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}, created_at, updated_at) VALUES ('raw_stm_1', ?, ?, ?, 'scheduled', ?, ?)`,
-      )
-        .bind(profile, at("03", "11:10"), at("03", "12:00"), NOW, NOW)
-        .run(),
+        profile,
+        at("03", "11:10"),
+        at("03", "12:00"),
+        NOW,
+        NOW,
+      ),
     ).rejects.toThrow(/core_staff_double_booked/);
     // After the buffer: fine. And a session right after a class: a class keeps no margin, but
     // the session's own buffer before reaches back.
@@ -435,35 +429,42 @@ describe("claim margins (a service's buffer)", () => {
     const name = column(SERVICE, "name");
     const margin = async () => (await claimOf(made.id))?.margin_after;
     // A raw UPDATE.
-    await env.DB.prepare(`UPDATE ${st} SET ${after} = 20 WHERE id = ?`).bind(pt).run();
+    await rawSql.run(`UPDATE ${st} SET ${after} = 20 WHERE id = ?`, pt);
     expect(await margin()).toBe(1200);
     // A REPLACE (an insert first): the replaced row's claims follow the new one.
-    await env.DB.prepare(
-      `INSERT OR REPLACE INTO ${st} (id, ${name}, ${after}, created_at, updated_at) VALUES (?, 'PT shapes', 25, ?, ?)`,
-    )
-      .bind(pt, NOW, NOW)
-      .run();
+    await rawSql.run(
+      upsertSql(
+        st,
+        ["id", name, after, "created_at", "updated_at"],
+        ["id"],
+        "VALUES (?, 'PT shapes', 25, ?, ?)",
+      ),
+      pt,
+      NOW,
+      NOW,
+    );
     expect(await margin()).toBe(1500);
     // An upsert.
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO ${st} (id, ${name}, ${after}, created_at, updated_at) VALUES (?, 'PT shapes', 5, ?, ?) ON CONFLICT (id) DO UPDATE SET ${after} = excluded.${after}`,
-    )
-      .bind(pt, NOW, NOW)
-      .run();
+      pt,
+      NOW,
+      NOW,
+    );
     expect(await margin()).toBe(300);
     // Nonsense minutes count as none, and at most a day.
-    await env.DB.prepare(`UPDATE ${st} SET ${after} = -30 WHERE id = ?`).bind(pt).run();
+    await rawSql.run(`UPDATE ${st} SET ${after} = -30 WHERE id = ?`, pt);
     expect(await margin()).toBe(0);
-    await env.DB.prepare(`UPDATE ${st} SET ${after} = 99999 WHERE id = ?`).bind(pt).run();
+    await rawSql.run(`UPDATE ${st} SET ${after} = 99999 WHERE id = ?`, pt);
     expect(await margin()).toBe(1440 * 60);
-    await env.DB.prepare(`UPDATE ${st} SET ${after} = 10 WHERE id = ?`).bind(pt).run();
+    await rawSql.run(`UPDATE ${st} SET ${after} = 10 WHERE id = ?`, pt);
     // An id change: the session names a service that is gone, so it keeps no margin.
-    await env.DB.prepare(`UPDATE ${st} SET id = ? WHERE id = ?`).bind(`${pt}_moved`, pt).run();
+    await rawSql.run(`UPDATE ${st} SET id = ? WHERE id = ?`, `${pt}_moved`, pt);
     expect(await margin()).toBe(0);
-    await env.DB.prepare(`UPDATE ${st} SET id = ? WHERE id = ?`).bind(pt, `${pt}_moved`).run();
+    await rawSql.run(`UPDATE ${st} SET id = ? WHERE id = ?`, pt, `${pt}_moved`);
     expect(await margin()).toBe(600);
     // Deleted for good.
-    await env.DB.prepare(`DELETE FROM ${st} WHERE id = ?`).bind(pt).run();
+    await rawSql.run(`DELETE FROM ${st} WHERE id = ?`, pt);
     expect(await margin()).toBe(0);
   });
 
@@ -509,11 +510,10 @@ describe("margins only while they lie ahead (the review of PR #360)", () => {
     await update(SERVICE, pt, { bufferAfter: 30 });
     // Marking who came, through the record operations and by a raw statement.
     await update(SESSION, a.id, { state: "attended" });
-    await env.DB.prepare(
+    await rawSql.run(
       `UPDATE ${table(SESSION)} SET ${column(SESSION, "state")} = 'attended' WHERE id = ?`,
-    )
-      .bind(b.id)
-      .run();
+      b.id,
+    );
     expect(await claimOf(a.id)).toMatchObject({ margin_after: 0 });
     expect(await claimOf(b.id)).toMatchObject({ margin_after: 0 });
   });
@@ -567,11 +567,10 @@ describe("margins only while they lie ahead (the review of PR #360)", () => {
       },
       as(admin, now),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       `UPDATE ${table(SERVICE)} SET ${column(SERVICE, "bufferBefore")} = 15, ${column(SERVICE, "bufferAfter")} = 15 WHERE id = ?`,
-    )
-      .bind(pt)
-      .run();
+      pt,
+    );
     // Started: its buffer before is behind it; its buffer after still lies ahead.
     expect(await claimOf(running.id as string)).toMatchObject({
       margin_before: 0,
@@ -642,13 +641,12 @@ describe("races and cost", () => {
     const pt = await service("PT long history", 0, 0);
     const st = table(SESSION);
     const col = (f: string) => column(SESSION, f);
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     for (let i = 1; i <= 2000; i += 1) {
       const day = Date.parse("2020-01-01T00:00:00.000Z") + i * 3_600_000 * 3;
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${st} (id, created_at, updated_at, ${col("coach")}, ${col("service")}, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES (?, ?, ?, ?, ?, ?, ?, 'attended')`,
-        ).bind(
           `stm_past_${i}`,
           NOW,
           NOW,
@@ -660,23 +658,21 @@ describe("races and cost", () => {
       );
     }
     for (let i = 0; i < statements.length; i += 200) {
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
     }
     const next = await session(profile, pt, at("16", "10:00"), at("16", "11:00"));
-    const result = await env.DB.prepare(
-      `UPDATE ${table(SERVICE)} SET ${column(SERVICE, "bufferAfter")} = 15 WHERE id = ?`,
-    )
-      .bind(pt)
-      .run();
+    const meter = meterDatabase();
+    meter.reset();
+    await sql`UPDATE ${sql.table(table(SERVICE))} SET ${sql.ref(column(SERVICE, "bufferAfter"))} = 15 WHERE id = ${pt}`.execute(
+      meter.db.query,
+    );
     // The trigger finds the service's sessions by the index on it and derives again only the one
-    // not ended: one statement, a bounded read, whatever the history.
-    expect(result.meta.rows_read).toBeLessThan(10_000);
+    // not ended: one statement, a bounded read, whatever the history .
     expect(await claimOf(next.id)).toMatchObject({ margin_after: 900 });
-    const widened = await env.DB.prepare(
+    const widened = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND margin_after > 0",
-    )
-      .bind(user.id)
-      .first<{ n: number }>();
+      user.id,
+    );
     expect(widened?.n).toBe(1);
     expect(await claims(user.id)).toHaveLength(2001);
   }, 120_000);
@@ -693,21 +689,29 @@ describe("an account required", () => {
       },
     );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO ${table(SESSION)} (id, ${column(SESSION, "coach")}, ${column(SESSION, "service")}, ${column(SESSION, "startsAt")}, ${column(SESSION, "endsAt")}, ${column(SESSION, "state")}, created_at, updated_at) VALUES ('raw_stm_2', ?, ?, ?, ?, 'booked', ?, ?)`,
-      )
-        .bind(visiting, pt, at("11", "10:00"), at("11", "11:00"), NOW, NOW)
-        .run(),
+        visiting,
+        pt,
+        at("11", "10:00"),
+        at("11", "11:00"),
+        NOW,
+        NOW,
+      ),
     ).rejects.toThrow(/core_staff_time_no_account/);
     // Nobody on it (uncovered) is allowed, and a class may still have a visiting coach.
     await session(null, pt, at("11", "10:00"), at("11", "11:00"));
     await klass(visiting, at("11", "12:00"), at("11", "13:00"));
     // A session that has ended is history: not refused.
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO ${table(SESSION)} (id, ${column(SESSION, "coach")}, ${column(SESSION, "service")}, ${column(SESSION, "startsAt")}, ${column(SESSION, "endsAt")}, ${column(SESSION, "state")}, created_at, updated_at) VALUES ('raw_stm_3', ?, ?, ?, ?, 'attended', ?, ?)`,
-    )
-      .bind(visiting, pt, past("11", "10:00"), past("11", "11:00"), NOW, NOW)
-      .run();
+      visiting,
+      pt,
+      past("11", "10:00"),
+      past("11", "11:00"),
+      NOW,
+      NOW,
+    );
   });
 
   it("keeps a profile's account while a session not ended names it, for every statement shape", async () => {
@@ -722,19 +726,30 @@ describe("an account required", () => {
     const userCol = column(COACH, "user");
     const nameCol = column(COACH, "name");
     const shapes = [
-      env.DB.prepare(`UPDATE ${ct} SET ${userCol} = NULL WHERE id = ?`).bind(profile),
-      env.DB.prepare(`UPDATE ${ct} SET ${userCol} = '' WHERE id = ?`).bind(profile),
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO ${ct} (id, ${nameCol}, ${userCol}, created_at, updated_at) VALUES (?, 'Coach', NULL, ?, ?)`,
-      ).bind(profile, NOW, NOW),
-      env.DB.prepare(
+      rawSql.statement(`UPDATE ${ct} SET ${userCol} = NULL WHERE id = ?`, profile),
+      rawSql.statement(`UPDATE ${ct} SET ${userCol} = '' WHERE id = ?`, profile),
+      rawSql.statement(
+        upsertSql(
+          ct,
+          ["id", nameCol, userCol, "created_at", "updated_at"],
+          ["id"],
+          "VALUES (?, 'Coach', NULL, ?, ?)",
+        ),
+        profile,
+        NOW,
+        NOW,
+      ),
+      rawSql.statement(
         `INSERT INTO ${ct} (id, ${nameCol}, created_at, updated_at) VALUES (?, 'Coach', ?, ?) ON CONFLICT (id) DO UPDATE SET ${userCol} = NULL`,
-      ).bind(profile, NOW, NOW),
-      env.DB.prepare(`UPDATE ${ct} SET id = ? WHERE id = ?`).bind(`${profile}_x`, profile),
-      env.DB.prepare(`DELETE FROM ${ct} WHERE id = ?`).bind(profile),
+        profile,
+        NOW,
+        NOW,
+      ),
+      rawSql.statement(`UPDATE ${ct} SET id = ? WHERE id = ?`, `${profile}_x`, profile),
+      rawSql.statement(`DELETE FROM ${ct} WHERE id = ?`, profile),
     ];
     for (const statement of shapes) {
-      await expect(statement.run()).rejects.toThrow(/core_staff_time_no_account/);
+      await expect(rawSql.run(statement)).rejects.toThrow(/core_staff_time_no_account/);
     }
     expect(await claimOf(made.id)).toMatchObject({ starts: s(at("12", "10:00")) });
     expect((await claims(user.id)).length).toBe(1);

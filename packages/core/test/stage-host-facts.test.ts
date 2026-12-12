@@ -3,7 +3,6 @@
 // off or Paid by a person, an MCP client (directly or through the approval queue), an extension's
 // code or an import until the host has set the fact; the refusal names the missing fact. Once it
 // is set, staff make the move; platform code may set it and move in the one write.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -14,6 +13,7 @@ import {
   invokeOperation,
   updateRecordAsHost,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
@@ -118,11 +118,11 @@ async function stepOf(id: string) {
 }
 
 async function historyOf(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ position_id: string; entered_as: string }>(
     "SELECT position_id, entered_as FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, left_at IS NULL",
-  )
-    .bind(JOB, id)
-    .all<{ position_id: string; entered_as: string }>();
+    JOB,
+    id,
+  );
   return results.map((r) => [r.position_id, r.entered_as]);
 }
 
@@ -323,11 +323,10 @@ describe("entering a stage that needs a host fact", () => {
     expect(await refusal(update(job.id, { step: steps.accepted }, mcp()))).toEqual(
       ACCEPTED_REFUSAL(),
     );
-    const pending = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_pending_action WHERE input LIKE ?",
-    )
-      .bind(`%${job.id}%`)
-      .first<{ n: number }>();
+    const pending = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_pending_action WHERE CAST(input AS text) LIKE ?",
+      `%${job.id}%`,
+    );
     expect(pending?.n).toBe(0);
     expect(await stepOf(job.id)).toBe(steps.enquiry);
   });
@@ -338,11 +337,14 @@ describe("entering a stage that needs a host fact", () => {
     const job = await createJob();
     const principal = { ...member, id: `extension:${ext}` };
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, 0, ?, ?, 'extension', 'member')",
-    )
-      .bind(principal.id, ext, `${ext}@extensions.crm.invalid`, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, false, ?, ?, 'extension', 'member') ON CONFLICT DO NOTHING",
+      principal.id,
+      ext,
+      `${ext}@extensions.crm.invalid`,
+      now,
+      now,
+    );
     const asExtension = (tool?: { humanOnly: boolean; personApproves?: boolean }) =>
       context(principal, {
         actor: "extension",

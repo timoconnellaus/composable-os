@@ -3,7 +3,7 @@
 // customer's own keys are called directly (or through their own gateway) and never billed. The
 // channel that set those keys through the stage 10 control plane (ADR 0250) was deleted by stage 92
 // step 8.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { generateText } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -17,6 +17,7 @@ import {
   workspaceUsage,
 } from "../src/index.ts";
 import { fakeAiBinding, fakeOpenAiServer } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { db } from "./helpers.ts";
 
 const TENANT = "tabc123xyz";
@@ -26,18 +27,15 @@ const PLATFORM = {
   AI_PLATFORM_TOKEN: "platform-token-1",
   COS_TENANT_ID: TENANT,
 };
-const KEY = "sk-own-key-NEVER-IN-D1-9d8c7b";
+const KEY = "sk-own-key-NEVER-IN-DB-9d8c7b";
 
 async function setPlan(plan: string, platformAi = true) {
-  await env.DB.prepare("DELETE FROM core_entitlements").run();
-  await env.DB.prepare(
+  await rawSql.run("DELETE FROM core_entitlements");
+  await rawSql.run(
     "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?)",
-  )
-    .bind(
-      JSON.stringify({ plan, maxUsers: null, maxRecords: null, platformAi, updatedAt: "now" }),
-      "now",
-    )
-    .run();
+    JSON.stringify({ plan, maxUsers: null, maxRecords: null, platformAi, updatedAt: "now" }),
+    "now",
+  );
   clearEntitlementsCache();
 }
 
@@ -55,11 +53,11 @@ function hostedRunner(
     fakes: fakeModels(),
     fetch: server.fetch,
     platformAi: async () =>
-      JSON.parse(
+      jsonColumn<{ platformAi: boolean }>(
         (
-          await env.DB.prepare("SELECT value FROM core_entitlements WHERE key = 'plan'").first<{
-            value: string;
-          }>()
+          await rawSql.first<{
+            value: unknown;
+          }>("SELECT value FROM core_entitlements WHERE key = 'plan'")
         )?.value ?? '{"platformAi":true}',
       ).platformAi,
     ...hostedModelOptions(runnerEnv, db.query),
@@ -70,10 +68,10 @@ function hostedRunner(
 
 beforeEach(async () => {
   await setPlan("team");
-  await env.DB.prepare("DELETE FROM core_ai_usage").run();
+  await rawSql.run("DELETE FROM core_ai_usage");
 });
 afterEach(async () => {
-  await env.DB.prepare("DELETE FROM core_entitlements").run();
+  await rawSql.run("DELETE FROM core_entitlements");
   clearEntitlementsCache();
 });
 

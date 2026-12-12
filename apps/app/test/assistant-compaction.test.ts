@@ -1,19 +1,20 @@
 // Compaction of the live thread (ADR 0341, spec W2) in workerd: the AssistantAgent Durable Object
-// with the scripted model, real D1 and the real idle alarm. The planner's maths has its own unit
+// with the scripted model, real Postgres and the real idle alarm. The planner's maths has its own unit
 // tests in agent-core; these cover what the object does with it.
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { replayCacheReport } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { fakeStandIn, invokeByName, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runScheduledMaintenance } from "../src/server/purge.ts";
 import { turn as assistantTurn, threadState } from "./assistant-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Cheap cached reads, so holding a warm cache pays and losing it does not. */
 const PRICES = {
@@ -35,7 +36,7 @@ async function member(role: "member" | "admin" = "admin") {
     roles: [],
   };
   const user = await resolveActingUser(db, principal);
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, user.id);
   return { principal, user: { ...user, role } };
 }
 
@@ -96,15 +97,15 @@ async function settled(m: Member) {
 const state = (m: Member) => threadState(m.principal);
 
 async function decisions() {
-  const { results } = await env.DB.prepare(
-    "SELECT decision, rule, input, actual_turns, actual_cost FROM core_ai_compaction_decision ORDER BY at DESC",
-  ).all<{
+  const results = await rawSql.all<{
     decision: string;
     rule: string;
     input: string;
     actual_turns: number | null;
     actual_cost: number | null;
-  }>();
+  }>(
+    "SELECT decision, rule, input, actual_turns, actual_cost FROM core_ai_compaction_decision ORDER BY at DESC",
+  );
   return results;
 }
 
@@ -113,6 +114,7 @@ async function alarms(m: Member) {
   return runInDurableObject(await stubFor(m), async (_agent, s) => {
     const sql = s.storage.sql;
     const table = sql
+      // d1-names: the Durable Object's own SQLite storage, not the database.
       .exec("SELECT 1 FROM sqlite_master WHERE name = 'cf_agents_jobs'")
       .toArray().length;
     if (!table) return [];
@@ -149,11 +151,11 @@ afterEach(async () => {
   fakeStandIn.cacheHits = true;
   fakeStandIn.holdSummary = null;
   fakeStandIn.requests = null;
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = 'ai_compaction'").run();
-  await env.DB.prepare("DELETE FROM core_ai_compaction_decision").run();
-  await env.DB.prepare("DELETE FROM core_ai_cache_observation").run();
-  await env.DB.prepare("DELETE FROM core_ai_cache_estimate").run();
-  await env.DB.prepare("DELETE FROM core_ai_cache_estimate_history").run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = 'ai_compaction'");
+  await rawSql.run("DELETE FROM core_ai_compaction_decision");
+  await rawSql.run("DELETE FROM core_ai_cache_observation");
+  await rawSql.run("DELETE FROM core_ai_cache_estimate");
+  await rawSql.run("DELETE FROM core_ai_cache_estimate_history");
 });
 
 describe("compaction in the live thread", () => {
@@ -275,7 +277,7 @@ describe("compaction in the live thread", () => {
     expect(note).toContain("marker0x");
     const [idle] = await decisions();
     expect(idle).toMatchObject({ decision: "compact", rule: "cost" });
-    expect(JSON.parse(idle?.input ?? "{}")).toMatchObject({ moment: "idle" });
+    expect(jsonColumn(idle?.input ?? "{}")).toMatchObject({ moment: "idle" });
     expect(await alarms(m)).toEqual([]);
   });
 
@@ -367,32 +369,32 @@ describe("compaction in the live thread", () => {
     const m = await member();
     await chat(m, 4, 200);
     await settled(m);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<Record<string, unknown>>(
       "SELECT * FROM core_ai_cache_observation ORDER BY id",
-    ).all<Record<string, unknown>>();
+    );
     // Every response but the thread's very first.
     expect(results).toHaveLength(3);
     expect(results[0]).toMatchObject({
       provider: "fake",
       model: "fake",
       role: "assistant.core",
-      prefix_unchanged: 1,
     });
+    expect(flag(results[0]?.prefix_unchanged)).toBe(true);
     expect(Number(results[0]?.cached_tokens)).toBeGreaterThan(1_000);
     expect(Number(results[0]?.prompt_tokens)).toBeGreaterThan(Number(results[0]?.cached_tokens));
 
-    const estimate = await env.DB.prepare(
+    const estimate = await rawSql.first<{ state: string; sample_size: number; version: number }>(
       "SELECT state, sample_size, version FROM core_ai_cache_estimate WHERE provider = 'fake'",
-    ).first<{ state: string; sample_size: number; version: number }>();
+    );
     expect(estimate?.version).toBe(3);
     expect(estimate?.sample_size).toBeGreaterThan(2);
-    expect((JSON.parse(estimate?.state ?? "{}") as { counted: number }).counted).toBe(3);
+    expect(jsonColumn<{ counted: number }>(estimate?.state ?? "{}").counted).toBe(3);
 
     // Sizes and times only: nothing anyone typed reached the review tables.
     for (const table of ["core_ai_cache_observation", "core_ai_compaction_decision"]) {
-      const rows = await env.DB.prepare(`SELECT * FROM ${table}`).all();
-      expect(JSON.stringify(rows.results)).not.toContain("marker");
-      expect(JSON.stringify(rows.results)).not.toContain("lorem");
+      const rows = await rawSql.all(`SELECT * FROM ${table}`);
+      expect(JSON.stringify(rows)).not.toContain("marker");
+      expect(JSON.stringify(rows)).not.toContain("lorem");
     }
   });
 
@@ -501,20 +503,19 @@ describe("compaction in the live thread", () => {
     const old = new Date(Date.now() - 181 * 86_400_000).toISOString();
     const recent = new Date(Date.now() - 179 * 86_400_000).toISOString();
     for (const at of [old, recent]) {
-      await env.DB.prepare(
-        "INSERT INTO core_ai_cache_observation (at, provider, model, role, gap_seconds, prefix_unchanged, cached_tokens, prompt_tokens) VALUES (?, 'p', 'm', 'r', 1, 1, 1, 1)",
-      )
-        .bind(at)
-        .run();
-      await env.DB.prepare(
+      await rawSql.run(
+        "INSERT INTO core_ai_cache_observation (at, provider, model, role, gap_seconds, prefix_unchanged, cached_tokens, prompt_tokens) VALUES (?, 'p', 'm', 'r', 1, TRUE, 1, 1)",
+        at,
+      );
+      await rawSql.run(
         "INSERT INTO core_ai_compaction_decision (id, at, provider, model, role, decision, rule, input, result) VALUES (?, ?, 'p', 'm', 'r', 'continue', 'cost', '{}', '{}')",
-      )
-        .bind(`d-${at}`, at)
-        .run();
+        `d-${at}`,
+        at,
+      );
     }
     const result = await runScheduledMaintenance(env);
     expect(result.cacheReview).toMatchObject({ deleted: 2, more: false });
-    const left = await env.DB.prepare("SELECT at FROM core_ai_cache_observation").all();
-    expect(left.results).toEqual([{ at: recent }]);
+    const left = await rawSql.all("SELECT at FROM core_ai_cache_observation");
+    expect(left).toEqual([{ at: recent }]);
   });
 });

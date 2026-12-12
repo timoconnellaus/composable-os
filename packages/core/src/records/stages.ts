@@ -17,6 +17,8 @@
 //     flag), sets the status from the stage type, and sets or clears the closed date.
 // The engine records stage history (closes the current row, opens a new one) on the same batch
 // and names the move for the timeline ("Moved to Proposal").
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY } from "../fields/field-types.ts";
@@ -194,9 +196,9 @@ async function defaultGroup(
       .executeTakeFirst(),
   ]);
   const value =
-    (stored ? (JSON.parse(stored.value) as Record<string, unknown>)[setting] : undefined) ??
+    (stored ? jsonColumn<Record<string, unknown>>(stored.value)[setting] : undefined) ??
     (installed
-      ? (JSON.parse(installed.manifest) as { settings?: Record<string, { default?: unknown }> })
+      ? (jsonColumn(installed.manifest) as { settings?: Record<string, { default?: unknown }> })
           .settings?.[setting]?.default
       : undefined);
   if (typeof value !== "string" || !value.trim()) return null;

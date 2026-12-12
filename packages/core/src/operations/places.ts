@@ -7,6 +7,8 @@
 // screen is the caller's by `screens.mine`'s own check; a list by whether the caller may call
 // `record.list` on its object; a core page by whether it may call the operation its page reads
 // with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
+
+import { jsonColumn } from "@composable-os/db";
 import { CORE_PAGES, type CorePageId } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
@@ -16,6 +18,7 @@ import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.
 import {
   buildPlaces,
   buildSettings,
+  buildSlices,
   CORE_SETTINGS,
   corePageOffer,
   type Offer,
@@ -76,6 +79,29 @@ const placesOut = z.object({
       ),
     }),
   ),
+  /**
+   * The place everyone lands on (Today), the first link across the top, in a product with slices
+   * (stage 86 Part B, ADR 1080); null in one without.
+   */
+  landing: z.string().nullable(),
+  /**
+   * The caller's slices, in the product's order: each the keys of the caller's places in it, its
+   * settings link and the packs its places hold. Empty in a product without slices. Two or more
+   * are links across the top; with one, there are none (U29).
+   */
+  slices: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string().nullable(),
+      places: z.array(z.string()).min(1),
+      settingsRoute: z.string().nullable(),
+      settingsLabel: z.string(),
+      packs: z.array(z.string()),
+    }),
+  ),
+  /** The keys of the caller's places across every slice (People, Payments, Reports, Settings). */
+  across: z.array(z.string()),
   /** Settings → Your business, by place: what the preset files under each, installed and readable. */
   settings: z.array(
     z.object({
@@ -205,7 +231,7 @@ function offersOf(
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
-      manifest = JSON.parse(row.manifest) as ExtensionManifest;
+      manifest = jsonColumn(row.manifest) as ExtensionManifest;
     } catch {
       continue; // `screens.mine` says it once; a row that cannot be read offers nothing.
     }
@@ -294,6 +320,8 @@ export const placesMine = defineOperation({
   description:
     "The signed-in person's menu in the admin: the places their role sees, in the business's " +
     "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
+    "how they group into the business's slices (the links across the top: each slice's places, " +
+    "its settings link and its packs; the landing place; the places across every slice), " +
     "and Settings → Your business grouped by the same places. Only what is installed and the " +
     "person may open is listed. Empty for anyone but a person. Read-only.",
   input: z.object({}),
@@ -305,7 +333,15 @@ export const placesMine = defineOperation({
     const product = currentProduct();
     const menu = product?.menu ?? null;
     if (ctx.actor !== "human" || ctx.principal.kind !== "staff") {
-      return { preset: product?.id ?? null, role: "", places: [], settings: [] };
+      return {
+        preset: product?.id ?? null,
+        role: "",
+        places: [],
+        landing: null,
+        slices: [],
+        across: [],
+        settings: [],
+      };
     }
     const [rights, rows] = await Promise.all([
       loadStaffRights(ctx.db, ctx.user.id),
@@ -327,10 +363,12 @@ export const placesMine = defineOperation({
     const page = offers.get("settings");
     if (page && ctx.user.role !== "admin" && !changes)
       offers.set("settings", { ...page, passes: false });
+    const places = buildPlaces({ menu, role, packRole: rights.packRole !== null, offers });
     return {
       preset: product?.id ?? null,
       role,
-      places: buildPlaces({ menu, role, packRole: rights.packRole !== null, offers }),
+      places,
+      ...buildSlices(menu, places, business),
       settings: business,
     };
   },

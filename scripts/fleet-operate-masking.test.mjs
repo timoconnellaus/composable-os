@@ -149,3 +149,12 @@ test("7. outside GitHub Actions, masking writes nothing", () => {
     "masking wrote something outside GitHub Actions",
   );
 });
+
+test("the fleet's Postgres connection string: masked whole, its password and host, before the refusal", () => {
+  const password = "npg_MaskingFixture0000";
+  const host = "ep-masking-fixture-000000.ap-southeast-2.aws.neon.tech";
+  const url = `postgresql://cos_fleet:${password}@${host}/neondb?sslmode=require`;
+  const lines = run({ FLEET_DATABASE_URL: url });
+  assertOnlyMaskLines(lines, url);
+  for (const part of [url, password, host]) assert.ok(masked(lines).includes(part), part);
+});

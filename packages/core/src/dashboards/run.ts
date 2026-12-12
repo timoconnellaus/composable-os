@@ -9,7 +9,7 @@ import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import type { HandlerContext } from "../operation.ts";
-import { runReadOnlySql, schemaObjectNames, validateReadOnlySql } from "../operations/query.ts";
+import { checkReadOnlySql, runReadOnlySql, schemaObjectNames } from "../operations/query.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { cacheApiWidgetCache, visibilityScope, type WidgetCache, widgetCacheKey } from "./cache.ts";
 import { bindNamedParams, type ParamValues, resolveParams } from "./params.ts";
@@ -40,8 +40,8 @@ export interface WidgetResult {
   views: string[];
 }
 
-// sqlite_master, read at most once a minute per isolate: the validator needs every schema
-// object name, and reading it on every widget run would cost a D1 query each time. A name
+// The schema's names (its catalogue), read at most once a minute per isolate: the validator needs every schema
+// object name, and reading it on every widget run would cost a database query each time. A name
 // created in the last minute is caught anyway by the reserved-prefix rule (core_, x_, …). Today's
 // items read it too (ADR 0874).
 // One client's each (stage 66 step 5, ADR 0617): its extensions' views are its own.
@@ -226,7 +226,7 @@ export async function validateDashboardSpec(
     try {
       if (widget.sql && widget.type !== "markdown") {
         const bound = bindNamedParams(widget.sql, {}, allowed);
-        validateReadOnlySql(bound.sql, names);
+        await checkReadOnlySql(bound.sql, names);
       }
       if (widget.clickThrough) {
         const object = getObject(widget.clickThrough.object);

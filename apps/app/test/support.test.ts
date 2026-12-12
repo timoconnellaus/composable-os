@@ -5,7 +5,6 @@
 
 import { env } from "cloudflare:workers";
 import { AiAllowanceError, clearEntitlementsCache, newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { modelsFor } from "../src/server/ai.ts";
@@ -18,6 +17,7 @@ import {
   SUPPORT_TOKEN_MAX_LIFETIME,
   signSupportCookie,
 } from "../src/server/support.ts";
+import { rawSql } from "./database.ts";
 
 const HOST = "acme.hosted.example";
 const ORIGIN = `https://${HOST}`;
@@ -33,12 +33,15 @@ async function addUser(role: "admin" | "member") {
   const id = newId("user");
   const email = `${role}-${id}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(id, role, email, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, id).run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    id,
+    role,
+    email,
+    now,
+    now,
+  );
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, id);
   return { userId: id, email };
 }
 
@@ -75,11 +78,14 @@ function claimsFor(grantId: string, email: string, overrides: Record<string, unk
 async function requestGrant(role: "admin" | "member" | "viewer" = "member", minutes = 60) {
   const id = `sgr_${newId("user").slice(4)}`;
   const email = `staff-${id}@hosted.example`;
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_support_grants (id, staff_email, reason, role, requested_minutes, status, requested_at) VALUES (?, ?, 'Ticket 7', ?, ?, 'requested', ?)",
-  )
-    .bind(id, email, role, minutes, new Date().toISOString())
-    .run();
+    id,
+    email,
+    role,
+    minutes,
+    new Date().toISOString(),
+  );
   return { id, email };
 }
 
@@ -120,7 +126,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_entitlements").run();
+  await rawSql.run("DELETE FROM core_entitlements");
   clearEntitlementsCache();
 });
 
@@ -222,9 +228,11 @@ describe("/support/enter", () => {
       ).ok,
     ).toBe(false);
 
-    await env.DB.prepare("UPDATE core_support_grants SET expires_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() - 1000).toISOString(), id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_support_grants SET expires_at = ? WHERE id = ?",
+      new Date(Date.now() - 1000).toISOString(),
+      id,
+    );
     expect((await authorize(request(), supportEnv, page)).ok).toBe(false);
   });
 
@@ -329,21 +337,18 @@ describe("the support cookie on a many-client host (stage 66 step 6, ADR 0616)",
 
 describe("plan limits through the UI adapter", () => {
   async function setPlan(value: Record<string, unknown>) {
-    await env.DB.prepare(
-      "INSERT OR REPLACE INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?)",
-    )
-      .bind(
-        JSON.stringify({
-          plan: "free",
-          maxUsers: null,
-          maxRecords: null,
-          platformAi: true,
-          updatedAt: "2026-11-05T00:00:00.000Z",
-          ...value,
-        }),
-        new Date().toISOString(),
-      )
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      JSON.stringify({
+        plan: "free",
+        maxUsers: null,
+        maxRecords: null,
+        platformAi: true,
+        updatedAt: "2026-11-05T00:00:00.000Z",
+        ...value,
+      }),
+      new Date().toISOString(),
+    );
     clearEntitlementsCache();
   }
 
@@ -371,12 +376,12 @@ describe("plan limits through the UI adapter", () => {
 
   it("blocks platform AI when the allowance is used up", async () => {
     await setPlan({ plan: "free", platformAi: false });
-    const models = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, createCrmDb(env.DB));
+    const models = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, env.DB);
     await expect(
       models?.run("summarise", [{ role: "user", content: "hello" }]),
     ).rejects.toBeInstanceOf(AiAllowanceError);
     await setPlan({ plan: "free", platformAi: true });
-    const allowed = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, createCrmDb(env.DB));
+    const allowed = modelsFor({ ...env, AI_FAKE_MODEL: "true" }, env.DB);
     expect((await allowed?.run("summarise", [{ role: "user", content: "hello" }]))?.model).toBe(
       "fake",
     );

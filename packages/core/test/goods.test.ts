@@ -9,11 +9,11 @@
 // where the goods go for tax, and blanked by the buyer's erase. Acceptance criteria 2, 5, 6 (the
 // host's part), 7 (as far as orders go), 8 (the grant), 9, 10 (order.quote), 18 (addresses), 19
 // (the runtime refusal) and 20 (the quote's statements).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, createInvoker, memoryEventSink } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -405,21 +405,20 @@ describe("where an item is sold", () => {
     );
     const now = await start([{ object: VARIANT, id: cap }], option.here);
     const passOnly = await start([{ object: PASS, id: pass }]);
-    const channels = await env.DB.prepare(
+    const channels = await rawSql.all<{ id: string; channel: string | null }>(
       "SELECT id, channel FROM core_order WHERE id IN (?, ?, ?)",
-    )
-      .bind(online.id, now.id, passOnly.id)
-      .all<{ id: string; channel: string | null }>();
-    expect(Object.fromEntries(channels.results.map((r) => [r.id, r.channel]))).toEqual({
+      online.id,
+      now.id,
+      passOnly.id,
+    );
+    expect(Object.fromEntries(channels.map((r) => [r.id, r.channel]))).toEqual({
       [online.id]: "online",
       [now.id]: "in_person",
       [passOnly.id]: null,
     });
     // The channel is written once.
     await expect(
-      env.DB.prepare("UPDATE core_order SET channel = 'in_person' WHERE id = ?")
-        .bind(online.id)
-        .run(),
+      rawSql.run("UPDATE core_order SET channel = 'in_person' WHERE id = ?", online.id),
     ).rejects.toThrow(/core_order_channel_fixed/);
   });
 });
@@ -490,7 +489,7 @@ describe("a goods order's delivery", () => {
       erased: false,
     });
     const audited = (await auditRows("order.delivery.get", member.id)).at(-1);
-    expect(JSON.parse(String(audited?.result ?? "{}"))).not.toHaveProperty("address.line1");
+    expect(jsonColumn(audited?.result ?? "{}")).not.toHaveProperty("address.line1");
     expect(
       await run("order.delivery.get", { id: order.id }, outside(alice.principal)),
     ).toMatchObject({ address: { line1: "1 Shop Street" } });
@@ -506,31 +505,30 @@ describe("a goods order's delivery", () => {
     ).toMatchObject({ kind: "collect", address: null });
 
     // The address is in no view, and order.start's audit row does not hold it.
-    const views = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_order_delivery%'",
-    ).all();
-    expect(views.results).toEqual([]);
-    const started = await env.DB.prepare(
-      "SELECT input FROM core_audit WHERE operation = 'order.start' AND input LIKE ?",
-    )
-      .bind("%1 Shop Street%")
-      .all();
-    expect(started.results).toEqual([]);
+    const views = (await catalogue(db, ["view"])).filter((v) =>
+      v.sql?.includes("core_order_delivery"),
+    );
+    expect(views).toEqual([]);
+    const started = await rawSql.all(
+      "SELECT input FROM core_audit WHERE operation = 'order.start' AND CAST(input AS text) LIKE ?",
+      "%1 Shop Street%",
+    );
+    expect(started).toEqual([]);
     // A delivery is never changed or removed, by any statement shape.
     for (const sql of [
       "UPDATE core_order_delivery SET line1 = 'x' WHERE order_id = ?",
       "DELETE FROM core_order_delivery WHERE order_id = ?",
     ]) {
-      await expect(env.DB.prepare(sql).bind(order.id).run()).rejects.toThrow(
-        /core_order_delivery_(fixed|kept)/,
-      );
+      await expect(rawSql.run(sql, order.id)).rejects.toThrow(/core_order_delivery_(fixed|kept)/);
     }
+    // A replace: an upsert of the delivery.
+    const copy =
+      "INTO core_order_delivery (order_id, line_id, kind, created_at) SELECT order_id, line_id, 'here', created_at FROM core_order_delivery WHERE order_id = ?";
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_order_delivery (order_id, line_id, kind, created_at) SELECT order_id, line_id, 'here', created_at FROM core_order_delivery WHERE order_id = ?",
-      )
-        .bind(order.id)
-        .run(),
+      rawSql.run(
+        `INSERT ${copy} ON CONFLICT (order_id) DO UPDATE SET kind = excluded.kind`,
+        order.id,
+      ),
     ).rejects.toThrow(/core_order_delivery_fixed/);
   });
 
@@ -538,9 +536,10 @@ describe("a goods order's delivery", () => {
     const carol = await createBuyer(admin, "carol");
     const order = await start([{ object: VARIANT, id: cap }], post(), outside(carol.principal));
     await run("person.erase", { id: carol.principal.personId }, context(admin));
-    const row = await env.DB.prepare("SELECT * FROM core_order_delivery WHERE order_id = ?")
-      .bind(order.id)
-      .first<Record<string, unknown>>();
+    const row = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_order_delivery WHERE order_id = ?",
+      order.id,
+    );
     expect(row).toMatchObject({
       kind: "post",
       name: null,
@@ -554,9 +553,7 @@ describe("a goods order's delivery", () => {
       address: null,
       erased: true,
     });
-    const kept = await env.DB.prepare("SELECT person_id FROM core_order WHERE id = ?")
-      .bind(order.id)
-      .first();
+    const kept = await rawSql.first("SELECT person_id FROM core_order WHERE id = ?", order.id);
     expect(kept).toEqual({ person_id: null });
   });
 });
@@ -642,7 +639,7 @@ describe("order.quote", () => {
   it("holds nothing, and reports what the buyer still has to do and what is sold out", async () => {
     const last = await variant("both", 1, 25);
     const gone = await variant("both", 0, 25);
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_order").first();
+    const before = await rawSql.first("SELECT count(*) AS n FROM core_order");
     const quoted = await quote([
       { object: VARIANT, id: last, quantity: 2 },
       { object: VARIANT, id: gone },
@@ -656,7 +653,7 @@ describe("order.quote", () => {
     expect((await quote([{ object: VARIANT, id: last }], { ...option.post })).problems).toEqual([
       expect.objectContaining({ rule: "address_needed" }),
     ]);
-    expect(await env.DB.prepare("SELECT count(*) AS n FROM core_order").first()).toEqual(before);
+    expect(await rawSql.first("SELECT count(*) AS n FROM core_order")).toEqual(before);
     expect(await stockOf(last)).toMatchObject({ onHand: 1, held: 0 });
     // What it refuses, it refuses as order.start does.
     expect(await refusal(quote([{ object: VARIANT, id: drink }], post()))).toMatchObject({
@@ -712,36 +709,23 @@ describe("order.quote", () => {
   });
 
   it("runs a bounded number of statements and writes none, whatever the number of lines", async () => {
-    let queries = 0;
-    let writes = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            // Every statement, a batch's included, is prepared here first. The pipeline's own
-            // count of staff and outside reads (core_audit_read_counts) is not the quote's.
-            const write = !/^\s*(select|with)\b/i.test(query);
-            if (write && !query.includes("core_audit_read_counts")) writes += 1;
-            queries += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    // Every statement, a batch's included, counted the same on either database. The pipeline's own
+    // count of staff and outside reads (core_audit_read_counts) is not the quote's.
+    const meter = meterDatabase();
     const { invokeByName } = createInvoker(orderRegistry);
     const cost = async (n: number) => {
       const ids: string[] = [];
       for (let i = 0; i < n; i++) ids.push(await variant("both", 2, 5));
-      queries = 0;
-      writes = 0;
+      meter.reset();
       await invokeByName(
         "order.quote",
         { lines: ids.map((id) => ({ object: VARIANT, id })), delivery: post() },
-        outside(PUBLIC, { db: createCrmDb(metered) }),
+        outside(PUBLIC, { db: meter.db }),
       );
-      return { queries, writes };
+      const writes = meter.log.filter(
+        (s) => !/^\s*(select|with)\b/i.test(s.sql) && !s.sql.includes("core_audit_read_counts"),
+      ).length;
+      return { queries: meter.statements, writes };
     };
     const two = await cost(2);
     const fifty = await cost(50);
@@ -759,10 +743,11 @@ describe("order.quote", () => {
 describe("what a paid delivery grants", () => {
   const grantsOf = async (order: string) =>
     (
-      await env.DB.prepare("SELECT object_type FROM core_order_grant WHERE order_id = ?")
-        .bind(order)
-        .all<{ object_type: string }>()
-    ).results.map((r) => r.object_type);
+      await rawSql.all<{ object_type: string }>(
+        "SELECT object_type FROM core_order_grant WHERE order_id = ?",
+        order,
+      )
+    ).map((r) => r.object_type);
 
   it("a paid post order grants one shipment; take it now grants none and sells the stock", async () => {
     const posted = await start([{ object: VARIANT, id: hoodie, quantity: 2 }], post());
@@ -778,9 +763,7 @@ describe("what a paid delivery grants", () => {
     await pay(now);
     expect(await grantsOf(now.id)).toEqual([]);
     expect(await stockOf(fridge)).toMatchObject({ onHand: 4, held: 0 });
-    const mine = await env.DB.prepare("SELECT person_id, state FROM core_order WHERE id = ?")
-      .bind(now.id)
-      .first();
+    const mine = await rawSql.first("SELECT person_id, state FROM core_order WHERE id = ?", now.id);
     expect(mine).toEqual({ person_id: alice.principal.personId, state: "paid" });
   });
 });
@@ -814,12 +797,11 @@ describe("tax at checkout for posted goods", () => {
       [GOODS_CODE, null],
       [POSTAGE_CODE, where],
     ]);
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ tax_lines: string }>(
       "SELECT tax_lines FROM core_order_checkout WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first<{ tax_lines: string }>();
+      order.id,
+    );
     expect(stored?.tax_lines).not.toContain("Shop Street");
-    expect((JSON.parse(stored?.tax_lines ?? "[]") as SentLine[]).every((l) => !l.place)).toBe(true);
+    expect((jsonColumn(stored?.tax_lines ?? "[]") as SentLine[]).every((l) => !l.place)).toBe(true);
   });
 });

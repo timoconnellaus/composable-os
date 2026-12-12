@@ -26,6 +26,11 @@ export interface RelatedSource {
   column: string;
   /** Extra trusted condition, e.g. `rt.object_type = 'person'`. */
   where?: string;
+  /**
+   * A multi-valued extension field kept as a JSON array in `column` of the view `source` (both
+   * trusted identifiers); the filter reads the array with `jsonb_array_elements_text` (filter.ts).
+   */
+  values?: { source: string; column: string };
 }
 
 export interface FieldDefinition {
@@ -94,6 +99,8 @@ export interface ExtensionFieldOptions {
   refersTo?: readonly string[];
   /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */
   countryField?: string;
+  /** A datetime field: the `timezone` field of its object its times are in (COS-59, ADR 0460). */
+  zoneField?: string;
   /** A name kept as it was then: shown only in place of this field's value once it is gone. */
   snapshotOf?: string;
   /** Formula source (shown in the UI tooltip) and its result type. */

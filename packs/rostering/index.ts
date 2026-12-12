@@ -279,7 +279,8 @@ export default defineExtension({
         time: {
           type: "text",
           label: "Starts at (local time)",
-          description: "HH:MM in the series' time zone, e.g. 18:00.",
+          description: "In the series' time zone.",
+          format: "timeOfDay",
           required: true,
         },
         length: {
@@ -700,6 +701,14 @@ export default defineExtension({
   // (restricted); pay for admins and those granted `rostering:pay` (restricted, a person's only).
   // The roster's assign controls show inside the week for a rosterer, from the host's `me`.
   screens: {
+    // Team home (stage 96 step 4): what waits on whoever runs the team, for those who approve.
+    home: {
+      label: "Team home",
+      block: "rostering-home",
+      export: "TeamHome",
+      place: { key: "team", order: 5 },
+      opens: ["timeWaiting", "leavePending"],
+    },
     roster: {
       label: "Roster",
       block: "rostering-week",
@@ -763,6 +772,17 @@ export default defineExtension({
       export: "Pay",
       place: { key: "team", order: 90 },
       opens: ["periods", "lock"],
+    },
+    // Team settings (Tradies' Team slice): Rostering's settings as sentences, then the duties.
+    // Gated as the rosterers' screens (rostering:manage) and by the duties it adds; the settings'
+    // own change is an admin's (extensions:manage), which the host refuses to anyone else.
+    settings: {
+      label: "Team settings",
+      block: "rostering-settings",
+      export: "TeamSettings",
+      place: { key: "team", order: 100 },
+      opens: ["setPattern"],
+      writes: ["rostering.duty"],
     },
     // The duties' checklists by checklist and date (step 4b): the rosterers' (rostering:manage).
     checklists: {

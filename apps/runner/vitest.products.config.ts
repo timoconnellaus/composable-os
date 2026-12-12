@@ -10,6 +10,7 @@
 // harness's runtime is given to, and vitest is the runner's.
 import { isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { postgresSuite } from "@composable-os/db/testing/postgres-suite";
 import { mergeConfig } from "vitest/config";
 import { runnerTestConfig } from "./vitest.shared.ts";
 
@@ -27,11 +28,14 @@ export function productRepositoryTests(root: string): string[] {
   ];
 }
 
-const config = runnerTestConfig(
-  repository
-    ? productRepositoryTests(repository)
-    : ["../../products/*/scenarios/**/*.test.ts", "../../products/test/workerd/**/*.test.ts"],
-  ["./test/products/harness.ts"],
+const config = postgresSuite(
+  runnerTestConfig(
+    repository
+      ? productRepositoryTests(repository)
+      : ["../../products/*/scenarios/**/*.test.ts", "../../products/test/workerd/**/*.test.ts"],
+    ["./test/products/harness.ts"],
+  ),
+  { root: here },
 );
 
 export default repository

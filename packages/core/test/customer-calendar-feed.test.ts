@@ -6,11 +6,9 @@
 // link drops the child's on the next fetch. The me.calendarFeed.* operations (made by the customer
 // only, the address once, only a hash kept), staff revoking one, and the feed revoked by disabling,
 // deleting and erasing the account. `calendarEntry` refused on a runtime extension and on a path
-// into another pack's field the customer cannot read. And what one fetch runs on D1.
+// into another pack's field the customer cannot read. And what one fetch runs.
 // The route (headers, the one 404, limits, the staff and customer tokens apart) is tested in
 // apps/app/test/customer-feed.test.ts. All names are fixture names.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -19,6 +17,7 @@ import {
   customerFeedEvents,
   readCustomerFeed,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 import {
@@ -164,16 +163,19 @@ async function klass(values: Record<string, unknown>): Promise<string> {
 beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(fixture(ext));
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ id: ext, version: "1.0.0", tools: {} }), admin.id, at(0), at(0))
-    .run();
-  await env.DB.prepare(
+    ext,
+    JSON.stringify({ id: ext, version: "1.0.0", tools: {} }),
+    admin.id,
+    at(0),
+    at(0),
+  );
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_name', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify("Fixture Gym"), at(0))
-    .run();
+    JSON.stringify("Fixture Gym"),
+    at(0),
+  );
   member = await createBuyer(admin, "calm");
   other = await createBuyer(admin, "calo");
   const child = await run<{ id: string }>(
@@ -313,15 +315,11 @@ describe("what the feed shows (criteria 1 and 3)", () => {
   });
 
   it("shows nothing from a pack that is not a shipped, active one", async () => {
-    await env.DB.prepare("UPDATE core_extensions SET status = 'disabled' WHERE id = ?")
-      .bind(ext)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = ?", ext);
     try {
       expect(await feedOf(member)).toEqual([]);
     } finally {
-      await env.DB.prepare("UPDATE core_extensions SET status = 'active' WHERE id = ?")
-        .bind(ext)
-        .run();
+      await rawSql.run("UPDATE core_extensions SET status = 'active' WHERE id = ?", ext);
     }
   });
 });
@@ -333,9 +331,10 @@ describe("me.calendarFeed.* (criteria 1 and 4)", () => {
       createdAt: null,
     });
     const first = await rotate(member);
-    const row = await env.DB.prepare("SELECT * FROM core_customer_feed WHERE customer_id = ?")
-      .bind(member.principal.customerId)
-      .first<Record<string, unknown>>();
+    const row = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_customer_feed WHERE customer_id = ?",
+      member.principal.customerId,
+    );
     expect(row?.token_hash).toBe(await sha256(first));
     expect(JSON.stringify(row)).not.toContain(first);
     const feed = await readCustomerFeed(db.query, first, NOW);
@@ -355,9 +354,10 @@ describe("me.calendarFeed.* (criteria 1 and 4)", () => {
 
   it("the address is never in the audit log", async () => {
     const token = await rotate(member);
-    const { results: rows } = await env.DB.prepare("SELECT * FROM core_audit WHERE operation = ?")
-      .bind("me.calendarFeed.rotate")
-      .all();
+    const rows = await rawSql.all(
+      "SELECT * FROM core_audit WHERE operation = ?",
+      "me.calendarFeed.rotate",
+    );
     expect(rows.length).toBeGreaterThan(0);
     expect(JSON.stringify(rows)).not.toContain(token);
   });
@@ -409,11 +409,13 @@ describe("me.calendarFeed.* (criteria 1 and 4)", () => {
   it("a staff feed's token is never looked up here", async () => {
     const token = "B".repeat(43);
     const staff = await createUser("member");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_feed (account_id, token_hash, tool, created_at) VALUES (?, ?, ?, ?)",
-    )
-      .bind(staff.id, await sha256(token), `x.${ext}.feedRotate`, at(0))
-      .run();
+      staff.id,
+      await sha256(token),
+      `x.${ext}.feedRotate`,
+      at(0),
+    );
     expect(await readCustomerFeed(db.query, token, NOW)).toBe(null);
   });
 });
@@ -441,11 +443,14 @@ describe("a title is a public name, never a field only the customer's through th
   it("installed anyway, the feed shows nothing of it: the read holds the rule too", async () => {
     const id = extId("caltitlerun");
     await reconcile(fixture(id, { title: "klass.title" }));
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(id, JSON.stringify({ id, version: "1.0.0", tools: {} }), admin.id, at(0), at(0))
-      .run();
+      id,
+      JSON.stringify({ id, version: "1.0.0", tools: {} }),
+      admin.id,
+      at(0),
+      at(0),
+    );
     const buyer = await createBuyer(admin, "caltt");
     const klassId = await create(`${id}.klass`, {
       title: "Strength with Zed Member",
@@ -484,11 +489,10 @@ describe("a dependant's prefix", () => {
         context(admin),
       );
     }
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET display_name = ' ', given_name = NULL WHERE id = ?",
-    )
-      .bind(blank.id)
-      .run();
+      blank.id,
+    );
     const beas = await create(BOOKING, {
       klass: k.swim as string,
       person: named.id,
@@ -509,16 +513,16 @@ describe("revoked with the account (criterion 4)", () => {
   // The review of PR #433, finding 4: no address that would open nothing.
   it("a rotate on an account no longer active is refused, and writes nothing", async () => {
     const buyer = await createBuyer(admin, "calr");
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET status = 'disabled' WHERE id = ?",
+      buyer.principal.customerId,
+    );
     const refused = await refusal(run("me.calendarFeed.rotate", {}, outside(buyer.principal)));
     expect(refused.code).toBe("not_found");
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_customer_feed WHERE customer_id = ?",
-    )
-      .bind(buyer.principal.customerId)
-      .first<{ n: number }>();
+      buyer.principal.customerId,
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -529,20 +533,20 @@ describe("revoked with the account (criterion 4)", () => {
     expect(await readCustomerFeed(db.query, token, NOW)).toBe(null);
     await run("customer.enable", { id: buyer.principal.customerId }, context(admin));
     expect(await readCustomerFeed(db.query, token, NOW)).toBe(null);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_customer_feed WHERE customer_id = ?",
-    )
-      .bind(buyer.principal.customerId)
-      .first<{ n: number }>();
+      buyer.principal.customerId,
+    );
     expect(left?.n).toBe(0);
   });
 
   it("a disabled account's token opens nothing even with its row", async () => {
     const buyer = await createBuyer(admin, "calx");
     const token = await rotate(buyer);
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET status = 'disabled' WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(await readCustomerFeed(db.query, token, NOW)).toBe(null);
   });
 
@@ -561,11 +565,10 @@ describe("revoked with the account (criterion 4)", () => {
       outside(buyer.principal, signedIn),
     );
     expect(await readCustomerFeed(db.query, token, NOW)).toBe(null);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_customer_feed WHERE customer_id = ?",
-    )
-      .bind(buyer.principal.customerId)
-      .first<{ n: number }>();
+      buyer.principal.customerId,
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -574,11 +577,10 @@ describe("revoked with the account (criterion 4)", () => {
     const token = await rotate(buyer);
     await run("person.erase", { id: buyer.principal.personId }, context(admin));
     expect(await readCustomerFeed(db.query, token, NOW)).toBe(null);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_customer_feed WHERE customer_id = ?",
-    )
-      .bind(buyer.principal.customerId)
-      .first<{ n: number }>();
+      buyer.principal.customerId,
+    );
     expect(left?.n).toBe(0);
   });
 });
@@ -645,47 +647,18 @@ describe("calendarEntry at the host's check (criterion 6)", () => {
   });
 });
 
-describe("one fetch is bounded (D1's limits)", () => {
-  /** What one fetch ran on D1: each statement's bound variables. */
-  let ran: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  ran.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              if (typeof value === "function") {
-                if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                  ran.push(0);
-                }
-                return value.bind(inner);
-              }
-              return value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const countedDb = createCrmDb(counted);
+describe("one fetch is bounded (the limits)", () => {
+  /** The meter (test/database.ts): what one fetch ran, each statement's bound variables. */
+  const meter = meterDatabase();
+  const countedDb = () => meter.db;
 
   async function measure(token: string): Promise<number[]> {
-    // Warm the schema cache first: a cold call's scan of sqlite_master is the schema's, not the
+    // Warm the schema cache first: a cold call's read of the catalogue is the schema's, not the
     // feed's (CONTRIBUTING.md, Working in parallel).
     await readCustomerFeed(db.query, token, NOW);
-    ran = [];
-    expect(await readCustomerFeed(countedDb.query, token, NOW)).not.toBe(null);
-    return ran;
+    meter.reset();
+    expect(await readCustomerFeed(countedDb().query, token, NOW)).not.toBe(null);
+    return [...meter.bound];
   }
 
   it("the same statements, each well under 100 bound variables, for a long history and many children", async () => {

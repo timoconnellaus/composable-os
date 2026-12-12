@@ -511,7 +511,7 @@ export const taskListMine = defineOperation({
       .selectAll()
       .where("assignee_id", "=", ctx.user.id)
       .where("status", "=", "open")
-      .orderBy("due_at", "asc")
+      .orderBy("due_at", (ob) => ob.asc().nullsFirst())
       .orderBy("id", "asc")
       .limit(MY_TASKS_LIMIT + 1)
       .execute();

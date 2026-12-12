@@ -2,7 +2,6 @@
 // every layer, config layers resolve shipped → deploy → admin, every shipped default is Workers
 // AI, and swapping `summarise` to an OpenAI-compatible fake keeps everything working (stage 7
 // AC 1).
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -20,6 +19,7 @@ import {
   ValidationError,
 } from "../src/index.ts";
 import { fakeAiBinding, fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 const FAKE_CAPS = {
@@ -32,7 +32,7 @@ const FAKE_CAPS = {
 };
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 describe("shipped defaults", () => {

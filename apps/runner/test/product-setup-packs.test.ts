@@ -21,6 +21,7 @@ import {
   setupRetryDelay,
   stampedInstall,
 } from "../src/extensions/shipped-stamp.ts";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host, install, source } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -56,11 +57,10 @@ const product = {
 };
 
 async function ledger() {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ key: string; state: string; reason: string | null }>(
     "SELECT key, state, reason FROM core_product_setup WHERE product = ? ORDER BY key",
-  )
-    .bind(product.id)
-    .all<{ key: string; state: string; reason: string | null }>();
+    product.id,
+  );
   return Object.fromEntries(results.map((r) => [r.key, { state: r.state, reason: r.reason }]));
 }
 
@@ -152,7 +152,7 @@ describe("a setup that keeps failing", () => {
   });
 
   it("still records nothing when a pack's install failed", async () => {
-    await env.DB.prepare("DELETE FROM core_meta WHERE key = 'shipped_install'").run();
+    await rawSql.run("DELETE FROM core_meta WHERE key = 'shipped_install'");
     await recordInstall(db, deployment, [{ id: "kit", outcome: "failed", error: "boom" }], {
       setupFailed: true,
     });

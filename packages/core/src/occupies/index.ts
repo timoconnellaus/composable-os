@@ -6,6 +6,7 @@
 // `conflict`, `rule: "room_taken"`, naming no other record. What is here only reads before a
 // write the host makes itself: a series' generation makes a date whose room is taken with no
 // room rather than fail, and tells the rosterers.
+import { jsonRows } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
@@ -116,7 +117,7 @@ export async function thingsTaken(
         .selectFrom(table)
         .select("id")
         .where("id", "in", unknown)
-        .where(column, "=", 1)
+        .where(column, "=", true)
         .execute();
       const claimed = new Set(rows.map((r) => r.id as string));
       for (const id of unknown) batch.claimed.set(`${def.thingObject}\u0000${id}`, claimed.has(id));
@@ -128,10 +129,12 @@ export async function thingsTaken(
   const to = ends + (await marginOf(ctx, def.after, values));
   // Claims on one thing never overlap, so the one that starts last before `to` is the only one
   // that can overlap [from, to): one row per thing through the index by thing and start.
+  // Each id of the list as text: SQLite's json_each gives it so, Postgres's element is jsonb.
+  const thing = sql<string>`(t.value #>> '{}')`;
   const held = await sql<{ thing: string }>`
-    SELECT t.value AS thing FROM json_each(${JSON.stringify(things)}) t
+    SELECT ${thing} AS thing FROM ${jsonRows(ctx.db, things, "t")}
     WHERE (SELECT c.ends FROM core_thing_time c
-      WHERE c.thing_object = ${def.thingObject} AND c.thing_record = t.value AND c.starts < ${to}
+      WHERE c.thing_object = ${def.thingObject} AND c.thing_record = ${thing} AND c.starts < ${to}
       ORDER BY c.starts DESC LIMIT 1) > ${from}`.execute(ctx.db);
   const taken = new Set(held.rows.map((r) => r.thing));
   for (const p of batch.planned) {

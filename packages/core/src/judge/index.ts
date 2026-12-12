@@ -22,7 +22,7 @@ export const isHostedJudge = (env: JudgeEnv): boolean =>
 
 export interface JudgeForOptions {
   /**
-   * Loads the admin layer (one primary-key D1 read), at most once per judge, and only when a
+   * Loads the admin layer (one primary-key read), at most once per judge, and only when a
    * switchable placement first asks: a read path that never asks costs nothing.
    */
   loadSettings?: () => Promise<JudgeSettings>;

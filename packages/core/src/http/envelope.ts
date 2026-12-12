@@ -2,6 +2,8 @@
 // with status 200. A failure is `{ "error": { "code", "message", "details"? } }` with the
 // existing error codes and the `details` operations already return, and a status chosen from
 // the code. A queued staff write is `pending_approval` with status 202.
+
+import { jsonColumn } from "@composable-os/db";
 import { type OperationError, type OperationErrorCode, toOperationError } from "../errors.ts";
 import type { LiveAnswer } from "../live/ticket.ts";
 import { errorForLog } from "../log.ts";
@@ -88,7 +90,7 @@ export function retryAfter(reply: HttpReply): Record<string, string> {
   if (reply.status !== 429 && reply.status !== 409) return {};
   try {
     const seconds = (
-      JSON.parse(reply.body) as { error?: { details?: { retryAfterSeconds?: unknown } } }
+      jsonColumn(reply.body) as { error?: { details?: { retryAfterSeconds?: unknown } } }
     ).error?.details?.retryAfterSeconds;
     return typeof seconds === "number" ? { "retry-after": String(seconds) } : {};
   } catch {

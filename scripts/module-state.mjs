@@ -39,6 +39,9 @@ export const MODULE_STATE = {
     BROWSER,
   ],
   "apps/app/src/components/screens/screens.tsx#lastRefusalAsk": ["call", BROWSER],
+  // A screen's code, loaded on hover (ADR 1250): the build's own modules, no record or setting.
+  "apps/app/src/components/screens/screens.tsx#loadedScreens": ["call", BROWSER],
+  "apps/app/src/components/screens/screens.tsx#loadingScreens": ["call", BROWSER],
   "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
@@ -94,6 +97,10 @@ export const MODULE_STATE = {
   "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
+  "apps/runner/src/index.ts#loading": [
+    "independent",
+    "the promise of the runner's own module (src/runner.ts), loaded once per isolate (ADR 1230)",
+  ],
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
     "client",
     "a client's own extensions, by client environment then content hash",
@@ -105,6 +112,8 @@ export const MODULE_STATE = {
 
   // --- packs ---------------------------------------------------------------------------------
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
+  // The wall screen's sound (stage 83 step 5): the TV page's one audio output.
+  "packs/signage/blocks/signage-tv/beep.ts#context": ["call", BROWSER],
 
   // --- packages/auth -------------------------------------------------------------------------
   "packages/sdk/src/display.ts#digitsByCurrency": [
@@ -181,6 +190,18 @@ export const MODULE_STATE = {
     "client",
     "keyed by the client's staff auth secret the preview ticket key is derived from",
   ],
+  "packages/core/src/errors.ts#BY_RULE": [
+    "independent",
+    "the error table by rule code, worked out once from the code's own REFUSALS",
+  ],
+  "packages/core/src/errors.ts#BY_UNIQUE": [
+    "independent",
+    "the error table's unique keys, worked out once from the code's own REFUSALS",
+  ],
+  "packages/core/src/errors.ts#failures": [
+    "call",
+    "keyed by the operation error one failed call made, gone with it",
+  ],
   "packages/core/src/errors.ts#hasStock": [
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
@@ -251,10 +272,6 @@ export const MODULE_STATE = {
     "client",
     "which client environment each draft scope was made over, keyed by the draft scope (stage 87)",
   ],
-  "packages/db/src/client-draft.ts#singleClientCopies": [
-    "independent",
-    "a single-client deployment's preview copy, keyed by its one env; a client's is in its environment",
-  ],
   "packages/db/src/client-objects.ts#insideCall": [
     "call",
     "whether a call is already inside a checked one: one call's (#520)",
@@ -267,7 +284,35 @@ export const MODULE_STATE = {
     "client",
     "the directory per host env; it keys every client's environment by client",
   ],
+  "packages/db/src/client-environment.ts#singleOnPostgres": [
+    "client",
+    "a single-client deployment's env with DB its one schema's handle, keyed by that env (one client)",
+  ],
   "packages/db/src/handle.ts#databases": ["client", "the database each handle reaches, by handle"],
+  "packages/db/src/postgres.ts#statementOf": [
+    "client",
+    "keyed by one failed statement's error object, gone with it: the statement's text, no value",
+  ],
+  "packages/db/src/postgres.ts#uniqueColumns": [
+    "client",
+    "keyed by the connection, then the client's schema and an index's name: the index's column names, no row",
+  ],
+  "packages/db/src/postgres.ts#identities": [
+    "client",
+    "one identity object per Postgres connection and client schema, what databaseOf gives a handle",
+  ],
+  "packages/db/src/postgres.ts#places": [
+    "client",
+    "the connection and client schema each Postgres handle was made for, by handle",
+  ],
+  "packages/db/src/query-sql.ts#typeNames": [
+    "independent",
+    "the names of Postgres's own types by OID (below 16384), the same in every database; no row",
+  ],
+  "packages/db/src/postgres-fleet.ts#connections": [
+    "independent",
+    "one connection source per Hyperdrive binding (the host's), holding no socket, row or client",
+  ],
   "packages/db/src/registry-hpke.ts#SEALING_SUITE": [
     "independent",
     "the HPKE suite: algorithms, no key",

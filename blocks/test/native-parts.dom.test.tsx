@@ -10,6 +10,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BackHeader } from "../native-base/back-header.tsx";
 import { Button } from "../native-base/button.tsx";
+import { ItemRow } from "../native-base/item-row.tsx";
+import { drawsOwnDivider } from "../native-base/list.tsx";
+import { Row } from "../native-base/row.tsx";
 import { SearchField } from "../native-base/search-field.tsx";
 import { Stepper, stepperNext } from "../native-base/stepper.tsx";
 import { TabBar } from "../native-base/tab-bar.tsx";
@@ -209,5 +212,20 @@ describe("the theme's danger words (WCAG 2.2 AA, 4.5:1 for text)", () => {
     expect(isDark("#09090b")).toBe(true);
     expect(isDark("#1e3a8a")).toBe(true);
     expect(theme.color.dangerText).toBe(palettes.light.dangerText);
+  });
+});
+
+describe("List", () => {
+  it("leaves the line to a row that draws its own (as the design's rows do), even wrapped", () => {
+    expect(drawsOwnDivider(<ItemRow title="Wall walk" divider />)).toBe(true);
+    expect(drawsOwnDivider(<ItemRow title="Wall walk" divider={false} />)).toBe(true);
+    expect(
+      drawsOwnDivider(
+        <div>
+          <ItemRow title="Wall walk" divider />
+        </div>,
+      ),
+    ).toBe(true);
+    expect(drawsOwnDivider(<Row title="Wall walk" />)).toBe(false);
   });
 });

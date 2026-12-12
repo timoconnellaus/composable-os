@@ -10,7 +10,7 @@
 //   - The order is repriced through the seam (`applyAdjustments`) from its lines' prices and every
 //     adjustment still on it, so its lines and total never drift from what the adjustments say.
 import type { CoreDatabase } from "@composable-os/db";
-import type { Kysely, Selectable } from "kysely";
+import { type Kysely, type Selectable, sql } from "kysely";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { orderLineObject } from "../fields/order.ts";
@@ -109,7 +109,7 @@ export async function discountsWaiting(
     .where("actor", "=", "human")
     .where("status", "=", "pending")
     .where("expires_at", ">", now)
-    .where((eb) => eb(eb.fn("json_extract", ["input", eb.val("$.id")]), "=", orderId))
+    .where(sql<string>`input ->> 'id'`, "=", orderId)
     .executeTakeFirst();
   return Number(row?.n ?? 0);
 }

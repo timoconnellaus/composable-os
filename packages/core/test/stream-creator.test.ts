@@ -5,8 +5,8 @@
 // account, two clients' hosts over it), through the media operations with each client's own
 // database, and the real provider's requests.
 
-import { env } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { databaseOf, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -23,18 +23,13 @@ import {
   streamApiProvider,
   type VideoHost,
 } from "../src/index.ts";
-import { context, createUser } from "./helpers.ts";
-import {
-  asOtherClient,
-  OTHER_CLIENT,
-  otherClient,
-  otherDatabase,
-  otherDb,
-} from "./other-client.ts";
+import { rawSql } from "./database.ts";
+import { context, createUser, db } from "./helpers.ts";
+import { asOtherClient, OTHER_CLIENT, otherClient, otherDb, otherRawSql } from "./other-client.ts";
 
 const BASE = "https://host.test/api/v1/media/fake-stream";
 const account = createFakeStream({ baseUrl: BASE, autoReady: false });
-const OWN: ClientScope = { database: env.DB, client: "own-client" };
+const OWN: ClientScope = { database: databaseOf(db), client: "own-client" };
 const asOwnClient = <T>(run: () => T) => runInClientScope(OWN, run);
 const hosts: Record<string, VideoHost> = {
   "own-client": creatorCheckedVideoHost(account, "own-client"),
@@ -147,9 +142,10 @@ describe.skipIf(clientScopesHeld())(
         invoke("media.videoUpload", { name: "intro.mp4", bytes: 4096 }, context(ownAdmin)),
       );
       const id = asked.item.id;
-      const row = await env.DB.prepare("SELECT * FROM core_media WHERE id = ?")
-        .bind(id)
-        .first<Record<string, unknown>>();
+      const row = await rawSql.first<Record<string, unknown>>(
+        "SELECT * FROM core_media WHERE id = ?",
+        id,
+      );
       const uid = String(row?.stream_uid);
       expect(account.fake.video(uid)?.creator).toBe("own-client");
       account.fake.finish(uid);
@@ -161,16 +157,19 @@ describe.skipIf(clientScopesHeld())(
       expect(played.token).toBeTruthy();
 
       // The same row in the other client's database: its video host refuses the video.
-      const ready = await env.DB.prepare("SELECT * FROM core_media WHERE id = ?")
-        .bind(id)
-        .first<Record<string, unknown>>();
+      const ready = await rawSql.first<Record<string, unknown>>(
+        "SELECT * FROM core_media WHERE id = ?",
+        id,
+      );
       const columns = Object.keys(ready ?? {});
-      await otherDatabase
-        .prepare(
-          `INSERT INTO core_media (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-        )
-        .bind(...columns.map((c) => (ready as Record<string, unknown>)[c] ?? null))
-        .run();
+      // A JSON column comes back parsed on Postgres: written back as its text.
+      await otherRawSql.run(
+        `INSERT INTO core_media (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        ...columns.map((c) => {
+          const value = (ready as Record<string, unknown>)[c] ?? null;
+          return value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+        }),
+      );
       const as = {
         actor: "human" as const,
         user: otherAdmin,
@@ -229,9 +228,9 @@ describe("the real provider names the creator", () => {
       allowedOrigins: [],
       creator: "own-client",
     });
-    expect(JSON.parse(sent[0]?.body ?? "{}").creator).toBe("own-client");
+    expect(jsonColumn(sent[0]?.body ?? "{}").creator).toBe("own-client");
     expect(sent[1]?.headers.get("upload-creator")).toBe("own-client");
-    expect(JSON.parse(sent[2]?.body ?? "{}").creator).toBe("own-client");
+    expect(jsonColumn(sent[2]?.body ?? "{}").creator).toBe("own-client");
     expect((await provider.details("u1"))?.creator).toBe("own-client");
     // A single client names none: the requests are as they were.
     await provider.createUpload({ ...input, creator: undefined, bytes: 10 } as never);

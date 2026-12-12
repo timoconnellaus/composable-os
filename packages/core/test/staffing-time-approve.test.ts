@@ -7,10 +7,10 @@
 // recorded, unrostered, over 12 hours, across midnight and a clock change. Acceptance criteria 5
 // and 6. The organisation is in Sydney, whose clocks go forward at 02:00 on 4 October 2026.
 // Every operation is called as a shipped pack's tool run would call it. Every clock is injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { instantOf } from "../src/operations/staffing.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -185,36 +185,38 @@ let kind: string;
 const duty = (staff: ActingUser, startsAt: string, endsAt: string, name = "Cleaning") =>
   create(DUTY, { name, kind, staff: staff.id, startsAt, endsAt });
 async function byTime(user: ActingUser, basis = "by_time") {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2026-01-01', ?, ?, ?)",
-  )
-    .bind(user.id, basis, admin.id, BEFORE)
-    .run();
+    user.id,
+    basis,
+    admin.id,
+    BEFORE,
+  );
 }
 async function setting(values: Record<string, unknown>) {
-  await env.DB.prepare("UPDATE core_extension_settings SET value = ? WHERE extension_id = ?")
-    .bind(JSON.stringify({ recordsTime: true, ...values }), ext)
-    .run();
+  await rawSql.run(
+    "UPDATE core_extension_settings SET value = ? WHERE extension_id = ?",
+    JSON.stringify({ recordsTime: true, ...values }),
+    ext,
+  );
 }
 async function row(id: string) {
-  return env.DB.prepare("SELECT * FROM core_time_entry WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_time_entry WHERE id = ?", id);
 }
 async function told(user: ActingUser) {
-  return (
-    await env.DB.prepare(
-      "SELECT title, body FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-    )
-      .bind(user.id)
-      .all<{ title: string; body: string | null }>()
-  ).results;
+  return await rawSql.all<{ title: string; body: string | null }>(
+    "SELECT title, body FROM core_notifications WHERE user_id = ? ORDER BY created_at",
+    user.id,
+  );
 }
 const named = async (name: string, grants: string[] = []) => {
   const user = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?")
-    .bind(name, grants.length ? JSON.stringify(grants) : null, user.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?",
+    name,
+    grants.length ? JSON.stringify(grants) : null,
+    user.id,
+  );
   return user;
 };
 /** Enters time as the person, local to Sydney. */
@@ -232,25 +234,28 @@ const plus = (iso: string, minutes: number) =>
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), BEFORE)
-    .run();
+    JSON.stringify(ZONE),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
-  await env.DB.prepare(
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ recordsTime: true }), BEFORE, admin.id)
-    .run();
+    ext,
+    JSON.stringify({ recordsTime: true }),
+    BEFORE,
+    admin.id,
+  );
   manager = await named("Manager Mo", [`${ext}:manage`]);
   deputy = await named("Deputy Dee", [`${ext}:manage`]);
   kind = await create(KIND, { name: "Cleaning" });
@@ -483,9 +488,7 @@ describe("approving, rejecting, reopening", () => {
     expect(overlaps).toMatchObject({ code: "conflict", details: { rule: "time_overlap" } });
     expect([(await row(a.id))?.state, (await row(b.id))?.state]).toEqual(["waiting", "waiting"]);
     // An entry whose finish is missing cannot be approved until one is entered.
-    await env.DB.prepare("UPDATE core_time_entry SET finish_missing = 1 WHERE id = ?")
-      .bind(open.id)
-      .run();
+    await rawSql.run("UPDATE core_time_entry SET finish_missing = true WHERE id = ?", open.id);
     expect((await refusal(call("approve", { ids: [open.id] }, manager))).details).toMatchObject({
       rule: "finish_missing",
     });
@@ -501,9 +504,9 @@ describe("approving, rejecting, reopening", () => {
     const notice = notices.find((n) => n.title === "Your recorded time was sent back");
     expect(notice).toBeTruthy();
     expect(JSON.stringify(notice)).not.toContain("nine");
-    const audit = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'staffing.time.reject' AND (input LIKE '%nine%' OR result LIKE '%nine%')",
-    ).first<{ n: number }>();
+    const audit = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'staffing.time.reject' AND (CAST(input AS TEXT) LIKE '%nine%' OR CAST(result AS TEXT) LIKE '%nine%')",
+    );
     expect(audit?.n).toBe(0);
     // Rejected once more after a correction that still differs; then corrected to match: an
     // approver sent it back, so an approver decides it, never the host (the review of PR #417).
@@ -537,30 +540,25 @@ describe("approving, rejecting, reopening", () => {
     });
     await call("approve", { ids: [e.id] }, manager);
     // A locked pay period over it: nothing reopens.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES ('ppe_sep', '2026-09-30', '2026-09-30', ?, ?, ?, 1, 'locking', ?, ?)",
-    )
-      .bind(
-        ZONE,
-        instantOf("2026-09-30T00:00", ZONE),
-        instantOf("2026-10-01T00:00", ZONE),
-        admin.id,
-        NOW,
-      )
-      .run();
+      ZONE,
+      instantOf("2026-09-30T00:00", ZONE),
+      instantOf("2026-10-01T00:00", ZONE),
+      admin.id,
+      NOW,
+    );
     try {
       expect(
         (await refusal(call("reopen", { id: e.id, why: "Too late" }, manager))).details,
       ).toMatchObject({ rule: "pay_period_locked" });
     } finally {
-      await env.DB.prepare(
-        "UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_sep'",
-      ).run();
-      await env.DB.prepare(
+      await rawSql.run("UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_sep'");
+      await rawSql.run(
         "UPDATE core_pay_period SET state = 'reopened', reopened_by = ?, reopened_at = ?, reopen_reason = 'Done' WHERE id = 'ppe_sep'",
-      )
-        .bind(admin.id, NOW)
-        .run();
+        admin.id,
+        NOW,
+      );
     }
   });
 });
@@ -584,11 +582,14 @@ describe("differences from the roster", () => {
     const s4 = await duty(cleaner, "2026-10-04T22:00:00.000Z", "2026-10-05T02:00:00.000Z", "S4");
     // Monday 15:00 to 16:00: marked not worked, so not flagged.
     const s5 = await duty(cleaner, "2026-10-05T04:00:00.000Z", "2026-10-05T05:00:00.000Z", "S5");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_not_worked (object_type, record_id, starts, reason, marked_by, marked_at) VALUES (?, ?, ?, 'Closed', ?, ?)",
-    )
-      .bind(DUTY, s5, Date.parse("2026-10-05T04:00:00.000Z") / 1000, admin.id, NOW)
-      .run();
+      DUTY,
+      s5,
+      Date.parse("2026-10-05T04:00:00.000Z") / 1000,
+      admin.id,
+      NOW,
+    );
     // Tuesday 6 October 15:00 to 17:00: not yet worked.
     await duty(cleaner, "2026-10-06T04:00:00.000Z", "2026-10-06T06:00:00.000Z", "S6");
     // The coach (by the class) and someone not counted: never flagged.
@@ -793,9 +794,10 @@ describe("the review of PR #417", () => {
       deputy,
     );
     const notices = await told(who);
-    expect(notices.map((n) => n.title)).toEqual([
-      "Your recorded time was sent back",
+    // The two are written within a millisecond of each other, so their order is not fixed.
+    expect(notices.map((n) => n.title).sort()).toEqual([
       "Your recorded time was approved with changes",
+      "Your recorded time was sent back",
     ]);
     const text = JSON.stringify(notices);
     for (const word of ["Deputy", "Dee", "15:00", "17:", "2026"]) expect(text).not.toContain(word);
@@ -878,9 +880,7 @@ describe("the review of PR #417", () => {
     const who = await named("Cleaner R8");
     const shift = await duty(who, syd("2026-10-01T15:00"), syd("2026-10-01T17:00"));
     const start = await call("clockIn", { against: shiftRef(shift) }, who, syd("2026-10-01T15:00"));
-    await env.DB.prepare("UPDATE core_time_entry SET finish_missing = 1 WHERE id = ?")
-      .bind(start.id)
-      .run();
+    await rawSql.run("UPDATE core_time_entry SET finish_missing = true WHERE id = ?", start.id);
     const fixed = await call("edit", { id: start.id, endsAt: "2026-10-01T17:00" }, who);
     expect(fixed.entry).toMatchObject({ state: "waiting", approval: null });
   });

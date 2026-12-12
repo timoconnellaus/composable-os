@@ -6,6 +6,7 @@
 // Core objects keep their own operations (person.update, …); `record.update` on a core object
 // writes only extension fields (into side tables), and `record.get` returns them.
 
+import { jsonColumn } from "@composable-os/db";
 import {
   type DocumentSchema,
   documentRefs,
@@ -14,6 +15,7 @@ import {
 } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import {
   assertHolderCreatable,
   assertSpenderDeletable,
@@ -219,6 +221,8 @@ function manifestOf(field: FieldDefinition): FieldManifest {
     ...(field.options?.min !== undefined ? { min: field.options.min } : {}),
     ...(field.options?.max !== undefined ? { max: field.options.max } : {}),
     ...(field.options?.step !== undefined ? { step: field.options.step } : {}),
+    // A text time of day is checked as one (COS-61).
+    ...(field.options?.format === "timeOfDay" ? { format: "timeOfDay" as const } : {}),
     ...(field.options?.document
       ? {
           schema: field.options.document.schema,
@@ -314,6 +318,7 @@ async function prepareValues(
   mode: "create" | "update",
   options: {
     checkReferences?: boolean;
+    references?: ReferenceCache;
     by?: Mover;
     seamSet?: ReadonlySet<string>;
     toolSet?: ReadonlySet<string>;
@@ -423,18 +428,19 @@ async function prepareValues(
     const parsed = spec.schema(manifestOf(field)).safeParse(value);
     if (!parsed.success) {
       // A document's fault is named by its path in the message too (ADR 0445).
-      const first = [
-        "document",
-        "richText",
-        "image",
-        "video",
-        "slug",
-        "number",
-        "currency",
-        "percent",
-      ].includes(storage.type)
-        ? parsed.error.issues[0]
-        : undefined;
+      const first =
+        [
+          "document",
+          "richText",
+          "image",
+          "video",
+          "slug",
+          "number",
+          "currency",
+          "percent",
+        ].includes(storage.type) || field.options?.format === "timeOfDay"
+          ? parsed.error.issues[0]
+          : undefined;
       const where = first
         ? `: ${[name, ...first.path.map(String)].join(".")}: ${first.message}`
         : "";
@@ -467,7 +473,9 @@ async function prepareValues(
       }
     }
   }
-  if (options.checkReferences !== false) await assertReferences(ctx, prepared);
+  if (options.checkReferences !== false) {
+    await assertReferences(ctx, prepared, options.references);
+  }
   return prepared;
 }
 
@@ -607,37 +615,77 @@ export function assertChoiceRequirements(
   }
 }
 
+/**
+ * The ids one call has already found live, by what was read (`user`, `checklist`, or the object
+ * a relation or a document ref points at): `record.createMany`'s records point at the same few
+ * (every session of an assignment at its program, assignment and person, ADR 0448), and nothing
+ * the call writes commits before its end, so an id found live stays live for the rest of it. Each
+ * record reads only the ids not found yet: on Postgres a read is a unit of its own (a connection,
+ * a round trip), and one read per record and relation made a year's program take over 30 s.
+ */
+export type ReferenceCache = Map<string, Set<string>>;
+
+/** Of `ids`, those live: the ones `references` already holds, and what `read` finds of the rest. */
+async function liveIds(
+  references: ReferenceCache | undefined,
+  key: string,
+  ids: readonly string[],
+  read: (unknown: string[]) => Promise<readonly unknown[]>,
+): Promise<Set<string>> {
+  const known = references?.get(key);
+  const wanted = [...new Set(ids)];
+  const live = new Set(wanted.filter((id) => known?.has(id)));
+  const unknown = wanted.filter((id) => !live.has(id));
+  if (unknown.length) {
+    for (const id of await read(unknown)) live.add(String(id));
+    if (references) references.set(key, new Set([...(known ?? []), ...live]));
+  }
+  return live;
+}
+
 /** Relation and user fields must point at live records and real users. */
-async function assertReferences(ctx: HandlerContext, prepared: PreparedValue[]) {
+async function assertReferences(
+  ctx: HandlerContext,
+  prepared: PreparedValue[],
+  references?: ReferenceCache,
+) {
   for (const p of prepared) {
     if (p.value == null) continue;
     if (isDocumentType(p.field.fieldType)) {
-      await assertDocumentRefs(ctx, p.field, p.value);
+      await assertDocumentRefs(ctx, p.field, p.value, references);
       continue;
     }
     const ids = Array.isArray(p.value) ? (p.value as string[]) : [String(p.value)];
     if (!ids.length) continue;
     if (p.field.fieldType === "user") {
-      const found = await ctx.db
-        .selectFrom("core_user")
-        .select("id")
-        .where("id", "in", jsonList(ids))
-        .where("kind", "=", "human")
-        .execute();
-      if (found.length !== new Set(ids).size) {
+      const found = await liveIds(references, "user", ids, async (unknown) =>
+        (
+          await ctx.db
+            .selectFrom("core_user")
+            .select("id")
+            .where("id", "in", jsonList(unknown))
+            .where("kind", "=", "human")
+            .execute()
+        ).map((r) => r.id),
+      );
+      if (found.size !== new Set(ids).size) {
         throw new ValidationError(`${p.field.name}: no such user`, { field: p.field.name });
       }
       continue;
     }
     // A checklist field (ADR 0650) picks an active template.
     if (p.field.fieldType === "checklist") {
-      const found = await ctx.db
-        .selectFrom("core_checklist")
-        .select("id")
-        .where("id", "in", jsonList(ids))
-        .where("active", "=", 1)
-        .execute();
-      if (found.length !== new Set(ids).size) {
+      const found = await liveIds(references, "checklist", ids, async (unknown) =>
+        (
+          await ctx.db
+            .selectFrom("core_checklist")
+            .select("id")
+            .where("id", "in", jsonList(unknown))
+            .where("active", "=", 1)
+            .execute()
+        ).map((r) => r.id),
+      );
+      if (found.size !== new Set(ids).size) {
         throw new ValidationError(`${p.field.name}: no such checklist in use`, {
           field: p.field.name,
         });
@@ -647,12 +695,9 @@ async function assertReferences(ctx: HandlerContext, prepared: PreparedValue[]) 
     if (p.field.fieldType === "relation" && p.field.options?.to) {
       const target = getObject(p.field.options.to);
       if (!target) throw new ValidationError(`${p.field.name}: unknown target object`);
-      const found = await (ctx.db as AnyDb)
-        .selectFrom(visibleSource(ctx, target))
-        .select("id")
-        .where("id", "in", jsonList(ids))
-        .execute();
-      const have = new Set(found.map((r) => String((r as { id: string }).id)));
+      const have = await liveIds(references, target.name, ids, (unknown) =>
+        readIds(ctx, target, unknown),
+      );
       const missing = [...new Set(ids)].filter((id) => !have.has(id));
       if (missing.length) {
         throw new ValidationError(
@@ -667,11 +712,30 @@ async function assertReferences(ctx: HandlerContext, prepared: PreparedValue[]) 
   }
 }
 
+/** Of `ids`, those of `target`'s records the caller's seam shows. */
+async function readIds(
+  ctx: HandlerContext,
+  target: ObjectDefinition,
+  ids: readonly string[],
+): Promise<string[]> {
+  const found = await (ctx.db as AnyDb)
+    .selectFrom(visibleSource(ctx, target))
+    .select("id")
+    .where("id", "in", jsonList([...ids]))
+    .execute();
+  return found.map((r) => String((r as { id: string }).id));
+}
+
 /**
  * A document's refs must name live records of their objects, as a relation's do (ADR 0445): one
  * read per object named, through the caller's seam. The first missing one is named by its path.
  */
-async function assertDocumentRefs(ctx: HandlerContext, field: FieldDefinition, value: unknown) {
+async function assertDocumentRefs(
+  ctx: HandlerContext,
+  field: FieldDefinition,
+  value: unknown,
+  references?: ReferenceCache,
+) {
   const schema = field.options?.document?.schema as DocumentSchema | undefined;
   if (!schema) return;
   const refs = documentRefs(schema, value);
@@ -681,12 +745,9 @@ async function assertDocumentRefs(ctx: HandlerContext, field: FieldDefinition, v
     const target = getObject(to);
     if (!target) throw new ValidationError(`${field.name}: unknown object ${to}`);
     const ids = [...new Set(list.map((r) => r.id))];
-    const found = await (ctx.db as AnyDb)
-      .selectFrom(visibleSource(ctx, target))
-      .select("id")
-      .where("id", "in", jsonList(ids))
-      .execute();
-    const have = new Set(found.map((r) => String((r as { id: string }).id)));
+    const have = await liveIds(references, target.name, ids, (unknown) =>
+      readIds(ctx, target, unknown),
+    );
     const missing = list.find((r) => !have.has(r.id));
     if (missing) {
       const where = [field.name, ...missing.path.map(String)].join(".");
@@ -802,6 +863,8 @@ export async function createRecord(
   options: {
     cache?: StageCache;
     checkReferences?: boolean;
+    /** The ids this call already found live (record.createMany's records share one). */
+    references?: ReferenceCache;
     assignmentTimeline?: boolean;
     by?: Mover;
     /** A closure's create cancelling records with places taken: their count, confirmed. */
@@ -1008,7 +1071,7 @@ async function createMarks(
     const old = await loadRecord(ctx, object, oldId);
     for (const [field, value] of Object.entries(after)) {
       if (field === moved || !old || copied[field]) continue;
-      if (JSON.stringify(old.values[field] ?? null) === JSON.stringify(value ?? null)) {
+      if (sortedJson(old.values[field] ?? null) === sortedJson(value ?? null)) {
         copied[field] = [{ object: object.name, id: oldId, field, value }];
       }
     }
@@ -1048,7 +1111,7 @@ async function settingDefaults(
       (given[f.name] === undefined || given[f.name] === null || given[f.name] === "") &&
       withDefaults[f.name] !== undefined &&
       withDefaults[f.name] !== null &&
-      JSON.stringify(withDefaults[f.name]) !== JSON.stringify(f.options?.default ?? null),
+      sortedJson(withDefaults[f.name]) !== sortedJson(f.options?.default ?? null),
   );
   if (!fields.length || !object.extension) return [];
   const row = await ctx.db
@@ -1058,7 +1121,7 @@ async function settingDefaults(
     .executeTakeFirst();
   let settings: Record<string, { personApproves?: boolean }> = {};
   try {
-    settings = (JSON.parse(row?.manifest ?? "{}") as { settings?: typeof settings }).settings ?? {};
+    settings = (jsonColumn(row?.manifest ?? "{}") as { settings?: typeof settings }).settings ?? {};
   } catch {}
   return fields
     .filter((f) => settings[f.options?.defaultSetting ?? ""]?.personApproves !== true)
@@ -1099,7 +1162,7 @@ async function applyDefaults(
       .select("value")
       .where("extension_id", "=", object.extension)
       .executeTakeFirst();
-    settings = row ? (JSON.parse(row.value) as Record<string, unknown>) : {};
+    settings = row ? jsonColumn<Record<string, unknown>>(row.value) : {};
   }
   const out = { ...named };
   for (const field of fields) {
@@ -1295,7 +1358,7 @@ async function timelineFor(
   const tracked = object.fields.filter(
     (f) =>
       f.track === "timeline" &&
-      JSON.stringify(before[f.name] ?? null) !== JSON.stringify(after[f.name] ?? null),
+      sortedJson(before[f.name] ?? null) !== sortedJson(after[f.name] ?? null),
   );
   if (!tracked.length) return undefined;
   const links: RecordRef[] = [{ object: object.name, id }];
@@ -1840,7 +1903,7 @@ export function lockedChange(
     if ((!locked && !holding) || !(field.name in values)) continue;
     const before = stored[field.name] ?? null;
     const after = values[field.name] ?? null;
-    if (JSON.stringify(before) === JSON.stringify(after)) continue;
+    if (sortedJson(before) === sortedJson(after)) continue;
     const own = field.extension !== undefined && ctx.extension?.id === field.extension;
     if (own && !holding) continue;
     return {
@@ -1878,7 +1941,7 @@ async function assertUnlocked(
     (f) =>
       (f.options?.lockedIn?.length || f.name === object.states?.holds) &&
       f.name in values &&
-      JSON.stringify(stored[f.name] ?? null) !== JSON.stringify(values[f.name] ?? null),
+      sortedJson(stored[f.name] ?? null) !== sortedJson(values[f.name] ?? null),
   );
   if (!lockable) return;
   const row = await ctx.db
@@ -2274,7 +2337,7 @@ export const recordList = defineOperation({
     // that name its holder (ADR 0755): in the list's own query.
     const limits = [
       looksAfterWhere(ctx.roleLooksAfter, object.name, object.source),
-      mineWhere(ctx.roleMine, object.name, object.source, Date.parse(ctx.now)),
+      mineWhere(ctx.roleMine, object.name, object.source, Date.parse(ctx.now), ctx.db),
       // Or one that reads an object only as far as it changes it (ADR 1001).
       writesWhere(ctx.roleWrites, object.name, object.source),
     ].filter((w) => w !== undefined);
@@ -2440,6 +2503,14 @@ export const objectInfoSchema = z.object({
   parties: z
     .object({ roles: z.array(z.object({ value: z.string(), label: z.string() })) })
     .nullable(),
+  /**
+   * Which location each record is at (ADR 0911): its relation `field` to one location, or that
+   * field of the `viaObject` record its `via` relation names. Its empty time zone is that
+   * location's, which the record form shows its times in (COS-59). Null: not located.
+   */
+  located: z
+    .object({ field: z.string(), via: z.string().nullable(), viaObject: z.string().nullable() })
+    .nullable(),
 });
 export type ObjectInfo = z.infer<typeof objectInfoSchema>;
 
@@ -2490,6 +2561,13 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
       : null,
     parties: object.parties
       ? { roles: object.parties.roles.map((r) => ({ value: r.value, label: r.label })) }
+      : null,
+    located: object.located
+      ? {
+          field: object.located.field,
+          via: object.located.via ?? null,
+          viaObject: object.located.viaObject ?? null,
+        }
       : null,
     byHand: object.byHand
       ? {

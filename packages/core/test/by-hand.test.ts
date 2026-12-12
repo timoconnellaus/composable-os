@@ -35,7 +35,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "equipment.fault": {
     none: "reported with the reportFault tool, which takes the item out of service",
   },
-  "equipment.item": "Add equipment | name, category, place, tag",
+  "equipment.item": "Add equipment | name, category, location, tag",
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
   "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
@@ -75,7 +75,10 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "shop.item": "New item | name, category, whereSold",
   "shop.shipment": { none: "made by the host when an order is paid" },
   "shop.variant": "New variant | item, name, price",
-  "ticketing.event": "New event | name, startsAt, endsAt, venue",
+  "signage.slide": {
+    none: "added on the Slides screen through slideCreate, which checks its HTML",
+  },
+  "ticketing.event": "New event | name, timezone, startsAt, endsAt, venue",
   "ticketing.ticket": "Give a ticket | event, tickettype, holder",
   "ticketing.tickettype": "New ticket type | event, name, price, places",
 };

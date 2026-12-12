@@ -12,7 +12,6 @@ import {
   runInDurableObject,
 } from "cloudflare:test";
 import { type ActingUser, invokeByName, newId, vendorBinding } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import {
   clientObjectName,
   keepLoaderApart,
@@ -46,9 +45,11 @@ import { PARKING_HORIZON_MS, type ParkingLedger } from "@composable-os/db/client
 import { bindingProof, PROOF } from "@composable-os/db/client-proofs";
 import type { ClientId } from "@composable-os/db/registry";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import Runner, { ClientRunner, extensionHost } from "../src/index.ts";
+import { realOf } from "../src/index.ts";
 import { availableVendors, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import Runner, { ClientRunner, extensionHost } from "../src/runner.ts";
 
 const { a, b, paused, moving, behind } = TWO_CLIENTS;
 /** The suite's object-naming key (vitest.two-client.config.ts). */
@@ -90,9 +91,10 @@ async function adminIn(clientEnvironment: Env): Promise<ActingUser> {
   const id = newId("user");
   const email = `admin-${id}@example.com`;
   const now = new Date().toISOString();
-  await clientEnvironment.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
+  await asD1(clientEnvironment.DB)
+    .prepare(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    )
     .bind(id, email, now, now)
     .run();
   return { id, email, name: "Admin", role: "admin" };
@@ -385,7 +387,7 @@ export default defineExtension({
           actor: "human",
           user: admin,
           origin: { surface: "ui" },
-          db: createCrmDb(clientEnvironment.DB),
+          db: clientEnvironment.DB,
           extensionHost: host,
         },
       )) as { commit: string };
@@ -413,9 +415,8 @@ export default defineExtension({
     expect(tools.every((w) => w.startsWith("client:"))).toBe(true);
     // Each client's database has its own install only.
     for (const client of [a.id, b.id]) {
-      const rows = await (await clientEnv(client)).DB.prepare(
-        "SELECT count(*) AS n FROM core_extensions WHERE id = ?",
-      )
+      const rows = await asD1((await clientEnv(client)).DB)
+        .prepare("SELECT count(*) AS n FROM core_extensions WHERE id = ?")
         .bind(id)
         .first<{ n: number }>();
       expect(rows?.n).toBe(1);
@@ -423,22 +424,14 @@ export default defineExtension({
   });
 });
 
-describe("the runner's bindings to the clients' databases (stage 66 step 2)", () => {
-  it("are the query path only: no raw CLIENT_DB, and a client's DB goes through the service", async () => {
+describe("the runner's way to the clients' databases", () => {
+  it("is each client's schema through HYPERDRIVE: the runner has no database of its own", async () => {
     const host = env as unknown as Record<string, unknown>;
-    expect("CLIENT_DB" in host).toBe(false);
-    expect(host.CLIENT_DB_QUERIES).toBeDefined();
+    for (const name of ["DB"]) {
+      expect(name in host, name).toBe(false);
+    }
     const aEnv = await clientEnv(a.id);
-    expect(await aEnv.DB.prepare("SELECT 1 AS one").first("one")).toBe(1);
-  });
-});
-
-describe("the runner's D1 binding", () => {
-  it("holds no table: nothing ran on it instead of a client's database", async () => {
-    const row = await (env as unknown as Env).DB.prepare(
-      "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
-    ).first<{ n: number }>();
-    expect(row?.n).toBe(0);
+    expect(await asD1(aEnv.DB).prepare("SELECT 1 AS one").first("one")).toBe(1);
   });
 });
 
@@ -531,9 +524,10 @@ describe("gatekeepers on a many-client host (B1)", () => {
     const connectionId = `conn_${crypto.randomUUID().replace(/-/g, "")}`;
     const admin = await adminIn(admittedA.env);
     const now = new Date().toISOString();
-    await admittedA.env.DB.prepare(
-      "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, created_at, updated_at) VALUES (?, 'google', 'org', ?, 'A mail', 'connecting', ?, ?)",
-    )
+    await asD1(admittedA.env.DB)
+      .prepare(
+        "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, created_at, updated_at) VALUES (?, 'google', 'org', ?, 'A mail', 'connecting', ?, ?)",
+      )
       .bind(connectionId, admin.id, now, now)
       .run();
     // B's runtime reaches B's object of that name, which has no such connection: every way in
@@ -550,9 +544,8 @@ describe("gatekeepers on a many-client host (B1)", () => {
     ).rejects.toThrow();
     expect(typeof runtimeB.startConnect).toBe("function");
     // A's own object knows it.
-    const meta = await admittedA.env.DB.prepare(
-      "SELECT id FROM core_integration_connection WHERE id = ?",
-    )
+    const meta = await asD1(admittedA.env.DB)
+      .prepare("SELECT id FROM core_integration_connection WHERE id = ?")
       .bind(connectionId)
       .first<{ id: string }>();
     expect(meta?.id).toBe(connectionId);
@@ -595,7 +588,12 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
 
   it("an object's code holds its client's environment only, and signs for its own client only (#515, S2)", async () => {
     const stub = (await clientEnv(a.id)).INTEGRATION_HOST.getByName("conn-s2");
-    await runInDurableObject(stub as never, async (instance: object) => {
+    await runInDurableObject(stub as never, async (shell: object) => {
+      // What the runtime holds is the main module's shell (ADR 1230): it keeps no environment.
+      expect(Object.keys((shell as { env: object }).env)).toEqual([]);
+      // The real object is built at its first call, which reads its client's admission first.
+      const instance = await realOf(shell);
+      await (instance as Record<symbol, ClientObject<Env>>)[CLIENT_OBJECT]?.refresh();
       const objectEnv = (instance as { env: Record<string, unknown> }).env;
       // The host's keys, the registry, every client's databases and the raw namespaces: absent.
       for (const name of [
@@ -603,8 +601,6 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
         "COS_PROPS_KEY",
         "COS_ROOT_KEY",
         "REGISTRY",
-        "CLIENT_DB",
-        "CLIENT_DB_QUERIES",
         "CLIENT_FANOUT",
         "CLIENT_PARKING",
         "CLIENT_PARKING_LEDGER",
@@ -786,9 +782,8 @@ describe("a client not served for a while (review of #512, S3 and S5; #515)", ()
     };
   };
   const setStatus = (id: string, status: string) =>
-    (env as unknown as { REGISTRY: D1Database }).REGISTRY.prepare(
-      "UPDATE registry_clients SET status = ? WHERE id = ?",
-    )
+    twoClientRegistryDb(env)
+      .prepare("UPDATE registry_clients SET status = ? WHERE id = ?")
       .bind(status, id)
       .run();
   const ledgers = () =>
@@ -1219,7 +1214,7 @@ refreshOnEachCall(Probe);
 
 describe("a warm object of a client that stops being served (review of #512, M2; #515)", () => {
   it("refuses its next call once the registry pauses the client, and serves again on resume", async () => {
-    const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+    const registry = twoClientRegistryDb(env);
     const gate = (await clientEnv(b.id)).CODE_MODE_GATE.getByName("warm-user");
     const acquire = async () => await gate.acquire(1_000);
     expect(typeof (await acquire())).toBe("string");

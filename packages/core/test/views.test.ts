@@ -1,7 +1,6 @@
 // View types (stage 4a, ADR 0027, ADR 0056): board, calendar and gallery specs, personal and
 // shared views, stored stage-1 table views, board column totals (record.groups), core fields
 // through record.list, and select choices that require fields (the board's validation dialog).
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -11,6 +10,7 @@ import {
   parseStoredViewSpec,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -138,23 +138,20 @@ describe("view specs", () => {
   it("loads a view stored before stage 4 through view.list", async () => {
     const id = `vw_${unique("legacy").toUpperCase()}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_views (id, user_id, object, name, spec, position, created_at, updated_at) VALUES (?, ?, 'task', 'Old', ?, 0, ?, ?)",
-    )
-      .bind(
-        id,
-        bob.id,
-        JSON.stringify({
-          type: "table",
-          object: "task",
-          filter: null,
-          sort: null,
-          columns: ["title"],
-        }),
-        now,
-        now,
-      )
-      .run();
+      id,
+      bob.id,
+      JSON.stringify({
+        type: "table",
+        object: "task",
+        filter: null,
+        sort: null,
+        columns: ["title"],
+      }),
+      now,
+      now,
+    );
     const listed = await invoke("view.list", { object: "task" }, context(bob));
     expect(listed.items.find((v) => v.id === id)).toMatchObject({
       shared: false,

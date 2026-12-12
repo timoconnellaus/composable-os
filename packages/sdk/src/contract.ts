@@ -124,14 +124,21 @@ interface FieldBase {
   board?: boolean;
   /**
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
-   * number, `order` or `record` (with `refersTo`) on a text holding an id, `region` or `postcode`
-   * (with `countryField`). Storage, validation and filters are the type's.
+   * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
+   * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
+   * `countryField`). Storage, validation and filters are the type's.
    */
   format?: FieldFormat;
   /** With `format: "record"`: the objects whose record the id names. */
   refersTo?: readonly string[];
   /** With a `region` or `postcode` format: this object's `country` field. */
   countryField?: string;
+  /**
+   * A datetime field: the `timezone` field of this object its times are entered and shown in
+   * (ADR 0460, amended 2026-12-08). Needed only when the object has two or more; with one, its
+   * datetimes are in it.
+   */
+  zoneField?: string;
   /** A text that keeps a user's or a related record's name as it was then (ADR 0023). */
   snapshotOf?: string;
   /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */
@@ -1095,6 +1102,10 @@ export interface DeviceRoleSpec {
  * ADR 0781's note of 2026-12-09): only for a view about no one person. The contract check refuses
  * it on a view whose read tool's input or output names a person (a key such as `personId`,
  * `client` or `members`). Only a shipped pack may declare views.
+ *
+ * `over: true` lets the view also run over whatever the screen shows (a timer over a class's
+ * program), drawn small at its edge: the screen's second slot (`screen.select { over }`, ADR 1032's
+ * note of 2026-12-09). Only beside `selfSelect`.
  */
 export interface ScreenViewSpec {
   label: string;
@@ -1102,10 +1113,17 @@ export interface ScreenViewSpec {
   description?: string;
   /** The web block that draws it: a web block of this pack (`<id>-<name>`). */
   block: string;
+  /**
+   * The component the block exports (PascalCase), as a staff screen names one. The screen's page
+   * draws it with the read's answer (stage 83 step 5).
+   */
+  export: string;
   /** The tool of this pack the screen reads it through (open to `device` only, a read). */
   read: string;
   /** The screen may choose it itself (its remote): a view about no one person only. */
   selfSelect?: true;
+  /** It may run over the view the screen shows (a timer): only with `selfSelect`. */
+  over?: true;
 }
 
 /**
@@ -1440,6 +1458,13 @@ export interface ExtensionSpec {
    */
   screenViews?: Record<string, ScreenViewSpec>;
   /**
+   * The page a paired screen draws (the desk origin's `/screen`, stage 83 step 5): a web block of
+   * this pack that pairs the TV, draws whatever it shows with that view's block, follows its live
+   * topic and answers its remote. The app finds it in the build, naming no pack; one shipped pack
+   * of a build declares it.
+   */
+  screenPage?: { block: string; export: string };
+  /**
    * Permissions of this extension's tools (`<id>:<word>`) a human admin may grant to a staff
    * account one by one (ADR 0449), on top of its role: a coach who is a member granted the
    * permission of a tool a member could not otherwise call. Only shipped extensions and an org's
@@ -1728,6 +1753,14 @@ export interface ScreenSpec {
     /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
     tab: string;
   };
+  /**
+   * The screen is the page of this object's records (ADR 1260): a link to one of them, from
+   * search, a relation or another record, opens the screen on it (`?record=<id>`, its `recordId`
+   * prop) for whoever may open the screen, with no generic record page in between. One of the
+   * objects the screen `writes`, so the page a person lands on is the one they change it in; an
+   * object has at most one such screen.
+   */
+  page?: { object: string };
 }
 
 /** The roster's rules an extension sets for the host (ADR 0626): see `ExtensionSpec.staffing`. */

@@ -7,8 +7,7 @@ import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const IN = (column: string) => `${column} >= :paid_from AND ${column} < :paid_to`;
 /** The Monday of the week a timestamp column is in, as a date (the stats tool's weeks too). */
-export const WEEK = (column: string) =>
-  `date(${column}, '-' || ((strftime('%w', ${column}) + 6) % 7) || ' days')`;
+export const WEEK = (column: string) => `to_char(date_trunc('week', ${column}), 'YYYY-MM-DD')`;
 /** A course's or a bundle's paid lines in the period, with what they sold. */
 const LINES = `FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
   WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
@@ -66,7 +65,7 @@ WHERE p.state = 'done' AND ${IN("p.done_at")}`,
       type: "kpi",
       title: "Completed (imported)",
       description: "Enrolments brought from the old platform marked completed.",
-      sql: "SELECT count(*) AS value FROM rec_x_courses_enrolment e WHERE e.completed = 1",
+      sql: "SELECT count(*) AS value FROM rec_x_courses_enrolment e WHERE e.completed = TRUE",
       mapping: { value: "value" },
       options: { compare: false },
       layout: { w: 3, h: 1 },
@@ -76,8 +75,10 @@ WHERE p.state = 'done' AND ${IN("p.done_at")}`,
       type: "bar",
       title: "Revenue by month",
       description: "Paid line totals per month, by course or bundle.",
-      sql: `SELECT substr(o.paid_at, 1, 7) AS month, l.title AS item,
-  sum(l.line_total) / 100.0 AS revenue ${LINES}
+      sql: `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, l.title AS item,
+  sum(l.line_total) / 100.0 AS revenue FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
+  WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
+  AND o.paid_at >= :paid_from AND o.paid_at < :paid_to
 GROUP BY month, l.title ORDER BY month, item`,
       mapping: { x: "month", y: ["revenue"], series: "item" },
       layout: { w: 6, h: 2 },
@@ -102,9 +103,9 @@ WHERE e.status = 'active' GROUP BY c.id, c.title ORDER BY value DESC, label LIMI
       type: "line",
       title: "Lessons done by week",
       description: "Lessons marked done per week of the period.",
-      sql: `SELECT ${WEEK("p.done_at")} AS week, count(*) AS done
-FROM rec_x_courses_progress p WHERE p.state = 'done' AND ${IN("p.done_at")}
-GROUP BY week ORDER BY week`,
+      sql: `SELECT to_char(date_trunc('week', p.done_at), 'YYYY-MM-DD') AS week, count(*) AS done
+FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at >= :paid_from AND p.done_at < :paid_to
+GROUP BY date_trunc('week', p.done_at) ORDER BY week`,
       mapping: { x: "week", y: ["done"] },
       layout: { w: 6, h: 2 },
     },
@@ -115,12 +116,12 @@ GROUP BY week ORDER BY week`,
       description:
         "Students with an active enrolment and no lesson started or done in the last 14 days.",
       sql: `SELECT p.id AS id, p.display_name AS student,
-  (SELECT max(g.updated_at) FROM rec_x_courses_progress g WHERE g.holder = e.holder) AS last_seen
+  (SELECT max(g.updated_at) FROM rec_x_courses_progress g WHERE g.holder = p.id) AS last_seen
 FROM rec_x_courses_enrolment e JOIN rec_person p ON p.id = e.holder
 WHERE e.status = 'active' AND NOT EXISTS (
   SELECT 1 FROM rec_x_courses_progress g WHERE g.holder = e.holder
-  AND g.updated_at >= date(:today, '-14 days'))
-GROUP BY p.id ORDER BY last_seen, student LIMIT 50`,
+  AND g.updated_at >= CAST(:today AS date) - 14)
+GROUP BY p.id, p.display_name ORDER BY last_seen NULLS FIRST, student LIMIT 50`,
       mapping: { columns: ["student", "last_seen"] },
       clickThrough: { object: "person", filter: { field: "id", op: "eq", value: { $row: "id" } } },
       layout: { w: 6, h: 2 },

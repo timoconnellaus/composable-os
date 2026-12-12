@@ -27,7 +27,7 @@ No fields.
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `sizeBytes` | number or null | yes |   | Database size now, when the runtime reports it |
-| `capBytes` | number | yes |   | D1's hard limit per database |
+| `capBytes` | number | yes |   | The cap the database is measured against |
 | `warnBytes` | number | yes |   |   |
 | `criticalBytes` | number | yes |   |   |
 | `level` | `"ok"`, `"warning"`, `"critical"`, `"unknown"` | yes |   |   |
@@ -39,7 +39,7 @@ No fields.
 
 ## storage.status
 
-How full the database is: its size against D1's 10 GB limit (warning from 6 GB, critical from 8 GB) and row counts of the largest tables as of the last daily measurement. Admins only. Read-only.
+How full the database is: its size against the 10 GB limit (warning from 6 GB, critical from 8 GB) and row counts of the largest tables as of the last daily measurement. Admins only. Read-only.
 
 |  |  |
 | --- | --- |
@@ -56,7 +56,7 @@ No fields.
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `sizeBytes` | number or null | yes |   | Database size now, when the runtime reports it |
-| `capBytes` | number | yes |   | D1's hard limit per database |
+| `capBytes` | number | yes |   | The cap the database is measured against |
 | `warnBytes` | number | yes |   |   |
 | `criticalBytes` | number | yes |   |   |
 | `level` | `"ok"`, `"warning"`, `"critical"`, `"unknown"` | yes |   |   |

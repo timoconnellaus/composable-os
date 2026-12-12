@@ -11,7 +11,7 @@
 // The scan is textual: computed access (`env["COS_" + "ROOT_KEY"]`, `Object.entries(env)`) or a
 // computed import would pass it. The real protection is structural, and tested in
 // client-environment.test.ts and client-secrets.test.ts: a client's environment never holds a
-// `host` name (either key, `REGISTRY`, `CLIENT_DB`), nor any name `ENV_NAMES` does not list; the
+// `host` name (either key, `REGISTRY`), nor any name `ENV_NAMES` does not list; the
 // opening side is not in the package's exports at all (only `registry-sealing`, which can seal
 // but not open, is); and below an entry code is handed only the client's environment.
 import { describe, expect, it } from "vitest";

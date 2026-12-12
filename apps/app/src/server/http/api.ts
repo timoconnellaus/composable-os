@@ -77,7 +77,7 @@ import {
   UNKNOWN_ADDRESS,
   ValidationError,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { type PreviewEnv, previewPrincipal } from "../build/preview.ts";
@@ -318,7 +318,7 @@ async function deviceContext(
 
 /** The context of one API call, from the request's credential. */
 export async function apiContext(request: Request, env: ApiEnv): Promise<AnyInvocationContext> {
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const address = await connectionAddress(request, env);
   const token = bearer(request);
   if (token) return deviceContext(env, db, token, new URL(request.url), address);
@@ -460,7 +460,7 @@ async function nativeRoute(
   env: ApiEnv,
   input: Record<string, unknown>,
 ): Promise<HttpReply> {
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const now = new Date();
   const headers = nativeHeaders(request);
   if (route === "/auth/sign-out") {
@@ -530,7 +530,7 @@ async function nativeRoute(
   await limitAttempts(request, env);
   const code = field(input, "code", 20);
   const deviceName = deviceNameSchema(input.deviceName);
-  const signedIn = await staffSignInWithCode(auth, env.DB, email, code, headers);
+  const signedIn = await staffSignInWithCode(auth, db, email, code, headers);
   if (!signedIn) throw invalidCode();
   const subjectId = await activeStaff(db, signedIn.userId);
   return dataReply(await issueDeviceSession(db, { audience: "staff", subjectId }, deviceName, now));
@@ -552,7 +552,7 @@ async function authRoutes(route: string, request: Request, env: ApiEnv): Promise
       }
       return await nativeRoute(route, request, env, input);
     }
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const now = new Date();
     if (route === "/auth/refresh") {
       const refreshToken = input.refreshToken;

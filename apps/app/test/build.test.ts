@@ -18,17 +18,18 @@ import {
   recordAiUsage,
   resolveActingUser,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
 import { buildPreviewFor } from "../src/server/build/preview-port.ts";
 import { callForMcp, type McpCaller } from "../src/server/mcp/tools.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as BuilderHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function person(role: "member" | "admin") {
@@ -40,7 +41,7 @@ async function person(role: "member" | "admin") {
     roles: [],
   };
   const user = await resolveActingUser(db, principal);
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, user.id);
   return { principal, user: { ...user, role } };
 }
 
@@ -93,10 +94,8 @@ describe("the builder's chat (criteria 2, 3, 5)", () => {
       .join("");
     expect(reply).toContain(`In the draft: New dashboard: ${name}`);
     // Nothing live until Publish.
-    const live = await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
-      .bind(name)
-      .all();
-    expect(live.results).toEqual([]);
+    const live = await rawSql.all("SELECT id FROM core_dashboards WHERE title = ?", name);
+    expect(live).toEqual([]);
     const draft = await invoke("build.draft", {}, human(owner.user));
     expect(draft.changes.map((c) => [c.words, c.askedBy])).toEqual([
       [`New dashboard: ${name}`, owner.user.id],
@@ -106,13 +105,12 @@ describe("the builder's chat (criteria 2, 3, 5)", () => {
     expect(last?.kind).toBe("assistant");
     expect(last?.checklist?.map((l) => l.words)).toEqual([`New dashboard: ${name}`]);
     // The turn ran as the builder (actor assistant) on surface `build`, never on live.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; origin: string }>(
       "SELECT actor, origin FROM core_audit WHERE operation = 'build.change' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(owner.user.id)
-      .first<{ actor: string; origin: string }>();
+      owner.user.id,
+    );
     expect(audit?.actor).toBe("assistant");
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({ surface: "build" });
+    expect(jsonColumn(audit?.origin ?? "{}")).toMatchObject({ surface: "build" });
   });
 
   it("is one chat and one draft for every admin: a change one asked for shows for the other", async () => {
@@ -234,7 +232,7 @@ describe("the Assistant hands a design request to Build (criterion 9)", () => {
 describe("the monthly limit (step 7, criterion 2)", () => {
   /** What one row of role `build` with a million tokens out costs, as the builder prices it. */
   async function perMillionOut(): Promise<number> {
-    await env.DB.prepare("DELETE FROM core_ai_usage").run();
+    await rawSql.run("DELETE FROM core_ai_usage");
     await use(1_000_000);
     const owner = await person("admin");
     const usage = await invoke(
@@ -242,7 +240,7 @@ describe("the monthly limit (step 7, criterion 2)", () => {
       {},
       { ...human(owner.user), ...aiContextFor(env as never, db) },
     );
-    await env.DB.prepare("DELETE FROM core_ai_usage").run();
+    await rawSql.run("DELETE FROM core_ai_usage");
     return usage.usedUsd;
   }
 
@@ -274,7 +272,7 @@ describe("the monthly limit (step 7, criterion 2)", () => {
       .join("");
 
   beforeEach(async () => {
-    await env.DB.prepare("DELETE FROM core_ai_usage").run();
+    await rawSql.run("DELETE FROM core_ai_usage");
   });
 
   it("says so once at 80%, under the reply", async () => {
@@ -293,6 +291,8 @@ describe("the monthly limit (step 7, criterion 2)", () => {
     expect(replyOf(second.events)).not.toContain("most of this month's allowance");
   });
 
+  // A minute: on Postgres the preview's copy is the whole schema copied inside the database
+  // (copySchema), which takes longer than the suite's 20 s for a case on a loaded machine.
   it("takes no turn at the limit, and Undo, the preview, Publish and History still work", async () => {
     const owner = await person("admin");
     const kept = `Kept ${Date.now()}`;
@@ -342,11 +342,9 @@ describe("the monthly limit (step 7, criterion 2)", () => {
       { ...human(owner.user), buildPreview },
     );
     expect(published).toMatchObject({ published: 1, failed: null });
-    const live = await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
-      .bind(kept)
-      .all();
-    expect(live.results).toHaveLength(1);
+    const live = await rawSql.all("SELECT id FROM core_dashboards WHERE title = ?", kept);
+    expect(live).toHaveLength(1);
     const history = await invoke("build.history", {}, human(owner.user));
     expect(history.versions[0]?.number).toBe(published.version);
-  });
+  }, 60_000);
 });

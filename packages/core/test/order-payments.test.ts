@@ -4,7 +4,8 @@
 // 6 (expiry and late payment), 7 (the confirmation email's link), 8 (refunds through approval),
 // 11 (no card data anywhere a full checkout wrote), 12 (`order.paid` reaches an automation once),
 // 12a (deposits through real events) and stage 26's criterion 5 (an order's holds).
-import { env } from "cloudflare:workers";
+
+import { catalogue } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -19,9 +20,11 @@ import {
   recordPaymentEvent,
   recordTriggerSource,
   runOrderNotices,
+  SYSTEM_USER,
   sendOrderConfirmation,
   type ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { opRequest, outcomeOf, surfaceOver } from "./http-helpers.ts";
@@ -88,28 +91,26 @@ async function checkout(order: OrderOut, amount?: number) {
 const state = async (id: string) => (await loadOrderRow(db.query, id)).state;
 
 async function counter(object: string, record: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ places: number; held: number; taken: number }>(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(object, record)
-    .first<{ places: number; held: number; taken: number }>();
+    object,
+    record,
+  );
 }
 
 async function claims(orderId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ state: string }>(
     "SELECT state FROM core_capacity_claim WHERE for_type = 'order' AND for_id = ? ORDER BY id",
-  )
-    .bind(orderId)
-    .all<{ state: string }>();
+    orderId,
+  );
   return results.map((r) => r.state);
 }
 
 async function adminNotices(title: RegExp) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string }>(
     "SELECT title FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(admin.id)
-    .all<{ title: string }>();
+    admin.id,
+  );
   return results.filter((r) => title.test(r.title));
 }
 
@@ -332,9 +333,11 @@ describe("expiry and late payment (criterion 6)", () => {
     const order = await expired();
     await providerPays(order.id);
     // It expired long ago: the link its expiry gave stopped ten days ago.
-    await env.DB.prepare("UPDATE core_order SET access_until = ? WHERE id = ?")
-      .bind(new Date(Date.now() - 10 * 86_400_000).toISOString(), order.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_order SET access_until = ? WHERE id = ?",
+      new Date(Date.now() - 10 * 86_400_000).toISOString(),
+      order.id,
+    );
     await run("order.honourLate", { id: order.id }, staff());
     const seen = await run<OrderOut>("order.view", { id: order.id, token: order.token }, guest());
     expect(seen.state).toBe("paid");
@@ -394,9 +397,10 @@ describe("refunds through approval (criterion 8)", () => {
         input: { title: string; fields: { label: string; value: string }[] };
       };
     }>("approval.get", { actionId }, staff()).catch(async () => ({
-      action: (await env.DB.prepare("SELECT operation, input FROM core_pending_action WHERE id = ?")
-        .bind(actionId)
-        .first()) as never,
+      action: (await rawSql.first(
+        "SELECT operation, input FROM core_pending_action WHERE id = ?",
+        actionId,
+      )) as never,
     }));
     expect(JSON.stringify(pending)).toContain("Payment");
     expect(gw.applied).not.toContain(gw.action);
@@ -410,12 +414,11 @@ describe("refunds through approval (criterion 8)", () => {
     expect(row.state).toBe("refunded");
     expect(row.refunded).toBe(24000);
     // The provider reporting it again counts once.
-    const refundRows = await env.DB.prepare(
+    const refundRows = await rawSql.all(
       "SELECT status FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .all();
-    expect(refundRows.results).toEqual([{ status: "confirmed" }]);
+      order.id,
+    );
+    expect(refundRows).toEqual([{ status: "confirmed" }]);
   });
 
   it("is refused without orders:refund", async () => {
@@ -507,11 +510,12 @@ describe("refunds through approval (criterion 8)", () => {
 
 describe("the confirmation email (criterion 7)", () => {
   it("carries a link that opens that order only, and stops after it", async () => {
-    await env.DB.prepare(
-      "INSERT INTO core_settings (key, value, updated_at) VALUES ('notification_delivery', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify({ email: payments.connectionId() }), new Date().toISOString())
-      .run()
+    await rawSql
+      .run(
+        "INSERT INTO core_settings (key, value, updated_at) VALUES ('notification_delivery', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        JSON.stringify({ email: payments.connectionId() }),
+        new Date().toISOString(),
+      )
       .catch(() => undefined);
     const order = await startAsGuest([{ object: SEAT, id: cheap }]);
     const other = await startAsGuest([{ object: SEAT, id: cheap }]);
@@ -567,12 +571,19 @@ const CARD = /(?<![0-9A-Za-z])(?:\d[ -]?){12,18}\d(?![0-9A-Za-z])/;
 async function cardNumbersIn(tables: readonly string[]): Promise<string[]> {
   const found: string[] = [];
   for (const table of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM ${table}`).all();
+    const results = await rawSql.all(`SELECT * FROM ${table}`);
     for (const row of results) {
       for (const value of Object.values(row as Record<string, unknown>)) {
-        if (typeof value !== "string") continue;
+        // A JSON column comes back parsed on Postgres: its text is what is scanned.
+        const text =
+          typeof value === "string"
+            ? value
+            : value !== null && typeof value === "object"
+              ? JSON.stringify(value)
+              : null;
+        if (text === null) continue;
         // Timestamps and ids are long runs of digits too: only digit runs outside them count.
-        const cleaned = value.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "");
+        const cleaned = text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "");
         const match = CARD.exec(cleaned);
         if (match && luhn(match[0].replace(/\D/g, ""))) found.push(`${table}: ${match[0]}`);
       }
@@ -618,10 +629,9 @@ describe("no card data (criterion 11)", () => {
     } finally {
       Object.assign(console, original);
     }
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'core_%' AND name NOT LIKE '%_fts%'",
-    ).all<{ name: string }>();
-    const tables = results.map((r) => r.name);
+    const tables = (await catalogue(db.query, ["table"]))
+      .map((r) => r.name)
+      .filter((name) => name.startsWith("core_") && !name.includes("_fts"));
     expect(tables).toEqual(
       expect.arrayContaining(["core_order", "core_payment_event", "core_audit"]),
     );
@@ -635,13 +645,12 @@ describe("no card data (criterion 11)", () => {
 
   it("the scan finds a card number when one is written (the scan's own check)", async () => {
     // A test card number written into a log-like store must be caught.
-    await env.DB.prepare("INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)")
-      .bind(
-        unique("leak"),
-        JSON.stringify({ note: "card 4242 4242 4242 4242" }),
-        new Date().toISOString(),
-      )
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)",
+      unique("leak"),
+      JSON.stringify({ note: "card 4242 4242 4242 4242" }),
+      new Date().toISOString(),
+    );
     expect((await cardNumbersIn(["core_settings"])).length).toBeGreaterThan(0);
   });
 });
@@ -848,14 +857,114 @@ describe("an order's places (stage 26, criterion 5)", () => {
       expect(error.details).toEqual({ rule: "capacity" });
     }
     expect(await counter(EVENT, pool)).toEqual({ places: 100, held: 100, taken: 0 });
-    const orders = await env.DB.prepare(
+    const orders = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE l.record_id = ?",
-    )
-      .bind(rush)
-      .first<{ n: number }>();
+      rush,
+    );
     expect(orders?.n).toBe(100);
     // 500 orders through the whole pipeline: seconds locally, more than the default on a CI runner.
   }, 120_000);
+});
+
+// --- COS-51: the host's steps under a review floor ---------------------------------------------------
+
+describe("the host's order steps under a review floor and under cautious (COS-51, ADR 0520)", () => {
+  const FLOOR = { automation: { "*": "review" as const } };
+  /** As the minute cron calls them: the system user, from the system origin. */
+  const system = (extra: Record<string, unknown> = {}) => ({
+    actor: "automation" as const,
+    user: SYSTEM_USER,
+    origin: { surface: "system" as const, automationId: "system.orders" },
+    db,
+    integrations: runtime,
+    events,
+    ...extra,
+  });
+  const lastGate = async (operation: string) =>
+    (await rawSql.first<{ gate: string; outcome: string }>(
+      "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = ? AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      operation,
+    )) ?? null;
+  const queued = async (operation: string, since: string) =>
+    (
+      await rawSql.first<{ n: number }>(
+        "SELECT count(*) AS n FROM core_pending_action WHERE operation = ? AND created_at >= ?",
+        operation,
+        since,
+      )
+    )?.n;
+
+  for (const how of ["floor", "cautious"] as const) {
+    const gated = () => (how === "floor" ? { floor: FLOOR } : {});
+
+    it(`order.expireDue expires a due unpaid order and gives its place back (${how}, example 1)`, async () => {
+      if (how === "cautious") await setPreset("cautious");
+      const since = new Date().toISOString();
+      const order = await startAsGuest([{ object: SEAT, id: cheap }]);
+      await checkout(order);
+      expect(await claims(order.id)).toEqual(["held"]);
+      const later = new Date(Date.now() + 16 * 60_000);
+      // A batch a call, as the cron runs it: other tests' orders may be due first.
+      const expired: string[] = [];
+      for (let round = 0; round < 20 && !expired.includes(order.id); round += 1) {
+        const swept = await run<{ expired: string[] }>(
+          "order.expireDue",
+          {},
+          system({ clock: () => later, ...gated() }),
+        );
+        expired.push(...swept.expired);
+        if (swept.expired.length === 0) break;
+      }
+      expect(expired).toContain(order.id);
+      expect(await state(order.id)).toBe("expired");
+      expect(await claims(order.id)).toEqual(["released"]);
+      expect(await lastGate("order.expireDue")).toEqual({ gate: "auto", outcome: "ok" });
+      expect(await queued("order.expireDue", since)).toBe(0);
+    });
+
+    it(`order.applyPaymentEvent pays its order and sends the confirmation once (${how}, example 3)`, async () => {
+      if (how === "cautious") await setPreset("cautious");
+      const since = new Date().toISOString();
+      const order = await startAsGuest([{ object: SEAT, id: cheap }]);
+      const opened = await checkout(order);
+      const ref = gw.checkouts.filter((c) => c.orderId === order.id).at(-1)?.ref;
+      const key = await recordPaymentEvent(
+        db,
+        {
+          kind: "payment",
+          provider: "fake",
+          eventId: `fevt_${unique("e")}`,
+          orderId: order.id,
+          checkoutRef: ref,
+          amount: opened.amount,
+          currency: CURRENCY,
+          paymentRef: `fpi_${unique("p")}`,
+          occurredAt: new Date().toISOString(),
+        },
+        payments.connectionId(),
+        new Date().toISOString(),
+      );
+      if (!key) throw new Error("not stored");
+      const deps = {
+        crm: db,
+        integrations: runtime,
+        events,
+        appOrigin: "https://crm.example.com",
+        ...(how === "floor" ? { floor: FLOOR } : {}),
+      };
+      // The host sends the confirmation when, and only when, the step hands one back.
+      const first = await applyStoredPaymentEvent(deps, key);
+      expect(first.outcome).toBe("applied");
+      expect(first.confirmation?.orderId).toBe(order.id);
+      expect(await state(order.id)).toBe("paid");
+      expect(await lastGate("order.applyPaymentEvent")).toEqual({ gate: "auto", outcome: "ok" });
+      // The same event again: nothing changes, and no second confirmation.
+      const again = await applyStoredPaymentEvent(deps, key);
+      expect(again.outcome).toBe("duplicate");
+      expect(again.confirmation).toBeNull();
+      expect(await queued("order.applyPaymentEvent", since)).toBe(0);
+    });
+  }
 });
 
 // --- Over the HTTP surface (stage 23) --------------------------------------------------------------

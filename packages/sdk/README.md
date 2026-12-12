@@ -178,6 +178,11 @@ the country is written; the admin picks them from the same lists. A country or a
 by its name ("Australia", "Otago", "nsw") is stored as its code; only what names nothing is
 refused.
 
+A `datetime` field is entered and shown on the admin's record form and page in its record's time
+zone (ADR 0460, note of 2026-12-08): the object's only `timezone` field, else the business's zone.
+An object with two or more `timezone` fields names a datetime's with `zoneField: "<the timezone
+field>"`; without it, that datetime is in the business's zone.
+
 A `number`, `currency` or `percent` field may declare `min`, `max` and `step` (a multiple of
 `step` from `min`, or from 0): a value outside them is refused with `invalid_input`, the message
 naming the bound (`rpe: At most 10`), for every actor, in imports and in the dry run.
@@ -225,7 +230,7 @@ Lossless type changes only: `text → longText`, `number ↔ currency/percent`, 
 ## Formula language
 
 A formula is an expression over fields of the **same record** (no cross-record rollups). It is
-parsed and type-checked by `extension.check`, compiled to a SQLite expression and computed in the
+parsed and type-checked by `extension.check`, compiled to a Postgres expression and computed in the
 object's `rec_*` view, so formula fields can be filtered and sorted like any other field. They are
 read-only.
 

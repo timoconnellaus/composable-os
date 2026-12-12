@@ -2,7 +2,7 @@
 // name plus a view spec: `table`, `board`, `calendar` or `gallery` (views/spec.ts), validated
 // against the field registry. Views are personal unless shared: everyone who can read records
 // sees shared views; the owner and admins edit them. Stored stage-1 table specs stay valid.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
@@ -73,9 +73,9 @@ function toView(row: ViewRow, ctx: Pick<HandlerContext, "user">): SavedView {
     object: row.object,
     spec: parseStoredViewSpec(row.spec),
     position: row.position,
-    shared: row.shared === 1,
+    shared: flag(row.shared),
     ownerId: row.user_id,
-    canEdit: owner || (row.shared === 1 && ctx.user.role === "admin"),
+    canEdit: owner || (flag(row.shared) && ctx.user.role === "admin"),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -103,7 +103,7 @@ export async function extensionViews(
     .execute();
   const out: SavedView[] = [];
   for (const row of rows) {
-    const manifest = JSON.parse(row.manifest) as {
+    const manifest = jsonColumn(row.manifest) as {
       views?: Record<string, Record<string, unknown> & { label: string; object: string }>;
     };
     let position = 1000;
@@ -159,7 +159,7 @@ async function requireVisibleView(
     return found;
   }
   const row = await db.selectFrom("core_views").selectAll().where("id", "=", id).executeTakeFirst();
-  if (!row || (row.user_id !== ctx.user.id && row.shared !== 1))
+  if (!row || (row.user_id !== ctx.user.id && !flag(row.shared)))
     throw new NotFoundError("view", id);
   return toView(row, ctx);
 }

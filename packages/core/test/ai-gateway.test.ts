@@ -5,7 +5,6 @@
 // gateway. `--ai-gateway off` (no AI_GATEWAY_ID) calls every provider directly. The `chatModels`
 // seam routes exactly like `run`. Review independence is a warning, never a block. No network:
 // a fake OpenAI-compatible server and a fake Workers AI binding.
-import { env } from "cloudflare:workers";
 import { generateText } from "ai";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -23,6 +22,7 @@ import {
   SHIPPED_ROLES,
 } from "../src/index.ts";
 import { type FetchCall, fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const GATEWAY = {
@@ -46,7 +46,7 @@ const TOGETHER = "custom-together/deepseek-ai/DeepSeek-V4.1-Flash-1017";
 const roles = (layer: Record<string, unknown>) => JSON.stringify(layer);
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 function gatewayHeadersOf(call: FetchCall | undefined) {

@@ -8,7 +8,6 @@
 //                            demo-app.<subdomain>.workers.dev)
 //   $SECRET(<NAME>)          a secret value, passed as a secret_text binding
 //   $WORKER_NAME(<name>)     the deployed name of another Worker of the release
-//   $D1_ID(<name>)           the id of a D1 database provisioned at deploy time
 //   $KV_ID(<name>)           the id of a KV namespace provisioned at deploy time
 //   $R2_NAME(<name>)         the name of an R2 bucket provisioned at deploy time
 //   $QUEUE_NAME(<name>)      the name of a queue provisioned at deploy time
@@ -75,7 +74,7 @@ export interface ManifestSecret {
   description?: string;
 }
 
-/** `fleet`: a Worker deployed only on a host of many clients (cos-client-db, cos-operator; stage 66 step 7). */
+/** `fleet`: a Worker deployed only on a host of many clients (cos-operator, cos-front, cos-checks; stage 66 step 7). */
 export type WorkerRole = "app" | "runner" | "gatekeeper" | "fleet";
 
 export interface WorkerEntry {
@@ -144,14 +143,7 @@ export interface ManifestContainer {
   maxInstances: number;
 }
 
-export type ResourceType =
-  | "d1"
-  | "r2"
-  | "kv"
-  | "queue"
-  | "vectorize"
-  | "workflow"
-  | "durable_object";
+export type ResourceType = "r2" | "kv" | "queue" | "vectorize" | "workflow" | "durable_object";
 
 export interface ResourceEntry {
   type: ResourceType;
@@ -237,7 +229,10 @@ export interface ReleaseManifest {
   extensionContract: { version: number; supported: number[] };
   /** CORE_SCHEMA_VERSION of this release. */
   coreSchemaVersion: number;
-  /** Core migrations in order; the bundle stores each at `migrations/<name>`. */
+  /**
+   * SQLite migrations in order, each stored at `migrations/<name>`: a release's from before the
+   * switch to Postgres (stage 67 step 14). Empty since: the Postgres files are `postgres`.
+   */
   migrations: { name: string; sha256: string }[];
   workers: WorkerEntry[];
   resources: ResourceEntry[];
@@ -253,14 +248,32 @@ export interface ReleaseManifest {
    * API contract per audience (`contract/<audience>.json`). Optional: older releases lack it.
    */
   client?: { files: { path: string; sha256: string; size: number }[] };
+  /**
+   * The Postgres files of packages/db/postgres a deployment on Postgres is made from (stage 67
+   * step 12): `baseline.sql`, `seeds.sql`, `search.sql`, `views.sql`, `triggers/<area>.sql`
+   * and `registry.sql`, by their path there; the bundle stores each at `postgres/<name>`.
+   * Optional: a release without them cannot be installed on Postgres.
+   */
+  postgres?: { name: string; sha256: string }[];
 }
 
 // ---- Placeholders -------------------------------------------------------------------------------
 
+/**
+ * The deployment's database name as the release gives it: the host's `names.database`
+ * (hosts/<id>/host.ts, which the release carries), the name its Hyperdrive configuration is made
+ * under and a deployment's `resourceNames` maps (a staging fleet's, a client product's). Null in a
+ * release older than stage 92 step 3.
+ */
+export function releaseDatabaseName(manifest: Pick<ReleaseManifest, "host">): string | null {
+  const host = manifest.host as { names?: { database?: unknown } } | undefined;
+  const database = host?.names?.database;
+  return typeof database === "string" && database ? database : null;
+}
+
 const FUNCTION_PLACEHOLDERS = [
   "SECRET",
   "WORKER_NAME",
-  "D1_ID",
   "KV_ID",
   "R2_NAME",
   "QUEUE_NAME",
@@ -276,7 +289,7 @@ export function placeholder(kind: PlaceholderFunction, arg: string): string {
 
 const TOKEN_RE = /\$([A-Z][A-Z0-9_]*)(?:\(([^()\s]*)\))?/g;
 
-/** Every placeholder token in a string, e.g. `[{ kind: "D1_ID", arg: "demo" }]`. */
+/** Every placeholder token in a string, e.g. `[{ kind: "KV_ID", arg: "oauth" }]`. */
 export function placeholdersIn(value: string): { kind: string; arg: string | null }[] {
   return [...value.matchAll(TOKEN_RE)].map((m) => ({ kind: m[1] as string, arg: m[2] ?? null }));
 }
@@ -285,10 +298,7 @@ export interface PlaceholderValues {
   accountId: string;
   hostname: string;
   workerName: (name: string) => string;
-  resource: (
-    kind: "D1_ID" | "KV_ID" | "R2_NAME" | "QUEUE_NAME" | "VECTORIZE_NAME",
-    name: string,
-  ) => string;
+  resource: (kind: "KV_ID" | "R2_NAME" | "QUEUE_NAME" | "VECTORIZE_NAME", name: string) => string;
   /** A secret's value, or undefined when it is not being set in this deploy (kept as is). */
   secret: (name: string) => string | undefined;
 }
@@ -320,7 +330,7 @@ export function renderString(value: string, values: PlaceholderValues): string {
       case "WORKER_NAME":
         return values.workerName(arg);
       default:
-        return values.resource(kind as "D1_ID", arg);
+        return values.resource(kind as "KV_ID", arg);
     }
   });
 }
@@ -375,7 +385,6 @@ export function assertUnresolved(manifest: ReleaseManifest): void {
     if (/\.workers\.dev/.test(text)) problems.push(`${where}: contains a workers.dev hostname`);
   };
   const resourceKeys: Record<string, string> = {
-    d1: "database_id",
     kv_namespace: "namespace_id",
     r2_bucket: "bucket_name",
     queue: "queue_name",

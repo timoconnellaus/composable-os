@@ -4,7 +4,6 @@
 // a code the other's admin can type. All names here are fixture names.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { type ActingUser, invoke, invokeByName, newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { environmentFor } from "@composable-os/db/client-environment";
 import {
   NOT_STAFF_HOSTNAMES,
@@ -61,8 +60,8 @@ async function adminAt(clientId: string): Promise<ActingUser> {
   const clientEnvironment = await clientEnv(clientId);
   const id = newId("user");
   const at = new Date().toISOString();
-  await createCrmDb(clientEnvironment.DB)
-    .query.insertInto("core_user")
+  await clientEnvironment.DB.query
+    .insertInto("core_user")
     .values({
       id,
       name: "Fixture admin",
@@ -82,7 +81,7 @@ async function staffAt(clientId: string, user: ActingUser) {
     actor: "human" as const,
     user,
     origin: { surface: "ui" as const },
-    db: createCrmDb(clientEnvironment.DB),
+    db: clientEnvironment.DB,
     desk: { secret: clientEnvironment.DESK_SECRET as string, origin: `https://${DESK}` },
   };
 }
@@ -147,7 +146,7 @@ describe("a screen on a many-client host", () => {
       {},
       {
         principal: { kind: "device" },
-        db: createCrmDb(clientB.DB),
+        db: clientB.DB,
         desk: {
           secret: clientB.DESK_SECRET as string,
           origin: `https://${DESK}`,

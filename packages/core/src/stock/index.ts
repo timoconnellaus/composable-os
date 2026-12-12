@@ -19,8 +19,15 @@
 //
 // Every movement is at the one default place in this stage (STOCK_PLACE); stock in several places
 // is designed in the spec and built later, without rewriting the ledger.
-import type { CoreDatabase, StockMovementKind } from "@composable-os/db";
-import { CompiledQuery, type Kysely } from "kysely";
+import {
+  type CoreDatabase,
+  type CrmDb,
+  jsonList,
+  jsonRows,
+  type StockMovementKind,
+  typed,
+} from "@composable-os/db";
+import { CompiledQuery, type Kysely, sql } from "kysely";
 import { setStockLookup, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -112,15 +119,15 @@ export function movementStatements(
  * already confirmed writes nothing again. Null when none of `objects` has stock.
  */
 export function soldStatement(
+  db: Kysely<CoreDatabase>,
   orderId: string,
   objects: readonly string[],
   now: string,
 ): CompiledQuery | null {
   const stocked = [...new Set(objects)].filter((o) => getObject(o)?.stock);
   if (!stocked.length) return null;
-  return CompiledQuery.raw(
-    `INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT 'stm_' || substr(c.id, 5), c.object_type, c.record_id, ?, -c.quantity, 'sold', 'order_line', l.id, NULL, ?, NULL, NULL FROM core_capacity_claim c JOIN core_order_line l ON l.order_id = c.for_id AND l.object_type = c.object_type AND l.record_id = c.record_id WHERE c.for_type = 'order' AND c.for_id = ? AND c.state = 'held' AND c.object_type IN (${stocked.map(() => "?").join(", ")})`,
-    [STOCK_PLACE, now, orderId, ...stocked],
+  return sql`INSERT INTO core_stock_movement (id, object_type, record_id, place, quantity, kind, source_type, source_id, by_user, at, note, unit_cost) SELECT 'stm_' || substr(c.id, 5), c.object_type, c.record_id, CAST(${STOCK_PLACE} AS text), -c.quantity, 'sold', 'order_line', l.id, NULL, ${typed(db, now, "timestamptz")}, NULL, NULL FROM core_capacity_claim c JOIN core_order_line l ON l.order_id = c.for_id AND l.object_type = c.object_type AND l.record_id = c.record_id WHERE c.for_type = 'order' AND c.for_id = ${orderId} AND c.state = 'held' AND c.object_type IN ${jsonList(stocked)}`.compile(
+    db,
   );
 }
 
@@ -136,10 +143,14 @@ export function stockCounterInsert(object: string, record: string, now: string):
  * The statement that gives every record a JSON list names (`[{ "r": <id> }, …]`) a counter with
  * nothing on hand where it has none: the first statement of a record's stockMoves (moves.ts).
  */
-export function stockCounterInsertMany(object: string, json: string, now: string): CompiledQuery {
-  return CompiledQuery.raw(
-    "INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT DISTINCT ?, json_extract(value, '$.r'), 0, ? FROM json_each(?) WHERE true ON CONFLICT (object_type, record_id) DO NOTHING",
-    [object, now, json],
+export function stockCounterInsertMany(
+  db: Kysely<CoreDatabase>,
+  object: string,
+  json: string,
+  now: string,
+): CompiledQuery {
+  return sql`INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT DISTINCT CAST(${object} AS text), j.value ->> 'r', 0, ${typed(db, now, "timestamptz")} FROM ${jsonRows(db, json)} WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`.compile(
+    db,
   );
 }
 
@@ -148,9 +159,14 @@ export function backfillStockCounters(input: {
   object: string;
   table: string;
   now: string;
+  /** The handle the statement runs on: on Postgres the time is cast (an INSERT … SELECT's bound value is text there). */
+  db?: CrmDb | Kysely<CoreDatabase>;
+  /** Or, where the caller has no handle (the reconciler's plan), whether it is Postgres. */
+  pg?: boolean;
 }): CompiledQuery {
+  const at = "CAST(? AS timestamptz)";
   return CompiledQuery.raw(
-    `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT ?, t.id, 0, ? FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
+    `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT CAST(? AS text), t.id, 0, ${at} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     [input.object, input.now],
   );
 }

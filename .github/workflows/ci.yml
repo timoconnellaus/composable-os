@@ -17,6 +17,14 @@ on:
         description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
         type: boolean
         default: true
+  # By hand (Actions → CI → Run workflow, or `gh workflow run ci.yml --ref <branch>`), with the
+  # same input; `-f full=false` leaves out the e2e shards.
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
+        type: boolean
+        default: true
 
 # In a called run, github.workflow is the caller's name, so a nightly or release run is never
 # cancelled by a push to main.
@@ -38,9 +46,9 @@ jobs:
   #
   # This job also picks the runners (ADR 0630; CONTRIBUTING.md, How CI is laid out). There are two
   # lanes:
-  # - `fast`, the Namespace profile (8 vCPU, a cache volume), for the jobs on the critical path:
+  # - `fast`, the Namespace profile (4 vCPU, no cache volume), for the jobs on the critical path:
   #   the e2e shards, typecheck and the unit shards marked `critical` in scripts/ci-unit-shards.mjs.
-  #   The profile runs at most eight runners at once across every run, so only those go there.
+  #   The profile runs at most sixteen runners at once across every run, so only those go there.
   # - `standard`, GitHub's runners, for every job that finishes well before the e2e shards do
   #   (lint, the npm packages, the landing page, the other unit shards).
   # This job, the documents check and the two that gather results run on GitHub's runners too:
@@ -54,13 +62,20 @@ jobs:
       docs_site: ${{ steps.diff.outputs.docs_site }}
       unit_matrix: ${{ steps.unit.outputs.matrix }}
       unit_any: ${{ steps.unit.outputs.any }}
+      # Typecheck everything (the full suite, an unknown diff, or a change outside every package),
+      # or only what turbo counts as affected. And whether lint's generated-files check can be
+      # reached: it reads core and the products, so it runs when their tests would.
+      typecheck_all: ${{ steps.unit.outputs.typecheck_all }}
+      generated: ${{ steps.unit.outputs.generated }}
+      base: ${{ steps.diff.outputs.base }}
+      head: ${{ steps.diff.outputs.head }}
       fast: ${{ steps.runner.outputs.fast }}
       standard: ${{ steps.runner.outputs.standard }}
     steps:
       # The one place the runners are chosen.
       # - A pull request from a fork runs on GitHub's runners, always, whatever the variables say:
-      #   a stranger's change must not spend this repository's Namespace minutes or reach its cache
-      #   volume. (A pull request whose head repository is gone counts as a fork.)
+      #   a stranger's change must not spend this repository's Namespace minutes.
+      #   (A pull request whose head repository is gone counts as a fork.)
       # - Everything else (pushes to main, pull requests from this repository's branches) uses the
       #   lanes above. The repository variables CI_FAST_RUNNER and CI_STANDARD_RUNNER replace them
       #   (Settings → Secrets and variables → Actions → Variables), with no commit: set
@@ -138,6 +153,14 @@ jobs:
           fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           if [ "$matrix" = '{"include":[]}' ]; then echo "any=false"; else echo "any=true"; fi >> "$GITHUB_OUTPUT"
+          # Every shard whole (no `only`): the full suite, an unknown diff, or a change outside every
+          # package. Then everything is type-checked and the generated files are checked.
+          if [ "$matrix" != '{"include":[]}' ] && ! printf '%s' "$matrix" | grep -q '"only"'; then
+            echo "typecheck_all=true"; echo "generated=true"
+          else
+            echo "typecheck_all=false"
+            if printf '%s' "$matrix" | grep -qE '"shard":"core |@composable-os/products'; then echo "generated=true"; else echo "generated=false"; fi
+          fi >> "$GITHUB_OUTPUT"
           echo "$matrix"
 
   docs:
@@ -185,7 +208,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
+      # The generated-files check runs core's API contract test, which needs the Postgres every
+      # workerd suite reaches (stage 67). A change that reaches neither core's nor the products'
+      # tests cannot make those files stale: it skips the check and the database (ADR 1170, amended
+      # 2026-12-11).
+      - if: needs.changes.outputs.generated == 'true'
+        run: node scripts/postgres.mjs --throwaway
       - run: pnpm lint
+        env:
+          COS_SKIP_GENERATED: ${{ needs.changes.outputs.generated != 'true' && '1' || '' }}
       # The docs site (ADR 0930): every generated page current, every pack, block, core operation
       # and gatekeeper with its page, every pack with its overview, every internal link whole.
       - run: pnpm --filter @composable-os/docs check
@@ -197,8 +228,25 @@ jobs:
     runs-on: ${{ needs.changes.outputs.fast }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # turbo's --affected diffs against the merge base.
+          fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm typecheck
+      # Every package's typecheck runs TypeScript 7 (`tsgo`, tools/tsgo). On a pull request only the
+      # packages turbo counts as affected (changed, and what depends on them) are checked, with their
+      # dependencies first; the full suite, an unknown diff or a change outside every package checks
+      # all of them (ADR 1170, amended 2026-12-11).
+      - name: pnpm typecheck
+        env:
+          ALL: ${{ needs.changes.outputs.typecheck_all }}
+          TURBO_SCM_BASE: ${{ needs.changes.outputs.base }}
+          TURBO_SCM_HEAD: ${{ needs.changes.outputs.head }}
+        run: |
+          if [ "$ALL" = true ] || [ -z "$TURBO_SCM_BASE" ]; then
+            pnpm typecheck
+          else
+            pnpm exec turbo run typecheck --affected
+          fi
       # The landing page (apps/marketing): its build fails on any tracker or third-party load.
       - run: pnpm --filter @composable-os/marketing build
       # The docs site (apps/docs): the check again, the Starlight build, and its links over the built
@@ -223,11 +271,27 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
+      # The local Postgres every suite reaches (stage 67: Postgres the only database, ADR 1101), for
+      # every shard but the gatekeepers', which have no database. Started by
+      # `node scripts/postgres.mjs --throwaway`, not as a service container: the same image and port, with the shared memory and the settings a
+      # throwaway test database wants (THROWAWAY there), which a service container cannot be given.
+      # With a service container's defaults (64 MB of /dev/shm) core's Postgres shards crashed the
+      # server mid-run (run 48075291265).
+      - if: matrix.shard != 'gatekeepers'
+        run: node scripts/postgres.mjs --throwaway
       - run: node scripts/ci-unit-shards.mjs --run "$SHARD" --only "$ONLY"
         env:
           SHARD: ${{ matrix.shard }}
           # Empty in the full suite: the whole shard.
           ONLY: ${{ matrix.only }}
+          # Core's files at once (packages/core/vitest.config.ts): each runs in its own copy of
+          # the run's template database (ADR 1190) in the one Postgres beside the workers on the
+          # runner's 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
+          COS_POSTGRES_WORKERS: "3"
+      # When a shard on Postgres fails, what the server said: a backend killed, a restart, refused
+      # connections (stage 67: "Connection terminated unexpectedly" reaches the tests with none of it).
+      - if: failure() && matrix.shard != 'gatekeepers'
+        run: docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|terminated by signal|recovery|too many clients|out of memory|No space" | sort | uniq -c | sort -rn | head -40 || true
 
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:
   # the release bundle, every package's tarball from this commit (`npm-packages.ts`: a pack's
@@ -246,6 +310,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      # The client repo's `cos product test` runs the products suite, on Postgres (stage 67).
+      - run: node scripts/postgres.mjs --throwaway
       - name: The release bundle (for the client repo the check makes)
         run: node scripts/release/build-release.ts --version 0.0.0-beta.0 --out release-out
       - name: The npm packages, and a fresh client repo built from them
@@ -293,7 +359,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           playwright: "@composable-os/marketing"
-      # Builds the site and serves it with the real Worker and a local D1 (playwright.config.ts).
+      # Builds the site and serves it with the real Worker and its form's local database (playwright.config.ts).
       - run: pnpm --filter @composable-os/marketing test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -305,14 +371,19 @@ jobs:
           retention-days: 7
 
   # The app's Playwright suite, split across four runners (`--shard`). Each shard starts its own
-  # dev server and local D1, so specs never share a database across shards. The job named
+  # dev server and its own schema, so specs never share a database across shards. The job named
   # "E2E smoke (Playwright)" (`e2e`, below) gathers the shards, so the required check keeps its
   # name.
   #
   # The shards start once Lint has passed. Lint runs on GitHub's runners, starts at once and takes
-  # about a minute; the shards take four of the fast lane's eight runners for about ten minutes,
+  # about a minute; the shards take four of the fast lane's sixteen runners for about ten minutes,
   # and a change that fails lint would have held them for nothing while other pull requests
   # queued. When lint fails the shards are skipped, which fails "E2E smoke (Playwright)" too.
+  #
+  # The app runs on Postgres (stage 67), against the throwaway local Postgres the unit job starts
+  # (`node scripts/postgres.mjs --throwaway`: its shared memory and settings, which a service
+  # container cannot be given); e2e/dev-server.mjs builds the run's schema from the baseline before
+  # the dev server starts.
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/4
     needs: [changes, lint]
@@ -323,11 +394,15 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
+    env:
+      # The throwaway container below: set, so no other is started (scripts/dev-postgres.mjs).
+      COS_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:54329/cos
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
         with:
           playwright: "@composable-os/app"
+      - run: node scripts/postgres.mjs --throwaway
       - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
       # Every server function of a production build (`vite build`, run by `vite preview`), called
       # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the
@@ -335,6 +410,12 @@ jobs:
       # the same build holds none of local dev's one-click sign-in (check-dev-only-absent.mjs).
       - if: matrix.shard == 1
         run: pnpm --filter @composable-os/app test:built
+      # When a shard fails, what the server said and what was still running on it (a session left
+      # waiting on a lock, refused connections), which the job's log, cut short, does not hold.
+      - if: failure()
+        run: |
+          docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|ERROR|terminated by signal|too many clients|deadlock|out of memory|still waiting" | sort | uniq -c | sort -rn | head -40 || true
+          docker exec cos-postgres psql -U postgres -d cos -c "SELECT pid, state, wait_event_type, wait_event, now() - xact_start AS in_transaction, left(query, 200) AS query FROM pg_stat_activity WHERE datname = 'cos' AND pid <> pg_backend_pid() ORDER BY xact_start NULLS LAST" || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -342,6 +423,7 @@ jobs:
           path: |
             apps/app/playwright-report
             apps/app/test-results
+            apps/app/e2e/.dev-server
           retention-days: 7
 
   # Passes only if every shard passed (a failed, cancelled or skipped one

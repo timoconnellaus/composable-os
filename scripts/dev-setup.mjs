@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // Prepares local development: creates each Worker's .dev.vars from its .dev.vars.example when
 // missing (generating BETTER_AUTH_SECRET and opening sign-up so the e2e test user can be created),
-// then applies core migrations to the local D1 database.
+// then builds this checkout's schema in the local Postgres from the baseline.
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { devPostgresUrl, devSchemaName } from "../apps/app/dev-database.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -197,12 +198,17 @@ if (
 // dev loads it as an auxiliary Worker, so the bundle must exist first.
 execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "inherit" });
 
-// The app and the runner share one local D1 database (same database_name, same persist dir).
-execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local"], {
-  cwd: join(root, "apps/app"),
-  stdio: "inherit",
-  env: { ...process.env, CI: "true" },
-});
+// Local dev runs on Postgres (stage 67, apps/app/dev-database.ts): the shared container running,
+// the database ready, and this checkout's own schema built from the baseline when absent
+// (scripts/dev-postgres.mjs). In CI the e2e server builds its own schema, so only the database is
+// made ready.
+{
+  const { ensureContainer, prepareDevPostgres } = await import("./dev-postgres.mjs");
+  ensureContainer();
+  const schema = process.env.CI ? null : devSchemaName(root, "dev");
+  if (schema) await prepareDevPostgres({ url: devPostgresUrl(process.env), schema });
+  console.log(`local dev on Postgres${schema ? `: schema ${schema}` : ""}`);
+}
 
 // Stage 27: something to sell locally. The box office fixture extension
 // (packages/core/test/fixtures/boxoffice) is the org's own extension here, delivered the way
@@ -222,10 +228,16 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
     ]),
   );
   const programs = Object.fromEntries(
-    ["index.ts", "tools.ts", "layout.ts", "dashboards.ts", "authoring.ts"].map((file) => [
-      file,
-      readFileSync(join(root, "packs/programs", file), "utf8"),
-    ]),
+    [
+      "index.ts",
+      "tools.ts",
+      "layout.ts",
+      "dashboards.ts",
+      "draft.ts",
+      "program-data.ts",
+      "display.ts",
+      "exercise-options.ts",
+    ].map((file) => [file, readFileSync(join(root, "packs/programs", file), "utf8")]),
   );
   // And Courses (stage 42), which requires Programs, the same way, for its e2e specs.
   const courses = Object.fromEntries(
@@ -265,6 +277,13 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
     ["index.ts", "tools.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/dailychecks", file), "utf8"),
+    ]),
+  );
+  // And Signage (stage 83 step 5), which requires nothing, the same way: the screens on the wall.
+  const signage = Object.fromEntries(
+    ["index.ts", "tools.ts", "slide-html.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/signage", file), "utf8"),
     ]),
   );
   // And Content (stage 28), the same way, for its e2e spec.
@@ -325,6 +344,7 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
     "memberships",
     "rostering",
     "dailychecks",
+    "signage",
     "forms",
     "knowledge",
     "shop",
@@ -365,6 +385,7 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       { id: "memberships", version: "0.1.0", optional: true, files: memberships },
       { id: "rostering", version: "0.1.0", optional: true, files: rostering },
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
+      { id: "signage", version: "0.1.0", optional: true, files: signage },
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },

@@ -1,5 +1,5 @@
 // Stage 45 step 4b (ADR 0650, the review of PR #298): the minute cron's new runs are bound in
-// statements of at most RUN_CHUNK_BYTES each, so 200 runs of the largest checklist never pass D1's
+// statements of at most RUN_CHUNK_BYTES each, so 200 runs of the largest checklist never pass the
 // limit on one bound value.
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +8,7 @@ import {
   type RecordFacts,
   RUN_CHUNK_BYTES,
 } from "../src/checklists/index.ts";
+import { db } from "./database.ts";
 
 describe("making many runs", () => {
   it("binds 200 runs of a 50-step checklist of the longest steps in chunks under the limit", () => {
@@ -31,7 +32,7 @@ describe("making many runs", () => {
       };
       return newRunValues(`ckr_${i}`, facts, template, "2026-01-01T00:00:00.000Z");
     });
-    const statements = makeRunsStatements(runs);
+    const statements = makeRunsStatements(db.query, runs);
     expect(statements.length).toBeGreaterThan(1);
     let total = 0;
     for (const s of statements) {

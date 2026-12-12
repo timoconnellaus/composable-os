@@ -1,5 +1,6 @@
 // trash.list and the scheduled purge (trash.purge via runTrashPurge).
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -9,7 +10,8 @@ import {
   runTrashPurge,
   SYSTEM_USER,
 } from "../src/index.ts";
-import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
+import { rawSql } from "./database.ts";
+import { auditChanges, context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let member: ActingUser;
 const DAY = 86_400_000;
@@ -22,7 +24,7 @@ beforeAll(async () => {
 });
 
 async function exists(table: "core_person" | "core_organisation", id: string) {
-  const row = await env.DB.prepare(`SELECT id FROM ${table} WHERE id = ?`).bind(id).first();
+  const row = await rawSql.first(`SELECT id FROM ${table} WHERE id = ?`, id);
   return row !== null;
 }
 
@@ -132,20 +134,19 @@ describe("scheduled purge", () => {
     expect(await exists("core_organisation", oldOrg.id)).toBe(false);
     expect(await exists("core_person", recent.id)).toBe(true);
     expect(await exists("core_person", live.id)).toBe(true);
-    const leftovers = await env.DB.prepare(
+    const leftovers = await rawSql.first(
       `SELECT
         (SELECT COUNT(*) FROM core_person_emails WHERE person_id = ?1) AS emails,
         (SELECT COUNT(*) FROM core_affiliation WHERE person_id = ?1) AS affiliations,
         (SELECT COUNT(*) FROM core_record_tags WHERE record_id = ?1) AS tags,
         (SELECT COUNT(*) FROM core_search_docs WHERE record_id = ?1) AS search`,
-    )
-      .bind(old.id)
-      .first();
+      old.id,
+    );
     expect(leftovers).toEqual({ emails: 0, affiliations: 0, tags: 0, search: 0 });
 
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<Record<string, string>>(
       "SELECT * FROM core_audit WHERE operation = 'trash.purge' ORDER BY at DESC, id DESC LIMIT 1",
-    ).first<Record<string, string>>();
+    );
     expect(audit).toMatchObject({
       actor: "automation",
       user_id: SYSTEM_USER.id,
@@ -153,7 +154,7 @@ describe("scheduled purge", () => {
       gate_decision: "auto",
       outcome: "ok",
     });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual({
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual({
       surface: "system",
       automationId: "trash.purge",
     });
@@ -203,18 +204,18 @@ describe("scheduled purge", () => {
     await invoke("task.delete", { id: recentTask.id }, at(10));
 
     // The deleted rows' search entries are already gone; the live note's is there.
-    const before = await env.DB.prepare(
+    const before = await rawSql.all(
       "SELECT record_id FROM core_search_docs WHERE record_id IN (?, ?)",
-    )
-      .bind(oldNote.id, liveNote.id)
-      .all();
-    expect(before.results.map((r) => r.record_id)).toEqual([liveNote.id]);
+      oldNote.id,
+      liveNote.id,
+    );
+    expect(before.map((r) => r.record_id)).toEqual([liveNote.id]);
 
     const result = await runTrashPurge(db);
     expect(result.more).toBe(false);
 
     const rowExists = async (table: string, id: string) =>
-      (await env.DB.prepare(`SELECT id FROM ${table} WHERE id = ?`).bind(id).first()) !== null;
+      (await rawSql.first(`SELECT id FROM ${table} WHERE id = ?`, id)) !== null;
     expect(await rowExists("core_activity", oldNote.id)).toBe(false);
     expect(await rowExists("core_task", oldTask.id)).toBe(false);
     expect(await rowExists("core_activity", recentNote.id)).toBe(true);
@@ -223,16 +224,16 @@ describe("scheduled purge", () => {
     expect(await rowExists("core_activity", aboutTask.id)).toBe(true);
     expect(await exists("core_person", person.id)).toBe(true);
 
-    const leftovers = await env.DB.prepare(
+    const leftovers = await rawSql.first(
       `SELECT
-        (SELECT COUNT(*) FROM core_activity_links WHERE activity_id = ?1) AS activityLinks,
-        (SELECT COUNT(*) FROM core_task_links WHERE task_id = ?2) AS taskLinks,
+        (SELECT COUNT(*) FROM core_activity_links WHERE activity_id = ?1) AS "activityLinks",
+        (SELECT COUNT(*) FROM core_task_links WHERE task_id = ?2) AS "taskLinks",
         (SELECT COUNT(*) FROM core_activity_links WHERE object_type = 'task' AND record_id = ?2)
-          AS linksToTask,
+          AS "linksToTask",
         (SELECT COUNT(*) FROM core_search_docs WHERE record_id IN (?1, ?2)) AS search`,
-    )
-      .bind(oldNote.id, oldTask.id)
-      .first();
+      oldNote.id,
+      oldTask.id,
+    );
     expect(leftovers).toEqual({
       activityLinks: 0,
       taskLinks: 0,
@@ -240,12 +241,11 @@ describe("scheduled purge", () => {
       search: 0,
     });
     // The live note about the task keeps its person link.
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.all(
       "SELECT object_type, record_id FROM core_activity_links WHERE activity_id = ?",
-    )
-      .bind(aboutTask.id)
-      .all();
-    expect(kept.results).toEqual([{ object_type: "person", record_id: person.id }]);
+      aboutTask.id,
+    );
+    expect(kept).toEqual([{ object_type: "person", record_id: person.id }]);
 
     // The purge is audited per record.
     expect((await auditChanges(oldNote.id)).at(-1)).toMatchObject({
@@ -282,17 +282,21 @@ describe("scheduled purge", () => {
     const statements = Array.from({ length: 130 }, () => {
       const id = newId("person");
       ids.push(id);
-      return env.DB.prepare(
+      return rawSql.statement(
         "INSERT INTO core_person (id, display_name, created_at, updated_at, deleted_at) VALUES (?, 'Backlog', ?, ?, ?)",
-      ).bind(id, now, now, now);
+        id,
+        now,
+        now,
+        now,
+      );
     });
-    await env.DB.batch(statements);
+    await rawSql.batch(statements);
     const result = await runTrashPurge(db);
     expect(result.rounds).toBeGreaterThanOrEqual(2);
     expect(result.purged).toBeGreaterThanOrEqual(130);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person WHERE display_name = 'Backlog'",
-    ).first<{ n: number }>();
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -300,4 +304,28 @@ describe("scheduled purge", () => {
     const admin = await createUser("admin");
     await expect(invoke("trash.purge", {}, context(admin))).rejects.toBeInstanceOf(ForbiddenError);
   });
+});
+
+describe("the scheduled purge under a review floor and under cautious (COS-51, example 7)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`trash past its retention is purged (${how})`, async () => {
+      const old = await invoke("person.create", { displayName: unique(`Gated${how}`) }, at(45));
+      await invoke("person.delete", { id: old.id }, at(31));
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const out = await runTrashPurge(
+          db,
+          how === "floor" ? { floor: { automation: { "*": "review" } } } : {},
+        );
+        expect(out.purged).toBeGreaterThanOrEqual(1);
+      } finally {
+        await setPreset("balanced");
+      }
+      expect(await exists("core_person", old.id)).toBe(false);
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'trash.purge' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
 });

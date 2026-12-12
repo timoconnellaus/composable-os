@@ -124,6 +124,20 @@ shards still run on 4-vCPU GitHub runners.
 - Changing the shard layout or a job's lane means measuring again. The numbers behind the current
   split are in `scripts/ci-unit-shards.mjs` and here.
 
+## Note (2026-12-11): a smaller machine, no cache volume
+- **The profile is 4 vCPU and 8 GB, down from 8 vCPU and 16 GB**, to cut unit minutes: the fast
+  lane was projected at about 399,000 for the month against 100,000 included. The workspace's
+  64 vCPU now runs sixteen of these runners at once instead of eight. The timings above were taken
+  on 8 vCPU; the CPU-bound jobs (typecheck, the critical unit shards, the e2e shards) will take
+  longer, and are measured again on the next green runs before the lanes or shards change.
+- **The profile's cache volume is gone, and the setup action no longer uses
+  `nscloud-cache-action`.** Namespace bills each runner's copy of the volume as compute snapshots
+  (GB-hours: the volume's size for as long as the runner lives). With the 50 GB volume that came to
+  35,785 GB-hours from 2026-11-05 to 2026-12-04 against 5,000 included, to save the 5 s a job the
+  cached browsers bought. Playwright's Chromium now downloads on both lanes (10-12 s). The section
+  "The cache volume, and who may write it" above is history; the pnpm store was never on it.
+  The volume itself is removed on the profile in the Namespace account, by the owner.
+
 ## Note (2026-12-07, ADR 1170)
 - Pull requests and pushes to `main` run a quick check (lint, typecheck, the unit tests the change
   reaches); the full suite this ADR measured runs nightly and before a release

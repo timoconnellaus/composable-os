@@ -15,7 +15,7 @@ import { viewColumnOf } from "./columns.ts";
 /**
  * The most child records state cascades move in one call, across every parent the call moves
  * (an import, a series change) and every cascade a follower's own move starts: beyond it the move
- * is refused. What counts against D1's 1,000 queries a Worker invocation is each read and each
+ * is refused. What counts against 1,000 queries a Worker invocation is each read and each
  * batch (a batch is one query, whatever it holds), and a follower is moved by the record code,
  * which reads it, its relations and its rules. Measured (test/cascades-widened.test.ts and
  * test/bookings-platform.test.ts): a crew shift with its time claim 7 queries, a booking 2, a room

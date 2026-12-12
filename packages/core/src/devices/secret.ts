@@ -1,7 +1,7 @@
 // The secrets of an enrolled device and a desk signing session (stage 51 step 1 and stage 44 step
 // 6, ADRs 0780 and 0649): enrolment codes, device credentials, session codes and session tokens.
 // The host keeps each one only as an HMAC-SHA-256 under an env secret (DESK_SECRET, an auth
-// secret, never in D1 or a setting), each under its own purpose, so a value for one is never
+// secret, never in the database or a setting), each under its own purpose, so a value for one is never
 // accepted as another.
 //
 // A credential rotated by the host is derived from the one it replaces (`nextCredential`): the

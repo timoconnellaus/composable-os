@@ -1,41 +1,34 @@
-// The deploy engine and the update procedure against the fake Cloudflare API: switching
-// Workers together, a failing migration restoring the bookmark, a failed smoke check redeploying
-// the previous release, and preflight.
+// The deploy engine and the update procedure against the fake Cloudflare API and a deployment
+// database in memory: switching Workers together, a failing migration leaving the Workers alone, a
+// failed smoke check redeploying the previous release, and preflight. (postgres.test.ts holds an
+// update to its backup and Hyperdrive; postgres-database.test.ts its migrations on Postgres.)
 import { describe, expect, it } from "vitest";
 import {
-  apiKillSwitchStore,
-  applyBundleMigrations,
   CloudflareClient,
   type DeploymentState,
-  d1ApiMigrations,
   deployWorkers,
-  KILL_SWITCH_SETTING,
+  installRelease,
   killSwitchControl,
   neededResources,
   openBundle,
   preflight,
   provisionResources,
-  readDeploymentState,
+  type ReleaseBundle,
   runUpdate,
-  writeDeploymentState,
 } from "../src/index.ts";
-import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
+import {
+  buildFixtureRelease,
+  FakeCloudflare,
+  FIXTURE_POSTGRES,
+  type MemoryDeployment,
+  memoryDeployment,
+  testPostgres,
+} from "../src/testing/index.ts";
 
 const ACCOUNT = "acc0000000000000000000000000test";
 
-async function setup(version = "1.0.0") {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
-  const api = new CloudflareClient({
-    token: "t",
-    apiBase: "https://cf.test/client/v4",
-    fetch: cf.fetch,
-  });
-  const bundle = await openBundle((await buildFixtureRelease({ version })).bundle);
-  const resources = await provisionResources(api, ACCOUNT, neededResources(bundle.manifest, []));
-  const databaseId = resources["D1_ID(demo)"] as string;
-  await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
-  const state: DeploymentState = {
+function stateFor(version: string, over: Partial<DeploymentState> = {}): DeploymentState {
+  return {
     version,
     accountId: ACCOUNT,
     hostname: "demo-app.example.workers.dev",
@@ -45,20 +38,54 @@ async function setup(version = "1.0.0") {
     gatekeepers: [],
     workerNames: {},
     vars: {},
-    resources,
+    resources: {},
+    ...over,
   };
-  await writeDeploymentState(api, databaseId, state);
-  await deployWorkers({
-    api,
-    bundle,
-    state,
-    secrets: { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } },
-  });
-  return { cf, api, bundle, state, databaseId };
 }
 
-const rows = async (api: CloudflareClient, db: string, sql: string) =>
-  (await api.queryD1(ACCOUNT, db, sql))[0]?.results ?? [];
+/** A release carrying Postgres migrations after the baseline (`migrations/<name>` → SQL). */
+async function release(version: string, migrations: Record<string, string> = {}) {
+  const postgres = { ...FIXTURE_POSTGRES };
+  for (const [name, sql] of Object.entries(migrations)) postgres[`migrations/${name}`] = sql;
+  return openBundle((await buildFixtureRelease({ version, postgres })).bundle);
+}
+
+async function setup(version = "1.0.0", over: Partial<DeploymentState> = {}) {
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
+  const api = new CloudflareClient({
+    token: "t",
+    apiBase: "https://cf.test/client/v4",
+    fetch: cf.fetch,
+  });
+  const bundle = await release(version);
+  const database = memoryDeployment();
+  const installed = await installRelease({
+    api,
+    bundle,
+    state: stateFor(version, over),
+    secrets: { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } },
+    postgres: testPostgres(database),
+  });
+  return { cf, api, bundle, state: installed.state, database };
+}
+
+function update(
+  w: { api: CloudflareClient; state: DeploymentState; database: MemoryDeployment },
+  target: ReleaseBundle,
+  previous: ReleaseBundle,
+  over: Partial<Parameters<typeof runUpdate>[0]> = {},
+) {
+  return runUpdate({
+    api: w.api,
+    state: w.state,
+    database: w.database,
+    backupTaken: true,
+    target,
+    previous: async () => previous,
+    smoke: async () => {},
+    ...over,
+  });
+}
 
 describe("deploy engine", () => {
   it("installs every required Worker, keeps secrets and enables workers.dev for the app", async () => {
@@ -75,306 +102,86 @@ describe("deploy engine", () => {
   });
 
   it("upgrades: migrations, then all Workers switch to the new versions", async () => {
-    const { cf, api, state, databaseId, bundle } = await setup();
-    await api.queryD1(
-      ACCOUNT,
-      databaseId,
-      "INSERT INTO core_person (id, name) VALUES ('p1', 'Ada')",
-    );
+    const w = await setup();
     const target = await openBundle(
       (
         await buildFixtureRelease({
           version: "1.1.0",
-          migrations: [["0161_more.sql", "ALTER TABLE core_person ADD COLUMN note TEXT;"]],
+          postgres: { ...FIXTURE_POSTGRES, "migrations/1900_more.sql": "SELECT 1;" },
           runnerMigrations: [{ tag: "v2", new_sqlite_classes: ["Other"] }],
         })
       ).bundle,
     );
     const steps: string[] = [];
-    const outcome = await runUpdate({
-      api,
-      state,
-      databaseId,
-      target,
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      smoke: async () => {},
+    const outcome = await update(w, target, w.bundle, {
       onStep: (s) => {
         steps.push(s);
       },
     });
-    expect(outcome.status).toBe("succeeded");
-    expect(outcome.migrations).toEqual(["0161_more.sql"]);
-    expect(steps).toEqual(["pause", "bookmark", "migrate", "switch", "smoke", "resume", "done"]);
-    expect(cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
-    expect(cf.scripts.get("demo-runner")?.migrationTag).toBe("v2");
-    expect((await readDeploymentState(api, ACCOUNT, databaseId))?.version).toBe("1.1.0");
-    expect(await rows(api, databaseId, "SELECT name FROM core_person")).toEqual([{ name: "Ada" }]);
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(outcome.migrations).toEqual(["1900_more.sql"]);
+    expect(steps).toEqual(["pause", "migrate", "switch", "smoke", "resume", "done"]);
+    expect(w.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
+    expect(w.cf.scripts.get("demo-runner")?.migrationTag).toBe("v2");
+    expect((await w.database.readState())?.version).toBe("1.1.0");
   });
 
   it("updates a host installed with a client product's names, under those names (issue #155)", async () => {
-    const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
-    const api = new CloudflareClient({
-      token: "t",
-      apiBase: "https://cf.test/client/v4",
-      fetch: cf.fetch,
-    });
-    const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
     // What `cos deploy` stores for a gym's product at its first install: the release's names
     // mapped onto the client's, for Workers and resources (the deployment state's maps).
+    const probe = await release("1.0.0");
     const workerNames = { "demo-app": "gym-app", "demo-runner": "gym-runner" };
-    const resourceNames = Object.fromEntries(
-      bundle.manifest.resources.map((r) => [
-        r.name,
-        r.name === "demo" ? "gym" : r.name.replace(/^demo-/, "gym-"),
-      ]),
-    );
-    const resources = await provisionResources(
-      api,
-      ACCOUNT,
-      neededResources(bundle.manifest, []),
-      () => {},
-      resourceNames,
-    );
-    const databaseId = resources["D1_ID(demo)"] as string;
-    await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
-    const state: DeploymentState = {
-      version: "1.0.0",
-      accountId: ACCOUNT,
+    const resourceNames: Record<string, string> = {
+      demo: "gym",
+      ...Object.fromEntries(
+        probe.manifest.resources.map((r) => [r.name, r.name.replace(/^demo-/, "gym-")]),
+      ),
+    };
+    const w = await setup("1.0.0", {
       hostname: "gym-app.example.workers.dev",
-      hostnameMode: "workers.dev",
-      identityProvider: "better-auth",
-      channel: "stable",
-      gatekeepers: [],
       workerNames,
       resourceNames,
       vars: { "demo-app": { COS_PRODUCT_LABEL: "Gym" } },
-      resources,
-    };
-    await writeDeploymentState(api, databaseId, state);
-    await deployWorkers({
-      api,
-      bundle,
-      state,
-      secrets: { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } },
     });
-    const target = await openBundle((await buildFixtureRelease({ version: "1.1.0" })).bundle);
-    const outcome = await runUpdate({
-      api,
-      state: (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState,
-      databaseId,
-      target,
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      smoke: async () => {},
+    const target = await release("1.1.0");
+    const outcome = await update(w, target, w.bundle, {
+      state: (await w.database.readState()) as DeploymentState,
     });
-    expect(outcome.status).toBe("succeeded");
+    expect(outcome.status, outcome.error).toBe("succeeded");
     // The new version is on the client's Workers; nothing was created under the release's names.
-    expect([...cf.scripts.keys()].sort()).toEqual(["gym-app", "gym-runner"]);
-    expect(cf.liveBinding("gym-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
-    expect(cf.liveBinding("gym-app", "COS_PRODUCT_LABEL")?.text).toBe("Gym");
-    expect([...cf.d1.values()].map((d) => d.name)).toEqual(["gym"]);
-    const kept = await readDeploymentState(api, ACCOUNT, databaseId);
+    expect([...w.cf.scripts.keys()].sort()).toEqual(["gym-app", "gym-runner"]);
+    expect(w.cf.liveBinding("gym-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
+    expect(w.cf.liveBinding("gym-app", "COS_PRODUCT_LABEL")?.text).toBe("Gym");
+    expect([...w.cf.hyperdrive.values()].map((h) => h.name)).toEqual(["gym"]);
+    const kept = await w.database.readState();
     expect(kept?.workerNames).toEqual(workerNames);
-    expect(kept?.resourceNames).toEqual(resourceNames);
+    expect(kept?.resourceNames).toMatchObject(resourceNames);
   });
 
-  it("a failing migration restores the bookmark and leaves the Workers alone", async () => {
-    const { cf, api, state, databaseId, bundle } = await setup();
-    await api.queryD1(
-      ACCOUNT,
-      databaseId,
-      "INSERT INTO core_person (id, name) VALUES ('p1', 'Ada')",
-    );
-    const live = cf.scripts.get("demo-app")?.current;
-    const target = await openBundle(
-      (
-        await buildFixtureRelease({
-          version: "1.1.0",
-          migrations: [
-            ["0161_ok.sql", "DELETE FROM core_person;"],
-            ["0162_bad.sql", "ALTER TABLE no_such_table ADD COLUMN x TEXT;"],
-          ],
-        })
-      ).bundle,
-    );
-    const outcome = await runUpdate({
-      api,
-      state,
-      databaseId,
-      target,
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      smoke: async () => {},
-    });
+  it("a failing migration changes nothing and leaves the Workers alone", async () => {
+    const w = await setup();
+    const live = w.cf.scripts.get("demo-app")?.current;
+    const target = await release("1.1.0", { "1900_bad.sql": "SELECT no_such_function();" });
+    w.database.failNextMigrate = "function no_such_function() does not exist";
+    const outcome = await update(w, target, w.bundle);
     expect(outcome.status).toBe("rolled_back");
-    expect(outcome.error).toMatch(/no_such_table/);
-    expect(cf.scripts.get("demo-app")?.current).toBe(live);
-    expect(await rows(api, databaseId, "SELECT name FROM core_person")).toEqual([{ name: "Ada" }]);
-    expect(
-      (await rows(api, databaseId, "SELECT name FROM core_migrations")).map((r) => r.name),
-    ).not.toContain("0161_ok.sql");
+    expect(outcome.error).toMatch(/no_such_function/);
+    expect(w.cf.scripts.get("demo-app")?.current).toBe(live);
+    expect(w.database.applied).not.toContain("1900_bad.sql");
+    expect((await w.database.readState())?.version).toBe("1.0.0");
   });
 
-  it("a failed smoke check redeploys the previous release and restores data", async () => {
-    const { cf, api, state, databaseId, bundle } = await setup();
-    const target = await openBundle(
-      (
-        await buildFixtureRelease({
-          version: "1.1.0",
-          migrations: [["0161_wipe.sql", "DELETE FROM core_person;"]],
-        })
-      ).bundle,
-    );
-    await api.queryD1(
-      ACCOUNT,
-      databaseId,
-      "INSERT INTO core_person (id, name) VALUES ('p1', 'Ada')",
-    );
-    const outcome = await runUpdate({
-      api,
-      state,
-      databaseId,
-      target,
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
+  it("a failed smoke check redeploys the previous release", async () => {
+    const w = await setup();
+    const target = await release("1.1.0");
+    const outcome = await update(w, target, w.bundle, {
       smoke: async () => {
         throw new Error("health says no");
       },
     });
     expect(outcome.status).toBe("rolled_back");
-    expect(cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.0.0");
-    expect(await rows(api, databaseId, "SELECT name FROM core_person")).toEqual([{ name: "Ada" }]);
-    expect((await readDeploymentState(api, ACCOUNT, databaseId))?.version).toBe("1.0.0");
-  });
-});
-
-describe("a resource the new release declares (the beta.25 upgrade)", () => {
-  const draftRelease = async (version: string) =>
-    openBundle(
-      (
-        await buildFixtureRelease({
-          version,
-          databases: [{ binding: "DRAFT_DB", name: "demo-draft" }],
-        })
-      ).bundle,
-    );
-  const draftDbs = (cf: FakeCloudflare) =>
-    [...cf.d1.entries()].filter(([, d]) => d.name.endsWith("-draft"));
-
-  it("is made once, recorded in the state and bound; a re-run after a failed one makes nothing new", async () => {
-    const { cf, api, state, databaseId, bundle } = await setup();
-    expect(draftDbs(cf)).toEqual([]);
-    const update = (target: Awaited<ReturnType<typeof draftRelease>>, from: DeploymentState) =>
-      runUpdate({
-        api,
-        state: from,
-        databaseId,
-        target,
-        previous: async () => bundle,
-        migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-        smoke: async () => {},
-      });
-    // A first run that fails after making it (the smoke check): rolled back, the database kept.
-    const failed = await runUpdate({
-      api,
-      state,
-      databaseId,
-      target: await draftRelease("1.1.0"),
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      smoke: async () => {
-        throw new Error("health says no");
-      },
-    });
-    expect(failed.status).toBe("rolled_back");
-    expect(draftDbs(cf).map(([, d]) => d.name)).toEqual(["demo-draft"]);
-    // The re-run finds it by name and makes no second one.
-    const first = await update(
-      await draftRelease("1.1.0"),
-      (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState,
-    );
-    expect(first.status).toBe("succeeded");
-    const made = draftDbs(cf);
-    expect(made.map(([, d]) => d.name)).toEqual(["demo-draft"]);
-    const draftId = made[0]?.[0];
-    const recorded = (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState;
-    expect(recorded.resources["D1_ID(demo-draft)"]).toBe(draftId);
-    expect(recorded.resources["D1_ID(demo)"]).toBe(databaseId);
-    for (const worker of ["demo-app", "demo-runner"]) {
-      expect(cf.liveBinding(worker, "DRAFT_DB")).toMatchObject({ database_id: draftId });
-      expect(cf.liveBinding(worker, "DB")).toMatchObject({ database_id: databaseId });
-    }
-    // The next upgrade has it already: nothing is made, the same database stays bound.
-    const second = await update(await draftRelease("1.2.0"), recorded);
-    expect(second.status).toBe("succeeded");
-    expect(draftDbs(cf).map(([id]) => id)).toEqual([draftId]);
-    expect(cf.d1.size).toBe(2);
-    expect(cf.liveBinding("demo-app", "DRAFT_DB")).toMatchObject({ database_id: draftId });
-  });
-
-  it("on a host with a client product's names, is made under the host's names, not the release's", async () => {
-    const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
-    const api = new CloudflareClient({
-      token: "t",
-      apiBase: "https://cf.test/client/v4",
-      fetch: cf.fetch,
-    });
-    const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
-    // A staging environment's names, as `cos deploy` maps them at the first install.
-    const resourceNames = Object.fromEntries(
-      bundle.manifest.resources
-        .filter((r) => r.type !== "durable_object")
-        .map((r) => [
-          r.name,
-          r.name === "demo" ? "gym-staging" : r.name.replace(/^demo-/, "gym-staging-"),
-        ]),
-    );
-    const resources = await provisionResources(
-      api,
-      ACCOUNT,
-      neededResources(bundle.manifest, []),
-      () => {},
-      resourceNames,
-    );
-    const databaseId = resources["D1_ID(demo)"] as string;
-    await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
-    const state: DeploymentState = {
-      version: "1.0.0",
-      accountId: ACCOUNT,
-      hostname: "gym-staging-app.example.workers.dev",
-      hostnameMode: "workers.dev",
-      identityProvider: "better-auth",
-      channel: "stable",
-      gatekeepers: [],
-      workerNames: { "demo-app": "gym-staging-app", "demo-runner": "gym-staging-runner" },
-      resourceNames,
-      vars: {},
-      resources,
-    };
-    await writeDeploymentState(api, databaseId, state);
-    await deployWorkers({
-      api,
-      bundle,
-      state,
-      secrets: { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } },
-    });
-    const outcome = await runUpdate({
-      api,
-      state,
-      databaseId,
-      target: await draftRelease("1.1.0"),
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      smoke: async () => {},
-    });
-    expect(outcome.status).toBe("succeeded");
-    expect(draftDbs(cf).map(([, d]) => d.name)).toEqual(["gym-staging-draft"]);
-    const kept = (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState;
-    expect(kept.resourceNames).toEqual({ ...resourceNames, "demo-draft": "gym-staging-draft" });
-    expect(cf.liveBinding("gym-staging-app", "DRAFT_DB")).toMatchObject({
-      database_id: kept.resources["D1_ID(demo-draft)"],
-    });
+    expect(w.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.0.0");
+    expect((await w.database.readState())?.version).toBe("1.0.0");
   });
 });
 
@@ -426,115 +233,57 @@ describe("Stage 5 and 7a resources", () => {
   });
 
   it("--ai off: no index and no AI bindings; turning it on later creates the index on update", async () => {
-    const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
-    const api = new CloudflareClient({
-      token: "t",
-      apiBase: "https://cf.test/client/v4",
-      fetch: cf.fetch,
-    });
-    const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
-    const needed = neededResources(bundle.manifest, [], { ai: false });
-    expect(needed.some((r) => r.type === "vectorize")).toBe(false);
-    const resources = await provisionResources(api, ACCOUNT, needed);
-    const databaseId = resources["D1_ID(demo)"] as string;
-    await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
-    const state: DeploymentState = {
-      version: "1.0.0",
-      accountId: ACCOUNT,
-      hostname: "demo-app.example.workers.dev",
-      hostnameMode: "workers.dev",
-      identityProvider: "better-auth",
-      channel: "stable",
-      gatekeepers: [],
-      ai: false,
-      workerNames: {},
-      vars: {},
-      resources,
-    };
-    await writeDeploymentState(api, databaseId, state);
-    await deployWorkers({ api, bundle, state, secrets: {} });
-    expect(cf.vectorize.size).toBe(0);
-    expect(cf.liveBinding("demo-runner", "AI")).toBeUndefined();
-    expect(cf.liveBinding("demo-runner", "VECTORIZE")).toBeUndefined();
+    const w = await setup("1.0.0", { ai: false });
+    expect(w.cf.vectorize.size).toBe(0);
+    expect(w.cf.liveBinding("demo-runner", "AI")).toBeUndefined();
+    expect(w.cf.liveBinding("demo-runner", "VECTORIZE")).toBeUndefined();
 
     // Re-installed with --ai on: the next update creates the index before switching.
-    const target = await openBundle((await buildFixtureRelease({ version: "1.1.0" })).bundle);
-    const outcome = await runUpdate({
-      api,
-      state: { ...state, ai: true },
-      databaseId,
-      target,
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      smoke: async () => {},
-    });
-    expect(outcome.status).toBe("succeeded");
-    expect(cf.vectorize.get("demo-records")).toEqual({ dimensions: 384, metric: "cosine" });
-    expect(cf.liveBinding("demo-runner", "VECTORIZE")?.index_name).toBe("demo-records");
-    expect(
-      (await readDeploymentState(api, ACCOUNT, databaseId))?.resources[
-        "VECTORIZE_NAME(demo-records)"
-      ],
-    ).toBe("demo-records");
+    const target = await release("1.1.0");
+    const outcome = await update(w, target, w.bundle, { state: { ...w.state, ai: true } });
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(w.cf.vectorize.get("demo-records")).toEqual({ dimensions: 384, metric: "cosine" });
+    expect(w.cf.liveBinding("demo-runner", "VECTORIZE")?.index_name).toBe("demo-records");
+    expect((await w.database.readState())?.resources["VECTORIZE_NAME(demo-records)"]).toBe(
+      "demo-records",
+    );
   });
 });
 
 describe("pausing automations with the kill switch", () => {
-  const killSwitch = async (api: CloudflareClient, db: string) =>
-    (await rows(api, db, `SELECT value FROM core_settings WHERE key = '${KILL_SWITCH_SETTING}'`))[0]
-      ?.value ?? null;
-
   it("is on while migrations run and off again after the smoke check", async () => {
-    const { api, state, databaseId, bundle } = await setup();
-    const target = await openBundle((await buildFixtureRelease({ version: "1.1.0" })).bundle);
+    const w = await setup();
+    const target = await release("1.1.0");
     const seen: Record<string, unknown> = {};
-    const outcome = await runUpdate({
-      api,
-      state,
-      databaseId,
-      target,
-      previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-      automations: killSwitchControl(apiKillSwitchStore(api, ACCOUNT, databaseId)),
+    const outcome = await update(w, target, w.bundle, {
+      automations: killSwitchControl(w.database.killSwitch()),
       smoke: async () => {
-        seen.smoke = await killSwitch(api, databaseId);
+        seen.smoke = w.database.killSwitchOn;
       },
       onStep: async (step) => {
-        if (step === "migrate" || step === "switch") seen[step] = await killSwitch(api, databaseId);
+        if (step === "migrate" || step === "switch") seen[step] = w.database.killSwitchOn;
       },
     });
-    expect(outcome.status).toBe("succeeded");
-    expect(seen).toEqual({ migrate: "true", switch: "true", smoke: "true" });
-    expect(await killSwitch(api, databaseId)).toBe("false");
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(seen).toEqual({ migrate: true, switch: true, smoke: true });
+    expect(w.database.killSwitchOn).toBe(false);
   });
 
   it("is resumed after a rollback, and left on if an admin had it on before", async () => {
-    const { api, state, databaseId, bundle } = await setup();
-    const failing = await openBundle(
-      (
-        await buildFixtureRelease({
-          version: "1.1.0",
-          migrations: [["0161_bad.sql", "ALTER TABLE nope ADD x TEXT;"]],
-        })
-      ).bundle,
-    );
-    const run = () =>
-      runUpdate({
-        api,
-        state,
-        databaseId,
-        target: failing,
-        previous: async () => bundle,
-        migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
-        automations: killSwitchControl(apiKillSwitchStore(api, ACCOUNT, databaseId)),
-        smoke: async () => {},
+    const w = await setup();
+    const failing = await release("1.1.0", { "1900_bad.sql": "SELECT no_such_function();" });
+    const run = () => {
+      w.database.failNextMigrate = "function no_such_function() does not exist";
+      return update(w, failing, w.bundle, {
+        automations: killSwitchControl(w.database.killSwitch()),
       });
+    };
     expect((await run()).status).toBe("rolled_back");
-    expect(await killSwitch(api, databaseId)).toBe("false");
+    expect(w.database.killSwitchOn).toBe(false);
 
-    await apiKillSwitchStore(api, ACCOUNT, databaseId).write(true);
+    await w.database.killSwitch().write(true);
     expect((await run()).status).toBe("rolled_back");
-    expect(await killSwitch(api, databaseId)).toBe("true");
+    expect(w.database.killSwitchOn).toBe(true);
   });
 });
 
@@ -619,5 +368,58 @@ describe("preflight", () => {
     });
     expect(result.gatekeepers.removed).toContain("demo-gatekeeper-email-send");
     expect(result.warnings.map((w) => w.code)).toEqual(["gatekeeper_removed"]);
+  });
+});
+
+describe("a Workflow the new release adds (issue COS-30)", () => {
+  const SYNC = { binding: "SYNC_WORKFLOW", name: "demo-sync", className: "SyncWorkflow" };
+  const syncRelease = async (version: string) =>
+    openBundle((await buildFixtureRelease({ version, workflows: [SYNC] })).bundle);
+
+  it("on a host with a client product's names, is made and bound under the host's prefix, and recorded", async () => {
+    const probe = await release("1.0.0");
+    const workerNames = { "demo-app": "gym-app", "demo-runner": "gym-runner" };
+    const resourceNames: Record<string, string> = {
+      demo: "gym",
+      ...Object.fromEntries(
+        probe.manifest.resources.map((r) => [r.name, r.name.replace(/^demo-/, "gym-")]),
+      ),
+    };
+    const w = await setup("1.0.0", {
+      hostname: "gym-app.example.workers.dev",
+      workerNames,
+      resourceNames,
+    });
+    expect(w.cf.workflows.get("gym-automation")).toMatchObject({ script: "gym-runner" });
+
+    const outcome = await update(w, await syncRelease("1.1.0"), w.bundle, {
+      state: (await w.database.readState()) as DeploymentState,
+    });
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(w.cf.workflows.get("gym-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "gym-runner",
+    });
+    expect(w.cf.workflows.has("demo-sync")).toBe(false);
+    expect(w.cf.liveBinding("gym-runner", "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "gym-sync",
+    });
+    const kept = await w.database.readState();
+    expect(kept?.resourceNames).toEqual({ ...resourceNames, "demo-sync": "gym-sync" });
+  });
+
+  it("on a host that kept the release's names, is made and bound under the release's name; nothing is recorded", async () => {
+    const w = await setup();
+    const outcome = await update(w, await syncRelease("1.1.0"), w.bundle);
+    expect(outcome.status, outcome.error).toBe("succeeded");
+    expect(w.cf.workflows.get("demo-sync")).toEqual({
+      className: "SyncWorkflow",
+      script: "demo-runner",
+    });
+    expect(w.cf.liveBinding("demo-runner", "SYNC_WORKFLOW")).toMatchObject({
+      workflow_name: "demo-sync",
+    });
+    const kept = await w.database.readState();
+    expect(kept?.resourceNames?.["demo-sync"]).toBeUndefined();
   });
 });

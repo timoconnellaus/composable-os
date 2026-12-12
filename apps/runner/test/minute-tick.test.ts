@@ -5,7 +5,8 @@
 import { env } from "cloudflare:workers";
 import { AUTOMATION_SETTINGS, automationControlFor } from "@composable-os/core";
 import { describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
+import { minuteTick } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
 import { db, unique } from "./helpers.ts";
 
 async function setKillSwitch(on: boolean): Promise<void> {
@@ -22,24 +23,32 @@ async function seedWork(at: Date): Promise<{ outboxId: string; eventId: string }
   const past = new Date(at.getTime() - 5 * 60_000).toISOString();
   const outboxId = unique("obx");
   const eventId = unique("iev");
-  await env.DB.batch([
-    env.DB.prepare(
+  await rawSql.batch([
+    rawSql.statement(
       "INSERT INTO core_automation_outbox (id, messages, attempts, next_at, created_at) VALUES (?, '[]', 0, ?, ?)",
-    ).bind(outboxId, past, past),
-    env.DB.prepare(
+      outboxId,
+      past,
+      past,
+    ),
+    rawSql.statement(
       "INSERT INTO core_integration_event (id, source, connection_id, type, payload, occurred_at, created_at) VALUES (?, 'webhook', NULL, 'invoice.paid', '{}', ?, ?)",
-    ).bind(eventId, past, past),
+      eventId,
+      past,
+      past,
+    ),
   ]);
   return { outboxId, eventId };
 }
 
 async function state(ids: { outboxId: string; eventId: string }) {
-  const outbox = await env.DB.prepare("SELECT id FROM core_automation_outbox WHERE id = ?")
-    .bind(ids.outboxId)
-    .first();
-  const event = await env.DB.prepare("SELECT consumed_at FROM core_integration_event WHERE id = ?")
-    .bind(ids.eventId)
-    .first<{ consumed_at: string | null }>();
+  const outbox = await rawSql.first(
+    "SELECT id FROM core_automation_outbox WHERE id = ?",
+    ids.outboxId,
+  );
+  const event = await rawSql.first<{ consumed_at: string | null }>(
+    "SELECT consumed_at FROM core_integration_event WHERE id = ?",
+    ids.eventId,
+  );
   return { outboxPending: outbox !== null, eventConsumed: event?.consumed_at != null };
 }
 

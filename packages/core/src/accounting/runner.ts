@@ -34,7 +34,7 @@
 //   a few statements each, whatever the backlog; the next minute carries on.
 // - **Audited.** The integration host audits each write as the system's; the runner audits what it
 //   decides alone: an entry found by its reference, held, or whose outcome is not known.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { newId } from "../ids.ts";
 import type { IntegrationCallResult, IntegrationRuntime } from "../integrations/runtime.ts";
@@ -244,7 +244,7 @@ export async function accountingDue(db: Db, now: string): Promise<boolean> {
     ),
   );
   const s = row.rows[0];
-  if (s?.enabled !== 1 || !s.connection_id) return false;
+  if (!s || !flag(s.enabled) || !s.connection_id) return false;
   if (s.due || s.told) return true;
   if (!s.start_date) return false;
   const { timezone } = await loadGeneralSettings(db);
@@ -264,12 +264,12 @@ export async function runAccountingDue(deps: RunnerDeps): Promise<RunResult | nu
 
 /** Who looks after the books: human admins and the accounts granted `accounting:manage`. */
 async function bookkeepers(db: Db): Promise<string[]> {
+  // Granted `accounting:manage`: a jsonb array (or JSON text, maybe not valid).
+  const granted = `granted_permissions @> '["accounting:manage"]'`;
   const result = await db.executeQuery<{ id: string }>(
     CompiledQuery.raw(
       `SELECT id FROM core_user WHERE kind = 'human' AND deactivated_at IS NULL
-         AND (role = 'admin' OR (pack_role IS NULL AND EXISTS (SELECT 1 FROM json_each(CASE
-           WHEN json_valid(granted_permissions) THEN granted_permissions ELSE '[]' END) g
-           WHERE g.value = 'accounting:manage')))
+         AND (role = 'admin' OR (pack_role IS NULL AND ${granted}))
        ORDER BY id LIMIT 200`,
       [],
     ),
@@ -333,7 +333,7 @@ async function setBlocked(
   const changed = await db.executeQuery<{ id: number }>(
     CompiledQuery.raw(
       `UPDATE core_accounting_settings SET blocked = ?1, blocked_at = ?2
-       WHERE id = 1 AND blocked IS NOT ?1 RETURNING id`,
+       WHERE id = 1 AND blocked IS DISTINCT FROM ?1 RETURNING id`,
       [blocked, blocked ? now : null],
     ),
   );
@@ -815,7 +815,7 @@ class Run {
       `UPDATE core_accounting_post SET state = 'sent', books_ref = ?2, sent_at = ?3,
          applied_at = coalesce(applied_at, ?3), next_attempt_at = NULL, error_code = NULL,
          error_text = NULL, updated_at = ?3
-       WHERE id = ?1 AND state = ?4 AND (?5 IS NULL OR attempts = ?5)
+       WHERE id = ?1 AND state = ?4 AND (CAST(?5 AS bigint) IS NULL OR attempts = ?5)
        RETURNING id`,
       [id, ref, this.#now, from, attempts],
     );
@@ -943,14 +943,14 @@ class Run {
     }
     let detail: Record<string, unknown> = {};
     try {
-      const parsed = post.detail === null ? {} : JSON.parse(post.detail);
+      const parsed = post.detail === null ? {} : jsonColumn(post.detail);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) detail = parsed;
     } catch {
       detail = {};
     }
     const sending: Resolving = { mapping, dependency, detail, missing: [] };
-    const lines = resolve(JSON.parse(post.lines), sending) as unknown[];
-    const body = resolve(JSON.parse(post.body), sending) as Record<string, unknown>;
+    const lines = resolve(jsonColumn(post.lines), sending) as unknown[];
+    const body = resolve(jsonColumn(post.body), sending) as Record<string, unknown>;
     if (sending.missing.length) {
       const code = sending.missing.some((m) => m.startsWith("map ")) ? "unmapped" : "invalid";
       await this.#hold(post, code, sending.missing.join("; "));
@@ -963,8 +963,8 @@ class Run {
     const kept = requestFor(
       post,
       {
-        lines: resolve(JSON.parse(post.lines), keeping) as unknown[],
-        body: resolve(JSON.parse(post.body), keeping) as Record<string, unknown>,
+        lines: resolve(jsonColumn(post.lines), keeping) as unknown[],
+        body: resolve(jsonColumn(post.body), keeping) as Record<string, unknown>,
       },
       currency,
       lockDate,

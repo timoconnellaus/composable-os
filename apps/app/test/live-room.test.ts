@@ -15,6 +15,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { announceLive, liveSocket } from "../src/server/live/index.ts";
 import { LIVE_CLOSE } from "../src/server/live/room.ts";
+import { rawSql } from "./database.ts";
 
 const host = env as unknown as Env;
 const SECRET = (host as unknown as { BETTER_AUTH_SECRET: string }).BETTER_AUTH_SECRET;
@@ -66,22 +67,26 @@ async function ticket(caller: LiveCaller, topics: string[]) {
 async function customer(): Promise<LiveCaller> {
   const id = newId("customer");
   const at = new Date().toISOString();
-  await host.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, email, created_at, updated_at) VALUES (?, ?, ?, ?)",
-  )
-    .bind(id, `${id.toLowerCase()}@example.test`, at, at)
-    .run();
+    id,
+    `${id.toLowerCase()}@example.test`,
+    at,
+    at,
+  );
   return { kind: "customer", id };
 }
 
 async function staff(): Promise<LiveCaller> {
   const id = newId("user");
   const at = new Date().toISOString();
-  await host.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Fixture coach', ?, 1, ?, ?)",
-  )
-    .bind(id, `${id.toLowerCase()}@example.test`, at, at)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Fixture coach', ?, TRUE, ?, ?)",
+    id,
+    `${id.toLowerCase()}@example.test`,
+    at,
+    at,
+  );
   return { kind: "staff", id };
 }
 
@@ -89,16 +94,19 @@ async function device(): Promise<LiveCaller> {
   const id = newId("device");
   const at = new Date().toISOString();
   const admin = await staff();
-  await host.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_device (id, name, use, enrolled_by, enrolled_at, enrol_expires_at, enrol_code_hash) VALUES (?, 'Fixture screen', 'signing', ?, ?, ?, ?)",
-  )
-    .bind(id, admin.id, at, at, "b".repeat(64))
-    .run();
-  await host.DB.prepare(
+    id,
+    admin.id,
+    at,
+    at,
+    "b".repeat(64),
+  );
+  await rawSql.run(
     "UPDATE core_device SET claimed_at = ?, enrol_code_hash = NULL WHERE id = ?",
-  )
-    .bind(at, id)
-    .run();
+    at,
+    id,
+  );
   return { kind: "device", id };
 }
 
@@ -201,11 +209,11 @@ describe("the live room (ADR 1030)", () => {
     const tv = await open();
     tv.send(await ticket(screen, ["fx.screen.device=d1"]));
     await wait(100);
-    await host.DB.prepare(
+    await rawSql.run(
       "UPDATE core_device SET revoked_at = ?, revoke_reason = 'admin' WHERE id = ?",
-    )
-      .bind(new Date().toISOString(), screen.id)
-      .run();
+      new Date().toISOString(),
+      screen.id,
+    );
     await announceLive(host as never, ["fx.screen.device=d1"]);
     await settle();
     expect(tv.frames).toEqual([]);

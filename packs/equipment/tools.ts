@@ -57,7 +57,7 @@ const registerRow = z.object({
   name: z.string().nullable(),
   tag: z.string().nullable(),
   category: z.string().nullable(),
-  place: z.string().nullable(),
+  location: z.string().nullable().describe("Where it is: one of the Location field's options"),
   state: z.enum(ITEM_STATES).nullable(),
   outSince: z.string().nullable(),
   outReason: z.string().nullable(),
@@ -72,17 +72,33 @@ const registerRow = z.object({
 /** The most items one call lists. */
 export const REGISTER_LIMIT = 200;
 
+/**
+ * A case-blind "contains" one statement both databases read alike: `lower(column) LIKE` the part
+ * with its own `%`, `_` and `\` taken literally (likePart) and wrapped in `%`. Each `?` it
+ * leaves takes likePart(text).
+ */
+const CONTAINS = "LIKE '%' || lower(?) || '%' ESCAPE '\\'";
+
+/** A search's text for CONTAINS: its LIKE wildcards and the escape itself escaped. */
+function likePart(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 export const register = defineTool({
   description:
-    "The equipment register: items with their tag, category, place, state (in service, out of " +
+    "The equipment register: items with their tag, category, location, state (in service, out of " +
     "service with why and since when, retired), keeper, supplier, warranty end and how many " +
     "faults are open. Out-of-service items and those with open safety risks come first. Retired " +
-    "items are left out unless state is retired. Narrow it with state, category, place or q (a " +
+    "items are left out unless state is retired. Narrow it with state, category, location or q (a " +
     "name, tag, make, model or serial). Read-only.",
   input: z.object({
     state: z.enum(ITEM_STATES).optional(),
     category: z.string().max(80).optional(),
-    place: z.string().max(200).optional().describe("Only items whose place contains this"),
+    location: z
+      .string()
+      .max(100)
+      .optional()
+      .describe("Only items at this location: one of the Location field's options, as category"),
     q: z.string().trim().min(1).max(100).optional(),
   }),
   output: z.object({ items: z.array(registerRow), truncated: z.boolean() }),
@@ -101,17 +117,17 @@ export const register = defineTool({
       where.push("i.category = ?");
       params.push(input.category);
     }
-    if (input.place) {
-      where.push("instr(lower(i.place), lower(?)) > 0");
-      params.push(input.place);
+    if (input.location) {
+      where.push("i.location = ?");
+      params.push(input.location);
     }
     if (input.q) {
       where.push(
-        "(instr(lower(i.name), lower(?)) > 0 OR lower(i.tag) = lower(?) OR " +
-          "instr(lower(coalesce(i.make, '') || ' ' || coalesce(i.model, '') || ' ' || " +
-          "coalesce(i.serial, '')), lower(?)) > 0)",
+        `(lower(i.name) ${CONTAINS} OR lower(i.tag) = lower(?) OR ` +
+          "lower(coalesce(i.make, '') || ' ' || coalesce(i.model, '') || ' ' || " +
+          `coalesce(i.serial, '')) ${CONTAINS})`,
       );
-      params.push(input.q, input.q, input.q);
+      params.push(likePart(input.q), input.q, likePart(input.q));
     }
     // One statement whatever the size of the register: the items, their supplier's name and the
     // open faults counted per item in one grouped join (AC 17).
@@ -120,7 +136,7 @@ export const register = defineTool({
       {
         sql:
           "SELECT i.id AS id, i.name AS name, i.tag AS tag, i.category AS category, " +
-          "i.place AS place, i.state AS state, i.out_since AS out_since, " +
+          "i.location AS location, i.state AS state, i.out_since AS out_since, " +
           "i.out_reason AS out_reason, i.keeper AS keeper, i.issued_to AS issued_to, " +
           "o.name AS supplier, i.warranty_until AS warranty_until, " +
           "coalesce(f.open_faults, 0) AS open_faults, coalesce(f.safety_risks, 0) AS safety_risks " +
@@ -145,7 +161,7 @@ export const register = defineTool({
         name: text(row.name),
         tag: text(row.tag),
         category: text(row.category),
-        place: text(row.place),
+        location: text(row.location),
         state: (text(row.state) as (typeof ITEM_STATES)[number] | null) ?? null,
         outSince: text(row.out_since),
         outReason: text(row.out_reason),
@@ -182,7 +198,7 @@ const itemOutput = z.object({
   name: z.string().nullable(),
   tag: z.string().nullable(),
   category: z.string().nullable(),
-  place: z.string().nullable(),
+  location: z.string().nullable(),
   make: z.string().nullable(),
   model: z.string().nullable(),
   serial: z.string().nullable(),
@@ -249,7 +265,7 @@ export const item = defineTool({
       name: text(v.name),
       tag: text(v.tag),
       category: text(v.category),
-      place: text(v.place),
+      location: text(v.location),
       make: text(v.make),
       model: text(v.model),
       serial: text(v.serial),
@@ -872,7 +888,7 @@ export const correctTag = defineTool({
 export const setListed = defineTool({
   description:
     "List an item for members, or stop listing it: a listed item is in the members' Out of order " +
-    "list while it is out of service (its name, category, place, state and since when, nothing " +
+    "list while it is out of service (its name, category, location, state and since when, nothing " +
     "else), and members may report a fault on it. Not listed, members see nothing of it. Once an " +
     "item is added only a manager (equipment:manage) changes this, so nobody hides an item that " +
     "must not be used from members. A retired item is never listed. The assistant, an MCP client " +

@@ -15,6 +15,8 @@
 // moves only through the existing order, payment and refund paths: the issue starts an order with
 // `createOrder`, a recorded payment is stage 34's shared step (`applyOtherPayment`, ADR 0694), a
 // credit note's refund of a provider payment the existing approval (`requestRefund`).
+
+import { flag } from "@composable-os/db";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import {
@@ -151,13 +153,13 @@ export const invoiceAllowPartPayments = defineOperation({
   async handler(input, ctx) {
     const { doc } = await owingInvoice(ctx, input.id);
     checkVersion(doc, input.version);
-    const allow = input.allow ? 1 : 0;
-    if (doc.allow_part_payments !== allow) {
+    if (flag(doc.allow_part_payments) !== input.allow) {
       ctx.write(
         ctx.db
           .updateTable("core_invoice")
           .set({
-            allow_part_payments: allow,
+            // Bound, so Postgres reads it as its boolean (schema.ts types the column a number).
+            allow_part_payments: input.allow ? 1 : 0,
             version: doc.version + 1,
             updated_at: ctx.now,
             updated_by: ctx.user.id,
@@ -168,7 +170,7 @@ export const invoiceAllowPartPayments = defineOperation({
         object: "invoice",
         id: doc.id,
         action: "update",
-        before: { allowPartPayments: doc.allow_part_payments === 1 },
+        before: { allowPartPayments: flag(doc.allow_part_payments) },
         after: { allowPartPayments: input.allow },
       });
     }
@@ -583,6 +585,7 @@ export const creditNoteList = defineOperation({
       .select(["id", "number", "state", "settle", "total", "issued_on", "created_at"])
       .where("invoice_id", "=", input.invoiceId)
       .orderBy("created_at")
+      .orderBy("id")
       .limit(200)
       .execute()) as {
       id: string;

@@ -127,6 +127,10 @@ bookings and appointments are sections of their `bookings` tab (beside Ticketing
 class's Class list screen leads that class's `bookings` tab, above its list of bookings. A series'
 classes and a service's appointments are tabs of their own (`classes`, `appointments`).
 
+**On Today** the pack's Today's classes screen (`bookings-today`, stage 96) leads the page for
+whoever may read the day: today's classes still to run and done, each with its coach and how many
+are booked, from the day view. It is placed in no menu.
+
 ## Main flows
 
 1. **Set the timetable.** Staff make a series for each regular class; the host makes its classes
@@ -173,7 +177,7 @@ Stage 31a's steps 3 to 9, as the code has them:
 - attendance, the coach role, no-shows, moving a booking and cancelling a class;
 - drop-ins paid on the web, and their refunds through approval;
 - the messages, the reminder with its calendar file, the dashboard, and the web and native
-  blocks; the front desk and class list as staff screens in the admin;
+  blocks; the front desk and class list as staff screens in the admin, and today's classes on Today;
 - the class as its coach's shift (stage 45) and the room it occupies (stage 49);
 - a section of the member's My account (stage 48): the timetable with their bookings and a linked
   child's, shown once they or the child have a booking, where a parent books and cancels for the
@@ -183,7 +187,14 @@ Stage 31a's steps 3 to 9, as the code has them:
   paying from a pass or at the desk, late cancels and no-shows with no fee, excusing, moving,
   reassigning and the coaches' day, under `bookings:desk` or the grantable
   `bookings:appointments`;
-- feedback after a class by a personal link to a Forms form (stage 29's step 5).
+- feedback after a class by a personal link to a Forms form (stage 29's step 5);
+- the member's check-in code and PIN in the gym's app (stage 96 step 9, the `bookings-native-check-in`
+  block): the code from the host's `me.code`, asked for again as it changes, with the next class
+  today, and the 4-digit PIN for the tablet at the door, set with `me.pin.set`; the same code on
+  the gym's website (the `bookings-check-in-code` block), its QR drawn by the site;
+- today's classes on a wall screen (stage 83's step 5): the `bookings.classes` view, read from
+  the booking system's timetable as last loaded from its file, with each class's times, name and
+  coach's first name.
 
 Not in the code: `cos bookings import` (31a's step 10), and members booking appointments
 themselves, appointment emails, outside practitioners, paying per session and standing

@@ -7,6 +7,7 @@
 // of, and sections naming one key are one tab. The client's preset orders and labels the keys;
 // with none, they follow `RECORD_TAB_KEYS` and are labelled by their words.
 
+import { jsonColumn } from "@composable-os/db";
 import { coreRecordSections, type Menu } from "@composable-os/products";
 import {
   RECORD_TAB_KEYS,
@@ -52,7 +53,7 @@ async function activeManifests(ctx: {
     .orderBy("id")
     .execute();
   return rows.map((row) => {
-    const manifest = JSON.parse(row.manifest) as ActiveManifest["manifest"];
+    const manifest = jsonColumn(row.manifest) as ActiveManifest["manifest"];
     return { id: row.id, label: extensionLabel(manifest.label), manifest };
   });
 }
@@ -394,7 +395,7 @@ async function storedSettings(
   return new Map(
     rows.map((r) => [
       r.extension_id,
-      { value: JSON.parse(r.value) as Record<string, unknown>, updatedAt: r.updated_at },
+      { value: jsonColumn(r.value) as Record<string, unknown>, updatedAt: r.updated_at },
     ]),
   );
 }

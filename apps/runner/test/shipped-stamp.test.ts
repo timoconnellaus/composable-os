@@ -6,10 +6,11 @@
 // packs are still installed on first use.
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { HOST_ONLY_META } from "@composable-os/db/sql-export";
+import { HOST_ONLY_META } from "@composable-os/db/postgres-transfer";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import Runner, { ClientRunner } from "../src/index.ts";
+import Runner, { ClientRunner } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 
 /**
@@ -46,8 +47,7 @@ const onAnotherHost = (): Env => ({
 const outcomes = (results: { id: string; outcome: string }[]) =>
   Object.fromEntries(results.map((r) => [r.id, r.outcome]));
 
-const stamp = () =>
-  env.DB.prepare("SELECT value FROM core_meta WHERE key = ?").bind(SHIPPED_STAMP_KEY).first();
+const stamp = () => rawSql.first("SELECT value FROM core_meta WHERE key = ?", SHIPPED_STAMP_KEY);
 
 beforeAll(async () => {
   await createAdmin();
@@ -70,13 +70,11 @@ describe("installShipped's record of the last install", () => {
   });
 
   it("installs again when the extensions table changed since (an admin's rollback)", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_extensions WHERE source = 'shipped' ORDER BY id LIMIT 1",
-    ).all<{ id: string }>();
+    );
     const id = results[0]?.id as string;
-    await env.DB.prepare("UPDATE core_extensions SET commit_oid = 'rolled-back' WHERE id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET commit_oid = 'rolled-back' WHERE id = ?", id);
     // The record no longer matches: the full path runs, and needs the workspace object.
     await expect(new ClientRunner(withoutWorkspace(), env).installShipped()).rejects.toThrow(
       "the workspace object was called",
@@ -96,13 +94,11 @@ describe("installShipped's record of the last install", () => {
   });
 
   it("records nothing when an install failed, so the next one tries again", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_extensions WHERE source = 'shipped' ORDER BY id LIMIT 1",
-    ).all<{ id: string }>();
+    );
     const id = results[0]?.id as string;
-    await env.DB.prepare("UPDATE core_extensions SET commit_oid = 'rolled-back' WHERE id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET commit_oid = 'rolled-back' WHERE id = ?", id);
     // The pack's own install fails (no Worker Loader to check it with): no record is written.
     const noLoader = { ...env, LOADER: withoutWorkspace().LOADER };
     const failed = await new ClientRunner(noLoader, env).installShipped();
@@ -121,9 +117,9 @@ describe("installShipped's record of the last install", () => {
     await new ClientRunner(there, env).installShipped();
     // Every shipped pack's code is there at its installed commit. (Its outcome may be
     // `unchanged`: a commit made in the same second with the same identity has the same id.)
-    const { results: rows } = await env.DB.prepare(
+    const rows = await rawSql.all<{ id: string; commit_oid: string }>(
       "SELECT id, commit_oid FROM core_extensions WHERE source = 'shipped'",
-    ).all<{ id: string; commit_oid: string }>();
+    );
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) {
       const files = await there.EXTENSION_WORKSPACE.getByName("workspace").files(

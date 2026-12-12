@@ -1,4 +1,4 @@
-// organisation.* operations, end to end through the pipeline on real D1.
+// organisation.* operations, end to end through the pipeline on real Postgres.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,

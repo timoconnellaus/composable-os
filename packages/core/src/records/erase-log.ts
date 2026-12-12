@@ -1,7 +1,7 @@
 // What survives outside the live database after an erase (ADR 0320):
 //
 // - The erase log: one R2 object per erase (`erase-log/<at>-<uuid>.json`), holding only SHA-256
-//   hashes of the erased record ids and addresses and the time. R2 is not part of D1's Time
+//   hashes of the erased record ids and addresses and the time. R2 is not part of the database's
 //   Travel, so after a restore `erasure.reapply` reads the log, finds live records whose id hashes
 //   match and erases them again, and puts the addresses back on the erased-address list.
 //   `erasure.allowAddress` appends an `allow` entry, so a re-apply keeps that decision.

@@ -1,6 +1,7 @@
-// Routines on the engine (ADR 0343), through real D1, the dispatcher and Workflows: a schedule's
+// Routines on the engine (ADR 0343), through real Postgres, the dispatcher and Workflows: a schedule's
 // run, plain and Jev gates before anything is sent, a record trigger's conditions as its owner,
 // the kill switch, snooze, a deactivated owner, and the message queued for cos-app.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -11,6 +12,7 @@ import {
   type RoutineDeliveryMessage,
   routineDefinitionSchema,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import {
@@ -153,7 +155,7 @@ describe("the checks step", () => {
     const checked = await checkRoutineRun(env, params, judges("meets"));
     expect(checked.deliver).toBe(true);
     const row = await runRow(params.runId);
-    expect(JSON.parse(row?.report as string)).toEqual({ routine: { checks: [] } });
+    expect(jsonColumn(row?.report as string)).toEqual({ routine: { checks: [] } });
   });
 
   it("stops before anything is sent when a snooze is on", async () => {
@@ -205,7 +207,7 @@ describe("the checks step", () => {
     expect(checked.deliver).toBe(false);
     expect(said.calls).toHaveLength(1);
     const row = await runRow(params.runId);
-    const report = JSON.parse(row?.report as string) as { routine: { checks: unknown[] } };
+    const report = jsonColumn(row?.report as string) as { routine: { checks: unknown[] } };
     expect(report.routine.checks).toMatchObject([
       { kind: "plain", passed: true },
       { kind: "jev", text: "they sound keen", passed: false },

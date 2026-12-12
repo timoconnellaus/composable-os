@@ -12,6 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
+| `home` | Team home | [rostering-home](/reference/blocks/rostering-home/) (`TeamHome`) | `team`, 5 | [timeWaiting](/packs/rostering/tools/#timewaiting), [leavePending](/packs/rostering/tools/#leavepending) |   |
 | `roster` | Roster | [rostering-week](/reference/blocks/rostering-week/) (`RosterWeek`) | `team`, 10 | [week](/packs/rostering/tools/#week) |   |
 | `myShifts` | My shifts | [rostering-checklist](/reference/blocks/rostering-checklist/) (`MyShiftsWithChecklist`) | `team`, 20 | [mine](/packs/rostering/tools/#mine), [offer](/packs/rostering/tools/#offer) |   |
 | `offers` | Offers | [rostering-offers](/reference/blocks/rostering-offers/) (`OffersToMe`) | `team`, 30 | [offers](/packs/rostering/tools/#offers), [take](/packs/rostering/tools/#take) |   |
@@ -21,6 +22,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | `team`, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
 | `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | `team`, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
 | `pay` | Pay | [rostering-pay](/reference/blocks/rostering-pay/) (`Pay`) | `team`, 90 | [periods](/packs/rostering/tools/#periods), [lock](/packs/rostering/tools/#lock) |   |
+| `settings` | Team settings | [rostering-settings](/reference/blocks/rostering-settings/) (`TeamSettings`) | `team`, 100 | [setPattern](/packs/rostering/tools/#setpattern) writes `rostering.duty` |   |
 | `checklists` | Checklists | [rostering-checklists](/reference/blocks/rostering-checklists/) (`ChecklistRuns`) | `team`, 85 | [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect) |   |
 
 ## Blocks
@@ -44,6 +46,12 @@ Web. A shift's checklist (stage 45 step 4b, ADR 0650), for the `shiftExtra` slot
 Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: every checklist run in a range of dates, by checklist and then by date, each with its shift, its person, whether it is open, done, missed or cancelled, how many steps were ticked, how many were ticked for the person by someone else, and the steps nobody ticked when it was missed. [The block](/reference/blocks/rostering-checklists/).
 
 <img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1786" loading="lazy" decoding="async" />
+
+### rostering-home
+
+Web. Team home (stage 96 step 4): what the team needs from the office today. [The block](/reference/blocks/rostering-home/).
+
+<img class="cos-screen" src="/screens/rostering-home.png" alt="rostering-home, drawn with dummy data" width="1440" height="1045" loading="lazy" decoding="async" />
 
 ### rostering-my-availability
 
@@ -123,8 +131,20 @@ Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kin
 
 <img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="462" loading="lazy" decoding="async" />
 
+### rostering-settings
+
+Web. Team settings (Tradies' Team slice): how the roster, timesheets and pay periods work, as sentences whose choices are Rostering's settings, then the duties. [The block](/reference/blocks/rostering-settings/).
+
+<img class="cos-screen" src="/screens/rostering-settings.png" alt="rostering-settings, drawn with dummy data" width="1024" height="1041" loading="lazy" decoding="async" />
+
+### rostering-time
+
+Web. Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer than rostered, shorter than rostered and as rostered. [The block](/reference/blocks/rostering-time/).
+
+<img class="cos-screen" src="/screens/rostering-time.png" alt="rostering-time, drawn with dummy data" width="1440" height="611" loading="lazy" decoding="async" />
+
 ### rostering-week
 
 Web. The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown. [The block](/reference/blocks/rostering-week/).
 
-<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="1004" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="988" loading="lazy" decoding="async" />

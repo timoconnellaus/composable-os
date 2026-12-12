@@ -53,11 +53,11 @@ export const leadsDashboard: DashboardDeclaration = {
       type: "kpi",
       title: "Converted this month",
       description: "Leads converted into deals since the start of this month.",
-      sql: [
-        "SELECT count(*) AS value, strftime('%Y-%m-01', :today) AS month_start",
-        "FROM rec_x_leads_lead l",
-        `WHERE l.status = 'converted' AND l.converted_at >= strftime('%Y-%m-01', :today) AND ${OWNER}`,
-      ].join("\n"),
+      sql: `SELECT count(*) AS value,
+  to_char(date_trunc('month', CAST(:today AS date)), 'YYYY-MM-DD') AS month_start
+FROM rec_x_leads_lead l
+WHERE l.status = 'converted' AND l.converted_at >= date_trunc('month', CAST(:today AS date))
+  AND (:owner IS NULL OR l.owner = :owner)`,
       mapping: { value: "value" },
       options: { compare: false },
       clickThrough: {
@@ -137,12 +137,10 @@ export const leadsDashboard: DashboardDeclaration = {
       id: "per-week",
       type: "line",
       title: "Leads created per week",
-      sql: [
-        "SELECT date(l.created_at, '-6 days', 'weekday 1') AS week, count(*) AS leads",
-        "FROM rec_x_leads_lead l",
-        `WHERE ${CREATED} AND ${OWNER}`,
-        "GROUP BY week ORDER BY week",
-      ].join("\n"),
+      sql: `SELECT to_char(date_trunc('week', l.created_at), 'YYYY-MM-DD') AS week, count(*) AS leads
+FROM rec_x_leads_lead l
+WHERE l.created_at >= :created_from AND l.created_at < :created_to AND (:owner IS NULL OR l.owner = :owner)
+GROUP BY date_trunc('week', l.created_at) ORDER BY week`,
       mapping: { x: "week", y: "leads" },
       layout: { w: 6, h: 3 },
     },

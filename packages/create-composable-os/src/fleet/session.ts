@@ -7,6 +7,7 @@
 // another command holds it, this one is refused before it changes anything. The row is renewed
 // with each call and given back when the command ends; a command that was killed holds it until
 // its time runs out, or until the operator takes it over deliberately (`--take-over`).
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import {
   holdsOperatorSession,
   releaseOperatorSession,
@@ -28,7 +29,7 @@ export interface SessionOptions {
 
 /** The operator's Worker for one command: opened, and the session taken, on its first call. */
 export function lazyOperator(
-  registry: D1Database,
+  registry: RegistryStatements,
   open: (session: {
     /** Whether this run still holds the session (taken over by another: false). */
     stillHolds(): Promise<boolean>;

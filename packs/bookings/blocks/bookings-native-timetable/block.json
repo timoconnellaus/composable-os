@@ -12,8 +12,16 @@
     "me.agreements.due",
     "me.agreements.accept"
   ],
-  "files": ["timetable-screen.tsx", "LICENSE"],
-  "dependsOn": ["native-base", "native-agree"],
+  "files": [
+    "timetable-screen.tsx",
+    "bookings-screen.tsx",
+    "classes-view.tsx",
+    "class-view.tsx",
+    "bookings-view.tsx",
+    "booking-view.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["native-agree", "native-base"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

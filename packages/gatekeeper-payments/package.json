@@ -13,7 +13,7 @@
   "scripts": {
     "build": "wrangler deploy --dry-run --outdir dist",
     "types": "wrangler types",
-    "typecheck": "wrangler types --check && tsc --noEmit",
+    "typecheck": "wrangler types --check && tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

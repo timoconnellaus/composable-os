@@ -1,12 +1,6 @@
-// Stage 56 step 2 (ADR 0833): note kinds and their templates. Every staff account reads the kinds;
-// a person holding notes:manage keeps them. A note has a kind (Note when none is given, and every
-// note held before kinds), starts at its kind's level and is never below its lowest, for every
-// writer (the operations, and migration 1232's triggers behind them). A kind's template fills the
-// note's body from its sections. An AI may draft a kind's name and template, which waits for a
-// person who holds notes:manage, and never sets its levels or retires one.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invoke, PendingApprovalError } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -94,9 +88,7 @@ describe("the kinds that ship", () => {
     ).toBe("note_kind_default");
     // The database holds it too, whatever writes.
     await expect(
-      env.DB.prepare(
-        "UPDATE core_note_kind SET lowest_level = 'coaches' WHERE id = 'nkd_note'",
-      ).run(),
+      rawSql.run("UPDATE core_note_kind SET lowest_level = 'coaches' WHERE id = 'nkd_note'"),
     ).rejects.toThrow();
   });
 });
@@ -127,12 +119,13 @@ describe("a note written from a kind", () => {
     });
     expect(note.body).toBe(`**Worked on**\n\nFront ${word}\n\n**Next time**\n\nHeavier`);
     // The template's text is in no audit row: the note is kept to the client's coaches.
-    const held = await env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
-         OR instr(coalesce(result, ''), ?1) > 0`,
-    )
-      .bind(word)
-      .first<{ n: number }>();
+    const held = await rawSql.first<{ n: number }>(
+      // strpos; the JSON columns as their text.
+      `SELECT COUNT(*) AS n FROM core_audit
+         WHERE ${"strpos"}(coalesce(CAST(input AS text), ''), ?1) > 0
+         OR ${"strpos"}(coalesce(CAST(result AS text), ''), ?1) > 0`,
+      word,
+    );
     expect(Number(held?.n)).toBe(0);
   });
 
@@ -219,7 +212,7 @@ describe("a note written from a kind", () => {
     ).toBe("note_below_kind");
     // And the database holds it against any writer.
     await expect(
-      env.DB.prepare("UPDATE core_activity SET level = 'staff' WHERE id = ?").bind(note.id).run(),
+      rawSql.run("UPDATE core_activity SET level = 'staff' WHERE id = ?", note.id),
     ).rejects.toThrow(/core_note_below_kind/);
   });
 
@@ -232,9 +225,7 @@ describe("a note written from a kind", () => {
     expect(note).toMatchObject({ kind: { id: "nkd_note", name: "Note" }, sections: null });
     expect(note.level).toBeUndefined();
     // A note a path wrote without one reads as a Note too.
-    await env.DB.prepare("UPDATE core_activity SET kind_id = NULL WHERE id = ?")
-      .bind(note.id)
-      .run();
+    await rawSql.run("UPDATE core_activity SET kind_id = NULL WHERE id = ?", note.id);
     const again = await invoke("activity.get", { id: note.id }, as(member));
     expect(again.kind).toEqual({ id: "nkd_note", name: "Note" });
   });
@@ -468,9 +459,10 @@ describe("the review's sequences (PR #434)", () => {
       as(member),
     );
     await invoke("person.erase", { id: erased.id }, as(admin));
-    const row = await env.DB.prepare("SELECT body, sections FROM core_activity WHERE id = ?")
-      .bind(note.id)
-      .first<{ body: string; sections: string }>();
+    const row = await rawSql.first<{ body: string; sections: string }>(
+      "SELECT body, sections FROM core_activity WHERE id = ?",
+      note.id,
+    );
     expect(row?.body).not.toContain(email);
     expect(row?.sections).not.toContain(email);
     const read = await invoke("activity.get", { id: note.id }, as(member));
@@ -491,10 +483,8 @@ describe("the review's sequences (PR #434)", () => {
       ).details?.rule,
     ).toBe("note_kind_default");
     await expect(
-      env.DB.prepare(
-        `UPDATE core_note_kind SET sections = '[{"key":"s","label":"S","hint":null,"required":true}]'
-         WHERE id = 'nkd_note'`,
-      ).run(),
+      rawSql.run(`UPDATE core_note_kind SET sections = '[{"key":"s","label":"S","hint":null,"required":true}]'
+         WHERE id = 'nkd_note'`),
     ).rejects.toThrow(/core_note_kind_default/);
     const note = await invoke(
       "activity.log",

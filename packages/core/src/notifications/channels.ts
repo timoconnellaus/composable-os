@@ -6,7 +6,7 @@
 // (`email.internal` is auto-approvable for colleagues, ADR 0114). A pending action is `pending`
 // here, never an error.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { Kysely } from "kysely";
@@ -59,7 +59,7 @@ export async function resolveChannelTarget(
   if (row.status !== "active") return { problem: `The connection is ${row.status}` };
   let resources: { key?: unknown; pattern?: unknown }[] = [];
   try {
-    const parsed = JSON.parse(row.resources) as unknown;
+    const parsed = jsonColumn(row.resources) as unknown;
     if (Array.isArray(parsed)) resources = parsed as typeof resources;
   } catch {}
   const bound = resources.find(

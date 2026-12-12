@@ -26,6 +26,7 @@ import {
   tokenClaims,
 } from "../src/index.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -96,9 +97,10 @@ async function uploadVideo(name = "lesson.mp4", bytes = 2048) {
 async function readyVideo(name = "lesson.mp4") {
   const asked = await uploadVideo(name);
   const uid = String(stream.fake.calls.find((c) => c.method === "createUpload" && c.uid)?.uid);
-  const row = await env.DB.prepare("SELECT stream_uid FROM core_media WHERE id = ?")
-    .bind(asked.item.id)
-    .first<{ stream_uid: string }>();
+  const row = await rawSql.first<{ stream_uid: string }>(
+    "SELECT stream_uid FROM core_media WHERE id = ?",
+    asked.item.id,
+  );
   expect(row?.stream_uid).toBeTruthy();
   stream.fake.finish(String(row?.stream_uid));
   void uid;
@@ -157,9 +159,9 @@ describe("uploading a video (criterion 2)", () => {
     const uid = String(made?.uid);
     expect(stream.fake.video(uid)?.requireSignedURLs).toBe(true);
     // The audit log holds the item, never the one-time address.
-    const audit = await env.DB.prepare(
-      "SELECT result FROM core_audit WHERE operation = 'media.videoUpload' ORDER BY at DESC LIMIT 1",
-    ).first<{ result: string }>();
+    const audit = await rawSql.first<{ result: string }>(
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'media.videoUpload' ORDER BY at DESC LIMIT 1",
+    );
     expect(audit?.result).toContain(asked.item.id);
     expect(audit?.result ?? "").not.toContain("/upload/");
 
@@ -439,9 +441,10 @@ describe("signed playback (criterion 3)", () => {
     const pending = await uploadVideo("pending-play.mp4");
     expect((await play(pending.item.id, "staff")).ok).toBe(false);
     const failed = await uploadVideo("broken.mp4");
-    const row = await env.DB.prepare("SELECT stream_uid FROM core_media WHERE id = ?")
-      .bind(failed.item.id)
-      .first<{ stream_uid: string }>();
+    const row = await rawSql.first<{ stream_uid: string }>(
+      "SELECT stream_uid FROM core_media WHERE id = ?",
+      failed.item.id,
+    );
     stream.fake.finish(String(row?.stream_uid), { failed: "ERR_MALFORMED_VIDEO" });
     const refreshed = await invoke("media.videoRefresh", { id: failed.item.id }, context(admin));
     expect(refreshed).toMatchObject({ state: "failed", stateReason: "ERR_MALFORMED_VIDEO" });
@@ -469,9 +472,10 @@ describe("signed playback (criterion 3)", () => {
         clock: () => later,
       } as never),
     );
-    const queued = await env.DB.prepare("SELECT key FROM core_blob_deletion WHERE key = ?")
-      .bind(`stream/${uid}`)
-      .first();
+    const queued = await rawSql.first(
+      "SELECT key FROM core_blob_deletion WHERE key = ?",
+      `stream/${uid}`,
+    );
     expect(queued).not.toBeNull();
     expect(stream.fake.video(uid)).toBeTruthy();
     await drainAllBlobDeletions(db.query, {
@@ -480,9 +484,10 @@ describe("signed playback (criterion 3)", () => {
       delete: store.delete,
     });
     expect(stream.fake.video(uid)).toBeUndefined();
-    const left = await env.DB.prepare("SELECT key FROM core_blob_deletion WHERE key = ?")
-      .bind(`stream/${uid}`)
-      .first();
+    const left = await rawSql.first(
+      "SELECT key FROM core_blob_deletion WHERE key = ?",
+      `stream/${uid}`,
+    );
     expect(left).toBeNull();
   });
 });

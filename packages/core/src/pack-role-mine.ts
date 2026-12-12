@@ -22,7 +22,7 @@
 //   - a tool runs (its own calls are held in turn), and so do the account's own core operations
 //     (`screens.mine`, `ack.*`); every other operation is refused, whatever it names.
 // Nobody else is limited, and nothing is cached: the reach follows the records on the next call.
-import type { CoreDatabase } from "@composable-os/db";
+import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
@@ -49,6 +49,9 @@ const CHECKED: ReadonlySet<string> = new Set([
  * as record.get is, so a crew account starts the customer's page only for a record it reaches.
  */
 const RECORD_POINT_CALLS: ReadonlySet<string> = new Set([
+  // The People a reached record names, by name and primary phone (its own check reads only what
+  // the reach declares as contacts).
+  "record.contacts",
   "agreement.record.handover",
   "agreement.record.office",
   "agreement.record.acceptances",
@@ -82,6 +85,12 @@ export interface MineReach {
   readonly live?: { readonly field: string; readonly states: readonly string[] };
   /** A window around its own datetimes, in days either side. */
   readonly within?: { readonly from: string; readonly to?: string; readonly days: number };
+  /**
+   * The People of a reached record the role may reach by name and primary phone
+   * (`record.contacts`, the owner's decision of 2026-12-10): its relations to a Person and its
+   * party roles.
+   */
+  readonly contacts?: { readonly fields?: readonly string[]; readonly parties?: readonly string[] };
 }
 
 /** The limit one call carries: the account it is for, and the role's reach by object. */
@@ -98,13 +107,29 @@ const columnOf = (object: ObjectDefinition, name: string): string | null => {
   return field ? viewColumnOf(field) : null;
 };
 
+/** The handle a list's predicate is built for: it decides how a datetime is compared. */
+type Reached = CrmDb | Kysely<CoreDatabase>;
+
+/**
+ * A datetime (a column holding any ISO-8601 form, offsets included, or a bound ISO string) as an
+ * instant both sides compare as: a `timestamptz`.
+ */
+function instant(_db: Reached | undefined, value: RawBuilder<unknown>) {
+  return sql`CAST(${value} AS timestamptz)`;
+}
+
 /**
  * The ids of `objectName`'s records the account reaches, as a subquery, or null when the reach
  * names something the registry cannot read (fail closed: nothing). One SELECT: `through`, joined
  * along the path, its last relation's column. Bound: the account, the live states (at most
  * twenty) and the window's two ends.
  */
-function reachedIds(limit: MineLimit, objectName: string, now: number): RawBuilder<unknown> | null {
+function reachedIds(
+  limit: MineLimit,
+  objectName: string,
+  now: number,
+  db: Reached | undefined,
+): RawBuilder<unknown> | null {
   if (!Object.hasOwn(limit.reach, objectName)) return null;
   const reach = limit.reach[objectName] as MineReach;
   const through = getObject(reach.through);
@@ -141,7 +166,7 @@ function reachedIds(limit: MineLimit, objectName: string, now: number): RawBuild
       : sql``;
   const within =
     reach.within && from && to
-      ? sql` AND julianday(${sql.ref(`m0.${from}`)}) <= julianday(${new Date(now + reach.within.days * DAY_MS).toISOString()}) AND julianday(COALESCE(${sql.ref(`m0.${to}`)}, ${sql.ref(`m0.${from}`)})) >= julianday(${new Date(now - reach.within.days * DAY_MS).toISOString()})`
+      ? sql` AND ${instant(db, sql.ref(`m0.${from}`))} <= ${instant(db, sql`${new Date(now + reach.within.days * DAY_MS).toISOString()}`)} AND ${instant(db, sql`COALESCE(${sql.ref(`m0.${to}`)}, ${sql.ref(`m0.${from}`)})`)} >= ${instant(db, sql`${new Date(now - reach.within.days * DAY_MS).toISOString()}`)}`
       : sql``;
   return sql`SELECT ${selected} FROM ${sql.table(through.source)} AS m0${sql.join(joins, sql``)} WHERE ${sql.ref(`m0.${who}`)} = ${limit.userId}${live}${within}`;
 }
@@ -155,9 +180,10 @@ export function mineWhere(
   objectName: string,
   alias: string,
   now: number,
+  db?: Reached,
 ): RawBuilder<SqlBool> | undefined {
   if (!limit || !Object.hasOwn(limit.reach, objectName)) return undefined;
-  const ids = reachedIds(limit, objectName, now);
+  const ids = reachedIds(limit, objectName, now, db);
   if (!ids) return sql<SqlBool>`1 = 0`;
   return sql<SqlBool>`${sql.ref(`${alias}.id`)} IN (${ids})`;
 }
@@ -171,7 +197,7 @@ async function reachable(
   now: number,
 ): Promise<boolean> {
   const object = getObject(objectName);
-  const where = mineWhere(limit, objectName, "r", now);
+  const where = mineWhere(limit, objectName, "r", now, db);
   if (!object || !where) return false;
   const { rows } = await sql<{ found: number }>`
     SELECT 1 AS found FROM ${sql.table(object.source)} AS r WHERE r.id = ${id} AND ${where}
@@ -179,7 +205,7 @@ async function reachable(
   return rows.length > 0;
 }
 
-/** At most this many ids in one statement's IN list, well inside D1's 100 bound values. */
+/** At most this many ids in one statement's IN list, well inside the 100 bound values. */
 const IDS_A_STATEMENT = 50;
 
 /**
@@ -209,7 +235,7 @@ async function holdRelations(
   }
   for (const [to, ids] of named) {
     const target = getObject(to);
-    const where = mineWhere(limit, to, "r", now);
+    const where = mineWhere(limit, to, "r", now, db);
     const all = [...ids];
     if (!target || !where) throw new NotFoundError(to, all[0] as string);
     for (let i = 0; i < all.length; i += IDS_A_STATEMENT) {

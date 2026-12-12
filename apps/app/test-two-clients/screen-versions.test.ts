@@ -5,7 +5,6 @@
 // in its own client's part of the files binding.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { issueDeviceSession, newId, screenVersionFile } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { environmentFor } from "@composable-os/db/client-environment";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { screenVersionManifestOf, sha256OfBytes } from "@composable-os/sdk";
@@ -38,7 +37,7 @@ async function clientEnv(id: string): Promise<Env> {
 
 /** A staff admin of the client, signed in as `cos` signs in: a device token. */
 async function staffToken(c: { id: string; hostname: string }): Promise<string> {
-  const db = createCrmDb((await clientEnv(c.id)).DB);
+  const db = (await clientEnv(c.id)).DB;
   const userId = newId("user");
   const at = new Date().toISOString();
   await db.query
@@ -124,7 +123,7 @@ beforeAll(async () => {
 describe("one client's screen versions, out of another's reach (criterion 7)", () => {
   it("are stored in A's database and A's part of the files binding", async () => {
     const aEnv = await clientEnv(a.id);
-    const file = await screenVersionFile(createCrmDb(aEnv.DB).query, versionA, "index.html");
+    const file = await screenVersionFile(aEnv.DB.query, versionA, "index.html");
     expect(file).not.toBeNull();
     expect(await (await aEnv.BLOBS.get(file?.objectKey ?? ""))?.text()).toContain("A's screens");
     // The same key in B's part holds nothing.
@@ -144,7 +143,7 @@ describe("one client's screen versions, out of another's reach (criterion 7)", (
     const got = await op(b.hostname, tokenB, "screens.versionGet", { version: versionA });
     expect(got.body.error?.code).toBe("not_found");
     const bEnv = await clientEnv(b.id);
-    expect(await screenVersionFile(createCrmDb(bEnv.DB).query, versionA, "index.html")).toBeNull();
+    expect(await screenVersionFile(bEnv.DB.query, versionA, "index.html")).toBeNull();
   });
 
   it("cannot be referenced by B, even by naming the hashes A stored", async () => {

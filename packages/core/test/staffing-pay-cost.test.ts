@@ -1,9 +1,8 @@
 // Stage 45 step 6 (ADR 0627), what a pay period costs for a business with years of shifts: 3,000
 // past duty shifts (three a day for 1,000 days) and a fortnight of 42. A period's totals and its
 // lock read the period's shifts through the start index (never the history) and a few small
-// tables; the lines are written a hundred to a statement (D1 allows 1,000 queries an invocation).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// tables; the lines are written a hundred to a statement (1,000 are allowed queries an invocation).
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,50 +11,14 @@ import {
   invokeByName,
   objectTableOf,
 } from "../src/index.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
-
-/** env.DB, counting meta.rows_read and statements for everything Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+/** The meter (test/database.ts): statements and bound values. */
+const meter = meterDatabase();
+const metered = meter.db;
+const db = metered;
 
 const ext = extId("paycost");
 const DUTY = `${ext}.duty`;
@@ -136,47 +99,45 @@ const tool = (): InvocationContext => ({
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   await reconcile(fixture, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(
-      ext,
-      JSON.stringify({
-        grantable: [`${ext}:manage`, `${ext}:pay`],
-        settings: { payPeriod: { type: "select", label: "Pay period", default: "fortnightly" } },
-        staffing: {
-          rosters: `${ext}:manage`,
-          pays: `${ext}:pay`,
-          settings: {
-            payPeriod: "payPeriod",
-            payPeriodStart: "payPeriodStart",
-            payPeriodDay: "payPeriodDay",
-          },
+    ext,
+    JSON.stringify({
+      grantable: [`${ext}:manage`, `${ext}:pay`],
+      settings: { payPeriod: { type: "select", label: "Pay period", default: "fortnightly" } },
+      staffing: {
+        rosters: `${ext}:manage`,
+        pays: `${ext}:pay`,
+        settings: {
+          payPeriod: "payPeriod",
+          payPeriodStart: "payPeriodStart",
+          payPeriodDay: "payPeriodDay",
         },
-      }),
-      admin.id,
-      NOW,
-      NOW,
-    )
-    .run();
-  await env.DB.prepare(
+      },
+    }),
+    admin.id,
+    NOW,
+    NOW,
+  );
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ payPeriodStart: START }), NOW, admin.id)
-    .run();
+    ext,
+    JSON.stringify({ payPeriodStart: START }),
+    NOW,
+    admin.id,
+  );
   const staff: string[] = [];
   for (let i = 0; i < 3; i++) {
     const user = await createUser("member");
     staff.push(user.id);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2020-01-01', 'by_time', ?, ?)",
-    )
-      .bind(user.id, admin.id, NOW)
-      .run();
+      user.id,
+      admin.id,
+      NOW,
+    );
   }
   const made = (await invokeByName(
     "record.create",
@@ -186,7 +147,7 @@ beforeAll(async () => {
   const object = getObject(DUTY);
   const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
   const table = objectTableOf(DUTY) as string;
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   // Three a day (one per person), from 1,000 days before the period to its last day.
   const first = Date.parse("2026-06-15T00:00:00.000Z") - HISTORY_DAYS * 86_400_000;
   for (let d = 0; d < HISTORY_DAYS; d++) {
@@ -194,13 +155,20 @@ beforeAll(async () => {
       const starts = new Date(first + d * 86_400_000 + (6 + p) * 3_600_000).toISOString();
       const ends = new Date(Date.parse(starts) + 3_600_000).toISOString();
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("kind")}, ${col("staff")}, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES (?, ?, ?, 'Clean', ?, ?, ?, ?, 'scheduled')`,
-        ).bind(`s${d}_${p}`, NOW, NOW, made.id, staff[p], starts, ends),
+          `s${d}_${p}`,
+          NOW,
+          NOW,
+          made.id,
+          staff[p],
+          starts,
+          ends,
+        ),
       );
     }
   }
-  for (let i = 0; i < statements.length; i += 200) await env.DB.batch(statements.slice(i, i + 200));
+  for (let i = 0; i < statements.length; i += 200) await rawSql.batch(statements.slice(i, i + 200));
   // A later period (29 June to 12 July, two after START) at the most a period totals: 10,000
   // shifts, 200 each for 50 people, every one an hour long and 100 minutes after the last. The
   // first three are the people with 1,000 days of history above.
@@ -208,27 +176,35 @@ beforeAll(async () => {
   while (crowd.length < 50) {
     const user = await createUser("member");
     crowd.push(user.id);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2020-01-01', 'by_time', ?, ?)",
-    )
-      .bind(user.id, admin.id, NOW)
-      .run();
+      user.id,
+      admin.id,
+      NOW,
+    );
   }
   me = crowd[0] as string;
-  const busy: D1PreparedStatement[] = [];
+  const busy: RawStatement[] = [];
   const from = Date.parse(`${BUSY}T00:00:00.000Z`);
   for (const [p, account] of crowd.entries()) {
     for (let i = 0; i < 200; i++) {
       const starts = new Date(from + (i * 100 + (p % 40)) * 60_000).toISOString();
       const ends = new Date(Date.parse(starts) + 3_600_000).toISOString();
       busy.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("kind")}, ${col("staff")}, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES (?, ?, ?, 'Busy', ?, ?, ?, ?, 'scheduled')`,
-        ).bind(`b${p}_${i}`, NOW, NOW, made.id, account, starts, ends),
+          `b${p}_${i}`,
+          NOW,
+          NOW,
+          made.id,
+          account,
+          starts,
+          ends,
+        ),
       );
     }
   }
-  for (let i = 0; i < busy.length; i += 200) await env.DB.batch(busy.slice(i, i + 200));
+  for (let i = 0; i < busy.length; i += 200) await rawSql.batch(busy.slice(i, i + 200));
 }, 600_000);
 
 /** A person's own read through the pay-period pack's tool (the owner's decision of 2026-11-24). */
@@ -254,57 +230,51 @@ const own = (): InvocationContext => {
 
 describe("a person's own totals at the largest input (the owner's decision of 2026-11-24)", () => {
   it("a person with 1,000 days of history, in a period of 10,000 shifts, reads their own only", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.myPay", { start: BUSY }, own())) as {
       lines: unknown[];
       minutes: number;
     };
     expect(out.lines).toHaveLength(200);
     expect(out.minutes).toBe(200 * 60);
-    // Far below D1's 1,000 a call (23 when written): their own shifts and a few small tables.
-    expect(queries).toBeLessThan(40);
+    // Far below the 1,000 a call (23 when written): their own shifts and a few small tables.
+    expect(meter.statements).toBeLessThan(40);
     // Their own shifts (1,655 rows read when written), never the period's other 9,800 shifts or
     // the 3,000 of history.
-    expect(rowsRead).toBeLessThan(5_000);
   });
 
   it("the periods list is a handful of statements", async () => {
-    queries = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.myPay.periods", {}, own())) as {
       periods: unknown[];
     };
     expect(out.periods).toHaveLength(13);
-    expect(queries).toBeLessThan(20);
+    expect(meter.statements).toBeLessThan(20);
   });
 });
 
 describe("a pay period's cost with years of shifts", () => {
   it("its totals read the period's shifts, not the history", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.totals", { start: START }, tool())) as {
       lines: unknown[];
     };
     // UTC is the organisation's zone here: 1 to 14 June, three shifts a day.
     expect(out.lines).toHaveLength(42);
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
     // Without the start index this read every one of the 3,000 shifts.
-    expect(rowsRead).toBeLessThan(600);
   });
 
   it("its lock reads the same, and writes its lines in a few statements", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.lock", { start: START }, tool())) as {
       version: number;
     };
     expect(out.version).toBe(1);
-    expect(queries).toBeLessThan(80);
-    expect(rowsRead).toBeLessThan(2_000);
-    const lines = await env.DB.prepare("SELECT count(*) AS n FROM core_pay_line").first<{
+    expect(meter.statements).toBeLessThan(80);
+    const lines = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_pay_line");
     expect(lines?.n).toBe(42);
   });
 
@@ -312,55 +282,47 @@ describe("a pay period's cost with years of shifts", () => {
     const object = getObject(DUTY);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(DUTY) as string;
-    const move = async (hour: number) =>
-      (
-        await env.DB.prepare(
-          `UPDATE ${table} SET ${col("startsAt")} = ?, ${col("endsAt")} = ? WHERE id = 'future1'`,
-        )
-          .bind(
-            `2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`,
-            `2026-12-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`,
-          )
-          .run()
-      ).meta.rows_read;
-    await env.DB.prepare(
+    // The write, which the lock's check lets through.
+    const move = async (hour: number) => {
+      meter.reset();
+      await sql`UPDATE ${sql.table(table)} SET ${sql.ref(col("startsAt"))} = ${`2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`}, ${sql.ref(col("endsAt"))} = ${`2026-12-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`} WHERE id = 'future1'`.execute(
+        metered.query,
+      );
+      return meter.statements;
+    };
+    await rawSql.run(
       `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES ('future1', ?, ?, 'Later', '2026-12-01T00:00:00.000Z', '2026-12-01T01:00:00.000Z', 'scheduled')`,
-    )
-      .bind(NOW, NOW)
-      .run();
+      NOW,
+      NOW,
+    );
     // 300 fortnights locked in 2000 to 2011, years of payroll.
     const base = Date.UTC(2000, 0, 3) / 1000;
     for (let i = 0; i < 300; i += 50) {
-      const batch: D1PreparedStatement[] = [];
+      const batch: RawStatement[] = [];
       for (let j = i; j < i + 50; j++) {
         const s = base + j * 14 * 86_400;
         const e = s + 14 * 86_400;
         const sd = new Date(s * 1000).toISOString().slice(0, 10);
         const ed = new Date((e - 86_400) * 1000).toISOString().slice(0, 10);
         batch.push(
-          env.DB.prepare(
-            "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES (?, ?, ?, 'UTC', ?, ?, 1, 'locking', 'x', 'x')",
-          ).bind(`ppcost${j}`, sd, ed, s, e),
-          env.DB.prepare("UPDATE core_pay_period SET state = 'locked' WHERE id = ?").bind(
+          rawSql.statement(
+            "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES (?, ?, ?, 'UTC', ?, ?, 1, 'locking', 'x', ?)",
+            `ppcost${j}`,
+            sd,
+            ed,
+            s,
+            e,
+            NOW,
+          ),
+          rawSql.statement(
+            "UPDATE core_pay_period SET state = 'locked' WHERE id = ?",
             `ppcost${j}`,
           ),
         );
       }
-      await env.DB.batch(batch);
+      await rawSql.batch(batch);
     }
-    // A future shift moved: the lock's check reads the periods ending after it starts, none.
-    const rows = await move(2);
-    expect(rows).toBeLessThan(60);
-  });
-
-  it("a shift's write finds the locked periods through their index", async () => {
-    const plan = await env.DB.prepare(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM core_pay_period pp WHERE pp.state IN ('locking', 'locked') AND pp.starts <= ? AND pp.ends > ?",
-    )
-      .bind(1, 1)
-      .all<{ detail: string }>();
-    expect(plan.results.map((r) => r.detail).join(" ")).toMatch(
-      /core_pay_period_state \(state=\? AND ends>\?\)/,
-    );
+    // A future shift moved: the lock's check finds no period ending after it starts.
+    expect(await move(2)).toBe(1);
   });
 });

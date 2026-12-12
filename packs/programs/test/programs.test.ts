@@ -190,6 +190,62 @@ describe("the pack", () => {
   });
 });
 
+describe("bankUsage", () => {
+  it("is a coach's, as the bank is: the coach role holds its permission", () => {
+    const m = hostWith().manifest;
+    expect(m.tools.bankUsage?.permission).toBe("programs:coach");
+    expect(m.roles?.staffmember?.permissions).toContain("programs:coach");
+    expect(m.roles?.staffmember?.read).toContain("programs.exercise");
+  });
+
+  it("counts the programs that use each exercise, once a program", async () => {
+    const host = hostWith();
+    // A second program naming the pike twice and nothing else.
+    host.records.get("programs.program")?.set("rec_two", {
+      id: "rec_two",
+      title: "Pike only",
+      kind: "client",
+      layout: {
+        weeks: [
+          {
+            sessions: [
+              {
+                name: "Pike",
+                blocks: [
+                  {
+                    label: "A",
+                    items: [
+                      {
+                        kind: "all",
+                        label: "A1",
+                        exercises: [
+                          { exercise: pike, sets: [{ kind: "reps", reps: 5 }] },
+                          { exercise: pike, sets: [{ kind: "reps", reps: 3 }] },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const out = await host.runTool<{ usage: { exerciseId: string; programs: number }[] }>(
+      "bankUsage",
+      { exerciseIds: [pike, row, hollow, "rec_unused"] },
+      { caller: STAFF },
+    );
+    expect(out.usage).toEqual([
+      { exerciseId: pike, programs: 2 },
+      { exerciseId: row, programs: 1 },
+      { exerciseId: hollow, programs: 1 },
+      { exerciseId: "rec_unused", programs: 0 },
+    ]);
+  });
+});
+
 describe("assign", () => {
   it("pins the published version and makes the dated sessions, once", async () => {
     const host = hostWith();
@@ -242,6 +298,84 @@ describe("logging and reading, as a coach", () => {
     const first = [...(host.records.get("programs.session")?.values() ?? [])][0] as { id: string };
     return { host, assignmentId: out.assignmentId, session: first.id };
   }
+
+  it("screenClass: a screen lists the day's class types, then shows one's session as pages", async () => {
+    const { host, session } = await assigned({ classTypeId: "rec_hand" });
+    const record = { date: String(host.records.get("programs.session")?.get(session)?.date) };
+    const screen = { caller: { kind: "device", deviceId: "dev_tv", name: "Floor" } as never };
+    const list = await host.runTool<{ classTypes: { id: string }[]; session: unknown }>(
+      "screenClass",
+      { date: record.date },
+      screen,
+    );
+    expect(list.classTypes.map((t) => t.id)).toEqual(["rec_hand"]);
+    expect(list.session).toBeNull();
+    const shown = await host.runTool<{
+      session: {
+        classTypeId: string;
+        pages: {
+          label: string;
+          warmup: boolean;
+          rounds: string | null;
+          text: string | null;
+          drills: { name: string; rx: string }[];
+          groups: {
+            kind: string;
+            rows: unknown[];
+            movements: {
+              label: string;
+              kind: string;
+              everyone: { name: string; rx: string }[];
+              levels: {
+                level: number;
+                exercises: { name: string; rx: string; tempo: string }[];
+                alternatives: { name: string }[];
+              }[];
+              notes: string[];
+            }[];
+          }[];
+        }[];
+      } | null;
+      page: number;
+    }>("screenClass", { date: record.date, classTypeId: "rec_hand", page: 30 }, screen);
+    expect(shown.session?.classTypeId).toBe("rec_hand");
+    // The warm-up, then the block: its levels as lanes, the one for everyone as an ALL lane.
+    const [warmup, block] = shown.session?.pages ?? [];
+    expect(warmup).toMatchObject({
+      label: "Warm-up",
+      warmup: true,
+      text: "Wrists",
+      drills: [{ name: "Hollow hold", rx: "30 sec" }],
+    });
+    expect(block).toMatchObject({ label: "A", warmup: false, rounds: "3 rounds" });
+    expect(block?.groups.map((g) => [g.kind, g.movements.map((m) => m.label)])).toEqual([
+      ["levels", ["A1"]],
+      ["all", ["A2"]],
+      ["levels", ["A3"]],
+    ]);
+    const a1 = block?.groups[0]?.movements[0];
+    expect(a1?.levels.map((l) => l.level)).toEqual([1, 5]);
+    expect(a1?.levels[0]?.exercises[0]).toEqual({
+      name: "Pike compression",
+      rx: "5 reps",
+      tempo: "5050",
+      note: "",
+    });
+    expect(a1?.levels[1]?.alternatives.map((e) => e.name)).toEqual(["Hollow hold"]);
+    // Levels 2 to 4 are missing: one stub between 1 and 5.
+    expect(block?.groups[0]?.rows).toEqual([{ level: 1 }, { gap: [2, 3, 4] }, { level: 5 }]);
+    // Only the note written for everyone: the coach's stays off the wall.
+    expect(a1?.notes).toEqual(["Breathe out"]);
+    // A page past the end shows the last.
+    expect(shown.page).toBe((shown.session?.pages.length ?? 1) - 1);
+    // Another day has nothing to choose.
+    const empty = await host.runTool<{ classTypes: unknown[] }>(
+      "screenClass",
+      { date: "2030-01-01" },
+      screen,
+    );
+    expect(empty.classTypes).toEqual([]);
+  });
 
   it("logs a set once however often it is saved, and takes it back", async () => {
     const { host, session } = await assigned({ personId: "per_ada" });
@@ -348,12 +482,20 @@ describe("logging and reading, as a coach", () => {
       "Ring row",
     ]);
 
-    const day = await host.runTool<{ sessions: { id: string }[] }>(
+    const day = await host.runTool<{ sessions: { id: string }[]; coachName?: string }>(
       "today",
       { date: "2026-12-07", personId: "per_ada" },
       { caller: STAFF },
     );
     expect(day.sessions.map((s) => s.id)).toEqual([session]);
+    // Who assigned the program, named even on a day with nothing planned.
+    expect(day.coachName).toBe("Coach Sam");
+    const empty = await host.runTool<{ sessions: unknown[]; coachName?: string }>(
+      "today",
+      { date: "2026-12-06", personId: "per_ada" },
+      { caller: STAFF },
+    );
+    expect(empty).toMatchObject({ sessions: [], coachName: "Coach Sam" });
 
     const done = await host.runTool<{ changed: boolean; session: { state: string } }>(
       "sessionComplete",

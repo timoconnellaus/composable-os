@@ -5,11 +5,11 @@
 // reads it back. This runner has no AI configured, so the draft reads the brief without a model:
 // the model role is asked for and its refusal is the fallback (what never runs here is a real
 // model reading a brief).
-import { env } from "cloudflare:workers";
 import type { ActingUser } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ProgramData } from "../../../packs/programs/program-data.ts";
 import { BANK, PROGRAM as DATA } from "../../../packs/programs/test/program.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, unique } from "./helpers.ts";
 import {
   create,
@@ -57,11 +57,10 @@ describe("the assistant's draft (criterion 8)", () => {
     const refs = refsOf(program.values.layout);
     expect(refs.length).toBeGreaterThan(0);
     for (const id of refs) expect(Object.values(bank)).toContain(id);
-    const versions = await env.DB.prepare(
+    const versions = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(out.programId)
-      .first<{ n: number }>();
+      out.programId,
+    );
     expect(versions?.n).toBe(0);
     // Asked by the assistant: it drafts, and asks for what it drafted to be published. The
     // request waits for a person (criterion 12, ADR 0480), who approves it.
@@ -79,11 +78,10 @@ describe("the assistant's draft (criterion 8)", () => {
     );
     expect(asked.code).toBe("pending_approval");
     const actionId = (asked.details as { actionId: string }).actionId;
-    const waiting = await env.DB.prepare(
+    const waiting = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(byAssistant.programId)
-      .first<{ n: number }>();
+      byAssistant.programId,
+    );
     expect(waiting?.n).toBe(0);
     await run("approval.approve", { actionIds: [actionId] }, staff(admin));
     const live = await run<{ version: number; requestedVia: string | null }>(
@@ -106,11 +104,10 @@ describe("a program as data (criterion 8)", () => {
   };
   const byKey = async (key: string) =>
     (
-      await env.DB.prepare(
+      await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM x_programs_program WHERE import_key = ? AND deleted_at IS NULL",
+        key,
       )
-        .bind(key)
-        .first<{ n: number }>()
     )?.n;
 
   it("saves a whole program with its exercises found in the bank, and reads it back as data", async () => {

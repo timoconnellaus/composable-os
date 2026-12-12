@@ -16,7 +16,7 @@
 // The kind `note` (key) is the kind of every note written without one, and of every note held
 // before kinds: it stays at `staff` and is never retired, so a note written without a kind (the
 // assistant's draft, an import) is read as notes always were.
-import type { NoteKindSection, NoteLevel } from "@composable-os/db";
+import { flag, jsonColumn, type NoteKindSection, type NoteLevel } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -89,11 +89,11 @@ function toKind(row: NoteKindRow): NoteKind {
     defaultLevel: row.default_level,
     lowestLevel: row.lowest_level,
     levels: levelsFrom(row.lowest_level),
-    sections: JSON.parse(row.sections) as NoteKindSection[],
-    filesAllowed: row.files_allowed === 1,
-    evidence: row.evidence === 1,
+    sections: jsonColumn(row.sections) as NoteKindSection[],
+    filesAllowed: flag(row.files_allowed),
+    evidence: flag(row.evidence),
     retentionYears: row.retention_years,
-    active: row.active === 1,
+    active: flag(row.active),
     position: row.position,
     updatedAt: row.updated_at,
   };

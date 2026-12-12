@@ -1,6 +1,7 @@
 // AC3 (stage 3a part): an extension cannot call an operation, or touch an object, outside its
 // declared permissions, and its calls are audited as actor `extension`. ("Widening permissions
 // creates a review" needs the approval queue: stage 3b.)
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { auditFor, call, createAdmin, install, source, unique } from "./helpers.ts";
 
@@ -76,7 +77,7 @@ describe("declared permissions", () => {
   it("audits allowed calls as actor extension with the extension's origin", async () => {
     const audits = await auditFor("record.create", `extension:${id}`);
     expect(audits.at(-1)).toMatchObject({ actor: "extension", outcome: "ok" });
-    expect(JSON.parse(audits.at(-1)?.origin ?? "{}")).toEqual({
+    expect(jsonColumn(audits.at(-1)?.origin ?? "{}")).toEqual({
       surface: "extension",
       extensionId: id,
     });

@@ -25,7 +25,6 @@ import {
   staffCodeEmail,
   staffInviteEmail,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { clientOf } from "@composable-os/db/client-environment";
 import { host } from "@composable-os/hosts/active";
@@ -44,9 +43,9 @@ export async function signInMailProblem(env: MailEnv): Promise<string | null> {
   const runtime = integrationRuntimeFor(env);
   if (!runtime) return "the integration host is not bound";
   const state = await signInMailState(
-    createCrmDb(env.DB).query,
+    env.DB.query,
     parseFloor(env.APPROVAL_FLOOR),
-    await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
+    await hostMailSenderInUse(env.DB.query, runtime),
   );
   return state.problem;
 }
@@ -65,8 +64,8 @@ export async function sendSignInCode(
   const runtime = integrationRuntimeFor(env);
   if (!runtime) throw new Error("The integration host is not bound");
   const target = await customerCodeTarget(
-    createCrmDb(env.DB).query,
-    await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
+    env.DB.query,
+    await hostMailSenderInUse(env.DB.query, runtime),
   );
   if ("problem" in target) throw new Error(target.problem);
   const call = signInMailCall(
@@ -119,8 +118,8 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
         const runtime = integrationRuntimeFor(env);
         if (!runtime) return "not_sent";
         const target = await customerCodeTarget(
-          createCrmDb(env.DB).query,
-          await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
+          env.DB.query,
+          await hostMailSenderInUse(env.DB.query, runtime),
         );
         if ("problem" in target) return "not_sent";
         const call = hostMailCall(
@@ -151,8 +150,8 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
         const runtime = integrationRuntimeFor(env);
         if (!runtime || !appOrigin) return "not_sent";
         const target = await customerCodeTarget(
-          createCrmDb(env.DB).query,
-          await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
+          env.DB.query,
+          await hostMailSenderInUse(env.DB.query, runtime),
         );
         if ("problem" in target) return "not_sent";
         const call = hostMailCall(

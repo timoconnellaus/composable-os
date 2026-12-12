@@ -8,7 +8,7 @@ editUrl: false
 
 ## update.apply
 
-Update this deployment to a release: pause automations, take a D1 Time Travel bookmark, run core migrations, switch all Workers together, smoke-check, resume. A failure rolls back to the installed release and restores the bookmark. Refused when preflight finds a blocker. Human admins only, never from AI or MCP; audited.
+Update this deployment to a release: the admin confirms the database provider's backup was taken just before (backupTaken), and the update is refused without it; then pause automations, run core migrations in one transaction, switch all Workers together, smoke-check, resume. A failed migration changes nothing; a failure after it redeploys the installed release and keeps the update's migrations. Refused when preflight finds a blocker. Human admins only, never from AI or MCP; audited.
 
 |  |  |
 | --- | --- |
@@ -23,6 +23,7 @@ Update this deployment to a release: pause automations, take a D1 Time Travel bo
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `version` | string | yes |   |   |
+| `backupTaken` | boolean |   |   | The database provider's backup was taken just before this update. Required: the update is refused without it |
 
 ### Output
 
@@ -118,7 +119,7 @@ Releases published on the deployment's channel (public GitHub Releases, cached f
 
 ## update.rollback
 
-Undo the last update: redeploy the release it replaced and restore the database to the bookmark taken before it (changes since then are lost). Human admins only; audited.
+Undo the last update: redeploy the release it replaced. No data is restored: after an update that applied migrations the admin first restores the database from the backup taken before it and confirms so (databaseRestored), and the rollback is refused without it. Human admins only; audited.
 
 |  |  |
 | --- | --- |
@@ -133,6 +134,7 @@ Undo the last update: redeploy the release it replaced and restore the database 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `runId` | string | yes |   |   |
+| `databaseRestored` | boolean |   |   | The database was restored from the backup taken before the update. Required after an update that applied migrations |
 
 ### Output
 

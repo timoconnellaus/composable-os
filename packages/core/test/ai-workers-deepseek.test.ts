@@ -3,7 +3,6 @@
 // the deployment's own Workers AI (no third-party key), and a role's thinking reaches the model as
 // its `reasoning_effort`, over the binding and over REST alike. No network: a fake binding and a
 // fake OpenAI-compatible server.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -20,6 +19,7 @@ import {
   WORKERS_DEEPSEEK_FLASH,
 } from "../src/index.ts";
 import { fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const REST = {
@@ -30,7 +30,7 @@ const REST = {
 };
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 describe("DeepSeek V4.1 Flash in the Workers AI catalogue", () => {

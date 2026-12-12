@@ -132,3 +132,8 @@ once-a-day rules limit what the window gives a thief more than its length does.
 
 **A constant, not a setting.** Identity and policy are not AI-configurable (AGENTS.md): changing
 the window or the rule is a code change and a review.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

@@ -1,7 +1,7 @@
 // Dashboard parameters (ADR 0057): dashboard filter values become named SQL parameters, and
-// named parameters become the positional `?NNN` the query.sql validator and D1 accept.
+// named parameters become the positional `?NNN` the query.sql validator and the reader accept.
 //
-// Date ranges always bind concrete ISO strings (all time is 0000… to 9999…), never NULL, so
+// Date ranges always bind concrete ISO strings (all time is 0001… to 9999…), never NULL, so
 // `created_at >= :date_from AND created_at < :date_to` stays an index range scan. `:now` is
 // truncated to the minute so a widget's cache key holds for the 60 s cache window. Date ranges
 // and `:today` are the business's, in the organisation's time zone (ADR 0871, issue #306).
@@ -19,7 +19,8 @@ import {
 export type ParamValue = string | number | null;
 export type ParamValues = Record<string, ParamValue>;
 
-export const ALL_TIME = { from: "0000-01-01T00:00:00.000Z", to: "9999-12-31T23:59:59.999Z" };
+// From the year 1: Postgres has no year 0, so "0000-…" is no `timestamptz` (stage 67 step 8).
+export const ALL_TIME = { from: "0001-01-01T00:00:00.000Z", to: "9999-12-31T23:59:59.999Z" };
 
 export interface DateWindow {
   from: string;

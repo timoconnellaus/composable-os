@@ -1,6 +1,6 @@
 // person.erase / organisation.erase: hard delete now, plus the sanctioned audit redaction
 // (ADR 0019). Ordinary updates and deletes of audit rows stay refused.
-import { env } from "cloudflare:workers";
+import { jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -10,8 +10,12 @@ import {
   type PendingApproval,
   PendingApprovalError,
 } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 import { insertActivity, insertTask } from "./fixtures.ts";
 import { auditChanges, context, createUser, setPreset, timeline, unique } from "./helpers.ts";
+
+/** A JSON column as its value: the parsed `jsonb`. */
+const json = (value: unknown) => jsonColumnOf(db, value);
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -22,15 +26,15 @@ beforeAll(async () => {
 });
 
 async function rowExists(table: string, id: string) {
-  return (await env.DB.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).bind(id).first()) !== null;
+  return (await rawSql.first(`SELECT 1 FROM ${table} WHERE id = ?`, id)) !== null;
 }
 
 async function auditFor(operation: string, userId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, string | null>>(
     "SELECT * FROM core_audit WHERE operation = ? AND user_id = ? ORDER BY at, id",
-  )
-    .bind(operation, userId)
-    .all<Record<string, string | null>>();
+    operation,
+    userId,
+  );
   return results;
 }
 
@@ -87,7 +91,7 @@ describe("person.erase", () => {
 
     // The record and everything it owned are gone; shared activities stay, unlinked.
     expect(await rowExists("core_person", person.id)).toBe(false);
-    const leftovers = await env.DB.prepare(
+    const leftovers = await rawSql.first(
       `SELECT
         (SELECT COUNT(*) FROM core_person_emails WHERE person_id = ?1) AS emails,
         (SELECT COUNT(*) FROM core_person_phones WHERE person_id = ?1) AS phones,
@@ -95,9 +99,8 @@ describe("person.erase", () => {
         (SELECT COUNT(*) FROM core_record_tags WHERE record_id = ?1) AS tags,
         (SELECT COUNT(*) FROM core_activity_links WHERE record_id = ?1) AS links,
         (SELECT COUNT(*) FROM core_search_docs WHERE record_id = ?1) AS search`,
-    )
-      .bind(person.id)
-      .first();
+      person.id,
+    );
     expect(leftovers).toEqual({
       emails: 0,
       phones: 0,
@@ -127,54 +130,51 @@ describe("person.erase", () => {
 
     // Audit rows: inputs, results and errors mentioning them are erased; who/when/what kept.
     const created = await auditFor("person.create", member.id);
-    const subjectCreate = created.find(
-      (r) => String(r.input) === '"[erased]"' && r.outcome === "ok",
-    );
-    expect(subjectCreate).toMatchObject({ result: '"[erased]"', actor: "human", risk: "write" });
+    const subjectCreate = created.find((r) => json(r.input) === "[erased]" && r.outcome === "ok");
+    expect({ ...subjectCreate, result: json(subjectCreate?.result) }).toMatchObject({
+      result: "[erased]",
+      actor: "human",
+      risk: "write",
+    });
     const failed = created.find((r) => r.outcome === "error");
-    expect(failed?.input).toBe('"[erased]"');
-    expect(JSON.parse(String(failed?.error))).toEqual({ code: "conflict", message: "[erased]" });
-    const bystanderRow = created.find((r) => String(r.result).includes(bystander.id));
-    expect(String(bystanderRow?.input)).toContain("Bystander");
-    expect((await auditFor("person.changeJob", member.id)).at(-1)?.input).toBe('"[erased]"');
+    expect(json(failed?.input)).toBe("[erased]");
+    expect(json(failed?.error)).toEqual({ code: "conflict", message: "[erased]" });
+    const bystanderRow = created.find((r) => JSON.stringify(json(r.result)).includes(bystander.id));
+    expect(JSON.stringify(json(bystanderRow?.input))).toContain("Bystander");
+    expect(json((await auditFor("person.changeJob", member.id)).at(-1)?.input)).toBe("[erased]");
     const blob = JSON.stringify(
-      (
-        await env.DB.prepare(
-          "SELECT a.input, a.result, a.error, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id",
-        ).all()
-      ).results,
+      await rawSql.all(
+        "SELECT a.input, a.result, a.error, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id",
+      ),
     );
     expect(blob).not.toContain(email);
     expect(blob).not.toContain("Hopper");
     expect(blob).not.toContain("+1 555 0100 999");
 
     // The erase itself is audited and its own row is intact.
-    expect((await auditFor("person.erase", admin.id)).at(-1)).toMatchObject({
+    const eraseRow = (await auditFor("person.erase", admin.id)).at(-1);
+    expect({ ...eraseRow, input: json(eraseRow?.input) }).toMatchObject({
       outcome: "ok",
       risk: "destructive",
-      input: JSON.stringify({ id: person.id }),
+      input: { id: person.id },
     });
-    const markers = await env.DB.prepare(
+    const markers = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_audit_redactions WHERE record_id = ? AND operation = 'person.erase' AND user_id = ?",
-    )
-      .bind(person.id, admin.id)
-      .first<{ n: number }>();
+      person.id,
+      admin.id,
+    );
     expect(markers?.n).toBe(result.auditRowsRedacted);
   });
 
   it("still refuses ordinary updates and deletes of audit rows afterwards", async () => {
     const person = await invoke("person.create", { displayName: unique("Tmp") }, context(member));
     await invoke("person.erase", { id: person.id }, context(admin));
-    const redacted = await env.DB.prepare(
+    const redacted = await rawSql.first<{ audit_id: string }>(
       "SELECT audit_id, change_id FROM core_audit_redactions WHERE record_id = ? AND audit_id IS NOT NULL",
-    )
-      .bind(person.id)
-      .first<{ audit_id: string }>();
+      person.id,
+    );
     const auditId = redacted?.audit_id ?? "";
-    const run = (sql: string, ...params: unknown[]) =>
-      env.DB.prepare(sql)
-        .bind(...params)
-        .run();
+    const run = (sql: string, ...params: unknown[]) => rawSql.run(sql, ...params);
     // A redacted row cannot be rewritten or un-erased.
     await expect(run("UPDATE core_audit SET input = '{}' WHERE id = ?", auditId)).rejects.toThrow(
       /append-only/,
@@ -329,18 +329,16 @@ describe("person.erase across activity, task, import and search", () => {
 
     const tokens = [tag, email, email2, name, person.id, "400 123 987", "400123987"];
     const searchDocs = async () =>
-      JSON.stringify(
-        (await env.DB.prepare("SELECT title, body FROM core_search_docs").all()).results,
-      ).toLowerCase();
+      JSON.stringify(await rawSql.all("SELECT title, body FROM core_search_docs")).toLowerCase();
     expect(await searchDocs()).toContain(email2);
     expect((await invoke("search.global", { query: tag }, context(member))).hits).not.toEqual([]);
     const storedTerms = async () =>
       (
-        await env.DB.prepare(
-          "SELECT COUNT(*) AS n FROM core_search_data WHERE instr(CAST(block AS TEXT), ?) > 0",
+        await rawSql.first<{ n: number }>(
+          // The generated words column (stage 67 step 6).
+          "SELECT COUNT(*) AS n FROM core_search_docs WHERE strpos(CAST(words AS text), ?) > 0",
+          tag,
         )
-          .bind(tag)
-          .first<{ n: number }>()
       )?.n;
     expect(await storedTerms()).toBeGreaterThan(0);
 
@@ -360,11 +358,9 @@ describe("person.erase across activity, task, import and search", () => {
 
     // Audit content: nothing identifies them. The erase's own row names the id it erased.
     const audit = JSON.stringify(
-      (
-        await env.DB.prepare(
-          "SELECT a.input, a.result, a.error, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id WHERE a.operation != 'person.erase'",
-        ).all()
-      ).results,
+      await rawSql.all(
+        "SELECT a.input, a.result, a.error, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id WHERE a.operation != 'person.erase'",
+      ),
     ).toLowerCase();
     for (const token of tokens) expect(audit).not.toContain(token.toLowerCase());
 
@@ -395,11 +391,10 @@ describe("person.erase and the approval queue", () => {
     return (error as PendingApprovalError).pending;
   }
   async function pendingRow(id: string) {
-    return env.DB.prepare(
+    return rawSql.first<Record<string, string>>(
       "SELECT input, reason, preview, simulated, status, status_reason FROM core_pending_action WHERE id = ?",
-    )
-      .bind(id)
-      .first<Record<string, string>>();
+      id,
+    );
   }
   const pendingFor = async (id: string) =>
     (await invoke("approval.pendingForRecord", { object: "person", ids: [id] }, context(member)))
@@ -470,7 +465,11 @@ describe("person.erase and the approval queue", () => {
         const stored = JSON.stringify(row).toLowerCase();
         expect(stored).not.toContain(email.toLowerCase());
         expect(stored).not.toContain(person.id.toLowerCase());
-        expect(row).toMatchObject({ input: '"[erased]"', reason: "[erased]", preview: "[]" });
+        expect({ ...row, input: json(row?.input), preview: json(row?.preview) }).toMatchObject({
+          input: "[erased]",
+          reason: "[erased]",
+          preview: [],
+        });
       }
       expect(await pendingRow(applied.actionId)).toMatchObject({ status: "applied" });
       expect(await pendingRow(update.actionId)).toMatchObject({

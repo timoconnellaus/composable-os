@@ -5,7 +5,6 @@
 // a visit in the Trash). A call carrying the limit (as a tool run the account started does) finds
 // no other record to change, creates no limited or naming record, changes no field deciding the
 // reach, and runs no other operation. The declaration's checks refuse what the host cannot hold.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -19,6 +18,7 @@ import {
   mineWhere,
   roleMineFor,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
@@ -172,15 +172,16 @@ beforeAll(async () => {
   member = await createUser("member");
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(m), admin.id, now, now)
-    .run();
+    ext,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
   for (const user of [crew, other]) {
-    await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-      .bind(ROLE, user.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", ROLE, user.id);
   }
   await jobWithVisit("tomorrow", 1, crew); // reached
   await jobWithVisit("lastWeek", -6, crew); // reached: within a week after

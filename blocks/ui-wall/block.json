@@ -1,0 +1,12 @@
+{
+  "name": "ui-wall",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "wall.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [],
+  "packages": {}
+}

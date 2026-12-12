@@ -1,8 +1,7 @@
 // The database handle operations receive: typed Kysely for reads and query building, plus an
-// atomic batch for writes. D1 has no interactive transactions (ADR 0014), so a unit of work is a
-// list of compiled statements run with D1Database.batch(), which D1 executes as one transaction.
-import { type Compilable, type CompiledQuery, Kysely } from "kysely";
-import { D1Dialect } from "./dialect.ts";
+// atomic batch for writes. A unit of work is a list of compiled statements run as one batch, one
+// transaction (ADR 0014); the handle is a client's schema on Postgres (postgres.ts, stage 67).
+import type { Compilable, CompiledQuery, Kysely } from "kysely";
 import type { CoreDatabase } from "./schema.ts";
 
 export interface CrmDb {
@@ -13,10 +12,7 @@ export interface CrmDb {
    * effects of earlier ones in the same batch.
    */
   batch(statements: readonly (Compilable | CompiledQuery)[]): Promise<void>;
-  /**
-   * The database's size in bytes, from D1's `meta.size_after` on a statement that reads no rows,
-   * or null where the runtime does not report it.
-   */
+  /** The database's size in bytes, or null where the runtime does not report it. */
   size?(): Promise<number | null>;
   /**
    * The same database, read-only: a statement that writes (insert, update, delete, replace, DDL)
@@ -29,10 +25,10 @@ export interface CrmDb {
 /**
  * Whether `sql` is one statement that only reads: after its comments, string literals and quoted
  * names are set aside, it is a single `SELECT`, `VALUES`, or `WITH … SELECT` (a `WITH` that
- * prefixes no insert, update, delete or replace; SQLite allows no write inside a SELECT). An
+ * prefixes no insert, update, delete or replace). An
  * allow-list: anything else (a write, DDL, `PRAGMA`, `ATTACH`, `SAVEPOINT`,
- * `ANALYZE`, a second statement after `;`) is not a read. D1 has no read-only session, so this
- * check is what a read-only handle is.
+ * `ANALYZE`, a second statement after `;`) is not a read. A read-only handle refuses the
+ * rest before it runs.
  */
 export function isReadOnlySql(sql: string): boolean {
   let bare = "";
@@ -76,7 +72,7 @@ export function isReadOnlySql(sql: string): boolean {
   const [statement] = statements as [string];
   const first = /^[a-z]+/i.exec(statement)?.[0].toLowerCase();
   if (first === "select" || first === "values") return true;
-  // In SQLite a CTE prefixes one statement, which may be a write: `WITH … INSERT/UPDATE/DELETE`.
+  // A CTE prefixes one statement, which may be a write: `WITH … INSERT/UPDATE/DELETE`.
   if (first === "with") return !/\b(insert|update|delete)\b|\breplace\s+into\b/i.test(statement);
   return false;
 }
@@ -91,36 +87,11 @@ export class ReadOnlyDatabaseError extends Error {
   }
 }
 
-/** A D1 binding that runs reads and refuses writes. */
-function readOnlyD1(d1: D1Database): D1Database {
-  const refuse = (what: string) => async () => {
-    throw new ReadOnlyDatabaseError(what);
-  };
-  return {
-    prepare(sql: string) {
-      if (isReadOnlySql(sql)) return d1.prepare(sql);
-      const write = refuse("write to the database");
-      const statement = { bind: () => statement, first: write, run: write, all: write, raw: write };
-      return statement as unknown as D1PreparedStatement;
-    },
-    batch: refuse("commit a batch"),
-    exec: refuse("run SQL directly"),
-    dump: refuse("dump the database"),
-    withSession: () => {
-      throw new ReadOnlyDatabaseError("open a session");
-    },
-  } as unknown as D1Database;
-}
-
-function compile(statement: Compilable | CompiledQuery): CompiledQuery {
-  return "compile" in statement ? statement.compile() : statement;
-}
-
 /**
- * The database each handle reaches: the D1 binding (or a client's database, stage 66) it was made
- * over. A handle is made per request; the database it reaches is one object per client and
- * isolate, so it is what a cache that must never serve one client's rows to another is keyed by
- * (`databaseOf`, stage 66 step 5, ADR 0617). Weak: a handle and its entry go together.
+ * The database each handle reaches: the client's database (stage 66) it was made over. A handle is
+ * made per request; the database it reaches is one object per client and isolate, so it is what a
+ * cache that must never serve one client's rows to another is keyed by (`databaseOf`, stage 66
+ * step 5, ADR 0617). Weak: a handle and its entry go together.
  */
 const databases = new WeakMap<object, object>();
 
@@ -131,40 +102,10 @@ export function reaches<T extends object>(handle: T, database: object): T {
 }
 
 /**
- * The database a handle made here reaches (a `CrmDb`, its `query`, its read-only twin, or a
- * Kysely from `createDb`): the binding it was made over, the same object for every handle of one
- * database in an isolate. Anything else is its own database.
+ * The database a handle reaches (a `CrmDb`, its `query` or its read-only twin): the client's
+ * database it was made over, the same object for every handle of one database in an isolate.
+ * Anything else is its own database.
  */
 export function databaseOf(handle: object): object {
   return databases.get(handle) ?? handle;
-}
-
-export function createCrmDb(d1: D1Database): CrmDb {
-  let readOnly: CrmDb | undefined;
-  const handle: CrmDb = {
-    readOnly: () => {
-      if (!readOnly) {
-        const twin = createCrmDb(reaches(readOnlyD1(d1), d1));
-        readOnly = { ...twin, readOnly: () => readOnly as CrmDb };
-        reaches(readOnly, d1);
-      }
-      return readOnly;
-    },
-    query: reaches(new Kysely<CoreDatabase>({ dialect: new D1Dialect(d1) }), d1),
-    async batch(statements) {
-      if (statements.length === 0) return;
-      await d1.batch(
-        statements.map((statement) => {
-          const { sql, parameters } = compile(statement);
-          return d1.prepare(sql).bind(...parameters);
-        }),
-      );
-    },
-    async size() {
-      const result = await d1.prepare("SELECT 1").all();
-      const size = (result.meta as { size_after?: unknown }).size_after;
-      return typeof size === "number" && size > 0 ? size : null;
-    },
-  };
-  return reaches(handle, d1);
 }

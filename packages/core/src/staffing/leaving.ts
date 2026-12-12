@@ -24,6 +24,7 @@ import { armSeriesStatement, noteSeriesBump } from "../recurring/bookkeeping.ts"
 import { loadGeneralSettings } from "../settings.ts";
 import { whenOf } from "./offers.ts";
 import { actingAccount, queueNotice, rosterers, shiftLink, staffName } from "./rosterers.ts";
+import { flagValue, guarded } from "./time.ts";
 
 /** The most future shifts one deactivation names (it clears every one, whatever the number). */
 const NAMED_MAX = 50;
@@ -200,10 +201,10 @@ export async function leaveRoster(
   ctx.write(
     ctx.db
       .updateTable("core_time_entry")
-      .set({ finish_missing: 1, updated_at: ctx.now })
+      .set({ finish_missing: flagValue(true), updated_at: ctx.now })
       .where("account_id", "=", account)
       .where("ends", "is", null)
-      .where("finish_missing", "=", 0),
+      .where("finish_missing", "=", flagValue(false)),
   );
   if (!listObjects().some((o) => o.staffed)) return { shifts: 0, patterns: 0, offers: 0 };
   const shifts = await futureShifts(ctx, account);
@@ -228,10 +229,6 @@ export async function leaveRoster(
   // Each statement below is followed by a guard on how many rows it changed (or, first, on how
   // many future shifts they have): if anything changed since this read, the whole batch fails and
   // nothing is applied, so what is recorded and marked is exactly what was changed (ADR 0624).
-  const guard = (expected: number) =>
-    CompiledQuery.raw("INSERT INTO core_staff_guard (expected, actual) VALUES (?, changes())", [
-      expected,
-    ]);
   for (const object of new Set(shifts.map((s) => s.object))) {
     ctx.write(
       CompiledQuery.raw(
@@ -245,11 +242,13 @@ export async function leaveRoster(
   for (const p of patterns) {
     const table = objectTableOf(p.object) as string;
     ctx.write(
-      CompiledQuery.raw(
-        `UPDATE ${table} SET ${p.column} = NULL, updated_at = ?, updated_by = ? WHERE id = ? AND ${p.column} = ?`,
-        [ctx.now, actingAccount(ctx), p.id, p.was],
+      ...guarded(
+        ctx.db,
+        CompiledQuery.raw(
+          `UPDATE ${table} SET ${p.column} = NULL, updated_at = ?, updated_by = ? WHERE id = ? AND ${p.column} = ?`,
+          [ctx.now, actingAccount(ctx), p.id, p.was],
+        ),
       ),
-      guard(1),
       armSeriesStatement(p.object, p.id, ctx.now, ctx.now),
     );
     noteSeriesBump(ctx, p.object, p.id);
@@ -272,11 +271,11 @@ export async function leaveRoster(
     const mine = shifts.filter((x) => x.object === object);
     const was = [...new Set(mine.map((s) => s.was).filter((v): v is string => Boolean(v)))];
     ctx.write(
-      CompiledQuery.raw(
-        `UPDATE ${table} SET ${who} = NULL, updated_at = ?, updated_by = ? WHERE deleted_at IS NULL AND id IN (SELECT value FROM json_each(?)) AND ${who} IN (SELECT value FROM json_each(?))`,
-        [ctx.now, actingAccount(ctx), JSON.stringify(mine.map((s) => s.id)), JSON.stringify(was)],
+      ...guarded(
+        ctx.db,
+        sql`UPDATE ${sql.table(table)} SET ${sql.ref(who)} = NULL, updated_at = ${ctx.now}, updated_by = ${actingAccount(ctx)} WHERE deleted_at IS NULL AND id IN ${jsonList(mine.map((s) => s.id))} AND ${sql.ref(who)} IN ${jsonList(was)}`,
+        mine.length,
       ),
-      guard(mine.length),
     );
     for (const s of mine) {
       ctx.recordChange({

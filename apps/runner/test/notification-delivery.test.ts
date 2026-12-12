@@ -13,12 +13,14 @@ import {
   notifyStatements,
   seedRecordId,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { NOTIFICATION_ORIGIN, runNotificationCron } from "../src/notifications/deliver.ts";
 import { dispatch, runWorkflows, setPreset, withEvents } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
@@ -50,16 +52,18 @@ async function notify(userId: string, title: string, link: unknown = null) {
     new Date().toISOString(),
   );
   await db.batch(plan.statements);
-  const row = await env.DB.prepare("SELECT id FROM core_notifications WHERE title = ?")
-    .bind(title)
-    .first<{ id: string }>();
+  const row = await rawSql.first<{ id: string }>(
+    "SELECT id FROM core_notifications WHERE title = ?",
+    title,
+  );
   return row?.id as string;
 }
 
 async function ledger(key: string) {
-  return env.DB.prepare("SELECT status, detail FROM core_notification_delivery WHERE key = ?")
-    .bind(key)
-    .first<{ status: string; detail: string | null }>();
+  return rawSql.first<{ status: string; detail: string | null }>(
+    "SELECT status, detail FROM core_notification_delivery WHERE key = ?",
+    key,
+  );
 }
 
 /** One cron tick, past the 30 s lag. */
@@ -99,17 +103,21 @@ describe("email through the email-send gatekeeper", () => {
     const report = await tick();
     expect(report.notifications).toEqual([{ key: `n:${first}:email`, status: "pending" }]);
     expect(await env.TEST_EMAIL_OUTBOX.list()).toEqual([]);
-    const pending = await env.DB.prepare(
+    const pending = await rawSql.first<{
+      change_set_id: string;
+      action_kind: string;
+      actor: string;
+      origin: string;
+    }>(
       "SELECT change_set_id, action_kind, actor, origin FROM core_pending_action WHERE action_kind = 'email.internal'",
-    ).first<{ change_set_id: string; action_kind: string; actor: string; origin: string }>();
+    );
     expect(pending).toMatchObject({ action_kind: "email.internal", actor: "automation" });
-    expect(JSON.parse(pending?.origin ?? "{}")).toMatchObject(NOTIFICATION_ORIGIN);
+    expect(jsonColumn(pending?.origin ?? "{}")).toMatchObject(NOTIFICATION_ORIGIN);
     // No "Approvals waiting" notice for it: notification sends never notify (no loops).
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`approval:${pending?.change_set_id}`)
-      .first<{ n: number }>();
+      `approval:${pending?.change_set_id}`,
+    );
     expect(notices?.n).toBe(0);
 
     // Approving it sends it.
@@ -156,9 +164,9 @@ describe("Slack through the fake provider's workspace", () => {
     });
     const first = await notify(member.id, unique("Slack notice"));
     expect((await tick()).notifications).toEqual([{ key: `n:${first}:slack`, status: "pending" }]);
-    const waiting = await env.DB.prepare(
+    const waiting = await rawSql.first<{ change_set_id: string }>(
       "SELECT change_set_id FROM core_pending_action WHERE action_kind = 'fake.slack.dm' AND status = 'pending'",
-    ).first<{ change_set_id: string }>();
+    );
     await op(admin, "approval.approve", { changeSetId: waiting?.change_set_id });
     await op(admin, "outbound.setAutoApprove", { tag: "fake.slack.dm", enabled: true });
     const second = await notify(member.id, unique("Slack auto"));
@@ -206,12 +214,11 @@ describe("Slack through the fake provider's workspace", () => {
     });
     await runWorkflows(() => dispatch(qualified.messages));
     const routeRows = () =>
-      env.DB.prepare(
+      rawSql.all<{ key: string; status: string }>(
         "SELECT key, status FROM core_notification_delivery WHERE kind = 'route' AND key LIKE ?",
-      )
-        .bind(`%:${created.result.id}`)
-        .all<{ key: string; status: string }>();
-    expect((await routeRows()).results).toEqual([]);
+        `%:${created.result.id}`,
+      );
+    expect(await routeRows()).toEqual([]);
 
     const won = await withEvents(admin, "record.update", {
       object: "deals.deal",
@@ -221,14 +228,14 @@ describe("Slack through the fake provider's workspace", () => {
     await runWorkflows(() => dispatch(won.messages));
     // A redelivered batch posts nothing more.
     await runWorkflows(() => dispatch(won.messages));
-    const rows = (await routeRows()).results;
+    const rows = await routeRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.status).toBe("pending"); // fake.slack.post is never auto-approved
 
-    const pending = await env.DB.prepare(
+    const pending = await rawSql.first<{ change_set_id: string; input: string }>(
       "SELECT change_set_id, input FROM core_pending_action WHERE action_kind = 'fake.slack.post' AND status = 'pending'",
-    ).first<{ change_set_id: string; input: string }>();
-    expect(JSON.parse(pending?.input ?? "{}").title).toBe("Post to Slack: #sales");
+    );
+    expect(jsonColumn(pending?.input ?? "{}").title).toBe("Post to Slack: #sales");
     await op(admin, "approval.approve", { changeSetId: pending?.change_set_id });
     const posts = (await fakeProviderStub(env, slackAddress).sent()).filter(
       (s) => s.subject === "slack.post",

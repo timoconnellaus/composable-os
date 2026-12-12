@@ -186,3 +186,10 @@ spend state, into it in the end's batch (its use returned, its place freed). Boo
 A condition may read a fixed word (`value`) in place of a spender field, and `empty: "none"` makes
 an empty holder field allow nothing; a spender's `copy` may read a related record's own id
 (`<relation>.id`). See [ADR 0764](0764-appointments-in-the-bookings-pack.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock").

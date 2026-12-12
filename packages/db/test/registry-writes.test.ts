@@ -1,11 +1,10 @@
 // The operator's writes to the registry (stage 66 step 7, ADR 0618), registry migration 0795 (a
 // client's environment fixed, issue #523 F4; the operations a re-run carries on), and the given
 // secrets held for a gatekeeper made per client later (the owner's payments decision).
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { isFanOutQueue, isParkingQueue, isQueue } from "../src/client-entries.ts";
-import { buildClientEnvironment } from "../src/client-environment-build.ts";
-import { type ClientId, readRegistry } from "../src/registry.ts";
+import { buildClientEnvironment, withoutFleetOrigins } from "../src/client-environment-build.ts";
+import type { ClientId } from "../src/registry.ts";
 import {
   GATEKEEPER_HELD_SECRET_NAMES,
   isGivenSecretName,
@@ -20,19 +19,30 @@ import {
   beginOperation,
   finishOperation,
   hostnamesTaken,
+  listHostnames,
   type NewClient,
   newClientProblems,
+  promoteHostname,
   readClient,
   recordSchemaVersion,
   removeClientRows,
+  removeHostname,
   saveOperation,
+  setClientSetting,
   setClientStatus,
+  staffHostnameOf,
   unfinishedOperation,
   wasRemoved,
 } from "../src/registry-writes.ts";
-import { emptyRegistry, migrateRegistry } from "./registry-fixtures.ts";
+import {
+  emptyRegistry,
+  fleetHost,
+  migrateRegistry,
+  readRegistry,
+  registry,
+  registryHandle,
+} from "./registry-fixtures.ts";
 
-const registry = env.REGISTRY;
 const gym = (id: string, over: Partial<NewClient> = {}): NewClient => ({
   id,
   environment: "live",
@@ -57,7 +67,7 @@ describe("adding a client", () => {
     const row = await readClient(registry, "gym-one" as ClientId);
     expect(row).toMatchObject({ status: "paused", schemaVersion: null, imported: false });
     expect(row?.secretGeneration).toMatch(/^[0-9a-f]{32}$/);
-    const snapshot = await readRegistry(registry);
+    const snapshot = await readRegistry();
     expect(snapshot.addresses.get("gym-one" as ClientId)).toMatchObject({
       staff: "gym-one-admin.composableos.app",
       web: "gym-one.composableos.app",
@@ -89,7 +99,7 @@ describe("adding a client", () => {
       "a client needs a staff hostname",
     ]);
     await expect(addClientRows(registry, gym("Bad Id"))).rejects.toThrow(/Not a client to add/);
-    expect((await readRegistry(registry)).clients.size).toBe(0);
+    expect((await readRegistry()).clients.size).toBe(0);
   });
 
   it("is all or nothing: a hostname another client holds leaves no row of the new one", async () => {
@@ -110,6 +120,96 @@ describe("adding a client", () => {
     ).rejects.toThrow();
     expect(await readClient(registry, "gym-two" as ClientId)).toBeNull();
     expect(await hostnamesTaken(registry, ["gym-two-admin.composableos.app"])).toEqual([]);
+  });
+});
+
+describe("a staff hostname on the client's own domain (stage 67 step 13)", () => {
+  const one = "gym-one" as ClientId;
+  const own = gym("gym-one", {
+    hostnames: [
+      { hostname: "admin.gym-one.example", surface: "staff", verified: false },
+      { hostname: "gym-one-admin.composableos.app", surface: "staff" },
+      { hostname: "desk.gym-one.example", surface: "desk", verified: false },
+    ],
+  });
+
+  it("is added unverified beside the fleet's one, takes over as the staff address once promoted, and the fleet's one then goes", async () => {
+    expect(newClientProblems(own)).toEqual([]);
+    expect(
+      newClientProblems(
+        gym("gym-two", {
+          hostnames: [
+            { hostname: "a.gym-two.example", surface: "staff", verified: false },
+            { hostname: "b.gym-two.example", surface: "staff", verified: false },
+            { hostname: "gym-two-admin.composableos.app", surface: "staff" },
+          ],
+        }),
+      ),
+    ).toEqual(["two unverified staff hostnames: name one"]);
+    await addClientRows(registry, own);
+    expect(await staffHostnameOf(registry, one)).toBe("gym-one-admin.composableos.app");
+    await expect(removeHostname(registry, one, "gym-one-admin.composableos.app")).rejects.toThrow(
+      /staff hostname stays/,
+    );
+    await promoteHostname(registry, one, "admin.gym-one.example");
+    expect(await staffHostnameOf(registry, one)).toBe("admin.gym-one.example");
+    expect((await readRegistry()).addresses.get(one)).toMatchObject({
+      staff: "admin.gym-one.example",
+      desk: null,
+    });
+    await expect(removeHostname(registry, one, "admin.gym-one.example")).rejects.toThrow(
+      /staff hostname stays/,
+    );
+    expect(await removeHostname(registry, one, "gym-one-admin.composableos.app")).toBe(true);
+    expect(
+      (await listHostnames(registry, one)).map((h) => [
+        h.hostname,
+        h.surface,
+        h.verified,
+        h.primary,
+      ]),
+    ).toEqual([
+      ["admin.gym-one.example", "staff", true, true],
+      ["desk.gym-one.example", "desk", false, false],
+    ]);
+  });
+
+  it("is never an allowed origin of the client's API, in the registry or in its environment", async () => {
+    await addClientRows(registry, own);
+    const deployment = { fleetDomain: "composableos.app" };
+    await expect(
+      setClientSetting(
+        registry,
+        one,
+        "API_ALLOWED_ORIGINS",
+        "https://admin.gym-one.example",
+        deployment,
+      ),
+    ).rejects.toThrow(/the client's own staff, desk or preview hostname, which the host serves/);
+    // Unverified as it is, and its desk hostname too.
+    await expect(
+      setClientSetting(
+        registry,
+        one,
+        "API_ALLOWED_ORIGINS",
+        "https://desk.gym-one.example",
+        deployment,
+      ),
+    ).rejects.toThrow(/staff, desk or preview hostname/);
+    await setClientSetting(
+      registry,
+      one,
+      "API_ALLOWED_ORIGINS",
+      "https://www.gym-one.example",
+      deployment,
+    );
+    expect(
+      withoutFleetOrigins(
+        "https://admin.gym-one.example,https://www.gym-one.example,https://x.composableos.app",
+        "callback.composableos.app",
+        ["admin.gym-one.example", null],
+      ),
+    ).toBe("https://www.gym-one.example");
   });
 });
 
@@ -179,10 +279,10 @@ describe("operations a re-run carries on", () => {
   });
 
   it("moves no version stamp: no host reads operations", async () => {
-    const before = (await readRegistry(registry)).stamp;
+    const before = (await readRegistry()).stamp;
     const op = await beginOperation(registry, "remove", "gym-one", {});
     await finishOperation(registry, op.id, "undone", {});
-    expect((await readRegistry(registry)).stamp).toBe(before);
+    expect((await readRegistry()).stamp).toBe(before);
   });
 });
 
@@ -260,28 +360,28 @@ describe("a client's Stripe keys (the owner's payments decision, 2026-11-27)", (
     );
     expect(exported.given.STRIPE_SECRET_KEY).toBe("sk_test_one");
     // The builder takes a given value only into a name ENV_NAMES says a given secret fills.
-    const real = env as unknown as Record<string, unknown>;
     const built = buildClientEnvironment(
       {
-        DB: real.DB,
-        REGISTRY: registry,
-        CLIENT_DB_QUERIES: real.CLIENT_DB_QUERIES,
-        COS_PROPS_KEY: real.TEST_PROPS_KEY,
+        ...fleetHost,
+        COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
         COS_HOST_ENVIRONMENT: "live",
       } as never,
-      { client: record, settings: {}, given: opened.given },
+      { client: record, settings: {}, database: registryHandle, given: opened.given },
     ) as unknown as Record<string, unknown>;
     // A given name ENV_NAMES lists is taken; the held ones are not.
     expect(
       buildClientEnvironment(
         {
-          DB: real.DB,
-          REGISTRY: registry,
-          CLIENT_DB_QUERIES: real.CLIENT_DB_QUERIES,
-          COS_PROPS_KEY: real.TEST_PROPS_KEY,
+          ...fleetHost,
+          COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
           COS_HOST_ENVIRONMENT: "live",
         } as never,
-        { client: record, settings: {}, given: { TYPESAFE_API_KEY: "ts-key" } },
+        {
+          client: record,
+          settings: {},
+          database: registryHandle,
+          given: { TYPESAFE_API_KEY: "ts-key" },
+        },
       ) as unknown as Record<string, unknown>,
     ).toHaveProperty("TYPESAFE_API_KEY", "ts-key");
     expect(built.STRIPE_SECRET_KEY).toBeUndefined();

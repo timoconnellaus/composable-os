@@ -174,3 +174,9 @@ and not on Bookings' tools, which carry Bookings' part's limit to today. See
 - **A looked-after Person's own record, inside a tool run.** `person.get` passes for a Person the
   holder looks after (a tool naming an assignment by its client), and is not found for anyone
   else; the role itself still never reaches `person.get`.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

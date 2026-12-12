@@ -12,7 +12,6 @@ import {
   importsDeploymentEnv,
   importsModuleEnv,
   loadsByComputedName,
-  reachesClientDb,
   reachesHostEnv,
   SCANNED,
   scannedFiles,
@@ -60,7 +59,7 @@ test("every way to the module env or exports is caught", () => {
   }
 });
 
-test("ctx.exports, deploymentEnv and the clients' databases are caught", () => {
+test("ctx.exports and deploymentEnv are caught", () => {
   for (const text of [
     "this.ctx.exports.ClientApp({ props: { client } })",
     "ctx.exports.AssistantAgent.idFromName(name)",
@@ -76,19 +75,6 @@ test("ctx.exports, deploymentEnv and the clients' databases are caught", () => {
     assert.equal(importsDeploymentEnv(text), true, text);
   }
   assert.equal(importsDeploymentEnv('import { requestEnv } from "./request-env.ts";'), false);
-  for (const text of [
-    "env.CLIENT_DB.get(env.CLIENT_DB.idFromName(id)).restore(b);",
-    'const ns = (env as Record<string, unknown>)["CLIENT_DB"];',
-    'import type { ClientDb } from "@composable-os/db/client-db";',
-    'import { clientDatabase } from "@composable-os/db/client-db";',
-    // The query path's binding too (#515, S1), and cos-client-db's service module.
-    "env.CLIENT_DB_QUERIES.query({ client: 'gym-b' }, [])",
-    'const q = env["CLIENT_DB_QUERIES"];',
-    'import type { ClientDbQueryService } from "@composable-os/db/client-db-service";',
-  ]) {
-    assert.equal(reachesClientDb(text), true, text);
-  }
-  assert.equal(reachesClientDb("// CLIENT_DB is the host's\nconst db = env.DB;"), false);
 });
 
 test("the module's other exports, types and comments pass", () => {

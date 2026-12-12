@@ -38,7 +38,7 @@
 // tool, else the pack role. The role's limits (today's records only, ADR 0553; the People its
 // holder looks after, ADR 0889; the records that name its holder, ADR 0755) bind what the role
 // gives and nothing else, and the pipeline carries them only on a call the role allowed.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn } from "@composable-os/db";
 import type { DeviceRoleManifest, ExtensionManifest, RoleManifest } from "@composable-os/sdk";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import { allowsAudience, audiencesOf } from "./audiences.ts";
@@ -102,6 +102,13 @@ export interface HeldPackRole {
 export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
 
 /**
+ * The People a record names, by name and primary phone (`record.contacts`, the owner's decision
+ * of 2026-12-10): reached by a pack role only on an object whose "mine" reach (ADR 0755) declares
+ * its `contacts` (Jobs' crew: a job's customer and tenant), for a record it reaches.
+ */
+export const PACK_ROLE_CONTACTS = "record.contacts";
+
+/**
  * The record operations a pack role reaches on an object it makes or changes itself (`writes`,
  * ADR 1001), held there by `holdRoleWrites`: never a delete, a batch or an import.
  */
@@ -111,6 +118,8 @@ export const PACK_ROLE_WRITES: readonly string[] = [
   "record.publish",
   "record.restoreVersion",
   "record.versions",
+  // One published version's values (the builder's changes since, stage 96): read as its list is.
+  "record.version",
 ];
 
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
@@ -180,7 +189,7 @@ type ManifestRow = { manifest: string | null; status: string | null; source: str
 /** The installed manifest, if its extension may declare roles (active and shipped). */
 function manifestOf(row: ManifestRow | undefined): Partial<ExtensionManifest> | null {
   if (!row?.manifest || row.status !== "active" || row.source !== "shipped") return null;
-  return JSON.parse(row.manifest) as Partial<ExtensionManifest>;
+  return jsonColumn(row.manifest) as Partial<ExtensionManifest>;
 }
 
 /** The objects of the manifest that say who looks after whom (`team`, ADR 0831). */
@@ -235,6 +244,18 @@ function mineOf(
               }
             : {}),
           ...(spec.within ? { within: Object.freeze({ ...spec.within }) } : {}),
+          ...(spec.contacts
+            ? {
+                contacts: Object.freeze({
+                  ...(spec.contacts.fields
+                    ? { fields: Object.freeze([...spec.contacts.fields]) }
+                    : {}),
+                  ...(spec.contacts.parties
+                    ? { parties: Object.freeze([...spec.contacts.parties]) }
+                    : {}),
+                }),
+              }
+            : {}),
         }),
       ];
     }),
@@ -385,22 +406,26 @@ export async function loadStaffRights(
   db: Kysely<CoreDatabase>,
   userId: string,
 ): Promise<StaffRights> {
+  const key = sql`substr(u.pack_role, strpos(u.pack_role, '.') + 1)`;
   const result = await sql<{
     pack_role: string | null;
-    granted_permissions: string | null;
-    declared: string | null;
+    granted_permissions: unknown;
+    declared: unknown;
   }>`
     SELECT u.pack_role, u.granted_permissions,
-      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(sql`substr(u.pack_role, instr(u.pack_role, '.') + 1)`)}) END AS declared
+      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(key)}) END AS declared
     FROM core_user u
     WHERE u.id = ${userId}
   `.execute(db);
   const row = result.rows[0];
   const grants = parseGrants(row?.granted_permissions ?? null);
   if (!row?.pack_role) return { packRole: null, grants };
-  const key = packRoleKey(row.pack_role);
-  if (key === null) return { packRole: held(row.pack_role, []), grants };
-  return { packRole: held(row.pack_role, declaredOf(partsFrom(row.declared, key), key)), grants };
+  const roleKey = packRoleKey(row.pack_role);
+  if (roleKey === null) return { packRole: held(row.pack_role, []), grants };
+  return {
+    packRole: held(row.pack_role, declaredOf(partsFrom(row.declared, roleKey), roleKey)),
+    grants,
+  };
 }
 
 /**
@@ -411,37 +436,41 @@ export async function loadStaffRights(
  * (`team`) or having states (their states field), which its limits read (review of #571: not
  * the whole manifest, a hundred kilobytes and more each). A manifest that does not name the key
  * is passed over by a plain substring test before any JSON is read. The key is letters and
- * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path.
+ * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path. On Postgres the manifest is
+ * `json` (kept as written, in the pack's key order), read with the json functions, and the answer
+ * is `jsonb` (read it with `jsonColumn`).
  */
-export function declaringParts(key: RawBuilder<unknown>): RawBuilder<string | null> {
-  return sql<string | null>`
-    SELECT json_group_array(json_object(
+export function declaringParts(key: RawBuilder<unknown>): RawBuilder<unknown> {
+  // A bound key has no type of its own on Postgres, where `jsonb -> unknown` is ambiguous.
+  const name = sql`CAST((${key}) AS text)`;
+  return sql`
+    SELECT jsonb_agg(jsonb_build_object(
       'id', e.id,
-      'role', json(json_extract(e.manifest, '$.roles.' || ${key})),
-      'objects', json(coalesce((
-        SELECT json_group_object(o.key, json_object(
-          'team', json(json_extract(o.value, '$.team')),
-          'states', CASE WHEN json_type(o.value, '$.states') = 'object'
-            THEN json_object('field', json_extract(o.value, '$.states.field')) END
+      'role', e.manifest -> 'roles' -> ${name},
+      'objects', coalesce((
+        SELECT jsonb_object_agg(o.key, jsonb_build_object(
+          'team', o.value -> 'team',
+          'states', CASE WHEN json_typeof(o.value -> 'states') = 'object'
+            THEN jsonb_build_object('field', o.value -> 'states' -> 'field') END
         ))
-        FROM json_each(e.manifest, '$.objects') o
-        WHERE json_type(o.value, '$.team') = 'object' OR json_type(o.value, '$.states') = 'object'
-      ), '{}'))
-    ))
+        FROM json_each(CASE WHEN json_typeof(e.manifest -> 'objects') = 'object'
+          THEN e.manifest -> 'objects' ELSE '{}'::json END) o
+        WHERE json_typeof(o.value -> 'team') = 'object' OR json_typeof(o.value -> 'states') = 'object'
+      ), '{}'::jsonb)
+    ) ORDER BY e.id)
     FROM core_extensions e
     WHERE e.status = 'active' AND e.source = 'shipped'
-      AND instr(e.manifest, '"' || ${key} || '"') > 0
-      AND json_valid(e.manifest)
-      AND json_type(e.manifest, '$.roles.' || ${key}) = 'object'
+      AND strpos(e.manifest::text, '"' || ${name} || '"') > 0
+      AND json_typeof(e.manifest -> 'roles' -> ${name}) = 'object'
   `;
 }
 
 /** `declaringParts`' answer as the rows `declaredOf` reads. */
 function partsFrom(
-  declared: string | null,
+  declared: unknown,
   key: string,
 ): { id: string; manifest: Partial<ExtensionManifest> }[] {
-  const rows = JSON.parse(declared ?? "[]") as {
+  const rows = (jsonColumn(declared) ?? []) as {
     id: string;
     role: RoleManifest | null;
     objects: Record<string, unknown> | null;
@@ -461,11 +490,14 @@ function partsFrom(
   );
 }
 
-/** The stored grants: a JSON list of permission names; anything else is none (fail closed). */
-export function parseGrants(stored: string | null): string[] {
-  if (!stored) return [];
+/**
+ * The stored grants: a JSON list of permission names (Postgres's `jsonb`); anything
+ * else is none (fail closed).
+ */
+export function parseGrants(stored: unknown): string[] {
+  if (stored === null || stored === undefined || stored === "") return [];
   try {
-    const value = JSON.parse(stored) as unknown;
+    const value = jsonColumn(stored);
     return Array.isArray(value) ? value.filter((p): p is string => typeof p === "string") : [];
   } catch {
     return [];
@@ -621,6 +653,7 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  if (op.name === PACK_ROLE_CONTACTS) return Object.values(role.mine ?? {}).some((r) => r.contacts);
   const writes = Object.keys(role.writes ?? {}).length > 0;
   if (writes && PACK_ROLE_WRITES.includes(op.name)) return true;
   return (role.read.length > 0 || writes) && PACK_ROLE_READS.includes(op.name);
@@ -829,6 +862,12 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   // Anyone's basics, for a role a part of which declares it (stage 79).
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
+  // The People a reached record names (record.contacts): only of an object whose reach declares
+  // its contacts; the record itself is held by the reach (holdRoleMine), as record.get is.
+  if (op.name === PACK_ROLE_CONTACTS) {
+    const object = (input as { object?: unknown } | null)?.object;
+    return typeof object === "string" && Boolean(role.mine?.[object]?.contacts);
+  }
   // A published version every staff account reads (ADR 0701): only of a staff-read object.
   if (PACK_ROLE_STAFF_READS.includes(op.name)) return namesStaffRead(input);
   // record.get and record.list name their object in the input.
@@ -844,7 +883,11 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
       return changes;
     }
     // A read: of those it may change, or of every one when it reads the object whole.
-    if (op.name === "record.versions" || PACK_ROLE_READS.includes(op.name)) {
+    if (
+      op.name === "record.versions" ||
+      op.name === "record.version" ||
+      PACK_ROLE_READS.includes(op.name)
+    ) {
       return changes || role.read.includes(object);
     }
   }

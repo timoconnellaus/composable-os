@@ -1,9 +1,9 @@
 // Stage 29 step 3 (ADR 0726): the Forms pack's own manifest (packs/forms) on the host's door, with
-// real D1. A form is found by its address; a ticked "keep me updated" line is marked on the
+// real Postgres. A form is found by its address; a ticked "keep me updated" line is marked on the
 // submission by the host, and only by it; the deployment's hourly cap is the pack's setting, a
 // person's to change; a submission is titled after its form. Cloudflare's Turnstile is a stand-in
 // fetch. apps/runner/test/forms.test.ts runs the pack's tools in the sandbox.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { checkQuestions, type Questions, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import forms from "../../../packs/forms/index.ts";
@@ -16,6 +16,7 @@ import {
   type PublicPrincipal,
 } from "../src/index.ts";
 import { call, outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -79,9 +80,10 @@ async function makeForm(values: Record<string, unknown> = {}) {
     context(admin),
   );
   await invoke("record.publish", { object: FORM, id: form.id }, context(admin));
-  const row = await env.DB.prepare("SELECT slug FROM x_forms_form WHERE id = ?")
-    .bind(form.id)
-    .first<{ slug: string }>();
+  const row = await rawSql.first<{ slug: string }>(
+    "SELECT slug FROM x_forms_form WHERE id = ?",
+    form.id,
+  );
   return { id: form.id as string, slug: row?.slug as string };
 }
 
@@ -109,11 +111,10 @@ async function send(
 }
 
 async function submissionsOf(form: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM x_forms_submission WHERE form = ? ORDER BY created_at",
-  )
-    .bind(form)
-    .all<Record<string, unknown>>();
+    form,
+  );
   return results;
 }
 
@@ -121,11 +122,14 @@ beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(pack);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('forms', 'shipped', 'active', ?, 'c1', ?, ?, ?, ?)",
-  )
-    .bind(pack.version, JSON.stringify(pack), admin.id, now, now)
-    .run();
+    pack.version,
+    JSON.stringify(pack),
+    admin.id,
+    now,
+    now,
+  );
   const person = await invoke(
     "person.create",
     { givenName: "Mel", emails: [{ email: `${unique("member")}@example.com` }] },
@@ -215,19 +219,21 @@ describe("a submission to the Forms pack's form", () => {
       ok: true,
     });
     const [ticked, unticked] = await submissionsOf(form.id);
-    const title = await env.DB.prepare("SELECT title FROM x_forms_form WHERE id = ?")
-      .bind(form.id)
-      .first<{ title: string }>();
+    const title = await rawSql.first<{ title: string }>(
+      "SELECT title FROM x_forms_form WHERE id = ?",
+      form.id,
+    );
     expect(ticked).toMatchObject({
       title: title?.title,
       status: "new",
       certainty: "address",
       via: "site",
       rating: 4,
-      marketing: 1,
       version: 1,
     });
-    expect(unticked).toMatchObject({ certainty: "account", marketing: 0 });
+    expect(flag(ticked?.marketing)).toBe(true);
+    expect(unticked).toMatchObject({ certainty: "account" });
+    expect(flag(unticked?.marketing)).toBe(false);
 
     // Nobody but the host marks it, staff included.
     const staffWrite = invoke(
@@ -241,17 +247,16 @@ describe("a submission to the Forms pack's form", () => {
   it("is turned away over the pack's hourly cap, a setting a person approves", async () => {
     expect(pack.settings.hourlyCap).toMatchObject({ default: 200, personApproves: true });
     const form = await makeForm();
-    const count = await env.DB.prepare(
+    const count = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM x_forms_submission WHERE deleted_at IS NULL AND created_at > ?",
-    )
-      .bind(new Date(clockMs - 3_600_000).toISOString())
-      .first<{ n: number }>();
+      new Date(clockMs - 3_600_000).toISOString(),
+    );
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extension_settings (extension_id, value, updated_at) VALUES ('forms', ?, ?) ON CONFLICT (extension_id) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify({ hourlyCap: Number(count?.n ?? 0) + 1 }), now)
-      .run();
+      JSON.stringify({ hourlyCap: Number(count?.n ?? 0) + 1 }),
+      now,
+    );
     const first = await send(PUBLIC, form.slug, { email: `${unique("a")}@example.com` });
     const second = await send(PUBLIC, form.slug, { email: `${unique("b")}@example.com` });
     expect(first).toEqual({ ok: true, value: { received: true } });
@@ -259,7 +264,7 @@ describe("a submission to the Forms pack's form", () => {
       ok: false,
       error: { code: "rate_limited", details: { rule: "intake_cap" } },
     });
-    await env.DB.prepare("DELETE FROM core_extension_settings WHERE extension_id = 'forms'").run();
+    await rawSql.run("DELETE FROM core_extension_settings WHERE extension_id = 'forms'");
     expect(await send(PUBLIC, form.slug, { email: `${unique("c")}@example.com` })).toEqual({
       ok: true,
       value: { received: true },
@@ -287,13 +292,10 @@ describe("a question marked a fact (stage 82, ADR 1020)", () => {
     ],
   });
   const kept = async (personId: string) =>
-    (
-      await env.DB.prepare(
-        "SELECT question_key, value, form_object, form_id FROM core_person_answer WHERE person_id = ?",
-      )
-        .bind(personId)
-        .all<Record<string, string>>()
-    ).results;
+    await rawSql.all<Record<string, string>>(
+      "SELECT question_key, value, form_object, form_id FROM core_person_answer WHERE person_id = ?",
+      personId,
+    );
 
   it("is a choice of one, on a form that keeps a Person", () => {
     const of = (item: Record<string, unknown>, anonymous = false) =>
@@ -341,9 +343,10 @@ describe("a question marked a fact (stage 82, ADR 1020)", () => {
     // A new address makes a Person, whose answer is kept.
     const fresh = `${unique("new")}@example.com`;
     await send(PUBLIC, form.slug, { email: fresh, experience: "Lots" });
-    const made = await env.DB.prepare("SELECT person_id FROM core_person_emails WHERE email = ?")
-      .bind(fresh)
-      .first<{ person_id: string }>();
+    const made = await rawSql.first<{ person_id: string }>(
+      "SELECT person_id FROM core_person_emails WHERE email = ?",
+      fresh,
+    );
     expect((await kept(made?.person_id as string)).map((a) => a.value)).toEqual(["Lots"]);
   });
 });

@@ -4,10 +4,10 @@
 // next minute; every payout and line is recorded once; and the next day, with nothing new, the
 // read is one call. The cron's statements on a quiet minute are counted in the runner
 // (apps/runner/test/finance-payouts.test.ts and idle-minute-cost.test.ts).
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PAYOUT_CALLS_PER_RUN } from "../src/finance/payout-sync.ts";
 import { runPayoutsDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 import { payoutsDouble } from "./payouts-double.ts";
 
@@ -16,26 +16,22 @@ const integrations = double.runtime;
 const sync = (now: string) => runPayoutsDue(db, { integrations, clock: () => new Date(now) });
 
 async function count(table: string): Promise<number> {
-  return (
-    (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`))?.n ?? 0;
 }
 
 const DAYS = 365;
 
 beforeAll(async () => {
   const admin = await createUser("admin");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify("Australia/Sydney"))
-    .run();
+    JSON.stringify("Australia/Sydney"),
+  );
   // Finance counts from a year back (an admin picked it), so the first pass reads the year.
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('finance_settings', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify({ yearStartMonth: 7, firstPeriod: "2025-11", categoryLabels: {} }))
-    .run();
+    JSON.stringify({ yearStartMonth: 7, firstPeriod: "2025-11", categoryLabels: {} }),
+  );
   await double.connect(admin.id);
   for (let i = 0; i < DAYS; i++) {
     const day = new Date(Date.UTC(2025, 10, 1) + i * 86_400_000).toISOString().slice(0, 10);
@@ -79,9 +75,9 @@ describe("a year of payouts on a new connection", () => {
     expect(runs.slice(0, -1).every((r) => r.more)).toBe(true);
     expect(await count("core_payout")).toBe(DAYS + 1);
     expect(await count("core_payout_line")).toBe(DAYS * 2 + 250);
-    const big = await env.DB.prepare(
+    const big = await rawSql.first<{ line_count: number; lines_net: number; amount: number }>(
       "SELECT line_count, lines_net, amount FROM core_payout WHERE arrival_date = '2026-06-15' AND line_count = 250",
-    ).first<{ line_count: number; lines_net: number; amount: number }>();
+    );
     expect(big?.lines_net).toBe(big?.amount);
   });
 

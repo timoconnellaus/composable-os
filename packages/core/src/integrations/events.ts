@@ -15,7 +15,7 @@ export interface IntegrationEventInput {
   occurredAt: string;
 }
 
-/** Events larger than this are stored as a stub saying so (D1 rows stay small). */
+/** Events larger than this are stored as a stub saying so (rows stay small). */
 export const EVENT_PAYLOAD_MAX_BYTES = 64_000;
 
 export function eventInsert(db: CrmDb, event: IntegrationEventInput, now: string): Compilable {

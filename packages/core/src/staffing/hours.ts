@@ -4,7 +4,7 @@
 // to 06:00 runs into the next day. Extra hours are a range of instants. What a range is open for
 // is every kind of work, or the kinds it lists. Free times (step 4) subtract time off, claims and
 // rooms from these ranges; nothing here reads them.
-import type { CoreStaffHoursTable } from "@composable-os/db";
+import { type CoreStaffHoursTable, jsonColumn } from "@composable-os/db";
 import { addDaysToDate } from "../automations/cron.ts";
 import {
   isoWeekday,
@@ -50,7 +50,7 @@ const WEEKDAY_NAMES: readonly string[] = WEEKDAYS;
 /** The kinds an entry is open for, or null for every kind. */
 export function onlyForOf(row: Pick<CoreStaffHoursTable, "only_for">): KindRef[] | null {
   if (!row.only_for) return null;
-  const list = JSON.parse(row.only_for) as KindRef[];
+  const list = jsonColumn(row.only_for) as KindRef[];
   return list.length ? list : null;
 }
 

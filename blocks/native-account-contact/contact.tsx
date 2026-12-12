@@ -83,8 +83,18 @@ export function ContactPreferences({ account }: { account: Hooks }) {
 const styles = StyleSheet.create({
   part: { gap: theme.space.md },
   line: { gap: theme.space.sm },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  title: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  detail: { fontSize: theme.font.small, color: theme.color.muted },
-  body: { fontSize: theme.font.body, color: theme.color.text },
+  heading: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  title: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  detail: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
 });

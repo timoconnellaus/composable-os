@@ -23,12 +23,13 @@ import {
   stopToken,
   suppress,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { HostQueue } from "../src/integrations/queue.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
 
@@ -94,11 +95,10 @@ async function stopFollowUps(personId: string) {
 
 const sent = () => fakeProviderStub(env, address).sent();
 async function pendingOnConnection(): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
-  )
-    .bind(connectionId)
-    .first<{ n: number }>();
+    connectionId,
+  );
   return row?.n ?? 0;
 }
 
@@ -282,11 +282,11 @@ describe("(c) a follow-up to five, two stopped", () => {
     }
     // The links never reach the caller, the approval's words, or the audit log.
     expect(JSON.stringify(result)).not.toContain(`?${STOP_PARAM}=`);
-    const audit = await env.DB.prepare(
-      "SELECT input FROM core_audit WHERE operation = 'integration.outbound' AND input LIKE '%Come back%'",
-    ).all<{ input: string }>();
-    expect(audit.results.length).toBeGreaterThan(0);
-    for (const row of audit.results) expect(row.input).not.toContain(`?${STOP_PARAM}=`);
+    const audit = await rawSql.all<{ input: string }>(
+      "SELECT input FROM core_audit WHERE operation = 'integration.outbound' AND CAST(input AS text) LIKE '%Come back%'",
+    );
+    expect(audit.length).toBeGreaterThan(0);
+    for (const row of audit) expect(row.input).not.toContain(`?${STOP_PARAM}=`);
   });
 });
 
@@ -455,9 +455,9 @@ const mcpCall = (args: Record<string, unknown>): Description => ({
 });
 
 async function refusedRows(): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_audit WHERE operation = 'contact.refused'",
-  ).first<{ n: number }>();
+  );
   return row?.n ?? 0;
 }
 
@@ -498,11 +498,14 @@ describe("B2: connected MCP servers' tool calls", () => {
     await setPreset("autonomous");
     const p = await person("McpKnown");
     const number = `+614${String(Date.now()).slice(-8)}`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_person_phones (id, person_id, number, number_normalised, created_at) VALUES (?, ?, ?, ?, ?)",
-    )
-      .bind(`pph_${unique("p")}`, p.id, number, number, new Date().toISOString())
-      .run();
+      `pph_${unique("p")}`,
+      p.id,
+      number,
+      number,
+      new Date().toISOString(),
+    );
     const stoppedNumber = `+614${String(Date.now() + 3).slice(-8)}`;
     await suppress(
       db.query,
@@ -624,11 +627,10 @@ describe("refusals are recorded, for people only", () => {
 
 describe("stop tokens are made when the message goes", () => {
   async function tokensOf(personId: string): Promise<number> {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_contact_stop_token WHERE person_id = ?",
-    )
-      .bind(personId)
-      .first<{ n: number }>();
+      personId,
+    );
     return row?.n ?? 0;
   }
 
@@ -639,9 +641,10 @@ describe("stop tokens are made when the message goes", () => {
       MCP(),
     );
     expect(await tokensOf(p.id)).toBe(0);
-    const pending = await env.DB.prepare("SELECT input FROM core_pending_action WHERE id = ?")
-      .bind(queued.pending[0]?.actionId)
-      .first<{ input: string }>();
+    const pending = await rawSql.first<{ input: string }>(
+      "SELECT input FROM core_pending_action WHERE id = ?",
+      queued.pending[0]?.actionId,
+    );
     expect(pending?.input).toBeTruthy();
     expect(pending?.input).not.toContain(`?${STOP_PARAM}=`);
     const card = await op("approval.get", { changeSetId: queued.pending[0]?.changeSetId });
@@ -663,14 +666,17 @@ describe("a send queued before the host kept its check", () => {
       MCP(),
     );
     // As a row written before ADR 0678: no consent record on it.
-    const row = await env.DB.prepare("SELECT id, input FROM core_pending_action WHERE id = ?")
-      .bind(queued.pending[0]?.actionId)
-      .first<{ id: string; input: string }>();
-    const input = JSON.parse(row?.input ?? "{}") as Record<string, unknown>;
+    const row = await rawSql.first<{ id: string; input: string }>(
+      "SELECT id, input FROM core_pending_action WHERE id = ?",
+      queued.pending[0]?.actionId,
+    );
+    const input = jsonColumn(row?.input ?? "{}") as Record<string, unknown>;
     delete input.contact;
-    await env.DB.prepare("UPDATE core_pending_action SET input = ? WHERE id = ?")
-      .bind(JSON.stringify(input), row?.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_pending_action SET input = ? WHERE id = ?",
+      JSON.stringify(input),
+      row?.id,
+    );
     const decided = (await op("approval.approve", {
       changeSetId: queued.pending[0]?.changeSetId,
     })) as { results: { status: string }[] };
@@ -693,9 +699,9 @@ describe("the inbox asks consent for its whole page at once", () => {
         );
         changeSetId = queued.pending[0]?.changeSetId ?? changeSetId;
       }
-      const meter = meterStatements(env.DB);
+      const meter = meterStatements();
       meter.reset();
-      const card = (await op("approval.get", { changeSetId }, { db: createCrmDb(meter.db) })) as {
+      const card = (await op("approval.get", { changeSetId }, { db: meter.db })) as {
         actions: unknown[];
       };
       expect(card.actions).toHaveLength(count);

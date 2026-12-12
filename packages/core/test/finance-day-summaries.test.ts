@@ -7,12 +7,12 @@
 // membership period's refund with one, a late payment never honoured and its refund (neither is a
 // sale), and a payment in another currency (listed, never summed). Orders are written as the
 // order code leaves them (real tables, real triggers); every clock is injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, periodBook, readGuards } from "../src/finance/close.ts";
 import { monthRange } from "../src/finance/day.ts";
 import { type ActingUser, type Actor, invokeByName, newId } from "../src/index.ts";
 import type { HandlerContext } from "../src/operation.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -47,11 +47,11 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 const EXT = extId("fin");
@@ -80,49 +80,43 @@ async function order(
   const id = newId("order");
   const now = "2026-04-01T00:00:00.000Z";
   const total = lines.reduce((n, l) => n + l.total - (l.discount ?? 0), 0);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, person_id, email, currency, total, paid, refunded, state, placed_as,
        tax_amount, tax_refunded, tax_country, discount, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'public', ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      personId,
-      personId ? "buyer@buyers.example" : null,
-      currency,
-      total,
-      money.paid,
-      money.refunded ?? 0,
-      money.paid >= total ? "paid" : "part_paid",
-      money.tax ?? 0,
-      money.taxRefunded ?? 0,
-      money.country ?? null,
-      lines.reduce((n, l) => n + (l.discount ?? 0), 0),
-      now,
-      now,
-    )
-    .run();
+    id,
+    personId,
+    personId ? "buyer@buyers.example" : null,
+    currency,
+    total,
+    money.paid,
+    money.refunded ?? 0,
+    money.paid >= total ? "paid" : "part_paid",
+    money.tax ?? 0,
+    money.taxRefunded ?? 0,
+    money.country ?? null,
+    lines.reduce((n, l) => n + (l.discount ?? 0), 0),
+    now,
+    now,
+  );
   for (const [i, l] of lines.entries()) {
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity,
          unit_price, line_total, line_discount, tax_amount, tax_code, created_at)
        VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        newId("orderLine"),
-        id,
-        i + 1,
-        l.object,
-        `rec_${l.title.replace(/\W/g, "")}`,
-        l.title,
-        l.total,
-        l.total,
-        l.discount ?? 0,
-        l.tax ?? 0,
-        l.code ?? null,
-        now,
-      )
-      .run();
+      newId("orderLine"),
+      id,
+      i + 1,
+      l.object,
+      `rec_${l.title.replace(/\W/g, "")}`,
+      l.title,
+      l.total,
+      l.total,
+      l.discount ?? 0,
+      l.tax ?? 0,
+      l.code ?? null,
+      now,
+    );
   }
   return id;
 }
@@ -136,23 +130,20 @@ async function payment(
   extra: { outcome?: string; ref?: string; currency?: string } = {},
 ) {
   events += 1;
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
        payment_ref, received_at, tax_amount, tax_country)
      VALUES ('fake', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      `fevt_${events}`,
-      orderId,
-      amount,
-      extra.currency ?? CURRENCY,
-      extra.outcome ?? "applied",
-      extra.ref ?? `fpi_${events}`,
-      receivedAt,
-      tax?.amount ?? null,
-      tax?.country ?? null,
-    )
-    .run();
+    `fevt_${events}`,
+    orderId,
+    amount,
+    extra.currency ?? CURRENCY,
+    extra.outcome ?? "applied",
+    extra.ref ?? `fpi_${events}`,
+    receivedAt,
+    tax?.amount ?? null,
+    tax?.country ?? null,
+  );
 }
 
 async function refund(
@@ -164,24 +155,21 @@ async function refund(
   paymentRef: string | null = null,
 ): Promise<string> {
   const id = newId("refund");
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_refund (id, order_id, provider, payment_ref, amount, currency, reason,
        status, requested_by, requested_at, confirmed_at, created_at, tax_amount)
      VALUES (?, ?, 'fake', ?, ?, ?, 'Class cancelled', 'confirmed', ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      orderId,
-      paymentRef,
-      amount,
-      CURRENCY,
-      requestedBy,
-      confirmedAt,
-      confirmedAt,
-      confirmedAt,
-      tax,
-    )
-    .run();
+    id,
+    orderId,
+    paymentRef,
+    amount,
+    CURRENCY,
+    requestedBy,
+    confirmedAt,
+    confirmedAt,
+    confirmedAt,
+    tax,
+  );
   return id;
 }
 
@@ -401,13 +389,14 @@ describe("April by hand", () => {
 
   it("Sales' net of tax is rec_order.net's movement, but for the estimate", async () => {
     const sales = await report("sales", { month: "2026-04" });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ net: number }>(
       `SELECT coalesce(sum(net), 0) AS net FROM rec_order WHERE id IN (
          SELECT order_id FROM core_order_payment WHERE outcome = 'applied' AND currency = ?
            AND received_at >= ? AND received_at < ?)`,
-    )
-      .bind(CURRENCY, "2026-03-31T11:00:00.000Z", "2026-04-30T12:00:00.000Z")
-      .all<{ net: number }>();
+      CURRENCY,
+      "2026-03-31T11:00:00.000Z",
+      "2026-04-30T12:00:00.000Z",
+    );
     // rec_order.net keeps only the provider's refund tax as given back; Sales also gives back
     // the estimate.
     expect((sales.totals.netOfTax ?? 0) - (sales.totals.taxRefundedEstimated ?? 0)).toBe(
@@ -643,9 +632,7 @@ describe("closing April, the files and the entries", () => {
       JUNE,
     );
     // The provider's tax for the pass refund arrives: 450, not the estimate of 500.
-    await env.DB.prepare("UPDATE core_order_refund SET tax_amount = 450 WHERE id = ?")
-      .bind(refundO1)
-      .run();
+    await rawSql.run("UPDATE core_order_refund SET tax_amount = 450 WHERE id = ?", refundO1);
     await call("finance.close", { month: "2026-04" }, admin, JUNE);
     const v2 = await call<EntriesOut>("finance.entries", { month: "2026-04" }, admin, JUNE);
     expect(v2.version).toBe(2);
@@ -769,12 +756,13 @@ describe("who may", () => {
   });
 
   it("the audit log names the report and version, never a figure", async () => {
-    const { results } = await env.DB.prepare(
+    // `result` is JSON: parsed by the driver.
+    const results = await rawSql.all<{ operation: string; result: unknown }>(
       "SELECT operation, result FROM core_audit WHERE operation IN ('finance.report', 'finance.export', 'finance.entries')",
-    ).all<{ operation: string; result: string | null }>();
+    );
     expect(results.length).toBeGreaterThan(0);
     for (const r of results) {
-      expect(r.result ?? "").not.toMatch(/11000|5500|47000|HYPERLINK|Ada Buyer/);
+      expect(JSON.stringify(r.result ?? null)).not.toMatch(/11000|5500|47000|HYPERLINK|Ada Buyer/);
     }
   });
 });

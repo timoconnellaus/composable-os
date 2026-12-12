@@ -4,7 +4,7 @@
 // - 1 (deploy part): `cos create` then `cos deploy` yields a host and a web app bound to it. The
 //   sign-in on the web app's hostname is apps/app/test/company-web.test.ts, which runs the
 //   template's own host module against the real host.
-// - 2: `cos init` in an Astro-on-a-Worker repo with its own D1 and an Expo app adds only its
+// - 2: `cos init` in an Astro-on-a-Worker repo with its own database and an Expo app adds only its
 //   files, shows every change to one that exists, and afterwards both apps' calls compile, typed.
 // - 3 (config part): a web app with a database binding of its own is refused.
 // - 7: a product with no packs deploys a host told to install none.
@@ -154,7 +154,22 @@ describe("cos create", () => {
     expect(read(dir, "product.ts")).toContain('mobile: {\n    dir: "apps/mobile",');
     // The app's store identity is there to fill in (stage 63).
     expect(read(dir, "product.ts")).toContain("// app: {");
-    expect(JSON.parse(read(dir, "apps/mobile/package.json")).name).toBe("gym-mobile");
+    const mobilePackage = JSON.parse(read(dir, "apps/mobile/package.json"));
+    expect(mobilePackage.name).toBe("gym-mobile");
+    // The copied Account tab's blocks import packages of their own (native-base's icons): each
+    // block.json's packages are in the app's dependencies, so pnpm install brings them.
+    const lock = JSON.parse(read(dir, "blocks.lock.json")) as Record<string, unknown>;
+    expect(Object.keys(lock)).toContain("native-base");
+    for (const block of Object.keys(lock)) {
+      const manifest = JSON.parse(
+        readFileSync(join(here, "../../../blocks", block, "block.json"), "utf8"),
+      ) as { packages?: Record<string, string> };
+      for (const [name, range] of Object.entries(manifest.packages ?? {})) {
+        expect(mobilePackage.dependencies[name], `${block}: ${name}`).toBe(
+          name.startsWith("@composable-os/") ? "1.0.0" : range,
+        );
+      }
+    }
     // The app's identity comes from product.ts through app.config.ts (stage 63): no app.json.
     expect(existsSync(join(dir, "apps/mobile/app.json"))).toBe(false);
     expect(read(dir, "apps/mobile/app.config.ts")).toContain('from "../../product.ts"');
@@ -243,8 +258,8 @@ describe("cos deploy", () => {
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     // Every Worker and resource takes the client's names; the release (demo-*) is unchanged.
-    expect([...world.cf.d1.values()].some((d) => d.name === "shop")).toBe(true);
-    expect([...world.cf.d1.values()].some((d) => d.name === "demo")).toBe(false);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "shop")).toBe(true);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "demo")).toBe(false);
     expect([...world.cf.scripts.keys()].filter((n) => n.startsWith("demo-"))).toEqual([]);
     // The product's label, for every surface that shows its name, on the app and the runner.
     expect(world.cf.liveBinding("shop-app", "COS_PRODUCT_LABEL")?.text).toBe("Shop");
@@ -252,17 +267,17 @@ describe("cos deploy", () => {
     // A second deploy finds the host under its own names and keeps them.
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
-    expect([...world.cf.d1.values()].filter((d) => d.name === "shop")).toHaveLength(1);
+    expect([...world.cf.hyperdrive.values()].filter((d) => d.name === "shop")).toHaveLength(1);
     expect([...world.cf.scripts.keys()].filter((n) => n.startsWith("demo-"))).toEqual([]);
   });
 
-  it("product.ts's location hint goes to the first install's D1 and R2 only (ADR 0580)", async () => {
+  it("product.ts's location hint goes to the first install's R2 only (ADR 0580)", async () => {
     await publish("1.0.0");
     const dir = await created();
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     // No location in product.ts: no hint, and the installer asks nothing.
-    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined, undefined]);
+    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined]);
     // Added later: the host exists, so nothing is moved or sent, and the deploy says so.
     writeFileSync(
       join(dir, "product.ts"),
@@ -271,7 +286,7 @@ describe("cos deploy", () => {
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
     expect(again.output).toContain("a setting cannot move them");
-    expect(world.cf.creates).toHaveLength(2);
+    expect(world.cf.creates).toHaveLength(1);
   });
 
   it("a new host from a product.ts with location oc is created with the hint", async () => {
@@ -283,10 +298,7 @@ describe("cos deploy", () => {
     );
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
-    expect(world.cf.creates).toEqual([
-      { type: "d1", name: "shop", locationHint: "oc" },
-      { type: "r2", name: "shop-blobs", locationHint: "oc" },
-    ]);
+    expect(world.cf.creates).toEqual([{ type: "r2", name: "shop-blobs", locationHint: "oc" }]);
   });
 
   it("keeps the names of a host deployed before client names, and never renames it (ADR 0193)", async () => {
@@ -308,7 +320,7 @@ describe("cos deploy", () => {
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     expect(world.cf.scripts.has("shop-app")).toBe(false);
-    expect([...world.cf.d1.values()].some((d) => d.name === "shop")).toBe(false);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "shop")).toBe(false);
     expect(world.cf.liveBinding("shop-web", "HOST")?.service).toBe("demo-app");
     // The label still reaches it: it is not a name.
     expect(world.cf.liveBinding("demo-app", "COS_PRODUCT_LABEL")?.text).toBe("Shop");
@@ -474,6 +486,9 @@ describe("a bespoke product's menu", () => {
     expect(text).toContain("menu:");
     expect(text).toContain('"label": "Classes"');
     expect(text).toContain('packs: ["bookings","content","courses"');
+    // And its staff theme (ADR 1041 as amended 2026-12-11), which the host and the phone wear.
+    expect(text).toContain('theme: "Gym",');
+    expect(copied.output).toContain("Its staff apps wear its theme too: Gym.");
   });
 
   it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {
@@ -560,7 +575,7 @@ export default defineExtension({
     expect(definitionOf(pinned()).menu.places[1].holds).toEqual([{ list: "renewals.renewal" }]);
   });
 
-  it("deploys a menu in its own order and words: Events before Classes for the admin", async () => {
+  it("deploys a menu in its own order and words: Events before the Timetable for the admin", async () => {
     await publish("1.0.0");
     const dir = await created();
     expect((await cos("product", "copy", "gym")).code).toBe(0);
@@ -569,7 +584,7 @@ export default defineExtension({
     expect(admin).not.toBeNull();
     const keys: string[] = JSON.parse(`[${admin?.[1]}]`);
     const reordered = keys.filter((k) => k !== "events");
-    reordered.splice(reordered.indexOf("classes"), 0, "events");
+    reordered.splice(reordered.indexOf("timetable"), 0, "events");
     writeFileSync(
       join(dir, "product.ts"),
       text
@@ -580,7 +595,7 @@ export default defineExtension({
     expect(deployed.code, deployed.output).toBe(0);
     const definition = definitionOf(pinned());
     const order: string[] = definition.menu.menus.admin;
-    expect(order.indexOf("events")).toBeLessThan(order.indexOf("classes"));
+    expect(order.indexOf("events")).toBeLessThan(order.indexOf("timetable"));
   });
 
   it("a menu taken out of product.ts clears the pinned one", async () => {
@@ -787,6 +802,13 @@ describe("environments (ADR 0450)", () => {
     const dir = await created();
     setEnvironments(dir, { staging: {}, live: {} });
     world.cf.calls.length = 0;
+    // Each environment's own database: its connection string is set for the run that deploys it.
+    const STAGING_URL = "postgres://shop:Staging-Pa55-not-real@staging-db.example.test/shop";
+    const LIVE_URL = world.env.COS_DATABASE_URL as string;
+    const deployTo = (env: "staging" | "live") => {
+      world.env.COS_DATABASE_URL = env === "staging" ? STAGING_URL : LIVE_URL;
+      return cos("deploy", "--env", env, "--skip-build", "--no-typecheck");
+    };
     const refused = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(refused.code).toBe(1);
     expect(refused.output).toContain("say which with --env (live, staging)");
@@ -794,9 +816,9 @@ describe("environments (ADR 0450)", () => {
     expect(unknown.output).toContain("no environment prod. Its environments: live, staging");
     expect(world.cf.calls).toEqual([]);
 
-    const staging = await cos("deploy", "--env", "staging", "--skip-build", "--no-typecheck");
+    const staging = await deployTo("staging");
     expect(staging.code, staging.output).toBe(0);
-    const live = await cos("deploy", "--env", "live", "--skip-build", "--no-typecheck");
+    const live = await deployTo("live");
     expect(live.code, live.output).toBe(0);
     // Distinct Workers: live keeps the names a product without environments has.
     for (const worker of [
@@ -810,7 +832,10 @@ describe("environments (ADR 0450)", () => {
       expect(world.cf.scripts.has(worker), worker).toBe(true);
     }
     // Distinct databases, each with its own deployment state, and distinct buckets.
-    expect([...world.cf.d1.values()].map((d) => d.name).sort()).toEqual(["shop", "shop-staging"]);
+    expect([...world.cf.hyperdrive.values()].map((d) => d.name).sort()).toEqual([
+      "shop",
+      "shop-staging",
+    ]);
     // Each web app is bound to its own environment's host, and named to it for customer sign-in.
     expect(world.cf.liveBinding("shop-web-staging", "HOST")?.service).toBe("shop-staging-app");
     expect(world.cf.liveBinding("shop-web", "HOST")?.service).toBe("shop-app");
@@ -827,10 +852,13 @@ describe("environments (ADR 0450)", () => {
     }
     // Redeploying staging changes nothing of live's.
     const liveSecrets = new Map(world.cf.scripts.get("shop-app")?.secrets);
-    const liveDb = [...world.cf.d1.entries()].find(([, d]) => d.name === "shop")?.[0] as string;
+    const liveDb = [...world.cf.hyperdrive.entries()].find(
+      ([, h]) => h.name === "shop",
+    )?.[0] as string;
     world.cf.calls.length = 0;
-    const again = await cos("deploy", "--env", "staging", "--skip-build", "--no-typecheck");
+    const again = await deployTo("staging");
     expect(again.code, again.output).toBe(0);
+    expect(world.database(STAGING_URL).state).not.toEqual(world.database(LIVE_URL).state);
     expect(mutating().length).toBeGreaterThan(0);
     const touched = mutating().filter(
       (c) =>
@@ -1146,20 +1174,163 @@ describe("cos upgrade in a client repo (criterion 11)", () => {
   });
 });
 
-/** Stands in for an install: each @composable-os dependency's package.json, at `version`. */
-function installedAt(dir: string, version: string) {
+/**
+ * Stands in for an install: each @composable-os dependency's package.json, at `version`, and
+ * (unless `others` is false) every other dependency the apps name, so they count as installed.
+ */
+function installedAt(dir: string, version: string, { others = true } = {}) {
   for (const app of [".", "apps/web", "apps/mobile"]) {
     const file = join(dir, app, "package.json");
     if (!existsSync(file)) continue;
     const pkg = JSON.parse(readFileSync(file, "utf8"));
     for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
-      if (!name.startsWith("@composable-os/")) continue;
-      const at = join(dir, app, "node_modules", name);
-      mkdirSync(at, { recursive: true });
-      writeFileSync(join(at, "package.json"), JSON.stringify({ name, version }));
+      const platform = name.startsWith("@composable-os/");
+      if (!platform && !others) continue;
+      stubPackage(join(dir, app), name, platform ? version : "0.0.0");
     }
   }
 }
+
+/** A package's package.json in `<at>/node_modules/<name>`: enough for it to resolve. */
+function stubPackage(at: string, name: string, version = "0.0.0") {
+  const pkg = join(at, "node_modules", name);
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name, version }));
+}
+
+/**
+ * An app of the repo's own at `mobile/` with its own npm install (package.json and
+ * package-lock.json), named in product.ts, whose code has one type error.
+ */
+function ownInstallApp(dir: string) {
+  const app = join(dir, "mobile");
+  mkdirSync(join(app, "src"), { recursive: true });
+  writeFileSync(
+    join(app, "package.json"),
+    JSON.stringify({ name: "shop-mobile", dependencies: { "cos-test-native-kit": "1.0.0" } }),
+  );
+  writeFileSync(join(app, "package-lock.json"), "{}");
+  writeFileSync(
+    join(app, "tsconfig.json"),
+    JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, types: [], lib: ["ES2023"] },
+      include: ["src"],
+    }),
+  );
+  writeFileSync(join(app, "src", "index.ts"), 'export const count: number = "one";\n');
+  writeFileSync(
+    join(dir, "product.ts"),
+    read(dir, "product.ts").replace(/(\n\s*web: \{[^\n]*\},)/, '$1\n  mobile: { dir: "mobile" },'),
+  );
+}
+
+describe("cos deploy and cos upgrade when an app's packages are not installed (COS-23)", () => {
+  it("stops on an app with its own install that hasn't run, with the command, no type errors and nothing deployed (example 1)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    installedAt(dir, "1.0.0");
+    ownInstallApp(dir);
+    world.cf.calls.length = 0;
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(deployed.output).toContain(
+      "mobile: packages not installed. Run: cd mobile && npm install",
+    );
+    expect(deployed.output).not.toContain("mobile/src/index.ts");
+    expect(deployed.output).not.toContain("type errors");
+    expect(deployed.output).toContain("nothing was deployed");
+    expect(mutating()).toEqual([]);
+  });
+
+  it("type-checks the app as today once it is installed (examples 2 and 9)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    installedAt(dir, "1.0.0");
+    ownInstallApp(dir);
+    stubPackage(join(dir, "mobile"), "cos-test-native-kit");
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(deployed.output).not.toContain("packages not installed");
+    expect(deployed.output).toMatch(/mobile\/src\/index\.ts:1: Type 'string' is not assignable/);
+    expect(deployed.output).toContain("The apps have type errors: nothing was deployed.");
+  });
+
+  it("in the template's pnpm workspace, an app's hoisted and linked packages count as installed (example 4)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    compilingApp(dir);
+    writeFileSync(join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    // Linked into the app's node_modules, except react and react-dom, hoisted to the root's.
+    const web = JSON.parse(read(dir, "apps/web/package.json"));
+    for (const name of Object.keys({ ...web.dependencies, ...web.devDependencies })) {
+      stubPackage(join(dir, name.startsWith("react") ? "." : "apps/web"), name);
+    }
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(deployed.output).not.toContain("packages not installed");
+    expect(deployed.output).toContain("the apps' types");
+  });
+
+  it("before any install, gives each app its line, with the root's command, and type-checks neither (examples 5 and 7)", async () => {
+    await publish("1.0.0");
+    const dir = join(scratch(), "gym");
+    expect((await runIn(world, "create", dir, "--with-mobile", "--version", "1.0.0")).code).toBe(0);
+    cwd = dir;
+    writeFileSync(join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    const lines = deployed.output.split("\n").filter((l) => l.includes("packages not installed"));
+    expect(lines).toEqual([
+      "apps/web: packages not installed. Run: pnpm install",
+      "apps/mobile: packages not installed. Run: pnpm install",
+    ]);
+    expect(deployed.output).not.toContain("type errors");
+    expect(deployed.output).not.toMatch(/apps\/(web|mobile)\/[^:\s]+\.tsx?:\d+/);
+  });
+
+  it("stops on the app that isn't installed and prints no type errors for the one that is (example 8)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    compilingApp(dir);
+    // The web app is installed and has a type error; mobile/ is not installed.
+    writeFileSync(join(dir, "apps/web/src/account.ts"), 'export const n: number = "x";\n');
+    installedAt(dir, "1.0.0");
+    ownInstallApp(dir);
+    const deployed = await cos("deploy", "--skip-build");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(deployed.output).toContain(
+      "mobile: packages not installed. Run: cd mobile && npm install",
+    );
+    expect(deployed.output).not.toContain("account.ts");
+    expect(deployed.output).not.toContain("index.ts");
+  });
+
+  it("--no-typecheck skips the check along with the type check (example 11)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    ownInstallApp(dir);
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(deployed.output).not.toContain("packages not installed");
+  });
+
+  it("cos upgrade's type check gives the same lines in place of type errors (example 10)", async () => {
+    await publish("1.0.0");
+    await publish("1.1.0");
+    const dir = await created();
+    compilingApp(dir);
+    writeFileSync(join(dir, "apps/web/src/account.ts"), 'export const n: number = "x";\n');
+    // The platform packages are installed at 1.1.0 (so it is not skipped); the rest are not.
+    installedAt(dir, "1.1.0", { others: false });
+    const upgraded = await cos("upgrade", "--version", "1.1.0");
+    expect(upgraded.code, upgraded.output).toBe(1);
+    expect(upgraded.output).toContain("apps/web: packages not installed. Run: pnpm install");
+    expect(upgraded.output).not.toContain("account.ts");
+    expect(upgraded.output).not.toContain("do not compile");
+    expect(upgraded.output).not.toContain("the apps type-check against it");
+    expect(upgraded.output).toContain("Nothing was deployed.");
+  });
+});
 
 /** Publishes `version` again, replacing the release of that tag: a kit rebuilt at one version. */
 async function republish(version: string, change: (files: Record<string, string>) => void) {
@@ -1673,10 +1844,14 @@ describe("blocks (criterion 10)", () => {
       'import { createBookingsHooks } from "@composable-os/pack-bookings/client";',
     );
     expect(wiring()).toContain('import { Timetable } from "./bookings-timetable/timetable.tsx";');
+    expect(wiring()).toContain(
+      'import { MyBookings } from "./bookings-timetable/my-bookings.tsx";',
+    );
     expect(wiring()).toContain('import { MyMemberships } from "./memberships-mine/mine.tsx";');
     expect(wiring()).toContain('import type { WebSectionEntry } from "./web-account/account.tsx";');
-    // In the host's order: Bookings 10, Memberships 20.
+    // In the host's order: My bookings 9, the timetable 10, Memberships 20.
     expect([...wiring().matchAll(/key: "([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "bookings.mine",
       "bookings.bookings",
       "memberships.memberships",
     ]);
@@ -2012,7 +2187,7 @@ describe("cos init in a repo shaped like the first client's (criterion 2)", () =
     // Both apps' calls now compile against their typed client.
     expect(compiles(dir, ["src/lib/account.ts", "mobile/src/account.ts"])).toEqual([]);
 
-    // Told to, it applies exactly the diffs it showed; the site keeps its own D1.
+    // Told to, it applies exactly the diffs it showed; the site keeps its own database.
     rmSync(join(dir, "product.ts"));
     const second = await cos("init", "--web", ".", "--mobile", "mobile", "--yes");
     expect(second.code, second.output).toBe(0);
@@ -2196,5 +2371,168 @@ describe("the edge rule step", () => {
     expect(edgeRuleStep({ packs: ["forms"] })).toContain(
       '(starts_with(http.request.uri.path, "/auth/") or starts_with(http.request.uri.path, "/api/v1/op/") or starts_with(http.request.uri.path, "/f/") or http.request.uri.path eq "/form")',
     );
+  });
+});
+
+// COS-25: cos client generate, cos deploy and cos upgrade share one check of product.ts's packs
+// against the release's packs.json, required packs included, before anything is written.
+describe("product.ts's packs against the release (COS-25)", () => {
+  /** Every file in the repo, by path, so a refused command is seen to write nothing. */
+  const snapshot = (dir: string): Record<string, string> => {
+    const files: Record<string, string> = {};
+    const walk = (at: string) => {
+      for (const entry of readdirSync(join(dir, at), { withFileTypes: true })) {
+        if (entry.name === "node_modules") continue;
+        const path = at ? `${at}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) walk(path);
+        else files[path] = read(dir, path);
+      }
+    };
+    walk("");
+    return files;
+  };
+  /** The refusal, without its trailing "Nothing was …" sentence, which is each command's own. */
+  const refusal = (output: string) =>
+    (output.split("\n").find((line) => line.includes("does not carry")) ?? "").replace(
+      / Nothing (was|is) \w+\.$| [Nn]othing changed\.$/,
+      "",
+    );
+
+  it("generate refuses a misspelled pack, naming it and what the release carries, and writes nothing", async () => {
+    await publish("1.0.0", (files) => {
+      files["packs.json"] = '["bookings","deals"]\n';
+    });
+    const dir = await created();
+    setPacks(dir, ["bookings", "bookigns"]);
+    rmSync(join(dir, "apps", "web", "src", "client", "customer.ts"));
+    const before = snapshot(dir);
+    const generated = await cos("client", "generate");
+    expect(generated.code, generated.output).toBe(1);
+    expect(generated.output).toContain(
+      "Demo 1.0.0 does not carry the pack bookigns that product.ts lists (it carries bookings, deals)",
+    );
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  it("generate refuses a pack added in a later release than the pin, naming it", async () => {
+    await publish("1.0.0", (files) => {
+      files["packs.json"] = '["deals"]\n';
+    });
+    await publish("1.1.0");
+    const dir = await created();
+    setPacks(dir, ["deals", "ticketing"]);
+    const before = snapshot(dir);
+    const generated = await cos("client", "generate");
+    expect(generated.code, generated.output).toBe(1);
+    expect(generated.output).toContain(
+      "Demo 1.0.0 does not carry the pack ticketing that product.ts lists",
+    );
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  it("generate with every listed pack in the release writes the clients as before", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    setPacks(dir, ["bookings", "ticketing"]);
+    rmSync(join(dir, "apps", "web", "src", "client", "customer.ts"));
+    const generated = await cos("client", "generate");
+    expect(generated.code, generated.output).toBe(0);
+    expect(generated.output).not.toContain("does not carry");
+    expect(read(dir, "apps/web/src/client/customer.ts")).toContain('"me.get"');
+  });
+
+  it("generate refuses a listed pack whose required pack the release lacks, saying a listed pack requires it", async () => {
+    await publish("1.0.0", (files) => {
+      files["packs.json"] = '["courses","programs","content"]\n';
+    });
+    const dir = await created();
+    setPacks(dir, ["courses"]);
+    const before = snapshot(dir);
+    const generated = await cos("client", "generate");
+    expect(generated.code, generated.output).toBe(1);
+    expect(generated.output).toContain(
+      "Demo 1.0.0 does not carry the pack bookings that a pack product.ts lists requires (it carries content, courses, programs)",
+    );
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  it("generate refuses on a release whose kit has no packs.json: it carries none", async () => {
+    await publish("1.0.0", (files) => {
+      delete files["packs.json"];
+    });
+    const dir = await created();
+    setPacks(dir, ["bookings"]);
+    const before = snapshot(dir);
+    const generated = await cos("client", "generate");
+    expect(generated.code, generated.output).toBe(1);
+    expect(generated.output).toContain(
+      "does not carry the pack bookings that product.ts lists (it carries none)",
+    );
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  it("names every unknown pack in one message, in the plural", async () => {
+    await publish("1.0.0", (files) => {
+      files["packs.json"] = '["deals"]\n';
+    });
+    const dir = await created();
+    setPacks(dir, ["deals", "bookigns", "tickts"]);
+    const generated = await cos("client", "generate");
+    expect(generated.code, generated.output).toBe(1);
+    expect(generated.output).toContain(
+      "does not carry the packs bookigns, tickts that product.ts lists (it carries deals): the platform needs them in a release first.",
+    );
+  });
+
+  it("deploy and generate print the same refusal for the same product.ts and release", async () => {
+    await publish("1.0.0", (files) => {
+      files["packs.json"] = '["courses","programs","content","deals"]\n';
+    });
+    const dir = await created();
+    setPacks(dir, ["courses", "bookigns"]);
+    world.cf.calls.length = 0;
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    const generated = await cos("client", "generate");
+    expect(deployed.code, deployed.output).toBe(1);
+    expect(generated.code, generated.output).toBe(1);
+    expect(refusal(deployed.output)).toContain(
+      "the pack bookigns that product.ts lists, or the pack bookings that a pack product.ts lists requires",
+    );
+    expect(refusal(generated.output)).toBe(refusal(deployed.output));
+    expect(deployed.output).toContain("Nothing was deployed.");
+    expect(world.cf.calls).toEqual([]);
+  });
+
+  it("upgrade to a version that lacks a listed pack is refused with the shared message, nothing changed", async () => {
+    await publish("1.0.0");
+    await publish("1.1.0", (files) => {
+      files["packs.json"] = '["deals"]\n';
+    });
+    const dir = await created();
+    setPacks(dir, ["deals", "ticketing"]);
+    const before = snapshot(dir);
+    const upgraded = await cos("upgrade", "--version", "1.1.0");
+    expect(upgraded.code, upgraded.output).toBe(1);
+    expect(upgraded.output).toContain(
+      "Demo 1.1.0 does not carry the pack ticketing that product.ts lists (it carries deals)",
+    );
+    expect(read(dir, "product.ts")).toContain('version: "1.0.0"');
+    expect(snapshot(dir)).toEqual(before);
+  });
+
+  it("upgrade to a version missing a listed pack's required pack is refused too", async () => {
+    await publish("1.0.0");
+    await publish("1.1.0", (files) => {
+      files["packs.json"] = '["courses","programs","content"]\n';
+    });
+    const dir = await created();
+    setPacks(dir, ["courses"]);
+    const before = snapshot(dir);
+    const upgraded = await cos("upgrade", "--version", "1.1.0");
+    expect(upgraded.code, upgraded.output).toBe(1);
+    expect(upgraded.output).toContain(
+      "Demo 1.1.0 does not carry the pack bookings that a pack product.ts lists requires",
+    );
+    expect(snapshot(dir)).toEqual(before);
   });
 });

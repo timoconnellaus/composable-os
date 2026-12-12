@@ -44,6 +44,7 @@ export const host = defineHost({
     "programs",
     "rostering",
     "shop",
+    "signage",
     "ticketing",
   ],
   updateRepository: "timoconnellaus/composable-os",

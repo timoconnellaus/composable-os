@@ -325,6 +325,19 @@ request's Host header beyond step 3's exact lookup:
   `CF_Authorization` were the two reads changed). A sibling can still set a domain-wide cookie; it
   is never read, and nothing it sends changes anything. `keepCustomerSignedIn` now sets a `__Host-`
   session back with the `__Host-` rules (the paragraph above's "step 8 … adds `__Host-` there").
+- **Amended 2026-12-09 (the owner, stage 67 step 13; [ADR 0619](0619-hostnames-and-cos-front.md),
+  "Amended 2026-12-09"):** a client's staff and desk hostnames may be on the client's own domain
+  (`admin.<its domain>`), served by cos-app, so its staff hostname and its own web app (stage 75)
+  can share a registrable domain. Withdrawing "a registrable domain apart from the staff hostnames"
+  still holds, and for the same reason: (c) means only `__Host-` cookies are read, which a sibling
+  cannot set, so the client's own page on `www.` plants nothing the staff hostname reads; (b)
+  refuses its state-changing requests to `admin.` (same-site, not same-origin); and the client's
+  staff, desk and preview hostnames are never an allowed origin (the registry refuses one in
+  `API_ALLOWED_ORIGINS`, and the host drops them from the client's environment). The sibling is the
+  client's own code, never another client's: a domain holds one client's hostnames only. A staff
+  session's host-only cookies, and a passkey (bound to its hostname), are made on the staff
+  hostname that stays: no first admin is named until the one on the client's own domain is verified,
+  and it is never moved after.
 
 ### Gatekeeper callbacks on one address
 - **One address.** `COS_CALLBACK_HOSTNAME` (the host's own, on the fleet's domain; `callback`,
@@ -618,3 +631,18 @@ a built-in sender, `no-reply@<domain>`, in its integration host object `con_host
 `COS_SENDER_DOMAINS` as every bind, send and apply here reads it, and uses it while no admin has
 chosen a connection of their own. Unverifying or removing the domain stops it at the next
 registry check, and the gatekeeper's per-client checks are unchanged.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The registry is a Postgres schema; `cos` writes it with the fleet's connection string instead of
+D1's REST API. Who may write it is still who holds the operator's credentials, now that string and
+the Cloudflare token.
+
+## Amended 2026-12-11 (issue #879): `cos … import`'s sign-in on a host of many clients
+
+A client's `NATIVE_REDIRECT_URIS` is its registry setting with `cos … import`'s loopback redirects
+(`http://127.0.0.1/cos-sign-in`, `http://[::1]/cos-sign-in`, ADR 0455) always added
+(`withLoopbackRedirects`), as a single install allows by default. Before this, a client with no
+row allowed no native sign-in at all, so an import on the live fleet could sign in only by an
+emailed staff code. The redirect stays bound to the request's PKCE challenge, and the signed-in
+person still confirms the sign-in (ADR 0457).

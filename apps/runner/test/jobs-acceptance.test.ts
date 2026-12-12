@@ -1,5 +1,5 @@
 // Stage 39 step 4 (ADR 0753): the acceptance of a record, with the Jobs pack in the real host, its
-// tools run in the sandbox, real D1 and the fake provider's outbox for the copy.
+// tools run in the sandbox, real Postgres and the fake provider's outbox for the copy.
 //
 // What it shows, by the step's acceptance criteria: with no wording at the point the hand-over is
 // refused, and with it the tool answers a URL on the desk origin ending 15 minutes on (1); a
@@ -14,6 +14,7 @@
 // emails the copy, the Signed off stage then taking the job (9); no desk hostname, no hand-over
 // (10); approving needs the customer, confirmed (11). Who may start one: the crew on the job or
 // the office, never an AI. All text here is fixture text.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -25,12 +26,14 @@ import {
   resolveChannelTarget,
   sendAgreementCopies,
 } from "@composable-os/core";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import jobsPack from "../../../packs/jobs/index.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
@@ -127,11 +130,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("j")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("j")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("j")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -280,10 +286,10 @@ async function wording() {
 }
 
 const acceptancesOf = (recordId: string) =>
-  env.DB.prepare("SELECT * FROM core_record_acceptance WHERE record_id = ? ORDER BY accepted_at")
-    .bind(recordId)
-    .all<Record<string, unknown>>()
-    .then((r) => r.results);
+  rawSql.all<Record<string, unknown>>(
+    "SELECT * FROM core_record_acceptance WHERE record_id = ? ORDER BY accepted_at",
+    recordId,
+  );
 
 beforeAll(async () => {
   await setPreset("balanced");
@@ -320,15 +326,15 @@ beforeAll(async () => {
       staff(admin),
     )
   ).id;
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; name: string; pipeline: string }>(
     "SELECT s.id AS id, s.name AS name, p.name AS pipeline FROM rec_x_jobs_stage s JOIN rec_x_jobs_pipeline p ON p.id = s.pipeline",
-  ).all<{ id: string; name: string; pipeline: string }>();
+  );
   for (const r of results) stages[`${r.pipeline}:${r.name}`] = r.id;
   visitType = String(
     (
-      await env.DB.prepare("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Electrical'").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Electrical'")
     )?.id,
   );
 }, 180_000);
@@ -354,12 +360,17 @@ describe("starting the hand-over (AC 1, 2, 10, 11)", () => {
     expect(ends).toBeGreaterThan(14 * 60_000);
     expect(ends).toBeLessThanOrEqual(15 * 60_000 + 5_000);
     // Kept as its hash only.
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{
+      token_hash: string;
+      started_by: string;
+      customer_present: number | boolean;
+    }>(
       "SELECT token_hash, started_by, customer_present FROM core_record_handover WHERE record_id = ?",
-    )
-      .bind(variationId)
-      .first<{ token_hash: string; started_by: string; customer_present: number }>();
-    expect(row).toMatchObject({ started_by: crew.id, customer_present: 1 });
+      variationId,
+    );
+    expect(row?.started_by).toBe(crew.id);
+    // A boolean.
+    expect(Number(row?.customer_present)).toBe(1);
     expect(row?.token_hash).not.toContain(tokenOf(started.url));
   });
 
@@ -592,15 +603,16 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
       started_by: crew.id,
       email: customerEmail,
     });
-    expect(JSON.parse(String(row?.snapshot))).toMatchObject({ record: variationId });
+    expect(jsonColumn(row?.snapshot)).toMatchObject({ record: variationId });
     expect(row?.version_id).toBeTruthy();
     // The page ends with it.
     expect(await refusal(p.call("handover.show"))).toMatchObject({ rule: "handover_ended" });
     const sent = await sentTo(customerEmail);
     expect(sent.some((m) => m.attachments?.includes("agreement.pdf"))).toBe(true);
-    const copy = await env.DB.prepare("SELECT state FROM core_record_copy WHERE acceptance_id = ?")
-      .bind(out.acceptanceId)
-      .first<{ state: string }>();
+    const copy = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_record_copy WHERE acceptance_id = ?",
+      out.acceptanceId,
+    );
     expect(copy?.state).toBe("sent");
   });
 
@@ -720,35 +732,28 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
     }
     // The host's own write, and a raw statement, are refused by the database too.
     await expect(
-      env.DB.prepare("UPDATE x_jobs_line SET quantity = 9 WHERE id = ?").bind(lineId).run(),
+      rawSql.run("UPDATE x_jobs_line SET quantity = 9 WHERE id = ?", lineId),
     ).rejects.toThrow(/core_record_held/);
     await expect(
-      env.DB.prepare("UPDATE x_jobs_variation SET title = 'x' WHERE id = ?")
-        .bind(variationId)
-        .run(),
+      rawSql.run("UPDATE x_jobs_variation SET title = 'x' WHERE id = ?", variationId),
     ).rejects.toThrow(/core_record_held/);
     // Every held column of a line, by a raw statement.
     for (const set of ["description = 'x'", "unit = 'box'", "unit_price = 1"]) {
       await expect(
-        env.DB.prepare(`UPDATE x_jobs_line SET ${set} WHERE id = ?`).bind(lineId).run(),
+        rawSql.run(`UPDATE x_jobs_line SET ${set} WHERE id = ?`, lineId),
       ).rejects.toThrow(/core_record_held/);
     }
     // Nothing is added to what was approved: a line naming the variation, by a raw insert (a
     // copy of the approved line under a new id) and by the host.
-    const columns = (
-      await env.DB.prepare("SELECT name FROM pragma_table_info('x_jobs_line')").all<{
-        name: string;
-      }>()
-    ).results
-      .map((c) => c.name)
+    const columns = (await tableColumns(db, "x_jobs_line"))
       // A new id and no request key, so nothing but the hold could refuse it.
       .filter((c) => c !== "id" && c !== "request_key");
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO x_jobs_line (id, ${columns.join(", ")}) SELECT ?, ${columns.join(", ")} FROM x_jobs_line WHERE id = ?`,
-      )
-        .bind(unique("ln"), lineId)
-        .run(),
+        unique("ln"),
+        lineId,
+      ),
     ).rejects.toThrow(/core_record_held/);
     // The pack's own writes (what any of its tools would send; a line's fields are the pack's
     // alone): adding a line to the approved variation, and changing an approved line's price.
@@ -840,9 +845,10 @@ describe("the office's record on the customer's word (AC 7)", () => {
     // Queued with the acceptance; a tool's own calls hold no mail runtime, so the minute's sender
     // (the same one the cron runs) sends it.
     await sendAgreementCopies({ db: db.query, integrations });
-    const copy = await env.DB.prepare("SELECT state FROM core_record_copy WHERE acceptance_id = ?")
-      .bind(row?.id)
-      .first<{ state: string }>();
+    const copy = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_record_copy WHERE acceptance_id = ?",
+      row?.id,
+    );
     expect(copy?.state).toBe("sent");
     expect((await sentTo(customerEmail)).some((m) => /recorded/i.test(m.text ?? ""))).toBe(true);
     // Sent again: the same decision, nothing more recorded.
@@ -907,9 +913,10 @@ describe("the sign-off (AC 8, 9)", () => {
     );
     expect((await get(JOB, jobId)).values.stage).toBe(stages["Trades:Signed off"]);
     const [row] = await acceptancesOf(jobId);
-    const copy = await env.DB.prepare("SELECT state FROM core_record_copy WHERE acceptance_id = ?")
-      .bind(row?.id)
-      .first<{ state: string }>();
+    const copy = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_record_copy WHERE acceptance_id = ?",
+      row?.id,
+    );
     expect(copy?.state).toBe("sent");
   });
 

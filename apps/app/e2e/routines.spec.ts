@@ -3,12 +3,20 @@
 // panel, and counts as unread; then pause and delete. In the chat it is never called a routine.
 // Local dev runs the scripted model (AI_FAKE_MODEL=true).
 import { expect, type Page, test } from "@playwright/test";
-import { createPerson, expectNoHorizontalScroll, isPhone, open, unique } from "./helpers.ts";
+import {
+  createPerson,
+  expectNoHorizontalScroll,
+  isPhone,
+  open,
+  openFromBar,
+  unique,
+} from "./helpers.ts";
 
 async function openPanel(page: Page) {
   const panel = page.getByTestId("assistant-panel");
   if (isPhone(page)) {
-    await page.getByTestId("open-assistant").click();
+    // On a phone Ask AI is in the drawer (the bar holds notices only).
+    await openFromBar(page, "open-assistant");
   } else {
     await expect(async () => {
       if (!(await panel.isVisible())) await page.keyboard.press("ControlOrMeta+j");
@@ -31,8 +39,15 @@ test("from a read-back to a delivered message, and back out", { tag: "@phone" },
   await createPerson(page, { given: unique("Watched") });
   const panel = await openPanel(page);
 
+  // The thread may hold an earlier run's "New person" card (the other project's, same account):
+  // wait for this ask's own, stored in the thread (`data-seq`; a card still streaming has none and
+  // is replaced, losing what its button did), never press the older one.
+  const readBacks = panel.getByTestId("assistant-card").filter({ hasText: "New person" });
+  const before = await readBacks.count();
   await ask(panel, "Tell me when a person is created");
-  const readBack = panel.getByTestId("assistant-card").filter({ hasText: "New person" }).last();
+  await expect(readBacks).toHaveCount(before + 1);
+  const readBack = readBacks.last();
+  await expect(readBack).toHaveAttribute("data-seq", /^\d+$/);
   await expect(readBack.getByTestId("routine-backtest")).toContainText("Would have messaged you");
   await expect(readBack).not.toContainText(/routine/i);
   await readBack.getByRole("button", { name: "Turn on" }).click();

@@ -6,8 +6,7 @@
 // recorded as their own acceptance at the desk, its session naming who started it and the device.
 // The host keeps every limit from the rows: codes, lock-outs, rotation and its grace, clones,
 // lapsing, the idle and total limits, and the heartbeat's bound. All text here is fixture text.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { deskMarks } from "../src/agreements/desk-marks.ts";
 import {
@@ -21,6 +20,7 @@ import {
 } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { outside } from "./customer-fixtures.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
@@ -124,15 +124,14 @@ async function start(
 }
 
 async function deviceRow(id: string) {
-  return env.DB.prepare("SELECT * FROM core_device WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_device WHERE id = ?", id);
 }
 
 async function sessionRow(id: string) {
-  return env.DB.prepare("SELECT * FROM core_agreement_desk_session WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_agreement_desk_session WHERE id = ?",
+    id,
+  );
 }
 
 beforeAll(async () => {
@@ -161,24 +160,24 @@ describe("enrolling a device (ADR 0780)", () => {
     expect(made.code).toMatch(/^[A-Z0-9]{10}$/);
     expect(made.enrolUrl).toBe(`${ORIGIN}/enrol`);
     expect(made.device.state).toBe("waiting");
-    const told = await env.DB.prepare(
+    const told = await rawSql.all<{ user_id: string }>(
       "SELECT user_id FROM core_notifications WHERE title LIKE ? ORDER BY user_id",
-    )
-      .bind(`%enrolled a device, ${name}%`)
-      .all<{ user_id: string }>();
-    const ids = told.results.map((r) => r.user_id);
+      `%enrolled a device, ${name}%`,
+    );
+    const ids = told.map((r) => r.user_id);
     expect(ids).toContain(admin.id);
     expect(ids).toContain(otherAdmin.id);
     expect(ids).not.toContain(member.id);
     // The code is never stored in the clear, nor in the audit.
     const row = await deviceRow(made.device.id);
     expect(JSON.stringify(row)).not.toContain(made.code);
-    const audit = await env.DB.prepare(
-      "SELECT input, result FROM core_audit WHERE operation = 'device.enrol' AND result LIKE ?",
-    )
-      .bind(`%${made.device.id}%`)
-      .first<{ input: string; result: string }>();
-    expect(`${audit?.input}${audit?.result}`).not.toContain(made.code);
+    const audit = await rawSql.first<{ input: string; result: string }>(
+      "SELECT input, result FROM core_audit WHERE operation = 'device.enrol' AND CAST(result AS text) LIKE ?",
+      `%${made.device.id}%`,
+    );
+    expect(audit).toBeTruthy();
+    // Parsed jsonb, written out.
+    expect(JSON.stringify([audit?.input, audit?.result])).not.toContain(made.code);
   });
 
   it("a member, a coach granted agreements:desk and every AI actor are refused, and audited", async () => {
@@ -192,11 +191,11 @@ describe("enrolling a device (ADR 0780)", () => {
       expect(error.code).not.toBe(undefined);
     }
     const coach = await createUser("member");
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_user SET pack_role = 'bookings.staffmember', role = 'viewer', granted_permissions = ? WHERE id = ?",
-    )
-      .bind(JSON.stringify(["agreements:desk"]), coach.id)
-      .run();
+      JSON.stringify(["agreements:desk"]),
+      coach.id,
+    );
     expect(
       (await refusal(invoke("device.enrol", { name: "x", use: "signing" }, staff(coach)))).code,
     ).toBe("forbidden");
@@ -207,11 +206,10 @@ describe("enrolling a device (ADR 0780)", () => {
     expect(
       (await refusal(invoke("device.setUse", { deviceId, use: "signing" }, staff(member)))).code,
     ).toBe("forbidden");
-    const refused = await env.DB.prepare(
+    const refused = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'device.enrol' AND outcome = 'forbidden' AND user_id = ?",
-    )
-      .bind(member.id)
-      .first<{ n: number }>();
+      member.id,
+    );
     expect(Number(refused?.n)).toBeGreaterThan(0);
   });
 
@@ -328,11 +326,11 @@ describe("starting a session (agreements:desk, a person)", () => {
 
   it("a coach (a pack role) granted agreements:desk may start one, and reaches nothing more", async () => {
     const coach = await createUser("member");
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_user SET pack_role = 'bookings.staffmember', role = 'viewer', granted_permissions = ? WHERE id = ?",
-    )
-      .bind(JSON.stringify(["agreements:desk"]), coach.id)
-      .run();
+      JSON.stringify(["agreements:desk"]),
+      coach.id,
+    );
     const { deviceId } = await enrolled();
     const started = await start(await person(), deviceId, coach);
     expect(started.session.state).toBe("waiting");
@@ -461,11 +459,10 @@ describe("claiming a session on the tablet", () => {
     const row = await deviceRow(deviceId);
     expect(row?.revoke_reason).toBe("clone");
     expect((await sessionRow(next.session.id))?.end_reason).toBe("revoked");
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`device-clone:${deviceId}`)
-      .first<{ n: number }>();
+      `device-clone:${deviceId}`,
+    );
     expect(Number(told?.n)).toBeGreaterThanOrEqual(2);
     // Revoked: the tablet itself is refused at its next call.
     expect((await refusal(tablet.call("desk.documents"))).details?.rule).toBe(
@@ -477,11 +474,10 @@ describe("claiming a session on the tablet", () => {
     const { tablet, deviceId } = await enrolled();
     const { code } = await start(await person(), deviceId);
     // A check-in tablet (stage 51 step 2 declares the role; set here as a row would hold it).
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_device SET use = 'role', role = 'bookings.checkin' WHERE id = ?",
-    )
-      .bind(deviceId)
-      .run();
+      deviceId,
+    );
     expect((await refusal(tablet.call("desk.claim", { code }))).details?.rule).toBe("device_use");
   });
 });
@@ -580,11 +576,11 @@ describe("signing, and what the record says", () => {
       ).details?.rule,
     ).toBe("agreement_not_asked");
     await tablet.call("desk.accept", { versionId: doc.versionId, typedName: "Fixture Name" });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<Record<string, unknown>>(
       "SELECT * FROM core_agreement_acceptance WHERE person_id = ? AND version_id = ?",
-    )
-      .bind(signer, doc.versionId)
-      .first<Record<string, unknown>>();
+      signer,
+      doc.versionId,
+    );
     expect(row).toMatchObject({
       by: "self",
       channel: "desk",
@@ -592,11 +588,10 @@ describe("signing, and what the record says", () => {
       account_id: null,
     });
     // The copy is queued to the pinned address.
-    const copy = await env.DB.prepare(
+    const copy = await rawSql.first<{ to_address: string }>(
       "SELECT to_address FROM core_agreement_copy WHERE acceptance_id = ?",
-    )
-      .bind(row?.id)
-      .first<{ to_address: string }>();
+      row?.id,
+    );
     expect(copy?.to_address).toBe((await sessionRow(started.session.id))?.email);
     // Shown as the session records it: never "in person", never paper.
     const listed = await invoke(
@@ -615,11 +610,10 @@ describe("signing, and what the record says", () => {
     );
     // The database holds every writer to it: no desk acceptance without a claimed, open session.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id, by, how, typed_name, channel, desk_session_id, accepted_at) SELECT 'aga_forged', document_id, version_id, shown_hash, person_id, 'self', how, 'x', 'desk', 'ads_nope', accepted_at FROM core_agreement_acceptance WHERE id = ?",
-      )
-        .bind(row?.id)
-        .run(),
+        row?.id,
+      ),
     ).rejects.toThrow(/core_agreement_acceptance_desk/);
   });
 
@@ -663,11 +657,10 @@ describe("signing, and what the record says", () => {
     await tablet.call("desk.claim", { code: started.code });
     await tablet.call("desk.accept", { versionId: doc.versionId, typedName: "Fixture Name" });
     const { copyMessage } = await import("../src/agreements/copy.ts");
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_agreement_acceptance WHERE desk_session_id = ?",
-    )
-      .bind(started.session.id)
-      .first<{ id: string }>();
+      started.session.id,
+    );
     const message = await copyMessage(db.query, row?.id as string);
     expect(message.text).toMatch(
       /was accepted for you at .*'s desk, on the device enrolled as Copy tablet/,
@@ -723,7 +716,7 @@ describe("rotation, lapsing and erase", () => {
     await db.batch(day.statements);
     const row = await deviceRow(day.device.id);
     // A different browser and network at the rotation are flagged on the devices list.
-    expect(JSON.parse(row?.flags as string).map((f: { kind: string }) => f.kind)).toEqual([
+    expect(jsonColumn(row?.flags as string).map((f: { kind: string }) => f.kind)).toEqual([
       "browser",
       "network",
     ]);
@@ -780,20 +773,9 @@ describe("the marks on a desk acceptance", () => {
 
 describe("cost", () => {
   it("documents and accept read a bounded number of statements, whatever the family", async () => {
-    let statements = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered);
+    // Every statement the calls run, counted the same on both databases.
+    const meter = meterDatabase();
+    const counted = meter.db;
     const doc = await liveDocument("guardian", "dependants");
     const { tablet, deviceId } = await enrolled();
     const parent = await person();
@@ -806,18 +788,18 @@ describe("cost", () => {
     const started = await start(parent, deviceId, admin, children);
     await tablet.call("desk.claim", { code: started.code });
     const ctx = (pending = {}) => ({ ...tablet.ctx(undefined, pending), db: counted });
-    statements = 0;
+    meter.reset();
     await invokeByName("desk.documents", {}, ctx());
     // Per person a handful of reads (facts, documents, acceptances, versions): bounded by the
     // family's size (at most 10 children), never by the host's size.
-    expect(statements).toBeLessThan(150);
-    statements = 0;
+    expect(meter.statements).toBeLessThan(150);
+    meter.reset();
     await invokeByName(
       "desk.accept",
       { versionId: doc.versionId, forPersonId: children[0], typedName: "Fixture Parent" },
       ctx(),
     );
-    expect(statements).toBeLessThan(200);
+    expect(meter.statements).toBeLessThan(200);
   });
 });
 
@@ -926,11 +908,10 @@ describe("after the review of PR #390", () => {
       made.id,
     ]);
     expect((await find(email.toUpperCase())).people.map((p) => p.personId)).toEqual([made.id]);
-    const audited = await env.DB.prepare(
+    const audited = await rawSql.first<{ input: string }>(
       "SELECT input FROM core_audit WHERE operation = 'agreement.desk.find' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ input: string }>();
+      admin.id,
+    );
     expect(audited).not.toBe(null);
     expect(audited?.input).not.toContain(email);
   });
@@ -951,9 +932,11 @@ describe("after the review of PR #390", () => {
     const { deviceId } = await enrolled();
     const started = await start(await person(), deviceId);
     const granted = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify(["agreements:desk"]), granted.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify(["agreements:desk"]),
+      granted.id,
+    );
     const sessionId = started.session.id;
     expect((await refusal(invoke("agreement.desk.get", { sessionId }, staff(granted)))).code).toBe(
       "not_found",
@@ -981,17 +964,15 @@ describe("after the review of PR #390", () => {
       { id: signer, emails: [{ email: `${unique("changed")}@example.com` }] },
       context(admin),
     );
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND title = 'A desk signing session was started for someone whose address changed recently'",
-    )
-      .bind(otherAdmin.id)
-      .first<{ n: number }>();
+      otherAdmin.id,
+    );
     await start(signer, deviceId);
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND title = 'A desk signing session was started for someone whose address changed recently'",
-    )
-      .bind(otherAdmin.id)
-      .first<{ n: number }>();
+      otherAdmin.id,
+    );
     expect(Number(after?.n)).toBe(Number(before?.n) + 1);
   });
 
@@ -1006,13 +987,12 @@ describe("after the review of PR #390", () => {
     const { tablet, deviceId } = await enrolled();
     // A signer whose address is a staff account's: marked.
     const marked = await person({ email: `${unique("staffbox")}@example.com` });
-    const box = (await env.DB.prepare("SELECT email FROM core_person_emails WHERE person_id = ?")
-      .bind(marked)
-      .first<{ email: string }>()) as { email: string };
+    const box = (await rawSql.first<{ email: string }>(
+      "SELECT email FROM core_person_emails WHERE person_id = ?",
+      marked,
+    )) as { email: string };
     const staffer = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET email = ? WHERE id = ?")
-      .bind(box.email, staffer.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET email = ? WHERE id = ?", box.email, staffer.id);
     const one = await start(marked, deviceId);
     await tablet.call("desk.claim", { code: one.code });
     await tablet.call("desk.accept", { versionId: doc.versionId, typedName: "Fixture Name" });

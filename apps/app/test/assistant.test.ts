@@ -15,7 +15,7 @@ import {
   resolveActingUser,
   type ThreadServerFrame,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   type AssistantHttpEnv,
@@ -26,10 +26,11 @@ import {
   threadStub,
 } from "../src/server/assistant/http.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(role: "member" | "admin" = "member") {
@@ -41,7 +42,7 @@ async function member(role: "member" | "admin" = "member") {
     roles: [],
   };
   const user = await resolveActingUser(db, principal);
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, user.id);
   return { principal, user: { ...user, role } };
 }
 
@@ -188,11 +189,15 @@ describe("the in-app assistant", () => {
     >;
     // Balanced: destructive changes by the assistant go to review.
     expect(result.pending).toMatchObject({ operation: "person.delete" });
-    const action = await env.DB.prepare(
+    const action = await rawSql.first<{
+      actor: string;
+      status: string;
+      session_id: string;
+      set_actor: string;
+    }>(
       "SELECT a.actor, a.status, s.session_id, s.actor AS set_actor FROM core_pending_action a JOIN core_change_set s ON s.id = a.change_set_id WHERE a.id = ?",
-    )
-      .bind(result.pending?.actionId)
-      .first<{ actor: string; status: string; session_id: string; set_actor: string }>();
+      result.pending?.actionId,
+    );
     // The thread is the assistant's MCP session.
     expect(action).toEqual({
       actor: "assistant",
@@ -200,13 +205,17 @@ describe("the in-app assistant", () => {
       session_id: id,
       set_actor: "assistant",
     });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{
+      actor: string;
+      gate: string;
+      outcome: string;
+      origin: string;
+    }>(
       "SELECT actor, gate_decision AS gate, outcome, origin FROM core_audit WHERE operation = 'person.delete' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(user.id)
-      .first<{ actor: string; gate: string; outcome: string; origin: string }>();
+      user.id,
+    );
     expect(audit).toMatchObject({ actor: "assistant", gate: "review", outcome: "review" });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual({ surface: "assistant", sessionId: id });
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual({ surface: "assistant", sessionId: id });
     const approved = (await invokeByName(
       "approval.approve",
       {
@@ -229,11 +238,10 @@ describe("the in-app assistant", () => {
     >;
     expect(result).toMatchObject({ tool: "task_create", isError: false });
     expect(result.pending).toBeUndefined();
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ actor: string }>(
       "SELECT actor FROM core_audit WHERE operation = 'task.create' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(user.id)
-      .first<{ actor: string }>();
+      user.id,
+    );
     expect(row?.actor).toBe("assistant");
   });
 
@@ -268,9 +276,10 @@ describe("the in-app assistant", () => {
     expect(thread.items.filter((i) => i.kind === "assistant")).toHaveLength(2);
     expect(thread.items.every((i) => typeof i.seq === "number")).toBe(true);
     expect(await invokeByName("thread.status", {}, human(user))).toMatchObject({ id: first.id });
-    const row = await env.DB.prepare("SELECT turns FROM core_assistant_thread WHERE id = ?")
-      .bind(first.id)
-      .first<{ turns: number }>();
+    const row = await rawSql.first<{ turns: number }>(
+      "SELECT turns FROM core_assistant_thread WHERE id = ?",
+      first.id,
+    );
     expect(row?.turns).toBe(2);
 
     // Someone else has their own, empty thread.
@@ -429,10 +438,11 @@ describe("the in-app assistant", () => {
     // The once-per-turn bookkeeping indexed what the turn referenced.
     const refs = async (threadId: string) =>
       (
-        await env.DB.prepare("SELECT ref FROM core_assistant_thread_refs WHERE thread_id = ?")
-          .bind(threadId)
-          .all<{ ref: string }>()
-      ).results.map((r) => r.ref);
+        await rawSql.all<{ ref: string }>(
+          "SELECT ref FROM core_assistant_thread_refs WHERE thread_id = ?",
+          threadId,
+        )
+      ).map((r) => r.ref);
     expect(await refs(id)).toContain(zelda.id);
     expect((await refs(id)).some((r) => r.startsWith("email:"))).toBe(true);
     const before = JSON.stringify(await state(principal));

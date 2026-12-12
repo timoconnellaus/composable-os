@@ -18,12 +18,11 @@ import {
   withDeploymentVar,
 } from "../src/index.ts";
 import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
 
 const ACCOUNT = "acc00000000000000000000000000gw1";
 
 async function setup() {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",

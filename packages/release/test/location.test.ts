@@ -1,11 +1,10 @@
-// The location hint (ADR 0580) against the fake Cloudflare API: sent only when a D1 database or an
-// R2 bucket is created, under the field each create API takes; never by default; never to a store
+// The location hint (ADR 0580) against the fake Cloudflare API: sent only when an R2 bucket is
+// created, under the field its create API takes; never by default; never to a store
 // that exists, by a repair or by an upgrade; and never for KV, queues or Vectorize.
 import { describe, expect, it } from "vitest";
 import {
   CloudflareClient,
   type DeploymentState,
-  d1ApiMigrations,
   installRelease,
   type LocationHint,
   neededResources,
@@ -13,13 +12,12 @@ import {
   provisionResources,
   runUpdate,
 } from "../src/index.ts";
-import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
+import { buildFixtureRelease, FakeCloudflare, testPostgres } from "../src/testing/index.ts";
 
 const ACCOUNT = "acc0000000000000000000000000test";
 
 function world() {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",
@@ -47,17 +45,14 @@ function stateFor(version: string, locationHint?: LocationHint): DeploymentState
 const secrets = { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } };
 
 describe("location hint", () => {
-  it("is not sent by default: D1 and R2 are created with a name only", async () => {
+  it("is not sent by default: R2 is created with a name only", async () => {
     const { cf, api } = world();
     const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
     await provisionResources(api, ACCOUNT, neededResources(bundle.manifest, []));
-    expect(cf.creates).toEqual([
-      { type: "d1", name: "demo", locationHint: undefined },
-      { type: "r2", name: "demo-blobs", locationHint: undefined },
-    ]);
+    expect(cf.creates).toEqual([{ type: "r2", name: "demo-blobs", locationHint: undefined }]);
   });
 
-  it("an install asked for Oceania creates its D1 and R2 with oc, under each API's field", async () => {
+  it("an install asked for Oceania creates its R2 with oc, under the API's field", async () => {
     const { cf, api } = world();
     const bodies: { path: string; body: unknown }[] = [];
     cf.failOn = (method, path, body) => {
@@ -70,14 +65,11 @@ describe("location hint", () => {
       bundle,
       state: stateFor("1.0.0", "oc"),
       secrets,
+      postgres: testPostgres(),
     });
-    expect(cf.creates).toEqual([
-      { type: "d1", name: "demo", locationHint: "oc" },
-      { type: "r2", name: "demo-blobs", locationHint: "oc" },
-    ]);
+    expect(cf.creates).toEqual([{ type: "r2", name: "demo-blobs", locationHint: "oc" }]);
     expect(result.state.locationHint).toBe("oc");
     const body = (suffix: string) => bodies.find((b) => b.path.endsWith(suffix))?.body;
-    expect(body("/d1/database")).toEqual({ name: "demo", primary_location_hint: "oc" });
     expect(body("/r2/buckets")).toEqual({ name: "demo-blobs", locationHint: "oc" });
     // KV, queues and Vectorize take no location hint in Cloudflare's API: none is sent.
     expect(body("/storage/kv/namespaces")).toEqual({ title: "demo-app-oauth-kv" });
@@ -101,7 +93,6 @@ describe("location hint", () => {
       { locationHint: "oc" },
     );
     expect(cf.creates).toHaveLength(before);
-    expect(logs).toContain("  D1 demo: exists");
     expect(logs).toContain("  R2 demo-blobs: exists");
   });
 
@@ -113,6 +104,7 @@ describe("location hint", () => {
       bundle,
       state: stateFor("1.0.0", "oc"),
       secrets,
+      postgres: testPostgres(),
     });
     // An existing install with every store in place: the upgrade creates none.
     const target = await openBundle((await buildFixtureRelease({ version: "1.1.0" })).bundle);
@@ -120,10 +112,10 @@ describe("location hint", () => {
     const first = await runUpdate({
       api,
       state: installed.state,
-      databaseId: installed.databaseId,
+      database: installed.database,
+      backupTaken: true,
       target,
       previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, installed.databaseId),
       smoke: async () => {},
     });
     expect(first.status).toBe("succeeded");
@@ -137,10 +129,10 @@ describe("location hint", () => {
     const second = await runUpdate({
       api,
       state: { ...installed.state, version: "1.1.0", resources: withoutBucket },
-      databaseId: installed.databaseId,
+      database: installed.database,
+      backupTaken: true,
       target: next,
       previous: async () => target,
-      migrations: d1ApiMigrations(api, ACCOUNT, installed.databaseId),
       smoke: async () => {},
     });
     expect(second.status).toBe("succeeded");
@@ -152,17 +144,23 @@ describe("location hint", () => {
   it("an upgrade of an install made without a hint sends none", async () => {
     const { cf, api } = world();
     const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
-    const installed = await installRelease({ api, bundle, state: stateFor("1.0.0"), secrets });
+    const installed = await installRelease({
+      api,
+      bundle,
+      state: stateFor("1.0.0"),
+      secrets,
+      postgres: testPostgres(),
+    });
     const { "R2_NAME(demo-blobs)": _gone, ...withoutBucket } = installed.state.resources;
     cf.r2.delete("demo-blobs");
     const target = await openBundle((await buildFixtureRelease({ version: "1.1.0" })).bundle);
     await runUpdate({
       api,
       state: { ...installed.state, resources: withoutBucket },
-      databaseId: installed.databaseId,
+      database: installed.database,
+      backupTaken: true,
       target,
       previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, installed.databaseId),
       smoke: async () => {},
     });
     expect(cf.creates.every((c) => c.locationHint === undefined)).toBe(true);
@@ -171,10 +169,6 @@ describe("location hint", () => {
 
   it("the fake refuses a hint the real API would refuse", async () => {
     const { api } = world();
-    await expect(
-      // @ts-expect-error: not a location hint, to prove the fake is as strict as the API
-      api.createD1(ACCOUNT, "x", { locationHint: "au" }),
-    ).rejects.toThrow(/primary_location_hint/);
     await expect(
       // @ts-expect-error: as above, for R2
       api.createR2(ACCOUNT, "x", { locationHint: "syd" }),

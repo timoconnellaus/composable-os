@@ -74,7 +74,7 @@ const OPEN_FAULT = ["reported", "acknowledged"];
 
 export default defineExtension({
   id: "equipment",
-  version: "0.1.0",
+  version: "0.2.0",
   contractVersion: 1,
   tier: "general",
   label: "Equipment",
@@ -89,7 +89,8 @@ export default defineExtension({
     // notification.send: the member's report told to the keeper or the admins (automations.ts).
     // me.family: a member's own Person, for the key that holds one open report per member per
     // item (reportFaultAsMember). my.* is not listed: it is granted by object.
-    operations: ["query.sql", "me.family", "notification.send"],
+    // fieldOptions.list: a location's name in the notice of a member's report.
+    operations: ["query.sql", "me.family", "notification.send", "fieldOptions.list"],
     modules: ["ops"],
   },
   // Reporting (and taking out of service) is every staff member's, and a coach's or a cleaner's
@@ -112,7 +113,7 @@ export default defineExtension({
       icon: "wrench",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "Add equipment", fields: ["name", "category", "place", "tag"] },
+      byHand: { label: "Add equipment", fields: ["name", "category", "location", "tag"] },
       owner: "keeper",
       description:
         "One thing the business owns and looks after: a machine, a rack, a tool, a van. In " +
@@ -127,10 +128,29 @@ export default defineExtension({
           editableOptions: true,
           options: CATEGORIES,
         },
+        // Where it is (the owner, 2026-12-11): a pick-or-add list like the category, so the same
+        // room is written one way and offered next time. It was the free-text `place`, which the
+        // menu's places made confusing; a text field does not become a select in place (a lossy
+        // type change, ADR 0024), so `location` is new and the core's fieldOptions.carry copies the old values in.
+        location: {
+          type: "select",
+          label: "Location",
+          editableOptions: true,
+          options: [],
+          description:
+            "Where it is: a room, an area of the floor, a van. Pick one, or add a new one, which " +
+            "is then offered for every item.",
+        },
+        // Replaced by `location` (0.2.0): kept, out of every form and page, until each client's
+        // values are copied (fieldOptions.carry, which the Gym product's setup runs once), then
+        // removed in a later version. Nothing but that copy reads it; nothing writes it.
         place: {
           type: "text",
-          label: "Place",
-          description: "Where it is: a room, an area of the floor, a van.",
+          label: "Place (before Location)",
+          readOnly: true,
+          internal: true,
+          description:
+            "The free-text place an item had before Location, copied into Location once.",
         },
         tag: {
           type: "text",
@@ -238,10 +258,10 @@ export default defineExtension({
         ["listForMembers", "state"],
       ],
       // Every signed-in member reads the items the business lists (decision 5, ADR 0447): their
-      // name, category, place, state and since when out of service, and nothing else (no cost,
+      // name, category, location, state and since when out of service, and nothing else (no cost,
       // supplier, notes, keeper, tag or why). The Out of order list is those out of service.
       signedIn: {
-        read: ["name", "category", "place", "state", "outSince"],
+        read: ["name", "category", "location", "state", "outSince"],
         when: { field: "listForMembers", in: ["listed"] },
       },
       // The code on its sticker names one item in or out of service (ADR 0502): the database

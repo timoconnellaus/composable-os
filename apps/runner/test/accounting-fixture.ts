@@ -13,8 +13,9 @@ import {
   type RunnerDeps,
   runAccounting,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, unique } from "./helpers.ts";
 
 export const integrations = integrationRuntime(env);
@@ -65,7 +66,7 @@ export function op<T>(
   input: unknown,
   user: ActingUser,
   actor: Actor = "human",
-  db: CrmDb = createCrmDb(env.DB),
+  db: CrmDb = env.DB,
 ): Promise<T> {
   const origin =
     actor === "extension"
@@ -81,11 +82,11 @@ export function op<T>(
 }
 
 async function setting(key: string, value: unknown): Promise<void> {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 /** The accounts and tax rate the fake books keep, mapped as a person would from their lists. */
@@ -141,7 +142,7 @@ export async function connectBooks(
     for (const row of MAPPING) await op("accounting.map.set", row, admin);
   }
   if (options.approved !== false) {
-    await env.DB.prepare("UPDATE core_accounting_settings SET approved_days = approve_until").run();
+    await rawSql.run("UPDATE core_accounting_settings SET approved_days = approve_until");
   }
   return { admin, name, connectionId: created.connection.id, resource: bound.resource.key };
 }
@@ -154,20 +155,22 @@ export async function connectBooks(
 export async function clearOutbox(b: Books): Promise<void> {
   await books.reset(b.name);
   const at = new Date().toISOString();
-  await env.DB.batch([
+  await rawSql.batch([
     // An entry the host knows was applied is in the books: it is only ever sent (never skipped).
-    env.DB.prepare(
+    rawSql.statement(
       "UPDATE core_accounting_post SET state = 'sent', books_ref = 'cleared', sent_at = ? WHERE applied_at IS NOT NULL AND state NOT IN ('sent', 'skipped')",
-    ).bind(at),
-    env.DB.prepare("UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'sending'"),
-    env.DB.prepare("UPDATE core_accounting_post SET state = 'queued' WHERE state = 'unknown'"),
-    env.DB.prepare(
+      at,
+    ),
+    rawSql.statement("UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'sending'"),
+    rawSql.statement("UPDATE core_accounting_post SET state = 'queued' WHERE state = 'unknown'"),
+    rawSql.statement(
       "UPDATE core_accounting_post SET state = 'skipped', skipped_by = 'test', skipped_at = ?, skip_reason = 'cleared between tests' WHERE state NOT IN ('sent', 'skipped')",
-    ).bind(at),
-    env.DB.prepare(
-      // The daily pass is its own test's: elsewhere it has nothing to build.
+      at,
+    ),
+    rawSql.statement(
       "UPDATE core_accounting_settings SET approved_days = approve_until, blocked = NULL, daily_date = '2099-12-31', automatic_told_at = coalesce(automatic_told_at, ?)",
-    ).bind(at),
+      at,
+    ),
   ]);
 }
 
@@ -213,7 +216,7 @@ export function summaryEntry(
 }
 
 export async function queue(input: QueuePostInput, now = new Date().toISOString()) {
-  const queued = await queuePost(createCrmDb(env.DB).query, input, now);
+  const queued = await queuePost(env.DB.query, input, now);
   if (!queued) throw new Error("not queued");
   return queued;
 }
@@ -222,7 +225,7 @@ export async function queue(input: QueuePostInput, now = new Date().toISOString(
 export function runAt(at: string | Date, extra: Partial<RunnerDeps> = {}) {
   const when = typeof at === "string" ? new Date(at) : at;
   return runAccounting({
-    db: createCrmDb(env.DB).query,
+    db: env.DB.query,
     integrations,
     clock: () => when,
     ...extra,
@@ -250,9 +253,7 @@ export interface PostRow {
 }
 
 export async function post(id: string): Promise<PostRow> {
-  const row = await env.DB.prepare("SELECT * FROM core_accounting_post WHERE id = ?")
-    .bind(id)
-    .first<PostRow>();
+  const row = await rawSql.first<PostRow>("SELECT * FROM core_accounting_post WHERE id = ?", id);
   if (!row) throw new Error(`no post ${id}`);
   return row;
 }
@@ -298,11 +299,11 @@ export async function writesAt(b: Books, reference: string): Promise<number> {
 }
 
 export async function noticesTitled(user: ActingUser, title: string): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND title = ?",
-  )
-    .bind(user.id, title)
-    .first<{ n: number }>();
+    user.id,
+    title,
+  );
   return row?.n ?? 0;
 }
 

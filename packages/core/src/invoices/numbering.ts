@@ -1,7 +1,7 @@
 // Numbering (stage 35, ADR 0730): one series each for quotes, invoices and credit notes
 // (core_document_counter). A number is given in the batch that sends a quote or issues an invoice
 // or a credit note, by SQL against the series row, never read first and written later: two issues
-// at once are serialised by D1 and get consecutive numbers, and a batch that fails uses none. A
+// at once are serialised by the database and get consecutive numbers, and a batch that fails uses none. A
 // human admin sets a series' prefix and next number (it only goes up) naming the version they read.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";
@@ -91,7 +91,10 @@ export function numberStatements(
       .set({
         ...set,
         number_seq: current(sql`next_number - 1`),
-        number: current(sql`prefix || printf('%04d', next_number - 1)`),
+        // At least four digits, as formatNumber: printf is SQLite's alone, and this runs on both.
+        number: current(
+          sql`prefix || CASE WHEN next_number - 1 < 10 THEN '000' WHEN next_number - 1 < 100 THEN '00' WHEN next_number - 1 < 1000 THEN '0' ELSE '' END || CAST(next_number - 1 AS text)`,
+        ),
         version: version + 1,
       })
       .where("id", "=", id),

@@ -6,7 +6,8 @@ import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import { ClientRunner } from "../src/index.ts";
+import { ClientRunner } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 
 /** This deployment, with the workspace object's commit of `id` never answering: a cut-off. */
@@ -31,12 +32,10 @@ function cutOffAt(id: string): Env {
 
 const installed = async () =>
   (
-    await env.DB.prepare(
-      "SELECT id FROM core_extensions WHERE source = 'shipped' ORDER BY id",
-    ).all<{
+    await rawSql.all<{
       id: string;
-    }>()
-  ).results.map((r) => r.id);
+    }>("SELECT id FROM core_extensions WHERE source = 'shipped' ORDER BY id")
+  ).map((r) => r.id);
 
 beforeAll(async () => {
   await createAdmin();
@@ -54,9 +53,7 @@ describe("an install cut off part way", () => {
     }
     expect(await installed()).toEqual([first]);
     expect(
-      await env.DB.prepare("SELECT value FROM core_meta WHERE key = ?")
-        .bind(SHIPPED_STAMP_KEY)
-        .first(),
+      await rawSql.first("SELECT value FROM core_meta WHERE key = ?", SHIPPED_STAMP_KEY),
     ).toBeNull();
     // The next try: the first is left as it is, the rest installed, and the install recorded.
     const results = Object.fromEntries(
@@ -65,9 +62,7 @@ describe("an install cut off part way", () => {
     expect(results[first]).toBe("unchanged");
     for (const id of packs.slice(1).map((p) => p.id)) expect(results[id]).toBe("installed");
     expect(
-      await env.DB.prepare("SELECT value FROM core_meta WHERE key = ?")
-        .bind(SHIPPED_STAMP_KEY)
-        .first(),
+      await rawSql.first("SELECT value FROM core_meta WHERE key = ?", SHIPPED_STAMP_KEY),
     ).not.toBeNull();
   });
 });

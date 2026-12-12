@@ -5,8 +5,6 @@
 // comparison; its rows are given only over objects the role reads. Checked against the real
 // packs' manifests, so it checks each item the moment a pack declares one (step 4), and against
 // items made here over each role's own objects and the base ones, so the check is live today.
-
-import { env } from "cloudflare:workers";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { viewOf } from "../src/extensions/naming.ts";
@@ -16,6 +14,7 @@ import { readLimited } from "../src/pack-role-today.ts";
 import { loadStaffRights, type StaffRights } from "../src/pack-roles.ts";
 import { type Viewer, windowsOf } from "../src/today/items.ts";
 import { type PackItem, visiblePackItem } from "../src/today/pack.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -41,24 +40,28 @@ beforeAll(async () => {
       const v = view(`${m.id}.${object}`);
       if (v) names.add(v);
     }
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(m.id).run();
-    await env.DB.prepare(
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", m.id);
+    await rawSql.run(
       `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at)
        VALUES (?, 'shipped', 'active', ?, 'test', ?, ?, ?, ?)`,
-    )
-      .bind(m.id, m.version, JSON.stringify(m), owner.id, NOW, NOW)
-      .run();
+      m.id,
+      m.version,
+      JSON.stringify(m),
+      owner.id,
+      NOW,
+      NOW,
+    );
   }
 });
 
 /** A viewer holding the pack role `name`, as `today.get` builds one. */
 async function viewerOf(name: string): Promise<{ viewer: Viewer; rights: StaffRights }> {
   const user = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?").bind(name, user.id).run();
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", name, user.id);
   const rights = await loadStaffRights(db.query, user.id);
   if (!rights.packRole) throw new Error(`no role ${name}`);
   const viewer: Viewer = {
-    ctx: { user, actor: "human", now: NOW } as never,
+    ctx: { user, actor: "human", now: NOW, db: db.query } as never,
     rights,
     person: true,
     zone: "UTC",
@@ -82,10 +85,10 @@ const viewsRead = (sql: string) =>
   lower(validateReadOnlySql(sql.replace(/:(today_from|today_to|now)\b/gi, "?"), names).views);
 
 /** The invariant, written apart from the rule it checks. */
-function checkPair(viewer: Viewer, item: PackItem): string | null {
+async function checkPair(viewer: Viewer, item: PackItem): Promise<string | null> {
   const role = viewer.rights.packRole;
   if (!role) return "no role";
-  const visible = visiblePackItem(viewer, item, names);
+  const visible = await visiblePackItem(viewer, item, names);
   if (!visible) return null;
   const reads = new Set(role.read.flatMap((o) => view(o) ?? []));
   const limited = new Set(
@@ -141,7 +144,7 @@ describe("a shipped pack role's Today holds nothing beyond its reach (ADR 0874)"
       for (const m of manifests) {
         for (const [key, spec] of Object.entries(m.todayItems ?? {})) {
           pairs += 1;
-          const problem = checkPair(viewer, {
+          const problem = await checkPair(viewer, {
             key: `${m.id}.${key}`,
             pack: m.id,
             name: key,
@@ -195,8 +198,8 @@ describe("a shipped pack role's Today holds nothing beyond its reach (ADR 0874)"
             },
           } as unknown as PackItem["spec"];
           const item = { key: `${m.id}.${label}`, pack: m.id, name: label, manifest: m, spec };
-          if (visiblePackItem(viewer, item, names)) visible += 1;
-          const problem = checkPair(viewer, item);
+          if (await visiblePackItem(viewer, item, names)) visible += 1;
+          const problem = await checkPair(viewer, item);
           if (problem) problems.push(`${problem} (${object}, ${label})`);
         }
       }

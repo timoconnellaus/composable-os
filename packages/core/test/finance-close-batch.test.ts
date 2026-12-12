@@ -3,7 +3,8 @@
 // source counted in one month only, versions and fingerprints, the guard (finance_changed), and
 // what one close may hold (lines, entries, rows and their bytes, guards, statements: the review
 // of PR #337). Months here are closed in order, as the table holds every writer to.
-import { env } from "cloudflare:workers";
+
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CLOSE_CHUNK_BYTES,
@@ -17,6 +18,7 @@ import {
 import { monthRange } from "../src/finance/day.ts";
 import { type BookEntry, checkEntry } from "../src/finance/entries.ts";
 import { type ActingUser, newId, toOperationError } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 
 const ZONE = "Pacific/Auckland";
@@ -31,11 +33,11 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 const day = (date: string, lines: BookEntry["lines"]): BookEntry => ({
@@ -107,10 +109,7 @@ describe("a closed version never changes", () => {
     return id;
   }
 
-  const raw = (sql: string, ...binds: unknown[]) =>
-    env.DB.prepare(sql)
-      .bind(...binds)
-      .run();
+  const raw = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
   const fixed = async (sql: string, ...binds: unknown[]) => {
     await expect(raw(sql, ...binds), sql).rejects.toThrow(
       /core_finance_(period_fixed|counted_twice|period_held)/,
@@ -123,9 +122,7 @@ describe("a closed version never changes", () => {
   });
 
   it("writes the version, its entries, lines, rows and counted sources in one batch", async () => {
-    const p = await env.DB.prepare("SELECT * FROM core_finance_period WHERE id = ?")
-      .bind(periodId)
-      .first();
+    const p = await rawSql.first("SELECT * FROM core_finance_period WHERE id = ?", periodId);
     expect(p).toMatchObject({
       state: "closed",
       version: 1,
@@ -134,12 +131,11 @@ describe("a closed version never changes", () => {
       row_count: 2,
       starts: range.starts,
     });
-    const lines = await env.DB.prepare(
+    const lines = await rawSql.all(
       "SELECT side, sum(amount) AS total FROM core_finance_entry_line WHERE period_id = ? GROUP BY side",
-    )
-      .bind(periodId)
-      .all();
-    expect(lines.results).toEqual([
+      periodId,
+    );
+    expect(lines).toEqual([
       { side: "credit", total: 22_000 },
       { side: "debit", total: 22_000 },
     ]);
@@ -149,7 +145,7 @@ describe("a closed version never changes", () => {
     await fixed("UPDATE core_finance_entry SET fingerprint = 'x' WHERE period_id = ?", periodId);
     await fixed("DELETE FROM core_finance_entry WHERE period_id = ?", periodId);
     await fixed(
-      "INSERT OR REPLACE INTO core_finance_entry (period_id, entry_key, n, kind, date, belongs_to, fingerprint) VALUES (?, 'day:2025-01-03', 1, 'day', '2025-01-03', NULL, 'x')",
+      "INSERT INTO core_finance_entry (period_id, entry_key, n, kind, date, belongs_to, fingerprint) VALUES (?, 'day:2025-01-03', 1, 'day', '2025-01-03', NULL, 'x') ON CONFLICT (period_id, entry_key) DO UPDATE SET fingerprint = excluded.fingerprint",
       periodId,
     );
     await fixed(
@@ -160,13 +156,10 @@ describe("a closed version never changes", () => {
       "UPDATE core_finance_entry_line SET amount = amount + 1 WHERE period_id = ?",
       periodId,
     );
-    await fixed(
-      "UPDATE OR REPLACE core_finance_entry_line SET n = 1 WHERE period_id = ? AND n = 2",
-      periodId,
-    );
+    await fixed("UPDATE core_finance_entry_line SET n = 1 WHERE period_id = ? AND n = 2", periodId);
     await fixed("DELETE FROM core_finance_entry_line WHERE period_id = ?", periodId);
     await fixed(
-      "INSERT INTO core_finance_entry_line (period_id, entry_key, n, heading, side, amount) VALUES (?, 'day:2025-01-03', 1, 'bank', 'debit', 1) ON CONFLICT DO UPDATE SET amount = 2",
+      "INSERT INTO core_finance_entry_line (period_id, entry_key, n, heading, side, amount) VALUES (?, 'day:2025-01-03', 1, 'bank', 'debit', 1) ON CONFLICT (period_id, entry_key, n) DO UPDATE SET amount = 2",
       periodId,
     );
     await fixed("UPDATE core_finance_row SET data = '{}' WHERE period_id = ?", periodId);
@@ -180,38 +173,37 @@ describe("a closed version never changes", () => {
     );
     await fixed("DELETE FROM core_finance_row WHERE period_id = ?", periodId);
     await fixed(
-      "INSERT OR REPLACE INTO core_finance_row (period_id, report, n, data) VALUES (?, 'sales', 1, '{}')",
+      "INSERT INTO core_finance_row (period_id, report, n, data) VALUES (?, 'sales', 1, '{}') ON CONFLICT (period_id, report, n) DO UPDATE SET data = excluded.data",
       periodId,
     );
     await fixed("UPDATE core_finance_counted SET source_id = 'x' WHERE period_id = ?", periodId);
     await fixed("DELETE FROM core_finance_counted WHERE period_id = ?", periodId);
     await fixed(
-      "INSERT OR REPLACE INTO core_finance_counted (source_kind, source_id, period_id, month) VALUES ('payment', 'pay_1', ?, ?)",
+      "INSERT INTO core_finance_counted (source_kind, source_id, period_id, month) VALUES ('payment', 'pay_1', ?, ?) ON CONFLICT (source_kind, source_id, period_id) DO UPDATE SET month = excluded.month",
       periodId,
       MONTH,
     );
     await fixed("UPDATE core_finance_period SET ends = ends + 1 WHERE id = ?", periodId);
     await fixed("UPDATE core_finance_period SET state = 'closing' WHERE id = ?", periodId);
-    await fixed("UPDATE OR REPLACE core_finance_period SET zone = 'UTC' WHERE id = ?", periodId);
+    await fixed("UPDATE core_finance_period SET zone = 'UTC' WHERE id = ?", periodId);
     await fixed("DELETE FROM core_finance_period WHERE id = ?", periodId);
     await fixed(
-      "INSERT OR REPLACE INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES (?, ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 1, 'closing', 'x', 'x', 0, 0, 0)",
+      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES (?, ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 1, 'closing', 'x', '2025-02-01T00:00:00.000Z', 0, 0, 0) ON CONFLICT (id) DO UPDATE SET state = excluded.state, starts = excluded.starts, ends = excluded.ends",
       periodId,
       MONTH,
     );
     // A second version while one is closed, or a version born closed.
     await fixed(
-      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_x', ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 2, 'closing', 'x', 'x', 0, 0, 0)",
+      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_x', ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 2, 'closing', 'x', '2025-02-01T00:00:00.000Z', 0, 0, 0)",
       MONTH,
     );
     await fixed(
-      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_y', '2024-06', '2024-06-01', '2024-06-30', 'UTC', 1, 2, 1, 'closed', 'x', 'x', 0, 0, 0)",
+      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_y', '2024-06', '2024-06-01', '2024-06-30', 'UTC', 1, 2, 1, 'closed', 'x', '2024-07-01T00:00:00.000Z', 0, 0, 0)",
     );
-    const n = await env.DB.prepare(
+    const n = await rawSql.first(
       "SELECT (SELECT count(*) FROM core_finance_entry WHERE period_id = ?1) AS e, (SELECT count(*) FROM core_finance_entry_line WHERE period_id = ?1) AS l, (SELECT count(*) FROM core_finance_row WHERE period_id = ?1) AS r, (SELECT count(*) FROM core_finance_counted WHERE period_id = ?1) AS c",
-    )
-      .bind(periodId)
-      .first();
+      periodId,
+    );
     expect(n).toEqual({ e: 2, l: 6, r: 2, c: 2 });
   });
 
@@ -220,23 +212,22 @@ describe("a closed version never changes", () => {
       "UPDATE core_finance_row SET name = 'Erased person', email = NULL WHERE period_id = ? AND person_id = 'per_test'",
       periodId,
     );
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT name, email, data FROM core_finance_row WHERE period_id = ? AND report = 'refunds'",
-    )
-      .bind(periodId)
-      .first();
-    expect(row).toEqual({
+      periodId,
+    );
+    expect({ ...row, data: jsonColumn(row?.data) }).toEqual({
       name: "Erased person",
       email: null,
-      data: JSON.stringify({ amount: 500, order: "ord_1" }),
+      data: { amount: 500, order: "ord_1" },
     });
   });
 
   it("counts a source once across months: another month's close counting it fails whole", async () => {
     await expect(close("2025-02", 1, book())).rejects.toThrow(/core_finance_counted_twice/);
-    const feb = await env.DB.prepare(
+    const feb = await rawSql.first(
       "SELECT count(*) AS n FROM core_finance_period WHERE month = '2025-02'",
-    ).first();
+    );
     expect(feb).toEqual({ n: 0 });
     expect(toOperationError(new Error("core_finance_counted_twice")).details).toMatchObject({
       rule: "finance_period_fixed",
@@ -247,7 +238,7 @@ describe("a closed version never changes", () => {
     // Reopened without who, when and why: the table's check refuses it.
     await expect(
       raw("UPDATE core_finance_period SET state = 'reopened' WHERE id = ?", periodId),
-    ).rejects.toThrow(/CHECK constraint failed/);
+    ).rejects.toThrow(/CHECK constraint failed|violates check constraint/);
     await raw(
       "UPDATE core_finance_period SET state = 'reopened', reopened_by = ?, reopened_at = 'now', reopen_reason = 'test' WHERE id = ?",
       by.id,
@@ -260,13 +251,12 @@ describe("a closed version never changes", () => {
       { ...SALE[2], amount: 2_000 },
     ] as typeof SALE;
     const v2 = await close(MONTH, 2, book(changed));
-    const prints = await env.DB.prepare(
+    const prints = await rawSql.all<{ version: number; entry_key: string; fingerprint: string }>(
       "SELECT p.version, e.entry_key, e.fingerprint FROM core_finance_entry e JOIN core_finance_period p ON p.id = e.period_id WHERE p.month = ? ORDER BY e.entry_key, p.version",
-    )
-      .bind(MONTH)
-      .all<{ version: number; entry_key: string; fingerprint: string }>();
-    const [d3v1, d3v2, d4v1, d4v2] = prints.results;
-    expect(prints.results.map((r) => [r.entry_key, r.version])).toEqual([
+      MONTH,
+    );
+    const [d3v1, d3v2, d4v1, d4v2] = prints;
+    expect(prints.map((r) => [r.entry_key, r.version])).toEqual([
       ["day:2025-01-03", 1],
       ["day:2025-01-03", 2],
       ["day:2025-01-04", 1],
@@ -275,11 +265,10 @@ describe("a closed version never changes", () => {
     expect(d3v1?.fingerprint).not.toBe(d3v2?.fingerprint);
     expect(d4v1?.fingerprint).toBe(d4v2?.fingerprint);
     // Version 1 is as it was.
-    const v1 = await env.DB.prepare(
+    const v1 = await rawSql.first(
       "SELECT sum(amount) AS total FROM core_finance_entry_line WHERE period_id = ?",
-    )
-      .bind(periodId)
-      .first();
+      periodId,
+    );
     expect(v1).toEqual({ total: 44_000 });
     expect(v2).not.toBe(periodId);
   });
@@ -314,9 +303,7 @@ describe("a closed version never changes", () => {
     expect(String(error)).toMatch(/core_finance_changed/);
     expect(toOperationError(error).details).toMatchObject({ rule: "finance_changed" });
     expect(
-      await env.DB.prepare(
-        "SELECT count(*) AS n FROM core_finance_period WHERE month = '2025-02'",
-      ).first(),
+      await rawSql.first("SELECT count(*) AS n FROM core_finance_period WHERE month = '2025-02'"),
     ).toEqual({ n: 0 });
     // Read again, it closes.
     const again = await closePlan(
@@ -360,10 +347,9 @@ describe("a closed version never changes", () => {
   });
 
   it("keeps the figures out of every rec_* view", async () => {
-    const views = await env.DB.prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%'",
-    ).all<{ sql: string }>();
-    for (const v of views.results) expect(v.sql).not.toMatch(/core_finance_/);
+    const views = (await catalogue(db.query, ["view"])).filter((v) => v.name.startsWith("rec_"));
+    expect(views.length).toBeGreaterThan(0);
+    for (const v of views) expect(v.sql).not.toMatch(/core_finance_/);
   });
 });
 
@@ -390,7 +376,7 @@ describe("what one close may hold (the review of PR #337)", () => {
     data: { orders: "o".repeat(bytes) },
   });
 
-  it("chunks rows by bytes as well as by count, so no parameter nears D1's 2 MB", async () => {
+  it("chunks rows by bytes as well as by count, so no parameter nears the 2 MB", async () => {
     // 500 rows of 10 KB: by count one statement, by bytes five or more.
     const out = await plan({ ...empty, rows: Array.from({ length: 500 }, () => row(10_000)) });
     const inserts = out.statements.filter((q) =>

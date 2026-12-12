@@ -15,6 +15,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { HELD_REASON } from "../src/automations/run.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -35,12 +36,11 @@ const run = <T = Record<string, unknown>>(name: string, input: unknown) =>
   invokeByName(name, input, staff()) as Promise<T>;
 
 async function pendingIds(where: string, value: string): Promise<string[]> {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ id: string }>(
     `SELECT id FROM core_pending_action WHERE status = 'pending' AND action_kind = 'email.send' AND ${where}`,
-  )
-    .bind(value)
-    .all<{ id: string }>();
-  return rows.results.map((r) => r.id);
+    value,
+  );
+  return rows.map((r) => r.id);
 }
 
 beforeAll(async () => {
@@ -86,7 +86,7 @@ describe("a full approval queue (ADR 0573)", () => {
         assistant,
       );
     }
-    expect(await pendingIds("input LIKE ?", "%Filler %")).toHaveLength(500);
+    expect(await pendingIds("CAST(input AS text) LIKE ?", "%Filler %")).toHaveLength(500);
 
     const type = await run<{ id: string }>("record.create", {
       object: "bookings.classtype",
@@ -122,23 +122,23 @@ describe("a full approval queue (ADR 0573)", () => {
     // The run waits, held, rather than failing; the admins are told it is holding emails.
     await vi.waitFor(
       async () => {
-        const row = await env.DB.prepare(
+        const row = await rawSql.first<{ status: string; status_reason: string | null }>(
           "SELECT status, status_reason FROM core_automation_runs WHERE automation_id = 'bookings.classCancelled' AND record_id = ?",
-        )
-          .bind(classId)
-          .first<{ status: string; status_reason: string | null }>();
+          classId,
+        );
         expect(row).toMatchObject({ status: "waiting", status_reason: HELD_REASON });
       },
       { timeout: 60_000, interval: 500 },
     );
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ title: string }>(
       "SELECT title FROM core_notifications WHERE title LIKE '%is holding what it sends%'",
-    ).first<{ title: string }>();
+    );
     expect(notice?.title).toContain("Class cancelled by the gym");
-    for (const email of emails) expect(await pendingIds("input LIKE ?", `%${email}%`)).toEqual([]);
+    for (const email of emails)
+      expect(await pendingIds("CAST(input AS text) LIKE ?", `%${email}%`)).toEqual([]);
 
     // Room again: a person rejects the filler.
-    const filler = await pendingIds("input LIKE ?", "%Filler %");
+    const filler = await pendingIds("CAST(input AS text) LIKE ?", "%Filler %");
     for (let i = 0; i < filler.length; i += 100) {
       await run("approval.reject", { actionIds: filler.slice(i, i + 100) });
     }
@@ -147,16 +147,16 @@ describe("a full approval queue (ADR 0573)", () => {
     await vi.waitFor(
       async () => {
         for (const email of emails) {
-          const rows = await env.DB.prepare(
+          const rows = await rawSql.all<{ status: string }>(
             "SELECT status FROM core_routine_mail WHERE kind = 'bookings.cancellation' AND recipient = ?",
-          )
-            .bind(email)
-            .all<{ status: string }>();
-          expect(rows.results).toEqual([{ status: "sent" }]);
+            email,
+          );
+          expect(rows).toEqual([{ status: "sent" }]);
         }
       },
       { timeout: 120_000, interval: 1_000 },
     );
-    for (const email of emails) expect(await pendingIds("input LIKE ?", `%${email}%`)).toEqual([]);
+    for (const email of emails)
+      expect(await pendingIds("CAST(input AS text) LIKE ?", `%${email}%`)).toEqual([]);
   }, 600_000);
 });

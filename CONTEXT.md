@@ -16,7 +16,9 @@ product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@compo
 and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
 tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
 (ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
-its objects' bindings (`bindings`), a demo dataset and **scenarios**. `gym` and `crm` ship, each
+its objects' bindings (`bindings`), a demo dataset and **scenarios**; its staff `theme` (ADR 1041 as
+amended 2026-12-11: a mode of the library's Brand, `Gym` or `Tradies`, never a client's own brand)
+is what its staff app wears on the web and the phone. `gym` and `crm` ship, each
 held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
 never silently removed (`products/released.json`). A client names its product once
 (`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
@@ -94,7 +96,7 @@ _Avoid_: product repo for one product, products monorepo
 **Hosted product** (stage 66; the owner's decision of 2026-11-27)
 The neutral product a host of many clients is installed as, defined in
 `hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is
-`composable-app`, `composable-runner`, `composable-client-db` and so on. It offers every built pack;
+`composable-app`, `composable-runner`, `composable-operator` and so on. It offers every built pack;
 each client has its product's packs and its additions (`COS_PRODUCT`, which `cos client add`
 requires, and `COS_ADDITIONS`; stage 81), never the whole catalogue. Every client sees the label "Composable OS" today:
 the label is one for the whole host until a client's own is held in the registry (PR #552). The
@@ -253,7 +255,7 @@ _Avoid_: blocklist, suppression list (that is email sending)
 
 **Erase log**
 One R2 object per erase (and per allowed address) holding only hashes of the erased ids and
-addresses, outside the restorable database. `erasure.reapply` reads it after a D1 restore and erases
+addresses, outside the restorable database. `erasure.reapply` reads it after a database restore and erases
 again whatever came back.
 _Avoid_: purge (that is retention), delete (that is soft)
 
@@ -364,6 +366,16 @@ automatically, is denied, or waits.
 
 **Floor**
 Deploy-time (env `APPROVAL_FLOOR`) rules the per-org policy can never loosen.
+
+**Slice**
+A part of the business a product groups its places into (ADR 1080, stage 86): for a gym Classes,
+Programs, Members, Events, Shop, Online, Team and Website. A product's `menu.slices` lists each
+with its places (at most five), `landing` names the place before them (Today) and `across` the
+places that serve every slice (People, Payments, Reports, Settings); every place is in exactly one
+of them, and settings are filed by slice. The staff app shows the slices as links across the top,
+a dot on one where something waits, and the open slice's places as the sidebar; a person who sees
+one slice gets no links. The host gives each person their slices (`places.mine`).
+_Avoid_: section, module, area, app (a slice is not installed; packs are)
 
 **Preset**
 The org's approval policy: Cautious, Balanced (default) or Autonomous. Changed by human admins only.
@@ -792,7 +804,7 @@ _Avoid_: connected app (that is an MCP client), account (the provider's side)
 **Integration host**
 The Durable Object in cos-runner, one per connection, that implements the Workshop side of the
 gatekeeper interface: it owns the connection's account, facets and hooks, runs the connect handoff,
-decides outbound actions and observations, and runs sync. D1 only mirrors its state for the UI.
+decides outbound actions and observations, and runs sync. The database only mirrors its state for the UI.
 
 **Sharing level**
 How much a connection's synced mail and meetings disclose to the CRM, chosen by its owner: *full*
@@ -1073,7 +1085,7 @@ output" is met by JSON mode (`json_object`) or a JSON schema; no role sends a sc
 (ADR 0192). Calls run through the AI SDK and AI Gateway: Workers AI over the binding, other
 providers through the unified endpoint as `provider/model`, custom providers as
 `custom-<slug>/<model>` (ADR 0150, ADR 0203). Provider keys are AI Gateway BYOK or Workers
-secrets, never D1 (ADR 0151). On a hosted deployment Workers AI roles run as **Platform AI**.
+secrets, never the database (ADR 0151). On a hosted deployment Workers AI roles run as **Platform AI**.
 _Avoid_: model config, LLM settings
 
 **Judge**
@@ -1181,7 +1193,7 @@ room's), refused in the database for every writer (`location_mismatch`); a room'
 only together with every record that uses it (`location.relocate`).
 
 **Location hint**
-Where a new install asks Cloudflare to create its D1 database and R2 buckets (`oc` is Oceania),
+Where a new install asks Cloudflare to create its R2 buckets (`oc` is Oceania),
 chosen at the first install (`--location`, or `location` in a client's `product.ts`) and kept in
 the deployment state. A preference Cloudflare follows best effort, sent only on create: never a
 guarantee of where data is kept, and an existing install is never moved. Not a **jurisdiction**
@@ -1195,9 +1207,10 @@ secrets or inputs. A **blocker** refuses the update and says what to do. See ADR
 
 **Self-updater**
 Settings → Platform → Updates: a deployment updating itself from GitHub Releases with an optional scoped API
-token (`COS_UPDATE_TOKEN`). It runs the same procedure as `cos upgrade`: pause automations, take a D1
-Time Travel bookmark, migrate, switch all Workers together, smoke-check, resume; **rollback**
-redeploys the previous bundle and restores the bookmark. See ADR 0054 and ADR 0164.
+token (`COS_UPDATE_TOKEN`). It runs the same procedure as `cos upgrade`: once an admin confirms a backup of the database
+was taken with its provider, pause automations, migrate (every pending migration in one
+transaction), switch all Workers together, smoke-check, resume; **rollback** redeploys the previous
+bundle, and the database is restored from that backup first when the update migrated it. See ADR 0054 and ADR 0164.
 
 **Setup wizard**
 The first-run steps an admin sees after install (`/setup`): account, organisation, AI, approval policy,
@@ -1241,36 +1254,31 @@ shared web app), **bespoke** (its own repository, web app and extensions, on the
 **own account** (a deployment of its own in its Cloudflare account).
 _Avoid_: tenant, multi-tenant (in prose and UI copy)
 
-**Client's database** (stage 66; `ClientDb`, ADR 0612)
-A Durable Object with SQLite storage, one per client, that the host opens by client and uses
-through the same interface as D1. A deployment with one client uses D1 itself. The class is
-`ClientDb` (`@composable-os/db/client-db`) and `clientDatabase(namespace, client)` stands where a
-D1 binding stands, with D1's results, errors and limits; the test suites run on it with
-`COS_TEST_DB=client-db`. Since step 2 (ADR 0614) it reports its migrations (`migrateAndReport`),
-takes bookmarks and is restored to them (`restoreClientDb`), reports its size against the 10 GB
-limit (`usage`), records where it was first placed (`place`), and is exported and imported as SQL
-(`@composable-os/db/sql-export`); a set is committed only with an answer it can return. The class
-lives in a Worker of its own, `cos-client-db` (`apps/client-db`), so a release of the host does
-not restart it; the host's Workers are to reach it only through that Worker's query-only entrypoint
-`ClientDbQueries` (`CLIENT_DB_QUERIES`), never the namespace with its operator methods. No Worker
-of the host binds it yet.
+**Client's database** (stage 67; ADR 1101)
+A schema of its own in the fleet's Postgres database, `c_<client id>` (hyphens as underscores),
+made from the baseline when the client is added. The host reaches the database through one
+Hyperdrive binding and gives each client's environment a handle for its schema alone
+(`clientDatabase`, `@composable-os/db/postgres-fleet`): every unit of work sets the schema path
+itself, and every write holds the client's lock. No table holds a client's id. A deployment with
+one client has one schema, `host`. The handle (`CrmDb`) is the same for both.
+_Avoid_: tenant database, ClientDb (stage 66's Durable Object, replaced by ADR 1101)
 
-**Client export** (stage 66 step 2; ADR 0614)
-A database written out as plain SQL in parts (`cos-sql-export/1`), every table, value, index,
-trigger and view exactly, taken from a client's database or D1 and imported into either, but only
-into an empty one. The database is held still while it is exported (a client's database refuses
-writes until the export ends). An import runs only the statements an export writes and, after the
-last part, compares the whole schema with what the code's migrations and the reconciler make,
-emptying the database on any difference. What a move between hosts and the leaving promise rest
+**Client export** (stage 66 step 2, ADR 0614; on Postgres since stage 67)
+A client's schema written out in parts (`@composable-os/db/postgres-transfer`), each a table's rows
+as Postgres wrote them, with the schema version, every migration recorded and the extension tables'
+definitions, and imported only as a new client with no schema. The client is held still (served
+nowhere) while it is exported. An import makes the schema from this code's baseline and the
+recorded migrations, loads every part in a transaction of its own, then checks every foreign key
+and every table's count, keeping nothing of the last part on any difference. What a move between hosts and the leaving promise rest
 on. `cos client export` writes it beside the client's files and its extension workspace (each of
 its own extensions' git repository; stage 87 step 11).
 _Avoid_: dump, backup
 
 **Registry** (stage 66; ADR 0613)
-The host's own database of its clients: their hostnames, per-client settings and secrets. Only
-the operator writes it; no operation, extension or assistant reaches it. A D1 database of its own
-(the `REGISTRY` binding, bound only on a host that serves many clients) with its own migrations
-(`packages/db/registry-migrations`), read by `@composable-os/db/registry`: clients, their
+The host's own record of its clients: their hostnames, per-client settings and secrets. Only
+the operator writes it; no operation, extension or assistant reaches it. The schema `registry` in
+the fleet's Postgres database (`packages/db/postgres/registry.sql`), beside the clients' schemas,
+read by `@composable-os/db/registry`: clients, their
 verified hostnames (looked up exactly, never derived; one marked as each surface's address), their
 settings by env name, their given secrets sealed under the host's key, and a version stamp every
 write moves. Built in steps 3 and 6; written by the operator's commands since step 7 (ADR 0618,
@@ -1278,8 +1286,8 @@ write moves. Built in steps 3 and 6; written by the operator's commands since st
 (`registry_operations`) so a re-run carries on. A client's environment never changes.
 
 **Operator's Worker** (stage 66 step 7; ADR 0618)
-`cos-operator`: the one Worker that binds the raw `ClientDb` namespace and a client's part of the
-shared stores, through which `cos` adds, updates, exports, imports and removes clients. It answers
+`cos-operator`: the one Worker that reaches every client's schema and the registry's for writing, and a
+client's part of the shared stores, through which `cos` adds, updates, exports, imports and removes clients. It answers
 only the token `cos` sets on it for one command; no Worker of the host binds it.
 
 **Fleet deployment** (stage 66 step 7; ADR 0618)
@@ -1313,7 +1321,8 @@ gatekeeper against what that client's connection stored, so it can only reach th
 
 **Fleet's domain** (stage 66; ADRs 0618, 0619)
 The domain a fleet deployment's own hostnames are under (`composableos.app` for live): each
-client's staff hostname (`<id>-admin.<domain>`), its desk hostname (`<id>-desk.<domain>`), the
+client's staff hostname (`<id>-admin.<domain>`, unless it has one on its own domain), its desk
+hostname (`<id>-desk.<domain>`), the
 callback address, and `clients.<domain>`, where clients' own domains point. Only our code is
 served under its registrable domain: it is not on the Public Suffix List, so a client's web code
 never is (the owner's rule of 2026-11-27). `cos` attaches each hostname on the domain's **zone**
@@ -1324,7 +1333,10 @@ A client's web hostname, on a domain whose DNS the client holds (`www.gym-a.exam
 Cloudflare for SaaS custom hostname on the fleet's zone, recorded unverified, proved by the
 client's CNAME to the fleet (Cloudflare's real-time validation) and named by its `_cos-client` TXT
 record, verified in the registry only once both hold, and then served by cos-front. A subdomain,
-never a bare domain. One client's alone, and never under the fleet's registrable domain.
+never a bare domain. One client's alone, and never under the fleet's registrable domain. Since
+stage 67 step 13 a client's staff and desk hostnames may be on its own domain too
+(`admin.gym-a.example`, `desk.gym-a.example`), the same way, served by cos-app once verified;
+the staff one is then the client's staff address.
 _Avoid_: vanity domain, custom domain (that is a Workers Custom Domain)
 
 **cos-front** (stage 66 step 8; ADR 0619)
@@ -1429,7 +1441,7 @@ _Avoid_: built-in AI, credits
 **Own key (hosted BYOK)**
 On a hosted deployment, a provider key the customer adds in Settings → Platform → AI, stored as a
 secret on the deployment's Workers; calls with it go directly to the provider (or through the customer's own AI Gateway, if connected),
-never through the platform gateway. Shown in the workspace's usage, never billed, never in D1.
+never through the platform gateway. Shown in the workspace's usage, never billed, never in the database.
 On a self-hosted install "BYOK" means keys stored in its own AI Gateway (ADR 0151, ADR 0180).
 
 **Paused / suspended**
@@ -2532,14 +2544,28 @@ time (`showing`: the view and its arguments), which staff with `screens:control`
 (`screen.show`) or, for a view about no one person, the screen itself from its remote
 (`screen.select`). It reads only that view, with exactly those arguments. Not a **Screen** (a
 pack's staff screen in the admin).
-_Avoid_: TV (in code and docs), display, signage, kiosk
+_Avoid_: TV (in code and docs), display, signage (the pack's id, not the screen), kiosk
 
 **Screen view** (stage 83 step 4: ADR 1032)
 What a **Paired screen** can show, declared by a shipped pack (`screenViews`): a label, a web
 block of the pack that draws it, and a read tool of the pack open to `device` only, whose input is
 the view's arguments. `selfSelect` lets the screen choose it itself, and is refused on a view whose
 read names a person.
-_Avoid_: slide (one of the Screens pack's records), channel
+_Avoid_: slide (one of the Signage pack's records), channel
+
+**Slide** (stage 83 step 5: ADR 1032's note of 2026-12-09)
+A record of the Signage pack (`signage.slide`): HTML for a 1920 by 1080 frame, on or off, its place
+in the turn, its first and last days and how long it stays up. Its HTML is checked on every write
+(no script, event attribute, `javascript:` link, frame or form, picture from outside the media
+library or font from outside Google Fonts) and drawn on a **Paired screen** in a sandboxed frame
+under a content security policy, never in the screen's page.
+_Avoid_: page, post, banner
+
+**Signage** (stage 83 step 5)
+The general pack of a business's screens: slides, the menu, message, timer, slides and clock views,
+the page a **Paired screen** draws (its `screenPage`) and the Screens place's control. Its id is
+`signage` because `screens` is a core permission namespace.
+_Avoid_: the Screens pack
 
 **Desk origin** (stage 44 step 6: ADR 0649)
 The host's second hostname, `desk.` before its name (`DESK_HOSTNAME`, set by `cos deploy` on a
@@ -3327,7 +3353,11 @@ _Avoid_: re-authentication, step-up (the staff approvals' second step)
 **Time zone** (field)
 A `timezone` field (ADR 0460): an IANA zone name the runtime knows, the deployment's zone when a
 new record leaves it empty. A record's datetimes are shown, and a date trigger with `zoneField`
-counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01).
+counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01). The
+generic record form and record page enter and show a datetime in its record's zone (the object's
+only `timezone` field, or the one the datetime's `zoneField` names), else its location's, else the
+business's, never the device's; the zone is said ("Bangkok time") only when it is not the
+business's, and changing it keeps the clock time (ADR 0460, note of 2026-12-08).
 _Avoid_: offset (an offset changes with daylight saving), locale
 
 **Country** (field), **region** and **postcode** (formats)
@@ -3475,8 +3505,9 @@ _Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a
 drill, a van. It has a **tag**, the code on its sticker, which no other item in or out of service
 shares, whatever its case or outer spaces (kept upper case); it is given when the item is added
-and changed afterwards only by a manager, and a retired item gives it up. A place, a
-supplier (an Organisation), what it cost, when its warranty ends, and its **keeper**, the staff
+and changed afterwards only by a manager, and a retired item gives it up. A **location** (where
+it is: a room, an area of the floor, a van; a pick-or-add list the business adds to, never called
+a place, which is a menu section), a supplier (an Organisation), what it cost, when its warranty ends, and its **keeper**, the staff
 account who looks after it (empty means the managers). It is in service, **out of service** (why,
 and since when) or retired. Not the Shop's item, which is something sold.
 _Avoid_: asset (fine in prose), equipment (the pack's name, not one record), machine (only some are)
@@ -3758,3 +3789,21 @@ same code (`@composable-os/extension-check` for source, `checkEvaluated` in core
 manifest), so the same source gives the same issues. `cos ext test <dir>` runs the extension's
 tests and first refuses an extension with a tool or automation that no test names. In the
 repository: `pnpm cos ext check packs/<id>`.
+
+**Design library** (the **library**; a **library part**)
+`design/library.figcraft`: the one FigCraft file every screen is drawn from (design/README.md).
+A **library part** is one of its component sets, or a component outside a set; its variants are
+its variant properties' values. Each names its **code part** through FigCraft's Code Connect
+(stage 95, ADR 1210).
+_Avoid_: Figma file, kit
+
+**Code part**
+The component a library part is drawn as in code, named `path#Export`: in `packages/ui` or
+`blocks/native-base` when general, in a pack when only that pack uses it (stage 95, ADR 1210). A
+library part with no code part is **design-only** (the phone's status bar, a map's tiles).
+
+**Parts checks**
+The three checks that the code draws what the library draws (stage 95, ADR 1210): **links**
+(`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
+**pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
+is recorded with its reason in `design/parts-checks.json` (a part's `intended`).

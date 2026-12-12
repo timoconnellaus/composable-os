@@ -7,7 +7,8 @@
 // scrubbed through the host's own agreements mail; a copy whose send was in flight ends not sent
 // or scrubbed after. Merge moves acceptances and changes nothing in them. All text here is fixture
 // text, not wording anyone should use.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { agreementsDue } from "../src/agreements/due.ts";
 import { agreementAddresses } from "../src/agreements/people.ts";
@@ -24,6 +25,7 @@ import type {
 import { memoryEventSink, newId, sendAgreementCopies, submitOutbound } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -237,15 +239,9 @@ const guestAgrees = () => [
 ];
 
 const row = (table: string, column: string, value: string) =>
-  env.DB.prepare(`SELECT * FROM ${table} WHERE ${column} = ?`)
-    .bind(value)
-    .first<Record<string, unknown>>();
+  rawSql.first<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${column} = ?`, value);
 const rows = async (table: string, column: string, value: string) =>
-  (
-    await env.DB.prepare(`SELECT * FROM ${table} WHERE ${column} = ?`)
-      .bind(value)
-      .all<Record<string, unknown>>()
-  ).results;
+  await rawSql.all<Record<string, unknown>>(`SELECT * FROM ${table} WHERE ${column} = ?`, value);
 
 const AI_ACTORS: { actor: Actor; origin: InvocationContext["origin"] }[] = [
   { actor: "assistant", origin: { surface: "assistant", sessionId: "ath_erase" } },
@@ -309,26 +305,23 @@ beforeAll(async () => {
   await payments.connect(admin.id);
   connectionId = newId("connection");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-  )
-    .bind(
-      connectionId,
-      admin.id,
-      JSON.stringify([
-        {
-          key: "k1",
-          url: "email-send://sender/crm%40example.com",
-          pattern: "email-send://sender/:address",
-          title: "Mail",
-          tsType: "X",
-          bindingName: "X",
-        },
-      ]),
-      now,
-      now,
-    )
-    .run();
+    connectionId,
+    admin.id,
+    JSON.stringify([
+      {
+        key: "k1",
+        url: "email-send://sender/crm%40example.com",
+        pattern: "email-send://sender/:address",
+        title: "Mail",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    now,
+    now,
+  );
   await run("notification.updateDeliverySettings", { email: connectionId }, staff());
   drawn = await publish("waiver", { how: "drawn" });
   health = await publish("health");
@@ -441,10 +434,8 @@ describe("erase (criterion 14)", () => {
       staff(),
     );
     // As an import or an older record may leave it (the enforcement suite does the same).
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(email, b.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run("UPDATE core_person_emails SET email = ? WHERE person_id = ?", email, b.id);
     const order = await run<{ id: string; total: number }>(
       "order.start",
       { lines: [{ object: PASS, id: pass, quantity: 1 }], email, agreements: guestAgrees() },
@@ -459,9 +450,11 @@ describe("erase (criterion 14)", () => {
     expect(unsettled.map((r) => r.person_id)).toEqual([null, null]);
     // A raw writer cannot mark it erased while its order still holds the address.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_acceptance SET erased_at = ? WHERE id = ?")
-        .bind(new Date().toISOString(), unsettled[0]?.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_acceptance SET erased_at = ? WHERE id = ?",
+        new Date().toISOString(),
+        unsettled[0]?.id,
+      ),
     ).rejects.toThrow(/immutable/);
     await erase(a.id);
     for (const r of await rows("core_agreement_acceptance", "order_id", order.id)) {
@@ -535,21 +528,19 @@ describe("erase (criterion 14)", () => {
     expect(JSON.stringify(pdf.document.record)).toContain("A person whose record was erased");
     expect(pdf.document.signature).toEqual(SIGNATURE);
     // The search is audited, without what was searched for.
-    const audits = await env.DB.prepare(
+    const audits = await rawSql.all<{ input: string }>(
       "SELECT input FROM core_audit WHERE operation = 'agreement.kept.find' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .all<{ input: string }>();
-    expect(audits.results.length).toBeGreaterThan(0);
-    expect(JSON.stringify(audits.results)).not.toContain(buyer.email);
-    expect(JSON.stringify(audits.results)).not.toContain("typed na");
+      admin.id,
+    );
+    expect(audits.length).toBeGreaterThan(0);
+    expect(JSON.stringify(audits)).not.toContain(buyer.email);
+    expect(JSON.stringify(audits)).not.toContain("typed na");
     // The audit keeps nothing of them readable: every row naming their address is redacted.
-    const naming = await env.DB.prepare(
-      "SELECT a.id FROM core_audit a WHERE (a.input || coalesce(a.result, '')) LIKE ? AND NOT EXISTS (SELECT 1 FROM core_audit_redactions r WHERE r.audit_id = a.id)",
-    )
-      .bind(`%${buyer.email}%`)
-      .all();
-    expect(naming.results).toEqual([]);
+    const naming = await rawSql.all(
+      "SELECT a.id FROM core_audit a WHERE (CAST(a.input AS text) || coalesce(CAST(a.result AS text), '')) LIKE ? AND NOT EXISTS (SELECT 1 FROM core_audit_redactions r WHERE r.audit_id = a.id)",
+      `%${buyer.email}%`,
+    );
+    expect(naming).toEqual([]);
   });
 
   it("erasing a guardian: their name, signature and account leave the child's acceptance, which is kept, and the child is due again", async () => {
@@ -629,7 +620,8 @@ describe("erase reaches the copy, its approval and the email gatekeeper", () => 
 
     await erase(buyer.principal.personId);
     const action = await row("core_pending_action", "id", actionId);
-    expect(action).toMatchObject({ status: "rejected", input: JSON.stringify("[erased]") });
+    expect(action).toMatchObject({ status: "rejected" });
+    expect(jsonColumnOf(db, action?.input)).toBe("[erased]");
     expect(JSON.stringify(action)).not.toContain(buyer.email);
     expect(await row("core_agreement_copy", "acceptance_id", done.id)).toMatchObject({
       state: "cancelled",
@@ -674,9 +666,10 @@ describe("erase reaches the copy, its approval and the email gatekeeper", () => 
     });
     // The database keeps it owed until a scrub is recorded.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_copy SET scrub_due_at = NULL WHERE acceptance_id = ?")
-        .bind(done.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_copy SET scrub_due_at = NULL WHERE acceptance_id = ?",
+        done.id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
     expect(await row("core_agreement_copy", "acceptance_id", done.id)).toMatchObject({
@@ -718,11 +711,12 @@ describe("erase reaches the copy, its approval and the email gatekeeper", () => 
       { versionId: drawn.versionId, typedName: "Fixture Typed Name", signature: SIGNATURE },
       outside(buyer.principal, { events }),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET state = 'sending', claimed_at = ?, next_at = ?, attempts = 1 WHERE acceptance_id = ?",
-    )
-      .bind(new Date().toISOString(), new Date(Date.now() + 600_000).toISOString(), done.id)
-      .run();
+      new Date().toISOString(),
+      new Date(Date.now() + 600_000).toISOString(),
+      done.id,
+    );
     await erase(buyer.principal.personId);
     expect(await row("core_agreement_copy", "acceptance_id", done.id)).toMatchObject({
       state: "cancelled",
@@ -757,9 +751,7 @@ describe("merge (criterion 14)", () => {
     const survivor = await createBuyer(admin, "msurv");
     const merged = await createBuyer(admin, "mgone");
     // The duplicate's own sign-in moves to the survivor only when one of them has none.
-    await env.DB.prepare("DELETE FROM core_customer WHERE person_id = ?")
-      .bind(survivor.principal.personId)
-      .run();
+    await rawSql.run("DELETE FROM core_customer WHERE person_id = ?", survivor.principal.personId);
     mail.modes.push("pending");
     const signed = await accept(merged.principal, drawn);
     const answered = await accept(merged.principal, health);
@@ -911,11 +903,12 @@ describe("retention and the purge (criterion 14)", () => {
       context(admin, { events, clock: longAgo }),
     );
     // Its only gatekeeper has been gone for 40 days (as the scrub records it).
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET scrub_error = 'unreachable', scrub_gone_since = ?, scrub_done = '[]' WHERE acceptance_id IN (?, ?)",
-    )
-      .bind(new Date(Date.now() - 40 * DAY).toISOString(), stale.signed, stale.answered)
-      .run();
+      new Date(Date.now() - 40 * DAY).toISOString(),
+      stale.signed,
+      stale.answered,
+    );
     const owedBuyer = await createBuyer(admin, "purgeowed");
     const owedRow = await run<{ id: string }>(
       "me.agreements.accept",
@@ -928,11 +921,12 @@ describe("retention and the purge (criterion 14)", () => {
       { id: owedBuyer.principal.personId },
       context(admin, { events, clock: longAgo }),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET scrub_due_at = ?, scrub_owed_since = ? WHERE acceptance_id = ?",
-    )
-      .bind(new Date(Date.now() + 3_600_000).toISOString(), new Date().toISOString(), owed.signed)
-      .run();
+      new Date(Date.now() + 3_600_000).toISOString(),
+      new Date().toISOString(),
+      owed.signed,
+    );
 
     // The database refuses an early delete by any writer.
     for (const [statement, id] of [
@@ -944,21 +938,17 @@ describe("retention and the purge (criterion 14)", () => {
       // Past the period, but its signature and copy are still beside it.
       ["DELETE FROM core_agreement_acceptance WHERE id = ?", old.signed],
     ] as const) {
-      const outcome = await env.DB.prepare(statement)
-        .bind(id)
-        .run()
-        .then(
-          (r) => `deleted ${r.meta.changes}`,
-          (error: Error) => error.message,
-        );
+      const outcome = await rawSql.run(statement, id).then(
+        (r) => `deleted ${r.changes}`,
+        (error: Error) => error.message,
+      );
       expect(`${statement} ${id}: ${outcome}`).toMatch(/immutable|core_agreement_copy_fixed/);
     }
     // A shorter setting a broken value never makes: nothing is purged while it is unreadable.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('agreement_retention', '{\"years\":0}', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(new Date().toISOString())
-      .run();
+      new Date().toISOString(),
+    );
     expect(await runAgreementRetention(db)).toMatchObject({ purged: 0, rounds: 0 });
     // Setting it again makes kept records due: the person types how many (and it is audited).
     const { purgeableAt } = await run<{ purgeableAt: number }>(
@@ -980,18 +970,18 @@ describe("retention and the purge (criterion 14)", () => {
       ).details.rule,
     ).toBe("agreement_retention_confirm");
     await run("agreement.setRetention", { years: 7, confirmPurgeable: purgeableAt }, staff());
-    const setAudit = await env.DB.prepare(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.setRetention' AND outcome = 'ok' ORDER BY rowid DESC LIMIT 1",
-    ).first<{ result: string }>();
-    expect(JSON.parse(setAudit?.result ?? "{}")).toMatchObject({ purgeable: purgeableAt });
+    const setAudit = await rawSql.first<{ result: string }>(
+      "SELECT result FROM core_audit WHERE operation = 'agreement.setRetention' AND outcome = 'ok' ORDER BY at DESC, id DESC LIMIT 1",
+    );
+    expect(jsonColumn(setAudit?.result ?? "{}")).toMatchObject({ purgeable: purgeableAt });
 
     const result = await runAgreementRetention(db);
     expect(result.purged).toBeGreaterThanOrEqual(3);
     // The one owed a scrub for more than 30 days went, and the audit names it.
     expect(await row("core_agreement_acceptance", "id", stale.signed)).toBeNull();
-    const purgeAudit = await env.DB.prepare(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY rowid DESC LIMIT 1",
-    ).first<{ result: string }>();
+    const purgeAudit = await rawSql.first<{ result: string }>(
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY at DESC, id DESC LIMIT 1",
+    );
     expect(purgeAudit?.result).toContain(stale.signed);
     for (const id of [old.signed, old.answered]) {
       expect(await row("core_agreement_acceptance", "id", id)).toBeNull();
@@ -1006,9 +996,9 @@ describe("retention and the purge (criterion 14)", () => {
     // Idempotent and silent when nothing is due: no operation runs, no audit row is written.
     const count = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_audit WHERE operation = 'agreement.purgeKept'",
-        ).first<{ n: number }>()
+        )
       )?.n;
     const audits = await count();
     expect(await runAgreementRetention(db)).toEqual({ purged: 0, rounds: 0, more: false });
@@ -1016,9 +1006,11 @@ describe("retention and the purge (criterion 14)", () => {
 
     // Released, the held one goes at the next run; the owed one once its scrub is done.
     await run("agreement.kept.hold", { acceptanceId: held.signed, held: false }, staff());
-    await env.DB.prepare("UPDATE core_agreement_copy SET scrub_due_at = ? WHERE acceptance_id = ?")
-      .bind(new Date().toISOString(), owed.signed)
-      .run();
+    await rawSql.run(
+      "UPDATE core_agreement_copy SET scrub_due_at = ? WHERE acceptance_id = ?",
+      new Date().toISOString(),
+      owed.signed,
+    );
     await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
     expect((await runAgreementRetention(db)).purged).toBeGreaterThanOrEqual(2);
     for (const id of [held.signed, held.answered, owed.signed]) {
@@ -1087,9 +1079,7 @@ describe("erasing a child never reaches the guardian (review of PR #288, finding
       },
       as(PUBLIC),
     );
-    await env.DB.prepare("UPDATE core_order SET person_id = ? WHERE id = ?")
-      .bind(childId, forChild.id)
-      .run();
+    await rawSql.run("UPDATE core_order SET person_id = ? WHERE id = ?", childId, forChild.id);
     await run(
       "fixture.verifiedPayment",
       { eventId: unique("evt"), orderId: forChild.id, amount: forChild.total },
@@ -1103,18 +1093,15 @@ describe("erasing a child never reaches the guardian (review of PR #288, finding
     // The guardian agrees for the child, signed in.
     const consent = await accept(parent.principal, guardianDoc, { forPersonId: childId });
     // A session of the parent's.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-    )
-      .bind(
-        `css_${unique("s")}`,
-        parent.principal.customerId,
-        unique("token"),
-        new Date(Date.now() + DAY).toISOString(),
-        new Date().toISOString(),
-        new Date().toISOString(),
-      )
-      .run();
+      `css_${unique("s")}`,
+      parent.principal.customerId,
+      unique("token"),
+      new Date(Date.now() + DAY).toISOString(),
+      new Date().toISOString(),
+      new Date().toISOString(),
+    );
     const sessionsBefore = await rows(
       "core_customer_session",
       "customer_id",
@@ -1163,14 +1150,15 @@ describe("erasing a child never reaches the guardian (review of PR #288, finding
     const done = await accept(buyer.principal, drawn);
     // As years of changed sign-in addresses would leave them: raw rows of their own.
     for (let i = 0; i < 51; i += 1) {
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
            by, how, typed_name, channel, accepted_at, account_id, email)
          SELECT ?, document_id, version_id, shown_hash, person_id, by, how, typed_name, channel,
            accepted_at, account_id, ? FROM core_agreement_acceptance WHERE id = ?`,
-      )
-        .bind(`aga_many${tag}${i}`, `old${i}-${buyer.email}`, done.id)
-        .run();
+        `aga_many${tag}${i}`,
+        `old${i}-${buyer.email}`,
+        done.id,
+      );
     }
     const all = await agreementAddresses({ db: db.query } as never, [buyer.principal.personId]);
     expect(all).toHaveLength(52);
@@ -1193,31 +1181,28 @@ describe("the scrub goes where the copy went (finding 2)", () => {
     const a = await accept(first.principal, drawn);
     const b = await accept(second.principal, drawn);
     expect(
-      JSON.parse((await row("core_agreement_copy", "acceptance_id", a.id))?.via as string),
+      jsonColumn((await row("core_agreement_copy", "acceptance_id", a.id))?.via as string),
     ).toEqual([`${connectionId} k1`]);
     // A second sender becomes the channel.
     const other = newId("connection");
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail2', 'active', ?, ?, ?)",
-    )
-      .bind(
-        other,
-        admin.id,
-        JSON.stringify([
-          {
-            key: "k2",
-            url: "email-send://sender/other%40example.com",
-            pattern: "email-send://sender/:address",
-            title: "Mail2",
-            tsType: "X",
-            bindingName: "X",
-          },
-        ]),
-        now,
-        now,
-      )
-      .run();
+      other,
+      admin.id,
+      JSON.stringify([
+        {
+          key: "k2",
+          url: "email-send://sender/other%40example.com",
+          pattern: "email-send://sender/:address",
+          title: "Mail2",
+          tsType: "X",
+          bindingName: "X",
+        },
+      ]),
+      now,
+      now,
+    );
     await run("notification.updateDeliverySettings", { email: other }, staff());
     try {
       await erase(first.principal.personId);
@@ -1230,11 +1215,10 @@ describe("the scrub goes where the copy went (finding 2)", () => {
 
       // The first connection is gone: the second person's copy cannot be scrubbed there.
       const saved = await row("core_integration_connection", "id", connectionId);
-      await env.DB.prepare(
+      await rawSql.run(
         "UPDATE core_integration_connection SET status = 'disconnected' WHERE id = ?",
-      )
-        .bind(connectionId)
-        .run();
+        connectionId,
+      );
       try {
         await erase(second.principal.personId);
         await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
@@ -1245,24 +1229,26 @@ describe("the scrub goes where the copy went (finding 2)", () => {
           scrub_owed_since: expect.any(String),
         });
         expect(mail.scrubCalls.filter((c) => c.key === `agreement-copy:${b.id}`)).toEqual([]);
-        const notices = await env.DB.prepare(
+        const notices = await rawSql.all<{ title: string; body: string }>(
           "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
-        )
-          .bind(admin.id, `agreement-copy:scrub-gone:${connectionId}`)
-          .all<{ title: string; body: string }>();
-        expect(notices.results).toHaveLength(1);
-        expect(JSON.stringify(notices.results)).not.toContain(second.email);
+          admin.id,
+          `agreement-copy:scrub-gone:${connectionId}`,
+        );
+        expect(notices).toHaveLength(1);
+        expect(JSON.stringify(notices)).not.toContain(second.email);
       } finally {
-        await env.DB.prepare("UPDATE core_integration_connection SET status = ? WHERE id = ?")
-          .bind(saved?.status as string, connectionId)
-          .run();
+        await rawSql.run(
+          "UPDATE core_integration_connection SET status = ? WHERE id = ?",
+          saved?.status as string,
+          connectionId,
+        );
       }
       // Reachable again: scrubbed on the next sweep.
-      await env.DB.prepare(
+      await rawSql.run(
         "UPDATE core_agreement_copy SET scrub_due_at = ? WHERE acceptance_id = ?",
-      )
-        .bind(new Date().toISOString(), b.id)
-        .run();
+        new Date().toISOString(),
+        b.id,
+      );
       await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
       expect(await row("core_agreement_copy", "acceptance_id", b.id)).toMatchObject({
         scrub_due_at: null,
@@ -1314,9 +1300,10 @@ describe("a paper form's free text (finding 3)", () => {
     });
     // A raw writer can only ever clear them, both together.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_acceptance SET signed_by = 'Someone' WHERE id = ?")
-        .bind(paper.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_acceptance SET signed_by = 'Someone' WHERE id = ?",
+        paper.id,
+      ),
     ).rejects.toThrow(/immutable/);
 
     await erase(parent.principal.personId);
@@ -1337,19 +1324,18 @@ describe("who opened which kept record (finding 4)", () => {
     const done = await accept(buyer.principal, drawn);
     await erase(buyer.principal.personId);
     await run("agreement.acceptance.get", { id: done.id }, staff());
-    const audit = await env.DB.prepare(
-      "SELECT input, result FROM core_audit WHERE operation = 'agreement.acceptance.get' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ input: string; result: string }>();
-    expect(JSON.parse(audit?.result ?? "{}")).toEqual({ acceptanceId: done.id, kept: true });
+    const audit = await rawSql.first<{ input: string; result: string }>(
+      "SELECT CAST(input AS text) AS input, CAST(result AS text) AS result FROM core_audit WHERE operation = 'agreement.acceptance.get' AND user_id = ? ORDER BY at DESC, id DESC LIMIT 1",
+      admin.id,
+    );
+    expect(jsonColumn(audit?.result ?? "{}")).toEqual({ acceptanceId: done.id, kept: true });
     expect(audit?.result).not.toContain("Fixture Typed Name");
     expect(audit?.result).not.toContain("strokes");
     await run("agreement.kept.find", { email: buyer.email }, staff());
-    const find = await env.DB.prepare(
-      "SELECT input, result FROM core_audit WHERE operation = 'agreement.kept.find' ORDER BY rowid DESC LIMIT 1",
-    ).first<{ input: string; result: string }>();
-    expect(JSON.parse(find?.result ?? "{}").acceptanceIds).toContain(done.id);
+    const find = await rawSql.first<{ input: string; result: string }>(
+      "SELECT CAST(input AS text) AS input, CAST(result AS text) AS result FROM core_audit WHERE operation = 'agreement.kept.find' ORDER BY at DESC, id DESC LIMIT 1",
+    );
+    expect(jsonColumn(find?.result ?? "{}").acceptanceIds).toContain(done.id);
     expect(`${find?.input}${find?.result}`).not.toContain(buyer.email);
   });
 });
@@ -1439,11 +1425,11 @@ describe("the retention setting is read one way (finding 6)", () => {
     });
     try {
       for (const value of ['{"years":7.0}', '{"years":"7"}', '{"years":7.5}', "{}"]) {
-        await env.DB.prepare(
+        await rawSql.run(
           "INSERT INTO core_settings (key, value, updated_at) VALUES ('agreement_retention', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-        )
-          .bind(value, new Date().toISOString())
-          .run();
+          value,
+          new Date().toISOString(),
+        );
         expect(await loadKeepYears(db.query), value).toBeNull();
         expect(await runAgreementRetention(db), value).toEqual({
           purged: 0,
@@ -1457,9 +1443,9 @@ describe("the retention setting is read one way (finding 6)", () => {
         ).toBeNull();
       }
     } finally {
-      await env.DB.prepare(
+      await rawSql.run(
         "UPDATE core_settings SET value = '{\"years\":7}' WHERE key = 'agreement_retention'",
-      ).run();
+      );
     }
   });
 });
@@ -1490,26 +1476,23 @@ describe("the erase confirmation says what is kept (finding 7b)", () => {
 async function liveConnection(key: string): Promise<string> {
   const id = newId("connection");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-  )
-    .bind(
-      id,
-      admin.id,
-      JSON.stringify([
-        {
-          key,
-          url: `email-send://sender/${key}%40example.com`,
-          pattern: "email-send://sender/:address",
-          title: "Mail",
-          tsType: "X",
-          bindingName: "X",
-        },
-      ]),
-      now,
-      now,
-    )
-    .run();
+    id,
+    admin.id,
+    JSON.stringify([
+      {
+        key,
+        url: `email-send://sender/${key}%40example.com`,
+        pattern: "email-send://sender/:address",
+        title: "Mail",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    now,
+    now,
+  );
   return id;
 }
 
@@ -1537,9 +1520,11 @@ describe("a shared address never reaches another identified Person's purchases (
       },
       as(PUBLIC),
     );
-    await env.DB.prepare("UPDATE core_order SET person_id = ? WHERE id = ?")
-      .bind(guardian.principal.personId, theirs.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_order SET person_id = ? WHERE id = ?",
+      guardian.principal.personId,
+      theirs.id,
+    );
     const checkout = await run<{ subscriptionId: string }>(
       "subscription.start",
       {
@@ -1550,11 +1535,12 @@ describe("a shared address never reaches another identified Person's purchases (
       },
       as(PUBLIC),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_checkout SET payer_person_id = ?, holder_person_id = ? WHERE id = ?",
-    )
-      .bind(guardian.principal.personId, guardian.principal.personId, checkout.subscriptionId)
-      .run();
+      guardian.principal.personId,
+      guardian.principal.personId,
+      checkout.subscriptionId,
+    );
     // And a purchase with the family address that is nobody's yet.
     const nobodys = await run<{ id: string }>(
       "order.start",
@@ -1603,9 +1589,11 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
     const buyer = await createBuyer(admin, label);
     const done = await accept(buyer.principal, drawn);
     const list = via(`${connectionId} k1`);
-    await env.DB.prepare("UPDATE core_agreement_copy SET via = ? WHERE acceptance_id = ?")
-      .bind(JSON.stringify(list), done.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_agreement_copy SET via = ? WHERE acceptance_id = ?",
+      JSON.stringify(list),
+      done.id,
+    );
     // Erased with no integration host to reach: the sweep below asks.
     await run("person.erase", { id: buyer.principal.personId }, context(admin, { events }));
     await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
@@ -1634,7 +1622,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
         scrub_error: "unreachable",
         scrub_gone_since: expect.any(String),
       });
-      expect(JSON.parse(copy?.scrub_done as string).sort(), label).toEqual([...live].sort());
+      expect(jsonColumn(copy?.scrub_done as string).sort(), label).toEqual([...live].sort());
     }
   });
 
@@ -1649,7 +1637,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
         const { asked, copy } = await erasedWith(label, order);
         expect(asked, label).toContain(`${connectionId} k1`);
         expect(copy, label).toMatchObject({ scrub_error: "failed", scrub_gone_since: null });
-        expect(JSON.parse(copy?.scrub_done as string), label).toEqual([`${connectionId} k1`]);
+        expect(jsonColumn(copy?.scrub_done as string), label).toEqual([`${connectionId} k1`]);
       }
     } finally {
       failing.delete(flaky);
@@ -1663,9 +1651,11 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
     // Erased long ago, with one gatekeeper gone for 40 days and one live that scrubbed.
     const buyer = await createBuyer(admin, "purgenames");
     const done = await accept(buyer.principal, drawn);
-    await env.DB.prepare("UPDATE core_agreement_copy SET via = ? WHERE acceptance_id = ?")
-      .bind(JSON.stringify([GONE, `${connectionId} k1`]), done.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_agreement_copy SET via = ? WHERE acceptance_id = ?",
+      JSON.stringify([GONE, `${connectionId} k1`]),
+      done.id,
+    );
     await run(
       "person.erase",
       { id: buyer.principal.personId },
@@ -1675,18 +1665,18 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
     // Before the 30 days: kept.
     await runAgreementRetention(db);
     expect(await row("core_agreement_acceptance", "id", done.id)).not.toBeNull();
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET scrub_gone_since = ? WHERE acceptance_id = ?",
-    )
-      .bind(new Date(Date.now() - 40 * DAY).toISOString(), done.id)
-      .run();
+      new Date(Date.now() - 40 * DAY).toISOString(),
+      done.id,
+    );
     await runAgreementRetention(db);
     expect(await row("core_agreement_acceptance", "id", done.id)).toBeNull();
-    const audit = await env.DB.prepare(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY rowid DESC LIMIT 1",
-    ).first<{ result: string }>();
+    const audit = await rawSql.first<{ result: string }>(
+      "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY at DESC, id DESC LIMIT 1",
+    );
     const named = (
-      JSON.parse(audit?.result ?? "{}").unscrubbed as {
+      jsonColumn(audit?.result ?? "{}").unscrubbed as {
         acceptanceId: string;
         gatekeepers: string[];
       }[]
@@ -1696,9 +1686,10 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
 
   it("a connection that needs re-authorising is not gone: owed, its own notice, and no purge clock", async () => {
     const paused = await liveConnection("k5");
-    await env.DB.prepare("UPDATE core_integration_connection SET status = 'expired' WHERE id = ?")
-      .bind(paused)
-      .run();
+    await rawSql.run(
+      "UPDATE core_integration_connection SET status = 'expired' WHERE id = ?",
+      paused,
+    );
     const gone = "con_alsogone k8";
     const { asked, copy } = await erasedWith("inactive", (live) => [`${paused} k5`, gone, live]);
     expect(asked).toEqual([`${connectionId} k1`]);
@@ -1708,12 +1699,12 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
       `agreement-copy:scrub-inactive:${paused}`,
       "agreement-copy:scrub-gone:con_alsogone",
     ]) {
-      const notices = await env.DB.prepare(
+      const notices = await rawSql.all<{ body: string }>(
         "SELECT body FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
-      )
-        .bind(admin.id, key)
-        .all<{ body: string }>();
-      expect(notices.results, key).toHaveLength(1);
+        admin.id,
+        key,
+      );
+      expect(notices, key).toHaveLength(1);
     }
   });
 
@@ -1722,19 +1713,19 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
     const done = await accept(buyer.principal, drawn);
     for (const value of ["'[]'", "NULL", "json_array('x y')"]) {
       await expect(
-        env.DB.prepare(`UPDATE core_agreement_copy SET via = ${value} WHERE acceptance_id = ?`)
-          .bind(done.id)
-          .run(),
+        rawSql.run(
+          `UPDATE core_agreement_copy SET via = ${value} WHERE acceptance_id = ?`,
+          done.id,
+        ),
         value,
       ).rejects.toThrow(/core_agreement_copy_fixed/);
     }
-    await env.DB.prepare(
-      "UPDATE core_agreement_copy SET via = json_insert(via, '$[#]', 'x y') WHERE acceptance_id = ?",
-    )
-      .bind(done.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_agreement_copy SET via = via || to_jsonb('x y'::text) WHERE acceptance_id = ?",
+      done.id,
+    );
     expect(
-      JSON.parse((await row("core_agreement_copy", "acceptance_id", done.id))?.via as string),
+      jsonColumn((await row("core_agreement_copy", "acceptance_id", done.id))?.via as string),
     ).toEqual([`${connectionId} k1`, "x y"]);
   });
 });
@@ -1808,11 +1799,11 @@ describe("a part-paid order of an erased Person (round 2, finding 4a)", () => {
       },
       as(PUBLIC),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_order SET state = 'part_paid', paid = 1000, person_id = ?, version = version + 1 WHERE id = ?",
-    )
-      .bind(buyer.principal.personId, order.id)
-      .run();
+      buyer.principal.personId,
+      order.id,
+    );
     await erase(buyer.principal.personId);
     expect(await row("core_order", "id", order.id)).toMatchObject({
       state: "part_paid",
@@ -1834,13 +1825,13 @@ describe("a part-paid order of an erased Person (round 2, finding 4a)", () => {
       state: "part_paid",
       paid: 1000,
     });
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.all<{ body: string }>(
       "SELECT body FROM core_notifications WHERE user_id = ? AND body LIKE ?",
-    )
-      .bind(admin.id, `%${order.id}%`)
-      .all<{ body: string }>();
-    expect(JSON.stringify(notices.results)).toContain("cannot be honoured: refund it");
-    expect(JSON.stringify(notices.results)).not.toContain("Honour it or refund it");
+      admin.id,
+      `%${order.id}%`,
+    );
+    expect(JSON.stringify(notices)).toContain("cannot be honoured: refund it");
+    expect(JSON.stringify(notices)).not.toContain("Honour it or refund it");
     expect((await refusal(run("order.honourLate", { orderId: order.id }, staff()))).code).not.toBe(
       "ok",
     );
@@ -1899,34 +1890,32 @@ describe("a checkout or subscription shared by payer and holder (round 2, the co
       },
       as(PUBLIC),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_checkout SET payer_person_id = ?, holder_person_id = ? WHERE id = ?",
-    )
-      .bind(payer.id, holderId, checkout.subscriptionId)
-      .run();
+      payer.id,
+      holderId,
+      checkout.subscriptionId,
+    );
     // A live subscription between the same two, as the provider's confirmation would make it.
     const subscriptionId = `sbs_${unique(label)}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
          plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
          cancel_at_period_end, observed_at, created_at, updated_at, version)
-       VALUES (?, ?, ?, ?, 'public', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, 0, ?, ?, ?, 0)`,
-    )
-      .bind(
-        subscriptionId,
-        payer.id,
-        holderId,
-        payer.email,
-        PLAN,
-        plan,
-        CURRENCY,
-        `fsub_${subscriptionId}`,
-        now,
-        now,
-        now,
-      )
-      .run();
+       VALUES (?, ?, ?, ?, 'public', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, false, ?, ?, ?, 0)`,
+      subscriptionId,
+      payer.id,
+      holderId,
+      payer.email,
+      PLAN,
+      plan,
+      CURRENCY,
+      `fsub_${subscriptionId}`,
+      now,
+      now,
+      now,
+    );
     return { checkout: checkout.subscriptionId, subscriptionId };
   }
 
@@ -2047,11 +2036,11 @@ describe("a child's paper form sent to the guardian staff picked (ADR 0648)", ()
     });
     // Whom it went to goes only with that guardian's own erase.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET guardian_id = NULL, guardian_erased_at = ? WHERE acceptance_id = ?",
-      )
-        .bind(new Date().toISOString(), paper)
-        .run(),
+        new Date().toISOString(),
+        paper,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await erase(parentId);
     expect(await row("core_agreement_copy", "acceptance_id", paper)).toMatchObject({
@@ -2079,11 +2068,11 @@ describe("a child's paper form sent to the guardian staff picked (ADR 0648)", ()
     const actionId = waiting?.pending_action_id as string;
     // Never cleared while the guardian is there.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET to_address = NULL, guardian_id = NULL, guardian_erased_at = ?, state = 'cancelled', next_at = NULL WHERE acceptance_id = ?",
-      )
-        .bind(new Date().toISOString(), held)
-        .run(),
+        new Date().toISOString(),
+        held,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
 
     await erase(parentId);
@@ -2105,7 +2094,8 @@ describe("a child's paper form sent to the guardian staff picked (ADR 0648)", ()
     }
     // The waiting approval is turned down and redacted; the gatekeeper's send dropped.
     const action = await row("core_pending_action", "id", actionId);
-    expect(action).toMatchObject({ status: "rejected", input: JSON.stringify("[erased]") });
+    expect(action).toMatchObject({ status: "rejected" });
+    expect(jsonColumnOf(db, action?.input)).toBe("[erased]");
     expect(JSON.stringify(action)).not.toContain(parent.email);
     expect(mail.waiting.has(`agreement-copy:${held}`)).toBe(false);
     expect(mail.history.get(`agreement-copy:${sent}`)).toEqual({ to: [], subject: "[erased]" });
@@ -2115,9 +2105,11 @@ describe("a child's paper form sent to the guardian staff picked (ADR 0648)", ()
     ).not.toBeNull();
     // Nothing puts an address back.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_copy SET to_address = ? WHERE acceptance_id = ?")
-        .bind(parent.email, sent)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_copy SET to_address = ? WHERE acceptance_id = ?",
+        parent.email,
+        sent,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
   });
 
@@ -2131,14 +2123,14 @@ describe("a child's paper form sent to the guardian staff picked (ADR 0648)", ()
     const before = await row("core_agreement_copy", "acceptance_id", paper);
     // Only to the merge's survivor.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_copy SET guardian_id = ? WHERE acceptance_id = ?")
-        .bind(child.principal.personId, paper)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_copy SET guardian_id = ? WHERE acceptance_id = ?",
+        child.principal.personId,
+        paper,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     const survivor = await createBuyer(admin, "gpms");
-    await env.DB.prepare("DELETE FROM core_customer WHERE person_id = ?")
-      .bind(survivor.principal.personId)
-      .run();
+    await rawSql.run("DELETE FROM core_customer WHERE person_id = ?", survivor.principal.personId);
     await run(
       "person.merge",
       { survivorId: survivor.principal.personId, mergedId: parentId },
@@ -2174,12 +2166,9 @@ describe("whom a child's paper copy went to, in the database (migration 0857)", 
       return { parent, child, paper: paper.id };
     };
     // As if the guardian's row went by some other path than erase.
-    const gone = (personId: string) =>
-      env.DB.prepare("DELETE FROM core_person WHERE id = ?").bind(personId).run();
+    const gone = (personId: string) => rawSql.run("DELETE FROM core_person WHERE id = ?", personId);
     const update = (setSql: string, id: string, ...values: (string | null)[]) =>
-      env.DB.prepare(`UPDATE core_agreement_copy SET ${setSql} WHERE acceptance_id = ?`)
-        .bind(...values, id)
-        .run();
+      rawSql.run(`UPDATE core_agreement_copy SET ${setSql} WHERE acceptance_id = ?`, ...values, id);
 
     // The guardian gone while the address is still on the row: who it went to never goes
     // without the address.
@@ -2218,11 +2207,11 @@ describe("whom a child's paper copy went to, in the database (migration 0857)", 
 describe("a guardian copy not yet gone goes only while the link is live (review of PR #301)", () => {
   async function linked(label: string) {
     const { parent, child } = await family(label);
-    const link = await env.DB.prepare(
+    const link = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_person_link WHERE guardian_id = ? AND dependant_id = ? AND ended_at IS NULL",
-    )
-      .bind(parent.principal.personId, child.principal.personId)
-      .first<{ id: string }>();
+      parent.principal.personId,
+      child.principal.personId,
+    );
     return { parent, child, linkId: link?.id as string };
   }
   async function paper(childId: string) {
@@ -2329,7 +2318,8 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
       scrub_due_at: expect.any(String),
     });
     const action = await row("core_pending_action", "id", actionId);
-    expect(action).toMatchObject({ status: "rejected", input: JSON.stringify("[erased]") });
+    expect(action).toMatchObject({ status: "rejected" });
+    expect(jsonColumnOf(db, action?.input)).toBe("[erased]");
     expect(JSON.stringify(action)).not.toContain(parent.email);
     // An approver cannot release it.
     await run("approval.approve", { actionIds: [actionId] }, staff()).catch(() => null);
@@ -2366,11 +2356,11 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
       },
     );
     // As a refused try leaves it: tried once, due again later.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET attempts = 1, error = 'unreachable', next_at = ? WHERE acceptance_id = ?",
-    )
-      .bind(new Date(Date.now() + DAY).toISOString(), id)
-      .run();
+      new Date(Date.now() + DAY).toISOString(),
+      id,
+    );
     await run("person.delete", { id: child.principal.personId }, staff());
     expect(await row("core_agreement_copy", "acceptance_id", id)).toMatchObject({
       state: "cancelled",
@@ -2395,9 +2385,11 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
       },
     );
     const stranger = await createBuyer(admin, "lr2s");
-    await env.DB.prepare("UPDATE core_person_link SET guardian_id = ? WHERE id = ?")
-      .bind(stranger.principal.personId, two.linkId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_person_link SET guardian_id = ? WHERE id = ?",
+      stranger.principal.personId,
+      two.linkId,
+    );
     await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
     expect(await row("core_agreement_copy", "acceptance_id", id2)).toMatchObject({
       state: "cancelled",
@@ -2420,30 +2412,32 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
     const at = new Date().toISOString();
     // While the link is live, no "ended".
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET to_address = NULL, state = 'cancelled', next_at = NULL, guardian_ended_at = ? WHERE acceptance_id = ?",
-      )
-        .bind(at, id)
-        .run(),
+        at,
+        id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await run("person.link.end", { id: linkId }, staff());
     const cancelled = await row("core_agreement_copy", "acceptance_id", id);
     // Recorded once.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET guardian_ended_at = NULL WHERE acceptance_id = ?",
-      )
-        .bind(id)
-        .run(),
+        id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     // Back to the ex-guardian, to a stranger, or with a try counted: refused.
     const stranger = await createBuyer(admin, "ldbs");
     const reopen = (to: string, guardianId: string, attempts = 0) =>
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET state = 'queued', next_at = ?, to_address = ?, guardian_id = ?, guardian_ended_at = NULL, attempts = ? WHERE acceptance_id = ?",
-      )
-        .bind(at, to, guardianId, attempts, id)
-        .run();
+        at,
+        to,
+        guardianId,
+        attempts,
+        id,
+      );
     await expect(reopen(parent.email, parent.principal.personId)).rejects.toThrow(
       /core_agreement_copy_address/,
     );
@@ -2454,11 +2448,11 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
       /core_agreement_copy_fixed/,
     );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET state = 'sending', next_at = ? WHERE acceptance_id = ?",
-      )
-        .bind(at, id)
-        .run(),
+        at,
+        id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     expect(await row("core_agreement_copy", "acceptance_id", id)).toEqual(cancelled);
     // A cancelled copy that reached the gatekeeper never comes back, even to a live guardian.
@@ -2467,16 +2461,12 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
       { guardianId: stranger.principal.personId, dependantId: child.principal.personId },
       staff(),
     );
-    await env.DB.prepare("UPDATE core_agreement_copy SET attempts = 1 WHERE acceptance_id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_agreement_copy SET attempts = 1 WHERE acceptance_id = ?", id);
     await expect(reopen(stranger.email, stranger.principal.personId)).rejects.toThrow(
       /core_agreement_copy_fixed/,
     );
     // Never tried: to the live guardian's own address, it comes back.
-    await env.DB.prepare("UPDATE core_agreement_copy SET attempts = 0 WHERE acceptance_id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_agreement_copy SET attempts = 0 WHERE acceptance_id = ?", id);
     await reopen(stranger.email, stranger.principal.personId);
     expect(await row("core_agreement_copy", "acceptance_id", id)).toMatchObject({
       state: "queued",
@@ -2493,21 +2483,27 @@ describe("a guardian copy not yet gone goes only while the link is live (review 
     for (const kid of [child, marked]) {
       const id = await paper(kid.principal.personId);
       await expect(
-        env.DB.prepare(
+        rawSql.run(
           "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at) VALUES (?, ?, 'queued', ?, 0, ?, ?)",
-        )
-          .bind(id, kid.email, `agreement-copy:${id}`, at, at)
-          .run(),
+          id,
+          kid.email,
+          `agreement-copy:${id}`,
+          at,
+          at,
+        ),
       ).rejects.toThrow(/core_agreement_copy_address/);
     }
     // An adult's own: allowed, as before.
     const adult = await createBuyer(admin, "lminad");
     const id = await paper(adult.principal.personId);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at) VALUES (?, ?, 'queued', ?, 0, ?, ?)",
-    )
-      .bind(id, adult.email, `agreement-copy:${id}`, at, at)
-      .run();
+      id,
+      adult.email,
+      `agreement-copy:${id}`,
+      at,
+      at,
+    );
     expect(await row("core_agreement_copy", "acceptance_id", id)).toMatchObject({
       to_address: adult.email,
     });

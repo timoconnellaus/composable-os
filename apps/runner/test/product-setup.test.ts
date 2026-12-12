@@ -4,7 +4,7 @@
 // later run does only what is due (Part C). The packs, the install, the operations and the ledger
 // are the real ones; the products are the fixture (products/fixture) and small variants of
 // it, each under its own id so the ledger keeps them apart in this file's one database.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   beginProductSetup,
@@ -17,10 +17,12 @@ import {
   SETUP_START_KEY,
   seedRecordId,
 } from "@composable-os/core";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import type { Product, SetupEntry } from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { beforeAll, describe, expect, it } from "vitest";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host } from "./helpers.ts";
 
 /** The fixture product (products/fixture), as the build carries it. */
@@ -53,25 +55,24 @@ const outcomes = (r: ProductSetupRun) =>
   Object.fromEntries(r.results.map((x) => [x.key, x.outcome]));
 
 async function ledger(product: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    key: string;
+    kind: string;
+    made: string | null;
+    entry_hash: string | null;
+    shipped_hash: string | null;
+    values_hash: string | null;
+    state: string;
+    reason: string | null;
+  }>(
     "SELECT key, kind, made, entry_hash, shipped_hash, values_hash, state, reason FROM core_product_setup WHERE product = ? ORDER BY key",
-  )
-    .bind(product)
-    .all<{
-      key: string;
-      kind: string;
-      made: string | null;
-      entry_hash: string | null;
-      shipped_hash: string | null;
-      values_hash: string | null;
-      state: string;
-      reason: string | null;
-    }>();
+    product,
+  );
   return Object.fromEntries(results.map((r) => [r.key, r]));
 }
 
 const madeId = (row: { made: string | null } | undefined) =>
-  (JSON.parse(row?.made ?? "null") as { id?: string } | null)?.id ?? null;
+  (jsonColumn(row?.made ?? "null") as { id?: string } | null)?.id ?? null;
 
 const getRecord = (object: string, id: string) =>
   call<{ values: Record<string, unknown> }>(admin, "record.get", { object, id });
@@ -81,7 +82,7 @@ const RECORDS =
   "SELECT (SELECT count(*) FROM x_jobs_pipeline) + (SELECT count(*) FROM x_jobs_stage) AS n";
 
 async function count(sql: string): Promise<number> {
-  return (await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0;
+  return (await rawSql.first<{ n: number }>(sql))?.n ?? 0;
 }
 
 beforeAll(async () => {
@@ -145,30 +146,30 @@ describe("a product's setup on a new business", () => {
     );
     expect(jobs.items[0]?.values.defaultPipeline).toBe(pipeline);
     // Core's setting is written as the entry says (the default's own words: the fixture's).
-    const named = await env.DB.prepare(
+    const named = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'assistant_name'",
-    ).first<{ value: string }>();
-    expect(JSON.parse(named?.value ?? "null")).toBe("Assistant");
+    );
+    expect(jsonColumnOf(db, named?.value ?? "null")).toBe("Assistant");
 
     // Every call is audited as the system user, origin product-setup, with the entry's key.
-    const { results: audit } = await env.DB.prepare(
-      "SELECT operation, user_id, origin FROM core_audit WHERE json_extract(origin, '$.automationId') = 'product-setup' AND operation != 'record.get' AND operation NOT LIKE '%.list' AND operation != 'settings.get'",
-    ).all<{ operation: string; user_id: string; origin: string }>();
+    const audit = await rawSql.all<{ operation: string; user_id: string; origin: string }>(
+      "SELECT operation, user_id, origin FROM core_audit WHERE origin ->> 'automationId' = 'product-setup' AND operation != 'record.get' AND operation NOT LIKE '%.list' AND operation != 'settings.get'",
+    );
     const byKey = new Map(
-      audit.map((a) => [(JSON.parse(a.origin) as { setupKey: string }).setupKey, a]),
+      audit.map((a) => [(jsonColumn(a.origin) as { setupKey: string }).setupKey, a]),
     );
     for (const entry of fixtureProduct.setup ?? []) {
       const row = byKey.get(entry.key);
       expect(row, entry.key).toBeDefined();
       expect(row?.user_id).toBe("system");
-      expect(JSON.parse(row?.origin ?? "{}")).toMatchObject({ surface: "system" });
+      expect(jsonColumn(row?.origin ?? "{}")).toMatchObject({ surface: "system" });
     }
     expect(byKey.get("leads:source:site-board")?.operation).toBe("fieldOptions.add");
 
     // A second run changes nothing: no write is made, and the ledger is as it was.
     const writes = () =>
       count(
-        "SELECT count(*) AS n FROM core_audit WHERE json_extract(origin, '$.automationId') = 'product-setup' AND operation IN ('record.create', 'record.update', 'extensionSettings.update', 'settings.update', 'fieldOptions.add')",
+        "SELECT count(*) AS n FROM core_audit WHERE origin ->> 'automationId' = 'product-setup' AND operation IN ('record.create', 'record.update', 'extensionSettings.update', 'settings.update', 'fieldOptions.add')",
       );
     const before = await writes();
     const second = await run(fixtureProduct);
@@ -473,7 +474,7 @@ describe("a setup entry that fails", () => {
         upgrade: true,
         record: {
           object: "jobs.stage",
-          values: { name: "D1", pipeline: { $ref: "pipeline:d" }, position: 1, type: "open" },
+          values: { name: "Day one", pipeline: { $ref: "pipeline:d" }, position: 1, type: "open" },
         },
       },
     ] satisfies SetupEntry[];

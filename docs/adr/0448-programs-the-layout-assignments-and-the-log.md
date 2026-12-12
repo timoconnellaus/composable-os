@@ -264,10 +264,10 @@ the DB - and getting it in there can be done with claude outside of the product 
 - **`x.programs.programGet { programId }`** (staff, `read`) reads a program back as the same data,
   each exercise by its id, with the names of the bank exercises it uses, its published version and
   its key: what an agent checks a saved program against its document with, and changes one from.
-- **A block's rounds as written:** `roundsText` (text, 1 to 80, optional) beside `rounds` in the
-  layout schema, so "Approx 4-7 rounds" is kept as the coach wrote it; members see it. The builder
-  edits it beside Rounds, and the session blocks show it in place of "N rounds". Additive: every
-  stored layout and plan stays valid.
+- **A block's rounds as written and its loading:** `roundsText` (up to 160 characters) and
+  `loading` (up to 600), both optional beside `rounds` in the layout schema, came in with the
+  designed screens (stage 96); `PROGRAM_DATA` carries both, so "Approx 4-7 rounds" is
+  saved as the coach wrote it. Additive: every stored layout and plan stays valid.
 - **Kept:** the draft from a brief (`x.programs.draft`, its functions now `draft.ts`): a starting
   point the host lays out from the bank, not a text form of a program. A session's and a set's
   `source: import`, the session's `requireOneOf` and its `imported` formula, and the rules on
@@ -285,3 +285,10 @@ the DB - and getting it in there can be done with claude outside of the product 
   `apps/runner/test/programs-authoring.test.ts` (a whole class program with warm-up, rounds as
   written, labels B1, B3, B4, five levels, together and alternatives, an item with both, tempo,
   load, holds and coaches' notes, saved, read back and saved again unchanged).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are. Costs once measured on D1 are held as statements and round trips
+(`meterDatabase()`); D1's rows-read counts are gone.

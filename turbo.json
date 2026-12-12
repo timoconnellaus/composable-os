@@ -10,7 +10,9 @@
     "COS_AI_GATEWAY_ID",
     "COS_AI_GATEWAY_REST",
     "RELEVANCE_REAL",
-    "SCREEN_CHECKS"
+    "SCREEN_CHECKS",
+    "COS_POSTGRES_URL",
+    "COS_POSTGRES_WORKERS"
   ],
   "tasks": {
     "build": {

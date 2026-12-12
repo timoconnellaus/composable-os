@@ -242,10 +242,11 @@ export async function checkSummary(input: {
 }
 
 /** A stored check parsed back (a bad or missing value reads as no check). */
-export function parseSummaryCheck(text: string | null | undefined): SummaryCheck | null {
+export function parseSummaryCheck(text: unknown): SummaryCheck | null {
   if (!text) return null;
   try {
-    const value = JSON.parse(text) as SummaryCheck;
+    // Parsed jsonb, or text (written out: evals/judge compiles this without the db).
+    const value = (typeof text === "string" ? JSON.parse(text) : text) as SummaryCheck;
     return value && (value.status === "checked" || value.status === "unchecked") ? value : null;
   } catch {
     return null;

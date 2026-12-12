@@ -84,14 +84,11 @@ export function sideTable(extension: string, target: string): string {
 
 /**
  * The words SQLite (D1) will not take as a bare column name somewhere the platform writes one:
- * in a CREATE TABLE, an ADD COLUMN, or a bare SELECT, WHERE or ORDER BY on a view. A field whose
- * column would be one of them (`order`, `group`, `select`, `currentDate`) gets the column
- * `<word>_` instead, which no field name can produce (a camelCase name never makes a trailing
- * underscore). Every identifier is still spliced bare, so the fix is here, at the one place
- * columns are named (stage 27). test/sql-keywords.test.ts probes every SQLite keyword against
- * D1 and fails when this list and D1 disagree.
+ * in a CREATE TABLE, an ADD COLUMN, or a bare SELECT, WHERE or ORDER BY on a view.
+ * test/sql-keywords.test.ts probes every keyword against the database and fails when this list and it
+ * disagree.
  */
-export const RESERVED_COLUMN_WORDS: ReadonlySet<string> = new Set([
+export const SQLITE_RESERVED_COLUMN_WORDS: ReadonlySet<string> = new Set([
   "add",
   "all",
   "alter",
@@ -157,6 +154,128 @@ export const RESERVED_COLUMN_WORDS: ReadonlySet<string> = new Set([
   "values",
   "when",
   "where",
+]);
+
+/**
+ * The words Postgres will not take bare in the same places (stage 67 step 7): its reserved
+ * keywords and those reserved but for a function or a type (`pg_get_keywords()`, catcodes R and
+ * T). test/sql-keywords.test.ts probes every Postgres keyword in the Postgres run.
+ */
+export const POSTGRES_RESERVED_COLUMN_WORDS: ReadonlySet<string> = new Set([
+  "all",
+  "analyse",
+  "analyze",
+  "and",
+  "any",
+  "array",
+  "as",
+  "asc",
+  "asymmetric",
+  "authorization",
+  "binary",
+  "both",
+  "case",
+  "cast",
+  "check",
+  "collate",
+  "collation",
+  "column",
+  "concurrently",
+  "constraint",
+  "create",
+  "cross",
+  "current_catalog",
+  "current_date",
+  "current_role",
+  "current_schema",
+  "current_time",
+  "current_timestamp",
+  "current_user",
+  "default",
+  "deferrable",
+  "desc",
+  "distinct",
+  "do",
+  "else",
+  "end",
+  "except",
+  "false",
+  "fetch",
+  "for",
+  "foreign",
+  "freeze",
+  "from",
+  "full",
+  "grant",
+  "group",
+  "having",
+  "ilike",
+  "in",
+  "initially",
+  "inner",
+  "intersect",
+  "into",
+  "is",
+  "isnull",
+  "join",
+  "lateral",
+  "leading",
+  "left",
+  "like",
+  "limit",
+  "localtime",
+  "localtimestamp",
+  "natural",
+  "not",
+  "notnull",
+  "null",
+  "offset",
+  "on",
+  "only",
+  "or",
+  "order",
+  "outer",
+  "overlaps",
+  "placing",
+  "primary",
+  "references",
+  "returning",
+  "right",
+  "select",
+  "session_user",
+  "similar",
+  "some",
+  "symmetric",
+  "system_user",
+  "table",
+  "tablesample",
+  "then",
+  "to",
+  "trailing",
+  "true",
+  "union",
+  "unique",
+  "user",
+  "using",
+  "variadic",
+  "verbose",
+  "when",
+  "where",
+  "window",
+  "with",
+]);
+
+/**
+ * The words either database will not take bare. A field whose column would be one of them
+ * (`order`, `group`, `select`, `currentDate`, `user`, `end`) gets the column `<word>_` instead,
+ * which no field name can produce (a camelCase name never makes a trailing underscore). Every
+ * identifier is still spliced bare, so the fix is here, at the one place columns are named (stage
+ * 27). A field named so before a word joined the list keeps its column: the reconciler reads a
+ * field's column from its state, never from its name again.
+ */
+export const RESERVED_COLUMN_WORDS: ReadonlySet<string> = new Set([
+  ...SQLITE_RESERVED_COLUMN_WORDS,
+  ...POSTGRES_RESERVED_COLUMN_WORDS,
 ]);
 
 /** camelCase field name → snake_case column name (`<word>_` for a reserved word). */

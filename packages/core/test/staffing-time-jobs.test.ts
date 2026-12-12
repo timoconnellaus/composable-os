@@ -5,11 +5,10 @@
 // approval by holders of the job's readers permission, and `forRecord` (a job's time and its crew
 // places', totalled from approved entries only). The contract checks of the declaration. Every
 // operation is called as the pack's tool run would call it; every clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { meterDatabase } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal } from "./helpers.ts";
 import {
@@ -536,29 +535,17 @@ describe("a job's time (forRecord)", () => {
 });
 
 describe("what a job's time costs", () => {
-  let statements = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          statements += 1;
-          return target.prepare(query);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const countedDb = createCrmDb(metered);
+  const meter = meterDatabase();
+  const countedDb = meter.db;
 
   async function readCost(jobId: string) {
-    statements = 0;
+    meter.reset();
     const answer = (await invokeByName(
       "staffing.time.forRecord",
       { object: JOB, id: jobId },
       { ...toolRun(ext, extUser, manager, NOW), db: countedDb },
     )) as RecordTime;
-    return { statements, answer };
+    return { statements: meter.statements, answer };
   }
 
   it("one read of the entries whatever the number of crew places", async () => {

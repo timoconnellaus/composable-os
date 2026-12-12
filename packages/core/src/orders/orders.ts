@@ -12,7 +12,7 @@
 //   - a move to `paid`, `part_paid`, `expired` or `refunded` is a `host` move (fields/order.ts):
 //     only platform code passes `by: "host"`, and no operation takes the mover from its input.
 
-import type { CoreDatabase, CoreOrderTable } from "@composable-os/db";
+import { type CoreDatabase, type CoreOrderTable, flag } from "@composable-os/db";
 import { formatMinor } from "@composable-os/sdk/display";
 import { type Kysely, type Selectable, sql } from "kysely";
 import {
@@ -1174,7 +1174,7 @@ export async function chargeOptions(
     visibleSource(orgReader(db), getObject("invoice") ?? invoiceObject),
     row.invoice_id,
   );
-  return { partsAllowed: invoice?.allow_part_payments === 1 };
+  return { partsAllowed: flag(invoice?.allow_part_payments) };
 }
 
 /**

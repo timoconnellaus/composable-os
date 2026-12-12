@@ -5,7 +5,8 @@
 // paper and mark a minor, a person only; health answers are read only by a person holding
 // agreements:health, every read audited, and reach no bulk path, AI or log. All text here is
 // fixture text, not wording anyone should use.
-import { env } from "cloudflare:workers";
+
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { planAcceptance } from "../src/agreements/accept.ts";
 import { agreementsDue, requireNothingDue } from "../src/agreements/due.ts";
@@ -22,6 +23,7 @@ import {
 import { agreementBody as body, publishAgreement } from "./agreement-fixtures.ts";
 import { testRunner } from "./ai-helpers.ts";
 import { outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -162,9 +164,7 @@ const aiContext = (extra: (typeof AI_ACTORS)[number]) =>
   });
 
 const acceptanceRow = (id: string) =>
-  env.DB.prepare("SELECT * FROM core_agreement_acceptance WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  rawSql.first<Record<string, unknown>>("SELECT * FROM core_agreement_acceptance WHERE id = ?", id);
 
 describe("an acceptance cannot be changed", () => {
   it("is refused by the database for every column and every statement shape", async () => {
@@ -178,7 +178,7 @@ describe("an acceptance cannot be changed", () => {
       "UPDATE core_agreement_acceptance SET typed_name = 'Changed' WHERE id = ?",
       "UPDATE core_agreement_acceptance SET accepted_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
       "UPDATE core_agreement_acceptance SET version_id = version_id || 'x' WHERE id = ?",
-      "UPDATE core_agreement_acceptance SET shown_hash = printf('%064d', 1) WHERE id = ?",
+      `UPDATE core_agreement_acceptance SET shown_hash = '${"0".repeat(63)}1' WHERE id = ?`,
       "UPDATE core_agreement_acceptance SET by = 'paper' WHERE id = ?",
       "UPDATE core_agreement_acceptance SET how = 'drawn' WHERE id = ?",
       "UPDATE core_agreement_acceptance SET channel = 'app' WHERE id = ?",
@@ -191,27 +191,23 @@ describe("an acceptance cannot be changed", () => {
       `UPDATE core_agreement_acceptance SET agent_person_id = '${b}' WHERE id = ?`,
       "UPDATE core_agreement_acceptance SET account_id = 'cus_other' WHERE id = ?",
       "UPDATE core_agreement_acceptance SET email = 'someone@example.test' WHERE id = ?",
-      // A key change, plain and as an UPDATE OR REPLACE onto another acceptance's id (which would
-      // otherwise delete that one without firing its delete trigger).
+      // A key change.
       "UPDATE core_agreement_acceptance SET id = 'aga_moved' WHERE id = ?",
-      `UPDATE OR REPLACE core_agreement_acceptance SET id = '${second.id}' WHERE id = ?`,
       "DELETE FROM core_agreement_acceptance WHERE id = ?",
     ]) {
-      await expect(env.DB.prepare(statement).bind(first.id).run(), statement).rejects.toThrow(
+      await expect(rawSql.run(statement, first.id), statement).rejects.toThrow(
         /core_agreement_acceptance_immutable/,
       );
     }
-    // An insert over an existing id, as INSERT OR REPLACE, INSERT OR IGNORE and an upsert.
+    // An insert over an existing id, as an upsert.
     const columns =
       "id, document_id, version_id, shown_hash, person_id, by, how, typed_name, channel, accepted_at";
     const values = `SELECT id, document_id, version_id, shown_hash, person_id, by, how, 'Forged', channel, accepted_at FROM core_agreement_acceptance WHERE id = ?`;
     for (const statement of [
-      `INSERT OR REPLACE INTO core_agreement_acceptance (${columns}) ${values}`,
-      `INSERT OR IGNORE INTO core_agreement_acceptance (${columns}) ${values}`,
       `INSERT INTO core_agreement_acceptance (${columns}) ${values} ON CONFLICT (id) DO UPDATE SET typed_name = 'Forged'`,
       `INSERT INTO core_agreement_acceptance (${columns}) ${values} ON CONFLICT DO NOTHING`,
     ]) {
-      await expect(env.DB.prepare(statement).bind(first.id).run(), statement).rejects.toThrow(
+      await expect(rawSql.run(statement, first.id), statement).rejects.toThrow(
         /core_agreement_acceptance_immutable/,
       );
     }
@@ -232,25 +228,31 @@ describe("an acceptance cannot be changed", () => {
     const doc = await liveDocument("waiver", { points: [OTHER] });
     const a = await person();
     const insert = (version: string, hash: string, by = "self", personId: string | null = a) =>
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
            by, how, typed_name, channel, accepted_at) VALUES (?, ?, ?, ?, ?, ?, 'typed', 'N', 'web', 'now')`,
-      )
-        .bind(`aga_${unique("raw")}`, doc.id, version, hash, personId, by)
-        .run();
+        `aga_${unique("raw")}`,
+        doc.id,
+        version,
+        hash,
+        personId,
+        by,
+      );
     // A hash other than the version's.
     await expect(insert(doc.versionId, "0".repeat(64))).rejects.toThrow(/version_not_open/);
     // A version replaced by a newer one is no longer open to agree to.
-    const { hash } = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(doc.versionId)
-      .first<{ hash: string }>()) as { hash: string };
+    const { hash } = (await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      doc.versionId,
+    )) as { hash: string };
     await republish(doc.id, "small", "Fixture text, second wording.");
     await expect(insert(doc.versionId, hash)).rejects.toThrow(/version_not_open/);
     // Nobody's (a Person-less row) is only a guest's.
     const current = await invoke("agreement.get", { id: doc.id }, context(admin));
-    const v2 = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(current.current?.id)
-      .first<{ hash: string }>()) as { hash: string };
+    const v2 = (await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      current.current?.id,
+    )) as { hash: string };
     await expect(insert(current.current?.id as string, v2.hash, "self", null)).rejects.toThrow(
       /immutable/,
     );
@@ -268,32 +270,30 @@ describe("an acceptance cannot be changed", () => {
       context(admin),
     );
     // A raw writer can give a row matching the working copy a made-up hash (SQLite cannot hash).
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label,
          questions, how, who, for_whom, ask_again_months, change, effective_from, published_at,
          published_by, draft_rev, hash)
        SELECT 'agv_forged_${unique()}', id, 1, draft_title, draft_body, draft_tick_label,
          draft_questions, draft_how, draft_who, draft_for, draft_ask_again_months, 'first',
          '2020-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z', 'usr_x', draft_rev,
-         printf('%064d', 7) FROM core_agreement_document WHERE id = ?`,
-    )
-      .bind(id)
-      .run();
-    const forged = (await env.DB.prepare(
+         '${"0".repeat(63)}7' FROM core_agreement_document WHERE id = ?`,
+      id,
+    );
+    const forged = (await rawSql.first<{ id: string }>(
       "SELECT id FROM core_agreement_version WHERE document_id = ?",
-    )
-      .bind(id)
-      .first<{ id: string }>()) as { id: string };
-    await env.DB.prepare(
+      id,
+    )) as { id: string };
+    await rawSql.run(
       "UPDATE core_agreement_document SET state = 'live', current_version_id = ?, agree_from = 1 WHERE id = ?",
-    )
-      .bind(forged.id, id)
-      .run();
-    await env.DB.prepare(
+      forged.id,
+      id,
+    );
+    await rawSql.run(
       "INSERT INTO core_agreement_point (document_id, point, attached_at, attached_by) VALUES (?, ?, 'now', 'usr_x')",
-    )
-      .bind(id, OTHER)
-      .run();
+      id,
+      OTHER,
+    );
     const refused = await refusal(accept(await person(), { versionId: forged.id }));
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "agreement_not_intact" } });
   });
@@ -316,24 +316,22 @@ describe("an acceptance cannot be changed", () => {
       ["UPDATE core_agreement_signature SET strokes = '{}' WHERE acceptance_id = ?", signed.id],
       ["DELETE FROM core_agreement_signature WHERE acceptance_id = ?", signed.id],
       [
-        "INSERT OR REPLACE INTO core_agreement_signature (acceptance_id, strokes) VALUES (?, '{}')",
+        "INSERT INTO core_agreement_signature (acceptance_id, strokes) VALUES (?, '{}') ON CONFLICT (acceptance_id) DO UPDATE SET strokes = excluded.strokes",
         signed.id,
       ],
-      ["UPDATE core_agreement_answer SET any_yes = 1 WHERE acceptance_id = ?", answered.id],
+      ["UPDATE core_agreement_answer SET any_yes = true WHERE acceptance_id = ?", answered.id],
       ["DELETE FROM core_agreement_answer WHERE acceptance_id = ?", answered.id],
       [
-        "INSERT OR REPLACE INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', 0)",
+        "INSERT INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', false) ON CONFLICT (acceptance_id) DO UPDATE SET answers = excluded.answers",
         answered.id,
       ],
       // Answers on an acceptance of a document that is not a health form.
       [
-        "INSERT INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', 0)",
+        "INSERT INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', false)",
         signed.id,
       ],
     ] as const) {
-      await expect(env.DB.prepare(statement).bind(key).run(), statement).rejects.toThrow(
-        /immutable/,
-      );
+      await expect(rawSql.run(statement, key), statement).rejects.toThrow(/immutable/);
     }
   });
 });
@@ -447,17 +445,16 @@ describe("agreementsDue: the one question", () => {
     await republish(doc.id, "agree_again", "Fixture text, agree again meanwhile.");
     const marker = `aga_${unique("marker")}`;
     await expect(
-      env.DB.batch([
-        env.DB.prepare(guard.sql).bind(...guard.parameters),
-        env.DB.prepare(
+      rawSql.batch([
+        rawSql.statement(guard.sql, ...guard.parameters),
+        rawSql.statement(
           "INSERT INTO core_agreement_minor (person_id, set_by, set_at) VALUES (?, 'usr_x', 'now')",
-        ).bind(marker),
+          marker,
+        ),
       ]),
     ).rejects.toThrow(/core_agreements_changed/);
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_agreement_minor WHERE person_id = ?")
-        .bind(marker)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_agreement_minor WHERE person_id = ?", marker),
     ).toBeNull();
     // Asked again, it is refused with the new version due.
     expect(
@@ -478,9 +475,7 @@ describe("agreementsDue: the one question", () => {
     await invoke("agreement.attach", { documentId: doc.id, points: [POINT] }, context(admin));
     await expect(db.batch(planned.statements)).rejects.toThrow(/core_agreements_changed/);
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_agreement_acceptance WHERE id = ?")
-        .bind(planned.id)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_agreement_acceptance WHERE id = ?", planned.id),
     ).toBeNull();
     // Over the operation the same race is a conflict to look again at; a retry records it.
     const conflict = await (async () => {
@@ -665,16 +660,20 @@ describe("a signed-in customer agrees", () => {
     const self = await invokeByName("me.agreements.due", {}, asCustomer(teen));
     expect(self).toMatchObject({ people: [{ self: true, canAgree: false }] });
     // The database refuses it too, whatever the writer.
-    const { hash } = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(doc.versionId)
-      .first<{ hash: string }>()) as { hash: string };
+    const { hash } = (await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      doc.versionId,
+    )) as { hash: string };
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
            by, how, typed_name, channel, accepted_at) VALUES (?, ?, ?, ?, ?, 'self', 'typed', 'N', 'web', 'now')`,
-      )
-        .bind(`aga_${unique("minor")}`, doc.id, doc.versionId, hash, teen)
-        .run(),
+        `aga_${unique("minor")}`,
+        doc.id,
+        doc.versionId,
+        hash,
+        teen,
+      ),
     ).rejects.toThrow(/core_agreement_minor_self/);
     // Paper counts for them; cleared, they agree themselves.
     const tab = await invoke("agreement.person", { personId: teen }, context(admin));
@@ -738,11 +737,11 @@ describe("staff record a paper form", () => {
     );
     await invoke("agreement.recordPaper", input, context(member));
     // The audit holds who recorded it and for whom, never the name on the form.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'agreement.recordPaper' AND outcome = 'ok'",
-    ).all<{ input: string; result: string }>();
-    expect(JSON.stringify(audit.results)).not.toContain("Fixture Child");
-    expect(JSON.stringify(audit.results)).not.toContain("Fixture parent");
+    );
+    expect(JSON.stringify(audit)).not.toContain("Fixture Child");
+    expect(JSON.stringify(audit)).not.toContain("Fixture parent");
   });
 });
 
@@ -812,17 +811,16 @@ describe("health answers are isolated", () => {
       { key: "joints", text: "Fixture question two?", yes: false, note: null },
     ]);
     await invoke("agreement.answers.get", { acceptanceId }, context(admin));
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ input: string; result: string; actor: string }>(
       "SELECT input, result, actor FROM core_audit WHERE operation = 'agreement.answers.get' AND user_id = ? AND outcome = 'ok'",
-    )
-      .bind(admin.id)
-      .all<{ input: string; result: string; actor: string }>();
-    expect(audit.results.length).toBeGreaterThanOrEqual(2);
-    expect(JSON.parse(audit.results[0]?.result ?? "{}")).toEqual({
+      admin.id,
+    );
+    expect(audit.length).toBeGreaterThanOrEqual(2);
+    expect(jsonColumn(audit[0]?.result ?? "{}")).toEqual({
       acceptanceId,
       personId: subject,
     });
-    expect(JSON.stringify(audit.results)).not.toContain(SECRET);
+    expect(JSON.stringify(audit)).not.toContain(SECRET);
     // A member without it is refused; granted, a member reads them.
     expect(
       await refusal(invoke("agreement.answers.get", { acceptanceId }, context(member))),
@@ -902,9 +900,10 @@ describe("health answers are isolated", () => {
     expect(JSON.stringify(tab)).not.toContain(SECRET);
     // A coach (an account holding a pack role) reaches none of the core reads.
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
+      coach.id,
+    );
     for (const [name, input] of [
       ["agreement.answers.get", { acceptanceId }],
       ["agreement.acceptance.get", { id: acceptanceId }],
@@ -913,13 +912,12 @@ describe("health answers are isolated", () => {
       expect((await refusal(invoke(name, input, context(coach)))).code, name).toBe("forbidden");
     }
     // The staff told of the yes: a notice that names no one and nothing of the form.
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.all<{ title: string; body: string }>(
       "SELECT title, body, link FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`agreement-health:${acceptanceId}`)
-      .all<{ title: string; body: string }>();
-    expect(notice.results.length).toBeGreaterThan(0);
-    expect(JSON.stringify(notice.results)).not.toContain(SECRET);
+      `agreement-health:${acceptanceId}`,
+    );
+    expect(notice.length).toBeGreaterThan(0);
+    expect(JSON.stringify(notice)).not.toContain(SECRET);
   });
 
   it("no bulk path reaches them: query.sql, views, search, export, summaries, the audit", async () => {
@@ -933,10 +931,8 @@ describe("health answers are isolated", () => {
         await refusal(invoke("query.sql", { sql: `SELECT * FROM ${table}` }, context(admin))),
       ).toMatchObject({ code: "invalid_input" });
     }
-    const views = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_agreement%'",
-    ).all();
-    expect(views.results).toEqual([]);
+    const views = (await catalogue(db, ["view"])).filter((v) => v.sql?.includes("core_agreement"));
+    expect(views).toEqual([]);
     const found = await invoke("search.global", { query: SECRET }, context(admin));
     expect(JSON.stringify(found)).not.toContain(SECRET);
     const csv = await invoke("export.csv", { object: "person" }, context(admin));
@@ -952,16 +948,18 @@ describe("health answers are isolated", () => {
     expect(binding.calls.length).toBeGreaterThan(0);
     expect(JSON.stringify(binding.calls)).not.toContain(SECRET);
     // No audit row, of any operation, holds the note or the name typed.
-    const audit = await env.DB.prepare(
-      "SELECT input, result, error FROM core_audit WHERE input LIKE ? OR result LIKE ? OR error LIKE ?",
-    )
-      .bind(`%${SECRET}%`, `%${SECRET}%`, `%${SECRET}%`)
-      .all();
-    expect(audit.results).toEqual([]);
-    const changes = await env.DB.prepare("SELECT 1 FROM core_audit_changes WHERE diff LIKE ?")
-      .bind(`%${SECRET}%`)
-      .all();
-    expect(changes.results).toEqual([]);
+    const audit = await rawSql.all(
+      "SELECT input, result, error FROM core_audit WHERE CAST(input AS text) LIKE ? OR CAST(result AS text) LIKE ? OR CAST(error AS text) LIKE ?",
+      `%${SECRET}%`,
+      `%${SECRET}%`,
+      `%${SECRET}%`,
+    );
+    expect(audit).toEqual([]);
+    const changes = await rawSql.all(
+      "SELECT 1 FROM core_audit_changes WHERE CAST(diff AS text) LIKE ?",
+      `%${SECRET}%`,
+    );
+    expect(changes).toEqual([]);
   });
 });
 
@@ -983,23 +981,24 @@ describe("erase and merge (what step 2's tables need)", () => {
     await invoke("agreement.setMinor", { personId: a, minor: true }, context(admin));
     await invoke("person.erase", { id: a }, context(admin));
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_agreement_answer WHERE acceptance_id = ?")
-        .bind(answered.id)
-        .first(),
+      await rawSql.first(
+        "SELECT 1 FROM core_agreement_answer WHERE acceptance_id = ?",
+        answered.id,
+      ),
     ).toBeNull();
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_agreement_minor WHERE person_id = ?")
-        .bind(a)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_agreement_minor WHERE person_id = ?", a),
     ).toBeNull();
     const kept = await acceptanceRow(signed.id);
     expect(kept).toMatchObject({ person_id: null, agent_person_id: null, account_id: null });
     expect(kept?.erased_at).toBeTruthy();
     // Once erased it is nobody's again, by any writer.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_acceptance SET person_id = ? WHERE id = ?")
-        .bind(await person(), signed.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_acceptance SET person_id = ? WHERE id = ?",
+        await person(),
+        signed.id,
+      ),
     ).rejects.toThrow(/immutable/);
   });
 
@@ -1141,13 +1140,12 @@ describe("the review of PR #274", () => {
     ).toMatchObject({ code: "forbidden", details: { permission: "agreements:health" } });
     const read = await invoke("agreement.healthNotes", { personIds: [subject] }, context(admin));
     expect(read.notes).toEqual([{ personId: subject, healthNote: true }]);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'agreement.healthNotes' AND user_id = ? AND outcome = 'ok'",
-    )
-      .bind(admin.id)
-      .all<{ result: string }>();
-    expect(audit.results.length).toBeGreaterThan(0);
-    expect(JSON.stringify(audit.results)).not.toContain('"healthNote"');
+      admin.id,
+    );
+    expect(audit.length).toBeGreaterThan(0);
+    expect(JSON.stringify(audit)).not.toContain('"healthNote"');
     // A pack that declares its list: seats on a slot, each for a Person.
     const ext = await healthListPack();
     const slot = await slotRecord(ext, new Date().toISOString());
@@ -1158,11 +1156,11 @@ describe("the review of PR #274", () => {
       { personId: subject, healthNote: true },
     ]);
     // Every call is audited, with what was asked and not who is marked.
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'agreement.listHealthNotes' AND outcome = 'ok'",
-    ).all<{ result: string }>();
-    expect(rows.results.length).toBeGreaterThan(0);
-    expect(JSON.stringify(rows.results)).not.toContain(subject);
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain(subject);
     // No person started the tool, or a person approved an AI's call: refused.
     for (const t of [
       { ...tool, startedBy: undefined },
@@ -1368,21 +1366,16 @@ describe("the review of PR #274", () => {
     const b = await person();
     await invoke("agreement.setMinor", { personId: a, minor: true }, context(admin));
     await expect(
-      env.DB.prepare("UPDATE core_agreement_minor SET person_id = ? WHERE person_id = ?")
-        .bind(b, a)
-        .run(),
+      rawSql.run("UPDATE core_agreement_minor SET person_id = ? WHERE person_id = ?", b, a),
     ).rejects.toThrow(/core_agreement_minor_fixed/);
     for (const statement of [
-      "INSERT OR REPLACE INTO core_person (id, display_name, created_at, updated_at, deleted_at) VALUES (?, 'X', 'now', 'now', 'now')",
-      "INSERT OR IGNORE INTO core_person (id, display_name, created_at, updated_at) VALUES (?, 'X', 'now', 'now')",
+      "INSERT INTO core_person (id, display_name, created_at, updated_at, deleted_at) VALUES (?, 'X', 'now', 'now', 'now') ON CONFLICT (id) DO UPDATE SET deleted_at = excluded.deleted_at",
+      "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, 'X', 'now', 'now') ON CONFLICT DO NOTHING",
     ]) {
-      await expect(env.DB.prepare(statement).bind(b).run(), statement).rejects.toThrow(
-        /core_person_exists/,
-      );
+      await expect(rawSql.run(statement, b), statement).rejects.toThrow(/core_person_exists/);
     }
     expect(
-      (await env.DB.prepare("SELECT deleted_at FROM core_person WHERE id = ?").bind(b).first())
-        ?.deleted_at,
+      (await rawSql.first("SELECT deleted_at FROM core_person WHERE id = ?", b))?.deleted_at,
     ).toBeNull();
   });
 
@@ -1398,7 +1391,7 @@ describe("the review of PR #274", () => {
       });
       await change();
       await expect(
-        env.DB.batch([env.DB.prepare(guard.sql).bind(...guard.parameters)]),
+        rawSql.batch([rawSql.statement(guard.sql, ...guard.parameters)]),
       ).rejects.toThrow(/core_agreements_changed/);
     };
     const a = await person();
@@ -1410,7 +1403,7 @@ describe("the review of PR #274", () => {
     const parent = await person("Parent");
     let link: { id: string } | null = null;
     const rev = async () =>
-      (await env.DB.prepare("SELECT rev FROM core_agreement_rev").first<{ rev: number }>())?.rev;
+      (await rawSql.first<{ rev: number }>("SELECT rev FROM core_agreement_rev"))?.rev;
     const before = await rev();
     link = await invoke("person.link.add", { guardianId: parent, dependantId: b }, context(admin));
     expect(await rev()).toBeGreaterThan(before ?? 0);
@@ -1445,9 +1438,7 @@ describe("the review of PR #274", () => {
     });
     expect(row?.erased_at).toBeTruthy();
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_agreement_signature WHERE acceptance_id = ?")
-        .bind(done.id)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_agreement_signature WHERE acceptance_id = ?", done.id),
     ).toBeNull();
     // It no longer counts for the child: another guardian, or paper, agrees again.
     const tab = await invoke("agreement.person", { personId: child }, context(admin));
@@ -1462,51 +1453,57 @@ describe("the review of PR #274", () => {
     const done = (await accept(a, { versionId: doc.versionId })) as { id: string };
     // (a) Detaching while the Person exists is refused, so the row cannot then be deleted.
     await expect(
-      env.DB.prepare(
-        "UPDATE core_agreement_acceptance SET person_id = NULL, erased_at = 'x' WHERE id = ?",
-      )
-        .bind(done.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_acceptance SET person_id = NULL, erased_at = '2030-01-01T00:00:00.000Z' WHERE id = ?",
+        done.id,
+      ),
     ).rejects.toThrow(/immutable/);
     await expect(
-      env.DB.prepare("DELETE FROM core_agreement_acceptance WHERE id = ?").bind(done.id).run(),
+      rawSql.run("DELETE FROM core_agreement_acceptance WHERE id = ?", done.id),
     ).rejects.toThrow(/immutable/);
-    const { hash } = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(doc.versionId)
-      .first<{ hash: string }>()) as { hash: string };
+    const { hash } = (await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      doc.versionId,
+    )) as { hash: string };
     const guest = (personId: string | null, orderId: string) =>
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
            by, how, typed_name, channel, accepted_at, order_id) VALUES (?, ?, ?, ?, ?, 'guest', 'typed', 'N', 'web', 'now', ?)`,
-      )
-        .bind(`aga_${unique("guest")}`, doc.id, doc.versionId, hash, personId, orderId)
-        .run();
+        `aga_${unique("guest")}`,
+        doc.id,
+        doc.versionId,
+        hash,
+        personId,
+        orderId,
+      );
     // (b) A guest's with a Person, or with an order that does not exist.
     await expect(guest(a, "ord_madeup")).rejects.toThrow(/immutable/);
     await expect(guest(null, "ord_madeup")).rejects.toThrow(/immutable/);
     // (c) A guest's on a real order attaches only to that order's Person.
     const orderId = `ord_${unique("raw")}`;
     const owner = await person("Buyer");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_order (id, person_id, currency, total, placed_as, created_at, updated_at) VALUES (?, NULL, 'AUD', 100, 'public', 'now', 'now')",
-    )
-      .bind(orderId)
-      .run();
+      orderId,
+    );
     const guestId = `aga_${unique("guest")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
          by, how, typed_name, channel, accepted_at, order_id) VALUES (?, ?, ?, ?, NULL, 'guest', 'typed', 'N', 'web', 'now', ?)`,
-    )
-      .bind(guestId, doc.id, doc.versionId, hash, orderId)
-      .run();
+      guestId,
+      doc.id,
+      doc.versionId,
+      hash,
+      orderId,
+    );
     const attach = (personId: string) =>
-      env.DB.prepare("UPDATE core_agreement_acceptance SET person_id = ? WHERE id = ?")
-        .bind(personId, guestId)
-        .run();
+      rawSql.run(
+        "UPDATE core_agreement_acceptance SET person_id = ? WHERE id = ?",
+        personId,
+        guestId,
+      );
     await expect(attach(a)).rejects.toThrow(/immutable/);
-    await env.DB.prepare("UPDATE core_order SET person_id = ? WHERE id = ?")
-      .bind(owner, orderId)
-      .run();
+    await rawSql.run("UPDATE core_order SET person_id = ? WHERE id = ?", owner, orderId);
     await expect(attach(a)).rejects.toThrow(/immutable/);
     await attach(owner);
   });
@@ -1540,16 +1537,21 @@ describe("the review of PR #274", () => {
     expect(
       await refusal(accept(teen, { versionId: doc.versionId, forPersonId: child })),
     ).toMatchObject({ details: { rule: "agreement_minor" } });
-    const { hash } = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(doc.versionId)
-      .first<{ hash: string }>()) as { hash: string };
+    const { hash } = (await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      doc.versionId,
+    )) as { hash: string };
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
            by, agent_person_id, how, typed_name, channel, accepted_at) VALUES (?, ?, ?, ?, ?, 'guardian', ?, 'typed', 'N', 'web', 'now')`,
-      )
-        .bind(`aga_${unique("minor")}`, doc.id, doc.versionId, hash, child, teen)
-        .run(),
+        `aga_${unique("minor")}`,
+        doc.id,
+        doc.versionId,
+        hash,
+        child,
+        teen,
+      ),
     ).rejects.toThrow(/core_agreement_minor_self/);
   });
 
@@ -1581,22 +1583,20 @@ describe("the review of PR #274", () => {
       id: string;
     };
     expect(again.id).toBe(first.id);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_agreement_acceptance WHERE person_id = ? AND version_id = ?",
-    )
-      .bind(a, health.versionId)
-      .first<{ n: number }>();
+      a,
+      health.versionId,
+    );
     expect(rows?.n).toBe(1);
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key LIKE ?",
-    )
-      .bind(`agreement-health:${first.id}`)
-      .first<{ n: number }>();
-    const readers = await env.DB.prepare(
+      `agreement-health:${first.id}`,
+    );
+    const readers = await rawSql.first<{ n: number }>(
       "SELECT count(DISTINCT user_id) AS n FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`agreement-health:${first.id}`)
-      .first<{ n: number }>();
+      `agreement-health:${first.id}`,
+    );
     expect(notices?.n).toBe(readers?.n);
   });
 
@@ -1692,16 +1692,21 @@ describe("the review of PR #274", () => {
       ),
     ).toMatchObject({ code: "not_found" });
     // The 0851 trigger, with no link at all.
-    const { hash } = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(doc.versionId)
-      .first<{ hash: string }>()) as { hash: string };
+    const { hash } = (await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      doc.versionId,
+    )) as { hash: string };
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
            by, agent_person_id, how, typed_name, channel, accepted_at) VALUES (?, ?, ?, ?, ?, 'guardian', ?, 'typed', 'N', 'web', 'now')`,
-      )
-        .bind(`aga_${unique("nolink")}`, doc.id, doc.versionId, hash, child, stranger)
-        .run(),
+        `aga_${unique("nolink")}`,
+        doc.id,
+        doc.versionId,
+        hash,
+        child,
+        stranger,
+      ),
     ).rejects.toThrow(/core_person_link_not_live/);
   });
 });

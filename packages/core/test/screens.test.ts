@@ -4,8 +4,6 @@
 // names (`staffAuthority`); for anyone but a person it is empty, and a customer is told no such
 // operation exists. Pack roles reach this one core read and nothing more (a registry walk). It
 // reads two statements whatever is installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -27,6 +25,7 @@ import {
   setBuiltScreens,
 } from "../src/index.ts";
 import { screensMine } from "../src/operations/screens.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions, releasePackTools } from "./release-packs.ts";
 
@@ -39,7 +38,7 @@ const manifestOf = (id: string) => {
 };
 
 async function install(id: string, status = "active", source: "shipped" | "runtime" = "shipped") {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -62,9 +61,12 @@ async function account(
   grants: string[] = [],
 ): Promise<ActingUser> {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET pack_role = ?, granted_permissions = ? WHERE id = ?")
-    .bind(packRole ?? null, grants.length ? JSON.stringify(grants) : null, user.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET pack_role = ?, granted_permissions = ? WHERE id = ?",
+    packRole ?? null,
+    grants.length ? JSON.stringify(grants) : null,
+    user.id,
+  );
   return user;
 }
 
@@ -76,7 +78,8 @@ async function mine(
   return out.screens.map((s) => `${s.pack}/${s.key}`).sort();
 }
 
-const BOOKINGS = ["bookings/classList", "bookings/desk"];
+// Today's classes (stage 96 step 7) is for whoever reads the day.
+const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/timetable", "bookings/today"];
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -86,13 +89,20 @@ const TEAM = [
 ];
 const ROSTERERS = [
   "rostering/checklists",
+  // Team home (stage 96 step 4): what waits on whoever approves.
+  "rostering/home",
   "rostering/patterns",
   "rostering/qualifications",
   "rostering/timeOff",
 ];
+// Team settings: a rosterer's who may also add duties (a team account, which writes no records,
+// does not see it).
+const TEAM_SETTINGS = "rostering/settings";
 const MEMBER_ELSE = [
   "courses/builder",
   "memberships/holdings",
+  // The memberships queue (stage 96).
+  "memberships/queue",
   "programs/bank",
   "programs/builder",
   "programs/client",
@@ -120,7 +130,15 @@ describe("screens.mine (ADR 0660)", () => {
     const admin = await createUser("admin");
     // Core's own Sign at the desk too (stage 44 step 6, ADR 0649): an admin holds agreements:desk.
     expect(await mine(admin)).toEqual(
-      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS, "rostering/pay", "core/desk"].sort(),
+      [
+        ...BOOKINGS,
+        ...MEMBER_ELSE,
+        ...TEAM,
+        ...ROSTERERS,
+        TEAM_SETTINGS,
+        "rostering/pay",
+        "core/desk",
+      ].sort(),
     );
     const { screens } = await invoke("screens.mine", {}, context(admin));
     expect(screens.find((s) => s.pack === "core")).toEqual({
@@ -132,6 +150,7 @@ describe("screens.mine (ADR 0660)", () => {
       route: "/s/core/desk",
       record: null,
       writes: [],
+      page: null,
     });
     expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")).toEqual({
       pack: "bookings",
@@ -142,11 +161,18 @@ describe("screens.mine (ADR 0660)", () => {
       route: "/s/bookings/desk",
       record: null,
       writes: [],
+      page: null,
     });
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       place: null,
       nav: null,
       record: { object: "person", as: "personId" },
+    });
+    // The builder is a program's page (ADR 1260): a link to a program opens it there.
+    expect(screens.find((s) => s.pack === "programs" && s.key === "builder")).toMatchObject({
+      label: "Programs",
+      writes: ["programs.program"],
+      page: { object: "programs.program" },
     });
   });
 
@@ -157,13 +183,19 @@ describe("screens.mine (ADR 0660)", () => {
 
   it("a viewer sees only what reads: no desk, no ticking, no pass given", async () => {
     const viewer = await createUser("viewer");
-    expect(await mine(viewer)).toEqual(["rostering/roster"]);
+    // What reads: the day's classes, the memberships queue and the roster.
+    expect(await mine(viewer)).toEqual([
+      "bookings/timetable",
+      "bookings/today",
+      "memberships/queue",
+      "rostering/roster",
+    ]);
   });
 
   it("a granted rosterer sees the rosterers' screens; only a pay holder sees Pay", async () => {
     const rosterer = await account("member", undefined, ["rostering:manage"]);
     expect(await mine(rosterer)).toEqual(
-      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS].sort(),
+      [...BOOKINGS, ...MEMBER_ELSE, ...TEAM, ...ROSTERERS, TEAM_SETTINGS].sort(),
     );
     const payer = await account("member", undefined, ["rostering:pay"]);
     expect(await mine(payer)).toEqual(
@@ -189,9 +221,7 @@ describe("screens.mine (ADR 0660)", () => {
     const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     expect(await mine(desk)).toEqual(COACH);
     // The grant removed: gone on the next ask.
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
-      .bind(desk.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", desk.id);
     expect(await mine(desk)).toEqual(COACH);
     // A coach is rostered without a grant (Rostering's part of the role): the grant adds nothing.
     const rostered = await account("viewer", "bookings.staffmember", ["rostering:roster"]);
@@ -261,7 +291,7 @@ describe("screens.mine (ADR 0660)", () => {
     const admin = await createUser("admin");
     await install("bookings", "disabled");
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual([]);
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'bookings'").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = 'bookings'");
     expect((await mine(admin)).filter((s) => s.startsWith("bookings/"))).toEqual([]);
     // A runtime extension's screens are ignored at run time (check and install refuse them).
     await install("bookings", "active", "runtime");
@@ -271,32 +301,20 @@ describe("screens.mine (ADR 0660)", () => {
   });
 
   it("reads two statements, whatever is installed (criterion 13)", async () => {
-    let statements = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered);
+    const meter = meterDatabase();
     const coach = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     const ctx = {
       actor: "human",
       user: coach,
       principal: { kind: "staff", userId: coach.id, role: coach.role },
-      db: counted.query,
+      db: meter.db.query,
     };
+    meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
       COACH.map((ref) => ref.split("/")[1]).sort(),
     );
-    expect(statements).toBe(2);
+    expect(meter.statements).toBe(2);
   });
 });
 
@@ -330,7 +348,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
         },
       },
     };
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'courses'").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = 'courses'");
     await db.query
       .insertInto("core_extensions")
       .values({
@@ -365,9 +383,9 @@ describe("what the admin's build holds (review of PR #303)", () => {
     console.warn = (...args: unknown[]) => {
       said.push(args.join(" "));
     };
-    await env.DB.prepare(
+    await rawSql.run(
       `UPDATE core_extensions SET manifest = '{"id":"memberships","screens":{"holdings":null}}' WHERE id = 'memberships'`,
-    ).run();
+    );
     try {
       const admin = await createUser("admin");
       const screens = await mine(admin);
@@ -396,6 +414,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
       writes: [],
+      page: null,
     });
     expect(tab(await invoke("screens.mine", {}, context(viewer)))).toBeUndefined();
     // A screen gated by a write of its object: any member, never a viewer or a pack role.
@@ -531,7 +550,7 @@ describe("Daily checklists' screens (ADR 0651)", () => {
     await install("dailychecks");
   });
   afterAll(async () => {
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'dailychecks'").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = 'dailychecks'");
   });
 
   it("Today's checklists for every staff account that may write, pack roles too; the history for checklists:write only", async () => {

@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
@@ -39,8 +39,11 @@
     "@composable-os/products": "workspace:*",
     "@composable-os/release": "workspace:*",
     "@composable-os/sdk": "workspace:*",
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-socket": "0.3.2",
     "@types/node": "24.19.2",
     "esbuild": "0.28.2",
+    "pg": "8.23.1",
     "typescript": "6.0.3",
     "vitest": "5.1.0"
   }

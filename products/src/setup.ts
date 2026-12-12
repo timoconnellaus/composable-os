@@ -121,8 +121,9 @@ export function setupReferences(value: unknown): { refs: string[]; seeds: string
 
 /**
  * The packs `entry` needs installed to run: its record's object's pack, its settings' pack (not
- * `core`), its call's pack (`x.<pack>.<tool>`), and the pack of every `$seed` it names. Core's
- * own operations and settings need none. The host skips an entry a client lacks one of
+ * `core`), its call's pack (`x.<pack>.<tool>`, or the pack of the `object` a core operation's
+ * input names: `fieldOptions.add` on `leads.lead`), and the pack of every `$seed` it names.
+ * Core's own operations and settings need none. The host skips an entry a client lacks one of
  * (product-setup.ts, ADR 1161 as amended 2026-12-03) rather than failing it.
  */
 export function setupPacks(entry: SetupEntry): string[] {
@@ -137,6 +138,9 @@ export function setupPacks(entry: SetupEntry): string[] {
   } else {
     const tool = /^x\.([a-z][a-z0-9]*)\./.exec(entry.call.op);
     if (tool) packs.add(tool[1] as string);
+    const object = (entry.call.input as { object?: unknown } | null)?.object;
+    const owner = typeof object === "string" ? /^([a-z][a-z0-9]*)\.[a-z]/.exec(object) : null;
+    if (owner) packs.add(owner[1] as string);
     value = entry.call.input;
   }
   for (const seed of setupReferences(value).seeds) {

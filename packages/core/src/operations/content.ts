@@ -1,29 +1,4 @@
-// Public reads of content (stage 28, ADRs 0442 and 0443): what the public reads of a publishable
-// object, by its address, and a preview of a working copy for whoever holds a link to it.
-//
-//   content.get          anyone   one published record by slug, or where an old slug now points
-//   content.list         anyone   a page of the published records (an object with no slug: only
-//                                 this, ADR 0810)
-//   content.search       anyone   published records whose words match, best first (ADR 0700);
-//                                 staff also on an object that declares `staffRead` (ADR 0701)
-//   content.staffGet     staff    one published record of a `staffRead` object, by id or slug
-//   content.staffList    staff    a page of them (ADR 0701)
-//   content.preview      anyone   one record's working copy, with a preview link's token
-//   content.previewLink  staff    make that link: one record, until it expires
-//
-// The three public reads read as the public whoever calls them, staff included: what they answer
-// is what the public is given, never a working copy (a preview aside). The staff reads (and a
-// staff search of a `staffRead` object) read the published version too, never the working copy,
-// with its content fields and slug: every staff account, pack roles included (pack-roles.ts), so a
-// cleaner reads a procedure as it was published and no draft reaches anyone but its editors. Rows and fields are the
-// seam's decision (visibility/public.ts): only records with a current version, only the fields the
-// object's `public.read` lists, with the version's values. A draft, an unpublished record, a
-// deleted one, an unknown slug and an object that is not public content give one answer, the
-// same not-found, word for word.
-//
-// They are `hostInternal` because they read three bookkeeping tables beside the records (old
-// slugs, preview links and the cache's generation); every record they return is read through
-// the public's seam.
+import { searchPublishedText } from "@composable-os/db/search";
 import { SLUG_MAX, SLUG_RE } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
@@ -49,14 +24,7 @@ import {
 } from "../visibility/staff-read.ts";
 import { mediaServe } from "./media.ts";
 import { loadRecord } from "./record.ts";
-import {
-  ftsQuery,
-  highlight,
-  SNIPPET_CLOSE,
-  SNIPPET_OPEN,
-  searchTerms,
-  snippetSegments,
-} from "./search.ts";
+import { highlight, SNIPPET_CLOSE, SNIPPET_OPEN, searchTerms, snippetSegments } from "./search.ts";
 
 const objectName = z
   .string()
@@ -302,16 +270,14 @@ export const contentSearch = defineOperation({
       : cachedContent;
     return cached(ctx.db, object.name, ["search", terms, offset, input.limit], async () => {
       const reader = staffRead ? staffReader(ctx) : publicReader(ctx);
-      const matches = await sql<IndexMatch>`
-          SELECT t.record_id, t.version, t.field, t.anchor, t.heading, t.body,
-            snippet(core_published_text_fts, 1, ${SNIPPET_OPEN}, ${SNIPPET_CLOSE}, '…', ${SNIPPET_WORDS}) AS snip
-          FROM core_published_text_fts
-          JOIN core_published_text t ON t.id = core_published_text_fts.rowid
-          WHERE core_published_text_fts MATCH ${ftsQuery(terms)} AND t.object_type = ${object.name}
-            AND t.field IN ${jsonList(fields)}
-          ORDER BY bm25(core_published_text_fts, 5.0, 1.0), t.id
-          LIMIT ${SEARCH_SCAN}
-        `.execute(ctx.db);
+      // The generated `words` column (stage 67 step 6).
+      const matches = await searchPublishedText({
+        words: terms.join(" "),
+        objectType: object.name,
+        fields,
+        limit: SEARCH_SCAN,
+        snippet: { open: SNIPPET_OPEN, close: SNIPPET_CLOSE, words: SNIPPET_WORDS },
+      }).execute(ctx.db);
       // The best section of each record, in the order of the best.
       const best = new Map<string, IndexMatch>();
       for (const m of matches.rows) if (!best.has(m.record_id)) best.set(m.record_id, m);
@@ -527,6 +493,8 @@ export const contentReindex = defineOperation({
   permission: "records:write",
   risk: "write",
   // Nothing in the input names a record or its words: it writes what was published.
+  // The index following the declarations (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   async handler(_input, ctx) {

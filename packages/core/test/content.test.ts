@@ -1,9 +1,4 @@
-// Stage 28, steps 2 and 3 (ADRs 0441, 0442, 0443): `publishable` completed for content, and what
-// the public reads of it. A post has a working copy staff edit and at most one published version
-// the public reads by its slug; it is a draft, scheduled, published or unpublished; old versions
-// are kept and restored into the working copy; a changed slug redirects; a preview link shows a
-// working copy until it expires; a public read is cached until the next change.
-import { env } from "cloudflare:workers";
+import { databaseFailure } from "@composable-os/db/errors";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -15,8 +10,9 @@ import {
   setContentCacheStore,
 } from "../src/index.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, createUser, db, refusal } from "./helpers.ts";
+import { context, createUser, db, refusal, setPreset } from "./helpers.ts";
 
 const EXT = extId("cms");
 const POST = `${EXT}.post`;
@@ -288,13 +284,46 @@ describe("states (criterion 2)", () => {
     expect(cancelled.values).toMatchObject({ publishState: "draft", publishAt: null });
     await invoke("record.schedulePublish", { object: POST, id: post.id, at }, context(admin));
     await publish(post.id);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_schedule WHERE record_id = ?",
-    )
-      .bind(post.id)
-      .first<{ n: number }>();
+      post.id,
+    );
     expect(rows?.n).toBe(0);
   });
+});
+
+describe("the scheduled publish under a review floor and under cautious (COS-51, example 4)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`a record scheduled to publish is published at its time (${how})`, async () => {
+      const start = new Date(
+        how === "floor" ? "2032-05-01T09:00:00.000Z" : "2033-05-01T09:00:00.000Z",
+      );
+      const post = await createPost({ title: `Gated ${how}`, body: doc("On time") });
+      const at = new Date(start.getTime() + 3_600_000).toISOString();
+      await invoke(
+        "record.schedulePublish",
+        { object: POST, id: post.id, at },
+        context(admin, { clock: () => start }),
+      );
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const due = await runPublishDue(db, {
+          clock: () => new Date(start.getTime() + 3_660_000),
+          ...(how === "floor" ? { floor: { automation: { "*": "review" } } } : {}),
+        });
+        expect(due.published).toBeGreaterThanOrEqual(1);
+      } finally {
+        await setPreset("balanced");
+      }
+      const values = (await invoke("record.get", { object: POST, id: post.id }, context(admin)))
+        .values;
+      expect(values).toMatchObject({ publishState: "published", publishedVersion: 1 });
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'record.publishDue' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
 });
 
 describe("versions (criterion 3)", () => {
@@ -399,16 +428,13 @@ describe("slugs (criterion 8)", () => {
       code: "invalid_input",
     });
     // The database refuses a second one whatever wrote it.
-    const table = (await env.DB.prepare(
+    const table = (await rawSql.first<{ table_name: string }>(
       "SELECT table_name FROM core_extension_objects WHERE name = ?",
-    )
-      .bind(POST)
-      .first<{ table_name: string }>()) as { table_name: string };
+      POST,
+    )) as { table_name: string };
     await expect(
-      env.DB.prepare(`UPDATE ${table.table_name} SET slug = 'hello-world' WHERE id = ?`)
-        .bind(b.id)
-        .run(),
-    ).rejects.toThrow(/UNIQUE/);
+      rawSql.run(`UPDATE ${table.table_name} SET slug = 'hello-world' WHERE id = ?`, b.id),
+    ).rejects.toSatisfy((error) => databaseFailure(error).kind === "unique");
 
     // A published record's changed slug redirects; a draft's does not.
     await publish(a.id);
@@ -489,12 +515,12 @@ describe("preview links (criterion 10)", () => {
     );
     expect(await preview("preview-me", otherLink.token)).toEqual(NOT_FOUND());
     // The token is a credential: only its hash is kept, and the audit log never holds it.
-    const stored = await env.DB.prepare("SELECT token_hash FROM core_preview_link").all();
-    expect(JSON.stringify(stored.results)).not.toContain(link.token);
-    const audit = await env.DB.prepare(
+    const stored = await rawSql.all("SELECT token_hash FROM core_preview_link");
+    expect(JSON.stringify(stored)).not.toContain(link.token);
+    const audit = await rawSql.all(
       "SELECT * FROM core_audit WHERE operation = 'content.previewLink'",
-    ).all();
-    expect(JSON.stringify(audit.results)).not.toContain(link.token);
+    );
+    expect(JSON.stringify(audit)).not.toContain(link.token);
   });
 });
 
@@ -519,11 +545,10 @@ describe("the cache (criterion 11)", () => {
     const kept = entries.size;
     expect(kept).toBeGreaterThan(0);
     // Behind the pipeline's back the version changes: the cache still answers, so it was used.
-    await env.DB.prepare(
-      "UPDATE core_publish_version SET content = json_set(content, '$.title', 'Changed behind') WHERE record_id = ? AND current = 1",
-    )
-      .bind(post.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_publish_version SET content = jsonb_set(content, '{title}', '\"Changed behind\"') WHERE record_id = ? AND current",
+      post.id,
+    );
     expect(await read("cached")).toMatchObject({
       ok: true,
       value: { values: { title: "Cached" } },

@@ -18,6 +18,7 @@
 // takings' windows, through Finance's own reads), one per staffed object for the uncovered
 // shifts, and the rosterer's check once a call.
 
+import { jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { approverRulesAllow, othersPersonalDraft } from "../approvals/approvers.ts";
@@ -160,10 +161,12 @@ type Waiting = {
   origin: string | null;
 };
 
-const parse = <T>(text: string | null, fallback: T): T => {
-  if (!text) return fallback;
+/** A JSON column's value: Postgres's `jsonb` as the driver parsed it, or text parsed. */
+const parse = <T>(value: unknown, fallback: T): T => {
+  if (value === null || value === undefined || value === "") return fallback;
+  if (typeof value !== "string") return value as T;
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(value) as T;
   } catch {
     return fallback;
   }
@@ -233,7 +236,7 @@ async function mayApprove(viewer: Viewer): Promise<{ waiting: Waiting[]; more: b
       .execute()) {
       try {
         known.set(row.id, {
-          manifest: JSON.parse(row.manifest) as ExtensionManifest,
+          manifest: jsonColumn(row.manifest) as ExtensionManifest,
           source: row.source as "shipped",
         });
       } catch {

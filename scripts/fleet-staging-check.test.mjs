@@ -1,26 +1,35 @@
 // The staging check's logic (fleet-staging-check.mjs) against the fake Cloudflare API the CLI's
 // tests use: the names, what teardown lists and deletes (and refuses to touch), a run that fails
 // half-way, what each step demands before it passes, and that no secret reaches what is written.
+// On Postgres (stage 67 step 13): the check's database claimed and dropped (`FakePostgres`, and
+// once on a real Postgres when COS_STAGING_CHECK_POSTGRES_URL is set), the connection string kept
+// out of what is logged, a Postgres export compared, and the automations step.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { mock, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { defineHost } from "../packages/product/src/index.ts";
 import { CloudflareClient } from "../packages/release/src/cloudflare.ts";
 import { FakeCloudflare } from "../packages/release/src/testing/fake-cloudflare.ts";
-import { nodeSqliteEngine } from "../packages/release/src/testing/node-sqlite.ts";
-import { githubMask, sanitize as operateSanitize } from "./fleet-operate.mjs";
+import { databaseUrlSecrets, githubMask, sanitize as operateSanitize } from "./fleet-operate.mjs";
 import {
+  CLAIM_SCHEMA,
   CLIENTS,
   check,
   checkOptions,
   checkSteps,
+  claimDatabase,
+  clientSchemaOf,
   columnOf,
   compareExports,
   cosRunner,
+  databaseContents,
+  databaseReport,
   describeFetchError,
+  dropRunDatabase,
   explainFailure,
   exportFacts,
   FIRST_OP_BOUND_MS,
@@ -29,14 +38,18 @@ import {
   hostMailUntil,
   hostnamesOf,
   inventory,
+  markerRows,
   mask,
   owned,
   PACKS_BOUND_MS,
   PACKS_POLL_MS,
+  PG_EXPORT_FORMAT,
   packsAnswer,
   parseClientList,
+  pgPartStatements,
   prefixOf,
   productDefinition,
+  READER_NAME,
   rowUnits,
   runSteps,
   STAGING_MIGRATION,
@@ -44,12 +57,14 @@ import {
   settled,
   signInServerFnProblems,
   summaryTable,
+  takeDatabaseUrl,
   targetPrefix,
   teardown,
   teardownCommand,
   teardownReport,
   VERSIONS,
   verdict,
+  WON_AUTOMATION,
   waitUntilStopped,
   workflowProblems,
 } from "./fleet-staging-check.mjs";
@@ -63,7 +78,6 @@ function world() {
   const cf = new FakeCloudflare({
     token: TOKEN,
     accountId: ACCOUNT,
-    sql: nodeSqliteEngine,
     subdomain: "secret-subdomain",
     zones: [{ id: ZONE, name: "fleet.example", status: "active" }],
   });
@@ -92,6 +106,16 @@ const ownClass = (className) => ({
   class_name: className,
 });
 
+/** A Hyperdrive configuration's origin, as the fake keeps it (never connected to). */
+const ORIGIN = {
+  scheme: "postgres",
+  host: "db.example.test",
+  port: 5432,
+  database: "cos",
+  user: "owner",
+  password: "not-a-real-password",
+};
+
 /** What an install of the run's fleet makes, and things of another product's beside it. */
 async function seed(cf, api, prefix = PREFIX) {
   // As the first real run left them: the app binds its fan-out queue to send to it, and consumes
@@ -113,10 +137,6 @@ async function seed(cf, api, prefix = PREFIX) {
       },
     ]),
   );
-  cf.scripts.set(
-    `${prefix}-client-db-staging`,
-    script(`${prefix}-client-db-staging`, [ownClass("ClientDb")]),
-  );
   cf.scripts.set(`${prefix}-operator-staging`, script(`${prefix}-operator-staging`));
   // The fleet's email-send gatekeeper (ADR 0618, "A fleet's gatekeepers"), with its own class.
   cf.scripts.set(
@@ -127,9 +147,9 @@ async function seed(cf, api, prefix = PREFIX) {
     ]),
   );
   cf.scripts.set("crm-app", script("crm-app", [ownClass("ParkingLedger")]));
-  await api.createD1(ACCOUNT, `${prefix}-registry-staging`);
-  await api.createD1(ACCOUNT, `${prefix}-staging`);
-  await api.createD1(ACCOUNT, "crm");
+  // The fleet's Hyperdrive configuration, named as its database is, and another product's.
+  await api.createHyperdrive(ACCOUNT, `${prefix}-staging`, ORIGIN);
+  await api.createHyperdrive(ACCOUNT, "crm", ORIGIN);
   await api.createR2(ACCOUNT, `${prefix}-exports-staging`);
   await api.createR2(ACCOUNT, `${prefix}-blobs-staging`);
   await api.createR2(ACCOUNT, "crm-blobs");
@@ -194,7 +214,7 @@ async function seed(cf, api, prefix = PREFIX) {
 
 const others = (cf) => ({
   scripts: [...cf.scripts.keys()].filter((n) => !owned(n, PREFIX)),
-  d1: [...cf.d1.values()].map((d) => d.name).filter((n) => !owned(n, PREFIX)),
+  hyperdrive: [...cf.hyperdrive.values()].map((h) => h.name).filter((n) => !owned(n, PREFIX)),
   r2: [...cf.r2].filter((n) => !owned(n, PREFIX)),
   queues: [...cf.queues.values()].map((q) => q.name).filter((n) => !owned(n, PREFIX)),
   workflows: [...cf.workflows.keys()].filter((n) => !owned(n, PREFIX)),
@@ -208,6 +228,111 @@ const others = (cf) => ({
 const refuse = (code, message, status = 403) =>
   new Response(JSON.stringify({ success: false, errors: [{ code, message }], result: null }), {
     status,
+  });
+
+/**
+ * The check's database as the script reads and writes it (stage 67 step 13): its schemas, the
+ * claim, the reader roles (each owning a schema's query function, or orphaned), and the marker
+ * migration's rows by schema. Each statement the script sends is answered by its shape; any other
+ * fails the test. `failDrop` names a schema whose drop fails once (a teardown stopped half-way).
+ */
+class FakePostgres {
+  constructor({ schemas = [], claim = null, roles = {}, markers = {} } = {}) {
+    this.schemas = new Set(schemas);
+    this.claim = claim;
+    this.roles = new Map(Object.entries(roles));
+    this.markers = { ...markers };
+    this.failDrop = null;
+    this.sent = [];
+  }
+  readerOf(schema) {
+    return `cos_q_${schema}`;
+  }
+  async query(text, params = []) {
+    const t = text.trim();
+    this.sent.push(t);
+    const name = (s) => s.replace(/^"|"$/g, "").replaceAll('""', '"');
+    if (t.startsWith("SELECT nspname FROM pg_catalog.pg_namespace")) {
+      const all = [...this.schemas, ...(this.claim !== null ? [CLAIM_SCHEMA] : [])];
+      return all
+        .filter((n) => params[0].includes(n) || /^[cd]_[a-z0-9_]+$/.test(n))
+        .sort()
+        .map((nspname) => ({ nspname }));
+    }
+    if (t.startsWith(`SELECT run FROM ${CLAIM_SCHEMA}.claim`)) return [{ run: this.claim }];
+    if (t === "BEGIN") {
+      this.begun = this.claim;
+      return [];
+    }
+    if (t === "COMMIT") return [];
+    if (t === "ROLLBACK") {
+      this.claim = this.begun;
+      return [];
+    }
+    if (t === `CREATE SCHEMA ${CLAIM_SCHEMA}`) {
+      if (this.claim !== null) throw new Error(`schema "${CLAIM_SCHEMA}" already exists`);
+      return [];
+    }
+    if (t.startsWith(`CREATE TABLE ${CLAIM_SCHEMA}.claim`)) return [];
+    if (t.startsWith(`INSERT INTO ${CLAIM_SCHEMA}.claim`)) {
+      this.claim = params[0];
+      return [];
+    }
+    if (t.startsWith("SELECT r.rolname FROM pg_catalog.pg_proc")) {
+      return [...this.roles]
+        .filter(([, r]) => r.owns === params[0])
+        .map(([rolname]) => ({ rolname }));
+    }
+    if (t === READER_NAME) return [{ rolname: this.readerOf(params[0]) }];
+    if (t.startsWith("SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname = $1")) {
+      const role = this.roles.get(params[0]);
+      return role && !role.login ? [{ "?column?": 1 }] : [];
+    }
+    if (t === "SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = $1")
+      return this.roles.has(params[0]) ? [{ "?column?": 1 }] : [];
+    const drop = /^DROP SCHEMA (\S+) CASCADE$/.exec(t);
+    if (drop) {
+      const schema = name(drop[1]);
+      if (this.failDrop === schema) {
+        this.failDrop = null;
+        throw new Error(`could not drop ${schema}: canceling statement due to lock timeout`);
+      }
+      if (schema === CLAIM_SCHEMA) this.claim = null;
+      this.schemas.delete(schema);
+      delete this.markers[schema];
+      for (const r of this.roles.values()) if (r.owns === schema) r.owns = null;
+      return [];
+    }
+    if (/^GRANT \S+ TO CURRENT_USER WITH INHERIT TRUE$/.test(t)) return [];
+    if (/^DROP OWNED BY /.test(t)) return [];
+    const role = /^DROP ROLE (\S+)$/.exec(t);
+    if (role) {
+      this.roles.delete(name(role[1]));
+      return [];
+    }
+    if (t.startsWith("SELECT to_regclass($1)")) {
+      const schema = name(params[0].split(".")[0]);
+      return [{ made: this.markers[schema] !== undefined }];
+    }
+    const count = /^SELECT count\(\*\)::int AS n FROM (\S+)\.core_staging_check$/.exec(t);
+    if (count) return [{ n: this.markers[name(count[1])] ?? 0 }];
+    throw new Error(`the fake database does not know: ${t.slice(0, 80)}`);
+  }
+  async end() {}
+}
+
+/** A fleet's database as the install and two adds leave it, claimed for the run. */
+const fleetDatabase = ({ without = [] } = {}) =>
+  new FakePostgres({
+    claim: PREFIX,
+    schemas: ["cos_empty", "deployment", "extensions", "registry", "c_alpha", "c_bravo"].filter(
+      (s) => !without.includes(s),
+    ),
+    roles: Object.fromEntries(
+      ["c_alpha", "c_bravo"]
+        .filter((s) => !without.includes(s))
+        .map((s) => [`cos_q_${s}`, { owns: s }]),
+    ),
   });
 
 test("names: one throwaway prefix from the run id, exact, and a product cos and the build accept", () => {
@@ -268,12 +393,10 @@ test("the inventory lists every kind the run made, its Durable Object namespaces
   assert.deepEqual(unlisted, []);
   assert.deepEqual(items.map((i) => `${i.kind} ${i.name}`).sort(), [
     "container_application cosstg-123-checks-staging-checkscontainer",
-    "d1 cosstg-123-registry-staging",
-    "d1 cosstg-123-staging",
     "domain alpha-admin.cosstg-123.fleet.example",
     "durable_object cosstg-123-app-staging_ParkingLedger",
-    "durable_object cosstg-123-client-db-staging_ClientDb",
     "durable_object cosstg-123-gatekeeper-email-send-staging_EmailSendGatekeeper",
+    "hyperdrive cosstg-123-staging",
     "kv cosstg-123-oauth-staging",
     "queue cosstg-123-app-fanout-staging",
     "queue cosstg-123-app-fanout-staging-dlq",
@@ -281,7 +404,6 @@ test("the inventory lists every kind the run made, its Durable Object namespaces
     "r2 cosstg-123-blobs-staging",
     "r2 cosstg-123-exports-staging",
     "worker cosstg-123-app-staging",
-    "worker cosstg-123-client-db-staging",
     "worker cosstg-123-gatekeeper-email-send-staging",
     "worker cosstg-123-operator-staging",
     "worker cosstg-123-runner-staging",
@@ -326,7 +448,7 @@ test("teardown deletes all of it (buckets emptied first, namespaces with their W
       `${PREFIX}-routine-delivery-staging ← ${PREFIX}-runner-staging`,
     ],
   );
-  assert.equal(result.deleted.filter((d) => d.kind !== "consumer").length, 17);
+  assert.equal(result.deleted.filter((d) => d.kind !== "consumer").length, 15);
   // In order: the consumers, the domain before its Worker, the container application before its
   // Worker, the Workers before what they bound.
   assert.equal(result.deleted[0].kind, "consumer");
@@ -424,6 +546,7 @@ test("mode remove cleans up what run 45966813610 left, from the prefix listing a
   const code = await teardownCommand(prefix, {
     api,
     accountId: ACCOUNT,
+    db: new FakePostgres(),
     dir: null,
     secrets: [TOKEN, ACCOUNT],
     log: () => {},
@@ -454,6 +577,7 @@ test("a delete answered 404 is gone only if the listing after agrees", async () 
     const code = await teardownCommand(PREFIX, {
       api,
       accountId: ACCOUNT,
+      db: new FakePostgres(),
       dir: null,
       secrets: [TOKEN, ACCOUNT],
       log: () => {},
@@ -498,6 +622,7 @@ test("a delete that failed, then answered not found, names its first answer too"
   const code = await teardownCommand(PREFIX, {
     api,
     accountId: ACCOUNT,
+    db: new FakePostgres(),
     dir: null,
     secrets: [TOKEN, ACCOUNT],
     log: () => {},
@@ -513,13 +638,14 @@ test("a namespace that outlives its Worker's deletion is what is left, and the c
   const { cf, api } = world();
   await seed(cf, api);
   cf.failOn = (method, path) =>
-    method === "DELETE" && path.endsWith(`/scripts/${PREFIX}-client-db-staging`)
+    method === "DELETE" && path.endsWith(`/scripts/${PREFIX}-gatekeeper-email-send-staging`)
       ? refuse(10000, "internal error", 500)
       : undefined;
   let written = "";
   const code = await teardownCommand(PREFIX, {
     api,
     accountId: ACCOUNT,
+    db: new FakePostgres(),
     dir: null,
     secrets: [TOKEN, ACCOUNT],
     log: () => {},
@@ -528,21 +654,25 @@ test("a namespace that outlives its Worker's deletion is what is left, and the c
     },
   });
   assert.equal(code, 1);
-  assert.match(written, /durable_object `cosstg-123-client-db-staging_ClientDb`/);
+  assert.match(
+    written,
+    /durable_object `cosstg-123-gatekeeper-email-send-staging_EmailSendGatekeeper`/,
+  );
 });
 
 test("teardown names what it could not delete and what is left, the account cut out, and the command fails (review of #541, F8)", async () => {
   const { cf, api } = world();
   await seed(cf, api);
-  const registry = [...cf.d1].find(([, d]) => d.name === `${PREFIX}-registry-staging`)[0];
+  const config = [...cf.hyperdrive].find(([, h]) => h.name === `${PREFIX}-staging`)[0];
   cf.failOn = (method, path) =>
-    method === "DELETE" && path.endsWith(`/d1/database/${registry}`)
+    method === "DELETE" && path.endsWith(`/hyperdrive/configs/${config}`)
       ? refuse(7500, "internal error", 500)
       : undefined;
   let written = "";
   const code = await teardownCommand(PREFIX, {
     api,
     accountId: ACCOUNT,
+    db: new FakePostgres(),
     dir: null,
     secrets: [TOKEN, ACCOUNT],
     log: () => {},
@@ -552,10 +682,10 @@ test("teardown names what it could not delete and what is left, the account cut 
   });
   assert.equal(code, 1);
   assert.match(written, /Could not delete \(1\):/);
-  assert.match(written, /d1 `cosstg-123-registry-staging`: .*internal error/);
-  assert.match(written, /Still there with the prefix \(1\):\*\* d1 `cosstg-123-registry-staging`/);
+  assert.match(written, /hyperdrive `cosstg-123-staging`: .*internal error/);
+  assert.match(written, /Still there with the prefix \(1\):\*\* hyperdrive `cosstg-123-staging`/);
   // Cloudflare's error names the call's path, which names the account: never written.
-  assert.match(written, /\/accounts\/\*\*\*\/d1/);
+  assert.match(written, /\/accounts\/\*\*\*\/hyperdrive/);
   assert.ok(!written.includes(ACCOUNT));
   assert.equal((await inventory(api, ACCOUNT, PREFIX)).items.length, 1);
 });
@@ -571,6 +701,7 @@ test("a kind that cannot be listed fails the teardown, said first, never 'nothin
   const code = await teardownCommand(PREFIX, {
     api,
     accountId: ACCOUNT,
+    db: new FakePostgres(),
     dir: null,
     secrets: [TOKEN, ACCOUNT],
     log: () => {},
@@ -591,33 +722,33 @@ test("a kind that cannot be listed fails the teardown, said first, never 'nothin
 test("where a kind cannot be listed, teardown deletes the run's recorded names of a kind deleted by name, never another's, and never by a recorded id (review of #541, F7)", async () => {
   const { cf, api } = world();
   await seed(cf, api);
-  // The token cannot list Workers, Custom Domains or D1 (but could delete them).
+  // The token cannot list Workers, Custom Domains or Hyperdrive (but could delete them).
   cf.failOn = (method, path) =>
     method === "GET" &&
     (path.endsWith("/workers/scripts") ||
       path.endsWith("/workers/domains") ||
-      path.endsWith("/d1/database"))
+      path.endsWith("/hyperdrive/configs"))
       ? refuse(10000, "Authentication error")
       : undefined;
-  const crm = [...cf.d1].find(([, d]) => d.name === "crm")[0];
+  const crm = [...cf.hyperdrive].find(([, h]) => h.name === "crm")[0];
   const runs = cf.domains.find((d) => d.hostname.startsWith(`alpha-admin.${PREFIX}.`));
   const recorded = [
     { kind: "worker", name: "crm-app", id: "crm-app" },
     { kind: "worker", name: `${PREFIX}-app-staging`, id: `${PREFIX}-app-staging` },
     // A run's name with another's id (a damaged ledger): deleting by that id would delete crm.
-    { kind: "d1", name: `${PREFIX}-staging`, id: crm },
+    { kind: "hyperdrive", name: `${PREFIX}-staging`, id: crm },
     { kind: "domain", name: runs.hostname, id: runs.id },
     { kind: "domain", name: `callback.${PREFIX}.fleet.example` },
   ];
   const result = await teardown(api, ACCOUNT, PREFIX, recorded);
   assert.ok(!cf.scripts.has(`${PREFIX}-app-staging`));
   assert.ok(cf.scripts.has("crm-app"));
-  assert.ok([...cf.d1.values()].some((d) => d.name === "crm"));
+  assert.ok([...cf.hyperdrive.values()].some((h) => h.name === "crm"));
   // Those deleted by id are not deleted from the ledger: named, and the teardown is not clean.
   assert.deepEqual(result.failed.map((f) => `${f.kind} ${f.name}`).sort(), [
-    `d1 ${PREFIX}-staging`,
     `domain alpha-admin.${PREFIX}.fleet.example`,
     `domain callback.${PREFIX}.fleet.example`,
+    `hyperdrive ${PREFIX}-staging`,
   ]);
   assert.match(result.failed[0].error, /cannot be checked against its name/);
   assert.ok(cf.domains.some((d) => d.hostname === "crm.fleet.example"));
@@ -702,7 +833,9 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
   const dir = mkdtempSync(join(tmpdir(), "s66s7-stg-"));
   const commands = [];
   // cos as it would behave on an account whose plan has no Queues: the install makes some of the
-  // fleet, then the first client's add fails.
+  // fleet, then the first client's add fails. On Postgres (stage 67 step 13) the install makes the
+  // fleet's Hyperdrive configuration and its schemas in the check's database, claimed in step 0.
+  const db = new FakePostgres();
   const cos = async (args) => {
     commands.push(args.join(" "));
     if (args[0] === "fleet" && args[1] === "keys") {
@@ -710,7 +843,10 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
       return { code: 0, out: "Wrote the staging deployment's keys", ms: 5 };
     }
     if (args[0] === "fleet" && args[1] === "install") {
+      // The seed makes the fleet's Hyperdrive configuration.
       await seed(cf, api);
+      for (const schema of ["cos_empty", "deployment", "extensions", "registry"])
+        db.schemas.add(schema);
       cf.scripts.set(
         `${PREFIX}-app-staging`,
         script(`${PREFIX}-app-staging`, [
@@ -735,6 +871,7 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
     api,
     accountId: ACCOUNT,
     cos,
+    db,
     fetchImpl: async () => new Response("Not found", { status: 404 }),
     dir,
     log: () => {},
@@ -752,6 +889,7 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
     install: "partial",
     add: "fail",
     requests: "skipped",
+    automations: "skipped",
     front: "skipped",
     sender: "skipped",
     // The install's gatekeeper is checked on the account, apart from the failed add.
@@ -773,13 +911,15 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
   assert.match(summary, /\| 2\. cos client add, two clients \| \*\*fail\*\* \|/);
   assert.match(summary, /\| 3\. Requests.* \| skipped \| {2}\| needs add \|/);
   const ledger = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8"));
-  assert.ok(ledger.some((i) => i.kind === "d1" && i.name === `${PREFIX}-registry-staging`));
+  assert.ok(ledger.some((i) => i.kind === "hyperdrive" && i.name === `${PREFIX}-staging`));
   assert.ok(!ledger.some((i) => i.name === "crm"));
+  assert.equal(db.claim, PREFIX);
   const before = others(cf);
   let report = "";
   const code = await teardownCommand(PREFIX, {
     api,
     accountId: ACCOUNT,
+    db,
     dir,
     secrets: [TOKEN, ACCOUNT],
     log: () => {},
@@ -789,6 +929,13 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
   });
   assert.equal(code, 0, report);
   assert.match(report, /Nothing with the prefix cosstg-123 is left in the account\./);
+  assert.match(report, /hyperdrive `cosstg-123-staging`/);
+  assert.match(
+    report,
+    /Dropped \(4\): schema `cos_empty`, schema `deployment`, schema `extensions`, schema `registry`; then the claim\./,
+  );
+  assert.match(report, /Nothing of a fleet's is left in the database\./);
+  assert.deepEqual(await databaseContents(db), { schemas: [], claim: null });
   assert.deepEqual(others(cf), before);
   assert.ok(commands.every((c) => !c.includes(TOKEN)));
 });
@@ -907,6 +1054,7 @@ function stepCtx({
   zone = true,
   gatekeeper = gatekeeperBindings(),
   saas = true,
+  db = fleetDatabase(),
 }) {
   const hosts = hostnamesOf(PREFIX, zone ? "fleet.example" : "");
   return {
@@ -917,6 +1065,7 @@ function stepCtx({
     hosts,
     keysFile: "/nonexistent/keys.json",
     accountId: ACCOUNT,
+    db,
     api: {
       listScripts: async () => Object.keys(gatekeeper.scripts).map((id) => ({ id })),
       saasEnabled: async () => saas,
@@ -936,39 +1085,88 @@ function stepCtx({
   };
 }
 
-/** The upgrade's three runs as cos answers them, with what `cos client list` says between. */
-function upgradeCos({ restoreLeavesAlpha = false, uploadsAnyway = false } = {}) {
+/**
+ * The upgrade's runs on Postgres as cos answers them (stage 67 step 13), with what `cos client
+ * list` says between and what the database holds: the run made to fail (bravo's migration and
+ * the smoke check), then the real one, then bravo resumed. Each option makes one thing go wrong.
+ */
+function upgradeCos({
+  alphaNotMigrated = false,
+  bravoListedMigrated = false,
+  bravoKeptInDatabase = false,
+  uploadsAnyway = false,
+  bravoNotBroughtAcross = false,
+} = {}) {
   const { a, b } = CLIENTS;
-  const state = { schema: { [a]: "1450", [b]: "1450" }, version: VERSIONS.from };
+  const db = fleetDatabase();
+  const state = {
+    schema: { [a]: "1870", [b]: "1870" },
+    status: { [a]: "active", [b]: "active" },
+    version: VERSIONS.from,
+    commands: [],
+  };
+  const migrate = (id) => {
+    state.schema[id] = String(STAGING_MIGRATION.schema);
+    db.markers[clientSchemaOf(id)] = 1;
+  };
   const answer = (args, env) => {
+    state.commands.push([args.join(" "), env.COS_FLEET_FORCE_FAILURE ?? ""]);
     if (args[1] === "list") {
       return {
         code: 0,
-        out: listing({ [a]: ["active", state.schema[a]], [b]: ["active", state.schema[b]] }),
+        out: listing({
+          [a]: [state.status[a], state.schema[a]],
+          [b]: [state.status[b], state.schema[b]],
+        }),
         ms: 1,
       };
     }
-    if (env.COS_FLEET_FORCE_FAILURE?.startsWith("migration:")) {
-      if (restoreLeavesAlpha) state.schema[a] = String(STAGING_MIGRATION.schema);
+    if (args[0] === "client" && args[1] === "resume") {
+      state.status[args[2]] = "active";
+      return { code: 0, out: `Resumed ${args[2]}.`, ms: 1 };
+    }
+    if (env.COS_FLEET_FORCE_FAILURE === `migration:${b},smoke`) {
+      if (!alphaNotMigrated) migrate(a);
+      if (bravoListedMigrated) state.schema[b] = String(STAGING_MIGRATION.schema);
+      if (bravoKeptInDatabase) db.markers[clientSchemaOf(b)] = 1;
+      state.status[b] = "paused";
       if (uploadsAnyway) state.version = VERSIONS.to;
       return {
         code: 1,
-        out: `The update stopped before any upload: ${a}, ${b} restored to their bookmarks; every client is as it was.`,
+        out: [
+          `  COS_FLEET_FORCE_FAILURE: ${b}'s migration is made to fail (the staging check)`,
+          "  paused 2 clients",
+          `  ${a}: 1 migrations, schema 9000`,
+          `  ${b}: migration 9999_staging_check_forced_failure.sql failed (relation "staging_check_forced_failure_no_such_table" does not exist); its schema is as it was and it stays paused`,
+          `  left as they were, paused: ${b}`,
+          "  smoke check failed: COS_FLEET_FORCE_FAILURE=smoke: made to fail (the staging check)",
+          "  the clients' schemas stay migrated: restore the database from the backup taken before this update if the old release cannot run on them",
+          "Rolled back: 0.1.0's Workers again, 0 clients restored to their bookmarks (none).",
+        ].join("\n"),
         ms: 9,
       };
     }
-    if (env.COS_FLEET_FORCE_FAILURE === "smoke") {
+    if (args[1] === "upgrade") {
+      const lines = [];
+      for (const id of [a, b]) {
+        if (id === b && bravoNotBroughtAcross) {
+          lines.push(`  ${id}: 0 migrations, schema 1870`);
+          continue;
+        }
+        const was = state.schema[id];
+        migrate(id);
+        lines.push(`  ${id}: ${was === "9000" ? 0 : 1} migrations, schema 9000`);
+      }
+      state.version = VERSIONS.to;
       return {
-        code: 1,
-        out: "  smoke check failed: COS_FLEET_FORCE_FAILURE=smoke: made to fail (the staging check)\nRolled back: 0.1.0's Workers again, 2 clients restored.",
+        code: 0,
+        out: `  paused 1 clients\n${lines.join("\n")}\n\nUpdated 0.1.0 → 0.1.1: 2 clients migrated, the Workers uploaded once.`,
         ms: 9,
       };
     }
-    state.schema[a] = state.schema[b] = String(STAGING_MIGRATION.schema);
-    state.version = VERSIONS.to;
-    return { code: 0, out: "Updated 0.1.0 → 0.1.1", ms: 9 };
+    return { code: 0, out: "", ms: 1 };
   };
-  return { answer, state };
+  return { answer, state, db };
 }
 const healthFetch = (state) => async (url) =>
   new Response(
@@ -976,46 +1174,54 @@ const healthFetch = (state) => async (url) =>
     { status: 200 },
   );
 
-test("the upgrade step: its three runs pass only as they should (review of #541, F5)", async () => {
+test("the upgrade step on Postgres: a client left as it was while the other is migrated, the release not taken, then brought across (stage 67 step 13)", async () => {
+  const ctxOf = (fake, over = {}) =>
+    stepCtx({
+      answer: fake.answer,
+      version: () => fake.state.version,
+      fetch: healthFetch(fake.state),
+      db: fake.db,
+      ...over,
+    });
   const good = upgradeCos();
-  const ctx = stepCtx({
-    answer: good.answer,
-    version: () => good.state.version,
-    fetch: healthFetch(good.state),
-  });
-  const ok = await step("upgrade").run(ctx);
+  const ok = await step("upgrade").run(ctxOf(good));
   assert.equal(ok.status, undefined, ok.note);
-  assert.match(ok.note, /schema 9000/);
-  // A restore that left alpha migrated fails.
-  const left = upgradeCos({ restoreLeavesAlpha: true });
-  await assert.rejects(
-    step("upgrade").run(
-      stepCtx({
-        answer: left.answer,
-        version: () => left.state.version,
-        fetch: healthFetch(left.state),
-      }),
-    ),
-    /alpha is .* after the failed migration/,
+  assert.match(
+    ok.note,
+    /bravo left as it was \(schema 1870, paused, no core_staging_check\), alpha migrated \(schema 9000, its row there\), the app Worker 0\.1\.0 again/,
   );
-  // An upload in spite of the failed migration fails, seen on the Worker, not in cos's words.
-  const uploaded = upgradeCos({ uploadsAnyway: true });
-  await assert.rejects(
-    step("upgrade").run(
-      stepCtx({
-        answer: uploaded.answer,
-        version: () => uploaded.state.version,
-        fetch: healthFetch(uploaded.state),
-      }),
-    ),
-    /something was uploaded/,
+  assert.match(ok.note, /bravo brought across and resumed, both clients at schema 9000/);
+  // Every upgrade says the backup was taken; the first is made to fail in both ways at once.
+  const upgrades = good.state.commands.filter(([c]) => c.startsWith("fleet upgrade"));
+  assert.equal(upgrades.length, 2);
+  for (const [c] of upgrades) assert.match(c, /--backup-taken/);
+  assert.deepEqual(
+    upgrades.map(([, forced]) => forced),
+    ["migration:bravo,smoke", ""],
   );
-  // With no zone, the success is not run: partial.
+  assert.ok(good.state.commands.some(([c]) => c === "client resume bravo"));
+  assert.equal(good.db.markers.c_bravo, 1);
+  // What must not be: each fails the step, naming it.
+  const wrong = [
+    [{ alphaNotMigrated: true }, /alpha is .* after the rollback, not active at schema 9000/],
+    [{ bravoListedMigrated: true }, /bravo is .* not paused at schema 1870 as it was/],
+    [
+      { bravoKeptInDatabase: true },
+      /bravo's schema has core_staging_check: its failed migration was kept/,
+    ],
+    [{ uploadsAnyway: true }, /after the rollback the app Worker runs 0\.1\.1, not 0\.1\.0/],
+    [{ bravoNotBroughtAcross: true }, /bravo was not brought across by the second upgrade/],
+  ];
+  for (const [option, why] of wrong) {
+    const fake = upgradeCos(option);
+    await assert.rejects(step("upgrade").run(ctxOf(fake)), why, JSON.stringify(option));
+  }
+  // With no zone, the success is not run: partial, and bravo served again as it is.
   const noZone = upgradeCos();
-  const partial = await step("upgrade").run(
-    stepCtx({ answer: noZone.answer, version: () => noZone.state.version, zone: false }),
-  );
+  const partial = await step("upgrade").run(ctxOf(noZone, { zone: false }));
   assert.equal(partial.status, "partial");
+  assert.equal(noZone.state.status.bravo, "active");
+  assert.equal(noZone.state.schema.bravo, "1870");
 });
 
 test("a new hostname is waited for until it answers steadily, the wait reported; one that never does fails its step naming it (the third real run)", async () => {
@@ -1194,6 +1400,7 @@ test("the gatekeeper step: the fleet's email-send Worker deployed, sending per c
         version: () => good.state.version,
         fetch: healthFetch(good.state),
         gatekeeper: gatekeeperBindings({ bound: false }),
+        db: good.db,
       }),
     ),
     /after the upgrade: .*does not bind GATEKEEPER_EMAIL_SEND/,
@@ -1559,7 +1766,7 @@ test("a client's first operation must answer within FIRST_OP_BOUND_MS: a fresh c
           return new Response(JSON.stringify({ error: { code: "unauthenticated" } }), {
             status: 401,
           });
-        if (host(url) === slow.id && !slow.done) {
+        if (host(url) === slow.id && !slow.done && (slow.when?.() ?? true)) {
           slow.done = true;
           mock.timers.tick(ms);
         }
@@ -1593,11 +1800,13 @@ test("a client's first operation must answer within FIRST_OP_BOUND_MS: a fresh c
       const ctx = stepCtx({
         answer: good.answer,
         version: () => good.state.version,
+        // Slow once the new release runs: step 5 on Postgres also asks alpha after the rollback.
         fetch: fetchWith({
-          slow: { id: CLIENTS.a },
+          slow: { id: CLIENTS.a, when: () => good.state.version === VERSIONS.to },
           ms,
           version: () => good.state.version,
         }),
+        db: good.db,
       });
       for (const id of [CLIENTS.a, CLIENTS.b])
         ctx.staff[id] = { cookie: `__Host-cos.session_token=${id}` };
@@ -1710,7 +1919,9 @@ test("what a failure needed, said plainly; secrets cut out; cos's list and expor
     /zone/,
   );
   assert.match(
-    explainFailure("GET /accounts/x/d1/database failed (HTTP 403): 10000: Authentication error"),
+    explainFailure(
+      "GET /accounts/x/hyperdrive/configs failed (HTTP 403): 10000: Authentication error",
+    ),
     /permission/,
   );
   assert.equal(explainFailure("Error: something else"), null);
@@ -2144,6 +2355,7 @@ test("a removed client's address has stopped answering when it answers 404 or no
           : { code: 0, out: "Removed alpha.", ms: 1 },
       fetch: async (url, init) =>
         url.includes(`${a}-admin.`) ? alpha(url, init) : new Response("{}", { status: 200 }),
+      db: fleetDatabase({ without: ["c_alpha"] }),
     });
     ctx.staff[b] = { cookie: "__Host-cos.session_token=b" };
     if (stoppedWaitMs !== undefined) ctx.stoppedWaitMs = stoppedWaitMs;
@@ -2341,6 +2553,7 @@ test("each line of a multi-line secret is cut out of what the staging check writ
   await teardownCommand(PREFIX, {
     api,
     accountId: ACCOUNT,
+    db: new FakePostgres(),
     dir: null,
     secrets: [TOKEN, ACCOUNT, MULTI],
     log: (t) => {
@@ -2364,4 +2577,448 @@ test("the staging check masks and sanitises through fleet-operate's one helper",
   assert.match(source, /export const mask = githubMask\(/);
   assert.equal(sanitize, operateSanitize);
   assert.equal(typeof githubMask, "function");
+});
+
+// --- on Postgres (stage 67 step 13) ---------------------------------------------------------------
+
+test("the check's database: claimed before anything is made, dropped only under the run's own claim and the claim last, a teardown stopped half-way finished by remove", async () => {
+  // Claimed when empty.
+  const empty = new FakePostgres();
+  await claimDatabase(empty, PREFIX);
+  assert.equal(empty.claim, PREFIX);
+  // Refused while another run's claim, or any fleet's schema, is there; nothing is written.
+  const other = new FakePostgres({ claim: "cosstg-99", schemas: ["registry"] });
+  await assert.rejects(
+    claimDatabase(other, PREFIX),
+    /holds the claim of cosstg-99, .*mode remove and target cosstg-99 first/,
+  );
+  assert.equal(other.claim, "cosstg-99");
+  const unclaimed = new FakePostgres({ schemas: ["registry", "c_gym"] });
+  await assert.rejects(
+    claimDatabase(unclaimed, PREFIX),
+    /already holds c_gym, registry and no run's claim/,
+  );
+  assert.ok(!unclaimed.sent.some((s) => /^(CREATE|INSERT|DROP)/.test(s)));
+  // The run's own: every schema, each reader (a removed client's left behind too), then the claim.
+  const db = fleetDatabase();
+  db.schemas.add("d_draft1");
+  db.roles.set("cos_q_c_charlie", { owns: null });
+  // A reader of no client the check adds is never touched; one that can log in is never dropped.
+  db.roles.set("cos_q_c_gym", { owns: null });
+  db.roles.set("cos_q_c_delta", { owns: null, login: true });
+  const dropped = await dropRunDatabase(db, PREFIX);
+  assert.deepEqual(dropped.dropped, [
+    "c_alpha",
+    "c_bravo",
+    "cos_empty",
+    "d_draft1",
+    "deployment",
+    "extensions",
+    "registry",
+  ]);
+  assert.deepEqual(dropped.roles, ["cos_q_c_alpha", "cos_q_c_bravo", "cos_q_c_charlie"]);
+  assert.deepEqual(dropped.left, ["role cos_q_c_delta"]);
+  assert.ok(db.roles.has("cos_q_c_gym"));
+  assert.equal(db.claim, null);
+  // Another run's claim: nothing touched, and nothing of this run's left.
+  const theirs = fleetDatabase();
+  theirs.claim = "cosstg-99";
+  assert.deepEqual(await dropRunDatabase(theirs, PREFIX), {
+    claim: "cosstg-99",
+    dropped: [],
+    roles: [],
+    failed: [],
+    left: [],
+  });
+  assert.equal(theirs.schemas.size, 6);
+  assert.ok(!theirs.sent.some((s) => s.startsWith("DROP")));
+  // No claim: nothing dropped, and what is there is left (the teardown fails on it).
+  const none = new FakePostgres({ schemas: ["registry"] });
+  assert.deepEqual((await dropRunDatabase(none, PREFIX)).left, ["registry"]);
+  assert.ok(!none.sent.some((s) => s.startsWith("DROP")));
+  // Half-way: a drop that fails keeps the claim, so the next run refuses to start, naming the
+  // run, and remove with that run's id finishes the job.
+  const half = fleetDatabase();
+  half.failDrop = "registry";
+  const first = await dropRunDatabase(half, PREFIX);
+  assert.deepEqual(
+    first.failed.map((f) => f.name),
+    ["registry"],
+  );
+  assert.equal(half.claim, PREFIX);
+  const said = databaseReport(first, PREFIX);
+  assert.match(said, /Could not drop \(1\):\n- schema `registry`: could not drop registry/);
+  assert.match(said, /Still in the database \(2\):\*\* registry, cos_staging_check \(the claim\)/);
+  let report = "";
+  const { api } = world();
+  const code = await teardownCommand(PREFIX, {
+    api,
+    accountId: ACCOUNT,
+    db: half,
+    dir: null,
+    secrets: [TOKEN, ACCOUNT],
+    log: () => {},
+    writeSummary: (t) => {
+      report += t;
+    },
+  });
+  // The account was clean; the database still is not, until the second drop (remove's) below.
+  assert.equal(code, 0, report);
+  assert.deepEqual(await databaseContents(half), { schemas: [], claim: null });
+  // And one stopped before it reached the database at all: the next run refuses, remove finishes.
+  const stopped = fleetDatabase();
+  await assert.rejects(
+    claimDatabase(stopped, prefixOf("124")),
+    /claim of cosstg-123, .*target cosstg-123 first/,
+  );
+  assert.deepEqual((await dropRunDatabase(stopped, targetPrefix("123"))).left, []);
+  await claimDatabase(stopped, prefixOf("124"));
+  assert.equal(stopped.claim, "cosstg-124");
+  // A database that could not be reached is not checked, and fails the teardown.
+  assert.match(databaseReport(null, PREFIX), /\*\*Not checked:\*\* FLEET_DATABASE_URL/);
+  const unreached = await teardownCommand(PREFIX, {
+    api,
+    accountId: ACCOUNT,
+    db: null,
+    dir: null,
+    secrets: [TOKEN, ACCOUNT],
+    log: () => {},
+    writeSummary: () => {},
+  });
+  assert.equal(unreached, 1);
+});
+
+test("the database's connection string: out of the environment first, given to cos alone in its own environment, and nothing logged holds any part of it", async () => {
+  const url =
+    "postgresql://owner:p%40ss%2Fw0rd@ep-made-up-123456.db-region.example/check?sslmode=require";
+  const env = { FLEET_DATABASE_URL: ` ${url}\n`, KEEP: "x" };
+  assert.equal(takeDatabaseUrl(env), url);
+  assert.deepEqual(env, { KEEP: "x" });
+  assert.equal(takeDatabaseUrl({}), "");
+  // A stand-in cos that prints every argument and every variable it was given.
+  const dir = mkdtempSync(join(tmpdir(), "s67-staging-cli-"));
+  const cli = join(dir, "cos.mjs");
+  writeFileSync(
+    cli,
+    [
+      "const given = process.env.COS_FLEET_DATABASE_URL ?? '';",
+      "console.log(given.startsWith('postgresql://owner:') ? 'given in its environment' : 'not given');",
+      "console.log(process.argv.slice(2).join(' '));",
+      "console.log(JSON.stringify(process.env));",
+    ].join("\n"),
+  );
+  const logged = [];
+  const secrets = databaseUrlSecrets(url);
+  const run = await cosRunner({
+    cli,
+    productFile: "/p.json",
+    bundleDir: "/b",
+    env: { COS_FLEET_DATABASE_URL: url },
+    secrets: () => secrets,
+    log: (line) => logged.push(line),
+  })(["fleet", "install", "--yes"]);
+  const text = `${logged.join("\n")}\n${run.out}`;
+  assert.match(text, /given in its environment/);
+  for (const part of [url, "p%40ss%2Fw0rd", "p@ss/w0rd", "ep-made-up-123456.db-region.example"]) {
+    assert.equal(text.includes(part), false, part);
+  }
+  assert.ok(!/postgres(ql)?:\/\//.test(logged.find((l) => l.startsWith("$ cos")) ?? ""));
+});
+
+test("a Postgres export reads as the statements of an export: each row by its table, the client's own schema name taken out, an import compared row for row", () => {
+  const part = (client, notes = "line one\nline two") => ({
+    format: PG_EXPORT_FORMAT,
+    id: "x",
+    index: 0,
+    last: true,
+    tables: [
+      {
+        table: "core_settings",
+        rows: JSON.stringify([
+          { key: "org_name", value: "It's ours", updated_at: "2026-12-09T00:00:00+00:00" },
+        ]),
+      },
+      {
+        table: "x_deals_deal",
+        rows: JSON.stringify([
+          {
+            id: "rec_1",
+            name: "Won",
+            data: { a: 1 },
+            notes,
+            closed: true,
+            value: 1000,
+            owner: null,
+          },
+        ]),
+      },
+      { table: STAGING_MIGRATION.table, rows: JSON.stringify([{ id: 1, release: "0.1.1" }]) },
+    ],
+    counts: { core_settings: 1, x_deals_deal: 1, [STAGING_MIGRATION.table]: 1 },
+    source: {
+      format: PG_EXPORT_FORMAT,
+      schemaVersion: 9000,
+      migrations: ["1870_baseline.sql", STAGING_MIGRATION.file],
+      extensionTables: [
+        {
+          name: "x_deals_deal",
+          columns: [
+            { name: "id", type: "text", notNull: true, default: null },
+            { name: "value", type: "numeric(12,2)", notNull: false, default: "0" },
+          ],
+          primaryKey: ["id"],
+          indexes: [
+            `CREATE INDEX x_deals_deal_name ON ${clientSchemaOf(client)}.x_deals_deal USING btree (name)`,
+          ],
+          foreignKeys: [],
+        },
+      ],
+      exportedAt: "2026-12-09T00:00:00Z",
+    },
+  });
+  const statements = pgPartStatements(part("alpha"), "alpha");
+  assert.ok(statements.includes(`-- migration ${STAGING_MIGRATION.file}`));
+  assert.ok(
+    statements.includes("CREATE INDEX x_deals_deal_name ON x_deals_deal USING btree (name)"),
+  );
+  assert.ok(
+    statements.includes(
+      `INSERT INTO "core_settings" ("key", "updated_at", "value") VALUES ('org_name', '2026-12-09T00:00:00+00:00', 'It''s ours')`,
+    ),
+  );
+  const units = rowUnits(statements);
+  const deal = units.find(([t]) => t === "x_deals_deal")[1];
+  assert.equal(columnOf(deal, "notes"), "line one\nline two");
+  assert.equal(columnOf(deal, "data"), '{"a":1}');
+  const exported = (client, notes) => {
+    const dir = mkdtempSync(join(tmpdir(), `s67-pg-export-${client}-`));
+    mkdirSync(join(dir, "database"));
+    const bytes = JSON.stringify(part(client, notes));
+    writeFileSync(join(dir, "database/000000.json"), bytes);
+    writeFileSync(
+      join(dir, "manifest.json"),
+      JSON.stringify({
+        client,
+        product: "crm",
+        packs: "deals,leads,lifecycle",
+        database: {
+          parts: [
+            {
+              path: "database/000000.json",
+              sha256: createHash("sha256").update(bytes).digest("hex"),
+              statements: 3,
+            },
+          ],
+          counts: part(client).counts,
+        },
+        files: [],
+      }),
+    );
+    return exportFacts(dir);
+  };
+  const alpha = exported("alpha");
+  assert.deepEqual(alpha.problems, []);
+  assert.equal(alpha.rows[STAGING_MIGRATION.table].length, 1);
+  // charlie, imported from alpha's export: the same rows, its own schema's name in its indexes.
+  assert.deepEqual([...compareExports(alpha, exported("charlie"))], []);
+  // A row changed by the import is named, with the column, never its value.
+  const changed = compareExports(alpha, exported("charlie", "something else"));
+  assert.deepEqual([...changed], ["x_deals_deal: 1 rows changed by id: rec_1 (columns notes)"]);
+});
+
+test("the automations step: a deal won at alpha runs alpha's automation, and nothing of it reaches bravo (criterion 12)", async () => {
+  const { a, b } = CLIENTS;
+  const make = ({ tasksAt = a, runAtBravo = false, dealAtBravo = false, waitMs = 1000 } = {}) => {
+    const deals = { [a]: [], [b]: [] };
+    const tasks = { [a]: [], [b]: [] };
+    const sent = [];
+    const fetch = async (url, init) => {
+      const host = new URL(url).hostname.split("-admin.")[0];
+      const op = new URL(url).pathname.split("/").pop();
+      const input = JSON.parse(init.body ?? "{}");
+      sent.push(`${host} ${op}`);
+      const data = (() => {
+        switch (op) {
+          case "automation.list":
+            return {
+              items: [{ id: "aut_won", label: WON_AUTOMATION.label, status: "active" }],
+              killSwitch: false,
+            };
+          case "record.list":
+            if (input.object === "deals.stage")
+              return {
+                items: [
+                  { id: "rec_lead", values: { name: "Lead", type: "open" } },
+                  { id: "rec_won", values: { name: "Won", type: "won" } },
+                ],
+                nextCursor: null,
+              };
+            return { items: deals[host].map((id) => ({ id })), nextCursor: null };
+          case "record.create":
+            deals[host].push("deal_1");
+            if (dealAtBravo) deals[b].push("deal_1");
+            return { id: "deal_1" };
+          case "record.update":
+            if (input.values.stage === "rec_won" && input.values.value)
+              tasks[tasksAt].push(...WON_AUTOMATION.tasks);
+            return { id: input.id };
+          case "task.list":
+            if (input.linkedRecordId) return { items: tasks[host].map((title) => ({ title })) };
+            return {
+              items: tasks[host]
+                .filter((t) => t === input.filter.value)
+                .map((title) => ({ title })),
+            };
+          case "automation.runs":
+            if (input.record)
+              return {
+                items: tasks[host].length ? [{ automationId: "aut_won", status: "waiting" }] : [],
+              };
+            return {
+              items:
+                host === b && runAtBravo ? [{ automationId: "aut_won", status: "succeeded" }] : [],
+            };
+          default:
+            throw new Error(`no ${op}`);
+        }
+      })();
+      return new Response(JSON.stringify({ data }), { status: 200 });
+    };
+    const ctx = stepCtx({ answer: () => ({ code: 0, out: "", ms: 1 }), fetch });
+    for (const id of [a, b]) ctx.staff[id] = { cookie: `__Host-cos.session_token=${id}` };
+    ctx.automationWaitMs = waitMs;
+    return { ctx, sent };
+  };
+  const good = make();
+  const ok = await step("automations").run(good.ctx);
+  assert.match(
+    ok.note,
+    /a deal won at alpha ran its "Won deal → onboarding" \(run waiting\) and made its 3 tasks within \d+ s; bravo has no run of it, no such task and not the deal/,
+  );
+  // The deal is written at alpha only.
+  assert.ok(
+    good.sent.includes("alpha record.create") && !good.sent.includes("bravo record.create"),
+  );
+  await assert.rejects(
+    step("automations").run(make({ runAtBravo: true }).ctx),
+    /bravo has 1 runs of "Won deal → onboarding"; it won no deal/,
+  );
+  await assert.rejects(
+    step("automations").run(make({ tasksAt: b, waitMs: 0 }).ctx),
+    /alpha's won deal has no task after 0 s: its automation did not run/,
+  );
+  await assert.rejects(
+    step("automations").run(make({ dealAtBravo: true }).ctx),
+    /alpha's deal is listed at bravo/,
+  );
+  const noZone = stepCtx({ answer: () => ({ code: 0, out: "", ms: 1 }), zone: false });
+  assert.equal((await step("automations").run(noZone)).status, "partial");
+});
+
+// The check's database pieces on a real Postgres: the local container (node scripts/postgres.mjs),
+// run with COS_STAGING_CHECK_POSTGRES_URL set to its connection string. A fresh database of its
+// own, made from the repository's own files in the order cos makes a fleet's (packages/db
+// postgres-files.ts `baselineFrom`, postgres-fleet.ts), then claimed, refused to another run, and
+// dropped whole by the run's teardown: schemas, the query readers (a removed client's too) and the
+// claim. Not run without it (CI's lint job has no Postgres).
+const LOCAL_POSTGRES = process.env.COS_STAGING_CHECK_POSTGRES_URL;
+test("on a real Postgres: a fleet's database claimed, made as cos makes it, refused to another run, and dropped whole by the run's teardown", {
+  skip: LOCAL_POSTGRES
+    ? false
+    : "COS_STAGING_CHECK_POSTGRES_URL is not set (the local container's, node scripts/postgres.mjs --url)",
+  timeout: 600_000,
+}, async () => {
+  const { openDatabase } = await import("./fleet-staging-check.mjs");
+  const { queryReaderStatements } = await import("../packages/db/src/query-reader.ts");
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const read = (name) => readFileSync(join(root, "packages/db/postgres", name), "utf8");
+  const server = await openDatabase(LOCAL_POSTGRES);
+  const name = `cos_stg_check_${process.pid}_${Date.now()}`;
+  await server.query(`CREATE DATABASE ${name}`);
+  const url = new URL(LOCAL_POSTGRES);
+  url.pathname = `/${name}`;
+  const db = await openDatabase(url.toString());
+  const inSchema = async (schema, statements) => {
+    await db.query("BEGIN");
+    await db.query(
+      "SELECT set_config('search_path', $1, true), set_config('TimeZone', 'UTC', true), set_config('DateStyle', 'ISO, YMD', true)",
+      [`"${schema}", extensions`],
+    );
+    await db.query(`CREATE SCHEMA "${schema}"`);
+    for (const statement of statements) await db.query(statement);
+    await db.query("COMMIT");
+  };
+  try {
+    await claimDatabase(db, PREFIX);
+    // prepareDatabase's schemas, the registry, the deployment's state, three clients.
+    await db.query("CREATE SCHEMA IF NOT EXISTS extensions");
+    await db.query("CREATE SCHEMA IF NOT EXISTS cos_empty");
+    await inSchema("registry", [read("registry.sql")]);
+    await inSchema("deployment", [
+      "CREATE TABLE core_install (key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())",
+    ]);
+    const triggers = readdirSync(join(root, "packages/db/postgres/triggers"))
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .map((f) => read(`triggers/${f}`));
+    const baseline = [
+      read("baseline.sql"),
+      read("seeds.sql"),
+      read("search.sql"),
+      read("views.sql"),
+      ...triggers,
+    ];
+    for (const id of [CLIENTS.a, CLIENTS.b, CLIENTS.imported]) {
+      const schema = clientSchemaOf(id);
+      await inSchema(schema, [...baseline, ...queryReaderStatements(schema)]);
+    }
+    // alpha migrated to the marker; charlie removed some other way, its reader left behind.
+    await db.query(
+      `CREATE TABLE c_alpha.${STAGING_MIGRATION.table} (id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, release text NOT NULL)`,
+    );
+    await db.query(`INSERT INTO c_alpha.${STAGING_MIGRATION.table} (release) VALUES ('0.1.1')`);
+    assert.equal(await markerRows(db, CLIENTS.a), 1);
+    assert.equal(await markerRows(db, CLIENTS.b), null);
+    await db.query("DROP SCHEMA c_charlie CASCADE");
+    const readers = [];
+    for (const id of [CLIENTS.a, CLIENTS.b, CLIENTS.imported]) {
+      const [r] = await db.query(READER_NAME, [clientSchemaOf(id)]);
+      readers.push(r.rolname);
+      assert.equal(
+        (await db.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [r.rolname])).length,
+        1,
+      );
+    }
+    // Another run can neither claim it nor drop it.
+    await assert.rejects(claimDatabase(db, prefixOf("124")), /claim of cosstg-123/);
+    assert.deepEqual((await dropRunDatabase(db, prefixOf("124"))).dropped, []);
+    assert.equal((await databaseContents(db)).schemas.length, 6);
+    // The run's teardown: everything, the readers, then the claim.
+    const result = await dropRunDatabase(db, PREFIX);
+    assert.deepEqual(result.failed, []);
+    assert.deepEqual(result.left, []);
+    assert.deepEqual([...result.dropped].sort(), [
+      "c_alpha",
+      "c_bravo",
+      "cos_empty",
+      "deployment",
+      "extensions",
+      "registry",
+    ]);
+    assert.deepEqual([...result.roles].sort(), [...readers].sort());
+    assert.deepEqual(await databaseContents(db), { schemas: [], claim: null });
+    for (const role of readers) {
+      assert.equal((await db.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role])).length, 0);
+    }
+    const [{ n }] = await db.query(
+      "SELECT count(*)::int AS n FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('public', 'information_schema')",
+    );
+    assert.equal(n, 0);
+    // And the next run claims it.
+    await claimDatabase(db, prefixOf("124"));
+  } finally {
+    await db.end();
+    await server.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    await server.end();
+  }
 });

@@ -4,8 +4,7 @@
 // the write (an AI's write records `ai`, a person's approval of it `person`), whether it was a bulk
 // write, and never from an approval queue's dry run. One statement a batch however many records it
 // writes; erase deletes a Person's rows and merge keeps the later of each.
-import { env } from "cloudflare:workers";
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { type JourneySignalSpec, journeySignalFires, validateManifest } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -18,6 +17,7 @@ import {
   planDropHidden,
   refreshSchemaRegistry,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
@@ -110,16 +110,18 @@ interface SignalRow {
   object_type: string;
   record_id: string;
   standing: string;
-  bulk: number;
+  bulk: boolean;
 }
 
 async function signals(personId: string): Promise<Record<string, SignalRow>> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<SignalRow>(
     "SELECT signal, last_at, object_type, record_id, standing, bulk FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-  )
-    .bind(personId)
-    .all<SignalRow>();
-  return Object.fromEntries(results.map((r) => [r.signal.slice(ext.length + 1), r]));
+    personId,
+  );
+  // The flag read in its normal form (SQLite's 0/1, Postgres's false/true).
+  return Object.fromEntries(
+    results.map((r) => [r.signal.slice(ext.length + 1), { ...r, bulk: flag(r.bulk) }]),
+  );
 }
 
 describe("the declaration", () => {
@@ -249,7 +251,7 @@ describe("recording", () => {
       object_type: MEMBER,
       record_id: id,
       standing: "person",
-      bulk: 0,
+      bulk: false,
     });
 
     await update(id, { title: "Renamed" });
@@ -266,11 +268,10 @@ describe("recording", () => {
     const again = await signals(p);
     expect(Object.keys(again)).toEqual(["converted", "joined"]);
     expect((again.converted?.last_at ?? "") >= (moved.converted?.last_at ?? "")).toBe(true);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_signal WHERE person_id = ?",
-    )
-      .bind(p)
-      .all<{ n: number }>();
+      p,
+    );
     expect(results[0]?.n).toBe(2);
 
     await update(id, { state: "ended" });
@@ -278,17 +279,15 @@ describe("recording", () => {
   });
 
   it("a record with no Person is nobody's signal", async () => {
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_signal WHERE signal LIKE ?",
-    )
-      .bind(`${ext}.%`)
-      .first<{ n: number }>();
+      `${ext}.%`,
+    );
     await create({});
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_signal WHERE signal LIKE ?",
-    )
-      .bind(`${ext}.%`)
-      .first<{ n: number }>();
+      `${ext}.%`,
+    );
     expect(after?.n).toBe(before?.n);
   });
 
@@ -342,7 +341,7 @@ describe("recording", () => {
     const batch = batches.find((b) => b.some((sql) => sql.includes("core_person_signal")));
     expect(batch?.filter((sql) => sql.includes("core_person_signal"))).toHaveLength(1);
     for (const p of people) {
-      expect((await signals(p)).joined).toMatchObject({ bulk: 1, standing: "person" });
+      expect((await signals(p)).joined).toMatchObject({ bulk: true, standing: "person" });
     }
   });
 });
@@ -355,7 +354,7 @@ describe("bulk", () => {
       { object: MEMBER, records: [{ key: unique("k"), values: { title: "One", person: p } }] },
       context(admin),
     );
-    expect((await signals(p)).joined).toMatchObject({ bulk: 1, standing: "person" });
+    expect((await signals(p)).joined).toMatchObject({ bulk: true, standing: "person" });
   });
 });
 
@@ -397,11 +396,10 @@ describe("a signal that is no longer declared, and a dropped object", () => {
     );
     await make("visit", { title: "V", person: p });
     const mine = async () => {
-      const { results } = await env.DB.prepare(
+      const results = await rawSql.all<{ signal: string }>(
         "SELECT signal FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-      )
-        .bind(p)
-        .all<{ signal: string }>();
+        p,
+      );
       return results.map((r) => r.signal.slice(id.length + 1));
     };
     expect(await mine()).toEqual(["ended", "joined", "visited"]);

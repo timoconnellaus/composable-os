@@ -1,20 +1,25 @@
 "use client";
 
+import { WithoutFieldId } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import { CircleIcon } from "lucide-react";
 import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import type * as React from "react";
 
+// Not shadcn's: in a Field, a choice's FieldLabel labels the item it wraps (field.tsx,
+// WithoutFieldId), so clicking a choice's label chooses it.
 function RadioGroup({
   className,
   ...props
 }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
   return (
-    <RadioGroupPrimitive.Root
-      data-slot="radio-group"
-      className={cn("grid gap-3", className)}
-      {...props}
-    />
+    <WithoutFieldId>
+      <RadioGroupPrimitive.Root
+        data-slot="radio-group"
+        className={cn("grid gap-3", className)}
+        {...props}
+      />
+    </WithoutFieldId>
   );
 }
 
@@ -35,7 +40,7 @@ function RadioGroupItem({
         data-slot="radio-group-indicator"
         className="relative flex items-center justify-center"
       >
-        <CircleIcon className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary" />
+        <CircleIcon className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 fill-primary-ink text-primary-ink" />
       </RadioGroupPrimitive.Indicator>
     </RadioGroupPrimitive.Item>
   );

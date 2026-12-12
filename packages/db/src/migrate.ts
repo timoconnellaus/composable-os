@@ -1,72 +1,73 @@
-// The core migration runner. It reads and writes the same bookkeeping table as
-// `wrangler d1 migrations apply` (configured as `migrations_table: "core_migrations"` in each
-// Worker's wrangler.jsonc), so migrations applied by either are seen by both.
+// The core migration runner and a database's level, on Postgres (stage 67 "One runner"). A
+// client's schema is made from the baseline (`postgres/baseline.sql` and its parts, which records
+// `<version>_baseline.sql` in `core_migrations`); the files after it are
+// `postgres/migrations/NNNN_name.sql`, each applied as one batch, one transaction.
 
+import { CompiledQuery } from "kysely";
+import { catalogue } from "./catalogue.ts";
 import { CORE_SCHEMA_VERSION } from "./generated/schema-version.ts";
+import type { CrmDb } from "./handle.ts";
+import { POSTGRES_MIGRATIONS_TABLE_SQL } from "./postgres-migrations.ts";
 
 /** One migration file: its file name and its SQL split into statements. */
 export interface Migration {
   name: string;
-  queries: string[];
+  queries: readonly string[];
 }
 
 export const MIGRATIONS_TABLE = "core_migrations";
 
 /**
- * The core schema version this code expects: the highest core migration number. It is derived
- * from the migration files by `scripts/schema-version.mjs` (into the gitignored
+ * The core schema version this code expects: the baseline's, or the highest number of a migration
+ * after it. It is derived from the files by `scripts/schema-version.mjs` (into the gitignored
  * `src/generated/schema-version.ts`), so adding a migration is only adding its file.
  *
- * Parallel stages take disjoint number ranges, so migrations can be applied out of numeric order
- * (a database that has 0221 later gets 0205). Each migration still writes its own number to
- * `core_meta.schema_version`, which would leave the last one applied there. So the schema version
- * is defined as the **highest migration number recorded** in the migrations table:
+ * Parallel stages take disjoint number ranges, so migrations can be applied out of numeric order.
+ * The schema version is the **highest migration number recorded** in the migrations table:
  * applyMigrations writes that to core_meta after applying, and getMigrationLevel reads it the same
- * way, which also covers `wrangler d1 migrations apply` (it runs only the files).
+ * way.
  */
 export { CORE_SCHEMA_VERSION };
 
-const createMigrationsTable = (table: string) => `CREATE TABLE IF NOT EXISTS ${table} (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT UNIQUE,
-  applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
-)`;
-
-export interface ApplyMigrationsOptions {
-  /**
-   * The bookkeeping table. The host's migrations use `core_migrations`; the registry's own
-   * (stage 66, `registry-migrations/`) use `registry_migrations` in the registry's database.
-   */
-  table?: typeof MIGRATIONS_TABLE | "registry_migrations";
+/** The schema version this code expects of a client's schema. */
+export function expectedSchemaVersion(): number {
+  return CORE_SCHEMA_VERSION;
 }
 
-/** Applies every migration not yet recorded, in order. Returns the names it applied. */
-export async function applyMigrations(
-  db: D1Database,
-  migrations: Migration[],
-  options: ApplyMigrationsOptions = {},
-): Promise<string[]> {
-  const table = options.table ?? MIGRATIONS_TABLE;
-  await db.prepare(createMigrationsTable(table)).run();
-  const { results } = await db.prepare(`SELECT name FROM ${table}`).all<{
-    name: string;
-  }>();
-  const applied = new Set(results.map((row) => row.name));
-  const pending = [...migrations]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .filter((migration) => !applied.has(migration.name));
+const raw = (sql: string, parameters: readonly unknown[] = []) =>
+  CompiledQuery.raw(sql, [...parameters]);
 
+/**
+ * Applies every migration not yet recorded, in name order, one batch (one transaction) per file:
+ * a failing statement leaves neither the file's changes nor its bookkeeping row behind. Records
+ * the highest number recorded in `core_meta.schema_version`. Returns the names it applied.
+ */
+export async function applyMigrations(
+  db: CrmDb,
+  migrations: readonly Migration[],
+): Promise<string[]> {
+  await db.batch([raw(POSTGRES_MIGRATIONS_TABLE_SQL)]);
+  const { rows } = await db.query.executeQuery<{ name: string }>(
+    raw(`SELECT name FROM ${MIGRATIONS_TABLE}`),
+  );
+  const applied = new Set(rows.map((row) => row.name));
+  const pending = [...migrations]
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .filter((migration) => !applied.has(migration.name));
   for (const migration of pending) {
-    // One batch per migration: D1 runs a batch as a single transaction, so a failing statement
-    // leaves neither the migration's changes nor its bookkeeping row behind.
     await db.batch([
-      ...migration.queries.map((query) => db.prepare(query)),
-      db.prepare(`INSERT INTO ${table} (name) VALUES (?)`).bind(migration.name),
+      ...migration.queries.map((query) => raw(query)),
+      raw(`INSERT INTO ${MIGRATIONS_TABLE} (name) VALUES ($1)`, [migration.name]),
     ]);
   }
-  // The core schema version is the host's migrations' only (the registry has no core_meta).
-  if (table === MIGRATIONS_TABLE) {
-    await syncSchemaVersion(db, [...applied, ...pending.map((m) => m.name)]);
+  const highest = highestMigration([...applied, ...pending.map((m) => m.name)]);
+  if (highest !== null && (await hasTable(db, "core_meta"))) {
+    await db.batch([
+      raw(
+        "INSERT INTO core_meta (key, value) VALUES ('schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+        [String(highest)],
+      ),
+    ]);
   }
   return pending.map((migration) => migration.name);
 }
@@ -87,23 +88,6 @@ export function highestMigration(names: Iterable<string>): number | null {
   return highest;
 }
 
-/**
- * Sets `core_meta.schema_version` to the highest recorded migration number (see
- * CORE_SCHEMA_VERSION). Does nothing before core_meta exists, or when it is already right.
- */
-async function syncSchemaVersion(db: D1Database, names: Iterable<string>): Promise<void> {
-  const highest = highestMigration(names);
-  if (highest === null) return;
-  const meta = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'core_meta'")
-    .first<{ name: string }>();
-  if (!meta) return;
-  await db
-    .prepare("UPDATE core_meta SET value = ? WHERE key = 'schema_version' AND value != ?")
-    .bind(String(highest), String(highest))
-    .run();
-}
-
 export interface MigrationLevel {
   /** File name of the last applied migration, or null on an empty database. */
   latest: string | null;
@@ -111,40 +95,43 @@ export interface MigrationLevel {
   applied: number;
   /** `core_meta.schema_version`, or null if the meta table does not exist yet. */
   schemaVersion: number | null;
-  /** The version this code expects (`CORE_SCHEMA_VERSION`). */
+  /** The version this code expects (`expectedSchemaVersion`). */
   expectedSchemaVersion: number;
   /** True when the database is at exactly the version this code expects. */
   upToDate: boolean;
 }
 
-/** Reports which core migrations a database has, for `/api/health` and upgrade checks. */
-export async function getMigrationLevel(db: D1Database): Promise<MigrationLevel> {
-  const tables = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, 'core_meta')")
-    .bind(MIGRATIONS_TABLE)
-    .all<{ name: string }>();
-  const names = new Set(tables.results.map((row) => row.name));
+async function hasTable(db: CrmDb, name: string): Promise<boolean> {
+  return (await catalogue(db, ["table"])).some((entry) => entry.name === name);
+}
+
+/** Reports which core migrations a client's schema has, for `/api/health` and upgrade checks. */
+export async function getMigrationLevel(db: CrmDb): Promise<MigrationLevel> {
+  const expected = expectedSchemaVersion();
+  const tables = new Set((await catalogue(db, ["table"])).map((entry) => entry.name));
 
   let latest: string | null = null;
   let applied = 0;
   let highest: number | null = null;
-  if (names.has(MIGRATIONS_TABLE)) {
-    const { results } = await db
-      .prepare(`SELECT name FROM ${MIGRATIONS_TABLE} ORDER BY id`)
-      .all<{ name: string }>();
-    applied = results.length;
-    latest = results[results.length - 1]?.name ?? null;
-    highest = highestMigration(results.map((r) => r.name));
+  if (tables.has(MIGRATIONS_TABLE)) {
+    const { rows } = await db.query.executeQuery<{ name: string }>(
+      raw(`SELECT name FROM ${MIGRATIONS_TABLE} ORDER BY id`),
+    );
+    const names = rows.map((row) => row.name);
+    applied = names.length;
+    latest = names[names.length - 1] ?? null;
+    highest = highestMigration(names);
   }
 
   let schemaVersion: number | null = null;
-  if (names.has("core_meta")) {
-    const row = await db
-      .prepare("SELECT value FROM core_meta WHERE key = 'schema_version'")
-      .first<{ value: string }>();
+  if (tables.has("core_meta")) {
+    const row = await db.query
+      .selectFrom("core_meta")
+      .select("value")
+      .where("key", "=", "schema_version")
+      .executeTakeFirst();
     schemaVersion = row ? Number(row.value) : null;
-    // The version is the highest migration recorded, whatever order they were applied in (a
-    // lower-numbered migration applied last wrote its own, lower number to core_meta).
+    // The version is the highest migration recorded, whatever order they were applied in.
     if (schemaVersion !== null && highest !== null && highest > schemaVersion) {
       schemaVersion = highest;
     }
@@ -154,7 +141,7 @@ export async function getMigrationLevel(db: D1Database): Promise<MigrationLevel>
     latest,
     applied,
     schemaVersion,
-    expectedSchemaVersion: CORE_SCHEMA_VERSION,
-    upToDate: schemaVersion === CORE_SCHEMA_VERSION,
+    expectedSchemaVersion: expected,
+    upToDate: schemaVersion === expected,
   };
 }

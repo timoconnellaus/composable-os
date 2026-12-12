@@ -240,7 +240,7 @@ export const staffingCandidates = defineOperation({
     const who = s.object.staffed?.who.field as string;
     const { people, truncated } = await activePeople(ctx, CANDIDATES_MAX);
     const accounts = people.map((p) => p.account);
-    // Read once for everyone (ADR 0629: never per person, a D1 call runs at most 1,000 queries):
+    // Read once for everyone (ADR 0629: never per person, a call runs at most 1,000 queries):
     // profiles, claims, time off and who is marked for the shift's kind, checked in memory by the
     // writes' own rules (staffing/sets.ts).
     const named = await profilesOf(ctx, s.object, accounts);

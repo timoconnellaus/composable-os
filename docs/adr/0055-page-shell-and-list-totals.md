@@ -33,3 +33,9 @@ multiply D1 reads; a capped count per filter keeps a total cheap and bounded.
 - New pages use `PageLayout`; a page that does not still scrolls (the shell's main region is a
   fallback scroller) but loses the fixed header.
 - Trash and the audit log have no total operation; their headers show the loaded count ("50+").
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Costs once measured on D1 are held as statements and round trips
+(`meterDatabase()`); D1's rows-read counts are gone.

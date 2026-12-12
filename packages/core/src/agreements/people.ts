@@ -1,47 +1,10 @@
-// What erase, the Trash purge and merge do to a Person's agreements (stage 44 steps 2 and 8, ADRs
-// 0642 and 0646).
-//
-// Erase (and the Trash purge, which deletes the Person the same way), queued after the Person's
-// row is deleted (the triggers allow a detach only once the Person is gone):
-//   - their own acceptances are kept, detached (no Person, no account, `erased_at` set), with the
-//     version, the time, how, the name typed, the address and the signature, until the retention
-//     purge (decision 15, `retention.ts`). Their health answers and their minor mark are deleted
-//     at once.
-//   - acceptances they made as a guardian for a child (coordinator decision of 2026-11-23, owner
-//     to confirm): the record that a guardian agreed, the version and the time stay; the
-//     guardian, their account, their typed name and their drawn signature are cleared; the
-//     address stays, as for their own; `erased_at` is set, so it no longer counts for the child
-//     (the child is due again) and the purge covers it. The child's health answers are the
-//     child's: they stay until the purge.
-//   - a buyer's acceptances with their address (a guest's, taken with an order or a subscription
-//     checkout and settled to nobody yet): on an unpaid order or an unconfirmed checkout, deleted
-//     at once (no contract was made); on a paid order nobody settled, kept detached like their
-//     own, once erase has cleared the order's address (it can never settle after that).
-//   - a copy waiting for a person's approval: that approval is turned down and redacted here; the
-//     copy row is cancelled and, if it ever reached the email gatekeeper, owes a scrub of the
-//     gatekeeper's storage (migration 0855's trigger; `copy.ts` asks the gatekeeper).
-//   - a child's paper form sent to them as its guardian (ADR 0648): the copy row is the child's
-//     acceptance's, but its address is theirs: cleared, with who it went to, the copy cancelled if
-//     not yet gone and its scrub owed (migration 0857). Erasing the child clears it the other way,
-//     with the child's acceptance, and never takes the guardian's address into the child's erase.
-// The database allows exactly these updates and deletes (migrations 0851 and 0855); nothing else
-// in an acceptance changes.
-//
-// Desk signing sessions (stage 44 step 6, ADR 0649): erase ends an open one and keeps every one
-// detached (no Person, no pinned address) with the acceptances it made; merge moves them.
-//
-// Merge: acceptances, and acceptances made as a guardian, follow the merged Person to the
-// survivor (the trigger allows a move only to the Person's `merged_into_id`, which the merge set
-// earlier in its batch), as does whom a child's paper copy went to; the minor mark is kept if
-// either Person had it. Nothing in an
-// acceptance changes; a buyer's acceptances not yet settled are nobody's and are not touched.
 import { sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
+import { jsonList } from "../records/common.ts";
 import { ERASED } from "../records/erase-subject.ts";
 import { keptUntil, loadKeepYears } from "./retention.ts";
 
-const list = (values: readonly string[]) =>
-  sql`(SELECT value FROM json_each(${JSON.stringify(values.length ? values : [""])}))`;
+const list = (values: readonly string[]) => jsonList(values.length ? values : [""]);
 
 /** Addresses read per batch: every one is read, however many (never cut, never refused). */
 const ADDRESS_BATCH = 50;
@@ -164,7 +127,7 @@ export async function buyerAcceptances(
         (o.id IS NOT NULL AND o.paid = 0) OR (c.id IS NOT NULL AND c.subscription_ref IS NULL)
           AS unpaid,
         (o.id IS NOT NULL AND o.paid > 0 AND o.person_id IS NULL AND lower(o.email) IN ${addrs})
-          AS paidUnsettled
+          AS "paidUnsettled"
       FROM core_agreement_acceptance a
       LEFT JOIN core_order o ON o.id = a.order_id
       LEFT JOIN core_subscription_checkout c ON c.id = a.subscription_checkout
@@ -315,10 +278,14 @@ export async function queueEraseAgreements(
         token_hash = NULL, ended_at = coalesce(ended_at, ${ctx.now}),
         end_reason = coalesce(end_reason, 'erased'), erased_at = coalesce(erased_at, ${ctx.now})
       WHERE person_id IN ${people}`.compile(ctx.db),
-    sql`UPDATE core_agreement_desk_session SET dependant_ids = (SELECT json_group_array(d.value)
-        FROM json_each(core_agreement_desk_session.dependant_ids) d WHERE d.value NOT IN ${people})
-      WHERE EXISTS (SELECT 1 FROM json_each(core_agreement_desk_session.dependant_ids) d
-        WHERE d.value IN ${people})`.compile(ctx.db),
+    sql`UPDATE core_agreement_desk_session SET dependant_ids = (
+          SELECT coalesce(jsonb_agg(d.value ORDER BY d.key), '[]'::jsonb)
+          FROM jsonb_array_elements_text(core_agreement_desk_session.dependant_ids)
+            WITH ORDINALITY AS d(value, key)
+          WHERE d.value NOT IN ${people})
+        WHERE EXISTS (SELECT 1
+          FROM jsonb_array_elements_text(core_agreement_desk_session.dependant_ids) AS d(value)
+          WHERE d.value IN ${people})`.compile(ctx.db),
     // A child's paper form sent to them as its guardian (ADR 0648): the acceptance is the
     // child's and stays as it is, but the address on its copy is theirs. It is cleared with who
     // it went to, a copy not yet gone is never sent, and one that reached the email gatekeeper
@@ -376,7 +343,7 @@ export function queueMergeAgreements(
       .updateTable("core_agreement_copy")
       .set({ guardian_id: survivorId })
       .where("guardian_id", "=", mergedId),
-    sql`INSERT OR IGNORE INTO core_agreement_minor (person_id, set_by, set_at) SELECT ${survivorId}, set_by, set_at FROM core_agreement_minor WHERE person_id = ${mergedId}`.compile(
+    sql`INSERT INTO core_agreement_minor (person_id, set_by, set_at) SELECT ${survivorId}, set_by, set_at FROM core_agreement_minor WHERE person_id = ${mergedId} ON CONFLICT DO NOTHING`.compile(
       ctx.db,
     ),
     // Acceptances of records and hand-overs (ADR 0753): whose they are follows them.
@@ -393,11 +360,14 @@ export function queueMergeAgreements(
       .updateTable("core_agreement_desk_session")
       .set({ person_id: survivorId })
       .where("person_id", "=", mergedId),
-    sql`UPDATE core_agreement_desk_session SET dependant_ids = (SELECT json_group_array(
-        CASE WHEN d.value = ${mergedId} THEN ${survivorId} ELSE d.value END)
-        FROM json_each(core_agreement_desk_session.dependant_ids) d)
-      WHERE EXISTS (SELECT 1 FROM json_each(core_agreement_desk_session.dependant_ids) d
-        WHERE d.value = ${mergedId})`.compile(ctx.db),
+    sql`UPDATE core_agreement_desk_session SET dependant_ids = (
+          SELECT jsonb_agg(CASE WHEN d.value = ${mergedId} THEN ${survivorId} ELSE d.value END
+            ORDER BY d.key)
+          FROM jsonb_array_elements_text(core_agreement_desk_session.dependant_ids)
+            WITH ORDINALITY AS d(value, key))
+        WHERE EXISTS (SELECT 1
+          FROM jsonb_array_elements_text(core_agreement_desk_session.dependant_ids) AS d(value)
+          WHERE d.value = ${mergedId})`.compile(ctx.db),
     ctx.db.deleteFrom("core_agreement_minor").where("person_id", "=", mergedId),
   );
 }

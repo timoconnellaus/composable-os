@@ -7,7 +7,14 @@
 // code: a model, an agent or another assistant can never supply them. High-risk items need the
 // second step here on the server too, whichever operation asks.
 
-import type { ApprovalVia, CoreDatabase, CrmDb, PendingActionStatus } from "@composable-os/db";
+import {
+  type ApprovalVia,
+  type CoreDatabase,
+  type CrmDb,
+  flag,
+  jsonColumn,
+  type PendingActionStatus,
+} from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
@@ -277,10 +284,15 @@ function pendingRows(db: Kysely<CoreDatabase>) {
   return db.selectFrom("core_pending_action").selectAll().orderBy("id").execute();
 }
 
-function parse<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+/**
+ * A JSON column's value, or the fallback when it is null or text that is not JSON: Postgres gives
+ * the `jsonb` the driver already parsed.
+ */
+function parse<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value !== "string") return value as T;
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(value) as T;
   } catch {
     return fallback;
   }
@@ -311,7 +323,8 @@ function toActionView(row: PendingRow, now: string): PendingActionView {
     actor: row.actor,
     userId: row.user_id,
     origin: parse(row.origin, {}),
-    input: parse(row.input, {}),
+    // NOT NULL: a null is the JSON `null` a compacted action holds (Postgres returns it parsed).
+    input: row.input === null ? null : parse(row.input, {}),
     status,
     statusReason:
       status === "expired" && row.status === "pending"
@@ -515,7 +528,7 @@ function summarise(
     userId: set.user_id,
     userName: set.user_name ?? null,
     actor: set.actor,
-    explicit: set.explicit === 1,
+    explicit: flag(set.explicit),
     state: set.state,
     status: counts.total === 0 ? "empty" : counts.pending ? "awaiting_review" : "done",
     counts,
@@ -1283,7 +1296,7 @@ async function approveActions(
           : undefined;
         let shown: { o: string; r: string; f: string; h: string }[] = [];
         try {
-          shown = routine?.sources ? JSON.parse(routine.sources) : [];
+          shown = routine?.sources ? jsonColumn(routine.sources) : [];
         } catch {}
         const marks = shown.length
           ? await approvalMarkStatements(ctx.db, shown, approver, ctx.now)

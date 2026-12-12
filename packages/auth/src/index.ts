@@ -16,6 +16,7 @@ import {
   customerIdentity,
   type SendCustomerCode,
 } from "./customer-auth.ts";
+import type { AuthDatabase } from "./database.ts";
 import {
   createPractitionerAuth,
   type PractitionerIdentity,
@@ -69,6 +70,7 @@ export {
   customerIdentity,
   type SendCustomerCode,
 } from "./customer-auth.ts";
+export { type AuthDatabase, authDatesPlugin, betterAuthDatabase } from "./database.ts";
 export {
   createPractitionerAuth,
   PRACTITIONER_AUTH_BASE_PATH,
@@ -87,7 +89,8 @@ export type { IdentityProvider, IdentityProviderKind, Principal } from "./princi
 
 /** The env vars and bindings identity reads. All auth secrets are env-only (ADR 0008). */
 export interface IdentityEnv {
-  DB: D1Database;
+  /** The client's database: its handle (stage 67). */
+  DB: AuthDatabase;
   IDENTITY_PROVIDER?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
@@ -219,7 +222,7 @@ export function createIdentityProvider(env: IdentityEnv): IdentityProvider {
  * single-client deployment, the named first admin by the operator's setup link on a host of many
  * clients (better-auth.ts).
  */
-export async function awaitingFirstUser(db: D1Database): Promise<boolean> {
+export async function awaitingFirstUser(db: AuthDatabase): Promise<boolean> {
   return (await humanCount(db)) === 0;
 }
 
@@ -245,7 +248,8 @@ export function signInMethods(env: IdentityEnv) {
 
 /** The env customer sign-in reads (stage 22, ADR 0402). Its secret is env-only (ADR 0008). */
 export interface CustomerIdentityEnv {
-  DB: D1Database;
+  /** The client's database: its handle (stage 67). */
+  DB: AuthDatabase;
   /** Signs customer sessions. Must differ from BETTER_AUTH_SECRET. */
   CUSTOMER_AUTH_SECRET?: string;
   BETTER_AUTH_SECRET?: string;
@@ -304,8 +308,9 @@ export function getCustomerIdentity(
     if (secret === env.BETTER_AUTH_SECRET) {
       throw new IdentityConfigError("CUSTOMER_AUTH_SECRET must differ from BETTER_AUTH_SECRET");
     }
+    const db = env.DB;
     const auth = createCustomerAuth({
-      db: env.DB,
+      db,
       secret,
       baseURL: env.CUSTOMER_AUTH_URL || undefined,
       sendCode: how.sendCode,
@@ -316,7 +321,7 @@ export function getCustomerIdentity(
       codeNewRateLimit: env.CUSTOMER_CODE_NEW_RATE_LIMIT,
       ready: how.ready,
     });
-    identity = customerIdentity(auth, env.DB);
+    identity = customerIdentity(auth, db);
     customerIdentityCache.set(env, { scope, identity });
   }
   return identity;
@@ -364,9 +369,10 @@ export function getPractitionerIdentity(
     if (secret === env.BETTER_AUTH_SECRET) {
       throw new IdentityConfigError("CUSTOMER_AUTH_SECRET must differ from BETTER_AUTH_SECRET");
     }
+    const db = env.DB;
     const auth = practitionerSessionSecret(secret).then((key) =>
       createPractitionerAuth({
-        db: env.DB,
+        db,
         secret: key,
         baseURL: env.CUSTOMER_AUTH_URL || undefined,
         sendCode: how.sendCode,
@@ -377,7 +383,7 @@ export function getPractitionerIdentity(
         ready: how.ready,
       }),
     );
-    identity = practitionerIdentity(auth, env.DB);
+    identity = practitionerIdentity(auth, db);
     practitionerIdentityCache.set(env, { scope, identity });
   }
   return identity;

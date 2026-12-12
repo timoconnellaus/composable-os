@@ -7,9 +7,9 @@
 // pass builds each settled day once, from 02:00 in the organisation's zone.
 import { env } from "cloudflare:workers";
 import { DAYS_PER_RUN, type DayBuilder, runAccountingDue } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
+import { minuteTick } from "../src/runner.ts";
 import {
   type Books,
   books,
@@ -27,6 +27,7 @@ import {
   source,
   summaryEntry,
 } from "./accounting-fixture.ts";
+import { rawSql } from "./database.ts";
 
 const NOW = "2026-11-26T03:00:00.000Z";
 let b: Books;
@@ -104,8 +105,8 @@ describe("dependencies", () => {
     const result = await runAt(NOW);
     expect(result.sent).toBe(3);
     const [c, i, p] = await Promise.all([post(contact.id), post(invoice.id), post(payment.id)]);
-    expect(JSON.parse(i.request ?? "{}").contact).toBe(c.books_ref);
-    expect(JSON.parse(p.request ?? "{}")).toMatchObject({
+    expect(jsonColumn(i.request ?? "{}").contact).toBe(c.books_ref);
+    expect(jsonColumn(p.request ?? "{}")).toMatchObject({
       document: i.books_ref,
       account: "acc-clearing",
     });
@@ -134,9 +135,10 @@ describe("dependencies", () => {
 
   it("an entry whose dependency waits for approval waits too, without being held", async () => {
     const { contact, invoice } = await invoiceChain();
-    await env.DB.prepare("UPDATE core_accounting_post SET state = 'awaiting_approval' WHERE id = ?")
-      .bind(contact.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_accounting_post SET state = 'awaiting_approval' WHERE id = ?",
+      contact.id,
+    );
     await runAt(NOW);
     expect(await post(invoice.id)).toMatchObject({ state: "queued" });
     expect((await post(invoice.id)).next_attempt_at).not.toBeNull();
@@ -228,7 +230,7 @@ describe("the lock date (decision 7)", () => {
     await books.setLockDate(b.name, "2026-12-10");
     const { invoice } = await invoiceChain("2026-11-20");
     await runAt(NOW);
-    const sent = JSON.parse((await post(invoice.id)).request ?? "{}");
+    const sent = jsonColumn((await post(invoice.id)).request ?? "{}");
     expect(sent).toMatchObject({ issueDate: "2026-12-11", dueDate: "2026-12-11" });
     expect(sent.lines[0].text).toContain("dated 20 November 2026");
   });
@@ -242,11 +244,10 @@ describe("the start date (decision 6)", () => {
 
   it("an entry before it that reached the outbox anyway is held, never sent, and not retried", async () => {
     const q = await queue(summaryEntry(b, START));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_accounting_post SET belongs_date = '2026-10-15', carries_date = '2026-10-15' WHERE id = ?",
-    )
-      .bind(q.id)
-      .run();
+      q.id,
+    );
     await runAt(NOW);
     expect(await post(q.id)).toMatchObject({ state: "held", error_code: "before_start" });
     expect(await writesOf(q.reference)).toBe(0);
@@ -291,7 +292,7 @@ describe("the mapping", () => {
     expect((await post(q.id)).state).toBe("queued");
     await runAt(minutes(NOW, 1));
     expect(await post(q.id)).toMatchObject({ state: "sent" });
-    expect(JSON.parse((await post(q.id)).request ?? "{}").lines[1].account).toBe("acc-passes");
+    expect(jsonColumn((await post(q.id)).request ?? "{}").lines[1].account).toBe("acc-passes");
   });
 
   it("a change applies to entries not yet sent, never to one sent", async () => {
@@ -305,7 +306,7 @@ describe("the mapping", () => {
     );
     await runAt(minutes(NOW, 1));
     const lineAccount = async (id: string) =>
-      JSON.parse((await post(id)).request ?? "{}").lines[1].account;
+      jsonColumn((await post(id)).request ?? "{}").lines[1].account;
     expect(await lineAccount(sent.id)).toBe("acc-memberships");
     expect(await lineAccount(waiting.id)).toBe("acc-sales");
     await op(
@@ -323,20 +324,20 @@ describe("the mapping", () => {
 
 describe("blocked", () => {
   async function noticeCount(): Promise<number> {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND title LIKE 'Nothing is going to the books%'",
-    )
-      .bind(b.admin.id)
-      .first<{ n: number }>();
+      b.admin.id,
+    );
     return row?.n ?? 0;
   }
 
   it("an expired connection sends nothing, loses nothing, and tells the admins once", async () => {
     const q = await queue(summaryEntry(b, "2026-11-20"));
     const told = await noticeCount();
-    await env.DB.prepare("UPDATE core_integration_connection SET status = 'expired' WHERE id = ?")
-      .bind(b.connectionId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_integration_connection SET status = 'expired' WHERE id = ?",
+      b.connectionId,
+    );
     try {
       for (let i = 0; i < 5; i++) {
         expect(await runAt(minutes(NOW, i))).toMatchObject({
@@ -347,9 +348,10 @@ describe("blocked", () => {
       expect(await noticeCount()).toBe(told + 1);
       expect(await post(q.id)).toMatchObject({ state: "queued", attempts: 0 });
     } finally {
-      await env.DB.prepare("UPDATE core_integration_connection SET status = 'active' WHERE id = ?")
-        .bind(b.connectionId)
-        .run();
+      await rawSql.run(
+        "UPDATE core_integration_connection SET status = 'active' WHERE id = ?",
+        b.connectionId,
+      );
     }
     await runAt(minutes(NOW, 10));
     expect(await post(q.id)).toMatchObject({ state: "sent" });
@@ -371,12 +373,12 @@ describe("blocked", () => {
 
   it("turned off, the runner sends nothing; the entries wait", async () => {
     const q = await queue(summaryEntry(b, "2026-11-20"));
-    await env.DB.prepare("UPDATE core_accounting_settings SET enabled = 0").run();
+    await rawSql.run("UPDATE core_accounting_settings SET enabled = false");
     try {
       expect(await runAt(NOW)).toMatchObject({ state: "off" });
       expect(await post(q.id)).toMatchObject({ state: "queued" });
     } finally {
-      await env.DB.prepare("UPDATE core_accounting_settings SET enabled = 1").run();
+      await rawSql.run("UPDATE core_accounting_settings SET enabled = true");
     }
   });
 });
@@ -384,7 +386,7 @@ describe("blocked", () => {
 describe("a day builder that fails, and a lock date that is not a date", () => {
   it("a failing builder never stops the sends: the day is built again later, the admins told", async () => {
     const q = await queue(summaryEntry(b, "2026-11-20"));
-    await env.DB.prepare("UPDATE core_accounting_settings SET daily_date = '2026-11-22'").run();
+    await rawSql.run("UPDATE core_accounting_settings SET daily_date = '2026-11-22'");
     const title = "A day's entries for the books could not be built";
     const told = await noticesTitled(b.admin, title);
     const broken: DayBuilder = async () => {
@@ -424,10 +426,10 @@ describe("the daily pass", () => {
       // Builds as step 5 will: one entry a day, queued once by its reference.
       await queue(summaryEntry(b, day, { sourceId: `daily-${day}` }));
     };
-    await env.DB.prepare("UPDATE core_accounting_settings SET daily_date = NULL").run();
+    await rawSql.run("UPDATE core_accounting_settings SET daily_date = NULL");
     const run = (iso: string) =>
       runAccountingDue({
-        db: createCrmDb(env.DB).query,
+        db: env.DB.query,
         integrations,
         clock: () => new Date(iso),
         builders: [builder],
@@ -448,9 +450,9 @@ describe("the daily pass", () => {
       builder({ day: "2026-11-24" } as never),
       builder({ day: "2026-11-24" } as never),
     ]);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_accounting_post WHERE source_id LIKE 'daily-%' AND state != 'skipped'",
-    ).first<{ n: number }>();
+    );
     expect(rows?.n).toBe(24);
     // The same local day later: nothing more to build.
     await run("2026-11-26T05:00:00.000Z");

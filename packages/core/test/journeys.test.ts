@@ -1,11 +1,10 @@
 // Stage 53 step 3 (ADR 0800): journeys, versions, publish, preview, entries and the starter drafts,
-// against the real D1 binding. A version is never changed; only a person publishes, an AI's publish
+// against the real Postgres binding. A version is never changed; only a person publishes, an AI's publish
 // is a request only a person with journeys:publish approves (never the adjudicator); the reply-to
 // is an address an admin allowed; the words follow routine mail's rules; going live and resuming
 // are a person's; a manual entry of 500 people runs in a handful of statements. Nothing sends.
 // The words here are fixture text.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,6 +19,7 @@ import {
 } from "../src/index.ts";
 import { journeyProblems, parseDefinition } from "../src/journeys/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -157,16 +157,16 @@ beforeAll(async () => {
     context(admin),
   );
   await invoke("journey.settings.update", { replyToUserIds: [admin.id] }, context(admin));
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('routine_mail', ?, ?)",
-  )
-    .bind(JSON.stringify({ siteOrigin: "https://gym.example" }), new Date().toISOString())
-    .run();
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('org_name', ?, ?)",
-  )
-    .bind(JSON.stringify("Fixture Gym"), new Date().toISOString())
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('routine_mail', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    JSON.stringify({ siteOrigin: "https://gym.example" }),
+    new Date().toISOString(),
+  );
+  await rawSql.run(
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_name', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    JSON.stringify("Fixture Gym"),
+    new Date().toISOString(),
+  );
   await setPreset("balanced");
 }, 60_000);
 
@@ -332,7 +332,7 @@ describe("publishing (criterion 6)", () => {
       "UPDATE core_journey_version SET summary = 'x' WHERE id = ?",
       "DELETE FROM core_journey_version WHERE id = ?",
     ]) {
-      await expect(env.DB.prepare(statement).bind(out.version.id).run()).rejects.toThrow(
+      await expect(rawSql.run(statement, out.version.id)).rejects.toThrow(
         /core_journey_version_immutable/,
       );
     }
@@ -363,13 +363,16 @@ describe("publishing (criterion 6)", () => {
     ).toMatchObject({ rule: "journey_draft_changed" });
     // A version made by raw SQL from anything but the working copy is refused by the database.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_journey_version (id, journey_id, number, definition, summary, hash,
           draft_rev, drafted_by, published_at, published_by)
          VALUES (?, ?, 2, '{}', 's', ?, 1, 'person', ?, ?)`,
-      )
-        .bind(`jnv_${unique()}`, id, "0".repeat(64), new Date().toISOString(), admin.id)
-        .run(),
+        `jnv_${unique()}`,
+        id,
+        "0".repeat(64),
+        new Date().toISOString(),
+        admin.id,
+      ),
     ).rejects.toThrow(/core_journey_draft_changed/);
   });
 
@@ -404,14 +407,11 @@ describe("publishing (criterion 6)", () => {
     expect((await invoke("journey.get", { id }, context(admin))).versions).toEqual([]);
 
     // The adjudicator, sure and active, never approves it.
-    await env.DB.prepare(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
-    )
-      .bind(
-        JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
-        new Date().toISOString(),
-      )
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
+      new Date().toISOString(),
+    );
     const models: ModelRunner = {
       async run() {
         return {
@@ -423,11 +423,12 @@ describe("publishing (criterion 6)", () => {
     };
     const deps: AdjudicatorDeps = { db, models, resolveOperation: (n) => coreRegistry.get(n) };
     await adjudicatePendingAction(deps, asked.actionId);
-    const pending = await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-      .bind(asked.actionId)
-      .first<{ status: string }>();
+    const pending = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_pending_action WHERE id = ?",
+      asked.actionId,
+    );
     expect(pending?.status).toBe("pending");
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'adjudicator'").run();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'adjudicator'");
 
     // A member without journeys:publish cannot approve it; the publisher can.
     expect(
@@ -495,10 +496,10 @@ describe("going live, pausing and resuming", () => {
     // The database refuses a journey live without a version, or back to draft.
     const draft = await draftJourney();
     await expect(
-      env.DB.prepare("UPDATE core_journey SET status = 'live' WHERE id = ?").bind(draft).run(),
+      rawSql.run("UPDATE core_journey SET status = 'live' WHERE id = ?", draft),
     ).rejects.toThrow(/core_journey_status/);
     await expect(
-      env.DB.prepare("UPDATE core_journey SET status = 'draft' WHERE id = ?").bind(id).run(),
+      rawSql.run("UPDATE core_journey SET status = 'draft' WHERE id = ?", id),
     ).rejects.toThrow(/core_journey_status/);
   });
 });
@@ -508,11 +509,12 @@ describe("entries", () => {
     const id = await liveJourney("promotional");
     const adult = await createPerson("Adult");
     const child = await createPerson("Child");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_agreement_minor (person_id, set_by, set_at) VALUES (?, ?, ?)",
-    )
-      .bind(child, admin.id, new Date().toISOString())
-      .run();
+      child,
+      admin.id,
+      new Date().toISOString(),
+    );
     const out = await invoke(
       "journey.enter",
       { id, personIds: [adult, child, "per_missing"] },
@@ -598,18 +600,18 @@ describe("entries", () => {
     const someone = await createPerson("Erased");
     const { entered } = await invoke("journey.enter", { id, personIds: [someone] }, context(admin));
     await invoke("person.erase", { id: someone }, context(admin));
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ entries: number; log: number }>(
       `SELECT (SELECT COUNT(*) FROM core_journey_entry WHERE person_id = ?1) AS entries,
         (SELECT COUNT(*) FROM core_journey_step_log WHERE entry_id = ?2) AS log`,
-    )
-      .bind(someone, entered[0]?.entryId ?? "")
-      .first<{ entries: number; log: number }>();
+      someone,
+      entered[0]?.entryId ?? "",
+    );
     expect(left).toEqual({ entries: 0, log: 0 });
   });
 });
 
 describe("the review of PR #378", () => {
-  it("lists more journeys than D1 binds variables, a page at a time (finding 1)", async () => {
+  it("lists more journeys than 100 bound variables, a page at a time (finding 1)", async () => {
     for (let i = 0; i < 110; i += 10) {
       await Promise.all(
         Array.from({ length: 10 }, () =>
@@ -631,9 +633,9 @@ describe("the review of PR #378", () => {
       pages += 1;
     } while (cursor && pages < 20);
     expect(pages).toBeGreaterThan(1);
-    const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM core_journey").first<{
+    const total = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT COUNT(*) AS n FROM core_journey");
     expect(seen.size).toBe(total?.n);
   });
 
@@ -653,11 +655,10 @@ describe("the review of PR #378", () => {
     const someone = await createPerson("Purged");
     const { entered } = await invoke("journey.enter", { id, personIds: [someone] }, context(admin));
     await invoke("person.delete", { id: someone }, context(admin));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(someone)
-      .run();
+      someone,
+    );
     await invoke(
       "trash.purge",
       { limit: 50 },
@@ -667,13 +668,13 @@ describe("the review of PR #378", () => {
         origin: { surface: "system", automationId: "trash.purge" },
       },
     );
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ person: number; entries: number; log: number }>(
       `SELECT (SELECT COUNT(*) FROM core_person WHERE id = ?1) AS person,
         (SELECT COUNT(*) FROM core_journey_entry WHERE person_id = ?1) AS entries,
         (SELECT COUNT(*) FROM core_journey_step_log WHERE entry_id = ?2) AS log`,
-    )
-      .bind(someone, entered[0]?.entryId ?? "")
-      .first<{ person: number; entries: number; log: number }>();
+      someone,
+      entered[0]?.entryId ?? "",
+    );
     expect(left).toEqual({ person: 0, entries: 0, log: 0 });
   });
 
@@ -713,10 +714,11 @@ describe("the review of PR #378", () => {
       ),
     );
     await setPreset("balanced");
-    const row = await env.DB.prepare("SELECT preview FROM core_pending_action WHERE id = ?")
-      .bind(asked.actionId)
-      .first<{ preview: string }>();
-    const shown = JSON.parse(row?.preview ?? "[]") as {
+    const row = await rawSql.first<{ preview: string }>(
+      "SELECT preview FROM core_pending_action WHERE id = ?",
+      asked.actionId,
+    );
+    const shown = jsonColumn(row?.preview ?? "[]") as {
       object: string;
       diff: Record<string, { after: unknown }>;
     }[];
@@ -735,31 +737,38 @@ describe("the review of PR #378", () => {
     const { entered } = await invoke("journey.enter", { id, personIds: [one] }, context(admin));
     const entryId = entered[0]?.entryId ?? "";
     await expect(
-      env.DB.prepare("UPDATE core_journey_entry SET person_id = ? WHERE id = ?")
-        .bind(other, entryId)
-        .run(),
+      rawSql.run("UPDATE core_journey_entry SET person_id = ? WHERE id = ?", other, entryId),
     ).rejects.toThrow(/core_journey_entry_fixed/);
     await invoke("journey.stop", { entryId }, context(admin));
-    const row = await env.DB.prepare("SELECT * FROM core_journey_entry WHERE id = ?")
-      .bind(entryId)
-      .first<Record<string, unknown>>();
+    const row = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_journey_entry WHERE id = ?",
+      entryId,
+    );
     await expect(
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO core_journey_entry (id, journey_id, version_id, person_id, state,
-          step, entered_at, entered_by, cause_standing) VALUES (?, ?, ?, ?, 'active', ?, ?, 'person', 'person')`,
-      )
-        .bind(entryId, id, row?.version_id, one, row?.step, row?.entered_at)
-        .run(),
+      rawSql.run(
+        `INSERT INTO core_journey_entry (id, journey_id, version_id, person_id, state,
+          step, entered_at, entered_by, cause_standing) VALUES (?, ?, ?, ?, 'active', ?, ?, 'person', 'person')
+          ON CONFLICT (id) DO UPDATE SET state = excluded.state, step = excluded.step`,
+        entryId,
+        id,
+        row?.version_id,
+        one,
+        row?.step,
+        row?.entered_at,
+      ),
     ).rejects.toThrow(/core_journey_entry_fixed/);
-    const log = await env.DB.prepare("SELECT * FROM core_journey_step_log WHERE entry_id = ?")
-      .bind(entryId)
-      .first<Record<string, unknown>>();
+    const log = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_journey_step_log WHERE entry_id = ?",
+      entryId,
+    );
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_journey_step_log (id, entry_id, step, at, what) VALUES (?, ?, ?, ?, 'sent')",
-      )
-        .bind(log?.id, entryId, log?.step, log?.at)
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_journey_step_log (id, entry_id, step, at, what) VALUES (?, ?, ?, ?, 'sent') ON CONFLICT (id) DO UPDATE SET what = excluded.what",
+        log?.id,
+        entryId,
+        log?.step,
+        log?.at,
+      ),
     ).rejects.toThrow(/core_journey_step_log_fixed/);
   });
 
@@ -813,11 +822,11 @@ describe("the review of PR #378", () => {
       { givenName: "Again", emails: [{ email }] },
       context(admin),
     )) as { id: string };
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(email), new Date().toISOString())
-      .run();
+      await erasedAddressHash(email),
+      new Date().toISOString(),
+    );
     const out = await invoke("journey.enter", { id, personIds: [person] }, context(admin));
     expect(out.excluded).toEqual([{ personId: person, why: "erased_address" }]);
   });
@@ -834,62 +843,36 @@ describe("the review of PR #378", () => {
 });
 
 describe("cost (criterion 16): a manual entry of 500 people", () => {
-  /** Each statement's bound variables, for one call. */
-  let ran: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  ran.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              if (typeof value === "function") {
-                if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                  ran.push(0);
-                }
-                return value.bind(inner);
-              }
-              return value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+  const meter = meterDatabase();
 
   it("runs a handful of statements, each with few bound variables", async () => {
     const id = await liveJourney();
     const now = new Date().toISOString();
     const ids = Array.from({ length: 500 }, () => `per_${unique("bulk")}`);
     for (let i = 0; i < ids.length; i += 50) {
-      await env.DB.batch(
+      await rawSql.batch(
         ids
           .slice(i, i + 50)
           .map((pid) =>
-            env.DB.prepare(
+            rawSql.statement(
               "INSERT INTO core_person (id, display_name, name_key, created_at, updated_at) VALUES (?, ?, NULL, ?, ?)",
-            ).bind(pid, pid, now, now),
+              pid,
+              pid,
+              now,
+              now,
+            ),
           ),
       );
     }
-    ran = [];
+    meter.reset();
     const out = await invoke(
       "journey.enter",
       { id, personIds: ids },
-      context(admin, { db: createCrmDb(counted) }),
+      context(admin, { db: meter.db }),
     );
     expect(out.entered).toHaveLength(500);
-    expect(Math.max(...ran)).toBeLessThanOrEqual(100);
-    // Reads, the gate and the audit included: far from D1's 1,000 a call.
-    expect(ran.length).toBeLessThan(60);
+    expect(Math.max(...meter.bound)).toBeLessThanOrEqual(100);
+    // Reads, the gate and the audit included: far from the 1,000 a call.
+    expect(meter.statements).toBeLessThan(30);
   });
 });

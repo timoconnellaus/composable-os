@@ -7,6 +7,7 @@
 // The sandbox here is a stand-in that answers the way the container does (apps/checks, whose own
 // tests run the real checks on real extensions): a tool no test names, a test marked to fail, and
 // a hand-written <select>. Everything on this side of the binding is the real code.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -14,9 +15,10 @@ import {
   invokeByName,
   type SandboxIssue,
 } from "@composable-os/core";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runChecks, timingLine } from "../src/checks/sandbox.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
 import { context, createAdmin, db, unique } from "./helpers.ts";
 
 type Mode = "answers" | "down";
@@ -203,9 +205,7 @@ it("is here", () => expect(1).toBe(1));
 `;
 
 const tableOnLive = async (table: string) =>
-  (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .bind(table)
-    .first()) !== null;
+  (await catalogue(db, ["table"])).some((entry) => entry.name === table);
 
 const publish = async () => {
   const seen = await draft();
@@ -403,7 +403,7 @@ describe("the draft's checks kept before the sandbox", () => {
       .selectFrom("core_build_draft")
       .select(["id", "checks"])
       .executeTakeFirstOrThrow();
-    const kept = JSON.parse(row.checks ?? "{}") as Record<string, unknown>;
+    const kept = jsonColumn(row.checks ?? "{}") as Record<string, unknown>;
     delete kept.sandbox;
     await db.query
       .updateTable("core_build_draft")

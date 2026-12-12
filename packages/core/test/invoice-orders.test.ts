@@ -9,7 +9,6 @@
 //   (c) credit notes and refunds never give back more than was paid, with a deal live and tax at
 //       checkout on, and a credit note and a provider refund never both give the money back;
 //   (d) the assistant cannot record a payment, reverse one, credit or void.
-import { env } from "cloudflare:workers";
 import { defineExtension, type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -21,6 +20,7 @@ import {
   PendingApprovalError,
   runRefundsDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, refusal, run, signedInJustNow } from "./order-fixtures.ts";
@@ -213,7 +213,7 @@ async function draft(
 /** The version the database holds now: what a person read before acting. */
 async function versionOf(table: "core_invoice" | "core_credit_note", id: string) {
   return (
-    (await env.DB.prepare(`SELECT version FROM ${table} WHERE id = ?`).bind(id).first()) as {
+    (await rawSql.first(`SELECT version FROM ${table} WHERE id = ?`, id)) as {
       version: number;
     }
   ).version;
@@ -229,26 +229,31 @@ async function issued(ticket?: string, options: Parameters<typeof draft>[1] = {}
 const orderOf = (invoice: Invoice) => loadOrderRow(db.query, invoice.orderId as string);
 
 async function eventsOf(invoiceId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    seq: number;
+    document_kind: string;
+    event: string;
+    amount: number;
+    method: string;
+  }>(
     "SELECT seq, document_kind, event, amount, method FROM core_invoice_event WHERE invoice_id = ? ORDER BY seq",
-  )
-    .bind(invoiceId)
-    .all<{ seq: number; document_kind: string; event: string; amount: number; method: string }>();
+    invoiceId,
+  );
   return results;
 }
 
 async function held(ticketTypeId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ held: number; taken: number }>(
     "SELECT held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(TICKET_TYPE, ticketTypeId)
-    .first<{ held: number; taken: number }>();
+    TICKET_TYPE,
+    ticketTypeId,
+  );
 }
 
 async function counter() {
-  return (await env.DB.prepare(
+  return (await rawSql.first(
     "SELECT next_number, version FROM core_document_counter WHERE series = 'invoice'",
-  ).first()) as { next_number: number; version: number };
+  )) as { next_number: number; version: number };
 }
 
 const recordPayment = async (invoiceId: string, amount: number, ctx = staff(desk)) =>
@@ -298,11 +303,14 @@ beforeAll(async () => {
   const m = offers(OFFERS);
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(OFFERS, JSON.stringify(m), admin.id, now, now)
-    .run();
+    OFFERS,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
   await run(
     "order.settings.update",
     {
@@ -401,11 +409,10 @@ describe("issuing an invoice starts its order (criterion 4)", () => {
     expect(order.balance_due_at?.slice(0, 10)).toBe(invoice.dueOn);
     // One order line per invoice line: the record's (its quantity, its places held), and the
     // typed one, a line of the invoice itself; each with the line's tax.
-    const { results: lines } = await env.DB.prepare(
+    const lines = await rawSql.all(
       "SELECT object_type, record_id, quantity, unit_price, line_total, line_discount, tax_amount FROM core_order_line WHERE order_id = ? ORDER BY position",
-    )
-      .bind(order.id)
-      .all();
+      order.id,
+    );
     expect(lines).toEqual([
       {
         object_type: TICKET_TYPE,
@@ -517,11 +524,10 @@ describe("issuing an invoice starts its order (criterion 4)", () => {
     expect(order).toMatchObject({ total: 9999 + 9900, discount: 1100 });
     // 99.99 for two tickets is one at 49.99 and one at 50.00, each a line of the ticket type, the
     // ticket's tax shared between them; the places held are still two.
-    const { results: lines } = await env.DB.prepare(
+    const lines = await rawSql.all(
       "SELECT object_type, quantity, unit_price, line_total, line_discount, tax_amount FROM core_order_line WHERE order_id = ? ORDER BY position",
-    )
-      .bind(order.id)
-      .all();
+      order.id,
+    );
     expect(lines).toEqual([
       {
         object_type: TICKET_TYPE,
@@ -555,11 +561,10 @@ describe("issuing an invoice starts its order (criterion 4)", () => {
       staff(),
     );
     expect(staffView.adjustments.reduce((sum, a) => sum + a.amount, 0)).toBe(staffView.discount);
-    const { results: adjustments } = await env.DB.prepare(
+    const adjustments = await rawSql.all(
       "SELECT kind, amount, percent, reason, given_by, source_object, source_id FROM core_order_adjustment WHERE order_id = ? ORDER BY amount",
-    )
-      .bind(order.id)
-      .all();
+      order.id,
+    );
     expect(adjustments).toEqual([
       {
         kind: "staff",
@@ -590,9 +595,9 @@ describe("issuing an invoice starts its order (criterion 4)", () => {
     // Over 20% (or 100.00): it waits for an admin.
     const large = await withDiscount(5_000);
     await expect(issue(large.id)).rejects.toBeInstanceOf(PendingApprovalError);
-    expect(
-      await env.DB.prepare("SELECT state FROM core_invoice WHERE id = ?").bind(large.id).first(),
-    ).toEqual({ state: "draft" });
+    expect(await rawSql.first("SELECT state FROM core_invoice WHERE id = ?", large.id)).toEqual({
+      state: "draft",
+    });
     expect((await issue(small.id)).state).toBe("issued");
   });
 
@@ -605,9 +610,9 @@ describe("issuing an invoice starts its order (criterion 4)", () => {
         staff(admin, { actor: "assistant", origin: { surface: "assistant", sessionId: "ath_x" } }),
       ),
     ).rejects.toBeInstanceOf(PendingApprovalError);
-    expect(
-      await env.DB.prepare("SELECT state FROM core_invoice WHERE id = ?").bind(invoice.id).first(),
-    ).toEqual({ state: "draft" });
+    expect(await rawSql.first("SELECT state FROM core_invoice WHERE id = ?", invoice.id)).toEqual({
+      state: "draft",
+    });
   });
 
   it("goods are refused (they need a delivery), and so is a record whose price changed since", async () => {
@@ -651,11 +656,10 @@ describe("issuing an invoice starts its order (criterion 4)", () => {
     );
     expect(opened).toMatchObject({ amount: 9000, kind: "full" });
     expect(gw.checkouts.at(-1)).not.toHaveProperty("tax");
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.first(
       "SELECT tax_lines FROM core_order_checkout WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(kept).toEqual({ tax_lines: null });
     await providerPays(order.id);
     expect(await orderOf(invoice)).toMatchObject({ state: "paid", tax_amount: 818 });
@@ -674,11 +678,10 @@ describe("paying an invoice online (criteria 6 and 7)", () => {
       ["issued", null],
       ["payment_applied", "provider"],
     ]);
-    const granted = await env.DB.prepare(
+    const granted = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_order_grant WHERE order_id = ?",
-    )
-      .bind(invoice.orderId)
-      .first<{ n: number }>();
+      invoice.orderId,
+    );
     expect(granted?.n).toBe(2);
     expect(await held(ticket)).toEqual({ held: 0, taken: 2 });
   });
@@ -733,15 +736,15 @@ describe("numbering under concurrency (criterion 2, proof a)", () => {
     const refused = await refusal(issue(invoice.id));
     expect(refused.code).not.toBe("internal");
     expect(await counter()).toEqual(before);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT state, number, order_id FROM core_invoice WHERE id = ?",
-    )
-      .bind(invoice.id)
-      .first();
+      invoice.id,
+    );
     expect(row).toEqual({ state: "draft", number: null, order_id: null });
-    const orders = await env.DB.prepare("SELECT count(*) AS n FROM core_order WHERE invoice_id = ?")
-      .bind(invoice.id)
-      .first<{ n: number }>();
+    const orders = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_order WHERE invoice_id = ?",
+      invoice.id,
+    );
     expect(orders?.n).toBe(0);
     // Issued twice, the second is refused and takes nothing.
     const ok = await issued();
@@ -750,11 +753,13 @@ describe("numbering under concurrency (criterion 2, proof a)", () => {
     expect(await counter()).toEqual(again);
     // No order can be made for an invoice outside its issuing batch.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_order (id, person_id, email, currency, total, state, placed_as, created_at, updated_at, invoice_id) VALUES ('ord_fake', NULL, NULL, 'AUD', ?, 'pending', 'staff', ?, ?, ?)",
-      )
-        .bind(ok.total, TODAY, TODAY, ok.id)
-        .run(),
+        ok.total,
+        TODAY,
+        TODAY,
+        ok.id,
+      ),
     ).rejects.toThrow(/core_order_invoice|UNIQUE/);
   });
 });
@@ -793,7 +798,7 @@ describe("an issued invoice cannot be changed by any write path (criterion 3, pr
       "UPDATE core_order_line SET line_discount = 1 WHERE order_id = (SELECT order_id FROM core_invoice WHERE id = ?1)",
     ];
     for (const sql of raw) {
-      await expect(env.DB.prepare(sql).bind(invoice.id).run(), sql).rejects.toThrow();
+      await expect(rawSql.run(sql, invoice.id), sql).rejects.toThrow();
     }
     const after = await run<Invoice>("invoice.get", { id: invoice.id }, staff());
     expect(after).toMatchObject({ total: invoice.total, number: invoice.number, state: "issued" });
@@ -811,11 +816,11 @@ describe("an issued invoice cannot be changed by any write path (criterion 3, pr
       ],
     });
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_order_adjustment SET removed_at = ?, removed_by = 'x' WHERE order_id = ?",
-      )
-        .bind(TODAY, invoice.orderId)
-        .run(),
+        TODAY,
+        invoice.orderId,
+      ),
     ).rejects.toThrow(/core_order_adjustment_fixed/);
     const other = await run<{ id: string; lines: { id: string }[] }>(
       "order.start",
@@ -826,11 +831,12 @@ describe("an issued invoice cannot be changed by any write path (criterion 3, pr
       outside({ kind: "public" }, { integrations: runtime, events }),
     );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_order_adjustment (id, order_id, line_id, kind, source_object, source_id, amount, created_at) VALUES ('oad_fake', ?, NULL, 'prepaid', 'invoice', ?, 100, ?)",
-      )
-        .bind(other.id, invoice.id, TODAY)
-        .run(),
+        other.id,
+        invoice.id,
+        TODAY,
+      ),
     ).rejects.toThrow(/core_order_adjustment_pending/);
   });
 });
@@ -846,11 +852,10 @@ describe("a payment recorded on an invoice (criteria 7 and 8)", () => {
     const first = await recordPayment(invoice.id, 4_000);
     expect(first.invoice.state).toBe("part_paid");
     expect(await orderOf(invoice)).toMatchObject({ state: "part_paid", paid: 4_000 });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT method, recorded_kind, recorded_by, amount FROM core_order_payment WHERE event_id = ?",
-    )
-      .bind(first.paymentId)
-      .first();
+      first.paymentId,
+    );
     expect(row).toEqual({
       method: "recorded",
       recorded_kind: "transfer",
@@ -869,17 +874,15 @@ describe("a payment recorded on an invoice (criteria 7 and 8)", () => {
       ["payment_applied", invoice.total - 4_000, "recorded"],
     ]);
     // On the Person's timeline, and audited.
-    const post = await env.DB.prepare(
+    const post = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id WHERE l.record_id = ? AND a.subject LIKE 'Payment recorded%'",
-    )
-      .bind(personId)
-      .first<{ n: number }>();
+      personId,
+    );
     expect(post?.n).toBeGreaterThan(0);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'invoice.recordPayment' AND user_id = ?",
-    )
-      .bind(desk.id)
-      .first<{ n: number }>();
+      desk.id,
+    );
     expect(audit?.n).toBeGreaterThanOrEqual(2);
   });
 
@@ -1198,18 +1201,16 @@ describe("credit notes and refunds never give back more than was paid (proof c)"
       (await refusal(credit({ invoiceId: invoice.id, amount: { value: 1, taxRate: "gst" } })))
         .details.rule,
     ).toBe("credit_beyond_invoice");
-    const asked = await env.DB.prepare(
+    const asked = await rawSql.first<{ n: number }>(
       "SELECT sum(amount) AS n FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(invoice.orderId)
-      .first<{ n: number }>();
+      invoice.orderId,
+    );
     const paid = (await orderOf(invoice)).paid;
     expect(asked?.n).toBe(paid);
-    const credited = await env.DB.prepare(
+    const credited = await rawSql.first<{ n: number; tax: number }>(
       "SELECT sum(total) AS n, sum(tax_total) AS tax FROM core_credit_note WHERE invoice_id = ? AND state = 'issued'",
-    )
-      .bind(invoice.id)
-      .first<{ n: number; tax: number }>();
+      invoice.id,
+    );
     expect(credited).toEqual({ n: invoice.total, tax: invoice.taxTotal });
   });
 
@@ -1322,9 +1323,10 @@ describe("an approved act is what was approved (review item 1)", () => {
     );
     const out = await approve(ask);
     expect(out.results[0]?.status).not.toBe("applied");
-    const row = await env.DB.prepare("SELECT state, number, total FROM core_invoice WHERE id = ?")
-      .bind(drafted.id)
-      .first();
+    const row = await rawSql.first(
+      "SELECT state, number, total FROM core_invoice WHERE id = ?",
+      drafted.id,
+    );
     expect(row).toEqual({ state: "draft", number: null, total: drafted.total + 900_000 });
   });
 
@@ -1349,9 +1351,9 @@ describe("an approved act is what was approved (review item 1)", () => {
       staff(),
     );
     expect((await approve(ask)).results[0]?.status).not.toBe("applied");
-    expect(
-      await env.DB.prepare("SELECT state FROM core_invoice WHERE id = ?").bind(drafted.id).first(),
-    ).toEqual({ state: "draft" });
+    expect(await rawSql.first("SELECT state FROM core_invoice WHERE id = ?", drafted.id)).toEqual({
+      state: "draft",
+    });
   });
 
   it("every act that may wait for a person names the version read: without one it is refused", async () => {
@@ -1456,11 +1458,10 @@ describe("a credit note's refund that did not go through (review item 2)", () =>
     ).toBe("refund_not_owed");
     // Refunds wait in order at the gatekeeper (earlier tests' among them): all are approved,
     // and the provider confirms this order's.
-    const { results: waiting } = await env.DB.prepare(
+    const waiting = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_pending_action WHERE action_kind = 'payments.refund' AND status = 'pending' AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at, id",
-    )
-      .bind(new Date().toISOString())
-      .all<{ id: string }>();
+      new Date().toISOString(),
+    );
     await run("approval.approve", { actionIds: waiting.map((w) => w.id) }, staff());
     const sent = [...issuedSecond.refunds, ...again.refunds].map((r) => r.refundId);
     for (const [action, refund] of gw.refunds) {
@@ -1490,11 +1491,10 @@ describe("a credit note's refund that did not go through (review item 2)", () =>
       ).id,
     );
     // Its approval runs out, as one does on the ordinary path.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_pending_action SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(note.pending?.[0])
-      .run();
+      note.pending?.[0],
+    );
     const after = await run<CreditNote & { owedBack: number }>(
       "creditNote.get",
       { id: note.id },
@@ -1562,11 +1562,10 @@ describe("deleting an account or erasing the bill-to never cancels an invoice (r
     const invoice = await issue(drafted.id);
     await run("person.erase", { id: person }, context(admin));
     expect(await orderOf(invoice)).toMatchObject({ state: "pending", person_id: null });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT state, number, total, person_id, bill_to_name FROM core_invoice WHERE id = ?",
-    )
-      .bind(invoice.id)
-      .first();
+      invoice.id,
+    );
     expect(row).toMatchObject({
       state: "issued",
       number: invoice.number,
@@ -1593,11 +1592,10 @@ describe("payments all reversed: unpaid again (review item 4, the coordinator's 
     expect(await orderOf(invoice)).toMatchObject({ state: "pending", paid: 0 });
     // Paid again: it is granted once, not twice.
     const again = await recordPayment(invoice.id, invoice.total);
-    const grants = await env.DB.prepare(
+    const grants = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_order_grant WHERE order_id = ?",
-    )
-      .bind(invoice.orderId)
-      .first<{ n: number }>();
+      invoice.orderId,
+    );
     expect(grants?.n).toBe(2);
     await run(
       "invoice.reversePayment",
@@ -1644,18 +1642,17 @@ describe("the database holds an invoice's order (review item 6)", () => {
       "INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) VALUES ('orl_fake', ?1, 9, 'invoice', 'x', 'More', 1, 100, 100, '2026-01-01')",
       "INSERT OR REPLACE INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) SELECT id, order_id, position, object_type, record_id, title, quantity, 1, quantity, created_at FROM core_order_line WHERE order_id = ?1",
     ]) {
-      await expect(env.DB.prepare(sql).bind(order).run(), sql).rejects.toThrow();
+      await expect(rawSql.run(sql, order), sql).rejects.toThrow();
     }
-    const lines = await env.DB.prepare(
+    const lines = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_order_line WHERE order_id = ?",
-    )
-      .bind(order)
-      .first<{ n: number }>();
+      order,
+    );
     expect(lines?.n).toBe(invoice.lines.length);
   });
 });
 
-describe("issuing stays inside D1's limits (criterion 23)", () => {
+describe("issuing stays inside the limits (criterion 23)", () => {
   it("a 50-line invoice issues in a bounded number of statements, each binding fewer than 100 values", async () => {
     const lines = Array.from({ length: 50 }, (_, i) => ({
       description: `Line ${i}`,
@@ -1672,7 +1669,7 @@ describe("issuing stays inside D1's limits (criterion 23)", () => {
     );
     expect(out.state).toBe("issued");
     // One statement per line written (the order's lines), and some 31 reads and writes besides:
-    // 81 measured on 2026-11-26, well inside D1's 1,000.
+    // 81 measured on 2026-11-26, well inside the 1,000.
     expect(meter.bound.length).toBeLessThanOrEqual(90);
     expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
@@ -1719,57 +1716,7 @@ describe("the invoice's version moves with every money act (second review, item 
   });
 });
 
-describe("INSERT OR REPLACE cannot get round the guards (second review, item 3)", () => {
-  it("P8c: on an invoice's order, its lines, its adjustments, the invoice and its credit notes", async () => {
-    const invoice = await issued(undefined, {
-      lines: [
-        {
-          description: "Workshop",
-          unitPrice: 10_000,
-          discount: { kind: "amount", value: 500, reason: "Regular" },
-        },
-      ],
-    });
-    const order = invoice.orderId as string;
-    const note = await issueCredit(
-      (
-        await credit({
-          invoiceId: invoice.id,
-          amount: { value: 100, taxRate: "gst" },
-          settle: "reduce",
-        })
-      ).id,
-    );
-    for (const sql of [
-      "INSERT OR REPLACE INTO core_order (id, person_id, email, currency, total, state, placed_as, created_at, updated_at) VALUES (?1, NULL, NULL, 'AUD', 1, 'pending', 'staff', '2026-01-01', '2026-01-01')",
-      "INSERT OR REPLACE INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) SELECT id, order_id, 0, 'invoice', 'x', 'x', 1, 1, 1, created_at FROM core_order_line WHERE order_id = ?1",
-      "INSERT OR REPLACE INTO core_order_adjustment (id, order_id, line_id, kind, given_by, amount, created_at) SELECT id, order_id, line_id, 'staff', 'x', 1, created_at FROM core_order_adjustment WHERE order_id = ?1",
-    ]) {
-      await expect(env.DB.prepare(sql).bind(order).run(), sql).rejects.toThrow(
-        /core_order_invoice|core_order_adjustment_kept/,
-      );
-    }
-    for (const sql of [
-      "INSERT OR REPLACE INTO core_invoice SELECT * FROM core_invoice WHERE id = ?1",
-      "INSERT OR REPLACE INTO core_invoice_line SELECT * FROM core_invoice_line WHERE invoice_id = ?1",
-    ]) {
-      await expect(env.DB.prepare(sql).bind(invoice.id).run(), sql).rejects.toThrow();
-    }
-    for (const sql of [
-      "INSERT OR REPLACE INTO core_credit_note SELECT * FROM core_credit_note WHERE id = ?1",
-      "INSERT OR REPLACE INTO core_credit_note_line SELECT * FROM core_credit_note_line WHERE credit_note_id = ?1",
-    ]) {
-      await expect(env.DB.prepare(sql).bind(note.id).run(), sql).rejects.toThrow();
-    }
-    expect(await orderOf(invoice)).toMatchObject({ invoice_id: invoice.id, total: invoice.total });
-    const lines = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_order_line WHERE order_id = ?",
-    )
-      .bind(order)
-      .first<{ n: number }>();
-    expect(lines?.n).toBe(1);
-  });
-
+describe("an invoice's order (second review, item 9)", () => {
   it("only an invoice's order moves back to pending (second review, item 9)", async () => {
     const shop = await run<{ id: string }>(
       "order.start",
@@ -1779,17 +1726,15 @@ describe("INSERT OR REPLACE cannot get round the guards (second review, item 3)"
       },
       outside({ kind: "public" }, { integrations: runtime, events }),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_order SET state = 'paid', paid = total, version = version + 1 WHERE id = ?",
-    )
-      .bind(shop.id)
-      .run();
+      shop.id,
+    );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_order SET state = 'pending', paid = 0, version = version + 1 WHERE id = ?",
-      )
-        .bind(shop.id)
-        .run(),
+        shop.id,
+      ),
     ).rejects.toThrow(/core_order_invoice/);
   });
 });
@@ -1815,11 +1760,11 @@ describe("a refund that may have reached the provider is asked again as the same
     const { invoice, note, amount } = await creditedOnline();
     const first = (note.refunds[0] as { refundId: string }).refundId;
     // Approved; the provider makes the refund, then the gatekeeper's answer fails.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_pending_action SET status = 'failed', decided_at = ? WHERE id = ?",
-    )
-      .bind(new Date().toISOString(), note.pending?.[0])
-      .run();
+      new Date().toISOString(),
+      note.pending?.[0],
+    );
     const owed = await run<CreditNote>("creditNote.get", { id: note.id }, staff());
     expect(owed.refunds[0]).toMatchObject({ state: "owed", why: "failed" });
     const again = await run<CreditNote & { pending: string[] }>(
@@ -1854,20 +1799,19 @@ describe("a refund that may have reached the provider is asked again as the same
     const { note } = await creditedOnline();
     const first = (note.refunds[0] as { refundId: string }).refundId;
     const old = new Date(Date.now() - 6 * 86_400_000).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_pending_action SET status = 'applied', decided_at = ? WHERE id = ?",
-    )
-      .bind(old, note.pending?.[0])
-      .run();
+      old,
+      note.pending?.[0],
+    );
     const owed = await run<CreditNote>("creditNote.get", { id: note.id }, staff());
     expect(owed.refunds[0]).toMatchObject({ state: "owed", why: "unconfirmed" });
     await runRefundsDue(db, { integrations: runtime });
     await runRefundsDue(db, { integrations: runtime });
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key LIKE ?",
-    )
-      .bind(`credit_note.refund_unconfirmed:%`)
-      .first<{ n: number }>();
+      `credit_note.refund_unconfirmed:%`,
+    );
     expect(told?.n).toBeGreaterThan(0);
     const again = await run<CreditNote>("creditNote.askRefundAgain", { id: note.id }, staff(desk));
     expect(again.refunds[0]).toMatchObject({ refundId: first, attempt: 2, state: "asked" });

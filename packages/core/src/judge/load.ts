@@ -1,7 +1,7 @@
-// Reading the judge's admin layer from D1 (core_settings `judge_settings`). Apart from the rest of
+// Reading the judge's admin layer from the database (core_settings `judge_settings`). Apart from the rest of
 // the judge so that plain-Node eval runners can import `@composable-os/core/judge` without the
 // database's Worker types.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import {
   EMPTY_JUDGE_SETTINGS,
@@ -19,7 +19,7 @@ export async function loadJudgeSettings(db: Kysely<CoreDatabase>): Promise<Judge
     .executeTakeFirst();
   if (!row) return EMPTY_JUDGE_SETTINGS;
   try {
-    const value = JSON.parse(row.value) as { placements?: unknown };
+    const value = jsonColumnOf<{ placements?: unknown }>(db, row.value);
     return { placements: parsePlacementLayer(value.placements ?? {}) };
   } catch {
     return EMPTY_JUDGE_SETTINGS;

@@ -163,3 +163,10 @@ is read through the seam first (its `rec_*` view), then its table for the column
 out and its lines (review of PR #460: step 2's table map is left for writes only, and the seam test lists these
 reads). The event log's rows for payments,
 credits, refunds confirmed, paid back and void are written by those steps.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock").

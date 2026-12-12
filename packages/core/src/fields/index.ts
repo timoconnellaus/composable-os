@@ -29,7 +29,7 @@ export const CORE_OBJECTS = {
 export type CoreObjectName = keyof typeof CORE_OBJECTS;
 
 /**
- * Extension objects, and core objects with extension fields appended, by name. Set from D1 by
+ * Extension objects, and core objects with extension fields appended, by name. Set from the database by
  * `refreshSchemaRegistry` (extensions/registry.ts), which the pipeline calls at the start of every
  * invocation, so lookups in handlers see the deployment's current schema.
  */

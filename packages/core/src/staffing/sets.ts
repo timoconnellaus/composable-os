@@ -1,7 +1,7 @@
 // Set-based reads for the roster's screens and the import's dry run (stage 45 step 7, ADR 0629): the
 // same facts as the per-person checks in index.ts (claims, unavailability, qualifications, profiles,
 // titles), read once for every person and the whole range an answer covers, then checked in memory.
-// A D1 invocation may run at most 1,000 queries (ADRs 0240, 0435 and 0448), so an answer over many
+// An invocation may run at most 1,000 queries (ADRs 0240, 0435 and 0448), so an answer over many
 // people or dates must never read per person or per date.
 //
 // The rules are the same functions as the writes': a clash is a claim that overlaps (half-open

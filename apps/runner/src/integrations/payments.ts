@@ -14,14 +14,13 @@ import {
   SYSTEM_USER,
   sweepSubscriptions,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { appOrigin } from "../notifications/deliver.ts";
 import { integrationRuntime } from "./runtime.ts";
 
 /** What applying a payment event needs here: the database, events, the integration host. */
 export function paymentEventDeps(env: Env, clock?: () => Date): PaymentEventDeps {
   return {
-    crm: createCrmDb(env.DB),
+    crm: env.DB,
     integrations: integrationRuntime(env),
     ...(env.AUTOMATION_EVENTS ? { events: queueEventSink(env.AUTOMATION_EVENTS) } : {}),
     floor: parseFloor(env.APPROVAL_FLOOR),

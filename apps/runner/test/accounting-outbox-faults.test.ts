@@ -17,7 +17,7 @@ import {
   runAccounting,
   STALE_MS,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -37,6 +37,7 @@ import {
   transferEntry,
   writesAt,
 } from "./accounting-fixture.ts";
+import { rawSql } from "./database.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const NOW = "2026-11-26T03:00:00.000Z";
@@ -55,11 +56,11 @@ const HELD_NOTICE = "Entries are held back from the books";
 
 /** The runner's own audit rows for an entry and an event. */
 async function audited(postId: string, event: string): Promise<number> {
-  const row = await env.DB.prepare(
-    "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.run' AND json_extract(input, '$.post') = ? AND json_extract(input, '$.event') = ?",
-  )
-    .bind(postId, event)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(
+    "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.run' AND input ->> 'post' = ? AND input ->> 'event' = ?",
+    postId,
+    event,
+  );
   return row?.n ?? 0;
 }
 
@@ -127,9 +128,7 @@ describe("a write the host knows was applied", () => {
     ).toBe("conflict");
     // The database refuses it too.
     await expect(
-      env.DB.prepare("UPDATE core_accounting_post SET state = 'queued' WHERE id = ?")
-        .bind(q.id)
-        .run(),
+      rawSql.run("UPDATE core_accounting_post SET state = 'queued' WHERE id = ?", q.id),
     ).rejects.toThrow(/core_accounting_post_applied/);
   }, 120_000);
 });
@@ -216,11 +215,10 @@ describe("a call that hangs", () => {
       fault: async (point) => {
         // Another run took the entry meanwhile: its claim counts the next attempt.
         if (point === "sent") {
-          await env.DB.prepare(
+          await rawSql.run(
             "UPDATE core_accounting_post SET attempts = attempts + 1 WHERE id = ?",
-          )
-            .bind(q.id)
-            .run();
+            q.id,
+          );
         }
       },
     });
@@ -289,10 +287,8 @@ describe("a person's details", () => {
     expect(contact.contacts.find((c) => c.reference === q.reference)?.name).toBe("Probe Pty Ltd");
     expect(row.request).not.toContain("Probe Pty");
     expect(row.body).not.toContain("Probe Pty");
-    expect(JSON.parse(row.request ?? "{}")).toMatchObject({ name: { detail: "name" } });
-    await env.DB.prepare("UPDATE core_accounting_post SET detail = NULL WHERE id = ?")
-      .bind(q.id)
-      .run();
+    expect(jsonColumn(row.request ?? "{}")).toMatchObject({ name: { detail: "name" } });
+    await rawSql.run("UPDATE core_accounting_post SET detail = NULL WHERE id = ?", q.id);
     expect((await post(q.id)).detail).toBeNull();
   });
 });
@@ -302,15 +298,24 @@ describe("an entry left waiting in Approvals", () => {
     const set = newId("changeSet");
     const id = newId("pendingAction");
     const at = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'automation', '{}', ?, ?)",
-      ).bind(set, b.admin.id, at, at),
-      env.DB.prepare(
+        set,
+        b.admin.id,
+        at,
+        at,
+      ),
+      rawSql.statement(
         `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
            user_id, origin, preview, simulated, created_at, expires_at)
          VALUES (?, ?, 'outbound', 'outbound', '{}', 'test', 'automation', ?, '{}', '[]', '{}', ?, ?)`,
-      ).bind(id, set, b.admin.id, at, "2099-01-01T00:00:00.000Z"),
+        id,
+        set,
+        b.admin.id,
+        at,
+        "2099-01-01T00:00:00.000Z",
+      ),
     ]);
     return id;
   }
@@ -359,9 +364,7 @@ describe("an entry left waiting in Approvals", () => {
       ],
       purpose: "accounting",
     });
-    await env.DB.prepare("UPDATE core_pending_action SET status = 'applied' WHERE id = ?")
-      .bind(actionId)
-      .run();
+    await rawSql.run("UPDATE core_pending_action SET status = 'applied' WHERE id = ?", actionId);
     await runAt(minutes(NOW, 1));
     await runAt(minutes(NOW, 2));
     expect(await post(q.id)).toMatchObject({ state: "sent" });
@@ -373,9 +376,10 @@ describe("an entry left waiting in Approvals", () => {
     const q = await queue(summaryEntry(b, "2026-11-20"));
     await runAt(NOW, { integrations: reviewed(actionId) });
     await op("accounting.post.skip", { id: q.id, reason: "Entered by hand" }, b.admin);
-    const action = await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-      .bind(actionId)
-      .first<{ status: string }>();
+    const action = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_pending_action WHERE id = ?",
+      actionId,
+    );
     expect(action?.status).toBe("rejected");
     expect((await post(q.id)).state).toBe("skipped");
   });
@@ -389,11 +393,10 @@ describe("a raced retry or skip", () => {
       op("accounting.post.skip", { id: q.id, reason: "two" }, b.admin),
     ]);
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
-    const audits = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.post.skip' AND outcome = 'ok' AND input LIKE ?",
-    )
-      .bind(`%${q.id}%`)
-      .first<{ n: number }>();
+    const audits = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.post.skip' AND outcome = 'ok' AND CAST(input AS text) LIKE ?",
+      `%${q.id}%`,
+    );
     expect(audits?.n).toBe(1);
   });
 });
@@ -440,17 +443,18 @@ describe("a change of books", () => {
       );
       expect(await post(old.id)).toMatchObject({ state: "skipped" });
       // The old books' entries are not work (the new books' daily pass aside).
-      await env.DB.prepare("UPDATE core_accounting_settings SET daily_date = '2099-12-31'").run();
-      expect(await accountingDue(createCrmDb(env.DB).query, NOW)).toBe(false);
+      await rawSql.run("UPDATE core_accounting_settings SET daily_date = '2099-12-31'");
+      expect(await accountingDue(env.DB.query, NOW)).toBe(false);
       // Even one left queued for other books (as before this rule) is no work for these.
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_accounting_post (id, connection_id, kind, source_kind, source_id, reference, carries_date, belongs_date, state, created_at, updated_at) VALUES (?, 'con_elsewhere', 'summary', 'day', 'x', 'cos:summary:elsewhere:1', '2026-11-20', '2026-11-20', 'queued', ?, ?)",
-      )
-        .bind(newId("accountingPost"), NOW, NOW)
-        .run();
-      expect(await accountingDue(createCrmDb(env.DB).query, NOW)).toBe(false);
+        newId("accountingPost"),
+        NOW,
+        NOW,
+      );
+      expect(await accountingDue(env.DB.query, NOW)).toBe(false);
       const again = await queuePost(
-        createCrmDb(env.DB).query,
+        env.DB.query,
         {
           ...summaryEntry(b, "2026-11-20", { sourceId: "changeday" }),
           connectionId: second.connection.id,
@@ -493,15 +497,15 @@ describe("one run, with dependencies", () => {
       const first = await queue(summaryEntry(b, "2026-11-20", { net: 1000 + i * 10 }));
       await queue(summaryEntry(b, "2026-11-20", { net: 2000 + i * 10, dependsOn: first.id }));
     }
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     const result = await runAccounting({
-      db: createCrmDb(meter.db).query,
+      db: meter.db.query,
       integrations,
       clock: () => new Date(NOW),
     });
     expect(result.sent).toBe(25);
     // 25 sends, about half of them waiting on the one before and sent right after it: 99 on
-    // 2026-11-26 (86 with no dependencies), far inside D1's 1,000 a Worker invocation.
+    // 2026-11-26 (86 with no dependencies), far inside 1,000 a Worker invocation.
     expect(meter.statements.length).toBeLessThanOrEqual(120);
   }, 120_000);
 });

@@ -205,3 +205,8 @@ the instance and marks the run `cancelled`.
   Those hourly reads still grow with their tables until each has an index (the doc's "left").
   `apps/runner/test/idle-minute-cost.test.ts` holds the tick to no write; and, off the hour, to no
   full table scan and a few rows a statement with rows on file that are not due.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

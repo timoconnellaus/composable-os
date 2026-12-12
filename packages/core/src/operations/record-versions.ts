@@ -27,8 +27,11 @@
 // person who approves must hold it too, and be a person (operations/approval.ts). The request
 // shows what would go live against what is live, and applies only while the working copy is
 // exactly what was asked for.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { type CompiledQuery, sql } from "kysely";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -60,6 +63,7 @@ import type { StageCache } from "../records/stages.ts";
 import {
   createRecord,
   loadRecord,
+  type ReferenceCache,
   recordSchema,
   requireExtensionObject,
   updateRecord,
@@ -169,14 +173,14 @@ interface VersionRow {
 
 const summaryOf = (row: VersionRow) => ({
   version: Number(row.version),
-  current: Number(row.current) === 1,
+  current: flag(row.current),
   publishedAt: row.published_at,
   publishedBy: row.published_by,
   requestedBy: row.requested_by,
   requestedVia: row.requested_via,
   note: row.note,
   bytes: Number(row.bytes),
-  readAgain: row.read_again === null ? null : Number(row.read_again) === 1,
+  readAgain: row.read_again === null ? null : flag(row.read_again),
 });
 
 export const recordPublish = defineOperation({
@@ -440,6 +444,8 @@ export const recordPublishDue = defineOperation({
   risk: "write",
   // Only what a person scheduled (or approved scheduling) is published here: no input names a
   // record or its content.
+  // A person's scheduled publish, carried out (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => ({ count: output.published.length, dropped: output.dropped }),
@@ -459,7 +465,7 @@ export const recordPublishDue = defineOperation({
       const version = await nextVersion(ctx, object.name, due.record_id);
       // Scheduled before the object asked anyone to confirm: it asks (ADR 0702).
       const readAgain = object.publishable.acknowledge
-        ? due.read_again === null || Number(due.read_again) === 1
+        ? due.read_again === null || flag(due.read_again)
         : null;
       ctx.write(
         ...publishWrites(object, due.record_id, version, due, {
@@ -479,7 +485,7 @@ export const recordPublishDue = defineOperation({
           object,
           due.record_id,
           version,
-          { ...record.values, ...(JSON.parse(due.content) as Record<string, unknown>) },
+          { ...record.values, ...(jsonColumn(due.content) as Record<string, unknown>) },
           readAgain,
         )),
       );
@@ -550,7 +556,7 @@ export const recordVersion = defineOperation({
     const row = await readVersion(ctx, object.name, input.id, input.version);
     return {
       ...summaryOf(row),
-      values: JSON.parse(row.content ?? "{}") as Record<string, unknown>,
+      values: jsonColumn(row.content ?? "{}") as Record<string, unknown>,
     };
   },
 });
@@ -561,7 +567,7 @@ async function readVersion(
   id: string,
   version: number | undefined,
 ): Promise<VersionRow> {
-  const which = version === undefined ? sql`current = 1` : sql`version = ${version}`;
+  const which = version === undefined ? sql`current` : sql`version = ${version}`;
   const rows = await sql<VersionRow>`
     SELECT version, current, content, bytes, published_at, published_by, requested_by,
       requested_via, note, read_again
@@ -600,18 +606,18 @@ export const recordCompareVersions = defineOperation({
   async handler(input, ctx) {
     const object = requirePublishable(input.object);
     const record = await requireRecord(ctx, object, input.id);
-    const from = JSON.parse(
+    const from = jsonColumn<Record<string, unknown>>(
       (await readVersion(ctx, object.name, input.id, input.from)).content ?? "{}",
-    ) as Record<string, unknown>;
+    );
     const to =
       input.to === undefined
         ? Object.fromEntries(object.publishable.content.map((f) => [f, record.values[f] ?? null]))
-        : (JSON.parse(
+        : jsonColumn<Record<string, unknown>>(
             (await readVersion(ctx, object.name, input.id, input.to)).content ?? "{}",
-          ) as Record<string, unknown>);
+          );
     const fields = [...new Set([...object.publishable.content, ...Object.keys(from)])];
     const changes = fields
-      .filter((f) => JSON.stringify(from[f] ?? null) !== JSON.stringify(to[f] ?? null))
+      .filter((f) => sortedJson(from[f] ?? null) !== sortedJson(to[f] ?? null))
       .map((field) => ({ field, before: from[field] ?? null, after: to[field] ?? null }));
     return { from: input.from, to: input.to ?? null, changes };
   },
@@ -632,9 +638,13 @@ export const recordRestoreVersion = defineOperation({
     const object = requirePublishable(input.object);
     await requireRecord(ctx, object, input.id);
     const row = await readVersion(ctx, object.name, input.id, input.version);
-    const stored = JSON.parse(row.content ?? "{}") as Record<string, unknown>;
+    const stored = jsonColumn(row.content ?? "{}") as Record<string, unknown>;
     const content = new Set(object.publishable.content);
-    const values = Object.fromEntries(Object.entries(stored).filter(([f]) => content.has(f)));
+    // In the object's order, not the stored one: Postgres's jsonb keeps keys in its own order, and
+    // the first field refused names the refusal.
+    const values = Object.fromEntries(
+      object.publishable.content.filter((f) => Object.hasOwn(stored, f)).map((f) => [f, stored[f]]),
+    );
     const skipped = Object.keys(stored).filter((f) => !content.has(f));
     await updateRecord(ctx, object, input.id, values);
     return ctx.afterCommit(async () => ({
@@ -668,10 +678,12 @@ export const recordCreateMany = defineOperation({
   async handler(input, ctx) {
     const object = requireExtensionObject(input.object);
     const cache: StageCache = new Map();
+    // The records' references are read once for the call, not once a record (ReferenceCache).
+    const references: ReferenceCache = new Map();
     const ids: string[] = [];
     for (const [index, values] of input.records.entries()) {
       try {
-        ids.push(await createRecord(ctx, object, values, { cache }));
+        ids.push(await createRecord(ctx, object, values, { cache, references }));
       } catch (error) {
         if (error instanceof ValidationError) {
           throw new ValidationError(`Record ${index}: ${error.message}`, {

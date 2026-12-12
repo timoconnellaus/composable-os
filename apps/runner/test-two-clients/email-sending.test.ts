@@ -21,10 +21,9 @@ import {
   signInMailCall,
   staffInviteEmail,
 } from "@composable-os/core";
-import { CORE_SCHEMA_VERSION, createCrmDb, type Migration } from "@composable-os/db";
-import type { ClientDb } from "@composable-os/db/client-db";
 import { gatekeeperOffered } from "@composable-os/db/client-entries";
 import { environmentFor, REGISTRY_REFRESH_MS } from "@composable-os/db/client-environment";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import type { ClientId } from "@composable-os/db/registry";
 import {
   addSenderDomain,
@@ -42,16 +41,21 @@ import {
   setUpTwoClients,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import {
+  asD1,
+  makeTwoClientDatabase,
+  twoClientRegistryDb,
+} from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { inClientScope } from "../src/client-scope.ts";
-import { extensionHost } from "../src/index.ts";
 import { availableVendors, integrationRuntime } from "../src/integrations/runtime.ts";
 import { clientSenderDomains, senderOptions } from "../src/integrations/senders.ts";
 import { runNotificationCron } from "../src/notifications/deliver.ts";
+import { extensionHost } from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const host = env as unknown as Env & {
-  REGISTRY: D1Database;
+  REGISTRY: RegistryStatements;
   TEST_EMAIL_OUTBOX: { list(): Promise<OutboxMessage[]> };
 };
 
@@ -77,9 +81,10 @@ async function adminIn(clientEnvironment: Env): Promise<ActingUser> {
   const id = newId("user");
   const email = `admin-${id}@staff.test`;
   const now = new Date().toISOString();
-  await clientEnvironment.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
+  await asD1(clientEnvironment.DB)
+    .prepare(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    )
     .bind(id, email, now, now)
     .run();
   return { id, email, name: "Admin", role: "admin" };
@@ -92,7 +97,7 @@ function client(clientEnvironment: Env, admin: ActingUser) {
     actor: "human",
     user: admin,
     origin: { surface: "ui" },
-    db: createCrmDb(clientEnvironment.DB),
+    db: clientEnvironment.DB,
     integrations,
     extensionHost: extensionHost(clientEnvironment),
   });
@@ -213,7 +218,7 @@ describe("gym-a's mail", () => {
   });
 
   it("sends a customer's sign-in code from gym-a's domain, with nothing of gym-b's", async () => {
-    const target = await customerCodeTarget(createCrmDb(clientA.env.DB).query);
+    const target = await customerCodeTarget(clientA.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("customer.test");
     await sendCustomerCode(
@@ -237,7 +242,7 @@ describe("gym-a's mail", () => {
     // As the app's host mail makes it on a many-client host: the link from the client's
     // environment (APP_ORIGIN, its staff hostname), never the request's.
     expect(clientA.env.APP_ORIGIN).toBe(`https://${a.hostname}`);
-    const target = await customerCodeTarget(createCrmDb(clientA.env.DB).query);
+    const target = await customerCodeTarget(clientA.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("new-staff.test");
     const outcome = await sendEmail(
@@ -246,9 +251,10 @@ describe("gym-a's mail", () => {
       { to, ...staffInviteEmail("The CRM", "Admin", `${clientA.env.APP_ORIGIN}/sign-in`) },
     );
     expect(outcome.status).toBe("pending");
-    const pending = await clientA.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-    )
+    const pending = await asD1(clientA.env.DB)
+      .prepare(
+        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      )
       .bind(connectionA)
       .first<{ id: string }>();
     await clientA.op("approval.approve", { actionIds: [pending?.id] });
@@ -272,7 +278,7 @@ describe("gym-a's routine mail", () => {
     const title = `Notice ${crypto.randomUUID().slice(0, 8)}`;
     await inClientScope(clientA.env, async () => {
       const plan = await notifyStatements(
-        createCrmDb(clientA.env.DB).query,
+        clientA.env.DB.query,
         {
           to: [{ userId: member.id }],
           type: "system.message",
@@ -283,14 +289,13 @@ describe("gym-a's routine mail", () => {
         },
         new Date().toISOString(),
       );
-      await createCrmDb(clientA.env.DB).batch(plan.statements);
+      await clientA.env.DB.batch(plan.statements);
       const report = await runNotificationCron(clientA.env, new Date(Date.now() + 31_000));
       expect(report.notifications).toEqual([{ key: expect.any(String), status: "pending" }]);
     });
     // It waits for review (no internal domains here); approving it sends it.
-    const pending = await clientA.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
-    )
+    const pending = await asD1(clientA.env.DB)
+      .prepare("SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'")
       .bind(connectionA)
       .first<{ id: string }>();
     expect(pending?.id).toBeTruthy();
@@ -309,7 +314,7 @@ describe("gym-b's mail", () => {
     await clientB.op("connection.bindResource", { id, url: senderUrl("desk@mail.gym-b.test") });
     await clientB.op("customer.settings.update", { emailConnectionId: id });
     await clientB.op("outbound.setAutoApprove", { tag: "email.signin", enabled: true });
-    const target = await customerCodeTarget(createCrmDb(clientB.env.DB).query);
+    const target = await customerCodeTarget(clientB.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("customer.test");
     await sendCustomerCode(
@@ -353,7 +358,7 @@ describe("once the operator unverifies gym-a's only sender domain", () => {
   it("offers gym-a no email sending, and its gatekeeper binds, sends and applies nothing", async () => {
     // Made while gym-a had its domain: a connection with no sender yet, and an invite waiting.
     const unbound = await emailConnection(clientA);
-    const target = await customerCodeTarget(createCrmDb(clientA.env.DB).query);
+    const target = await customerCodeTarget(clientA.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     const to = someone("later.test");
     await sendEmail(
@@ -361,15 +366,17 @@ describe("once the operator unverifies gym-a's only sender domain", () => {
       target.target,
       { to, ...staffInviteEmail("The CRM", "Admin", `${clientA.env.APP_ORIGIN}/sign-in`) },
     );
-    const pending = await clientA.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-    )
+    const pending = await asD1(clientA.env.DB)
+      .prepare(
+        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      )
       .bind(connectionA)
       .first<{ id: string }>();
     const domain = "mail.gym-a.test";
-    await host.REGISTRY.prepare(
-      "UPDATE registry_sender_domains SET verified = 0, verified_at = NULL WHERE domain = ?",
-    )
+    await twoClientRegistryDb(host)
+      .prepare(
+        "UPDATE registry_sender_domains SET verified = FALSE, verified_at = NULL WHERE domain = ?",
+      )
       .bind(domain)
       .run();
     try {
@@ -413,9 +420,10 @@ describe("once the operator unverifies gym-a's only sender domain", () => {
       expect(said).toMatch(/no verified sender domain/);
       expect(await outboxTo(to)).toEqual([]);
     } finally {
-      await host.REGISTRY.prepare(
-        "UPDATE registry_sender_domains SET verified = 1, verified_at = '2026-11-27T00:00:00Z' WHERE domain = ?",
-      )
+      await twoClientRegistryDb(host)
+        .prepare(
+          "UPDATE registry_sender_domains SET verified = TRUE, verified_at = '2026-11-27T00:00:00Z' WHERE domain = ?",
+        )
         .bind(domain)
         .run();
     }
@@ -430,10 +438,6 @@ describe("once the operator unverifies gym-a's only sender domain", () => {
 // write the registry, so gym-a's and gym-b's rows stay as the other tests need them.
 describe("a client paused, then removed, by the operator", () => {
   const c = { id: "gym-c-stopped", hostname: "gym-c-stopped.test", domain: "mail.gym-c.test" };
-  const bindings = env as unknown as {
-    OPERATOR_CLIENT_DB: DurableObjectNamespace<ClientDb>;
-    TEST_MIGRATIONS: Migration[];
-  };
   /** Past the directory's stamp check: a running host has read the registry's change. */
   const afterRefresh = () =>
     new Promise((resolve) => setTimeout(resolve, REGISTRY_REFRESH_MS + 500));
@@ -442,18 +446,17 @@ describe("a client paused, then removed, by the operator", () => {
   let connectionC: string;
 
   beforeAll(async () => {
-    await addClientRows(host.REGISTRY, {
+    await addClientRows(twoClientRegistryDb(host), {
       id: c.id,
       environment: "live",
       tier: "standard",
       hostnames: [{ hostname: c.hostname, surface: "staff" }],
     });
-    const operator = bindings.OPERATOR_CLIENT_DB;
-    await operator.get(operator.idFromName(c.id)).migrate(bindings.TEST_MIGRATIONS);
-    await recordSchemaVersion(host.REGISTRY, c.id as ClientId, CORE_SCHEMA_VERSION);
-    await addSenderDomain(host.REGISTRY, c.id, c.domain);
-    await verifySenderDomain(host.REGISTRY, c.id, c.domain);
-    await setClientStatus(host.REGISTRY, c.id as ClientId, "active");
+    const version = await makeTwoClientDatabase(host, c.id);
+    await recordSchemaVersion(twoClientRegistryDb(host), c.id as ClientId, version);
+    await addSenderDomain(twoClientRegistryDb(host), c.id, c.domain);
+    await verifySenderDomain(twoClientRegistryDb(host), c.id, c.domain);
+    await setClientStatus(twoClientRegistryDb(host), c.id as ClientId, "active");
     // The runner's objects read the registry at their next stamp check, as a running host does.
     await afterRefresh();
     const cEnv = await clientEnv(c.id, freshHost());
@@ -469,7 +472,7 @@ describe("a client paused, then removed, by the operator", () => {
   });
 
   const signInCode = async (from: Client, to: string) => {
-    const target = await customerCodeTarget(createCrmDb(from.env.DB).query);
+    const target = await customerCodeTarget(from.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     await sendCustomerCode(
       signInMailCall(from.integrations, "system.customer-mail"),
@@ -490,7 +493,7 @@ describe("a client paused, then removed, by the operator", () => {
 
   it("sends nothing while paused, a send queued before included, and sends again once resumed", async () => {
     const queuedTo = someone("paused.test");
-    const target = await customerCodeTarget(createCrmDb(clientC.env.DB).query);
+    const target = await customerCodeTarget(clientC.env.DB.query);
     if ("problem" in target) throw new Error(target.problem);
     await sendEmail(
       hostMailCall(clientC.integrations, "Admin invited a staff member", STAFF_MAIL_ORIGIN),
@@ -500,13 +503,14 @@ describe("a client paused, then removed, by the operator", () => {
         ...staffInviteEmail("The CRM", "Admin", `${clientC.env.APP_ORIGIN}/sign-in`),
       },
     );
-    const pending = await clientC.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-    )
+    const pending = await asD1(clientC.env.DB)
+      .prepare(
+        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      )
       .bind(connectionC)
       .first<{ id: string }>();
     expect(pending?.id).toBeTruthy();
-    expect(await setClientStatus(host.REGISTRY, c.id as ClientId, "paused")).toBe(true);
+    expect(await setClientStatus(twoClientRegistryDb(host), c.id as ClientId, "paused")).toBe(true);
     try {
       // No entry serves it: a fresh environment is refused.
       expect(await environmentFor(freshHost(), c.id)).toMatchObject({
@@ -526,7 +530,7 @@ describe("a client paused, then removed, by the operator", () => {
       expect(await outboxTo(to)).toEqual([]);
       expect(await outboxTo(queuedTo)).toEqual([]);
     } finally {
-      await setClientStatus(host.REGISTRY, c.id as ClientId, "active");
+      await setClientStatus(twoClientRegistryDb(host), c.id as ClientId, "active");
     }
     await afterRefresh();
     const to = someone("resumed.test");
@@ -535,8 +539,10 @@ describe("a client paused, then removed, by the operator", () => {
   }, 60_000);
 
   it("sends nothing once removed, and its sender domain goes with it", async () => {
-    await removeClientRows(host.REGISTRY, c.id as ClientId);
-    expect((await listSenderDomains(host.REGISTRY)).map((d) => d.domain)).not.toContain(c.domain);
+    await removeClientRows(twoClientRegistryDb(host), c.id as ClientId);
+    expect((await listSenderDomains(twoClientRegistryDb(host))).map((d) => d.domain)).not.toContain(
+      c.domain,
+    );
     expect(await environmentFor(freshHost(), c.id)).toMatchObject({
       served: false,
       refused: "unknown",

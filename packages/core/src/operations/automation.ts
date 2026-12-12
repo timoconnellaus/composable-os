@@ -7,7 +7,7 @@
 // replaying and cancelling runs is `records:write`; the kill switch is human admins only and
 // never reachable over MCP. Runs execute in cos-runner, reached through `ctx.automationHost`.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonRows } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { AutomationManifest, ExtensionManifest } from "@composable-os/sdk";
@@ -68,10 +68,11 @@ function host(ctx: HandlerContext): AutomationHost {
   return ctx.automationHost;
 }
 
-function parse<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+/** A JSON column (parsed `jsonb`) or JSON text, else the fallback. */
+function parse<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
   try {
-    return JSON.parse(text) as T;
+    return jsonColumn<T>(value);
   } catch {
     return fallback;
   }
@@ -174,7 +175,7 @@ async function runStats(db: Kysely<CoreDatabase>, ids: readonly string[], now: s
     .select([
       "automation_id",
       sql<number>`count(*)`.as("runs"),
-      sql<number>`sum(status = 'failed')`.as("errors"),
+      sql<number>`count(*) FILTER (WHERE status = 'failed')`.as("errors"),
       sql<string>`max(started_at)`.as("last"),
     ])
     .where("automation_id", "in", jsonList([...ids]))
@@ -187,9 +188,11 @@ async function runStats(db: Kysely<CoreDatabase>, ids: readonly string[], now: s
         .selectFrom("core_automation_runs")
         .select(["automation_id", "status", "started_at"])
         .where(
-          sql<boolean>`(automation_id, started_at) IN (SELECT key, value FROM json_each(${JSON.stringify(
-            Object.fromEntries(rows.map((r) => [r.automation_id, r.last])),
-          )}))`,
+          // Each automation's latest run: (id, instant) pairs as one bound JSON array.
+          sql<boolean>`(automation_id, started_at) IN (SELECT j.value ->> 0, ${sql`CAST(j.value ->> 1 AS timestamptz)`} FROM ${jsonRows(
+            db,
+            rows.map((r) => [r.automation_id, r.last]),
+          )})`,
         )
         .execute()
     : [];
@@ -331,8 +334,10 @@ export const automationGet = defineOperation({
         .selectFrom("core_automation_runs")
         .select("report")
         .where("automation_id", "=", row.id)
-        .where(sql<boolean>`test = 1`)
+        // The flag as a boolean, as the partial index core_automation_runs_test_idx writes it.
+        .where(sql<boolean>`test`)
         .orderBy("started_at", "desc")
+        .orderBy("id", "desc")
         .limit(1)
         .executeTakeFirst(),
       row.installed_by
@@ -614,7 +619,7 @@ async function toRunItems(db: Kysely<CoreDatabase>, rows: RunRow[]): Promise<Run
             title: titles.get(`${r.record_object}:${r.record_id}`) ?? null,
           }
         : null,
-    test: r.test === 1,
+    test: flag(r.test),
     depth: r.depth,
     steps: parse<unknown[]>(r.steps, []),
     writes: r.writes,

@@ -12,6 +12,8 @@
 //
 // The idempotency key is the event row id (plus the activity id), so a re-polled event starts
 // nothing twice.
+
+import { jsonColumn } from "@composable-os/db";
 import type { AutomationEvent } from "@composable-os/sdk";
 import type { EventOrigin, IntegrationEventMessage, RunCandidate, TriggerSource } from "./types.ts";
 
@@ -117,7 +119,7 @@ export interface IntegrationEventRow {
 export function integrationEventMessage(row: IntegrationEventRow): IntegrationEventMessage {
   let payload: unknown = null;
   try {
-    payload = JSON.parse(row.payload);
+    payload = jsonColumn(row.payload);
   } catch {
     payload = null;
   }

@@ -4,7 +4,7 @@
 //
 // The tables are core tables, not records (migration 0850): no rec_* view reads them. Versions are
 // refused any update or delete by the database; the host only ever inserts one.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { AGREEMENT_KINDS, RICH_TEXT_SCHEMA, validateDocument } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
@@ -163,6 +163,16 @@ export function bodyHasText(value: unknown): boolean {
   return found;
 }
 
+/**
+ * A JSON column's value as the text a write binds: SQLite's stored text as it is, Postgres's parsed
+ * `jsonb` written out again (an array bound as itself would reach Postgres as an array literal).
+ * For a column holding an object or an array, never a bare string. Null stays null.
+ */
+export function jsonText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
 /** JSON with every object's keys sorted, so the same content always hashes the same. */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -229,8 +239,8 @@ export async function versionIntact(v: StoredVersion, kind: string): Promise<boo
   let body: unknown;
   let questions: Question[] | null;
   try {
-    body = JSON.parse(v.body);
-    questions = v.questions === null ? null : (JSON.parse(v.questions) as Question[]);
+    body = jsonColumn(v.body);
+    questions = v.questions === null ? null : (jsonColumn(v.questions) as Question[]);
   } catch {
     return false;
   }

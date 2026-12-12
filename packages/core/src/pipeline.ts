@@ -3,16 +3,12 @@
 //   audience → validate input → actor + role (+ token scope) check → gate → handler → timeline → audit
 //
 // The handler's queued writes, the timeline activities and the audit rows commit together in one
-// D1 batch (one transaction). Refusals (role, actor, gate) and failures are audited separately.
+// batch (one transaction). Refusals (role, actor, gate) and failures are audited separately.
 // A gate `review` dry-runs the handler and queues a pending action instead (approvals/queue.ts);
 // reads by an MCP session see its pending actions applied (approvals/simulation.ts).
 
-import {
-  type AuditChangeAction,
-  type CrmDb,
-  databaseOf,
-  type ReviewSource,
-} from "@composable-os/db";
+import { type CrmDb, databaseOf, jsonColumn, type ReviewSource } from "@composable-os/db";
+import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
@@ -442,7 +438,7 @@ async function loadExtensionCaller(db: CrmDb, userId: string): Promise<Extension
     .where("user_id", "=", userId)
     .executeTakeFirst();
   if (row?.status !== "active") return null;
-  const manifest = JSON.parse(row.manifest) as { permissions: ExtensionCaller["permissions"] };
+  const manifest = jsonColumn<{ permissions: ExtensionCaller["permissions"] }>(row.manifest);
   return { id: row.id, permissions: manifest.permissions };
 }
 
@@ -534,6 +530,14 @@ function readCaller(ctx: InvocationContext): string {
   return o.sessionId ?? o.extensionId ?? ctx.extension?.id ?? o.automationId ?? o.clientId ?? "";
 }
 
+/**
+ * A read count's later `last_at`, the row's or the new one: SQLite's scalar `max`, Postgres's
+ * `greatest` (Postgres has no scalar `max`).
+ */
+function laterOf() {
+  return sql<string>`greatest(core_audit_read_counts.last_at, excluded.last_at)`;
+}
+
 /** Counts one successful non-human read (an upsert of one row). Never throws. */
 async function countRead(
   op: AnyOperation,
@@ -560,7 +564,7 @@ async function countRead(
           oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
             count: eb("core_audit_read_counts.count", "+", 1),
             simulated: eb("core_audit_read_counts.simulated", "+", eb.ref("excluded.simulated")),
-            last_at: sql<string>`max(core_audit_read_counts.last_at, excluded.last_at)`,
+            last_at: laterOf(),
           })),
         ),
     ]);
@@ -628,12 +632,12 @@ function auditInsert(db: CrmDb, row: AuditRow): Compilable {
   });
 }
 
-/** Bytes of JSON per audit-changes statement; D1 caps one bound value at 2 MB. */
+/** Bytes of JSON per audit-changes statement; one bound value is kept under 2 MB. */
 const CHANGES_CHUNK_BYTES = 500_000;
 
 /**
  * core_audit_changes rows as few statements as possible: each inserts a chunk from one JSON
- * parameter via json_each, so bulk operations touching thousands of records stay within D1's
+ * parameter via json_each, so bulk operations touching thousands of records stay within the
  * statements-per-invocation and bound-parameter limits. Rows keep their order.
  */
 function auditChangeInserts(
@@ -641,33 +645,25 @@ function auditChangeInserts(
   auditId: string,
   at: string,
   rows: { o: string; r: string; a: string; d: string }[],
-): Compilable[] {
-  const statements: Compilable[] = [];
+): (Compilable | CompiledQuery)[] {
+  const statements: (Compilable | CompiledQuery)[] = [];
   let chunk: typeof rows = [];
   let bytes = 0;
   const flush = () => {
     if (!chunk.length) return;
     const json = JSON.stringify(chunk);
     statements.push(
-      db.query
-        .insertInto("core_audit_changes")
-        .columns(["audit_id", "object_type", "record_id", "action", "diff", "at"])
-        .expression(
-          db.query
-            .selectFrom(sql<{ value: string }>`json_each(${json})`.as("j"))
-            .select([
-              sql<string>`${auditId}`.as("audit_id"),
-              sql<string>`json_extract(j.value, '$.o')`.as("object_type"),
-              sql<string>`json_extract(j.value, '$.r')`.as("record_id"),
-              sql<AuditChangeAction>`json_extract(j.value, '$.a')`.as("action"),
-              sql<string>`json_extract(j.value, '$.d')`.as("diff"),
-              sql<string>`${at}`.as("at"),
-            ])
-            .orderBy(sql`j.key`),
-        ),
+      sql`
+        INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
+        SELECT ${auditId}, j.value ->> 'o', j.value ->> 'r', j.value ->> 'a',
+          CAST(j.value ->> 'd' AS jsonb), CAST(${at} AS timestamptz)
+        FROM jsonb_array_elements(CAST(${json} AS jsonb)) WITH ORDINALITY AS j(value, n)
+        ORDER BY j.n
+      `.compile(db.query),
     );
     chunk = [];
     bytes = 0;
+    return;
   };
   for (const row of rows) {
     const size = row.d.length + row.r.length + 64;
@@ -834,7 +830,7 @@ class AssignmentRetry extends Error {
  * call is priced again once rather than refused.
  */
 function isDealTaken(error: unknown): boolean {
-  return error instanceof Error && error.message.includes("core_discount_use_auto_limit");
+  return ruleCode(error) === "core_discount_use_auto_limit";
 }
 
 export function invokeOperation<O extends AnyOperation>(
@@ -1473,6 +1469,31 @@ async function invokeOnce<O extends AnyOperation>(
       decision,
       reason: gate,
     }) as Promise<OperationOutput<O>>;
+  }
+
+  // A call the host makes as the system user from the system origin is never queued (COS-51, ADR
+  // 0520 amendment of 2026-12-08): nobody could apply it (approving re-runs it as its user, and the
+  // system user is no one's), so it would sit unseen. Host steps and bookkeeping never get here;
+  // any other such call the gate would queue is refused, saying why, audited and logged.
+  if (
+    decision === "review" &&
+    !ctx.approval &&
+    ctx.origin.surface === "system" &&
+    ctx.user.id === SYSTEM_USER.id
+  ) {
+    const error = new GateDeniedError(
+      `${op.name} was refused: a system step cannot wait for review, because nobody could ` +
+        "approve it. Make it a host step if it carries out what a person or a declaration " +
+        "already set, or change the approval floor or policy that sends it to review.",
+      { rule: "system_review", operation: op.name, source: reviewSource },
+    );
+    await auditAlone({ ...base, gate: "review", outcome: "denied", error });
+    console.error(`system step refused: ${op.name} would wait for review`, {
+      operation: op.name,
+      source: reviewSource,
+      origin: ctx.origin,
+    });
+    throw error;
   }
 
   if (decision === "review" && !ctx.approval) {
@@ -2185,6 +2206,11 @@ export interface OutsideInvocationContext {
    */
   personCodes?: PersonCodeKeys;
   /**
+   * Where media originals are kept, given only to a `hostInternal` core operation's handler
+   * called by a paired screen: `screen.picture` (issue #851) hands it a slide's pictures.
+   */
+  media?: MediaStore;
+  /**
    * The public-write door's runtime (stage 29, ADR 0722), built by the adapter from the env-only
    * Turnstile secret: given only to the `intake.*` operations' handlers.
    */
@@ -2856,6 +2882,13 @@ async function invokeOutside<O extends AnyOperation>(
         ...(op.hostInternal === true && !op.name.startsWith("x.") && ctx.personCodes
           ? { personCodes: ctx.personCodes }
           : {}),
+        // A screen's pictures (issue #851): only for a device's call, never the public's.
+        ...(op.hostInternal === true &&
+        !op.name.startsWith("x.") &&
+        principal.kind === "device" &&
+        ctx.media
+          ? { media: ctx.media }
+          : {}),
         // The pack tool whose run made this call (ADR 0414), from the runner.
         ...(ctx.tool ? { callingTool: { ...ctx.tool } } : {}),
         // A tool's run counts its calls against the caller's address too (ADR 0940).
@@ -3092,7 +3125,7 @@ async function countOutsideRead(
         .onConflict((oc) =>
           oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
             count: eb("core_audit_read_counts.count", "+", 1),
-            last_at: sql<string>`max(core_audit_read_counts.last_at, excluded.last_at)`,
+            last_at: laterOf(),
           })),
         ),
     ]);

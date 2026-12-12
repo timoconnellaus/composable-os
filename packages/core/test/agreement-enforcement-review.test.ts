@@ -12,7 +12,7 @@
 //      nothing is due for them.
 //   5. A subscription checkout never confirmed loses its guest acceptances three days on.
 // All text is fixture text.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { agreementsDue } from "../src/agreements/due.ts";
 import {
@@ -24,6 +24,7 @@ import {
   runAgreementsDue,
 } from "../src/index.ts";
 import { fixtureOperations } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -290,11 +291,10 @@ describe("2: a guest's acceptance counts only for its own purchase", () => {
     });
     await pay(o);
     // Settled to the member (the evidence of that purchase), and counting for nothing after it.
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ person_id: string }>(
       "SELECT person_id FROM core_agreement_acceptance WHERE order_id = ?",
-    )
-      .bind(o.id)
-      .first<{ person_id: string }>();
+      o.id,
+    );
     expect(row?.person_id).toBe(member.principal.personId);
     expect(dueIds(await refusal(visitAs(member.principal)))).toEqual([waiver.id, health.id].sort());
     expect(dueIds(await refusal(startOrder(PASS, pass, as(member.principal))))).toEqual([
@@ -319,18 +319,23 @@ describe("3: a guest's purchase with a minor's address", () => {
       agreements: guestAgrees([waiver]),
     });
     await pay(o);
-    const row = await env.DB.prepare("SELECT person_id, state FROM core_order WHERE id = ?")
-      .bind(o.id)
-      .first<{ person_id: string; state: string }>();
+    const row = await rawSql.first<{ person_id: string; state: string }>(
+      "SELECT person_id, state FROM core_order WHERE id = ?",
+      o.id,
+    );
     expect(row).toEqual({ person_id: kid.principal.personId, state: "paid" });
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.all<{
+      user_id: string;
+      title: string;
+      body: string;
+      human_only: number;
+    }>(
       "SELECT user_id, title, body, human_only FROM core_notifications WHERE dedupe_key = ?",
-    )
-      .bind(`agreement-guest-minor:${o.id}`)
-      .all<{ user_id: string; title: string; body: string; human_only: number }>();
-    expect(notices.results.map((n) => n.user_id)).toContain(admin.id);
-    for (const n of notices.results) {
-      expect(n.human_only).toBe(1);
+      `agreement-guest-minor:${o.id}`,
+    );
+    expect(notices.map((n) => n.user_id)).toContain(admin.id);
+    for (const n of notices) {
+      expect(flag(n.human_only)).toBe(true);
       expect(n.body).toContain(o.id);
       expect(n.body).not.toContain(waiver.id);
       expect(n.body).not.toMatch(/Fixture waiver/);
@@ -357,7 +362,7 @@ describe("4: order.setPerson", () => {
     await pay(o);
     // The address matched a Person made with it, so it already has one; a stranger is refused.
     const other = await createBuyer(admin, "stranger");
-    await env.DB.prepare("UPDATE core_order SET person_id = NULL WHERE id = ?").bind(o.id).run();
+    await rawSql.run("UPDATE core_order SET person_id = NULL WHERE id = ?", o.id);
     const wrong = await refusal(
       run("order.setPerson", { id: o.id, personId: other.principal.personId }, staff()),
     );
@@ -408,11 +413,10 @@ describe("5: an unconfirmed subscription checkout", () => {
       const count = async () =>
         Number(
           (
-            await env.DB.prepare(
+            await rawSql.first<{ n: number }>(
               "SELECT count(*) AS n FROM core_agreement_acceptance WHERE subscription_checkout = ?",
+              started.subscriptionId,
             )
-              .bind(started.subscriptionId)
-              .first<{ n: number }>()
           )?.n,
         );
       expect(await count()).toBe(2);

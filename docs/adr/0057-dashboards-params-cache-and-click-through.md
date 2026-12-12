@@ -67,3 +67,8 @@ local days for the comparison. The cache key also holds the zone. Closes issue #
 A Today item's SQL names its parameters as a widget's does, through `bindNamedParams`, but only
 Today's: `:today_from`, `:today_to` (the business's local day, ADR 0871) and `:now`. Its drill-in
 `rows` replace a click-through.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+There are no D1 read replicas or `sqlite_master` to consider: the validator's names come from
+Postgres's catalogue, and dashboard SQL is Postgres's (each pack's `dashboards.ts`).

@@ -6,7 +6,6 @@
 // at commit; "agree again" is not retroactive; an object with nothing attached sells as before.
 // The shipped packs' paths (Bookings, Memberships, Ticketing, Courses) are in
 // apps/runner/test/agreements-enforcement.test.ts. All text is fixture text.
-import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -24,6 +23,7 @@ import {
 } from "../src/index.ts";
 import { agreementBody as body, publishAgreement } from "./agreement-fixtures.ts";
 import { fixtureOperations } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 import { opRequest, outcomeOf, surfaceOver } from "./http-helpers.ts";
@@ -187,13 +187,10 @@ const stateOf = async (id: string) =>
     .values.state;
 
 const acceptances = async (where: string, value: string) =>
-  (
-    await env.DB.prepare(
-      `SELECT id, person_id, by, order_id, subscription_checkout, email FROM core_agreement_acceptance WHERE ${where} = ? ORDER BY accepted_at, id`,
-    )
-      .bind(value)
-      .all<Record<string, unknown>>()
-  ).results;
+  await rawSql.all<Record<string, unknown>>(
+    `SELECT id, person_id, by, order_id, subscription_checkout, email FROM core_agreement_acceptance WHERE ${where} = ? ORDER BY accepted_at, id`,
+    value,
+  );
 
 let waiver: Doc;
 let terms: Doc;
@@ -563,9 +560,10 @@ describe("guests (criterion 6)", () => {
       { eventId: unique("evt"), orderId: started.id, amount: started.total },
       staff(),
     );
-    const order = await env.DB.prepare("SELECT person_id, state FROM core_order WHERE id = ?")
-      .bind(started.id)
-      .first<{ person_id: string; state: string }>();
+    const order = await rawSql.first<{ person_id: string; state: string }>(
+      "SELECT person_id, state FROM core_order WHERE id = ?",
+      started.id,
+    );
     expect(order?.state).toBe("paid");
     for (const row of await acceptances("order_id", started.id)) {
       expect(row.person_id).toBe(order?.person_id);
@@ -602,11 +600,10 @@ describe("guests (criterion 6)", () => {
     });
     const rows = await acceptances("subscription_checkout", started.subscriptionId);
     expect(rows.map((r) => r.person_id)).toEqual([null, null]);
-    const checkout = await env.DB.prepare(
+    const checkout = await rawSql.first<{ holder_person_id: string; payer_person_id: string }>(
       "SELECT holder_person_id, payer_person_id FROM core_subscription_checkout WHERE id = ?",
-    )
-      .bind(started.subscriptionId)
-      .first<{ holder_person_id: string; payer_person_id: string }>();
+      started.subscriptionId,
+    );
     const read: ProviderSubscription = {
       provider: "fake",
       ref: `fsub_${started.subscriptionId}`,
@@ -705,11 +702,11 @@ describe("the race (criterion 2)", () => {
   // writer.
   const BUMPS: Record<string, (other: string) => Promise<unknown>> = {
     "a minor mark": (other) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_agreement_minor (person_id, set_by, set_at) VALUES (?, 'usr_x', ?)",
-      )
-        .bind(other, new Date().toISOString())
-        .run(),
+        other,
+        new Date().toISOString(),
+      ),
     "a family link": async (other) => {
       const second = (
         await run<{ id: string }>("person.create", { givenName: unique("G") }, staff())
@@ -725,28 +722,37 @@ describe("the race (criterion 2)", () => {
     },
     "an erase": (other) => run("person.erase", { id: other }, staff()),
   };
-  for (const [what, bump] of Object.entries(BUMPS)) {
-    it(`${what} committed between the read and the commit fails an order's and a visit's batch`, async () => {
-      const buyer = await agreed("bumped");
-      for (const target of ["order", VISIT] as const) {
-        const other = (
-          await run<{ id: string }>("person.create", { givenName: unique("Other") }, staff())
-        ).id;
-        remove = onRecordMove(target, async () => {
-          remove?.();
-          remove = null;
-          await bump(other);
-        });
-        const call =
-          target === "order"
-            ? startOrder(PASS, pass, as(buyer.principal))
-            : visit(as(buyer.principal), {});
-        expect((await refusal(call)).details.rule).toBe("agreements_changed");
-      }
-      // Nothing changed for them: the retry goes through.
-      await visit(as(buyer.principal), {});
-    });
+  // One case each, named in full (an area's known failures name a case by its literal name).
+  async function bumpedBetween(bump: (other: string) => Promise<unknown>) {
+    const buyer = await agreed("bumped");
+    for (const target of ["order", VISIT] as const) {
+      const other = (
+        await run<{ id: string }>("person.create", { givenName: unique("Other") }, staff())
+      ).id;
+      remove = onRecordMove(target, async () => {
+        remove?.();
+        remove = null;
+        await bump(other);
+      });
+      const call =
+        target === "order"
+          ? startOrder(PASS, pass, as(buyer.principal))
+          : visit(as(buyer.principal), {});
+      expect((await refusal(call)).details.rule).toBe("agreements_changed");
+    }
+    // Nothing changed for them: the retry goes through.
+    await visit(as(buyer.principal), {});
   }
+  it("a minor mark committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["a minor mark"] as (other: string) => Promise<unknown>));
+  it("a family link committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["a family link"] as (other: string) => Promise<unknown>));
+  it("the Trash committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["the Trash"] as (other: string) => Promise<unknown>));
+  it("a merge committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["a merge"] as (other: string) => Promise<unknown>));
+  it("an erase committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["an erase"] as (other: string) => Promise<unknown>));
 });
 
 describe("agree again is not retroactive (criterion 3)", () => {
@@ -797,9 +803,10 @@ describe("agree again is not retroactive (criterion 3)", () => {
       },
       occurredAt: new Date().toISOString(),
     });
-    const sub = await env.DB.prepare("SELECT state FROM core_subscription WHERE id = ?")
-      .bind(started.subscriptionId)
-      .first<{ state: string }>();
+    const sub = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_subscription WHERE id = ?",
+      started.subscriptionId,
+    );
     expect(sub?.state).toBe("active");
     expect(dueIds(await refusal(visit(as(buyer.principal), {})))).toEqual([waiver.id]);
     expect(dueIds(await refusal(startOrder(PASS, pass, as(buyer.principal))))).toEqual([waiver.id]);
@@ -973,10 +980,12 @@ describe("an address several People share", () => {
       { givenName: "Two", emails: [{ email: `${unique("two")}@buyers.example` }] },
       staff(),
     );
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(email, second.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      email,
+      second.id,
+    );
     const order = await refusal(startOrder(PASS, pass, staff(), { email }));
     expect(order.details.rule).toBe("agreements_due");
     // A guest with the acceptances: the order waits for staff, and its acceptances with it.

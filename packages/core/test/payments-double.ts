@@ -2,7 +2,6 @@
 // real gatekeeper and its fake provider are driven end to end in apps/runner/test/payments.test.ts):
 // it opens checkouts, sends the confirmation email, submits refunds to the approval queue exactly
 // as the integration host submits one, and plays the provider delivering verified events.
-import { env } from "cloudflare:workers";
 import type { CrmDb } from "@composable-os/db";
 import {
   applyStoredPaymentEvent,
@@ -12,6 +11,7 @@ import {
   recordPaymentEvent,
   submitOutbound,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { db, unique } from "./helpers.ts";
 import { CURRENCY } from "./order-fixtures.ts";
 
@@ -359,26 +359,23 @@ export function paymentsDouble(events: () => Events, crm: () => CrmDb = () => db
     async connect(ownerId) {
       connectionId = `con_${unique("pay").toUpperCase()}`;
       const now = new Date().toISOString();
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'payments', 'org', ?, 'Payments', 'active', ?, ?, ?)",
-      )
-        .bind(
-          connectionId,
-          ownerId,
-          JSON.stringify([
-            {
-              key: "merchant",
-              url: "payments://merchant/fake",
-              pattern: "payments://merchant/:provider",
-              title: "Payments with Fake provider",
-              tsType: "PaymentsSession",
-              bindingName: "PAYMENTS",
-            },
-          ]),
-          now,
-          now,
-        )
-        .run();
+        connectionId,
+        ownerId,
+        JSON.stringify([
+          {
+            key: "merchant",
+            url: "payments://merchant/fake",
+            pattern: "payments://merchant/:provider",
+            title: "Payments with Fake provider",
+            tsType: "PaymentsSession",
+            bindingName: "PAYMENTS",
+          },
+        ]),
+        now,
+        now,
+      );
     },
     deliver,
     providerPays(orderId, amount, currency = CURRENCY) {

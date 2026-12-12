@@ -8,6 +8,31 @@ import {
   type Page,
 } from "@playwright/test";
 
+/**
+ * Installs a shipped pack, as Settings does: when the pack adds its part to a role someone already
+ * holds (Rostering to the coach role, stage 79 step 12), the host asks the person installing to
+ * confirm those joins (ADR 0990), and they are confirmed. Installed already is fine.
+ */
+export async function installShipped(request: APIRequestContext, id: string): Promise<void> {
+  const install = async (joins?: string[]) => {
+    const response = await request.post("/api/v1/op/extension.install", {
+      data: { id, shipped: true, ...(joins ? { joins } : {}) },
+      headers: { "idempotency-key": crypto.randomUUID() },
+    });
+    const body = (await response.json()) as {
+      error?: { code?: string; details?: { rule?: string; joins?: { key: string }[] } };
+    };
+    return { status: response.status(), error: body.error };
+  };
+  let installed = await install();
+  if (installed.error?.code === "conflict" && installed.error.details?.rule === "role_join") {
+    installed = await install((installed.error.details.joins ?? []).map((j) => j.key));
+  }
+  if (installed.status !== 200 && installed.error?.code !== "conflict") {
+    throw new Error(`installing ${id}: ${JSON.stringify(installed)}`);
+  }
+}
+
 /** A short unique token, so specs can share the local database across runs. */
 export function unique(prefix = ""): string {
   return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -53,19 +78,45 @@ export function isPhone(page: Page): boolean {
 }
 
 /**
- * Opens a place from the admin's menu (stage 79 step 6, ADR 1000), as a person does: its entry in
- * the sidebar (the drawer on a phone), then, when `tab` is given and the place has more than one
- * tab, that tab of its strip. The menu is `places.mine`'s: with no preset or a place the preset
- * does not hold, a pack's place is keyed by the place its screens and lists suggest (`team`).
+ * Opens a place from the admin's menu (stage 79 step 6, ADR 1000), as a person does: its slice's
+ * link across the top when the place is in a slice that is not open (stage 86, ADR 1080), then its
+ * entry in the sidebar (the drawer on a phone), then, when `tab` is given and the place has more
+ * than one tab, that tab of its strip. The menu is `places.mine`'s: with no preset or a place the
+ * preset does not hold, a pack's place is keyed by the place its screens and lists suggest
+ * (`team`).
  */
 export async function openPlace(page: Page, place: string, tab?: string): Promise<void> {
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  // Both shells draw the places (a fixed-role account's too, stage 79 step 12).
-  await expect(page.getByTestId("places-nav")).toBeVisible({ timeout: 30_000 });
-  const entry = page.getByTestId(`place-nav-${place}`).getByRole("link");
-  await entry.click();
-  // The entry is current once its place's page is open; its strip draws with it.
-  await expect(entry).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+  const where = await sliceOf(page, place);
+  if (where) {
+    // Today, or the slice's link: it opens the slice's first place, and the place's own entry is
+    // then in the sidebar.
+    const key = where === "landing" ? place : where;
+    await expect(sliceLink(page, "today")).toBeVisible({ timeout: 30_000 });
+    const link = sliceLink(page, key);
+    // At a laptop's width the links that do not fit are under More.
+    const more = (await link.count()) === 0;
+    if (more) await page.getByTestId("slice-links-more").click();
+    if ((await link.getAttribute("aria-current")) === "page") {
+      if (more) await page.keyboard.press("Escape");
+    } else {
+      await link.click();
+      await expect(sliceLink(page, key)).toHaveAttribute("aria-current", "page", {
+        timeout: 30_000,
+      });
+    }
+  }
+  if (where !== "landing") {
+    if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
+    // Both shells draw the places (a fixed-role account's too, stage 79 step 12).
+    const entry = page
+      .getByLabel("Main navigation")
+      .getByTestId(`place-nav-${place}`)
+      .getByRole("link");
+    await expect(entry).toBeVisible({ timeout: 30_000 });
+    await entry.click();
+    // The entry is current once its place's page is open; its strip draws with it.
+    await expect(entry).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+  }
   if (!tab) return;
   const strip = page.getByTestId("place-tabs");
   // A place of one tab has no strip: its entry opened that tab.
@@ -73,6 +124,44 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
   const link = strip.getByRole("tab", { name: tab, exact: true });
   if ((await link.getAttribute("aria-selected")) !== "true") await link.click();
   await expect(link).toHaveAttribute("aria-selected", "true");
+}
+
+/**
+ * A link across the top (stage 86): Today's (`today`) or a slice's, by its key. The bar's links and
+ * the phone's row are both in the page, one hidden at each width: this is the one shown.
+ */
+export function sliceLink(page: Page, key: string) {
+  return page.getByTestId(`slice-link-${key}`).filter({ visible: true });
+}
+
+/**
+ * Where a place is reached across the top: its slice's key, `landing` for Today, or null when the
+ * person sees no links (one slice, U29, or a menu without slices) or the place is across the
+ * business (the sidebar always lists those).
+ */
+async function sliceOf(page: Page, place: string): Promise<string | null> {
+  const response = await page.request.post("/api/v1/op/places.mine", {
+    data: {},
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  if (!response.ok()) return null;
+  const { data } = (await response.json()) as {
+    data: { landing?: string | null; slices?: { key: string; places: string[] }[] };
+  };
+  const slices = data.slices ?? [];
+  if (slices.length < 2) return null;
+  if (data.landing === place) return "landing";
+  return slices.find((s) => s.places.includes(place))?.key ?? null;
+}
+
+/**
+ * Clicks a control of the top bar's end: search, Build, Ask AI or the account menu. On a phone the
+ * bar holds only notices, so they are in the drawer, under the menu (docs/design/decisions.md,
+ * 2026-12-11).
+ */
+export async function openFromBar(page: Page, testId: string): Promise<void> {
+  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await page.getByTestId(testId).click();
 }
 
 /** The tabs of the place open now (none for a place of one tab). */

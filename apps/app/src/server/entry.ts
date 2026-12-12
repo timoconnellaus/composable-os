@@ -41,6 +41,7 @@ import {
   servesManyClients,
   unknownHostResponse,
 } from "@composable-os/db/client-entries";
+import { singleClientEnv } from "@composable-os/db/client-environment";
 import { runAdjudicatorCron } from "./adjudicator.ts";
 import { runEmbeddingCron } from "./ai.ts";
 import { type AssistantHttpEnv, handleSocket, SOCKET_PATH } from "./assistant/http.ts";
@@ -244,11 +245,15 @@ export async function hostFetch(
   parts: AppParts,
 ): Promise<Response> {
   if (!servesManyClients(env)) {
-    // A single-client deployment's preview origin (stage 87 step 2): the draft scope over DRAFT_DB.
+    // A single-client deployment's preview origin (stage 87 step 2): the draft scope over its preview copy.
     const single = await decideRequest(env, request, APP_SURFACES);
     if ("response" in single) return single.response;
     if (single.surface === "preview") return previewRequest(request, single.env, ctx, parts);
-    return dispatch(request, env, ctx, parts);
+    // The one client's environment (`singleClientEnv`: the real `env`, with `DB`
+    // its schema's handle, stage 67 step 12), held for the request as a many-client host's is, so
+    // what reads `requestEnv()` (TanStack Start's middleware and server functions) reads it too.
+    const clientEnv = single.env;
+    return runInClientEnv(clientEnv, () => dispatch(request, clientEnv, ctx, parts));
   }
   // The deployment's callback address first: no client's, and decided before any client is.
   if (isCallbackHostname(env as never, new URL(request.url).hostname)) {
@@ -339,14 +344,15 @@ export function hostScheduled(
     ctx.waitUntil(fanOutCron(env, controller));
     return;
   }
+  const clientEnv = singleClientEnv(env);
   if (controller.cron === EMBEDDING_CRON) {
-    ctx.waitUntil(runEmbeddingCron(env));
-    ctx.waitUntil(runAdjudicatorCron(env));
-    ctx.waitUntil(runBlobDeletionCron(env));
-    ctx.waitUntil(runAgentJobCron(env));
+    ctx.waitUntil(runEmbeddingCron(clientEnv));
+    ctx.waitUntil(runAdjudicatorCron(clientEnv));
+    ctx.waitUntil(runBlobDeletionCron(clientEnv));
+    ctx.waitUntil(runAgentJobCron(clientEnv));
     return;
   }
-  ctx.waitUntil(runScheduledMaintenance(env));
+  ctx.waitUntil(runScheduledMaintenance(clientEnv));
 }
 
 /** The `queue` entry: routine deliveries (ADR 0343) and, on a many-client host, cron fan-outs. */
@@ -355,7 +361,7 @@ export async function hostQueue(batch: MessageBatch<unknown>, env: Env): Promise
     // A routine's message from cos-runner (ADR 0343), into its owner's thread.
     await handleRoutineDeliveries(
       batch as MessageBatch<RoutineDeliveryMessage>,
-      env as unknown as AssistantHttpEnv,
+      singleClientEnv(env) as unknown as AssistantHttpEnv,
     );
     return;
   }

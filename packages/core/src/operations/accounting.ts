@@ -672,7 +672,7 @@ function landed(
   return CompiledQuery.raw(
     `INSERT INTO core_accounting_post (id) SELECT ?1 WHERE NOT EXISTS (
        SELECT 1 FROM core_accounting_post WHERE id = ?1 AND state = ?2 AND updated_at = ?3
-         AND (?4 IS NULL OR skip_reason = ?4))`,
+         AND (CAST(?4 AS text) IS NULL OR skip_reason = ?4))`,
     [id, state, now, reason],
   );
 }

@@ -6,7 +6,7 @@ editUrl: false
 
 The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown. For the team it is read only. For someone who rosters (the host's `me.rosters`, never guessed here) each shift opens the assign panel beside it, and the roster carries each shift's warnings, which the host gives to rosterers only. Times are the host's: each shift's start and end are shown in the business's zone (the roster's `zone`), never the device's, and each day's length comes from the host's `days` (a clock-change day says so). Nothing here works out who may be on a shift: the assign panel shows the host's answer. A duty shift with a checklist (step 4b) shows its name, and how it is going when the host says the reader may see it; `shiftExtra` takes the checklist itself (rostering-checklist).
 
-<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="1004" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="988" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-week` |
-| Files | `week.tsx`, `assign.tsx`, `LICENSE` |
-| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/) |
+| Files | `week.tsx`, `assign.tsx`, `parts.tsx`, `week-view.tsx`, `LICENSE` |
+| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-separator](/reference/blocks/ui-separator/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

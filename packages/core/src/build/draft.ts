@@ -3,7 +3,12 @@
 // on, carries ids from one run of a change to the next, and dry-runs the whole list (Part C:
 // before the preview copy exists, a change is checked by a simulation of its operation and applied
 // only at Publish).
-import type { BuildChangeKind, BuildChangeState, CoreDatabase } from "@composable-os/db";
+import {
+  type BuildChangeKind,
+  type BuildChangeState,
+  type CoreDatabase,
+  jsonColumn,
+} from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { createTestSimulation, type TestSimulation } from "../automations/simulate.ts";
 import { toOperationError } from "../errors.ts";
@@ -84,10 +89,14 @@ export interface BuildChangeRow {
   reverse: string | null;
 }
 
-export function parseJson<T>(text: string | null | undefined, fallback: T): T {
+/**
+ * A JSON column's value, or `fallback` when it is null or not JSON: SQLite's text parsed, or
+ * Postgres's `jsonb` as the driver already parsed it (`jsonColumn`).
+ */
+export function parseJson<T>(text: unknown, fallback: T): T {
   if (text === null || text === undefined) return fallback;
   try {
-    return JSON.parse(text) as T;
+    return jsonColumn<T>(text);
   } catch {
     return fallback;
   }

@@ -1,5 +1,5 @@
 // Stage 39 step 5 (ADR 0756): the Jobs pack (packs/jobs) in the real host, its tools run in the
-// sandbox, installed the way a product that lists the pack installs it, with real D1.
+// sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 //
 // What it shows, by the spec's acceptance criteria: a job taken as an enquiry moves through the
 // seeded Trades pipeline, and Accepted, Signed off and Invoiced are refused to every path until
@@ -16,7 +16,6 @@
 // written, so an approved line is not edited, re-pointed or put in the Trash by a record write; a
 // variation's lines are approved or voided with it; every tool a person calls runs at once under
 // every preset. apps/runner/test/jobs-rostering.test.ts runs it beside Rostering (4, 5).
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -28,6 +27,7 @@ import {
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -123,11 +123,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("j")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("j")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("j")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -216,22 +219,22 @@ beforeAll(async () => {
       staff(admin),
     )
   ).id;
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; name: string; pipeline: string }>(
     "SELECT s.id AS id, s.name AS name, p.name AS pipeline FROM rec_x_jobs_stage s JOIN rec_x_jobs_pipeline p ON p.id = s.pipeline",
-  ).all<{ id: string; name: string; pipeline: string }>();
+  );
   for (const r of results) stages[`${r.pipeline}:${r.name}`] = r.id;
   projects = String(
     (
-      await env.DB.prepare("SELECT id FROM rec_x_jobs_pipeline WHERE name = 'Projects'").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM rec_x_jobs_pipeline WHERE name = 'Projects'")
     )?.id,
   );
   visitType = String(
     (
-      await env.DB.prepare("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Electrical'").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Electrical'")
     )?.id,
   );
 }, 180_000);
@@ -240,15 +243,16 @@ afterAll(() => setPreset("balanced"));
 
 describe("the pack in a product", () => {
   it("is installed as shipped, with its pipelines, stages, visit types and rates seeded", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("jobs")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "jobs",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
     expect(Object.keys(stages).filter((k) => k.startsWith("Trades:"))).toHaveLength(13);
     expect(Object.keys(stages).filter((k) => k.startsWith("Projects:"))).toHaveLength(5);
-    const rates = await env.DB.prepare("SELECT count(*) AS n FROM rec_x_jobs_rate").first<{
+    const rates = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM rec_x_jobs_rate");
     expect(rates?.n).toBe(3);
   });
 });
@@ -497,11 +501,10 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
     const refused = await refusal(run("x.jobs.bookVisit", input, staff(member)));
     expect(refused.code, refused.message).toBe("conflict");
     expect(refused.message).toContain("Cy Crew");
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ state: string; live: number }>(
       "SELECT v.state AS state, (SELECT count(*) FROM rec_x_jobs_assignment a WHERE a.visit = v.id AND a.state = 'booked') AS live FROM rec_x_jobs_visit v WHERE v.job = ?",
-    )
-      .bind(job.jobId)
-      .all<{ state: string; live: number }>();
+      job.jobId,
+    );
     expect(results).toEqual([{ state: "cancelled", live: 0 }]);
     // Sent again without the clash: booked.
     const booked = await run<{ visitId: string; existing: boolean }>(
@@ -526,11 +529,12 @@ describe("visits and their crew (AC 2, 3, 4)", () => {
       run("x.jobs.assignCrew", { visitId: two.visitId, staffId: crewA.id }, staff(admin)),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const { results: rows } = await env.DB.prepare(
+    const rows = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_jobs_assignment WHERE staff = ? AND state = 'booked' AND visit IN (?, ?)",
-    )
-      .bind(crewA.id, one.visitId, two.visitId)
-      .all<{ n: number }>();
+      crewA.id,
+      one.visitId,
+      two.visitId,
+    );
     expect(rows[0]?.n).toBe(1);
   });
 
@@ -674,6 +678,66 @@ describe("the crew's reach (AC 6)", () => {
     expect(JSON.stringify(job)).not.toMatch(/unitPrice|cost|120/);
   });
 
+  it("sees the client's name and phone on its own visit only, and nothing else of them (the owner, 2026-12-10)", async () => {
+    const tenant = await run<{ id: string }>(
+      "person.create",
+      {
+        givenName: "Chloe",
+        familyName: unique("Tenant"),
+        emails: [{ email: `${unique("chloe")}@outside.test` }],
+        phones: [{ number: "+61 405 555 334", primary: true }, { number: "+61 405 555 999" }],
+      },
+      staff(admin),
+    );
+    for (const recordId of [reached, notReached]) {
+      await run(
+        "party.add",
+        { object: JOB, recordId, personId: tenant.id, role: "tenant" },
+        staff(member),
+      );
+    }
+    // Its own visit: the tenant (who lets the crew in), by name and primary phone.
+    const mine = await run<{
+      visits: { id: string; client: { as: string; name: string; phone: string } | null }[];
+    }>("x.jobs.myVisits", { days: 7 }, staff(crewD));
+    const client = mine.visits.find((v) => v.id === reachedVisit)?.client;
+    expect(client).toMatchObject({ as: "tenant", name: expect.stringContaining("Chloe") });
+    expect(client?.phone.replace(/\D/g, "")).toContain("405555334");
+    // The host's answer for a job it reaches: the customer and the tenant, name and phone only.
+    const contacts = await run<{ contacts: Record<string, unknown>[] }>(
+      "record.contacts",
+      { object: JOB, id: reached },
+      staff(crewD),
+    );
+    expect(contacts.contacts.map((c) => c.as).sort()).toEqual(["customer", "tenant"]);
+    const said = JSON.stringify(contacts);
+    expect(said).not.toMatch(/outside\.test|555 999|555999/);
+    for (const c of contacts.contacts) {
+      expect(Object.keys(c).sort()).toEqual(["as", "label", "name", "personId", "phone", "via"]);
+    }
+    // Another's job, and the far one: not found, as record.get answers.
+    for (const id of [notReached, farJob]) {
+      expect((await refusal(run("record.contacts", { object: JOB, id }, staff(crewD)))).code).toBe(
+        "not_found",
+      );
+    }
+    // Never the Person's record itself, nor a contacts read of an object its reach does not open.
+    expect(
+      (await refusal(run("record.get", { object: "person", id: tenant.id }, staff(crewD)))).code,
+    ).toBe("forbidden");
+    expect(
+      (await refusal(run("record.contacts", { object: VISIT, id: reachedVisit }, staff(crewD))))
+        .code,
+    ).toBe("forbidden");
+    // The crew on the other job sees its own client there.
+    const other = await run<{ visits: { client: { name: string } | null }[] }>(
+      "x.jobs.myVisits",
+      { days: 7 },
+      staff(crewB),
+    );
+    expect(other.visits.some((v) => v.client?.name?.includes("Chloe"))).toBe(true);
+  });
+
   it("records a material and proposes a variation on its job, never on another", async () => {
     const material = await run<{ lineId: string }>(
       "x.jobs.addMaterial",
@@ -727,9 +791,10 @@ describe("the crew's reach (AC 6)", () => {
     ).toBe("forbidden");
     await run("x.jobs.markOnTheWay", { visitId: reachedVisit }, staff(crewD));
     await run("x.jobs.markOnSite", { visitId: reachedVisit }, staff(crewD));
-    const { results } = await env.DB.prepare("SELECT id FROM rec_x_jobs_visit WHERE job = ?")
-      .bind(notReached)
-      .all<{ id: string }>();
+    const results = await rawSql.all<{ id: string }>(
+      "SELECT id FROM rec_x_jobs_visit WHERE job = ?",
+      notReached,
+    );
     const refused = await refusal(
       run("x.jobs.markDone", { visitId: String(results[0]?.id) }, staff(crewD)),
     );
@@ -968,13 +1033,12 @@ describe("the CSV of what is unbilled (AC 16)", () => {
       "job_id,job,billing,line_id,kind,description,quantity,unit,unit_price,amount_minor,tax_code,item_code,status",
     );
     expect(out.lines).toBeGreaterThan(0);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ outcome: string; result: string | null }>(
       "SELECT outcome, result FROM core_audit WHERE operation = 'x.jobs.exportUnbilled' AND user_id = ?",
-    )
-      .bind(pricer.id)
-      .all<{ outcome: string; result: string | null }>();
-    expect(rows.results.map((r) => r.outcome)).toEqual(["ok"]);
-    expect(String(rows.results[0]?.result)).not.toContain("Tiling");
+      pricer.id,
+    );
+    expect(rows.map((r) => r.outcome)).toEqual(["ok"]);
+    expect(String(rows[0]?.result)).not.toContain("Tiling");
     for (const ctx of [staff(member), staff(crewA), assistant(admin), mcp(admin)]) {
       expect((await refusal(run("x.jobs.exportUnbilled", {}, ctx))).code).toBe("forbidden");
     }
@@ -1019,11 +1083,10 @@ describe("what an AI may do (AC 15)", () => {
     expect(asked.code).toBe("pending_approval");
     const decided = await approveQueued(asked.details, admin);
     expect(decided.results.map((r) => r.status)).toEqual(["applied"]);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ staff: string }>(
       "SELECT staff FROM rec_x_jobs_assignment WHERE visit = ? AND state = 'booked'",
-    )
-      .bind(visit.visitId)
-      .all<{ staff: string }>();
+      visit.visitId,
+    );
     expect(results.map((r) => r.staff)).toEqual([crewC.id]);
   });
 
@@ -1069,9 +1132,9 @@ describe("a person's tools under every approval policy", () => {
     it(`the office and the pricer use each of their tools at once (${preset})`, async () => {
       const pending = async () =>
         (
-          await env.DB.prepare(
+          await rawSql.first<{ n: number }>(
             "SELECT count(*) AS n FROM core_pending_action WHERE status = 'pending'",
-          ).first<{ n: number }>()
+          )
         )?.n;
       await setPreset(preset);
       try {

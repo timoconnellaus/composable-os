@@ -1,5 +1,5 @@
 // Org settings (core_settings), starting with the approval policy.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { AiAdminSettings } from "./ai/client.ts";
 import { PROVIDERS, type ProviderId, parseRoleLayer } from "./ai/roles.ts";
@@ -23,7 +23,7 @@ export async function loadApprovalPolicy(db: Kysely<CoreDatabase>): Promise<Appr
     .executeTakeFirst();
   if (!row) return { preset: "cautious" };
   try {
-    const parsed = approvalPolicySchema.safeParse(JSON.parse(row.value));
+    const parsed = approvalPolicySchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : { preset: "cautious" };
   } catch {
     return { preset: "cautious" };
@@ -61,10 +61,10 @@ export interface GeneralSettings {
   assistantName: string;
 }
 
-function parseJson(value: string | undefined): unknown {
+function parseJson(db: Kysely<CoreDatabase>, value: unknown): unknown {
   if (value === undefined) return null;
   try {
-    return JSON.parse(value) as unknown;
+    return jsonColumnOf(db, value);
   } catch {
     return null;
   }
@@ -97,7 +97,7 @@ export async function loadGeneralSettings(db: Kysely<CoreDatabase>): Promise<Gen
       ASSISTANT_NAME_SETTING,
     ])
     .execute();
-  const get = (key: string) => parseJson(rows.find((r) => r.key === key)?.value);
+  const get = (key: string) => parseJson(db, rows.find((r) => r.key === key)?.value);
   const currency = get(BASE_CURRENCY_SETTING);
   const name = get(ORG_NAME_SETTING);
   const logo = get(ORG_LOGO_SETTING);
@@ -129,7 +129,7 @@ export async function loadAiSettings(db: Kysely<CoreDatabase>): Promise<AiAdminS
     .executeTakeFirst();
   if (!row) return { roles: {}, byok: [] };
   try {
-    const value = JSON.parse(row.value) as { roles?: unknown; byok?: unknown };
+    const value = jsonColumnOf<{ roles?: unknown; byok?: unknown }>(db, row.value);
     return {
       roles: parseRoleLayer(JSON.stringify(value.roles ?? {}), "Settings → AI (ai_settings)"),
       byok: Array.isArray(value.byok)

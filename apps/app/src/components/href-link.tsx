@@ -3,7 +3,7 @@
 import { useRouter } from "@tanstack/react-router";
 import type { ComponentProps, MouseEvent } from "react";
 
-export function HrefLink({ href, onClick, ...props }: ComponentProps<"a"> & { href: string }) {
+export function HrefLink({ href, onClick, ...props }: ComponentProps<"a">) {
   const router = useRouter();
   return (
     <a
@@ -21,6 +21,7 @@ export function HrefLink({ href, onClick, ...props }: ComponentProps<"a"> & { hr
         ) {
           return;
         }
+        if (href === undefined) return;
         event.preventDefault();
         void router.navigate({ href });
       }}

@@ -42,7 +42,7 @@
       "name": "jobs.crew",
       "pack": "jobs",
       "label": "Crew",
-      "description": "Works on customers' jobs: sees the jobs, visits and sites they have a place on, from a week before the visit to a week after, marks a visit on the way, on site and done, records materials and proposes extra work. Sees no prices.",
+      "description": "Works on customers' jobs: sees the jobs, visits and sites they have a place on, from a week before the visit to a week after, and the name and phone of the customer and the tenant there, marks a visit on the way, on site and done, records materials and proposes extra work. Sees no prices.",
       "read": ["jobs.assignment", "jobs.job", "jobs.visit", "jobs.visittype"],
       "operations": [
         "access.mine",
@@ -96,6 +96,7 @@
         "record.publish",
         "record.restoreVersion",
         "record.update",
+        "record.version",
         "record.versions",
         "screens.mine",
         "today.get",
@@ -107,6 +108,7 @@
         "x.knowledge.confirm",
         "x.knowledge.toRead",
         "x.programs.assign",
+        "x.programs.bankUsage",
         "x.programs.history",
         "x.programs.logAdd",
         "x.programs.logRemove",
@@ -525,6 +527,7 @@
     "programs": "domain",
     "rostering": "general",
     "shop": "general",
+    "signage": "general",
     "ticketing": "general"
   },
   "owner": {
@@ -545,8 +548,20 @@
     "bookings": {
       "hooks": "createBookingsHooks",
       "sections": {
+        "mine": {
+          "label": "My bookings",
+          "order": 9,
+          "web": {
+            "block": "bookings-timetable",
+            "export": "MyBookings"
+          },
+          "native": {
+            "block": "bookings-native-timetable",
+            "export": "BookingsScreen"
+          }
+        },
         "bookings": {
-          "label": "Bookings",
+          "label": "Timetable",
           "order": 10,
           "web": {
             "block": "bookings-timetable",

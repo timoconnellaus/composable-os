@@ -8,9 +8,10 @@
 // This is the one module of the app that imports the module-level `env`
 // (scripts/check-module-env.mjs refuses any other).
 //
-// Single-client deployment: no store is set but for a request on its preview origin (stage 87
-// step 2, the draft scope over DRAFT_DB), and otherwise `requestEnv()` is the module `env`, exactly
-// as before.
+// Single-client deployment: the fetch entry holds the one client's environment here too
+// (`singleClientEnv`: the module `env` with `DB` its schema's
+// handle, stage 67 step 12), or its preview's draft scope on its preview origin (stage 87 step 2);
+// outside a request, `requestEnv()` is that same environment.
 
 import { env as workerEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -23,7 +24,7 @@ import {
   runInClientScope,
 } from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
-import { clientStampOf } from "@composable-os/db/client-environment";
+import { clientStampOf, singleClientEnv } from "@composable-os/db/client-environment";
 import { provideObjectScope } from "@composable-os/db/client-objects";
 import { clientNameOf, setClientLabelSource } from "@composable-os/product";
 
@@ -81,7 +82,7 @@ export function runInClientEnv<T>(env: Env, run: () => T): T {
 export function requestEnv(): Env {
   const env = current.getStore();
   // A single-client deployment's preview (stage 87 step 2) holds its draft scope here too.
-  if (!servesManyClients(workerEnv)) return env ?? workerEnv;
+  if (!servesManyClients(workerEnv)) return env ?? singleClientEnv(workerEnv);
   if (env) return env;
   throw new Error(
     "No client for this code: on a many-client host it runs only inside an entry that decided one",

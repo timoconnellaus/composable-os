@@ -1,0 +1,37 @@
+---
+title: "jobs-schedule"
+description: "Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the clock, with the hours down the side and a line at now; a visit with several people is in each of their columns."
+editUrl: false
+---
+
+Day by person (stage 96 step 3): the day's visits in one column per person on them, placed by the clock, with the hours down the side and a line at now; a visit with several people is in each of their columns. On a phone, one person's day at a time, chosen above. (Their van, in the column's head, waits for equipment to say which vehicle is with whom.) The page is generated from the design (day-view.tsx); the day itself is drawn here, by hand from the design's draft, as it places visits by time. Who goes where is the roster's: each visit is its crew's places on it (shifts of jobs.assignment, ADR 0621), read through Rostering's week for the day. The runs between visits (drives, breaks, the order to go in) are planned by a later stage (Plan the day waits), so none is drawn.
+
+<img class="cos-screen" src="/screens/jobs-schedule.png" alt="jobs-schedule, drawn with dummy data" width="1280" height="923" loading="lazy" decoding="async" />
+
+Drawn with dummy data.
+
+|  |  |
+| --- | --- |
+| Skin | web |
+| Pack | [jobs](/packs/jobs/screens/) |
+| Add it | `cos add jobs-schedule` |
+| Files | `day.tsx`, `day-view.tsx`, `book.tsx`, `book-view.tsx`, `move.tsx`, `move-view.tsx`, `week.tsx`, `week-view.tsx`, `LICENSE` |
+| Depends on | [jobs-parts](/reference/blocks/jobs-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-field](/reference/blocks/ui-field/), [ui-item-sheet](/reference/blocks/ui-item-sheet/), [ui-messages](/reference/blocks/ui-messages/), [ui-option-card](/reference/blocks/ui-option-card/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-party-card](/reference/blocks/ui-party-card/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-record](/reference/blocks/ui-record/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-select](/reference/blocks/ui-select/), [ui-separator](/reference/blocks/ui-separator/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-told-card](/reference/blocks/ui-told-card/), [ui-utils](/reference/blocks/ui-utils/), [ui-week](/reference/blocks/ui-week/) |
+| Packages | `@composable-os/client`, `@composable-os/pack-jobs`, `@composable-os/pack-rostering` |
+
+## Operations it calls
+
+Through its hooks; the host decides what each caller may do.
+
+- [`x.rostering.me`](/packs/rostering/tools/#me)
+- [`x.rostering.week`](/packs/rostering/tools/#week)
+- [`x.rostering.people`](/packs/rostering/tools/#people)
+- [`record.list`](/reference/operations/record/#recordlist)
+- [`x.jobs.jobSummary`](/packs/jobs/tools/#jobsummary)
+- [`x.jobs.bookVisit`](/packs/jobs/tools/#bookvisit)
+- [`x.jobs.moveVisit`](/packs/jobs/tools/#movevisit)
+- [`x.jobs.cancelVisit`](/packs/jobs/tools/#cancelvisit)
+- [`x.jobs.assignCrew`](/packs/jobs/tools/#assigncrew)
+- [`x.jobs.removeCrew`](/packs/jobs/tools/#removecrew)
+
+Source: [packs/jobs/blocks/jobs-schedule](https://github.com/timoconnellaus/composable-os/tree/main/packs/jobs/blocks/jobs-schedule).

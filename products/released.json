@@ -17,6 +17,7 @@
       "programs",
       "rostering",
       "shop",
+      "signage",
       "ticketing"
     ],
     "features": {},
@@ -36,6 +37,10 @@
       "knowledge:helptopic:memberships": {
         "kind": "record",
         "hash": "hhqq0djwzc9eywkj"
+      },
+      "equipment:location-from-place": {
+        "kind": "call",
+        "hash": "vr8p2s77ny4v4n4y"
       },
       "content:category:news": {
         "kind": "record",

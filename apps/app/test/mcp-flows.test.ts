@@ -1,9 +1,10 @@
 // /mcp end to end, continued (stage 2 AC3-7 and 9): scopes and revocation, the Balanced gate,
 // simulation and approval in one session, rejection cascades, and per-token rate limits.
-import { env } from "cloudflare:workers";
 import { memoryRateLimit } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 import {
   appFor,
   call,
@@ -151,13 +152,17 @@ describe("gate for MCP (AC4)", () => {
       reason: "She moved",
     });
     expect(updated.data).toMatchObject({ location: "Hobart" });
-    const audit = await env.DB.prepare(
-      "SELECT actor, gate_decision, outcome, origin FROM core_audit WHERE operation = 'person.update' AND input LIKE ?",
-    )
-      .bind(`%${a.data.id}%`)
-      .first<{ actor: string; gate_decision: string; outcome: string; origin: string }>();
+    const audit = await rawSql.first<{
+      actor: string;
+      gate_decision: string;
+      outcome: string;
+      origin: string;
+    }>(
+      "SELECT actor, gate_decision, outcome, origin FROM core_audit WHERE operation = 'person.update' AND CAST(input AS text) LIKE ?",
+      `%${a.data.id}%`,
+    );
     expect(audit).toMatchObject({ actor: "mcp", gate_decision: "auto", outcome: "ok" });
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({
+    expect(jsonColumn(audit?.origin ?? "{}")).toMatchObject({
       surface: "mcp",
       clientId: tokens.clientId,
       clientName: "Test Claude",
@@ -278,9 +283,10 @@ describe("rate limits (AC9)", () => {
     expect(third.data).toMatchObject({ error: { code: "rate_limited" } });
     expect(JSON.stringify(third.data)).toMatch(/too many changes/);
     // Keyed per connected app, not per access token.
-    const app_ = await env.DB.prepare("SELECT id FROM core_connected_app WHERE client_id = ?")
-      .bind(tokens.clientId)
-      .first<{ id: string }>();
+    const app_ = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_connected_app WHERE client_id = ?",
+      tokens.clientId,
+    );
     expect(writes.hits(app_?.id ?? "")).toBe(3);
     // Reads still work, and another token has its own budget.
     expect((await call(client, "task_list", {})).isError).toBe(false);

@@ -1,0 +1,26 @@
+{
+  "name": "signage-slides",
+  "pack": "signage",
+  "skin": "web",
+  "operations": [
+    "x.signage.slides",
+    "x.signage.slideCreate",
+    "x.signage.slideUpdate",
+    "x.signage.slideRemove"
+  ],
+  "files": ["slides.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-badge",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item",
+    "ui-switch",
+    "ui-textarea",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/pack-signage": "*"
+  }
+}

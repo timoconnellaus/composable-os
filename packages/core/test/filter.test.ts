@@ -1,5 +1,4 @@
-// Filter JSON → parameterised SQL: validation, injection resistance, and real queries on D1.
-import { env } from "cloudflare:workers";
+// Filter JSON → parameterised SQL: validation, injection resistance, and real queries on Postgres.
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -10,6 +9,7 @@ import {
   personObject,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 function compiled(filter: Filter) {
@@ -97,7 +97,7 @@ describe("compileFilter: SQL", () => {
   });
 });
 
-describe("compileFilter on D1", () => {
+describe("compileFilter on Postgres", () => {
   const tag = unique("tag");
   let org = "";
   const ids: Record<string, string> = {};
@@ -125,13 +125,19 @@ describe("compileFilter on D1", () => {
     await make("alan", { givenName: "Alan", familyName: "Turing", location: "Manchester" });
     // Give Alan an organisation through a primary affiliation, so the view's organisation_name is set.
     const now = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "INSERT INTO core_organisation (id, name, created_at, updated_at) VALUES ('org_f1', ?, ?, ?)",
-      ).bind(org, now, now),
-      env.DB.prepare(
-        "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_primary, created_at, updated_at) VALUES ('aff_f1', ?, 'org_f1', 'Mathematician', 1, ?, ?)",
-      ).bind(ids.alan, now, now),
+        org,
+        now,
+        now,
+      ),
+      rawSql.statement(
+        "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_primary, created_at, updated_at) VALUES ('aff_f1', ?, 'org_f1', 'Mathematician', true, ?, ?)",
+        ids.alan,
+        now,
+        now,
+      ),
     ]);
   });
 
@@ -215,9 +221,9 @@ describe("compileFilter on D1", () => {
   it("treats injection attempts as plain values", async () => {
     expect(await matching({ field: "givenName", op: "eq", value: "x' OR '1'='1" })).toEqual([]);
     expect(await matching({ field: "givenName", op: "contains", value: "%" })).toEqual([]);
-    const people = await env.DB.prepare("SELECT COUNT(*) AS n FROM core_person").first<{
+    const people = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT COUNT(*) AS n FROM core_person");
     expect(people?.n).toBeGreaterThanOrEqual(3);
   });
 });

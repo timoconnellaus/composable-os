@@ -10,7 +10,7 @@
 // time of day, across a clock change) and then minutes. Each part may be a number or a number
 // field, so the pack decides where the numbers come from (a class type's override over the
 // organisation's default, copied by the host onto the class).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
@@ -121,12 +121,12 @@ export async function extensionSettingValues(
   const defaults = Object.fromEntries(
     Object.entries(
       (declared
-        ? (JSON.parse(declared.manifest) as { settings?: Record<string, { default?: unknown }> })
+        ? (jsonColumn(declared.manifest) as { settings?: Record<string, { default?: unknown }> })
         : {}
       ).settings ?? {},
     ).map(([name, s]) => [name, s.default ?? null]),
   );
-  return { ...defaults, ...(stored ? (JSON.parse(stored.value) as Record<string, unknown>) : {}) };
+  return { ...defaults, ...(stored ? jsonColumn<Record<string, unknown>>(stored.value) : {}) };
 }
 
 /**
@@ -146,7 +146,7 @@ function asNumber(value: unknown): number | null {
 
 /** A bound's moment (ms), or null when one of the values it is worked out from is empty. */
 export async function boundMoment(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db">,
   reader: PathReader,
   bound: WindowBoundDefinition,
 ): Promise<number | null> {
@@ -164,7 +164,7 @@ export async function boundMoment(
  * every start time against one window with it, reading nothing per time (ADR 0763).
  */
 export async function boundFrom(
-  ctx: HandlerContext,
+  ctx: Pick<HandlerContext, "db">,
   reader: PathReader,
   bound: WindowBoundDefinition,
 ): Promise<((instant: number) => number) | null> {

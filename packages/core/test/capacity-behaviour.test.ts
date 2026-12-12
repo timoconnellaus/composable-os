@@ -5,7 +5,6 @@
 //
 // Orders do not exist yet (stage 25's second half wires them): a fixture claimant stands in for
 // them, holding, paying for, cancelling and refunding places through the host functions.
-import { env } from "cloudflare:workers";
 import {
   type CapacityManifest,
   type ExtensionManifest,
@@ -31,6 +30,7 @@ import {
   releaseStatements,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
@@ -170,11 +170,11 @@ async function create(object: string, values: Record<string, unknown>) {
 }
 
 async function counter(object: string, record: string) {
-  return env.DB.prepare(
+  return rawSql.first<Record<string, unknown>>(
     "SELECT places, held, taken, pool_object_type, pool_record_id FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(object, record)
-    .first<Record<string, unknown>>();
+    object,
+    record,
+  );
 }
 
 async function numbers(object: string, record: string) {
@@ -183,11 +183,10 @@ async function numbers(object: string, record: string) {
 }
 
 async function claimStates(order: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ state: string }>(
     "SELECT state FROM core_capacity_claim WHERE for_type = 'fixture_order' AND for_id = ? ORDER BY id",
-  )
-    .bind(order)
-    .all<{ state: string }>();
+    order,
+  );
   return results.map((r) => r.state);
 }
 
@@ -382,11 +381,10 @@ describe("criterion 3: release and confirm", () => {
       { object: EVENT, record: event, quantity: 1 },
     ]);
     // Weeks old: a deposit paid, the balance due later. Nothing about a hold expires.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_capacity_claim SET created_at = '2026-01-01T00:00:00.000Z' WHERE for_id = ?",
-    )
-      .bind(order)
-      .run();
+      order,
+    );
     await invoke("fixture.pay", { order }, staff());
     expect(await numbers(TICKET, ticket)).toEqual({ places: 5, held: 0, taken: 3 });
     expect(await numbers(EVENT, event)).toEqual({ places: 10, held: 0, taken: 4 });
@@ -552,9 +550,9 @@ describe("criterion 6: every actor", () => {
     const event = await create(EVENT, { name: unique("Late"), places: 3 });
     const ticket = await create(TICKET, { name: "GA", places: 10, event });
     // Past the pool: refused by the dry run, and nothing is claimed or queued.
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_pending_action");
     expect(
       await refusal(hold(unique("o"), [{ object: TICKET, record: ticket, quantity: 4 }], asMcp())),
     ).toEqual({ rule: "capacity", object: EVENT, record: event, asked: 4, available: 3 });
@@ -571,9 +569,9 @@ describe("criterion 6: every actor", () => {
         ),
       ),
     ).toMatchObject({ object: EVENT, asked: 2, available: 1 });
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_pending_action");
     expect(after?.n).toBe(before?.n);
     expect(await numbers(TICKET, ticket)).toEqual({ places: 10, held: 0, taken: 0 });
 
@@ -719,7 +717,9 @@ describe("criterion 8: what capacity.get shows", () => {
     }
   });
 
-  it("exact: outsiders get the number left and nothing else", async () => {
+  // ADR 0433 amended 2026-12-10 (stage 96 step 7): and of how many ("5 of 8 left"); never held,
+  // taken or the pool's.
+  it("exact: outsiders get the number left, of how many, and nothing else", async () => {
     const event = await create(EVENT, { name: unique("Exact"), places: 20 });
     const ticket = await sold(TICKET, { name: "GA", places: 8, event }, 3);
     for (const ctx of [customer(), visitor()]) {
@@ -728,6 +728,7 @@ describe("criterion 8: what capacity.get shows", () => {
         id: ticket,
         status: "available",
         available: 5,
+        places: 8,
       });
     }
   });
@@ -805,7 +806,7 @@ describe("the views", () => {
     const out = (await invoke(
       "query.sql",
       {
-        sql: `SELECT c.places, c.held, c.available, count(k.id) AS claims FROM rec_capacity c JOIN rec_capacity_claim k ON k.object_type = c.object_type AND k.record_id = c.record_id WHERE c.record_id = '${klass}' GROUP BY c.record_id`,
+        sql: `SELECT c.places, c.held, c.available, count(k.id) AS claims FROM rec_capacity c JOIN rec_capacity_claim k ON k.object_type = c.object_type AND k.record_id = c.record_id WHERE c.record_id = '${klass}' GROUP BY c.record_id, c.places, c.held, c.available`,
       },
       context(admin),
     )) as { rows: Record<string, unknown>[] };

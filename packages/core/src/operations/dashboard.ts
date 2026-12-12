@@ -5,10 +5,10 @@
 // until they choose another. Widgets run through the query.sql guards with bound named params,
 // row and time limits, and a 60 s Cache API result cache; nothing here writes on read.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import type { Kysely } from "kysely";
+import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 import { describePrompt, extractJson } from "../dashboards/describe.ts";
@@ -98,7 +98,7 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     .execute();
   const out: ShippedDashboard[] = [{ ...OVERVIEW_DASHBOARD, home: false }];
   for (const row of rows) {
-    const manifest = JSON.parse(row.manifest) as {
+    const manifest = jsonColumn(row.manifest) as {
       dashboards?: Record<string, { title: string; description?: string; home?: boolean }>;
     };
     for (const [name, declared] of Object.entries(manifest.dashboards ?? {})) {
@@ -143,16 +143,16 @@ function fromRow(
   ctx: Pick<HandlerContext, "user">,
   homeId: string | null,
 ): Dashboard {
-  const spec = dashboardSpecSchema.parse(JSON.parse(row.spec));
+  const spec = dashboardSpecSchema.parse(jsonColumn(row.spec));
   const owner = row.owner_id === ctx.user.id;
   return {
     id: row.id,
     title: row.title,
     description: row.description,
-    shared: row.shared === 1,
+    shared: flag(row.shared),
     ownerId: row.owner_id,
     builtIn: false,
-    canEdit: owner || (row.shared === 1 && isAdmin(ctx)),
+    canEdit: owner || (flag(row.shared) && isAdmin(ctx)),
     isHome: homeId === row.id,
     filters: spec.filters,
     widgets: spec.widgets,
@@ -187,7 +187,7 @@ async function findVisible(
     .where("id", "=", id)
     .executeTakeFirst();
   if (!row) return null;
-  if (row.shared !== 1 && row.owner_id !== ctx.user.id) return null;
+  if (!flag(row.shared) && row.owner_id !== ctx.user.id) return null;
   return fromRow(row, ctx, homeId);
 }
 
@@ -257,7 +257,7 @@ export const dashboardList = defineOperation({
     const rows = await ctx.db
       .selectFrom("core_dashboards")
       .selectAll()
-      .where((eb) => eb.or([eb("shared", "=", 1), eb("owner_id", "=", ctx.user.id)]))
+      .where((eb) => eb.or([sql<SqlBool>`shared`, eb("owner_id", "=", ctx.user.id)]))
       .orderBy("title")
       .orderBy("id")
       .limit(500)

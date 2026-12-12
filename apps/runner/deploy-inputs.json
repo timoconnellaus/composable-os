@@ -5,7 +5,7 @@
     {
       "name": "TURNSTILE_SECRET_KEY",
       "required": false,
-      "description": "Optional. Cloudflare Turnstile's secret key (stage 29, ADR 0722): forms check a visitor's spam token with it, and without it take no answers from people who are not signed in. Set by a person (docs/deploying.md, Forms: Turnstile); never stored in D1."
+      "description": "Optional. Cloudflare Turnstile's secret key (stage 29, ADR 0722): forms check a visitor's spam token with it, and without it take no answers from people who are not signed in. Set by a person (docs/deploying.md, Forms: Turnstile); never stored in the database."
     }
   ],
   "features": {

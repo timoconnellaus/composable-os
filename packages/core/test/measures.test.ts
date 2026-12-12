@@ -6,12 +6,12 @@
 // nothing; merge adds the tallies and keeps the later answer without counting anything twice;
 // erase deletes both. (Answers on submit: intake-forms-pack.test.ts; failed in a row:
 // subscriptions.test.ts; the Bookings pack's ticks: apps/runner/test/bookings-attendance.test.ts.)
-import { env } from "cloudflare:workers";
 import type { CrmDb } from "@composable-os/db";
 import { journeySignalLeaves, validateManifest } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, invokeByName, localParts } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -157,15 +157,14 @@ beforeAll(async () => {
   );
   // A zone far from UTC, so the business's day is not the UTC one for half of every day.
   zone = "Pacific/Kiritimati";
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(zone))
-    .run();
+    JSON.stringify(zone),
+  );
 });
 
 afterAll(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = 'org_timezone'").run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
 });
 
 const person = async () =>
@@ -192,11 +191,10 @@ const update = (id: string, values: Record<string, unknown>) =>
 const today = () => localParts(new Date().toISOString(), zone).date;
 
 async function tallies(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ signal: string; day: string; n: number; bulk: number }>(
     "SELECT signal, day, n, bulk FROM core_person_tally WHERE person_id = ? ORDER BY signal, day",
-  )
-    .bind(personId)
-    .all<{ signal: string; day: string; n: number; bulk: number }>();
+    personId,
+  );
   return results;
 }
 
@@ -361,7 +359,7 @@ describe("tallies", () => {
   it("taking off with nothing counted writes nothing", async () => {
     const p = await person();
     const id = await create({ person: p, state: "attended" });
-    await env.DB.prepare("DELETE FROM core_person_tally WHERE person_id = ?").bind(p).run();
+    await rawSql.run("DELETE FROM core_person_tally WHERE person_id = ?", p);
     await update(id, { state: "booked" });
     expect(await tallies(p)).toEqual([]);
   });
@@ -511,19 +509,18 @@ describe("the day a tally counts on", () => {
 
 describe("erase and merge", () => {
   const answer = (personId: string, key: string, value: string, at: string) =>
-    env.DB.prepare(
+    rawSql.run(
       "INSERT INTO core_person_answer (person_id, question_key, value, form_object, form_id, at) VALUES (?, ?, ?, 'forms.form', 'f1', ?)",
-    )
-      .bind(personId, key, value, at)
-      .run();
+      personId,
+      key,
+      value,
+      at,
+    );
   const answers = async (personId: string) =>
-    (
-      await env.DB.prepare(
-        "SELECT question_key, value, at FROM core_person_answer WHERE person_id = ? ORDER BY question_key",
-      )
-        .bind(personId)
-        .all<{ question_key: string; value: string; at: string }>()
-    ).results;
+    await rawSql.all<{ question_key: string; value: string; at: string }>(
+      "SELECT question_key, value, at FROM core_person_answer WHERE person_id = ? ORDER BY question_key",
+      personId,
+    );
 
   it("erase deletes the Person's tallies and answers", async () => {
     const p = await person();
@@ -541,11 +538,11 @@ describe("erase and merge", () => {
     await create({ person: merged, state: "attended" });
     await create({ person: merged, state: "attended" });
     // An earlier day only the duplicate has.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_person_tally (person_id, signal, day, n, bulk) VALUES (?, ?, '2026-01-05', 3, 3)",
-    )
-      .bind(merged, `${ext}.attended`)
-      .run();
+      merged,
+      `${ext}.attended`,
+    );
     await answer(survivor, "experience", "New to it", "2026-06-01T00:00:00.000Z");
     await answer(merged, "experience", "Some", "2026-07-01T00:00:00.000Z");
     await answer(survivor, "goal", "Strength", "2026-08-01T00:00:00.000Z");

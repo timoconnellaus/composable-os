@@ -1,11 +1,10 @@
 // Stage 48 step 6 (ADR 0713, amending ADR 0402): deleting an account says first what it will do,
-// then does it. Against real D1 and the payments gatekeeper's test double (acceptance criterion
+// then does it. Against real Postgres and the payments gatekeeper's test double (acceptance criterion
 // 10): a subscription they pay is set to end at its period's end at the provider, with nothing
 // refunded or charged; an unpaid order is cancelled; bookings and tickets are counted for staff,
 // never changed; admins are told what was left; a preview that changed meanwhile is a conflict.
-// The statement count holds the confirm to D1's limits with the most it acts on.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// The statement count holds the confirm to the limits with the most it acts on.
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ACCOUNT_DELETE_MOST,
@@ -13,6 +12,7 @@ import {
   memoryEventSink,
   type ProviderSubscription,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import {
@@ -134,11 +134,11 @@ const startOrder = (buyer: Buyer, lines: Record<string, unknown>[], extra = {}) 
   );
 
 async function noticesTo(user: string, personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? AND link LIKE ?",
-  )
-    .bind(user, `%${personId}%`)
-    .all<{ title: string; body: string }>();
+    user,
+    `%${personId}%`,
+  );
   return results;
 }
 
@@ -146,13 +146,18 @@ async function noticesTo(user: string, personId: string) {
 async function signedIn(buyer: Buyer): Promise<void> {
   const now = new Date().toISOString();
   const later = new Date(Date.now() + DAY).toISOString();
-  await env.DB.batch([
-    env.DB.prepare(
+  await rawSql.batch([
+    rawSql.statement(
       "INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).bind(`ses_${unique("s")}`, buyer.principal.customerId, unique("token"), later, now, now),
-    env.DB.prepare(
+      `ses_${unique("s")}`,
+      buyer.principal.customerId,
+      unique("token"),
+      later,
+      now,
+      now,
+    ),
+    rawSql.statement(
       "INSERT INTO core_device_session (id, audience, customer_id, device_name, access_hash, access_expires_at, refresh_hash, created_at, last_used_at) VALUES (?, 'customer', ?, 'Phone', ?, ?, ?, ?, ?)",
-    ).bind(
       `dvs_${unique("d")}`,
       buyer.principal.customerId,
       unique("a"),
@@ -169,9 +174,10 @@ async function sessionsOf(buyer: Buyer): Promise<{ web: number; device: number }
   const count = async (table: string) =>
     Number(
       (
-        await env.DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE customer_id = ?`)
-          .bind(buyer.principal.customerId)
-          .first<{ n: number }>()
+        await rawSql.first<{ n: number }>(
+          `SELECT count(*) AS n FROM ${table} WHERE customer_id = ?`,
+          buyer.principal.customerId,
+        )
       )?.n,
     );
   return { web: await count("core_customer_session"), device: await count("core_device_session") };
@@ -309,18 +315,18 @@ describe("the preview (criterion 10)", () => {
       },
     });
     expect(seen.expect).toMatch(/^[0-9a-f]{32}$/);
-    // Asking is read-only: nothing at the provider, nothing in D1.
+    // Asking is read-only: nothing at the provider, nothing in the database.
     expect(gw.changes.length).toBe(calls);
     expect((await orderRow(unpaid.id)).state).toBe("pending");
-    const account = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .first<{ status: string }>();
+    const account = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(account?.status).toBe("active");
-    const requests = await env.DB.prepare(
+    const requests = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_erase_request WHERE person_id = ?",
-    )
-      .bind(buyer.principal.personId)
-      .first<{ n: number }>();
+      buyer.principal.personId,
+    );
     expect(Number(requests?.n)).toBe(0);
   });
 
@@ -339,9 +345,11 @@ describe("the preview (criterion 10)", () => {
     const payer = await createBuyer(admin, "payer");
     const { id } = await subscribed(payer);
     const holder = await createBuyer(admin, "holder");
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(holder.principal.personId, id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      holder.principal.personId,
+      id,
+    );
     expect((await preview(holder)).subscriptions).toEqual([]);
     expect((await preview(payer)).subscriptions.map((s) => s.id)).toEqual([id]);
   });
@@ -379,17 +387,17 @@ describe("confirming (criterion 10)", () => {
     expect(await orderRow(unpaid.id)).toMatchObject({ state: "cancelled" });
     // A part-paid order is staff's: left as it was.
     expect(await orderRow(deposit.id)).toMatchObject({ state: "part_paid" });
-    const account = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .first<{ status: string }>();
+    const account = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(account?.status).toBe("disabled");
     // Every session ends, web and app, and the erase request is open with the due date given.
     expect(await sessionsOf(buyer)).toEqual({ web: 0, device: 0 });
-    const request = await env.DB.prepare(
+    const request = await rawSql.first(
       "SELECT status, customer_id, due_at FROM core_erase_request WHERE person_id = ?",
-    )
-      .bind(buyer.principal.personId)
-      .first();
+      buyer.principal.personId,
+    );
     expect(request).toEqual({
       status: "open",
       customer_id: buyer.principal.customerId,
@@ -406,12 +414,12 @@ describe("confirming (criterion 10)", () => {
     expect(notice?.body).toContain("1 unpaid order cancelled.");
     // The record shows the end once the provider's event says so, as for any cancel.
     await deliver(read(subscription, { cancelAtPeriodEnd: true }), "updated");
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ state: string; cancel_at_period_end: unknown }>(
       "SELECT state, cancel_at_period_end FROM core_subscription WHERE id = ?",
-    )
-      .bind(subscription)
-      .first();
-    expect(row).toMatchObject({ state: "active", cancel_at_period_end: 1 });
+      subscription,
+    );
+    expect(row?.state).toBe("active");
+    expect(flag(row?.cancel_at_period_end)).toBe(true);
   });
 
   it("is refused when the preview changed meanwhile, and without the preview's expect", async () => {
@@ -481,12 +489,17 @@ describe("confirming (criterion 10)", () => {
     const { id } = await subscribed(buyer);
     const now = new Date().toISOString();
     const deadline = new Date(Date.now() + DAY).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, call_outcome, asked_at, deadline_at, last_asked_at, updated_at)
        VALUES (?, ?, 'payer', 14, ?, 'asked', 'pending', ?, ?, ?, ?)`,
-    )
-      .bind(id, buyer.principal.personId, deadline, now, deadline, now, now)
-      .run();
+      id,
+      buyer.principal.personId,
+      deadline,
+      now,
+      deadline,
+      now,
+      now,
+    );
     const seen = await preview(buyer);
     expect(seen.subscriptions).toMatchObject([{ id, ending: "cooling_off", endsAt: null }]);
     const calls = gw.changes.length;
@@ -507,11 +520,13 @@ describe("confirming (criterion 10)", () => {
     const { id } = await subscribed(buyer);
     const visit = await create(VISIT, { name: unique("Visit"), person: buyer.principal.personId });
     await create(VISIT, { name: unique("Visit"), person: buyer.principal.personId });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_subscription_grant (subscription_id, object_type, record_id, created_at) VALUES (?, ?, ?, ?)",
-    )
-      .bind(id, VISIT, visit, new Date().toISOString())
-      .run();
+      id,
+      VISIT,
+      visit,
+      new Date().toISOString(),
+    );
     expect((await preview(buyer)).leftForStaff.records).toEqual([
       { object: VISIT, label: "Visit", count: 1 },
     ]);
@@ -528,55 +543,26 @@ describe("confirming (criterion 10)", () => {
     } as typeof runtime;
     await expect(confirm(buyer, seen.expect, { integrations: failing })).rejects.toThrow();
     expect((await orderRow(unpaid.id)).state).toBe("pending");
-    const account = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .first<{ status: string }>();
+    const account = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(account?.status).toBe("active");
   });
 });
 
 // --- Statements ---------------------------------------------------------------------------------
 
-/** What one call ran on D1: each statement's bound variables. */
-let ran: number[] = [];
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
-              }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
-
-describe("statements (D1's limits)", () => {
+describe("statements (the limits)", () => {
   it("the preview reads a fixed number, and the confirm with the most it acts on stays in bounds", async () => {
+    // Statements, the same count on both databases (test/database-meter.ts).
+    const meter = meterDatabase();
+    const countedDb = meter.db;
     const few = await createBuyer(admin, "few");
     await startOrder(few, [{ id: ticket }]);
-    ran = [];
+    meter.reset();
     await run("me.deleteAccount", {}, await asSignedIn(few, { db: countedDb }));
-    const fewReads = ran.length;
+    const fewReads = meter.statements;
 
     const many = await createBuyer(admin, "many");
     for (let n = 0; n < ACCOUNT_DELETE_MOST + 2; n += 1) await startOrder(many, [{ id: ticket }]);
@@ -584,7 +570,7 @@ describe("statements (D1's limits)", () => {
     for (let n = 0; n < 5; n += 1) {
       await create(VISIT, { name: unique("Visit"), person: many.principal.personId });
     }
-    ran = [];
+    meter.reset();
     const seen = await run<Preview>(
       "me.deleteAccount",
       {},
@@ -592,28 +578,28 @@ describe("statements (D1's limits)", () => {
     );
     // As many statements for twenty-two orders, twenty-two subscriptions and five visits as for
     // one order: one more, the read of their cooling offs, when there are subscriptions at all.
-    expect(ran.length).toBe(fewReads + 1);
+    expect(meter.statements).toBe(fewReads + 1);
     expect(seen.orders).toHaveLength(ACCOUNT_DELETE_MOST);
     expect(seen.leftForStaff.moreUnpaidOrders).toBe(2);
     expect(seen.subscriptions).toHaveLength(ACCOUNT_DELETE_MOST);
     expect(seen.leftForStaff.subscriptions.map((s) => s.why)).toEqual(["more", "more"]);
 
-    ran = [];
+    meter.reset();
     const calls = gw.changes.length;
     await confirm(many, seen.expect, { db: countedDb });
     expect(gw.changes.length - calls).toBe(ACCOUNT_DELETE_MOST);
     console.log(
-      `STATEMENTS preview=${fewReads + 1} confirm=${ran.length} maxBound=${Math.max(...ran)}`,
+      `STATEMENTS preview=${fewReads + 1} confirm=${meter.statements} maxBound=${Math.max(...meter.bound)}`,
     );
-    expect(ran.length).toBeLessThan(1000);
-    expect(Math.max(...ran)).toBeLessThanOrEqual(100);
+    expect(meter.statements).toBeLessThan(1000);
+    expect(Math.max(...meter.bound)).toBeLessThanOrEqual(100);
   });
 });
 
 // The review of PR #467, F7: the preview counts every customer object as a column of one row, not
-// a term of a compound SELECT (D1 refuses a sixth term). Six more customer objects installed at
+// a term of a compound SELECT (SQLite refused a sixth term). Six more customer objects installed at
 // once, the caller holding an open record of each: the preview answers and counts all six.
-describe("many customer objects (D1's compound SELECT limit)", () => {
+describe("many customer objects (SQLite's compound SELECT limit)", () => {
   it("previews with six more objects declaring a customer, counting each", async () => {
     const many = extId("acc6");
     const kinds = ["k1", "k2", "k3", "k4", "k5", "k6"];

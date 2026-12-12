@@ -11,6 +11,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { runAutomationCron, runDateRelative } from "../src/automations/schedule.ts";
 import { count, dispatch, runWorkflows, tasksOn, withEvents } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host, unique } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
@@ -35,11 +36,10 @@ async function createDeal(values: Record<string, unknown>, at?: string) {
 }
 
 async function notificationsFor(runIds: string[]) {
-  const { results } = await env.DB.prepare(
-    "SELECT user_id, type, title FROM core_notifications WHERE json_extract(source, '$.runId') IN (SELECT value FROM json_each(?)) ORDER BY created_at, id",
-  )
-    .bind(JSON.stringify(runIds))
-    .all<{ user_id: string; type: string; title: string }>();
+  const results = await rawSql.all<{ user_id: string; type: string; title: string }>(
+    `SELECT user_id, type, title FROM core_notifications WHERE source ->> 'runId' IN (${runIds.map(() => "?").join(", ")}) ORDER BY created_at, id`,
+    ...runIds,
+  );
   return results;
 }
 

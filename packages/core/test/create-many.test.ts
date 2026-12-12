@@ -1,6 +1,6 @@
 // Stage 41, build step 1: record.createMany (ADR 0448). Many records of one object in one batch,
 // all or none, each written by record.create's own code; and what one record costs the batch,
-// which sets the cap (D1 runs at most 1,000 queries in one invocation).
+// which sets the cap (an invocation runs at most 1,000 queries in one invocation).
 import type { CrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, CREATE_MANY_MAX, invoke } from "../src/index.ts";
@@ -112,7 +112,7 @@ describe("record.createMany (ADR 0448)", () => {
     const most = await batchOf(CREATE_MANY_MAX);
     // The record, its first state's history row, and its search document's delete and insert.
     expect((most - one) / (CREATE_MANY_MAX - 1)).toBe(4);
-    // A quarter of D1's 1,000 queries per invocation.
+    // A quarter of the 1,000 queries per invocation.
     expect(most).toBeLessThanOrEqual(250);
     const stored = await invoke(
       "record.count",

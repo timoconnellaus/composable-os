@@ -1,5 +1,5 @@
 // Stage 31a, build step 3: the Bookings pack (packs/bookings) in the real host, on its own (its
-// class types are its own since stage 78, ADR 0980), installed as shipped, with real D1 and the sandbox. The holders that pay for a booking are the
+// class types are its own since stage 78, ADR 0980), installed as shipped, with real Postgres and the sandbox. The holders that pay for a booking are the
 // Memberships pack's; here a fixture holder stands in for them (`bkfixture.pass`, a runtime
 // extension, never the real pack's id, so both can share a database), and this file installs a
 // test variant of the pack whose `paidBy` also names the fixture (the shipped declaration names

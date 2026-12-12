@@ -159,3 +159,8 @@ an acceptance's channel may be `link`, the quote's customer by the quote's email
 as shown as its `context` (JSON), and its `shown_hash` is then the SHA-256 of the version's hash,
 a newline and that context (`shownHash` in `agreements/accept.ts`); the insert trigger allows a
 context only there (migration 1032, which makes the table again for the new channel).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

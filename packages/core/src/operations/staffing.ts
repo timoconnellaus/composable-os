@@ -1191,6 +1191,7 @@ export const staffingOffers = defineOperation({
       .where("state", "=", "open")
       .where("from_account", "=", me)
       .orderBy("made_at")
+      .orderBy("id")
       .limit(50)
       .execute();
     const mine = [];

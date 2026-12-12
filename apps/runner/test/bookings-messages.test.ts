@@ -26,11 +26,13 @@ import {
   refreshSchemaRegistry,
   runWaitlistDue,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { dispatch, setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -162,12 +164,12 @@ const book = (who: CustomerPrincipal, classId: string, extra: Record<string, unk
 
 /** The runs an automation of Bookings started, by trigger record. */
 async function runsFor(automation: string, recordId: string) {
-  const rows = await env.DB.prepare(
-    "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND test = 0",
-  )
-    .bind(`bookings.${automation}`, recordId)
-    .all<{ status: string }>();
-  return rows.results;
+  const rows = await rawSql.all<{ status: string }>(
+    "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND NOT test",
+    `bookings.${automation}`,
+    recordId,
+  );
+  return rows;
 }
 
 let type: string;
@@ -562,14 +564,13 @@ describe("under Balanced (routine mail, ADR 0590)", () => {
       await finished("bookingConfirmed", out.bookingId as string);
       const [mail] = await mailsOnce(who.email, 1);
       expect(mail?.subject).toMatch(/^Booked: /);
-      const row = await env.DB.prepare(
+      const row = await rawSql.first<{ routine: unknown }>(
         "SELECT status, routine, recipient_rule, pending_action_id FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.confirmation'",
-      )
-        .bind(out.bookingId)
-        .first();
-      expect(row).toEqual({
+        out.bookingId,
+      );
+      expect(row && { ...row, routine: flag(row.routine) }).toEqual({
         status: "sent",
-        routine: 1,
+        routine: true,
         recipient_rule: "person",
         pending_action_id: null,
       });
@@ -723,9 +724,9 @@ describe("a closure of more classes than the runs-per-minute rail (ADR 0573)", (
         { timeout: 60_000, interval: 250 },
       );
     }
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ paused_reason: string | null }>(
       "SELECT paused_reason FROM core_automations WHERE id = 'bookings.classCancelled'",
-    ).first<{ paused_reason: string | null }>();
+    );
     expect(row?.paused_reason).toBeNull();
   }, 600_000);
 });

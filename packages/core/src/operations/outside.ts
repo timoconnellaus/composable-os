@@ -11,6 +11,9 @@
 //   outside.lists.remove     staff (bookingSystem:manage, a person) remove a list, or both
 //   outside.file.preview     staff (bookingSystem:manage, a person) the dry run of an exported list
 //   outside.file.load        staff (bookingSystem:manage, a person) load it, as the dry run showed
+//   outside.classes          tool-only (a shipped pack's tool)      one day's classes in the loaded
+//                                                                   timetable: times, names, coaches'
+//                                                                   first names (stage 83 step 5)
 //
 // Loading a list (`outside.file.preview`, `outside.file.load`, step 4, ADR 0923) plans through
 // `outside/file.ts` and `outside/ingest.ts`. Removing one (step 10) plans through `outside/remove.ts`. None of these writes to the booking system, a Person's fields,
@@ -18,9 +21,17 @@
 // at the screen (`actors: ["human"]`, never MCP, Code Mode, an extension or an automation): who is
 // a member decides prices and what a customer may open. An AI may read the lists' state and To
 // match for an account that holds bookingSystem:manage, to explain them.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
-import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
+import {
+  ConflictError,
+  ForbiddenError,
+  ruleRaised,
+  UnknownOperationError,
+  ValidationError,
+} from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
   clearMappingStatement,
@@ -47,6 +58,8 @@ import {
 } from "../outside/settings.ts";
 import { holdsPermission } from "../principals.ts";
 import { putEraseLog } from "../records/erase-log.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { addLocalDays, parseLocalDate, wallClockToInstant } from "../time/local.ts";
 import { visibleTable } from "../visibility/index.ts";
 
 const httpsLink = z
@@ -116,6 +129,7 @@ export const outsideSettingsGet = defineOperation({
       .where(onCurrentList("list_id"))
       .orderBy("kind")
       .orderBy("name")
+      .orderBy("ref")
       .execute();
     const { updatedBy: _by, ...rest } = settings;
     return {
@@ -140,7 +154,7 @@ export const outsideSettingsGet = defineOperation({
         ref: t.ref,
         name: t.name,
         kind: t.kind,
-        active: t.active === 1,
+        active: flag(t.active),
         counts:
           settings.memberTypes === null
             ? t.kind === "membership"
@@ -190,7 +204,8 @@ export const outsideSettingsUpdate = defineOperation({
       largestAgeDays: input.largestAgeDays ?? before.largestAgeDays,
     };
     const row = {
-      enabled: next.enabled ? 1 : 0,
+      // A flag as a boolean (schema.ts types the column a number).
+      enabled: sql<number>`${sql.lit(next.enabled)}`,
       member_types: next.memberTypes === null ? null : JSON.stringify(next.memberTypes),
       manage_url: next.manageUrl,
       book_url: next.bookUrl,
@@ -204,7 +219,8 @@ export const outsideSettingsUpdate = defineOperation({
         .values({ id: 1, ...row })
         .onConflict((oc) => oc.column("id").doUpdateSet(row)),
     );
-    for (const kind of new Set(input.clearMappings ?? [])) ctx.write(clearMappingStatement(kind));
+    for (const kind of new Set(input.clearMappings ?? []))
+      ctx.write(clearMappingStatement(ctx.db, kind));
     return { source: "file" as const, ...next, updatedAt: ctx.now };
   },
 });
@@ -259,20 +275,22 @@ export const outsideStatus = defineOperation({
       businessToday(ctx.db, ctx.now),
       // Only current lists' rows: a removed list's rows waiting for the removal's next pass are
       // no copy (stage 65 step 10).
-      sql<Record<string, number>>`WITH current AS (
+      sql<Record<string, number>>`WITH current_lists AS (
           SELECT id FROM core_outside_list WHERE state = 'current'
         ) SELECT
-        (SELECT count(*) FROM core_outside_person WHERE list_id IN current) AS people,
-        (SELECT count(*) FROM core_outside_membership WHERE list_id IN current) AS memberships,
-        (SELECT count(*) FROM core_outside_class WHERE list_id IN current) AS classes,
-        (SELECT count(*) FROM core_outside_booking WHERE list_id IN current) AS bookings,
-        (SELECT count(*) FROM core_outside_staff WHERE list_id IN current) AS staff,
+        (SELECT count(*) FROM core_outside_person WHERE list_id IN (SELECT id FROM current_lists)) AS people,
+        (SELECT count(*) FROM core_outside_membership WHERE list_id IN (SELECT id FROM current_lists)) AS memberships,
+        (SELECT count(*) FROM core_outside_class WHERE list_id IN (SELECT id FROM current_lists)) AS classes,
+        (SELECT count(*) FROM core_outside_booking WHERE list_id IN (SELECT id FROM current_lists)) AS bookings,
+        (SELECT count(*) FROM core_outside_staff WHERE list_id IN (SELECT id FROM current_lists)) AS staff,
         (SELECT count(*) FROM core_outside_staff s JOIN core_user u ON u.id = s.user_id
-          AND u.deactivated_at IS NULL WHERE s.list_id IN current) AS staffLinked,
+          AND u.deactivated_at IS NULL WHERE s.list_id IN (SELECT id FROM current_lists)) AS "staffLinked",
         (SELECT count(*) FROM core_outside_match m JOIN core_outside_person o ON o.ref = m.ref
-          WHERE m.kind = 'person' AND o.list_id IN current) AS waitingPeople,
+          WHERE m.kind = 'person' AND o.list_id IN (SELECT id FROM current_lists)) AS "waitingPeople",
         (SELECT count(*) FROM core_outside_match m JOIN core_outside_staff s ON s.ref = m.ref
-          WHERE m.kind = 'staff' AND s.list_id IN current) AS waitingStaff`.execute(ctx.db),
+          WHERE m.kind = 'staff' AND s.list_id IN (SELECT id FROM current_lists)) AS "waitingStaff"`.execute(
+        ctx.db,
+      ),
       // Linked to a live Person: a link to one in the Trash, erased or merged away is no link.
       ctx.db
         .selectFrom("core_outside_person as o")
@@ -420,7 +438,7 @@ export const outsideMatches = defineOperation({
     const parsed = page.map((r) => {
       let ids: string[] = [];
       try {
-        const value = JSON.parse(r.candidates) as unknown;
+        const value = jsonColumn(r.candidates) as unknown;
         if (Array.isArray(value)) ids = value.filter((v): v is string => typeof v === "string");
       } catch {
         ids = [];
@@ -947,7 +965,7 @@ export const outsideFileLoad = defineOperation({
   // The load's guard failed its batch: the copy moved between its plan and its write (an erase,
   // a link, another load): nothing was written (the review, S3).
   explainFailure: async (error) =>
-    /core_outside_stale/.test(`${error.message} ${JSON.stringify(error.details ?? null)}`)
+    ruleRaised(error) === "core_outside_stale"
       ? new ConflictError(STALE, { rule: "outside_preview_stale" })
       : null,
   async handler(input, ctx) {
@@ -977,6 +995,122 @@ export const outsideFileLoad = defineOperation({
   },
 });
 
+/** The most classes one day's answer holds (a timetable has tens a day). */
+export const OUTSIDE_CLASSES_DAY_MAX = 100;
+
+/** A coach's first name, as a wall screen shows it ("Sam" of "Sam Lee"). */
+export function firstName(displayName: string | null): string | null {
+  const first = displayName?.trim().split(/\s+/)[0];
+  return first ? first.slice(0, 40) : null;
+}
+
+export const outsideClasses = defineOperation({
+  name: "outside.classes",
+  description:
+    "Tool-only (a shipped pack's tool, a screen's view included): the classes on one day (a " +
+    "local date in the business's zone, today when left out) in the booking system's timetable " +
+    "as last loaded from a file: each one's start and end, its name, its class type, its " +
+    "location and its coach's first name, in order of start. Never who is booked, nor how many " +
+    "places are left. None when the connection is off or no timetable is loaded. Read-only.",
+  input: z
+    .object({
+      date: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "a date, YYYY-MM-DD")
+        .optional()
+        .describe("A local date; today in the business's zone when left out"),
+    })
+    .strict(),
+  output: z.object({
+    date: z.string(),
+    zone: z.string(),
+    loaded: z.boolean().describe("A timetable is loaded and the connection is on"),
+    exportedOn: z.string().nullable().describe("The date the loaded timetable was exported"),
+    classes: z.array(
+      z.object({
+        startsAt: z.string(),
+        endsAt: z.string(),
+        title: z.string(),
+        classType: z.string().nullable(),
+        location: z.string().nullable(),
+        coach: z.string().nullable().describe("The coach's first name, where the file has one"),
+      }),
+    ),
+    truncated: z.boolean(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  toolOnly: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    // A shipped, active pack's tool run: whoever started it (staff, or a screen showing its view).
+    const caller = ctx.extension;
+    if (ctx.actor !== "extension" || !caller?.tool) {
+      throw new UnknownOperationError("outside.classes");
+    }
+    const pack = await ctx.db
+      .selectFrom("core_extensions")
+      .select(["source", "status"])
+      .where("id", "=", caller.id)
+      .executeTakeFirst();
+    if (pack?.source !== "shipped" || pack.status !== "active") {
+      throw new UnknownOperationError("outside.classes");
+    }
+    const { timezone } = await loadGeneralSettings(ctx.db);
+    const date = input.date ?? (await businessToday(ctx.db, ctx.now));
+    const day = parseLocalDate(date);
+    if (!day) throw new ValidationError(`${date} is not a date`, { field: "date" });
+    const none = { date, zone: timezone, exportedOn: null, classes: [], truncated: false };
+    const settings = await loadOutsideSettings(ctx.db);
+    const list = (await currentLists(ctx.db)).get("timetable");
+    if (!settings.enabled || !list) return { ...none, loaded: false };
+    const from = new Date(
+      wallClockToInstant({ ...day, hour: 0, minute: 0 }, timezone),
+    ).toISOString();
+    const to = new Date(
+      wallClockToInstant({ ...addLocalDays(day, 1), hour: 0, minute: 0 }, timezone),
+    ).toISOString();
+    const rows = await ctx.db
+      .selectFrom("core_outside_class as c")
+      .leftJoin("core_outside_class_type as t", (j) =>
+        j.onRef("t.ref", "=", "c.class_type_ref").onRef("t.list_id", "=", "c.list_id"),
+      )
+      .leftJoin("core_outside_staff as s", (j) =>
+        j.onRef("s.ref", "=", "c.staff_ref").onRef("s.list_id", "=", "c.list_id"),
+      )
+      .select([
+        "c.starts_at",
+        "c.ends_at",
+        "c.title",
+        "c.location_name",
+        "t.name as type_name",
+        "s.display_name",
+      ])
+      .where("c.list_id", "=", list.id)
+      .where("c.starts_at", ">=", from)
+      .where("c.starts_at", "<", to)
+      .orderBy("c.starts_at")
+      .orderBy("c.title")
+      .limit(OUTSIDE_CLASSES_DAY_MAX + 1)
+      .execute();
+    return {
+      date,
+      zone: timezone,
+      loaded: true,
+      exportedOn: list.exported_on,
+      classes: rows.slice(0, OUTSIDE_CLASSES_DAY_MAX).map((r) => ({
+        startsAt: r.starts_at,
+        endsAt: r.ends_at,
+        title: r.title,
+        classType: r.type_name ?? null,
+        location: r.location_name,
+        coach: firstName(r.display_name ?? null),
+      })),
+      truncated: rows.length > OUTSIDE_CLASSES_DAY_MAX,
+    };
+  },
+});
+
 export const outsideOperations = [
   outsideSettingsGet,
   outsideSettingsUpdate,
@@ -988,4 +1122,5 @@ export const outsideOperations = [
   outsideSuppressionLift,
   outsideFilePreview,
   outsideFileLoad,
+  outsideClasses,
 ];

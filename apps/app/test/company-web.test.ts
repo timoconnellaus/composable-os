@@ -11,7 +11,6 @@
 import { env } from "cloudflare:workers";
 import { createIdentityProvider } from "@composable-os/auth";
 import { inviteCustomer, issueDeviceSession } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { formPageRoute } from "../../../templates/client/apps/web/src/host.ts";
 import { runOperation } from "../src/server/operations.ts";
@@ -19,7 +18,7 @@ import { boundTestEnv, sentCodes, WEB_ORIGIN } from "./bound-env.ts";
 import { signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 let admin: TestUser;
 
 /** The browser: one request to the web app, with its cookie jar for shop.test. */

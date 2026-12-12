@@ -20,7 +20,7 @@
 //   and naming the month it belongs to.
 // - **Currency**: one currency, the organisation's; a source in another is listed apart in Sales
 //   and summed nowhere.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonList } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { listObjects } from "../fields/index.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
@@ -131,23 +131,27 @@ const PAYMENT_ID = sql`p.provider || ':' || p.event_id`;
 
 /** Not counted by any closed version: the late scan's test. */
 const uncounted = (kind: string, id: ReturnType<typeof sql>) =>
-  sql`NOT EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period f
-    ON f.id = c.period_id WHERE c.source_kind = ${kind} AND c.source_id = ${id}
-    AND f.state = 'closed')`;
+  sql`NOT EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period cp
+    ON cp.id = c.period_id WHERE c.source_kind = ${kind} AND c.source_id = ${id}
+    AND cp.state = 'closed')`;
 
 /** A refund that gives back a payment never counted (late or mismatched, not honoured). */
 // Through the order's own payments (`core_order_payment_order_idx`): `+q.provider` keeps the
 // planner off the primary key's provider prefix, which would read every payment the provider made
 // for each refund (the review of PR #423).
-const REFUND_OF_A_SALE = sql`NOT EXISTS (SELECT 1 FROM core_order_payment q
-  WHERE q.order_id = r.order_id AND +q.provider = r.provider AND q.payment_ref = r.payment_ref
-  AND q.outcome != 'applied' AND q.resolved IS NOT 'honoured')`;
+// Postgres has no unary `+` on text, and its planner takes no such hint: plain `q.provider` there.
+const providerHint = () => "q.provider";
+const refundOfASale = () =>
+  sql`NOT EXISTS (SELECT 1 FROM core_order_payment q
+  WHERE q.order_id = r.order_id AND ${sql.raw(providerHint())} = r.provider
+  AND q.payment_ref = r.payment_ref
+  AND q.outcome != 'applied' AND q.resolved IS DISTINCT FROM 'honoured')`;
 
 async function readSources(db: Db, span: Span, late: boolean): Promise<SourceRow[]> {
   const a = iso(span.starts);
   const b = iso(span.ends);
-  const payments = late ? uncounted("payment", PAYMENT_ID) : sql`1`;
-  const refunds = late ? uncounted("refund", sql`r.id`) : sql`1`;
+  const payments = late ? uncounted("payment", PAYMENT_ID) : sql`true`;
+  const refunds = late ? uncounted("refund", sql`r.id`) : sql`true`;
   return (
     await sql<SourceRow>`
       SELECT 'payment' AS k, ${PAYMENT_ID} AS id, p.order_id, p.amount, p.currency,
@@ -166,7 +170,7 @@ async function readSources(db: Db, span: Span, late: boolean): Promise<SourceRow
         NULL, r.requested_by, pa.decided_by
       FROM core_order_refund r LEFT JOIN core_pending_action pa ON pa.id = r.pending_action_id
       WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b}
-        AND ${REFUND_OF_A_SALE} AND ${refunds}
+        AND ${refundOfASale()} AND ${refunds}
     `.execute(db)
   ).rows;
 }
@@ -180,12 +184,12 @@ function spanGuards(span: Span, late: boolean): string[] {
   const b = `'${iso(span.ends)}'`;
   const notCounted = (kind: string, id: string) =>
     late
-      ? ` AND NOT EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period f ON f.id = c.period_id WHERE c.source_kind = '${kind}' AND c.source_id = ${id} AND f.state = 'closed')`
+      ? ` AND NOT EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period cp ON cp.id = c.period_id WHERE c.source_kind = '${kind}' AND c.source_id = ${id} AND cp.state = 'closed')`
       : "";
   const paymentsIn =
     `(SELECT p.order_id, p.amount, p.tax_amount FROM core_order_payment p WHERE p.outcome = 'applied' AND p.received_at >= ${a} AND p.received_at < ${b}${notCounted("payment", "p.provider || ':' || p.event_id")}` +
     ` UNION ALL SELECT p.order_id, p.amount, p.tax_amount FROM core_order_payment p WHERE p.outcome = 'late' AND p.resolved = 'honoured' AND p.resolved_at >= ${a} AND p.resolved_at < ${b}${notCounted("payment", "p.provider || ':' || p.event_id")})`;
-  const refundsIn = `(SELECT r.order_id, r.amount, r.tax_amount FROM core_order_refund r WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b} AND NOT EXISTS (SELECT 1 FROM core_order_payment q WHERE q.order_id = r.order_id AND +q.provider = r.provider AND q.payment_ref = r.payment_ref AND q.outcome != 'applied' AND q.resolved IS NOT 'honoured')${notCounted("refund", "r.id")})`;
+  const refundsIn = `(SELECT r.order_id, r.amount, r.tax_amount FROM core_order_refund r WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b} AND NOT EXISTS (SELECT 1 FROM core_order_payment q WHERE q.order_id = r.order_id AND ${providerHint()} = r.provider AND q.payment_ref = r.payment_ref AND q.outcome != 'applied' AND q.resolved IS DISTINCT FROM 'honoured')${notCounted("refund", "r.id")})`;
   const orders = `(SELECT order_id FROM ${paymentsIn} UNION SELECT order_id FROM ${refundsIn})`;
   return [
     `SELECT count(*) FROM ${paymentsIn}`,
@@ -215,7 +219,6 @@ async function readOrders(db: Db, ids: readonly string[]) {
     chunks.push(unique.slice(i, i + ORDER_CHUNK));
   const read = await Promise.all(
     chunks.map((chunk) => {
-      const list = JSON.stringify(chunk);
       return Promise.all([
         sql<OrderRow>`
           SELECT o.id, o.person_id, pr.display_name AS person_name, o.email, o.paid, o.tax_amount,
@@ -224,13 +227,13 @@ async function readOrders(db: Db, ids: readonly string[]) {
               WHERE q.order_id = o.id AND (q.outcome = 'applied' OR q.resolved = 'honoured')
               ORDER BY q.received_at, q.event_id LIMIT 1) AS first_payment
           FROM core_order o LEFT JOIN core_person pr ON pr.id = o.person_id
-          WHERE o.id IN (SELECT value FROM json_each(${list}))
+          WHERE o.id IN ${jsonList(chunk)}
         `.execute(db),
         sql<LineRow>`
           SELECT l.id, l.order_id, l.position, l.object_type, l.record_id, l.title, l.line_total,
             l.line_discount, l.tax_amount, l.tax_code
           FROM core_order_line l
-          WHERE l.order_id IN (SELECT value FROM json_each(${list}))
+          WHERE l.order_id IN ${jsonList(chunk)}
           ORDER BY l.order_id, l.position
         `.execute(db),
       ]);

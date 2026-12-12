@@ -3,6 +3,7 @@
 // apply (what approval runs: installExtension), approve and reject (people only), eject, and the
 // proposal detail the approvals inbox shows.
 
+import { jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { EXTENSION_ID_RE } from "@composable-os/sdk";
 import { z } from "zod";
@@ -473,7 +474,7 @@ export const extensionPropose = defineOperation({
       };
     }
     const eject = row?.source === "shipped" && wc.ejected;
-    const previous = row ? (JSON.parse(row.manifest) as ExtensionManifest) : null;
+    const previous = row ? (jsonColumn(row.manifest) as ExtensionManifest) : null;
     const [before, after] = await Promise.all([
       row ? host.files(input.id, row.commit_oid) : Promise.resolve(null),
       host.files(input.id, commit),
@@ -543,7 +544,7 @@ export const extensionPropose = defineOperation({
         source: "runtime",
         version: check.manifest.version,
         message: input.message ?? ctx.reason ?? `Update ${input.id}`,
-        // Capped so the row stays far below D1's 2 MB limit (ADR 0090).
+        // Capped so the row stays far below the 2 MB limit (ADR 0090).
         diff: JSON.stringify(capFileDiffs(diff)),
         impact: JSON.stringify(impact),
         check_result: JSON.stringify({ ok: checkResult.ok, issues, plan: checkResult.plan }),
@@ -647,9 +648,9 @@ export const extensionProposal = defineOperation({
       version: row.version,
       message: row.message,
       status: row.status,
-      diff: JSON.parse(row.diff) as FileDiff[],
-      impact: JSON.parse(row.impact) as ExtensionImpact as unknown as Record<string, unknown>,
-      check: JSON.parse(row.check_result) as Record<string, unknown>,
+      diff: jsonColumn(row.diff) as FileDiff[],
+      impact: jsonColumn(row.impact) as ExtensionImpact as unknown as Record<string, unknown>,
+      check: jsonColumn(row.check_result) as Record<string, unknown>,
       aiSummary: row.ai_summary ? { text: row.ai_summary, model: row.ai_model } : null,
       intentCheck: parseIntentCheck(row.intent_check),
       createdBy: row.created_by,

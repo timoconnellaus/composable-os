@@ -8,6 +8,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { applyDevPostgres, devPostgresTarget } from "./dev-database.ts";
 import { devSecrets } from "./dev-secrets.ts";
 import { packBlocks } from "./pack-blocks-plugin.ts";
 import pkg from "./package.json" with { type: "json" };
@@ -59,6 +60,15 @@ function devPacks(): string {
   }
 }
 
+/**
+ * Local dev on Postgres (stage 67; dev-database.ts): the app and the runner get the Hyperdrive
+ * binding to the local Postgres and COS_DATABASE/COS_SCHEMA, in `vite dev` only, and in the
+ * build scripts/check-built-server-fns.mjs makes for `vite preview` (COS_BUILT_CHECK=1), never a
+ * release's.
+ */
+const devPostgres = devPostgresTarget(process.env, REPO_ROOT);
+const builtCheck = process.env.COS_BUILT_CHECK === "1";
+
 export default defineConfig(({ command }) => ({
   // `#/…` is src/ (tsconfig paths), as in `import { callOp } from "#/lib/operations"`.
   // COS_HOST builds for another host: the active host module becomes its definition. COS_PRODUCTS
@@ -101,6 +111,7 @@ export default defineConfig(({ command }) => ({
             config: (app) => {
               const secrets = devSecrets(app.secrets, dirname(fileURLToPath(import.meta.url)));
               if (secrets) app.secrets = secrets;
+              applyDevPostgres(app, devPostgres);
               // The e2e suite's browser-only build of the client template (stage 75 step 2,
               // e2e/browser-build.spec.ts) is served by a plain static server on a port of its
               // own and calls this host cross-origin, as a client's screens on their own address
@@ -115,7 +126,9 @@ export default defineConfig(({ command }) => ({
               }
             },
           }
-        : {}),
+        : builtCheck
+          ? { config: (app) => applyDevPostgres(app, devPostgres) }
+          : {}),
       auxiliaryWorkers:
         command === "serve"
           ? [
@@ -123,43 +136,46 @@ export default defineConfig(({ command }) => ({
                 configPath: "../runner/wrangler.jsonc",
                 // Local dev and e2e also run our inbound webhook gatekeeper (ADR 0113), bound
                 // as a deployment would bind it, so webhook-triggered automations run locally.
-                config: (runner) => ({
-                  vars: {
-                    ...runner.vars,
-                    COS_ORG_EXTENSIONS: devOrgExtensions(),
-                    // Local dev delivers some packs as org extensions (dev-setup.mjs); no deploy
-                    // sets this, and the runner ignores it outside a Vite development build.
-                    COS_DEV_ORG_PACKS: "1",
-                    // A client-shaped local runner (COS_DEV_PACKS, scripts/dev-setup.mjs).
-                    ...(devPacks() ? { COS_PACKS: devPacks() } : {}),
-                  },
-                  services: [
-                    ...(runner.services ?? []),
-                    {
-                      binding: "GATEKEEPER_WEBHOOK",
-                      service: "cos-gatekeeper-webhook",
-                      entrypoint: "GatekeeperVendor",
+                config: (runner) => {
+                  applyDevPostgres(runner, devPostgres);
+                  return {
+                    vars: {
+                      ...runner.vars,
+                      COS_ORG_EXTENSIONS: devOrgExtensions(),
+                      // Local dev delivers some packs as org extensions (dev-setup.mjs); no deploy
+                      // sets this, and the runner ignores it outside a Vite development build.
+                      COS_DEV_ORG_PACKS: "1",
+                      // A client-shaped local runner (COS_DEV_PACKS, scripts/dev-setup.mjs).
+                      ...(devPacks() ? { COS_PACKS: devPacks() } : {}),
                     },
-                    // Stage 25: the payments gatekeeper with its fake provider (no Stripe keys).
-                    {
-                      binding: "GATEKEEPER_PAYMENTS",
-                      service: "cos-gatekeeper-payments",
-                      entrypoint: "GatekeeperVendor",
-                    },
-                    // Stage 61: the fake accounting books (packages/gatekeeper-accounting).
-                    {
-                      binding: "GATEKEEPER_ACCOUNTING_FAKE",
-                      service: "cos-gatekeeper-accounting-fake",
-                      entrypoint: "GatekeeperVendor",
-                    },
-                    // Stage 65: the fake booking system (packages/gatekeeper-booking-system).
-                    {
-                      binding: "GATEKEEPER_BOOKING_SYSTEM_FAKE",
-                      service: "cos-gatekeeper-booking-system-fake",
-                      entrypoint: "GatekeeperVendor",
-                    },
-                  ],
-                }),
+                    services: [
+                      ...(runner.services ?? []),
+                      {
+                        binding: "GATEKEEPER_WEBHOOK",
+                        service: "cos-gatekeeper-webhook",
+                        entrypoint: "GatekeeperVendor",
+                      },
+                      // Stage 25: the payments gatekeeper with its fake provider (no Stripe keys).
+                      {
+                        binding: "GATEKEEPER_PAYMENTS",
+                        service: "cos-gatekeeper-payments",
+                        entrypoint: "GatekeeperVendor",
+                      },
+                      // Stage 61: the fake accounting books (packages/gatekeeper-accounting).
+                      {
+                        binding: "GATEKEEPER_ACCOUNTING_FAKE",
+                        service: "cos-gatekeeper-accounting-fake",
+                        entrypoint: "GatekeeperVendor",
+                      },
+                      // Stage 65: the fake booking system (packages/gatekeeper-booking-system).
+                      {
+                        binding: "GATEKEEPER_BOOKING_SYSTEM_FAKE",
+                        service: "cos-gatekeeper-booking-system-fake",
+                        entrypoint: "GatekeeperVendor",
+                      },
+                    ],
+                  };
+                },
               },
               {
                 configPath: "../../packages/gatekeeper-webhook/wrangler.jsonc",

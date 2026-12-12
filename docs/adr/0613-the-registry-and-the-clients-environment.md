@@ -230,3 +230,11 @@ against the installed release's packs when it is written.
   every client.**
 - **Stage 10's tenant tag and Settings → AI's key writing are not available to a client** on a
   many-client host; per-client AI keys are step 6's.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The registry is the schema `registry` in the fleet's Postgres database
+(`packages/db/postgres/registry.sql`), not a D1 database: there is no `REGISTRY` or `CLIENT_DB`
+binding. A host of many clients is told so by `COS_REGISTRY = "postgres"` and reaches the registry
+and every client's schema through one `HYPERDRIVE` binding. `cos` writes the registry with the
+fleet's connection string. The directory, its stamp and the client's environment are unchanged.

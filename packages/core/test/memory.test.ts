@@ -1,8 +1,7 @@
-// Assistant memory (ADR 0342): the memory.* and teamMemory.* operations against real D1 with a
+// Assistant memory (ADR 0342): the memory.* and teamMemory.* operations against real Postgres with a
 // scripted judge. Covers the judged path, the fallback when the judge is off or cannot answer,
 // customer facts, conditional lines, what a turn sends (block, pending, tail), the fold, agents,
 // team governance and erase.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -19,6 +18,7 @@ import {
   type ThreadMemoryState,
   unavailableJudge,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -72,9 +72,10 @@ const list = (user: ActingUser) =>
   invokeByName("memory.list", {}, context(user)) as Promise<CoreOutput<"memory.list">>;
 
 async function rowCount(userId: string) {
-  const row = await env.DB.prepare("SELECT count(*) AS n FROM core_memory WHERE user_id = ?")
-    .bind(userId)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(
+    "SELECT count(*) AS n FROM core_memory WHERE user_id = ?",
+    userId,
+  );
   return row?.n ?? 0;
 }
 
@@ -261,19 +262,23 @@ describe("conditional lines", () => {
     )) as { id: string };
     // Current people, added in bulk: each affiliation needs a live person.
     const stamp = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
        INSERT INTO core_person (id, display_name, created_at, updated_at)
        SELECT ? || i, 'Bulk', ?, ? FROM n`,
-    )
-      .bind(people, `per_${org.id}_`, stamp, stamp)
-      .run();
-    await env.DB.prepare(
+      people,
+      `per_${org.id}_`,
+      stamp,
+      stamp,
+    );
+    await rawSql.run(
       `INSERT INTO core_affiliation (id, person_id, organisation_id, is_current, created_at, updated_at)
-       SELECT 'aff_' || id, id, ?, 1, ?, ? FROM core_person WHERE id LIKE ?`,
-    )
-      .bind(org.id, stamp, stamp, `per_${org.id}_%`)
-      .run();
+       SELECT 'aff_' || id, id, ?, true, ?, ? FROM core_person WHERE id LIKE ?`,
+      org.id,
+      stamp,
+      stamp,
+      `per_${org.id}_%`,
+    );
     return org;
   }
 
@@ -577,9 +582,9 @@ describe("activity.proposeNote", () => {
       chat(user, offJudge),
     ).catch((e: unknown) => e);
     expect(error).toMatchObject({ name: "PendingApprovalError" });
-    const notes = await env.DB.prepare(
+    const notes = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_activity WHERE body = 'Leaving Brightwater in March'",
-    ).first<{ n: number }>();
+    );
     expect(notes?.n).toBe(0);
   });
 });
@@ -700,10 +705,11 @@ describe("erase", () => {
 
     // Named in words: the judge let it through, the ref index holds the person.
     const named = await propose({ text: `I report to Zelda ${family}` }, chat(user, accepts()));
-    const refs = await env.DB.prepare("SELECT ref FROM core_memory_refs WHERE memory_id = ?")
-      .bind(named.line?.id)
-      .all<{ ref: string }>();
-    expect(refs.results.map((r) => r.ref)).toContain(person.id);
+    const refs = await rawSql.all<{ ref: string }>(
+      "SELECT ref FROM core_memory_refs WHERE memory_id = ?",
+      named.line?.id,
+    );
+    expect(refs.map((r) => r.ref)).toContain(person.id);
 
     // A conditional line on the record, by id in its filter.
     const conditional = await propose(
@@ -732,13 +738,18 @@ describe("erase", () => {
     };
     expect(erased.memoryLinesDeleted).toBe(3);
 
-    const left = await env.DB.prepare("SELECT id FROM core_memory WHERE id IN (?, ?, ?, ?)")
-      .bind(named.line?.id, conditional.line?.id, team.line.id, bystander.line?.id)
-      .all<{ id: string }>();
-    expect(left.results.map((r) => r.id)).toEqual([bystander.line?.id]);
-    const orphans = await env.DB.prepare("SELECT count(*) AS n FROM core_memory_refs WHERE ref = ?")
-      .bind(person.id)
-      .first<{ n: number }>();
+    const left = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_memory WHERE id IN (?, ?, ?, ?)",
+      named.line?.id,
+      conditional.line?.id,
+      team.line.id,
+      bystander.line?.id,
+    );
+    expect(left.map((r) => r.id)).toEqual([bystander.line?.id]);
+    const orphans = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_memory_refs WHERE ref = ?",
+      person.id,
+    );
     expect(orphans?.n).toBe(0);
   });
 });

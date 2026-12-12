@@ -21,16 +21,17 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ApiEnv } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
 import { type CustomerFeedEnv, handleCustomerFeed } from "../src/server/http/customer-feed.ts";
 import { handleStaffFeed } from "../src/server/http/staffing-feed.ts";
+import { rawSql } from "./database.ts";
 import { testEnv, unique } from "./mcp-helpers.ts";
 
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const ext = `cfeedroute${Date.now().toString(36)}`;
 const BOOKING = `${ext}.booking`;
 const HOST = "https://host.test";
@@ -131,17 +132,21 @@ async function account(name: string): Promise<Account> {
     id: string;
   };
   const id = `cus_${unique("cfeed")}`;
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(id, person.id, `${unique("cfeed")}@buyers.example`, NOW, NOW)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    id,
+    person.id,
+    `${unique("cfeed")}@buyers.example`,
+    NOW,
+    NOW,
+  );
   const token = newToken();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer_feed (customer_id, token_hash, created_at) VALUES (?, ?, ?)",
-  )
-    .bind(id, await sha256(token), NOW)
-    .run();
+    id,
+    await sha256(token),
+    NOW,
+  );
   return { id, personId: person.id, token };
 }
 
@@ -212,17 +217,23 @@ beforeAll(async () => {
   await applyPlan((statements) => db.batch(statements), plan);
   await refreshSchemaRegistry(db.query);
   const adminId = newId("user");
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(adminId, "Admin Fixture", `${unique("cfeed")}@example.com`, NOW, NOW)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET role = 'admin' WHERE id = ?").bind(adminId).run();
-  await env.DB.prepare(
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    adminId,
+    "Admin Fixture",
+    `${unique("cfeed")}@example.com`,
+    NOW,
+    NOW,
+  );
+  await rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", adminId);
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ id: ext, version: "1.0.0", tools: {} }), adminId, NOW, NOW)
-    .run();
+    ext,
+    JSON.stringify({ id: ext, version: "1.0.0", tools: {} }),
+    adminId,
+    NOW,
+    NOW,
+  );
   adminCtx = {
     actor: "human" as const,
     user: { id: adminId, email: "a@example.com", name: "Admin Fixture", role: "admin" as const },
@@ -253,11 +264,13 @@ beforeAll(async () => {
   await create(BOOKING, { klass: annKlass, person: ann.personId });
   // A staff feed's token, stored in the staff table.
   staffToken = newToken();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_staff_feed (account_id, token_hash, tool, created_at) VALUES (?, ?, ?, ?)",
-  )
-    .bind(adminId, await sha256(staffToken), `x.${ext}.feedRotate`, NOW)
-    .run();
+    adminId,
+    await sha256(staffToken),
+    `x.${ext}.feedRotate`,
+    NOW,
+  );
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -308,19 +321,17 @@ describe("the feed (criterion 1)", () => {
 describe("a token that opens nothing (criterion 4)", () => {
   it("made-up, malformed, rotated, revoked, disabled and deleted, and the other feed's: one 404", async () => {
     const rotated = await account("Rae Fixture");
-    await env.DB.prepare("UPDATE core_customer_feed SET token_hash = ? WHERE customer_id = ?")
-      .bind(await sha256(newToken()), rotated.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer_feed SET token_hash = ? WHERE customer_id = ?",
+      await sha256(newToken()),
+      rotated.id,
+    );
     const revoked = await account("Rev Fixture");
-    await env.DB.prepare("DELETE FROM core_customer_feed WHERE customer_id = ?")
-      .bind(revoked.id)
-      .run();
+    await rawSql.run("DELETE FROM core_customer_feed WHERE customer_id = ?", revoked.id);
     const disabled = await account("Dis Fixture");
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE id = ?")
-      .bind(disabled.id)
-      .run();
+    await rawSql.run("UPDATE core_customer SET status = 'disabled' WHERE id = ?", disabled.id);
     const deleted = await account("Del Fixture");
-    await env.DB.prepare("DELETE FROM core_customer WHERE id = ?").bind(deleted.id).run();
+    await rawSql.run("DELETE FROM core_customer WHERE id = ?", deleted.id);
     const answers = await Promise.all(
       [
         path(newToken()),
@@ -345,11 +356,10 @@ describe("a token that opens nothing (criterion 4)", () => {
       error: { code: "not_found", message: "No such route" },
     });
     // A deleted account's row went with it (the cascade).
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_customer_feed WHERE customer_id = ?",
-    )
-      .bind(deleted.id)
-      .first<{ n: number }>();
+      deleted.id,
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -413,10 +423,10 @@ describe("the token is never logged", () => {
     await get(path(newToken()));
     const broken = feedEnv({
       DB: {
-        prepare: () => {
-          throw new Error(`D1 failed for ${sam.token}`);
+        get query(): never {
+          throw new Error(`The database failed for ${sam.token}`);
         },
-      } as unknown as D1Database,
+      } as unknown as CrmDb,
     });
     const failed = await get(path(sam.token), { env: broken });
     expect(failed.status).toBe(503);

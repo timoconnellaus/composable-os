@@ -15,7 +15,7 @@
 // Worker), called directly, or through the customer's own gateway if they connected one.
 //
 // Provider keys come only from Workers secrets in the environment (AI_KEY_<PROVIDER>) or from
-// AI Gateway BYOK (no key sent at all). Nothing here reads or writes a key in D1 (ADR 0151).
+// AI Gateway BYOK (no key sent at all). Nothing here reads or writes a key in the database (ADR 0151).
 
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { JSONObject } from "@ai-sdk/provider";
@@ -248,7 +248,7 @@ export interface AiEnv extends PlatformAiEnv {
 
 export interface ModelRunnerOptions {
   env: AiEnv;
-  /** Loads the admin layer (one D1 read, once per runner). */
+  /** Loads the admin layer (one database read, once per runner). */
   loadSettings?: () => Promise<AiAdminSettings>;
   /** Used for every non-binding HTTP call (tests pass a fake). */
   fetch?: typeof fetch;

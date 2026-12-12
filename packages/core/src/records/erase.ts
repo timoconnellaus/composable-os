@@ -1,6 +1,6 @@
 // GDPR erase (ADR 0019): hard-delete records now and redact the personal data the audit log holds
 // about them through the sanctioned path (markers in core_audit_redactions; migration 0008).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, typed } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { scrubErasedCopies } from "../agreements/copy.ts";
@@ -26,6 +26,7 @@ import { chunk, jsonList } from "./common.ts";
 import { drainAllBlobDeletions, writeEraseLog } from "./erase-log.ts";
 import {
   customerAddresses,
+  jsonText,
   queueEraseCustomers,
   queueEraseExtensions,
   queueEraseOrders,
@@ -297,7 +298,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
     record_id: sql<string>`${recordId}`.as("record_id"),
     operation: sql<string>`${ctx.operation}`.as("operation"),
     user_id: sql<string>`${ctx.user.id}`.as("user_id"),
-    at: sql<string>`${ctx.now}`.as("at"),
+    at: typed(ctx.db, ctx.now, "timestamptz").as("at"),
   };
   const columns = [
     "audit_id",
@@ -313,7 +314,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db
       .insertInto("core_audit_redactions")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(columns)
       .expression(
         ctx.db
@@ -337,14 +338,14 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db
       .insertInto("core_audit_redactions")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(columns)
       .expression(
         ctx.db
           .selectFrom("core_audit as a")
           .select([
             "a.id as audit_id",
-            sql<number | null>`NULL`.as("change_id"),
+            sql<number | null>`CAST(NULL AS integer)`.as("change_id"),
             marker.object_type,
             marker.record_id,
             marker.operation,
@@ -357,7 +358,8 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
                 WHERE r.object_type = ${object} AND r.record_id = ${recordId})
               OR ${mentionsSql(
                 terms,
-                sql`a.input || ' ' || coalesce(a.result, '') || ' ' || coalesce(a.error, '')`,
+                sql`CAST(a.input AS text) || ' ' || coalesce(CAST(a.result AS text), '') || ' '
+                  || coalesce(CAST(a.error AS text), '')`,
               )}`,
           ),
       ),
@@ -527,7 +529,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   // Their copy from the booking system, and its suppression (stage 65, ADR 0926).
   const outsideErased = outside ? await queueEraseOutside(ctx, recordIds, outside) : null;
 
-  // 3f. The erase log outside D1 (R2), so an erasure can be re-applied after a restore. Written
+  // 3f. The erase log outside the database (R2), so an erasure can be re-applied after a restore. Written
   // before the commit: if it cannot be written the erase fails and can be retried.
   if (!ctx.simulation) {
     await writeEraseLog(ctx, {
@@ -557,7 +559,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db.deleteFrom("core_import_key").where(
       // One search over both columns: the terms are bound once (at most 100 values a statement).
-      sql<SqlBool>`record_id IN ${subjectIds} OR ${mentionsSql(terms, sql`import_key || ' ' || coalesce(written, '')`)}`,
+      sql<SqlBool>`record_id IN ${subjectIds} OR ${mentionsSql(terms, sql`import_key || ' ' || coalesce(CAST(written AS text), '')`)}`,
     ),
   );
 
@@ -579,11 +581,9 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
       ? await queueEraseAgreements(ctx, [...recordIds], subject.addresses)
       : null;
 
-  // 5. FTS5 keeps deleted terms in older index segments until they are merged. Merge now, after
-  // every delete above, so the erased values leave the search index's storage, not just its
-  // results. (Linear in index size; erase is rare.)
-  const optimize = sql`INSERT INTO core_search (core_search) VALUES ('optimize')`.compile(ctx.db);
-  ctx.write({ compile: () => optimize });
+  // 5. The search index needs no merge: Postgres's words are a generated column of the row
+  // (search.sql), gone with it.
+
   return {
     activities: activityIds.length,
     tasks: taskIds.length,
@@ -620,7 +620,8 @@ async function queueScrubShared(
         sql<SqlBool>`a.id IN (SELECT l.activity_id FROM core_activity_links l
           WHERE l.object_type = ${object} AND l.record_id IN ${jsonList(recordIds)})`,
         mentions(
-          sql`coalesce(a.subject, '') || ' ' || coalesce(a.body, '') || ' ' || a.payload || ' ' || coalesce(a.sections, '')`,
+          sql`coalesce(a.subject, '') || ' ' || coalesce(a.body, '') || ' ' || CAST(a.payload AS text)
+            || ' ' || coalesce(CAST(a.sections AS text), '')`,
         ),
       ]),
     )
@@ -632,14 +633,14 @@ async function queueScrubShared(
   for (const a of activities) {
     const subject = m.text(a.subject);
     const body = m.text(a.body);
-    const payload = JSON.stringify(scrubJson(JSON.parse(a.payload), m).value);
+    const payload = JSON.stringify(scrubJson(jsonColumn(a.payload), m).value);
     // A note from a template keeps its text twice: the body made from it, and its sections
     // (stage 56, ADR 0833). Both are scrubbed.
     const sections =
       a.sections === null
         ? null
         : JSON.stringify(
-            (JSON.parse(a.sections) as { key: string; label: string; text: string }[]).map(
+            (jsonColumn(a.sections) as { key: string; label: string; text: string }[]).map(
               (section) => ({ ...section, text: m.text(section.text) ?? "" }),
             ),
           );
@@ -656,8 +657,8 @@ async function queueScrubShared(
     if (
       subject === a.subject &&
       body === a.body &&
-      payload === a.payload &&
-      sections === a.sections &&
+      payload === jsonText(a.payload) &&
+      sections === jsonText(a.sections) &&
       bodyRef === a.body_ref
     ) {
       continue;
@@ -755,9 +756,9 @@ async function queueRedactPending(
           WHERE r.object_type = ${object} AND r.record_id IN ${jsonList(recordIds)})
         OR ${mentionsSql(
           terms,
-          sql`p.input || ' ' || p.reason || ' ' || p.preview || ' ' || p.simulated
-            || ' ' || coalesce(p.error, '') || ' ' || coalesce(p.status_reason, '')
-            || ' ' || coalesce(p.result, '')`,
+          sql`CAST(p.input AS text) || ' ' || p.reason || ' ' || CAST(p.preview AS text) || ' '
+            || CAST(p.simulated AS text) || ' ' || coalesce(CAST(p.error AS text), '') || ' '
+            || coalesce(p.status_reason, '') || ' ' || coalesce(CAST(p.result AS text), '')`,
         )}`,
     )
     .execute();
@@ -771,7 +772,7 @@ async function queueRedactPending(
     if (row.error !== null) {
       const code = (() => {
         try {
-          return (JSON.parse(row.error) as { code?: unknown }).code ?? "internal";
+          return (jsonColumn(row.error) as { code?: unknown }).code ?? "internal";
         } catch {
           return "internal";
         }
@@ -829,7 +830,7 @@ async function queueRedactPending(
         if (roots.has(row.id) || matchedIds.has(row.id)) continue;
         let deps: string[] = [];
         try {
-          deps = JSON.parse(row.depends_on) as string[];
+          deps = jsonColumn(row.depends_on) as string[];
         } catch {}
         if (deps.some((d) => roots.has(d))) {
           roots.add(row.id);

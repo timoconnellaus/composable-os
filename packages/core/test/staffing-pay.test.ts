@@ -1,18 +1,4 @@
-// Stage 45 step 6 (ADR 0627): pay periods. Who is counted, a period's lines and totals from the
-// roster, the not-worked mark, the lock (refused for every writer and statement shape), reopening
-// and versions, the export, and pay kept from everyone but a person who handles pay. Acceptance
-// criterion 10, and criterion 8's "an AI actor is refused pay tools whatever is granted".
-//
-// The fixture is worked out by hand: a fortnight (the default period) in Sydney from Monday 30
-// March 2026, across the clock change of Sunday 5 April (03:00 daylight time becomes 02:00
-// standard time), with an hourly coach, a per-class coach, a salaried coach and an hourly cleaner;
-// a cancelled class, a class marked not worked, a class taken mid-period, a class type with
-// set-up and pack-down minutes, a duty across midnight, a class across the clock change, and a
-// class whose list someone else took. Every operation is called as a shipped pack's tool run
-// would call it (the extension's account as `ctx.user`, the person as the verified caller).
-// Every clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { type KyselyPlugin, sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { csvText } from "../src/csv.ts";
 import { type ActingUser, getObject, invokeByName, objectTableOf } from "../src/index.ts";
@@ -25,8 +11,10 @@ import {
   readFingerprint,
   type StoredPeriod,
 } from "../src/staffing/pay.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { upsertItself, upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("stpay");
 const COACH = `${ext}.coach`;
@@ -267,29 +255,32 @@ async function klass(key: string, coach: string, kind: string, from: string, to:
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), BEFORE)
-    .run();
+    JSON.stringify(ZONE),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
-  await env.DB.prepare(
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ payPeriodStart: START }), BEFORE, admin.id)
-    .run();
+    ext,
+    JSON.stringify({ payPeriodStart: START }),
+    BEFORE,
+    admin.id,
+  );
 
   for (const name of ["Hourly Ari", "Class Bo", "Salaried Cy", "Cleaner Di"]) {
     const user = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET name = ? WHERE id = ?").bind(name, user.id).run();
+    await rawSql.run("UPDATE core_user SET name = ? WHERE id = ?", name, user.id);
     const key = name.split(" ")[1] as string;
     people[key] = { ...user, name };
     if (key !== "Di") profile[key] = await create(COACH, { name, user: user.id });
@@ -334,7 +325,7 @@ beforeAll(async () => {
   await klass("K6", "Cy", strength, "2026-03-30T08:00", "2026-03-30T09:00"); // not counted
   await klass("K7", "Ari", yoga, "2026-04-12T23:30", "2026-04-13T00:30"); // the last evening
   await klass("K8", "Ari", yoga, "2026-04-13T00:30", "2026-04-13T01:30"); // the next period
-  shifts.D1 = await create(DUTY, {
+  shifts.D01 = await create(DUTY, {
     name: "Close-down clean",
     kind: cleaning,
     staff: people.Di?.id,
@@ -459,7 +450,7 @@ const EXPECTED_TOTALS = [
     notWorked: 0,
     flagged: 1,
   },
-  // Di, by time from 6 April: D1 across midnight, 22:00 to 01:10 (190 minutes = 3.17 hours).
+  // Di, by time from 6 April: D01 across midnight, 22:00 to 01:10 (190 minutes = 3.17 hours).
   {
     name: "Cleaner Di",
     basis: "by_time",
@@ -760,9 +751,11 @@ describe("a pay period's totals (criterion 10)", () => {
 describe("only a person who handles pay (criterion 8)", () => {
   it("an AI actor is refused every pay operation, whatever is granted", async () => {
     const granted = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify([`${ext}:pay`]), granted.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify([`${ext}:pay`]),
+      granted.id,
+    );
     for (const user of [admin, granted]) {
       for (const [name, input] of [
         ["staffing.payPeriod.totals", { start: START }],
@@ -794,15 +787,19 @@ describe("only a person who handles pay (criterion 8)", () => {
     expect(e.code).toBe("forbidden");
     expect(e.details?.rule).toBe("pay");
     // Rostering alone is not pay.
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify([`${ext}:manage`]), member.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify([`${ext}:manage`]),
+      member.id,
+    );
     expect(
       (await refusal(pay("staffing.payPeriod.totals", { start: START }, member))).details?.rule,
     ).toBe("pay");
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify([`${ext}:pay`]), member.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify([`${ext}:pay`]),
+      member.id,
+    );
     const out = await pay<Totals>("staffing.payPeriod.totals", { start: START }, member);
     expect(out.totals.length).toBe(EXPECTED_TOTALS.length);
     // A person, MCP or the assistant calling the host directly: no such operation.
@@ -1053,11 +1050,14 @@ describe("a person's own totals, an open period (the owner's decision of 2026-11
       [relay, "shipped"],
       [runtime, "runtime"],
     ] as const) {
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, ?, 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-      )
-        .bind(id, source, admin.id, BEFORE, BEFORE)
-        .run();
+        id,
+        source,
+        admin.id,
+        BEFORE,
+        BEFORE,
+      );
     }
     const from = (id: string) =>
       context(extUser, {
@@ -1086,9 +1086,13 @@ describe("a person's own totals, an open period (the owner's decision of 2026-11
 
   it("the read is audited as which period, never its figures, and no AI lists it", async () => {
     await myPay(people.Bo as ActingUser);
-    const { results } = await env.DB.prepare(
-      "SELECT input, result, outcome FROM core_audit WHERE operation = 'staffing.myPay'",
-    ).all<{ input: string | null; result: string | null; outcome: string }>();
+    const results = await rawSql.all<{
+      input: string | null;
+      result: string | null;
+      outcome: string;
+    }>(
+      "SELECT CAST(input AS TEXT) AS input, CAST(result AS TEXT) AS result, outcome FROM core_audit WHERE operation = 'staffing.myPay'",
+    );
     expect(results.filter((r) => r.outcome === "ok").length).toBeGreaterThan(0);
     for (const r of results) {
       const text = `${r.input ?? ""} ${r.result ?? ""}`;
@@ -1145,7 +1149,7 @@ describe("the lock (criterion 10)", () => {
     await locked(update(KLASS, k1, { kind: yoga }));
     await locked(update(KLASS, k1, { state: "cancelled" }));
     await locked(invokeByName("record.delete", { object: KLASS, id: k1 }, as(admin)));
-    await locked(update(DUTY, shifts.D1 as string, { staff: null }));
+    await locked(update(DUTY, shifts.D01 as string, { staff: null }));
     // A coach profile on a locked class keeps its account.
     await locked(update(COACH, profile.Ari as string, { user: (await createUser("member")).id }));
     // The not-worked mark and who is counted, for a date in it.
@@ -1176,28 +1180,27 @@ describe("the lock (criterion 10)", () => {
     const coach = column(KLASS, "coach");
     const k1 = shifts.K1 as string;
     const k8 = shifts.K8 as string;
-    const raw = (q: string, ...binds: unknown[]) =>
-      env.DB.prepare(q)
-        .bind(...binds)
-        .run();
+    // A time as filler (Postgres's timestamptz takes no 'x').
+    const X = "'2026-01-01T00:00:00.000Z'";
+    const raw = (q: string, ...binds: unknown[]) => rawSql.run(q, ...binds);
     const blocked = async (q: string, ...binds: unknown[]) => {
       await expect(raw(q, ...binds)).rejects.toThrow(/core_pay_period_locked/);
     };
     await blocked(`UPDATE ${table} SET ${starts} = ? WHERE id = ?`, sydney("2026-03-30T05:00"), k1);
     await blocked(`DELETE FROM ${table} WHERE id = ?`, k1);
     await blocked(
-      `INSERT OR REPLACE INTO ${table} (id, created_at, updated_at) VALUES (?, 'x', 'x')`,
+      upsertSql(table, ["id", "created_at", "updated_at"], ["id"], `VALUES (?, ${X}, ${X})`),
       k1,
     );
     await blocked(
-      `INSERT INTO ${table} (id, created_at, updated_at) VALUES (?, 'x', 'x') ON CONFLICT (id) DO UPDATE SET ${coach} = NULL`,
+      `INSERT INTO ${table} (id, created_at, updated_at) VALUES (?, ${X}, ${X}) ON CONFLICT (id) DO UPDATE SET ${coach} = NULL`,
       k1,
     );
     // Another row given K1's id, replacing it.
-    await blocked(`UPDATE OR REPLACE ${table} SET id = ? WHERE id = ?`, k1, k8);
+    await blocked(`UPDATE ${table} SET id = ? WHERE id = ?`, k1, k8);
     // A new live shift dated inside the locked period.
     await blocked(
-      `INSERT INTO ${table} (id, created_at, updated_at, ${starts}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('kx', 'x', 'x', ?, ?, 'scheduled')`,
+      `INSERT INTO ${table} (id, created_at, updated_at, ${starts}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('kx', ${X}, ${X}, ?, ?, 'scheduled')`,
       sydney("2026-04-03T10:00"),
       sydney("2026-04-03T11:00"),
     );
@@ -1206,19 +1209,34 @@ describe("the lock (criterion 10)", () => {
     const user = column(COACH, "user");
     await blocked(`UPDATE ${holder} SET ${user} = NULL WHERE id = ?`, profile.Ari);
     await blocked(
-      `INSERT OR REPLACE INTO ${holder} (id, created_at, updated_at, ${user}) VALUES (?, 'x', 'x', NULL)`,
+      upsertSql(
+        holder,
+        ["id", "created_at", "updated_at", user],
+        ["id"],
+        `VALUES (?, ${X}, ${X}, NULL)`,
+      ),
       profile.Ari,
     );
     await blocked(`DELETE FROM ${holder} WHERE id = ?`, profile.Ari);
     // The marks and who is counted.
     await blocked("DELETE FROM core_staff_not_worked WHERE record_id = ?", shifts.K3);
     await blocked(
-      "INSERT OR REPLACE INTO core_staff_not_worked (object_type, record_id, starts, reason, marked_by, marked_at) VALUES (?, ?, 0, 'x', 'x', 'x')",
+      upsertSql(
+        "core_staff_not_worked",
+        ["object_type", "record_id", "starts", "reason", "marked_by", "marked_at"],
+        ["object_type", "record_id"],
+        `VALUES (?, ?, 0, 'x', 'x', ${X})`,
+      ),
       KLASS,
       shifts.K3,
     );
     await blocked(
-      "INSERT OR REPLACE INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2026-01-01', 'by_time', 'x', 'x')",
+      upsertSql(
+        "core_staff_pay_basis",
+        ["account_id", "from_date", "basis", "set_by", "set_at"],
+        ["account_id", "from_date"],
+        `VALUES (?, '2026-01-01', 'by_time', 'x', ${X})`,
+      ),
       people.Bo?.id,
     );
     await blocked("DELETE FROM core_staff_pay_basis WHERE account_id = ?", people.Bo?.id);
@@ -1232,7 +1250,7 @@ describe("the lock (criterion 10)", () => {
     ).rejects.toThrow(fixed);
     await expect(
       raw(
-        "INSERT OR REPLACE INTO core_pay_line SELECT * FROM core_pay_line WHERE period_id = ? AND n = 1",
+        await upsertItself("core_pay_line", ["period_id", "n"], "period_id = ? AND n = 1"),
         periodId,
       ),
     ).rejects.toThrow(fixed);
@@ -1241,10 +1259,7 @@ describe("the lock (criterion 10)", () => {
     ).rejects.toThrow(fixed);
     await expect(raw("DELETE FROM core_pay_period WHERE id = ?", periodId)).rejects.toThrow(fixed);
     await expect(
-      raw(
-        "INSERT OR REPLACE INTO core_pay_period SELECT * FROM core_pay_period WHERE id = ?",
-        periodId,
-      ),
+      raw(await upsertItself("core_pay_period", ["id"], "id = ?"), periodId),
     ).rejects.toThrow(fixed);
     const totals = await pay<Totals>("staffing.payPeriod.totals", { start: START });
     expect(totals.minutes).toBe(610);
@@ -1252,9 +1267,9 @@ describe("the lock (criterion 10)", () => {
 
   it("reopening is a person's, with why, audited without it; locking again keeps the old version", async () => {
     await pay("staffing.payPeriod.reopen", { start: START, reason: "Bo worked K4 longer" });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'staffing.payPeriod.reopen' ORDER BY at DESC LIMIT 1",
-    ).first<{ input: string; result: string }>();
+    );
     expect(audit?.input).not.toContain("longer");
     // Open again: a correction goes through, and the next lock is version 2.
     await update(KLASS, shifts.K4 as string, { endsAt: sydney("2026-04-04T10:45") });
@@ -1323,10 +1338,10 @@ describe("a person's own totals, a locked period (the owner's decision of 2026-1
 
 describe("nothing of pay reaches anyone else (criterion 10)", () => {
   it("is in no rec_* view and query.sql cannot read it; no rate or amount is held anywhere", async () => {
-    const views = await env.DB.prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'view'",
-    ).all<{ name: string; sql: string }>();
-    for (const v of views.results) {
+    const views = await rawSql.all<{ name: string; sql: string }>(
+      "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema()",
+    );
+    for (const v of views) {
       expect(v.sql, v.name).not.toMatch(/core_pay_|core_staff_pay_basis|core_staff_not_worked/);
     }
     for (const table of ["core_pay_line", "core_pay_period", "core_staff_pay_basis"]) {
@@ -1334,17 +1349,23 @@ describe("nothing of pay reaches anyone else (criterion 10)", () => {
         invokeByName("query.sql", { sql: `SELECT * FROM ${table}` }, as(admin)),
       );
       expect(e.code).not.toBe("ok");
-      const cols = await env.DB.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{
+      const cols = await rawSql.all<{
         name: string;
-      }>();
-      for (const c of cols.results) expect(c.name).not.toMatch(/rate|price|amount|cost|wage|pay_/);
+      }>(
+        `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '${table}'`,
+      );
+      for (const c of cols) expect(c.name).not.toMatch(/rate|price|amount|cost|wage|pay_/);
     }
   });
 
   it("the audit log holds who read which period, never what it totals", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT operation, input, result FROM core_audit WHERE operation LIKE 'staffing.pay%' OR operation = 'staffing.markNotWorked'",
-    ).all<{ operation: string; input: string | null; result: string | null }>();
+    const results = await rawSql.all<{
+      operation: string;
+      input: string | null;
+      result: string | null;
+    }>(
+      "SELECT operation, CAST(input AS TEXT) AS input, CAST(result AS TEXT) AS result FROM core_audit WHERE operation LIKE 'staffing.pay%' OR operation = 'staffing.markNotWorked'",
+    );
     expect(results.some((r) => r.operation === "staffing.payPeriod.export")).toBe(true);
     expect(results.some((r) => r.operation === "staffing.payPeriod.totals")).toBe(true);
     for (const r of results) {
@@ -1357,13 +1378,13 @@ describe("nothing of pay reaches anyone else (criterion 10)", () => {
 // --- The review of PR #287 ---------------------------------------------------------------------
 
 const setPaySettings = (values: Record<string, unknown>) =>
-  env.DB.prepare("UPDATE core_extension_settings SET value = ? WHERE extension_id = ?")
-    .bind(JSON.stringify(values), ext)
-    .run();
+  rawSql.run(
+    "UPDATE core_extension_settings SET value = ? WHERE extension_id = ?",
+    JSON.stringify(values),
+    ext,
+  );
 const setZone = (zone: string) =>
-  env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'org_timezone'")
-    .bind(JSON.stringify(zone))
-    .run();
+  rawSql.run("UPDATE core_settings SET value = ? WHERE key = 'org_timezone'", JSON.stringify(zone));
 
 describe("two locks of one period at once (the review of PR #287)", () => {
   it("exactly one wins; the others are told it is held", async () => {
@@ -1379,9 +1400,9 @@ describe("two locks of one period at once (the review of PR #287)", () => {
     );
     expect(outcomes.filter((o) => o === "locked")).toHaveLength(1);
     expect(outcomes.filter((o) => o !== "locked")).toEqual(["pay_period_held", "pay_period_held"]);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_pay_period WHERE start_date = '2026-04-13'",
-    ).first<{ n: number }>();
+    );
     expect(rows?.n).toBe(1);
   });
 });
@@ -1408,11 +1429,10 @@ describe("a not-worked mark follows its shift (the review of PR #287)", () => {
       { startsAt: sydney("2026-05-12T06:00"), endsAt: sydney("2026-05-12T07:00") },
       "2026-05-02T00:00:00.000Z",
     );
-    const mark = await env.DB.prepare(
+    const mark = await rawSql.first<{ starts: number }>(
       "SELECT starts FROM core_staff_not_worked WHERE record_id = ?",
-    )
-      .bind(shifts.S1)
-      .first<{ starts: number }>();
+      shifts.S1,
+    );
     expect(mark?.starts).toBe(Date.parse(sydney("2026-05-12T06:00")) / 1000);
     const now = "2026-05-26T00:00:00.000Z";
     await pay("staffing.payPeriod.lock", { start: "2026-05-11" }, admin, now);
@@ -1435,7 +1455,7 @@ describe("a not-worked mark follows its shift (the review of PR #287)", () => {
     );
     expect(e.details?.rule).toBe("pay_period_locked");
     await expect(
-      env.DB.prepare("DELETE FROM core_staff_not_worked WHERE record_id = ?").bind(shifts.S1).run(),
+      rawSql.run("DELETE FROM core_staff_not_worked WHERE record_id = ?", shifts.S1),
     ).rejects.toThrow(/core_pay_period_locked/);
   });
 });
@@ -1455,43 +1475,39 @@ describe("the lock's guard, through the lock (the review of PR #287)", () => {
     let fired = false;
     // The lock reads its fingerprint, then the period's lines; while it reads the lines' marks,
     // another writer changes the shift (a commit between the read and the batch).
-    const racing = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            if (!fired && query.includes("core_staff_not_worked") && query.includes("record_id")) {
-              fired = true;
-              return {
-                bind: (...args: unknown[]) => ({
-                  all: async () => {
-                    await target
-                      .prepare(`UPDATE ${table} SET updated_at = ? WHERE id = ?`)
-                      .bind("2026-06-10T00:00:01.000Z", shifts.T1)
-                      .run();
-                    return target
-                      .prepare(query)
-                      .bind(...args)
-                      .all();
-                  },
-                }),
-              };
-            }
-            return target.prepare(query);
-          };
+    // On both databases: a plugin on the handle's Kysely runs the other writer once the marks' read
+    // has its rows, before the lock's batch.
+    const marks = new Set<unknown>();
+    const racing: KyselyPlugin = {
+      transformQuery(args) {
+        const shape = JSON.stringify(args.node);
+        if (!fired && shape.includes("core_staff_not_worked") && shape.includes("record_id")) {
+          fired = true;
+          marks.add(args.queryId);
         }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
+        return args.node;
       },
-    });
+      async transformResult(args) {
+        if (marks.delete(args.queryId)) {
+          await sql`UPDATE ${sql.table(table)} SET updated_at = ${"2026-06-10T00:00:01.000Z"} WHERE id = ${shifts.T1}`.execute(
+            db.query,
+          );
+        }
+        return args.result;
+      },
+    };
     const now = "2026-06-10T00:00:00.000Z";
-    const ctx = { ...tool(admin, { humanOnly: true }, now), db: createCrmDb(racing as D1Database) };
+    const ctx = {
+      ...tool(admin, { humanOnly: true }, now),
+      db: { ...db, query: db.query.withPlugin(racing) },
+    };
     const e = await refusal(invokeByName("staffing.payPeriod.lock", { start: "2026-05-25" }, ctx));
     expect(fired).toBe(true);
     expect(e.details?.rule).toBe("roster_changed");
     expect(
-      await env.DB.prepare(
+      await rawSql.first(
         "SELECT count(*) AS n FROM core_pay_period WHERE start_date = '2026-05-25'",
-      ).first(),
+      ),
     ).toEqual({ n: 0 });
     // Read again, it locks.
     await pay("staffing.payPeriod.lock", { start: "2026-05-25" }, admin, now);
@@ -1644,13 +1660,14 @@ describe("who is counted, read in full or said to be cut short (the review of PR
     const statements = [];
     for (let i = 0; i < 2001; i++) {
       statements.push(
-        env.DB.prepare(
-          "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2030-01-01', 'by_time', 'x', 'x')",
-        ).bind(`usr_bulk${String(i).padStart(5, "0")}`),
+        rawSql.statement(
+          "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2030-01-01', 'by_time', 'x', '2030-01-01T00:00:00.000Z')",
+          `usr_bulk${String(i).padStart(5, "0")}`,
+        ),
       );
     }
     for (let i = 0; i < statements.length; i += 200)
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
     try {
       const out = await pay<{ truncated: boolean; items: unknown[] }>("staffing.payBases", {});
       expect(out.truncated).toBe(true);
@@ -1660,9 +1677,7 @@ describe("who is counted, read in full or said to be cut short (the review of PR
       });
       expect(one.truncated).toBe(false);
     } finally {
-      await env.DB.prepare(
-        "DELETE FROM core_staff_pay_basis WHERE account_id LIKE 'usr_bulk%'",
-      ).run();
+      await rawSql.run("DELETE FROM core_staff_pay_basis WHERE account_id LIKE 'usr_bulk%'");
     }
   });
 });

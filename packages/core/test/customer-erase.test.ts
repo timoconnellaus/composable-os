@@ -1,12 +1,13 @@
 // Stage 22 steps 7 and 8 (ADR 0402): deleting a customer account, erase requests, limits, and what
-// erase and merge do to customer accounts. Acceptance criteria 12, 13 and 14, against real D1.
+// erase and merge do to customer accounts. Acceptance criteria 12, 13 and 14, against real Postgres.
 //
 // 12: me.deleteAccount disables the account and ends its sessions in one batch with the request;
 //     erase and decline close the request; an overdue one notifies admins once a day.
 // 13: erase leaves no customer row, session, code, invite or request; merge moves the account,
 //     is refused while both people have an active one, and resolves `needs_merge`.
 // 14: limits per account, per operation and per code address (memoryRateLimit).
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -22,6 +23,8 @@ import {
   notifyOverdueEraseRequests,
   RateLimitedError,
 } from "../src/index.ts";
+import { failingTrigger } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -57,28 +60,29 @@ async function account(
   const personId = options.personId ?? (await person(address)).id;
   const id = newId("customer");
   const now = iso();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, status, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?, ?)`,
-  )
-    .bind(id, personId, address, options.status ?? "active", now, now)
-    .run();
+     VALUES (?, ?, ?, true, ?, ?, ?)`,
+    id,
+    personId,
+    address,
+    options.status ?? "active",
+    now,
+    now,
+  );
   const sessions: string[] = [];
   for (let n = 0; n < 2; n += 1) {
     const session = `ses_${unique("s")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        session,
-        id,
-        `token-${session}`,
-        new Date(Date.now() + 86_400_000).toISOString(),
-        now,
-        now,
-      )
-      .run();
+      session,
+      id,
+      `token-${session}`,
+      new Date(Date.now() + 86_400_000).toISOString(),
+      now,
+      now,
+    );
     sessions.push(session);
   }
   return { principal: { kind: "customer", customerId: id, personId }, email: address, sessions };
@@ -96,9 +100,11 @@ const asCustomer = (acc: Account, clock?: () => Date) => ({
  */
 async function deleteAccount(acc: Account, clock?: () => Date) {
   const session = acc.sessions[0] as string;
-  await env.DB.prepare("UPDATE core_customer_session SET created_at = ? WHERE id = ?")
-    .bind((clock?.() ?? new Date()).toISOString(), session)
-    .run();
+  await rawSql.run(
+    "UPDATE core_customer_session SET created_at = ? WHERE id = ?",
+    (clock?.() ?? new Date()).toISOString(),
+    session,
+  );
   const signedIn = {
     ...asCustomer(acc, clock),
     origin: { surface: "client" as const, sessionId: session },
@@ -116,35 +122,39 @@ async function deleteAccount(acc: Account, clock?: () => Date) {
 }
 
 async function accountRow(id: string) {
-  return env.DB.prepare("SELECT status, person_id, link_state FROM core_customer WHERE id = ?")
-    .bind(id)
-    .first<{ status: string; person_id: string | null; link_state: string }>();
+  return rawSql.first<{ status: string; person_id: string | null; link_state: string }>(
+    "SELECT status, person_id, link_state FROM core_customer WHERE id = ?",
+    id,
+  );
 }
 
 async function sessionCount(customerId: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_customer_session WHERE customer_id = ?",
-  )
-    .bind(customerId)
-    .first<{ n: number }>();
+    customerId,
+  );
   return row?.n ?? 0;
 }
 
 async function requestsFor(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, string | null>>(
     "SELECT * FROM core_erase_request WHERE person_id = ? ORDER BY requested_at",
-  )
-    .bind(personId)
-    .all<Record<string, string | null>>();
+    personId,
+  );
   return results;
 }
 
 async function adminNotices(dedupePrefix: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    title: string;
+    body: string;
+    link: string;
+    dedupe_key: string;
+  }>(
     "SELECT title, body, link, dedupe_key FROM core_notifications WHERE user_id = ?1 AND substr(dedupe_key, 1, length(?2)) = ?2 ORDER BY created_at",
-  )
-    .bind(admin.id, dedupePrefix)
-    .all<{ title: string; body: string; link: string; dedupe_key: string }>();
+    admin.id,
+    dedupePrefix,
+  );
   return results;
 }
 
@@ -177,17 +187,16 @@ describe("me.deleteAccount (criterion 12)", () => {
     // Admins are told, with a link to the Person.
     const [notice] = await adminNotices(`erase_request:${request?.id}`);
     expect(notice?.title).toBe("A customer asked to be erased");
-    expect(JSON.parse(notice?.link ?? "{}")).toEqual({
+    expect(jsonColumn(notice?.link ?? "{}")).toEqual({
       kind: "record",
       object: "person",
       id: acc.principal.personId,
     });
     // Audited as the customer.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first(
       "SELECT actor, user_id, outcome FROM core_audit WHERE operation = 'me.deleteAccount' AND user_id = ?",
-    )
-      .bind(acc.principal.customerId)
-      .first();
+      acc.principal.customerId,
+    );
     expect(audit).toEqual({ actor: "customer", user_id: acc.principal.customerId, outcome: "ok" });
     // Nobody else's account changed.
     expect(await accountRow(other.principal.customerId)).toMatchObject({ status: "active" });
@@ -203,12 +212,16 @@ describe("me.deleteAccount (criterion 12)", () => {
     const first = await deleteAccount(acc);
     // Asked again from a new sign-in (a recent one is needed, ADR 0712): only that session ends.
     const session = `ses_${unique("s")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(session, acc.principal.customerId, `token-${session}`, iso(), iso(), iso())
-      .run();
+      session,
+      acc.principal.customerId,
+      `token-${session}`,
+      iso(),
+      iso(),
+      iso(),
+    );
     const again = await deleteAccount({ ...acc, sessions: [session] });
     expect(again.eraseRequest).toEqual(first.eraseRequest);
     expect(again.sessionsEnded).toBe(1);
@@ -238,14 +251,11 @@ describe("me.deleteAccount (criterion 12)", () => {
 
   it("is one batch: when one statement fails, nothing changes", async () => {
     const acc = await account();
-    await env.DB.prepare(
-      `CREATE TRIGGER test_abort_erase_request BEFORE INSERT ON core_erase_request
-       BEGIN SELECT RAISE(ABORT, 'test abort'); END`,
-    ).run();
+    const drop = await failingTrigger("test_abort_erase_request", "core_erase_request", "INSERT");
     try {
       await expect(deleteAccount(acc)).rejects.toMatchObject({ code: "internal" });
     } finally {
-      await env.DB.prepare("DROP TRIGGER test_abort_erase_request").run();
+      await drop();
     }
     expect(await accountRow(acc.principal.customerId)).toMatchObject({ status: "active" });
     expect(await sessionCount(acc.principal.customerId)).toBe(2);
@@ -285,26 +295,23 @@ describe("eraseRequest.list and decline (criterion 12)", () => {
   beforeAll(async () => {
     const id = newId("connection");
     const now = iso();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-    )
-      .bind(
-        id,
-        admin.id,
-        JSON.stringify([
-          {
-            key: "k1",
-            url: "email-send://sender/crm%40example.com",
-            pattern: "email-send://sender/:address",
-            title: "Mail",
-            tsType: "X",
-            bindingName: "X",
-          },
-        ]),
-        now,
-        now,
-      )
-      .run();
+      id,
+      admin.id,
+      JSON.stringify([
+        {
+          key: "k1",
+          url: "email-send://sender/crm%40example.com",
+          pattern: "email-send://sender/:address",
+          title: "Mail",
+          tsType: "X",
+          bindingName: "X",
+        },
+      ]),
+      now,
+      now,
+    );
     await invoke("notification.updateDeliverySettings", { email: id }, context(admin));
     // Customer mail goes out from the connection the customer settings name (stage 23).
     await invoke("customer.settings.update", { emailConnectionId: id }, context(admin));
@@ -434,13 +441,16 @@ describe("person.erase and customer accounts (criterion 13)", () => {
     // An account waiting for a merge with their other address, codes for both, invites.
     const waiting = newId("customer");
     const now = iso();
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, 1, 'needs_merge', ?, ?)",
-      ).bind(waiting, second, now, now),
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
+        "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, true, 'needs_merge', ?, ?)",
+        waiting,
+        second,
+        now,
+        now,
+      ),
+      rawSql.statement(
         "INSERT INTO core_customer_verification (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, 'hashed', ?, ?, ?), (?, ?, 'hashed', ?, ?, ?)",
-      ).bind(
         `ver_${unique("v")}`,
         `sign-in-otp-${current}`,
         now,
@@ -452,9 +462,15 @@ describe("person.erase and customer accounts (criterion 13)", () => {
         now,
         now,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_customer_invite (email, invited_by, invited_at) VALUES (?, ?, ?), (?, ?, ?)",
-      ).bind(current, admin.id, now, second, admin.id, now),
+        current,
+        admin.id,
+        now,
+        second,
+        admin.id,
+        now,
+      ),
     ]);
     await deleteAccount(acc);
     const bystander = await account();
@@ -462,16 +478,19 @@ describe("person.erase and customer accounts (criterion 13)", () => {
 
     await invoke("person.erase", { id: p.id }, context(admin));
 
-    const left = await env.DB.prepare(
+    const left = await rawSql.first(
       `SELECT
          (SELECT count(*) FROM core_customer WHERE id IN (?1, ?2) OR email IN (?3, ?4)) AS accounts,
          (SELECT count(*) FROM core_customer_session WHERE customer_id IN (?1, ?2)) AS sessions,
          (SELECT count(*) FROM core_customer_verification WHERE identifier LIKE '%' || ?3 OR identifier LIKE '%' || ?4) AS codes,
          (SELECT count(*) FROM core_customer_invite WHERE email IN (?3, ?4)) AS invites,
          (SELECT count(*) FROM core_erase_request WHERE person_id = ?5 OR customer_id IN (?1, ?2)) AS requests`,
-    )
-      .bind(acc.principal.customerId, waiting, current, second, p.id)
-      .first();
+      acc.principal.customerId,
+      waiting,
+      current,
+      second,
+      p.id,
+    );
     expect(left).toEqual({ accounts: 0, sessions: 0, codes: 0, invites: 0, requests: 0 });
     // The address cannot sign up again.
     expect(await customerMayGetCode(db.query, current)).toBe(false);
@@ -514,9 +533,10 @@ describe("person.merge and customer accounts (criterion 13)", () => {
     expect(await accountRow(dup.principal.customerId)).toMatchObject({
       person_id: dup.principal.personId,
     });
-    const live = await env.DB.prepare("SELECT deleted_at FROM core_person WHERE id = ?")
-      .bind(dup.principal.personId)
-      .first<{ deleted_at: string | null }>();
+    const live = await rawSql.first<{ deleted_at: string | null }>(
+      "SELECT deleted_at FROM core_person WHERE id = ?",
+      dup.principal.personId,
+    );
     expect(live?.deleted_at).toBeNull();
   });
 
@@ -551,11 +571,13 @@ describe("person.merge and customer accounts (criterion 13)", () => {
     const dup = await person(dupAddress);
     const waiting = newId("customer");
     const now = iso();
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, 1, 'needs_merge', ?, ?)",
-    )
-      .bind(waiting, dupAddress, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, true, 'needs_merge', ?, ?)",
+      waiting,
+      dupAddress,
+      now,
+      now,
+    );
     await merge(survivor.id, dup.id);
     expect(await accountRow(waiting)).toMatchObject({
       person_id: survivor.id,
@@ -569,11 +591,13 @@ describe("person.merge and customer accounts (criterion 13)", () => {
     const dup = await person(dupAddress);
     const waiting = newId("customer");
     const now = iso();
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, 1, 'needs_merge', ?, ?)",
-    )
-      .bind(waiting, dupAddress, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, true, 'needs_merge', ?, ?)",
+      waiting,
+      dupAddress,
+      now,
+      now,
+    );
     await merge(keep.principal.personId, dup.id);
     expect(await accountRow(waiting)).toMatchObject({ person_id: null, link_state: "needs_merge" });
     expect(await accountRow(keep.principal.customerId)).toMatchObject({

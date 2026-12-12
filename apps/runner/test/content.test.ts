@@ -1,6 +1,6 @@
 // Stage 28, step 6: the Content pack (packs/content) in the real host. Its source is installed
 // the way a product that lists the pack installs it (a shipped extension, run in the sandbox),
-// with real D1. A post is written, published, read by the public through the host's content
+// with real Postgres. A post is written, published, read by the public through the host's content
 // operations with the pack's hooks, and its categories through the pack's tool; the assistant
 // drafts a post and asks for it to be published, and a person approves (criterion 12, ADR 0480).
 import {

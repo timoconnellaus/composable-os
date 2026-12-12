@@ -21,7 +21,9 @@ import {
   registrySource,
   resolveScreen,
   resolveScreens,
+  resolveView,
   SCREENS_MODULE,
+  viewsSource,
 } from "../screens-plugin.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -55,24 +57,65 @@ function fixture(files: Record<string, string>): string {
   return root;
 }
 
+describe("the screen's views and page (stage 83 step 5)", () => {
+  it("reads every view and the one screen page, each resolving to its block's export", async () => {
+    const { views, page } = await readPackScreens(ROOT);
+    expect(views.map((v) => v.key)).toEqual([
+      "bookings.classes",
+      "programs.class",
+      "signage.home",
+      "signage.idle",
+      "signage.message",
+      "signage.slides",
+      "signage.timer",
+    ]);
+    expect(page).toMatchObject({ pack: "signage", block: "signage-tv", export: "ScreenPage" });
+    const resolved = views.map((view) => resolveView(ROOT, view));
+    for (const view of resolved) {
+      expect(view.file).toContain(join("packs", view.pack, "blocks", view.block));
+    }
+    const pageFile = page ? resolveView(ROOT, page) : null;
+    const source = viewsSource(resolved, pageFile);
+    // One lazy import per view and one for the page; nothing imported up front.
+    expect(source.match(/import\(/g)).toHaveLength(resolved.length + 1);
+    expect(source).not.toMatch(/^import /m);
+  });
+
+  it("names what is missing: a view whose block has no such export fails", () => {
+    expect(() =>
+      resolveView(ROOT, {
+        pack: "signage",
+        key: "signage.nothing",
+        block: "signage-views",
+        export: "NoSuchView",
+      }),
+    ).toThrow("Screen view signage.nothing: signage-views has no export NoSuchView");
+  });
+});
+
 describe("the screens registry (ADR 0660)", () => {
   it("is read from the shipped packs' declarations, and every screen resolves", async () => {
     const screens = await resolveScreens(ROOT);
     expect(screens.map((s) => `${s.pack}/${s.key}`)).toEqual([
       "bookings/classList",
       "bookings/desk",
+      "bookings/timetable",
+      "bookings/today",
       "courses/builder",
       "dailychecks/history",
       "dailychecks/today",
+      "jobs/workOrders",
       "knowledge/procedures",
       "knowledge/reader",
       "knowledge/readStatus",
       "knowledge/toRead",
       "memberships/holdings",
+      "memberships/queue",
       "programs/bank",
       "programs/builder",
       "programs/client",
       "rostering/checklists",
+      "rostering/home",
       "rostering/myCalendar",
       "rostering/myShifts",
       "rostering/myTimeOff",
@@ -81,7 +124,10 @@ describe("the screens registry (ADR 0660)", () => {
       "rostering/pay",
       "rostering/qualifications",
       "rostering/roster",
+      "rostering/settings",
       "rostering/timeOff",
+      "signage/control",
+      "signage/slides",
     ]);
     for (const screen of screens) {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));
@@ -91,6 +137,18 @@ describe("the screens registry (ADR 0660)", () => {
     const source = registrySource(screens);
     expect(source.match(/import\(/g)).toHaveLength(screens.length * 2);
     expect(source).not.toMatch(/^import /m);
+  });
+
+  it("names the screens that draw their own page header, so the page draws none (one title)", async () => {
+    const screens = await resolveScreens(ROOT);
+    const own = screens.filter((s) => s.ownHeader).map((s) => `${s.pack}/${s.key}`);
+    // A screen whose generated view (--page) holds the PageHeader, with its title and actions.
+    expect(own).toContain("programs/bank");
+    expect(own).toContain("programs/builder");
+    expect(own).toContain("bookings/timetable");
+    // One whose block draws no header of its own keeps the page's.
+    expect(own).not.toContain("knowledge/procedures");
+    expect(registrySource(screens)).toContain(`export const OWN_HEADER = ${JSON.stringify(own)};`);
   });
 
   it("the admin's source names no pack: the registry is generated (criterion 10)", () => {

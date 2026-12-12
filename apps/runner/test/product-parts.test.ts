@@ -3,10 +3,11 @@
 // reach the install through the shipped list (`withParts`), so an addition turns a part on for
 // that client only; a part the product retired stays on where the client has it on and is turned
 // on for none anew. No shipped pack declares a switchable part yet, so a fixture pack does:
-// `ptlists`, whose `waitlist` part is a tool and a field. Real D1 and Worker Loader, through
+// `ptlists`, whose `waitlist` part is a tool and a field. Real Postgres and Worker Loader, through
 // `installShippedExtensions` and `extension.install`.
 import type { ActingUser, ExtensionHost, ShippedExtension } from "@composable-os/core";
 import { installShippedExtensions, invokeByName, shippedFeatures } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ShippedSource, withParts } from "../src/extensions/shipped-list.ts";
 import { call, context, createAdmin, db, extensionRow, host, refusal } from "./helpers.ts";
@@ -91,8 +92,8 @@ async function installFor(additions: string | undefined, p = product()) {
   expect(results).toEqual([{ id: PACK, outcome: expect.stringMatching(/installed|unchanged/) }]);
   const row = await extensionRow(PACK);
   return {
-    features: JSON.parse(row.features) as string[],
-    partsOn: JSON.parse(row.parts_on) as string[],
+    features: jsonColumn(row.features) as string[],
+    partsOn: jsonColumn(row.parts_on) as string[],
   };
 }
 
@@ -159,6 +160,6 @@ describe("a client's parts (stage 91 step 4)", () => {
       { id: PACK, shipped: true },
       context(admin, { extensionHost: clientHost(listFor(undefined, product([], ["waitlist"]))) }),
     );
-    expect(JSON.parse((await extensionRow(PACK)).features)).toEqual(["waitlist"]);
+    expect(jsonColumn((await extensionRow(PACK)).features)).toEqual(["waitlist"]);
   });
 });

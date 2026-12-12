@@ -10,7 +10,6 @@ import {
   previewTicketKey,
   signPreviewTicket,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import { aiContextFor } from "../ai.ts";
 import { blobStoreFor, integrationRuntimeFor } from "../integrations.ts";
@@ -71,7 +70,7 @@ export function buildPreviewFor(env: object, appOrigin?: string): BuildPreview |
       const draft = scope();
       const ops = draft as unknown as OperationsEnv;
       return runInClientEnv(draft, () => {
-        const db = createCrmDb(draft.DB);
+        const db = draft.DB;
         const extensionHost = extensionHostFor(ops);
         const integrations = integrationRuntimeFor(ops);
         const blobs = blobStoreFor(ops);

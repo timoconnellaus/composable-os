@@ -2,11 +2,11 @@
 // core_extension_fields: Deals' deal.organisation, and a fixture extension declaring single and
 // many relations to people (acceptance criterion 6). A deal's people are its parties (ADR 1141),
 // which follow a merged person too.
-import { env } from "cloudflare:workers";
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -20,16 +20,18 @@ beforeAll(async () => {
   const dealsManifest = toManifest(deals);
   await reconcile(dealsManifest);
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', 0, ?, ?, 'member', 'extension')",
-  )
-    .bind(now, now)
-    .run();
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?)",
-  )
-    .bind(dealsManifest.version, JSON.stringify(dealsManifest), now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', false, ?, ?, 'member', 'extension') ON CONFLICT DO NOTHING",
+    now,
+    now,
+  );
+  await rawSql.run(
+    "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?) ON CONFLICT (id) DO UPDATE SET source = excluded.source, status = excluded.status, version = excluded.version, commit_oid = excluded.commit_oid, manifest = excluded.manifest, user_id = excluded.user_id, installed_at = excluded.installed_at, updated_at = excluded.updated_at",
+    dealsManifest.version,
+    JSON.stringify(dealsManifest),
+    now,
+    now,
+  );
   ext = extId("dup");
   await reconcile(
     manifest(ext, {

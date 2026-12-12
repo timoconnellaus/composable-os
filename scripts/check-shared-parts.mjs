@@ -73,6 +73,11 @@ export const ALLOW = [
     element: "text input",
     why: "the text box inside the chip input: the chips and the box share one border, which Input draws for itself",
   },
+  {
+    file: "packs/programs/blocks/programs-parts/exercise-card.tsx",
+    element: "error line",
+    why: "generated from the design's ExerciseCard, which draws its fault as words (gym.figcraft): the owner is having the card redrawn (2026-12-12), and the new one takes FieldError; this entry goes with it",
+  },
 ];
 
 /** Elements that hold words: one of these in the destructive colour is an error line. */

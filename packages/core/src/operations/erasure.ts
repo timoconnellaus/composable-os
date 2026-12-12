@@ -2,7 +2,7 @@
 // - erasure.addressStatus / erasure.allowAddress: the erased-address list, which keeps mail and
 //   calendar sync from collecting an erased person again. Allowing an address is for a person who
 //   comes back by consent.
-// - erasure.reapply: after a database restore (D1 Time Travel), erase again everything the erase
+// - erasure.reapply: after a database restore (the provider's backup), erase again everything the erase
 //   log (R2, outside the restorable database) says was erased.
 import { z } from "zod";
 import { ConfigError } from "../errors.ts";

@@ -25,10 +25,10 @@ const entry = (zip, name) =>
     ?.data.toString("utf8");
 
 test("masks a 32-hex id and the named id in text, and leaves a sha256 and the rest alone", () => {
-  const text = `POST /accounts/${ID}/d1/database/x failed; ${NAMED.toUpperCase()}; sha256 ${SHA256}`;
+  const text = `POST /accounts/${ID}/hyperdrive/configs/x failed; ${NAMED.toUpperCase()}; sha256 ${SHA256}`;
   assert.equal(
     maskText(text, [NAMED]),
-    `POST /accounts/${MASK}/d1/database/x failed; ${MASK}; sha256 ${SHA256}`,
+    `POST /accounts/${MASK}/hyperdrive/configs/x failed; ${MASK}; sha256 ${SHA256}`,
   );
 });
 

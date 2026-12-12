@@ -21,7 +21,9 @@
 //   summed, hours to two decimals: the owner's decision of 2026-11-24).
 // - **A person's own totals** (`only`, the owner's decision of 2026-11-24) are these same lines
 //   read for one account.
-import { CompiledQuery, type Selectable, sql } from "kysely";
+
+import { type CoreDatabase, flag, jsonRows } from "@composable-os/db";
+import { CompiledQuery, type Kysely, type Selectable, sql } from "kysely";
 import { csvText } from "../csv.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { columnName, ident, sideTable } from "../extensions/naming.ts";
@@ -35,7 +37,7 @@ import { addLocalDays, localParts, parseLocalDate, wallClockToInstant } from "..
 import { orgReader, visibleTable } from "../visibility/index.ts";
 import { kindObjectOf } from "./kinds.ts";
 import { payPeriodSettings, recordedFromDeclaration } from "./rosterers.ts";
-import { literal } from "./sql.ts";
+import { epochSeconds, literal } from "./sql.ts";
 import { againstTitles, HOST } from "./time.ts";
 
 export type PayBasis = "by_time" | "by_class" | "not_counted";
@@ -276,14 +278,14 @@ const localStamp = (s: number, zone: string) => {
 };
 
 /** The SQL range a period reads on a staffed object's start column (an ISO pre-filter, then exact). */
-function rangeWhere(startsCol: string, range: PeriodRange, alias = ""): string {
-  const c = `${alias}${ident(startsCol)}`;
+function rangeWhere(startsCol: string, range: PeriodRange): string {
+  const c = ident(startsCol);
   const lo = new Date((range.starts - 86_400) * 1000).toISOString();
   const hi = new Date((range.ends + 86_400) * 1000).toISOString();
   return (
     `${c} >= ${literal(lo)} AND ${c} < ${literal(hi)} ` +
-    `AND CAST(strftime('%s', ${c}) AS INTEGER) >= ${range.starts} ` +
-    `AND CAST(strftime('%s', ${c}) AS INTEGER) < ${range.ends}`
+    `AND ${epochSeconds(c)} >= ${range.starts} ` +
+    `AND ${epochSeconds(c)} < ${range.ends}`
   );
 }
 
@@ -954,18 +956,18 @@ export function lineFromRow(
     beforeMinutes: r.before_minutes,
     afterMinutes: r.after_minutes,
     countedMinutes: r.counted_minutes,
-    counted: r.counted === 1,
+    counted: flag(r.counted),
     notWorkedReason: r.not_worked_reason,
-    listTaken: r.list_taken === null ? null : r.list_taken === 1,
+    listTaken: r.list_taken === null ? null : flag(r.list_taken),
     markedBy: r.marked_by,
-    flagged: r.flagged === 1,
+    flagged: flag(r.flagged),
     // A line locked before migration 1272 reads as a roster line, nothing recorded.
     source: r.source === "entry" ? "entry" : "roster",
     rosteredMinutes: r.rostered_minutes ?? r.shift_minutes + r.before_minutes + r.after_minutes,
     recordedMinutes: r.recorded_minutes ?? 0,
     breakMinutes: r.break_minutes ?? 0,
     entries: r.entries ?? 0,
-    notRecorded: r.not_recorded === 1,
+    notRecorded: flag(r.not_recorded),
     approvedBy: r.approved_by ?? null,
   };
 }
@@ -1052,7 +1054,7 @@ export async function periodLeave(
       localDate: r.date,
       typeId: r.typeId,
       type: r.typeName,
-      paid: r.paid === 1,
+      paid: flag(r.paid),
       unit: r.unit,
       amount: r.approved ?? r.asked,
       approvedBy: r.decidedBy ? nameOf(r.decidedBy) : null,
@@ -1079,7 +1081,7 @@ export function leaveLineFromRow(
     localDate: r.local_date,
     typeId: r.type_id,
     type: r.type_name,
-    paid: r.paid === 1,
+    paid: flag(r.paid),
     unit: r.unit,
     amount: r.amount,
     approvedBy: r.approved_by,
@@ -1087,27 +1089,28 @@ export function leaveLineFromRow(
 }
 
 /** The leave lines' insert into a version being locked, in chunks of one JSON parameter each. */
-export function leaveLineInserts(periodId: string, lines: readonly LeaveLine[]): CompiledQuery[] {
+export function leaveLineInserts(
+  db: Kysely<CoreDatabase>,
+  periodId: string,
+  lines: readonly LeaveLine[],
+): CompiledQuery[] {
   const out: CompiledQuery[] = [];
   const CHUNK = 100;
-  const cols: [string, string][] = [
-    ["period_id", "p"],
-    ["n", "n"],
-    ["account_id", "a"],
-    ["name", "nm"],
-    ["email", "em"],
-    ["request_id", "r"],
-    ["local_date", "d"],
-    ["type_id", "ti"],
-    ["type_name", "tn"],
-    ["paid", "pd"],
-    ["unit", "u"],
-    ["amount", "am"],
-    ["approved_by", "ab"],
+  const cols: InsertColumn[] = [
+    ["period_id", "p", "text"],
+    ["n", "n", "bigint"],
+    ["account_id", "a", "text"],
+    ["name", "nm", "text"],
+    ["email", "em", "text"],
+    ["request_id", "r", "text"],
+    ["local_date", "d", "date"],
+    ["type_id", "ti", "text"],
+    ["type_name", "tn", "text"],
+    ["paid", "pd", "boolean"],
+    ["unit", "u", "text"],
+    ["amount", "am", "bigint"],
+    ["approved_by", "ab", "text"],
   ];
-  const statement =
-    `INSERT INTO core_pay_leave_line (${cols.map(([c]) => c).join(", ")}) SELECT ` +
-    `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`;
   for (let i = 0; i < lines.length; i += CHUNK) {
     const rows = lines.slice(i, i + CHUNK).map((l, j) => ({
       p: periodId,
@@ -1119,14 +1122,38 @@ export function leaveLineInserts(periodId: string, lines: readonly LeaveLine[]):
       d: l.localDate,
       ti: l.typeId,
       tn: l.type,
-      pd: l.paid ? 1 : 0,
+      pd: l.paid,
       u: l.unit,
       am: l.amount,
       ab: l.approvedBy,
     }));
-    out.push(CompiledQuery.raw(statement, [JSON.stringify(rows)]));
+    out.push(jsonInsert(db, "core_pay_leave_line", cols, rows));
   }
   return out;
+}
+
+/** A column a JSON row is inserted into: its name, the row's key, and its type on Postgres. */
+type InsertColumn = [column: string, key: string, type: "text" | "bigint" | "boolean" | "date"];
+
+/**
+ * One statement inserting a JSON array's rows (one bound value however many), each key read as
+ * its column's type: a number cast on both, a flag or a date cast on Postgres only (SQLite would
+ * give such a cast NUMERIC affinity). A flag is a JSON boolean (SQLite's `->>` reads it as 1 or 0).
+ */
+function jsonInsert(
+  db: Kysely<CoreDatabase>,
+  table: string,
+  cols: readonly InsertColumn[],
+  rows: readonly Record<string, unknown>[],
+): CompiledQuery {
+  const values = cols.map(([, key, type]) => {
+    const value = `j.value ->> '${key}'`;
+    if (type === "bigint") return `CAST(${value} AS bigint)`;
+    return `CAST(${value} AS ${type})`;
+  });
+  return sql`INSERT INTO ${sql.table(table)} (${sql.raw(cols.map(([c]) => c).join(", "))}) SELECT ${sql.raw(
+    values.join(", "),
+  )} FROM ${jsonRows(db, rows)}`.compile(db);
 }
 
 /** A leave amount in its unit, as payroll reads it: hours or days to two places. */
@@ -1187,48 +1214,49 @@ export function totalsOf(lines: readonly PayLine[]): PayTotal[] {
 // --- The lock's batch ----------------------------------------------------------------------------
 
 /** The lines' insert, in chunks, each one statement reading a JSON array (one parameter). */
-export function lineInserts(periodId: string, lines: readonly PayLine[]): CompiledQuery[] {
+export function lineInserts(
+  db: Kysely<CoreDatabase>,
+  periodId: string,
+  lines: readonly PayLine[],
+): CompiledQuery[] {
   const out: CompiledQuery[] = [];
   const CHUNK = 100;
-  const cols: [string, string][] = [
-    ["period_id", "p"],
-    ["n", "n"],
-    ["account_id", "a"],
-    ["name", "nm"],
-    ["email", "em"],
-    ["basis", "b"],
-    ["object_type", "o"],
-    ["record_id", "r"],
-    ["kind_object", "ko"],
-    ["kind_record", "kr"],
-    ["kind_name", "kn"],
-    ["title", "t"],
-    ["place", "pl"],
-    ["starts", "s"],
-    ["ends", "e"],
-    ["local_date", "ld"],
-    ["local_start", "ls"],
-    ["local_end", "le"],
-    ["shift_minutes", "sm"],
-    ["before_minutes", "bm"],
-    ["after_minutes", "am"],
-    ["counted_minutes", "cm"],
-    ["counted", "c"],
-    ["not_worked_reason", "nw"],
-    ["list_taken", "lt"],
-    ["marked_by", "mb"],
-    ["flagged", "f"],
-    ["source", "src"],
-    ["rostered_minutes", "rm"],
-    ["recorded_minutes", "rec"],
-    ["break_minutes", "brk"],
-    ["entries", "en"],
-    ["not_recorded", "nr"],
-    ["approved_by", "ab"],
+  const cols: InsertColumn[] = [
+    ["period_id", "p", "text"],
+    ["n", "n", "bigint"],
+    ["account_id", "a", "text"],
+    ["name", "nm", "text"],
+    ["email", "em", "text"],
+    ["basis", "b", "text"],
+    ["object_type", "o", "text"],
+    ["record_id", "r", "text"],
+    ["kind_object", "ko", "text"],
+    ["kind_record", "kr", "text"],
+    ["kind_name", "kn", "text"],
+    ["title", "t", "text"],
+    ["place", "pl", "text"],
+    ["starts", "s", "bigint"],
+    ["ends", "e", "bigint"],
+    ["local_date", "ld", "date"],
+    ["local_start", "ls", "text"],
+    ["local_end", "le", "text"],
+    ["shift_minutes", "sm", "bigint"],
+    ["before_minutes", "bm", "bigint"],
+    ["after_minutes", "am", "bigint"],
+    ["counted_minutes", "cm", "bigint"],
+    ["counted", "c", "boolean"],
+    ["not_worked_reason", "nw", "text"],
+    ["list_taken", "lt", "boolean"],
+    ["marked_by", "mb", "text"],
+    ["flagged", "f", "boolean"],
+    ["source", "src", "text"],
+    ["rostered_minutes", "rm", "bigint"],
+    ["recorded_minutes", "rec", "bigint"],
+    ["break_minutes", "brk", "bigint"],
+    ["entries", "en", "bigint"],
+    ["not_recorded", "nr", "boolean"],
+    ["approved_by", "ab", "text"],
   ];
-  const statement =
-    `INSERT INTO core_pay_line (${cols.map(([c]) => c).join(", ")}) SELECT ` +
-    `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`;
   for (let i = 0; i < lines.length; i += CHUNK) {
     const rows = lines.slice(i, i + CHUNK).map((l, j) => ({
       p: periodId,
@@ -1253,33 +1281,35 @@ export function lineInserts(periodId: string, lines: readonly PayLine[]): Compil
       bm: l.beforeMinutes,
       am: l.afterMinutes,
       cm: l.countedMinutes,
-      c: l.counted ? 1 : 0,
+      c: l.counted,
       nw: l.notWorkedReason,
-      lt: l.listTaken === null ? null : l.listTaken ? 1 : 0,
+      lt: l.listTaken,
       mb: l.markedBy,
-      f: l.flagged ? 1 : 0,
+      f: l.flagged,
       src: l.source,
       rm: l.rosteredMinutes,
       rec: l.recordedMinutes,
       brk: l.breakMinutes,
       en: l.entries,
-      nr: l.notRecorded ? 1 : 0,
+      nr: l.notRecorded,
       ab: l.approvedBy,
     }));
-    out.push(CompiledQuery.raw(statement, [JSON.stringify(rows)]));
+    out.push(jsonInsert(db, "core_pay_line", cols, rows));
   }
   return out;
 }
 
+/** The latest of a date-and-time column, in whole milliseconds since 1970 (0 for none), as SQL. */
 const msOf = (expr: string) =>
-  `CAST(coalesce(max((julianday(${expr}) - 2440587.5) * 86400000), 0) AS INTEGER)`;
+  `CAST(coalesce(floor(extract(epoch FROM max(CAST(${expr} AS timestamptz))) * 1000), 0) AS bigint)`;
 
 /**
  * What a period's lines were read from, as integer SQL the lock reads first and then guards in
  * its own batch (core_staff_guard): the shifts whose start is in the period (how many, and the
  * latest change), their holders' latest change, the kinds' latest change, the not-worked marks
  * in the period and who is counted. Anything written between the read and the lock fails the lock
- * whole (`roster_changed`), so a locked period's lines are exactly the roster it locked.
+ * whole (`roster_changed`), so a locked period's lines are exactly the roster it locked. Written
+ * for `dialect`, the database the queries run on (`dialectOf(ctx.db)`).
  */
 export function periodFingerprint(range: PeriodRange): string[] {
   const out: string[] = [];
@@ -1417,9 +1447,10 @@ export async function readFingerprint(
 /** The guards: each fails the batch when its value changed since it was read. */
 export function fingerprintGuards(queries: readonly string[], values: readonly number[]) {
   return queries.map((q, i) =>
-    CompiledQuery.raw(`INSERT INTO core_staff_guard (expected, actual) SELECT ?, (${q})`, [
-      values[i] ?? 0,
-    ]),
+    CompiledQuery.raw(
+      `INSERT INTO core_staff_guard (expected, actual) SELECT CAST(? AS bigint), (${q})`,
+      [values[i] ?? 0],
+    ),
   );
 }
 

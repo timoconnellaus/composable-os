@@ -121,8 +121,9 @@ export const viewSpecSchema = z.discriminatedUnion("type", [
 export type ViewSpec = z.infer<typeof viewSpecSchema>;
 
 /** Reads a stored spec: stage-1 specs are tables; a spec without `type` is read as a table. */
-export function parseStoredViewSpec(json: string): ObjectViewSpec {
-  const raw = JSON.parse(json) as Record<string, unknown>;
+export function parseStoredViewSpec(json: unknown): ObjectViewSpec {
+  // Postgres returns its jsonb parsed; text from an older reader is parsed (stage 67).
+  const raw = (typeof json === "string" ? JSON.parse(json) : json) as Record<string, unknown>;
   const withType =
     raw && typeof raw === "object" && !("type" in raw) ? { ...raw, type: "table" } : raw;
   const parsed = objectViewSpecSchema.safeParse(withType);

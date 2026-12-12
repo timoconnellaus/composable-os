@@ -2,6 +2,7 @@
 // "Primary" radio on an email, phone or domain row, and the owner picker.
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
+import { DetailItem } from "@composable-os/ui/components/record";
 import {
   Select,
   SelectContent,
@@ -12,13 +13,9 @@ import {
 import type { ReactNode } from "react";
 import { useUsers } from "#/lib/users-adapter";
 
+/** A labelled value of a details card: packages/ui's DetailItem, a term and its value in the card's list. */
 export function Item({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-sm break-words">{children}</dd>
-    </div>
-  );
+  return <DetailItem label={label} value={children} className="min-w-0 break-words" />;
 }
 
 export const Empty = () => <span className="text-muted-foreground">—</span>;

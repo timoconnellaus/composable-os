@@ -41,7 +41,7 @@ Give a published program to a person or to a class type from a start date: pins 
 
 ### today
 
-A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. Read-only.
+A person's own sessions on a date (default today, UTC: pass the person's local date), each with its plan (blocks, items, levels and typed targets), the bank exercises it uses and the numbers of the last time they did each. A member sees their own; staff name the person. A class type's sessions are programs.classToday. coachName is who assigned the person's latest active program, when someone did, so an empty day can name who programs them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -89,6 +89,7 @@ A person's own sessions on a date (default today, UTC: pass the person's local d
 | `sessions[].exercises[].last[].load` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].rpe` | number or null | yes |   |   |
 | `sessions[].exercises[].last[].level` | number or null | yes |   |   |
+| `coachName` | string |   |   |   |
 
 ### sessionGet
 
@@ -461,6 +462,31 @@ A person's training at a glance: for each exercise they logged, how many sets, t
 | `assignments[].planned` | number | yes |   |   |
 | `capped` | boolean | yes |   |   |
 
+### bankUsage
+
+How many programs use each bank exercise: the working copy of every program this person may read, counted once a program however often it names the exercise. Give exerciseIds for those only; an exercise no program uses is 0. What the bank's list shows beside each exercise. Read-only. Whoever may read the bank: any member of staff, and a coach.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `programs:coach` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `exerciseIds` | array of string |   | at most 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `usage` | array of object | yes |   |   |
+| `usage[].exerciseId` | string | yes |   |   |
+| `usage[].programs` | number | yes |   |   |
+| `capped` | boolean | yes |   | More programs than were read: the counts may be low |
+
 ### draft
 
 Draft a program from a brief ("12 weeks of handstand strength, 3 sessions a week") as a working copy for a coach to edit: weeks of sessions of blocks of exercises taken only from the bank, with default sets. The assistant reads the brief with the extract model role when the deployment has AI, and the numbers and words in it otherwise. It never publishes: a person with the publish permission does, after editing. Returns the new program.
@@ -618,6 +644,81 @@ Read a program as data, in the shape x.programs.programSave takes: its title, ki
 | `exercises[].name` | string | yes |   |   |
 | `publishedVersion` | number or null | yes |   | The published version, or null if none |
 | `key` | string or null | yes |   | The key it was saved under, if any |
+
+### screenClass
+
+A class's program on a screen on the wall: with no class type, the class types with a class session on the date (to pick from); with one, its session that day as pages (the warm-up, then each block) and the page showing. Only notes written for everyone. Called by a screen showing it, with exactly these arguments.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `device` |
+| Permission | `programs:screen` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The business's date (the screen's today); left out, today in UTC until it sets it |
+| `classTypeId` | string |   | min length 1, max length 64 | The class type; left out, the screen's list of them |
+| `page` | integer |   | ≥ 0, ≤ 40, default `0` | The page showing: 0 is the first |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `classTypes` | array of object | yes |   | The class types with a class session on the date |
+| `classTypes[].id` | string | yes |   |   |
+| `classTypes[].name` | string | yes |   |   |
+| `session` | object or null | yes |   |   |
+| `session.classTypeId` | string | yes |   |   |
+| `session.classTypeName` | string or null | yes |   |   |
+| `session.name` | string or null | yes |   |   |
+| `session.focus` | string or null | yes |   |   |
+| `session.programTitle` | string or null | yes |   |   |
+| `session.notes` | array of string | yes |   |   |
+| `session.pages` | array of object | yes |   |   |
+| `session.pages[].label` | string | yes |   | Warm-up, or the block's label |
+| `session.pages[].warmup` | boolean | yes |   |   |
+| `session.pages[].rounds` | string or null | yes |   | The rounds as the coach wrote them: Approx 4-7 rounds |
+| `session.pages[].roundsNote` | string or null | yes |   | What follows the rounds: depending on time |
+| `session.pages[].loading` | object or null | yes |   | Loading across rounds, when written as Round 1 = 8 reps, … |
+| `session.pages[].loading.title` | string | yes |   |   |
+| `session.pages[].loading.rounds` | array of object | yes |   |   |
+| `session.pages[].loading.rounds[].round` | number | yes |   |   |
+| `session.pages[].loading.rounds[].count` | string | yes |   |   |
+| `session.pages[].loading.rounds[].unit` | string | yes |   |   |
+| `session.pages[].loading.note` | string | yes |   |   |
+| `session.pages[].loadingText` | string or null | yes |   | Loading as written, when it is not round by round |
+| `session.pages[].text` | string or null | yes |   | A warm-up's words |
+| `session.pages[].drills` | array of object | yes |   | A warm-up's exercises |
+| `session.pages[].drills[].name` | string | yes |   |   |
+| `session.pages[].drills[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].drills[].tempo` | string | yes |   |   |
+| `session.pages[].drills[].note` | string | yes |   |   |
+| `session.pages[].groups` | array of object | yes |   |   |
+| `session.pages[].groups[].kind` | `"all"`, `"levels"` | yes |   |   |
+| `session.pages[].groups[].movements` | array of object | yes |   |   |
+| `session.pages[].groups[].movements[].label` | string | yes |   |   |
+| `session.pages[].groups[].movements[].name` | string | yes |   | The movement's own name, or empty |
+| `session.pages[].groups[].movements[].kind` | `"all"`, `"levels"`, `"setup"` | yes |   | setup: for everyone, its levels only a choice of set-up, drawn inside its ALL lane |
+| `session.pages[].groups[].movements[].everyone` | array of object | yes |   | Done by everyone (an ALL movement, or beside the levels) |
+| `session.pages[].groups[].movements[].everyone[].name` | string | yes |   |   |
+| `session.pages[].groups[].movements[].everyone[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].groups[].movements[].everyone[].tempo` | string | yes |   |   |
+| `session.pages[].groups[].movements[].everyone[].note` | string | yes |   |   |
+| `session.pages[].groups[].movements[].levels` | array of object | yes |   |   |
+| `session.pages[].groups[].movements[].levels[].level` | number | yes |   |   |
+| `session.pages[].groups[].movements[].levels[].exercises` | array of object | yes |   | The exercise, or those done together |
+| `session.pages[].groups[].movements[].levels[].alternatives` | array of object | yes |   | Another choice at the level |
+| `session.pages[].groups[].movements[].levels[].notes` | array of string | yes |   |   |
+| `session.pages[].groups[].movements[].notes` | array of string | yes |   |   |
+| `session.pages[].groups[].rows` | array of object | yes |   |   |
+| `session.pages[].groups[].rows[].level` | number |   |   |   |
+| `session.pages[].groups[].rows[].gap` | array of number |   |   |   |
+| `session.pages[].notes` | array of string | yes |   | Notes written for everyone in the class |
+| `page` | number | yes |   |   |
 
 ## Automations
 

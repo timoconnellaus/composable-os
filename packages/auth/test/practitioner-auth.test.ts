@@ -1,4 +1,4 @@
-// Stage 43 step 3 (ADR 0581): practitioner sign-in, against real D1. A practitioner account is
+// Stage 43 step 3 (ADR 0581): practitioner sign-in, against real Postgres. A practitioner account is
 // made only by a staff invite; its sign-in is a code by email through a third Better Auth
 // configuration with its own tables, cookie and key. Criterion 2 (sign-in by code; ending the
 // account ends its sessions at once; one address holds a staff, a customer and a practitioner
@@ -6,7 +6,6 @@
 // part about sessions (three hats, three sign-ins).
 import { env } from "cloudflare:workers";
 import { type ActingUser, inviteCustomer, invoke } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CUSTOMER_COOKIE_PREFIX,
@@ -20,12 +19,13 @@ import {
   practitionerIdentity,
   practitionerSessionSecret,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "http://localhost:5173";
 const STAFF_SECRET = "test-secret-test-secret-test-secret-123";
 const CUSTOMER_SECRET = "customer-secret-customer-secret-456";
 const CLIENT_IP = "203.0.113.78";
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 /** Codes each sign-in sent, by address. */
 const sent: { to: string; code: string; hat: string }[] = [];
@@ -141,20 +141,24 @@ async function invite(email: string, discipline = "Dietitian") {
 }
 
 async function row(email: string) {
-  return env.DB.prepare("SELECT * FROM core_practitioner WHERE email = ?")
-    .bind(email)
-    .first<{ id: string; person_id: string; status: string; activated_at: string | null }>();
+  return rawSql.first<{
+    id: string;
+    person_id: string;
+    status: string;
+    activated_at: string | null;
+  }>("SELECT * FROM core_practitioner WHERE email = ?", email);
 }
 
 beforeAll(async () => {
   const id = "usr_01JPRACTITIONERADMIN00000A";
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Admin', 'admin@practice.example', 1, ?, ?)",
-  )
-    .bind(id, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET role = 'admin' WHERE id = ?").bind(id).run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Admin', 'admin@practice.example', TRUE, ?, ?)",
+    id,
+    now,
+    now,
+  );
+  await rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id);
   admin = { id, email: "admin@practice.example", name: "Admin", role: "admin" };
 });
 
@@ -170,11 +174,10 @@ describe("practitioner sign-in by code (criterion 2)", () => {
     expect(toInvited.code).toMatch(/^\d{6}$/);
     expect(toStranger.sent).toHaveLength(0);
     // Nothing is kept for the stranger, and no account is made by signing in.
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_practitioner_verification WHERE identifier LIKE ?",
-    )
-      .bind(`%${stranger}`)
-      .first<{ n: number }>();
+      `%${stranger}`,
+    );
     expect(stored?.n).toBe(0);
     const guessed = await practitionerSignIn(stranger, "123456");
     expect(guessed.response.ok).toBe(false);
@@ -206,11 +209,13 @@ describe("practitioner sign-in by code (criterion 2)", () => {
       personId: invited.personId,
     });
     // No client address is stored: the table has no column for one.
-    const columns = await env.DB.prepare("PRAGMA table_info(core_practitioner_session)").all<{
+    const columns = await rawSql.all<{
       name: string;
-    }>();
-    expect(columns.results.map((c) => c.name)).not.toContain("ip_address");
-    expect(columns.results.map((c) => c.name)).not.toContain("user_agent");
+    }>(
+      "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'core_practitioner_session'",
+    );
+    expect(columns.map((c) => c.name)).not.toContain("ip_address");
+    expect(columns.map((c) => c.name)).not.toContain("user_agent");
   });
 
   it("a wrong code says only that it is wrong", async () => {
@@ -231,11 +236,10 @@ describe("practitioner sign-in by code (criterion 2)", () => {
     await invoke("practitioner.end", { id: invited.id, reason: "Left the practice" }, asStaff());
     expect(await practitioners.resolve(asRequest(first))).toBeNull();
     expect(await practitioners.resolve(asRequest(second))).toBeNull();
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_practitioner_session WHERE practitioner_id = ?",
-    )
-      .bind(invited.id)
-      .first<{ n: number }>();
+      invited.id,
+    );
     expect(left?.n).toBe(0);
     expect((await requestPractitionerCode(email)).sent).toHaveLength(0);
   });
@@ -244,11 +248,11 @@ describe("practitioner sign-in by code (criterion 2)", () => {
     const email = address("stale");
     await invite(email);
     const cookie = await signInPractitioner(email);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_practitioner SET status = 'ended', ended_at = ?, ended_by = 'x', ended_reason = 'x' WHERE email = ?",
-    )
-      .bind(new Date().toISOString(), email)
-      .run();
+      new Date().toISOString(),
+      email,
+    );
     expect(await practitioners.resolve(asRequest(cookie))).toBeNull();
   });
 

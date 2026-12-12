@@ -12,7 +12,7 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "types": [],
-    "rootDirs": [".", "../../../blocks"]
+    "rootDirs": [".", "../../../blocks", "../../jobs/blocks"]
   },
   "include": [
     "rostering-week/*.tsx",
@@ -25,6 +25,7 @@
     "rostering-my-availability/*.tsx",
     "rostering-my-calendar/*.tsx",
     "rostering-checklist/*.tsx",
-    "rostering-checklists/*.tsx"
+    "rostering-checklists/*.tsx",
+    "../test/*.tsx"
   ]
 }

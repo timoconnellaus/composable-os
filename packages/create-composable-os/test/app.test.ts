@@ -23,6 +23,7 @@ import { CloudflareClient } from "@composable-os/release";
 import {
   buildFixtureRelease,
   FIXTURE_PRODUCT_DEFINITION as DEMO,
+  testPostgres,
 } from "@composable-os/release/testing";
 import { build } from "esbuild";
 import ts from "typescript";
@@ -71,6 +72,7 @@ async function cos(
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ghVerifier: null,
     smokeDelayMs: 0,
+    openPostgres: (url) => world.database(url),
   });
   return { code, output: lines.join("\n") };
 }
@@ -221,39 +223,31 @@ async function appConfig(env: Record<string, string>) {
   }
 }
 
-/** The staging host: its database with the deployment state and core_app_build (step 4's). */
+/**
+ * The staging host: its Hyperdrive configuration, and its database (in memory) with the deployment
+ * state and, unless `withTable` is false, core_app_build (stage 63 step 4's).
+ */
 async function stagingHost(withTable = true) {
   const api = new CloudflareClient({
     token: TOKEN,
     apiBase: world.env.COS_CLOUDFLARE_API as string,
   });
-  const db = await api.createD1(ACCOUNT, "gym-staging");
-  await api.queryD1(
-    ACCOUNT,
-    db.uuid,
-    "CREATE TABLE core_install (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)",
-  );
-  await api.queryD1(ACCOUNT, db.uuid, "INSERT INTO core_install VALUES ('deployment', ?, ?)", [
-    JSON.stringify({ version: "1.0.0", accountId: ACCOUNT, workerNames: {}, resourceNames: {} }),
-    new Date().toISOString(),
-  ]);
-  if (withTable) {
-    await api.queryD1(
-      ACCOUNT,
-      db.uuid,
-      `CREATE TABLE core_app_build (environment TEXT NOT NULL, platform TEXT NOT NULL, app_version TEXT NOT NULL,
-        build_number INTEGER NOT NULL, api_version TEXT NOT NULL, app_id TEXT NOT NULL, commit_sha TEXT,
-        uploaded_at TEXT NOT NULL, supported INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (environment, platform, build_number))`,
-    );
-  }
+  const url = world.env.COS_DATABASE_URL as string;
+  // The world's COS_DATABASE_URL is TEST_CONNECTION_STRING, whose origin testPostgres gives.
+  const config = await api.createHyperdrive(ACCOUNT, "gym-staging", testPostgres().origin);
+  const db = world.database(url);
+  db.state = {
+    version: "1.0.0",
+    accountId: ACCOUNT,
+    workerNames: {},
+    resourceNames: {},
+    postgres: { hyperdrive: { id: config.id, name: "gym-staging" }, schema: "host" },
+  } as unknown as typeof db.state;
+  db.builds = withTable ? [] : null;
   return async () =>
-    (
-      await api.queryD1<Record<string, unknown>>(
-        ACCOUNT,
-        db.uuid,
-        "SELECT * FROM core_app_build ORDER BY platform",
-      )
-    )[0]?.results ?? [];
+    [...(db.builds ?? [])].sort((x, y) =>
+      x.platform.localeCompare(y.platform),
+    ) as unknown as Record<string, unknown>[];
 }
 
 describe("the app's identity from product.ts (criteria 1 and 10)", () => {
@@ -328,6 +322,21 @@ describe("the app's identity from product.ts (criteria 1 and 10)", () => {
         .getPreEmitDiagnostics(program)
         .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n")),
     ).toEqual([]);
+  });
+});
+
+describe("a product's staff theme on the phone (ADR 1041 as amended 2026-12-11)", () => {
+  it("brand.ts names product.ts's theme, which the native base theme takes its colours from", async () => {
+    await gym();
+    expect(read("apps/mobile/src/blocks/brand.ts")).not.toContain("product:");
+    write(
+      "product.ts",
+      read("product.ts").replace('label: "Gym",', 'label: "Gym",\n  theme: "Gym",'),
+    );
+    expect((await cos(["client", "generate"])).code).toBe(0);
+    expect(read("apps/mobile/src/blocks/brand.ts")).toContain(
+      'product: { name: "Gym", mode: "light" },',
+    );
   });
 });
 

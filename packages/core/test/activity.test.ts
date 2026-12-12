@@ -1,4 +1,4 @@
-// activity.* operations end to end on real D1.
+// activity.* operations end to end on real Postgres.
 import { describe, expect, it } from "vitest";
 import { type ActingUser, ForbiddenError, invoke, ValidationError } from "../src/index.ts";
 import { createPerson, insertOrganisation } from "./fixtures.ts";

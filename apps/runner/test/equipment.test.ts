@@ -1,5 +1,5 @@
 // Stage 59 step 3 (ADR 0862): the Equipment pack (packs/equipment) in the real host, its tools run
-// in the sandbox, installed the way a product that lists the pack installs it, with real D1.
+// in the sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 // Bookings is installed beside it for a pack-role account: a
 // coach granted equipment:report.
 //
@@ -12,17 +12,18 @@
 // manager through triage, each close with why; the assistant reads the register, its reports,
 // take-outs, retirements and triage wait for a person, and it can never put an item back; and the
 // register is one statement whatever its size.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
   refreshSchemaRegistry,
+  SYSTEM_USER,
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
-import { createAdmin, createMember, db, host, queriesOf, unique } from "./helpers.ts";
+import { rawSql } from "./database.ts";
+import { createAdmin, createMember, db, host, steadyQueriesOf, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -60,7 +61,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
-    { id: "equipment", version: "0.1.0" },
+    { id: "equipment", version: "0.2.0" },
     { id: "programs", version: "0.1.0" },
     { id: "bookings", version: "0.1.0" },
   ],
@@ -120,11 +121,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("e")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("e")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("e")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -137,7 +141,7 @@ async function newItem(name: string, extra: Record<string, unknown> = {}) {
   return (
     await run<Rec>(
       "record.create",
-      { object: ITEM, values: { name, category: "cardio", place: "Cardio floor", ...extra } },
+      { object: ITEM, values: { name, category: "cardio", location: "cardio_floor", ...extra } },
       staff(admin),
     )
   ).id;
@@ -149,6 +153,10 @@ beforeAll(async () => {
     await run("extension.install", { id, shipped: true }, staff(admin));
   }
   await refreshSchemaRegistry(db.query);
+  // Where items are: Location's options, added as an admin adds one from the field's picker.
+  for (const label of ["Cardio floor", "Store"]) {
+    await run("fieldOptions.add", { object: ITEM, field: "location", label }, staff(admin));
+  }
   member = await createMember();
   manager = await staffAccount("Mo Manager");
   await run(
@@ -174,9 +182,10 @@ afterAll(() => setPreset("balanced"));
 
 describe("the pack in a product", () => {
   it("is installed as shipped, with the tag unique and the moves the tools' alone", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("equipment")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "equipment",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
   });
 });
@@ -280,11 +289,11 @@ describe("the register's tag (AC 1, 15)", () => {
     );
     expect(again.created).toEqual([]);
     expect(again.skipped.map((s) => s.row)).toEqual([1, 2]);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_item WHERE tag IN (?, ?)",
-    )
-      .bind(a, b)
-      .all<{ n: number }>();
+      a,
+      b,
+    );
     expect(results[0]?.n).toBe(2);
     // The same register re-exported with other case and stray spaces matches too.
     const messy = `Name,Category,Place,Tag\nSquat rack 1,strength,Weights room, ${a.toLowerCase()} \nSquat rack 2,strength,Weights room,${b.toLowerCase()}  \n`;
@@ -830,17 +839,17 @@ describe("the second review (issue #498)", () => {
     const moved = await refusal(
       run(
         "record.update",
-        { object: ITEM, id, while: "out_of_service", values: { place: "Store" } },
+        { object: ITEM, id, while: "out_of_service", values: { location: "store" } },
         staff(admin),
       ),
     );
     expect(moved.code).toBe("conflict");
     await run(
       "record.update",
-      { object: ITEM, id, while: "in_service", values: { place: "Store" } },
+      { object: ITEM, id, while: "in_service", values: { location: "store" } },
       staff(admin),
     );
-    expect((await get(ITEM, id)).values.place).toBe("Store");
+    expect((await get(ITEM, id)).values.location).toBe("store");
   });
 });
 
@@ -942,11 +951,10 @@ describe("a report made once (reportFault, reportFaultOnly)", () => {
     );
     // ...and the same words again are the same report.
     expect(again).toMatchObject({ faultId: same.faultId, alreadyReported: true });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_fault WHERE item = ?",
-    )
-      .bind(id)
-      .all<{ n: number }>();
+      id,
+    );
     expect(results[0]?.n).toBe(2);
   });
 
@@ -959,11 +967,10 @@ describe("a report made once (reportFault, reportFaultOnly)", () => {
       );
       expect(refused.inner ?? refused.code, name).toBe("invalid_input");
     }
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_fault WHERE item = ?",
-    )
-      .bind(id)
-      .all<{ n: number }>();
+      id,
+    );
     expect(results[0]?.n).toBe(0);
   });
 
@@ -1157,11 +1164,10 @@ describe("what the assistant may do, under the balanced preset", () => {
     await setPreset("balanced");
     expect((await get(ITEM, id)).values.state).toBe("in_service");
     expect((await get(FAULT, faultId)).values.state).toBe("reported");
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_equipment_fault WHERE item = ?",
-    )
-      .bind(id)
-      .all<{ n: number }>();
+      id,
+    );
     expect(results[0]?.n).toBe(1);
   });
 
@@ -1241,11 +1247,15 @@ describe("the register's cost (AC 17)", () => {
     for (let i = 0; i < 20; i += 20) {
       await run("record.createMany", { object: ITEM, records: batch(20, i) }, staff(admin));
     }
-    const small = await queriesOf(() => run("x.equipment.register", { category }, staff(member)));
+    // A steady reading: the reports above queue their automation's runs, which may still be
+    // running beside the read (steadyQueriesOf).
+    const small = await steadyQueriesOf(() =>
+      run("x.equipment.register", { category }, staff(member)),
+    );
     for (let i = 20; i < 500; i += 50) {
       await run("record.createMany", { object: ITEM, records: batch(50, i) }, staff(admin));
     }
-    const large = await queriesOf(() =>
+    const large = await steadyQueriesOf(() =>
       run<{ items: unknown[]; truncated: boolean }>(
         "x.equipment.register",
         { category },
@@ -1273,9 +1283,9 @@ describe("a person's tools under every approval policy", () => {
     it(`a member and a manager use each of their tools at once (${preset})`, async () => {
       const pending = async () =>
         (
-          await env.DB.prepare(
+          await rawSql.first<{ n: number }>(
             "SELECT count(*) AS n FROM core_pending_action WHERE status = 'pending'",
-          ).first<{ n: number }>()
+          )
         )?.n;
       await setPreset(preset);
       try {
@@ -1322,4 +1332,121 @@ describe("a person's tools under every approval policy", () => {
       }
     });
   }
+});
+
+describe("Place became Location (0.2.0): a running client's places carried over once", () => {
+  // As the Gym product's setup calls it (products/gym/setup.ts, an upgrade entry): the system user.
+  const setup = (): InvocationContext => ({
+    actor: "human",
+    user: SYSTEM_USER,
+    origin: {
+      surface: "system",
+      automationId: "product-setup",
+      setupKey: "equipment:location-from-place",
+    },
+    db,
+    extensionHost: shippedHost,
+  });
+  const CARRY = { object: ITEM, from: "place", to: "location" };
+
+  /** An item with a free-text place as 0.1.0 kept it: the column 0.2.0 keeps, Location empty. */
+  async function itemFrom01(name: string, place: string, extra: Record<string, unknown> = {}) {
+    const id = await newItem(name, { location: null, ...extra });
+    await rawSql.run("UPDATE x_equipment_item SET place = ? WHERE id = ?", place, id);
+    return id;
+  }
+
+  type Carried = {
+    copied: number;
+    options: { label: string; value: string; added: boolean; records: number }[];
+    skipped: { text: string; records: number; why: string }[];
+  };
+
+  it("makes each place one location, trimmed and case not counted, and gives every item its own, in any state", async () => {
+    const halls = [
+      await itemFrom01("Old rower 1", "Back hall"),
+      await itemFrom01("Old rower 2", "Back hall"),
+      await itemFrom01("Old bike", "  back   HALL "),
+    ];
+    // An option the business already has is used, whatever its case.
+    const cardio = await itemFrom01("Old treadmill", "cardio FLOOR");
+    const out = await itemFrom01("Old sauna", "Wet room");
+    await run("x.equipment.takeOut", { itemId: out, reason: "Heater fault" }, staff(admin));
+    const retired = await itemFrom01("Old cable", "Wet room");
+    await run("x.equipment.retire", { itemId: retired, reason: "Worn out" }, staff(manager));
+    // One someone already gave a location keeps it.
+    const chosen = await itemFrom01("Old press", "Back hall", { location: "store" });
+    const tooLong = await itemFrom01("Old mirror", "x".repeat(150));
+
+    const first = await run<Carried>("fieldOptions.carry", CARRY, setup());
+    expect(first.options).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Back hall",
+          value: "back_hall",
+          added: true,
+          records: 3,
+        }),
+        expect.objectContaining({
+          label: "Cardio floor",
+          value: "cardio_floor",
+          added: false,
+          records: 1,
+        }),
+        expect.objectContaining({ label: "Wet room", value: "wet_room", added: true, records: 2 }),
+      ]),
+    );
+    expect(first.skipped).toEqual([
+      { text: "x".repeat(150), records: 1, why: "too long for an option" },
+    ]);
+    await refreshSchemaRegistry(db.query);
+    for (const id of halls) expect((await get(ITEM, id)).values.location).toBe("back_hall");
+    expect((await get(ITEM, cardio)).values.location).toBe("cardio_floor");
+    expect((await get(ITEM, out)).values).toMatchObject({
+      location: "wet_room",
+      state: "out_of_service",
+    });
+    expect((await get(ITEM, retired)).values).toMatchObject({
+      location: "wet_room",
+      state: "retired",
+    });
+    expect((await get(ITEM, chosen)).values.location).toBe("store");
+    expect((await get(ITEM, tooLong)).values.location ?? null).toBeNull();
+
+    // Offered next time, once each, and picked like any other.
+    const { items } = await run<{ items: { field: string; options: { label: string }[] }[] }>(
+      "fieldOptions.list",
+      { object: ITEM },
+      staff(admin),
+    );
+    const labels = items.find((f) => f.field === "location")?.options.map((o) => o.label) ?? [];
+    for (const label of ["Back hall", "Cardio floor", "Wet room"]) {
+      expect(labels.filter((l) => l.toLowerCase() === label.toLowerCase())).toEqual([label]);
+    }
+    expect(
+      (await get(ITEM, await newItem("New rower", { location: "back_hall" }))).values,
+    ).toMatchObject({ location: "back_hall" });
+
+    // Run again (a retried setup, or an admin's call): nothing changes.
+    const again = await run<Carried>("fieldOptions.carry", CARRY, setup());
+    expect(again.copied).toBe(0);
+    expect(again.options).toEqual([]);
+  });
+
+  it("is an admin's: a manager or a coach cannot run it", async () => {
+    for (const who of [manager, coach]) {
+      expect((await refusal(run("fieldOptions.carry", CARRY, staff(who)))).code).toBe("forbidden");
+    }
+  });
+
+  it("refuses a field that is not text, or one that is not a pick-or-add list", async () => {
+    const notText = await refusal(
+      run("fieldOptions.carry", { object: ITEM, from: "cost", to: "location" }, staff(admin)),
+    );
+    expect(notText.code).toBe("invalid_input");
+    const notEditable = await refusal(
+      run("fieldOptions.carry", { object: ITEM, from: "place", to: "state" }, staff(admin)),
+    );
+    expect(notEditable.code).toBe("invalid_input");
+  });
 });

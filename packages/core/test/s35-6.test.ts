@@ -7,8 +7,6 @@
 // recover it the way only a test can: they watch the 256 random bits the send draws and find the
 // one whose SHA-256 (as every other token here, ADR 0428 and the feeds) is the hash kept on the
 // quote's row.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type ActingUser,
@@ -18,7 +16,8 @@ import {
   runQuotesDue,
 } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
-import { context, createUser, setPreset, unique } from "./helpers.ts";
+import { rawSql } from "./database.ts";
+import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
 
 const DAY = 86_400_000;
@@ -124,7 +123,7 @@ function draft(extra: Record<string, unknown> = {}) {
 }
 
 async function quoteRow(id: string) {
-  return (await env.DB.prepare("SELECT * FROM core_quote WHERE id = ?").bind(id).first()) as Record<
+  return (await rawSql.first("SELECT * FROM core_quote WHERE id = ?", id)) as Record<
     string,
     unknown
   >;
@@ -225,39 +224,36 @@ const decline = (quoteId: string, token: string, reason?: string, ctx = outside(
   run("quote.decline", { quoteId, token, ...(reason ? { reason } : {}) }, ctx);
 
 async function acceptancesOf(documentId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_agreement_acceptance WHERE document_id = ? ORDER BY accepted_at, id",
-  )
-    .bind(documentId)
-    .all<Record<string, unknown>>();
+    documentId,
+  );
   return results;
 }
 
 async function eventsOf(quoteId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ seq: number; document_kind: string; event: string }>(
     "SELECT seq, document_kind, event FROM core_invoice_event WHERE document_id = ? ORDER BY seq",
-  )
-    .bind(quoteId)
-    .all<{ seq: number; document_kind: string; event: string }>();
+    quoteId,
+  );
   return results;
 }
 
 async function depositInvoicesOf(quoteId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_invoice WHERE quote_id = ? AND kind = 'deposit'",
-  )
-    .bind(quoteId)
-    .all<Record<string, unknown>>();
+    quoteId,
+  );
   return results;
 }
 
 /** Staff notices for the admin since `since` that name the quote (its number or id). */
 async function noticesFor(quote: Quote, since: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string | null; link: string | null }>(
     "SELECT title, body, link FROM core_notifications WHERE user_id = ? AND created_at >= ?",
-  )
-    .bind(admin.id, since)
-    .all<{ title: string; body: string | null; link: string | null }>();
+    admin.id,
+    since,
+  );
   return results
     .map((n) => `${n.title} ${n.body ?? ""} ${n.link ?? ""}`)
     .filter(
@@ -314,9 +310,9 @@ describe("sending (step 6, criterion 1)", () => {
     expect(JSON.stringify(row)).not.toContain(one.token);
     expect(JSON.stringify(one.quote)).not.toContain(one.token);
     expect(JSON.stringify(one.quote)).not.toContain(row[one.hashColumn] as string);
-    const { results: audit } = await env.DB.prepare(
+    const audit = await rawSql.all(
       "SELECT a.input, a.result, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id WHERE a.operation = 'quote.send'",
-    ).all();
+    );
     expect(audit.length).toBeGreaterThan(0);
     expect(JSON.stringify(audit)).not.toContain(one.token);
     expect(JSON.stringify(await eventsOf(one.quote.id))).not.toContain(one.token);
@@ -387,9 +383,10 @@ describe("accepting and declining by the link's token (criteria 2 to 4, 8)", () 
     expect(ctx).toContain(quote.lines[0]?.description as string);
     expect(ctx).toContain(String(quote.total));
 
-    const copy = await env.DB.prepare("SELECT * FROM core_agreement_copy WHERE acceptance_id = ?")
-      .bind(acceptance?.id)
-      .first<Record<string, unknown>>();
+    const copy = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_agreement_copy WHERE acceptance_id = ?",
+      acceptance?.id,
+    );
     expect(String(copy?.to_address).toLowerCase()).toBe(personEmail.toLowerCase());
     expect((await noticesFor(quote, since)).some((n) => /accept/i.test(n))).toBe(true);
     expect(await depositInvoicesOf(quote.id)).toEqual([]);
@@ -501,11 +498,10 @@ describe("the deposit invoice (criterion 5)", () => {
 
     const row = await quoteRow(quote.id);
     expect(row.state).toBe("accepted");
-    const acceptance = await env.DB.prepare(
+    const acceptance = await rawSql.first(
       "SELECT by, channel, person_id FROM core_agreement_acceptance WHERE id = ?",
-    )
-      .bind(row.acceptance_id)
-      .first();
+      row.acceptance_id,
+    );
     // An organisation's quote is accepted as its contact Person's own.
     expect(acceptance).toEqual({ by: "self", channel: "link", person_id: personId });
 
@@ -516,9 +512,10 @@ describe("the deposit invoice (criterion 5)", () => {
     expect(String(invoice.number)).toMatch(/^INV-\d+$/);
     expect(invoice.order_id).toBeTruthy();
     expect(invoice).toMatchObject({ total: 2_750, tax_total: 250 });
-    const order = await env.DB.prepare("SELECT total FROM core_order WHERE id = ?")
-      .bind(invoice.order_id)
-      .first<{ total: number }>();
+    const order = await rawSql.first<{ total: number }>(
+      "SELECT total FROM core_order WHERE id = ?",
+      invoice.order_id,
+    );
     expect(order?.total).toBe(2_750);
 
     // Accepting is once: no second deposit invoice.
@@ -594,7 +591,7 @@ describe("expiry (criterion 7)", () => {
     const stillDraft = await draft({ validUntil: day(2) });
 
     // The host's own daily sweep, as its cron runs it.
-    await runQuotesDue(createCrmDb(env.DB), { clock: () => new Date(Date.now() + 5 * DAY) });
+    await runQuotesDue(db, { clock: () => new Date(Date.now() + 5 * DAY) });
     expect(await quoteRow(due.quote.id)).toMatchObject({ state: "expired" });
     expect(await quoteRow(notYet.quote.id)).toMatchObject({ state: "sent" });
     expect(await quoteRow(accepted.quote.id)).toMatchObject({ state: "accepted" });

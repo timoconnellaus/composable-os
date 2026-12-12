@@ -16,7 +16,7 @@ export interface HostDefinition {
     runner: string;
     /** Gatekeeper Workers are this plus the gatekeeper's short name. */
     gatekeeperPrefix: string;
-    /** The D1 database. */
+    /** The database (its Hyperdrive configuration's name). */
     database: string;
     /** Buckets, queues, KV namespaces, Vectorize indexes and Workflows are this plus their name. */
     resourcePrefix: string;
@@ -59,7 +59,7 @@ const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PREFIX = /^[a-z0-9]+(-[a-z0-9]+)*-$/;
 
 /**
- * The location hints both D1 (`primary_location_hint`) and R2 (`locationHint`) accept when a
+ * The location hints R2 (`locationHint`) accept when a
  * database or a bucket is created, as Cloudflare's API reference listed them on 2026-11-23 (ADR
  * 0580). A hint is a preference Cloudflare follows best effort, only at creation: never a
  * guarantee of where data is kept. A jurisdiction (eu, us, fedramp) is a different setting and is
@@ -174,6 +174,16 @@ export interface ClientMenu {
   recordTabs?: Record<string, { key: string; label: string }[]>;
 }
 
+/**
+ * The themes a product's staff apps may wear (ADR 1041 as amended 2026-12-11): the same list as
+ * `PRODUCT_THEMES` in `@composable-os/products` (which this package cannot import: a test holds
+ * the two equal). Modes of the library's Brand that belong to a product, never a client's own.
+ */
+export const CLIENT_PRODUCT_THEMES = ["Gym", "Tradies"] as const;
+
+/** One of the product themes. */
+export type ClientProductTheme = (typeof CLIENT_PRODUCT_THEMES)[number];
+
 export interface ClientProductDefinition {
   /** The company's product, lowercase: names its Workers (`<id>-web`) and the repo. */
   id: string;
@@ -198,6 +208,14 @@ export interface ClientProductDefinition {
    * menus from it. Left out: the menu is built from the packs' suggestions.
    */
   menu?: ClientMenu;
+  /**
+   * The theme its staff apps wear, web and phone (ADR 1041 as amended 2026-12-11): one of
+   * `CLIENT_PRODUCT_THEMES`. `cos product copy` writes the copied product's. On the web the host
+   * wears a bespoke product's (it is pinned with the menu); on the phone `cos client generate`
+   * names it in the app's `brand.ts`, over `mobile.app.colours`. Left out: the default look on
+   * the web, and the app's own colours on the phone. Never the client's own brand.
+   */
+  theme?: ClientProductTheme;
   /**
    * The web app, if the repo has one: its folder, its Worker's name, its hostname (else
    * workers.dev) and where its generated client is (default `src/client`).
@@ -273,7 +291,7 @@ export interface ClientProductDefinition {
   /** Gatekeepers every environment installs, and their settings (ADR 0452). */
   gatekeepers?: GatekeeperSettings;
   /**
-   * A location hint for the host's D1 database and R2 buckets (ADR 0580), e.g. `oc` (Oceania):
+   * A location hint for the host's R2 buckets (ADR 0580), e.g. `oc` (Oceania):
    * `cos deploy` sends it when the host is first installed and they are created. A preference
    * Cloudflare follows where it can, not a guarantee; KV, queues and Vectorize take none. A host
    * that exists is never moved by changing it. Absent: no hint.
@@ -855,6 +873,14 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
   for (const pack of definition.packs) if (!NAME.test(pack)) fail(`pack ${pack} is not an id`);
   if (new Set(definition.packs).size !== definition.packs.length) fail("a pack is listed twice");
   if (definition.web && !NAME.test(definition.web.worker)) fail("web.worker must be a Worker name");
+  if (
+    definition.theme !== undefined &&
+    !(CLIENT_PRODUCT_THEMES as readonly string[]).includes(definition.theme)
+  ) {
+    fail(
+      `theme is a product theme (${CLIENT_PRODUCT_THEMES.join(", ")}), never a client's own brand`,
+    );
+  }
   if (definition.menu !== undefined) {
     // Its shape only: cos deploy holds it to the release's packs and the own extensions.
     const { places, menus } = definition.menu as Partial<ClientMenu>;

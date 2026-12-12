@@ -59,7 +59,7 @@ export async function resolveActingUser(db: CrmDb, principal: PrincipalLike): Pr
           id,
           name: principal.name || email,
           email,
-          email_verified: 1,
+          email_verified: true,
           image: null,
           created_at: now,
           updated_at: now,

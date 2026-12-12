@@ -1,7 +1,8 @@
-// Provider keys never touch D1 (stage 7 AC 2, ADR 0151): ai.setProviderKey sends the key to the
+// Provider keys never touch the database (stage 7 AC 2, ADR 0151): ai.setProviderKey sends the key to the
 // Cloudflare API (Workers secrets or AI Gateway BYOK) and nothing in the database, the audit log
 // or the response holds it afterwards. Usage per role comes from AI Gateway's logs.
-import { env } from "cloudflare:workers";
+
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -10,9 +11,10 @@ import {
   invoke,
   loadAiSettings,
 } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
-const KEY = "sk-live-NEVER-IN-D1-7f3a9c1e5b2d";
+const KEY = "sk-live-NEVER-IN-DB-7f3a9c1e5b2d";
 
 interface ApiCall {
   method: string;
@@ -81,13 +83,13 @@ const route = (c: ApiCall) =>
 
 /** Every text value in every table of the database. */
 async function everyStoredValue(): Promise<string> {
-  const tables = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search_%' AND name <> 'core_search'",
-  ).all<{ name: string }>();
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) => !t.name.startsWith("core_search_") && t.name !== "core_search",
+  );
   const parts: string[] = [];
-  for (const { name } of tables.results) {
-    const rows = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
-    parts.push(JSON.stringify(rows.results));
+  for (const { name } of tables) {
+    const rows = await rawSql.all(`SELECT * FROM "${name}"`);
+    parts.push(JSON.stringify(rows));
   }
   return parts.join("\n");
 }
@@ -99,7 +101,7 @@ const adminEnv = {
 };
 
 describe("provider keys", () => {
-  it("are stored as Workers secrets through the Cloudflare API and never written to D1", async () => {
+  it("are stored as Workers secrets through the Cloudflare API and never written to the database", async () => {
     const admin = await createUser("admin");
     const api = fakeCloudflareApi();
     const aiAdmin = cloudflareAiAdmin(adminEnv, { fetch: api.fetch, cache: null });
@@ -121,20 +123,19 @@ describe("provider keys", () => {
     expect(JSON.stringify(out)).not.toContain(KEY);
     const stored = await everyStoredValue();
     expect(stored).not.toContain(KEY);
-    expect(stored).not.toContain("NEVER-IN-D1");
+    expect(stored).not.toContain("NEVER-IN-DB");
     // The audit row records that a key was set, with the input redacted.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'ai.setProviderKey' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .first<{ input: string; result: string }>();
-    expect(JSON.parse(audit?.input ?? "{}")).toMatchObject({
+      admin.id,
+    );
+    expect(jsonColumn(audit?.input ?? "{}")).toMatchObject({
       provider: "openai",
       apiKey: "[redacted]",
     });
   });
 
-  it("go to AI Gateway BYOK by default when there is a gateway; D1 holds only the flag", async () => {
+  it("go to AI Gateway BYOK by default when there is a gateway; the database holds only the flag", async () => {
     const admin = await createUser("admin");
     const api = fakeCloudflareApi([], {
       storeId: "store-1",
@@ -165,9 +166,10 @@ describe("provider keys", () => {
     expect((await loadAiSettings((await import("./helpers.ts")).db.query)).byok).toContain(
       "google",
     );
-    const row = await env.DB.prepare("SELECT value FROM core_settings WHERE key = ?")
-      .bind(AI_SETTINGS)
-      .first<{ value: string }>();
+    const row = await rawSql.first<{ value: string }>(
+      "SELECT value FROM core_settings WHERE key = ?",
+      AI_SETTINGS,
+    );
     expect(row?.value).not.toContain(KEY);
     expect(await everyStoredValue()).not.toContain(KEY);
   });

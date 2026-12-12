@@ -2,8 +2,9 @@
 // declares a state machine, `extension.check` reports a bad declaration, and the extension's own
 // code, calling through codemode:ops, is held to the moves like any other caller. It cannot make
 // a `host` move on its own object.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { auditFor, call, createAdmin, install, source, unique } from "./helpers.ts";
 
 let admin: Awaited<ReturnType<typeof createAdmin>>;
@@ -120,13 +121,23 @@ describe("states for a sandboxed extension", () => {
     });
     const refused = await auditFor("record.update", `extension:${id}`);
     expect(refused.at(-1)).toMatchObject({ actor: "extension", outcome: "error" });
-    const history = () =>
-      env.DB.prepare(
-        "SELECT state, is_final, is_current, entered_as FROM rec_state_history WHERE record_id = ? ORDER BY entered_at, is_current",
-      )
-        .bind(order.id)
-        .all()
-        .then((r) => r.results);
+    // The flags as 0 and 1: SQLite's integers, Postgres's booleans.
+    const history = async () =>
+      (
+        await rawSql.all<{
+          state: string;
+          is_final: unknown;
+          is_current: unknown;
+          entered_as: string;
+        }>(
+          "SELECT state, is_final, is_current, entered_as FROM rec_state_history WHERE record_id = ? ORDER BY entered_at, is_current",
+          order.id,
+        )
+      ).map((r) => ({
+        ...r,
+        is_final: flag(r.is_final) ? 1 : 0,
+        is_current: flag(r.is_current) ? 1 : 0,
+      }));
     expect(await history()).toEqual([
       { state: "pending", is_final: 0, is_current: 1, entered_as: "staff" },
     ]);

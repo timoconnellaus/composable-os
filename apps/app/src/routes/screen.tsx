@@ -2,17 +2,69 @@
 // with no credential asks to be paired and shows its code; an admin types it with a name
 // (`screen.pair`); the page's next check makes this browser that screen (its credential in an
 // HttpOnly cookie this page never sees). Once paired it reads what it shows (`screen.current`).
-// The views' own blocks, the live socket and the remote come with the Screens pack's TV block
-// (step 5); until then this page names the view and reads again every 15 seconds.
+//
+// Stage 83 step 5: the page a pack declares (`screenPage`, Signage's TV page) draws the screen: the
+// views' own blocks, the screen's live socket (the desk origin's /live) and the remote. This route
+// finds it in the build (virtual:cos-screen-views), naming no pack, and hands it the desk's calls,
+// the socket and the views. A build with no screen page keeps the bare page below, which names the
+// view and reads again every 15 seconds.
+import { SCREEN_PAGE, SCREEN_VIEWS } from "virtual:cos-screen-views";
+import { createLive, type LiveAnswer, type LiveHub } from "@composable-os/client";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { deskCall, deskRule } from "#/lib/desk-api";
+import { type ComponentType, useCallback, useEffect, useMemo, useState } from "react";
+import { deskCall, deskCallLive, deskRule } from "#/lib/desk-api";
 
 export const Route = createFileRoute("/screen")({
   ssr: false,
   head: () => ({ meta: [{ title: "Screen" }, { name: "robots", content: "noindex" }] }),
-  component: ScreenPage,
+  component: Screen,
 });
+
+/** What the pack's page is given (its `ScreenPageProps`). */
+interface PageProps {
+  call: <T>(name: string, input?: unknown) => Promise<{ data: T; live: LiveAnswer | null }>;
+  live: LiveHub | null;
+  views: typeof SCREEN_VIEWS;
+  origin: string;
+}
+
+/** The screen's live socket, on this origin. */
+function useScreenLive(): LiveHub | null {
+  const hub = useMemo(() => {
+    if (typeof window === "undefined" || typeof WebSocket === "undefined") return null;
+    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+    return createLive({ url: `${scheme}://${window.location.host}/live` });
+  }, []);
+  useEffect(() => () => hub?.close(), [hub]);
+  return hub;
+}
+
+function Screen() {
+  const [Page, setPage] = useState<ComponentType<PageProps> | null>(null);
+  const [bare, setBare] = useState(!SCREEN_PAGE);
+  const live = useScreenLive();
+  useEffect(() => {
+    if (!SCREEN_PAGE) return;
+    let stopped = false;
+    SCREEN_PAGE()
+      .then((component) => {
+        if (stopped) return;
+        if (typeof component === "function") setPage(() => component as ComponentType<PageProps>);
+        else setBare(true);
+      })
+      .catch(() => {
+        if (!stopped) setBare(true);
+      });
+    return () => {
+      stopped = true;
+    };
+  }, []);
+  if (bare) return <ScreenPage />;
+  if (!Page) return null;
+  return (
+    <Page call={deskCallLive} live={live} views={SCREEN_VIEWS} origin={window.location.origin} />
+  );
+}
 
 interface Current {
   name: string;

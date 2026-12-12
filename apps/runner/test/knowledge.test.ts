@@ -1,5 +1,5 @@
 // Stage 38 step 5 (ADR 0706): the Knowledge pack (packs/knowledge) in the real host, its tools run
-// in the sandbox, installed the way a product that lists the pack installs it, with real D1.
+// in the sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 // Content is installed beside it (posts are publishable too, and never a procedure's search), and
 // Bookings for a pack-role account: a coach.
 //
@@ -25,6 +25,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runDateRelative } from "../src/automations/schedule.ts";
 import { runWorkflows, setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -133,22 +134,27 @@ async function refusal(call: Promise<unknown>) {
 
 /** The notices a person has with a key that starts so. */
 async function noticesOf(user: ActingUser, key: string) {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ title: string; dedupe_key: string }>(
     "SELECT title, dedupe_key FROM core_notifications WHERE user_id = ? AND substr(dedupe_key, 1, ?) = ? ORDER BY created_at",
-  )
-    .bind(user.id, key.length, key)
-    .all<{ title: string; dedupe_key: string }>();
-  return rows.results;
+    user.id,
+    key.length,
+    key,
+  );
+  return rows;
 }
 
 async function staffAccount(name: string, role: "member" | "viewer" = "member") {
   const id = `usr_${unique("k")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, `${unique("k")}@example.com`, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    `${unique("k")}@example.com`,
+    now,
+    now,
+    role,
+  );
   return { id, email: "", name, role } as ActingUser;
 }
 
@@ -197,9 +203,10 @@ afterAll(() => setPreset("balanced"));
 
 describe("the pack in a product", () => {
   it("is installed as shipped: a staff-read, acknowledged procedure and a public help page", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("knowledge")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "knowledge",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
     expect(getObject(PROCEDURE)?.publishable).toMatchObject({
       staffRead: true,
@@ -324,12 +331,13 @@ describe("a procedure, drafted by staff and published by a person", () => {
     );
     expect(await noticesOf(coach, `ack.asked:${PROCEDURE}:${id}:3`)).toHaveLength(1);
     // The confirmation of version 1 is kept, unchanged, and no longer counts.
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ version: number }>(
       "SELECT version FROM core_publish_ack WHERE object_type = ? AND record_id = ? AND account_id = ?",
-    )
-      .bind(PROCEDURE, id, coach.id)
-      .all<{ version: number }>();
-    expect(rows.results.map((r) => r.version)).toEqual([1]);
+      PROCEDURE,
+      id,
+      coach.id,
+    );
+    expect(rows.map((r) => r.version)).toEqual([1]);
   });
 
   it("read status is for those who manage: an admin and a grant, never a member or the assistant", async () => {
@@ -475,12 +483,12 @@ describe("the review reminder", () => {
     expect(next.slice(0, 10)).toBe(`${Number(published.slice(0, 4)) + 1}${published.slice(4, 10)}`);
     const title = String(read.values.title);
     await runWorkflows(() => runDateRelative(env, next.slice(0, 10), new Date().toISOString()));
-    const told = await env.DB.prepare(
+    const told = await rawSql.all(
       "SELECT title FROM core_notifications WHERE user_id = ? AND title = ?",
-    )
-      .bind(manager.id, `Time to check this is still right: ${title}`)
-      .all();
-    expect(told.results).toHaveLength(1);
+      manager.id,
+      `Time to check this is still right: ${title}`,
+    );
+    expect(told).toHaveLength(1);
     // The day before, nothing.
     const before = await runDateRelative(env, published.slice(0, 10), new Date().toISOString());
     expect(before.runIds ?? []).toEqual([]);

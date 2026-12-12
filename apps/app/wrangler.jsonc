@@ -1,5 +1,5 @@
 // cos-app: TanStack Start UI and server functions (ADR 0004). Self-contained and account-agnostic:
-// no account or resource IDs are committed (ADR 0012); wrangler provisions the D1 database by name
+// no account or resource IDs are committed (ADR 0012); the database is reached through Hyperdrive, set by the deploy engine
 // on first deploy. Secrets are listed in .dev.vars.example and docs/deploying.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -13,19 +13,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "upload_source_maps": true,
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "cos",
-      "migrations_dir": "../../packages/db/migrations",
-      "migrations_table": "core_migrations"
-    },
-    // The builder's preview copy on a single-client deployment (stage 87 step 2, ADR 1091): filled
-    // from DB by the export and import of ADR 0614 while a draft lives, thrown away at Publish and
-    // Discard. Never migrated (an import goes only into an empty database). A host of many clients
-    // never reads it: each client's copy is a second ClientDb object.
-    { "binding": "DRAFT_DB", "database_name": "cos-draft" }
-  ],
   // Secrets are set with `wrangler secret put` and never committed. Optional ones (BETTER_AUTH_URL,
   // GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD) are listed in
   // .dev.vars.example and docs/deploying.md.
@@ -47,10 +34,10 @@
       }
     ]
   },
-  // Synced email bodies (ADR 0112), shared with cos-runner: D1 keeps a snippet only.
+  // Synced email bodies (ADR 0112), shared with cos-runner: the database keeps a snippet only.
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cos-blobs" }],
   // OAuth 2.1 for /mcp (ADR 0021): clients, grants and hashed tokens. Provisioned by name on
-  // first deploy, like the D1 database.
+  // first deploy, like the buckets.
   "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   // The in-app assistant (ADR 0340): one AssistantAgent Durable Object per user (`user:<id>`),
   // on the Agents SDK, with SQLite storage for the thread and hibernatable WebSockets.

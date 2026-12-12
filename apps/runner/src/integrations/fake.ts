@@ -9,7 +9,6 @@
 // See packages/gatekeeper-email-send and packages/gatekeeper-slack-post for real ones.
 import { DurableObject, RpcStub, RpcTarget, WorkerEntrypoint } from "cloudflare:workers";
 import { messageStatements, newConversationStatement } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import {
   AGREEMENT_FILENAME,
@@ -501,7 +500,7 @@ export async function seedInboxMessage(env: Env, request: Request): Promise<Resp
   if (!body.personId && !body.sender) {
     return Response.json({ error: "personId or sender" }, { status: 400 });
   }
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const now = new Date().toISOString();
   const subject = body.subject ?? "A question";
   const created = await newConversationStatement(db.query, {

@@ -7,6 +7,7 @@
 // A tab's value in the URL is its key (`?tab=payments`). A link from before named tabs
 // (`?tab=timeline`, `?tab=x:memberships.personMemberships`, `?tab=s:programs.client`) opens the
 // tab that now holds that section.
+import { RecordSection as RecordSectionPart } from "@composable-os/ui/components/record";
 import { Fragment, type ReactNode, useMemo } from "react";
 import type { RecordTab } from "#/components/record/record-layout";
 import { RecordSidePanels, RecordViewBody } from "#/components/record/record-views";
@@ -39,7 +40,10 @@ const LEGACY_CORE: Readonly<Record<string, string>> = { tasks: "attention" };
 export const isRecordTabValue = (tab: unknown): tab is string =>
   typeof tab === "string" && /^[a-zA-Z0-9:._-]{1,120}$/.test(tab);
 
-/** A titled block of a tab: one section's heading and what it holds. */
+/**
+ * A titled block of a tab: one section's heading and what it holds. The part is packages/ui's
+ * (RecordSection, from the design library); the section's id is its test id here.
+ */
 export function RecordSection({
   id,
   label,
@@ -51,10 +55,12 @@ export function RecordSection({
 }) {
   return (
     // Not a named region: a pack's screen inside often names its own (Class list).
-    <section className="grid gap-2" data-testid={`record-section-${id}`}>
-      <h2 className="text-sm font-medium">{label}</h2>
-      {children}
-    </section>
+    <RecordSectionPart
+      data-testid={`record-section-${id}`}
+      label={label}
+      // What the section holds fills its width.
+      content={<div className="grid w-full min-w-0 gap-2">{children}</div>}
+    />
   );
 }
 

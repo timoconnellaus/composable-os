@@ -1,12 +1,12 @@
 ---
 title: "programs-builder"
-description: "The coach's program builder (stage 41): weeks, sessions, blocks and items, by drag and by keyboard; exercises picked from the bank; typed sets; levels; notes, for coaches or shown to members; copying a week or a session; the working copy saved as the coach goes, with the host's faults shown where they are; versions, restoring one, publishing, and assigning."
+description: "The program builder (stage 96 step 11, redrawn 2026-12-12): the designed screens over one program's working copy."
 editUrl: false
 ---
 
-The coach's program builder (stage 41): weeks, sessions, blocks and items, by drag and by keyboard; exercises picked from the bank; typed sets; levels; notes, for coaches or shown to members; copying a week or a session; the working copy saved as the coach goes, with the host's faults shown where they are; versions, restoring one, publishing, and assigning. Built on the web base layer. It holds no rules: what a layout may hold is the host's schema (a refused save shows the host's words at the part it names), who may publish is the host's (the button is offered from what `user.me` says, and the host decides), and assigning makes its dates in the host. Editing is `layoutEdits` from the pack's client.
+The program builder (stage 96 step 11, redrawn 2026-12-12): the designed screens over one program's working copy. BuilderView (gym.figcraft, "Builder") is the open program, its session drawn by hand in its place and edited where it stands (builder-parts.tsx); WeeksView ("Weeks") the weeks side by side, a row filled across them; HistoryView (#163233) its versions and the changes not yet published. It holds no rules: what a layout may hold is the host's schema (a refused save comes back as faults, shown on the card they are on and under "to check"), who may publish is the host's (offered from `access.mine`), and assigning makes its dates in the host. Every value comes through the pack's client.
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="2927" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="911" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-builder` |
-| Files | `program-builder.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-table](/reference/blocks/ui-table/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/) |
+| Files | `program-editor.tsx`, `builder-parts.tsx`, `program-list.tsx`, `builder-view.tsx`, `weeks-view.tsx`, `history-view.tsx`, `programs-view.tsx`, `LICENSE` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-field](/reference/blocks/ui-field/), [programs-parts](/reference/blocks/programs-parts/), [ui-alert](/reference/blocks/ui-alert/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-command](/reference/blocks/ui-command/), [ui-contents](/reference/blocks/ui-contents/), [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/), [ui-inline-edit](/reference/blocks/ui-inline-edit/), [ui-outline](/reference/blocks/ui-outline/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-set-line](/reference/blocks/ui-set-line/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-side-panel](/reference/blocks/ui-side-panel/), [ui-to-check](/reference/blocks/ui-to-check/), [ui-toggle-group](/reference/blocks/ui-toggle-group/), [ui-timeline](/reference/blocks/ui-timeline/), [ui-assistant-message](/reference/blocks/ui-assistant-message/), [ui-plan-grid](/reference/blocks/ui-plan-grid/), [ui-popover](/reference/blocks/ui-popover/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-dialog](/reference/blocks/ui-dialog/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls
@@ -27,7 +27,9 @@ Through its hooks; the host decides what each caller may do.
 - [`record.update`](/reference/operations/record/#recordupdate)
 - [`record.list`](/reference/operations/record/#recordlist)
 - [`record.create`](/reference/operations/record/#recordcreate)
+- [`record.delete`](/reference/operations/record/#recorddelete)
 - [`record.versions`](/reference/operations/record/#recordversions)
+- [`record.version`](/reference/operations/record/#recordversion)
 - [`record.publish`](/reference/operations/record/#recordpublish)
 - [`record.restoreVersion`](/reference/operations/record/#recordrestoreversion)
 - [`access.mine`](/reference/operations/access/#accessmine)

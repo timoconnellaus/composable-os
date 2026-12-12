@@ -31,11 +31,12 @@ import {
   reportCodeLimitReached,
   watchSubscriberSignup,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { beforeCodeRequest, cookieOptions, randomId, uniformCodeSignIn } from "./better-auth.ts";
+import { type AuthDatabase, betterAuthDatabase } from "./database.ts";
 
 export const CUSTOMER_AUTH_BASE_PATH = "/api/customer-auth";
 /** Customer cookies are `cos-customer.*`; staff cookies keep Better Auth's `better-auth.*`. */
@@ -57,7 +58,8 @@ const CUSTOMER_ROUTES: Readonly<Record<string, string>> = {
 export type SendCustomerCode = (message: { to: string; code: string }) => Promise<void>;
 
 export interface CustomerAuthOptions {
-  db: D1Database;
+  /** The client's handle (`env.DB`). */
+  db: AuthDatabase;
   /** CUSTOMER_AUTH_SECRET: signs customer sessions. Required, and never the staff secret. */
   secret: string;
   /** The client app's public origin. Inferred from the request when unset. */
@@ -98,10 +100,10 @@ const CODE_REQUEST_PATH = "/email-otp/send-verification-otp";
 const timestamps = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
 export function createCustomerAuth(options: CustomerAuthOptions) {
-  const crm = createCrmDb(options.db);
+  const crm = options.db;
   const clock = options.clock ?? (() => new Date());
   return betterAuth({
-    database: options.db,
+    database: betterAuthDatabase(crm),
     secret: options.secret,
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
     basePath: CUSTOMER_AUTH_BASE_PATH,
@@ -324,8 +326,8 @@ async function accountState(db: CrmDb, customerId: string): Promise<"ready" | "n
   return account?.personId && account.linkState === "linked" ? "ready" : "needs_attention";
 }
 
-export function customerIdentity(auth: CustomerAuthInstance, d1: D1Database): CustomerIdentity {
-  const crm = createCrmDb(d1);
+export function customerIdentity(auth: CustomerAuthInstance, db: AuthDatabase): CustomerIdentity {
+  const crm = db;
   const identity: CustomerIdentity = {
     async resolve(request) {
       return (await identity.resolveSession(request)).principal;
@@ -378,10 +380,11 @@ export function customerIdentity(auth: CustomerAuthInstance, d1: D1Database): Cu
       const customerId = typeof body.user?.id === "string" ? body.user.id : null;
       // The new session is never the one replaced (a sign-in makes one); its token says so anyway.
       if (previous) {
-        await d1
-          .prepare("DELETE FROM core_customer_session WHERE id = ? AND token IS NOT ?")
-          .bind(previous, typeof body.token === "string" ? body.token : null)
-          .run();
+        const token = typeof body.token === "string" ? body.token : null;
+        let replaced = crm.query.deleteFrom("core_customer_session").where("id", "=", previous);
+        // A session's token is never null, so "not the new token" is `<>` on both databases.
+        if (token !== null) replaced = replaced.where("token", "<>", token);
+        await replaced.execute();
       }
       const account = customerId ? await accountState(crm, customerId) : "needs_attention";
       const headers = new Headers(response.headers);
@@ -402,10 +405,10 @@ export function customerIdentity(auth: CustomerAuthInstance, d1: D1Database): Cu
         if (error instanceof APIError) return null;
         throw error;
       }
-      await d1
-        .prepare("DELETE FROM core_customer_session WHERE token = ?")
-        .bind(result.token)
-        .run();
+      await crm.query
+        .deleteFrom("core_customer_session")
+        .where("token", "=", result.token)
+        .execute();
       return { customerId: result.user.id, account: await accountState(crm, result.user.id) };
     },
   };

@@ -6,7 +6,6 @@
 // no other operation in the registry. The reach ends with the assignment and follows its coach.
 // The role's client (roles.json) backs the coach's client view and session screen, and nothing
 // a coach must not call.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type AnyOperation,
@@ -24,6 +23,7 @@ import { toManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import roles from "../../../packages/core/api/v1/roles.json";
 import programsPack from "../../../packs/programs/index.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db } from "./helpers.ts";
 import {
   ASSIGNMENT,
@@ -64,11 +64,15 @@ async function staffAccount(name: string, role: "member" | "viewer" = "member") 
   const id = newId("user");
   const email = `${id}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role } as ActingUser;
 }
 
@@ -351,8 +355,12 @@ describe("the coach role (ADR 0889)", () => {
         "record.publish",
         "record.restoreVersion",
         "record.versions",
+        // One published version, to set the builder's changes against (stage 96 step 11).
+        "record.version",
         // Assigning a program to a client it looks after (ADR 1001).
         "x.programs.assign",
+        // The bank's usage counts, read as the bank is (stage 96 step 11).
+        "x.programs.bankUsage",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
@@ -561,7 +569,7 @@ describe("the coach role (ADR 0889)", () => {
       ).code,
     ).toBe("not_found");
     // The list's limit is one subquery: its bound values are the account and the live states,
-    // however many People it looks after (D1 allows 100 a statement).
+    // however many People it looks after (one bound list).
     const where = looksAfterWhere(limit, SESSION, "s");
     expect(where?.compile(db.query).parameters).toEqual([kim.id, "generating", "active"]);
     expect(looksAfterWhere(limit, EXERCISE, "e")).toBeUndefined();

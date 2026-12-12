@@ -11,6 +11,8 @@
 // for a person (the operations' `alwaysReview`), shows what would go live against what is live
 // (`publishDiff`), and applies only while the working copy is exactly what was asked for (the
 // fingerprint under DRAFT_KEY, which the pipeline compares on approval).
+
+import { jsonColumn } from "@composable-os/db";
 import { documentBytes } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { clearPublishedTextWrite, publishedTextWrites } from "../content/published-text.ts";
@@ -167,14 +169,14 @@ export async function liveContent(
     .select(["version", "content"])
     .where("object_type", "=", object)
     .where("record_id", "=", id)
-    .where("current", "=", 1)
+    .where(sql<boolean>`current`)
     .executeTakeFirst();
   return row
-    ? { version: Number(row.version), content: JSON.parse(row.content) as Record<string, unknown> }
+    ? { version: Number(row.version), content: jsonColumn(row.content) as Record<string, unknown> }
     : null;
 }
 
-/** The most a version's content may be, in bytes of its JSON (a D1 row holds 2 MB). */
+/** The most a version's content may be, in bytes of its JSON (a row is kept under 2 MB). */
 export const VERSION_MAX_BYTES = 1_048_576;
 
 export type PublishableObject = ObjectDefinition & {
@@ -333,17 +335,17 @@ export function publishWrites(
     typeof snapshot.content === "string" ? snapshot.content : JSON.stringify(snapshot.content);
   const values =
     typeof snapshot.content === "string"
-      ? (JSON.parse(snapshot.content) as Record<string, unknown>)
+      ? (jsonColumn(snapshot.content) as Record<string, unknown>)
       : snapshot.content;
   return [
     // The media the new current version references (ADR 0444): what the public may be served.
     ...publishedMediaWrites(object, id, mediaUsesOf(definition, values)),
     CompiledQuery.raw(
-      "UPDATE core_publish_version SET current = 0 WHERE object_type = ? AND record_id = ? AND current = 1",
+      "UPDATE core_publish_version SET current = false WHERE object_type = ? AND record_id = ? AND current",
       [object, id],
     ),
     CompiledQuery.raw(
-      "INSERT INTO core_publish_version (object_type, record_id, version, content, bytes, current, published_at, published_by, note, requested_by, requested_via, read_again) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO core_publish_version (object_type, record_id, version, content, bytes, current, published_at, published_by, note, requested_by, requested_via, read_again) VALUES (?, ?, ?, ?, ?, true, ?, ?, ?, ?, ?, ?)",
       [
         object,
         id,
@@ -371,7 +373,7 @@ export function unpublishWrites(object: string, id: string): CompiledQuery[] {
   return [
     ...publishedMediaWrites(object, id, []),
     CompiledQuery.raw(
-      "UPDATE core_publish_version SET current = 0 WHERE object_type = ? AND record_id = ? AND current = 1",
+      "UPDATE core_publish_version SET current = false WHERE object_type = ? AND record_id = ? AND current",
       [object, id],
     ),
     clearPublishedTextWrite(object, id),
@@ -388,7 +390,7 @@ function publishedMediaWrites(object: string, id: string, uses: MediaUse[]): Com
     ]),
     ...uses.map((use) =>
       CompiledQuery.raw(
-        "INSERT OR IGNORE INTO core_published_media (media_id, object_type, record_id, field, reach) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         [use.media, object, id, use.field, use.reach],
       ),
     ),
@@ -463,7 +465,7 @@ export async function currentVersion(ctx: HandlerContext, object: string, id: st
     .select("version")
     .where("object_type", "=", object)
     .where("record_id", "=", id)
-    .where("current", "=", 1)
+    .where(sql<boolean>`current`)
     .executeTakeFirst();
   return row ? Number(row.version) : null;
 }

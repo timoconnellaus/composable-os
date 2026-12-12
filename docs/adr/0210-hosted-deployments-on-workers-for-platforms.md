@@ -117,3 +117,9 @@ dispatch namespace path (`dispatchNamespace`, `hostnameMode: "dispatch"`, `forNa
 deployment-to-control-plane channel of ADR 0250. This record and ADRs 0211 to 0215 stay as what was
 decided then; read their code paths as removed. Core's entitlements (ADR 0211) and support grants
 (ADR 0212) stay: they are used without the control plane.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

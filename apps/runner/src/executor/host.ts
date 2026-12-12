@@ -44,7 +44,7 @@ import {
   toOperationError,
   type WritesLimit,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumnOf } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
 import { runModelRole } from "../extensions/ai.ts";
@@ -64,7 +64,7 @@ import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from 
 export const MAX_LOGS = 200;
 
 export interface HostEnv {
-  DB: D1Database;
+  DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /**
    * The automation events queue (ADR 0130): what a tool's own operation calls commit starts
@@ -364,7 +364,7 @@ export class RunHost extends RpcTarget {
     const core = coreOperations.find((op) => op.name === operation);
     if (core) return core.risk === "read";
     if (!operation.startsWith("x.")) return false;
-    const tool = await resolveExtensionOperation(createCrmDb(this.#env.DB).query, operation);
+    const tool = await resolveExtensionOperation(this.#env.DB.query, operation);
     return tool?.risk === "read";
   }
 
@@ -399,11 +399,11 @@ export class RunHost extends RpcTarget {
   /**
    * For a call of another extension's tool (`x.<id>.<tool>`, stage 42: Courses' automation asks
    * Programs to assign a program): this runner's own extension host, which runs it in its own
-   * sandbox under its own extension's permissions. Loaded when needed (index.ts imports this file).
+   * sandbox under its own extension's permissions. Loaded when needed (runner.ts imports this file).
    */
   async #tools(operation: string): Promise<{ extensionHost?: ExtensionHost }> {
     if (!operation.startsWith("x.")) return {};
-    const { extensionHost } = await import("../index.ts");
+    const { extensionHost } = await import("../runner.ts");
     return { extensionHost: extensionHost(this.#env as never) };
   }
 
@@ -456,7 +456,7 @@ export class RunHost extends RpcTarget {
             ...(run.outside.clientAddress ? { clientAddress: run.outside.clientAddress } : {}),
             ...this.#collect(),
             origin: this.#toolOrigin(),
-            db: createCrmDb(this.#env.DB),
+            db: this.#env.DB,
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
             ...this.#events(),
             ...(await this.#tools(operation)),
@@ -467,7 +467,7 @@ export class RunHost extends RpcTarget {
             actor: "extension",
             user: run.user,
             origin: this.#toolOrigin(),
-            db: createCrmDb(this.#env.DB),
+            db: this.#env.DB,
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
             extension: {
               id: run.extensionId,
@@ -534,7 +534,7 @@ export class RunHost extends RpcTarget {
           rootEventId: automation.rootEventId,
           ...(automation.simulate ? { test: true } : {}),
         },
-        db: createCrmDb(this.#env.DB),
+        db: this.#env.DB,
         floor: parseFloor(this.#env.APPROVAL_FLOOR),
         extension: { id: run.extensionId, permissions: run.permissions },
         reason: `Automation ${automation.automationId}`,
@@ -626,7 +626,7 @@ export class RunHost extends RpcTarget {
           actor: caller.actor,
           user: caller.user,
           origin: caller.origin,
-          db: createCrmDb(this.#env.DB),
+          db: this.#env.DB,
           floor: parseFloor(this.#env.APPROVAL_FLOOR),
           grantedPermissions: caller.grantedPermissions as Permission[] | undefined,
           reason: caller.reason ?? "Code Mode script",
@@ -657,7 +657,7 @@ export class RunHost extends RpcTarget {
   }
 
   async #storage(op: "get" | "set" | "del" | "list", args: unknown[]): Promise<unknown> {
-    const db = createCrmDb(this.#env.DB).query;
+    const db = this.#env.DB.query;
     const key = String(args[0] ?? "");
     if (op !== "list" && (key.length < 1 || key.length > 512)) {
       throw new Error("Storage keys are 1 to 512 characters");
@@ -671,7 +671,8 @@ export class RunHost extends RpcTarget {
           .where("extension_id", "=", ext)
           .where("key", "=", key)
           .executeTakeFirst();
-        return row ? (JSON.parse(row.value) as unknown) : null;
+        // A jsonb on Postgres can hold a bare string, which the driver hands back as it is.
+        return row ? jsonColumnOf(db, row.value) : null;
       }
       case "set": {
         const value = JSON.stringify(args[1] ?? null);
@@ -703,7 +704,7 @@ export class RunHost extends RpcTarget {
           .orderBy("key")
           .limit(1000)
           .execute();
-        return rows.map((r) => ({ key: r.key, value: JSON.parse(r.value) as unknown }));
+        return rows.map((r) => ({ key: r.key, value: jsonColumnOf(db, r.value) }));
       }
     }
   }
@@ -744,7 +745,7 @@ export class RunHost extends RpcTarget {
       return reply({ ok: true, value: { sent: 0, held: 0, off: false, none: true } });
     }
     const env = this.#env as unknown as Env;
-    const db = createCrmDb(env.DB).query;
+    const db = env.DB.query;
     try {
       await refreshSchemaRegistry(db);
       const connection = await routineMailConnection(env, automation.automationId);

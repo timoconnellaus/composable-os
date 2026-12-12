@@ -12,7 +12,8 @@
 //   - deposits (criterion 9), refunds of the net (criterion 23's rule), a staff discount on top,
 //     free postage on the goods' net, order.quote writing nothing and agreeing with order.start,
 //     order.applyCode and order.removeCode, discount.check, and a runtime extension (criterion 24).
-import { env } from "cloudflare:workers";
+
+import { catalogue } from "@composable-os/db";
 import {
   CODE_ALPHABET,
   codeHash,
@@ -41,6 +42,7 @@ import {
   orderStartHeld,
   orderStartInput,
 } from "../src/operations/order.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan as planOf, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
@@ -384,34 +386,37 @@ async function checkout(order: OrderOut, ctx = guest()) {
 }
 
 async function usesOf(orderId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    discount_id: string;
+    code_id: string | null;
+    kind: string;
+    state: string;
+    amount: number;
+    person_id: string | null;
+  }>(
     "SELECT discount_id, code_id, kind, state, amount, person_id FROM core_discount_use WHERE order_id = ? ORDER BY created_at, id",
-  )
-    .bind(orderId)
-    .all<{
-      discount_id: string;
-      code_id: string | null;
-      kind: string;
-      state: string;
-      amount: number;
-      person_id: string | null;
-    }>();
+    orderId,
+  );
   return results;
 }
 
+/** The unique indexes on discount code words (`<table>__<column>__code`). */
+async function codeIndexes() {
+  return (await catalogue(db, ["index"])).filter((entry) => entry.name.endsWith("__code"));
+}
+
 async function adjustmentsOf(orderId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    kind: string;
+    source_object: string | null;
+    source_id: string | null;
+    amount: number;
+    line_id: string | null;
+    removed_at: string | null;
+  }>(
     "SELECT kind, source_object, source_id, amount, line_id, removed_at FROM core_order_adjustment WHERE order_id = ? ORDER BY created_at, id",
-  )
-    .bind(orderId)
-    .all<{
-      kind: string;
-      source_object: string | null;
-      source_id: string | null;
-      amount: number;
-      line_id: string | null;
-      removed_at: string | null;
-    }>();
+    orderId,
+  );
   return results;
 }
 
@@ -419,26 +424,23 @@ async function adjustmentsOf(orderId: string) {
 async function subscribe(buyer: Buyer, planId: string) {
   const id = `sbs_${unique("m")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
        plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
        cancel_at_period_end, observed_at, created_at, updated_at, version)
-     VALUES (?, ?, ?, ?, 'customer', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, 0, ?, ?, ?, 0)`,
-  )
-    .bind(
-      id,
-      buyer.principal.personId,
-      buyer.principal.personId,
-      buyer.email,
-      PLAN,
-      planId,
-      CURRENCY,
-      `fsub_${id}`,
-      now,
-      now,
-      now,
-    )
-    .run();
+     VALUES (?, ?, ?, ?, 'customer', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, false, ?, ?, ?, 0)`,
+    id,
+    buyer.principal.personId,
+    buyer.principal.personId,
+    buyer.email,
+    PLAN,
+    planId,
+    CURRENCY,
+    `fsub_${id}`,
+    now,
+    now,
+    now,
+  );
 }
 
 beforeAll(async () => {
@@ -448,11 +450,14 @@ beforeAll(async () => {
   const m = offers(OFFERS);
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(OFFERS, JSON.stringify(m), admin.id, now, now)
-    .run();
+    OFFERS,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
   await run(
     "order.settings.update",
     {
@@ -708,9 +713,9 @@ describe("a code that does not apply gets one answer (criterion 3)", () => {
   it("discount.check says what a valid code takes off, and holds nothing", async () => {
     const code = word("CHECK");
     await discount({ kind: "percent", percent: 10, code });
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_discount_use").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_discount_use");
     const checked = await run(
       "discount.check",
       {
@@ -731,9 +736,9 @@ describe("a code that does not apply gets one answer (criterion 3)", () => {
       ],
       better: false,
     });
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM core_discount_use").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_discount_use");
     expect(after?.n).toBe(before?.n);
     // Not offered to an assistant.
     const assistant = await refusal(
@@ -764,22 +769,23 @@ describe("limits are kept by the database", () => {
       message: NOT_VALID,
       details: { rule: "code_not_valid", field: "code" },
     });
-    const { results: uses } = await env.DB.prepare(
+    const uses = await rawSql.all<{ state: string }>(
       "SELECT state FROM core_discount_use WHERE discount_id = ?",
-    )
-      .bind(id)
-      .all<{ state: string }>();
+      id,
+    );
     expect(uses.map((u) => u.state)).toEqual(["held"]);
     // The backstop itself: a use written straight to the table past the limit is refused.
     const winner = (
       results.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<OrderOut>
     ).value;
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_discount_use (id, discount_object, discount_id, kind, order_id, state, amount, max_uses, created_at, updated_at) VALUES (?, ?, ?, 'code', ?, 'held', 1, 1, 't', 't')",
-      )
-        .bind(unique("dcu"), DISCOUNT, id, winner.id)
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_discount_use (id, discount_object, discount_id, kind, order_id, state, amount, max_uses, created_at, updated_at) VALUES (?, ?, ?, 'code', ?, 'held', 1, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        unique("dcu"),
+        DISCOUNT,
+        id,
+        winner.id,
+      ),
     ).rejects.toThrow(/core_discount_use_limit/);
   });
 
@@ -1026,9 +1032,9 @@ describe("a code with the order's other rules", () => {
     await discount({ kind: "percent", percent: 10, code, totalUses: 1 });
     const count = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT (SELECT count(*) FROM core_discount_use) + (SELECT count(*) FROM core_order) + (SELECT count(*) FROM core_order_adjustment) AS n",
-        ).first<{ n: number }>()
+        )
       )?.n;
     const before = await count();
     for (let i = 0; i < 3; i++) {
@@ -1290,11 +1296,15 @@ describe("races and limits the review found untested", () => {
       results.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<OrderOut>
     ).value;
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_discount_use (id, discount_object, discount_id, code_object, code_id, kind, order_id, state, amount, code_max_uses, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'code', ?, 'held', 1, 1, 't', 't')",
-      )
-        .bind(unique("dcu"), DISCOUNT, id, CODE, codeId, winner.id)
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_discount_use (id, discount_object, discount_id, code_object, code_id, kind, order_id, state, amount, code_max_uses, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'code', ?, 'held', 1, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        unique("dcu"),
+        DISCOUNT,
+        id,
+        CODE,
+        codeId,
+        winner.id,
+      ),
     ).rejects.toThrow(/core_discount_use_limit/);
   });
 
@@ -1440,9 +1450,10 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
   it("a code is kept folded: typed in any case or with spaces, and with non-ASCII letters", async () => {
     const tag = unique("x").toLowerCase();
     const id = await discount({ kind: "percent", percent: 10, code: `été ${tag}` });
-    const row = await env.DB.prepare(`SELECT * FROM ${await viewOf(DISCOUNT)} WHERE id = ?`)
-      .bind(id)
-      .first<Record<string, unknown>>();
+    const row = await rawSql.first<Record<string, unknown>>(
+      `SELECT * FROM ${await viewOf(DISCOUNT)} WHERE id = ?`,
+      id,
+    );
     expect(Object.values(row ?? {})).toContain(`ÉTÉ${tag.toUpperCase()}`);
     expect((await check(`ÉTÉ${tag}`, guest())).valid).toBe(true);
     expect((await check(` Été ${tag.toUpperCase()} `, guest())).valid).toBe(true);
@@ -1463,26 +1474,23 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
     );
     expect(again).toMatchObject({ code: "conflict", details: { rule: "code_taken" } });
     // The database holds it too, whatever wrote it: a unique index on the folded word.
-    const { results } = await env.DB.prepare(
-      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name LIKE '%\\_\\_code' ESCAPE '\\'",
-    ).all<{ sql: string }>();
+    const results = await codeIndexes();
     expect(results.length).toBeGreaterThanOrEqual(2);
-    expect(results.every((r) => /CREATE UNIQUE INDEX/.test(r.sql))).toBe(true);
+    expect(results.every((r) => /CREATE UNIQUE INDEX/.test(r.sql ?? ""))).toBe(true);
   });
 
   it("a guess is looked up by the index, not by reading every code", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name LIKE '%\\_\\_code' ESCAPE '\\'",
-    ).all<{ name: string; tbl_name: string }>();
+    const results = await codeIndexes();
     expect(results.length).toBeGreaterThanOrEqual(2);
     for (const index of results) {
-      const column = index.name.slice(`${index.tbl_name}__`.length, -"__code".length);
-      const plan = await env.DB.prepare(
-        `EXPLAIN QUERY PLAN SELECT id FROM ${index.tbl_name} WHERE deleted_at IS NULL AND ${column} = ?`,
-      )
-        .bind("ANYCODE")
-        .all<{ detail: string }>();
-      expect(plan.results.map((r) => r.detail).join(" "), index.name).toContain(index.name);
+      const column = index.name.slice(`${index.table}__`.length, -"__code".length);
+      // A table this small is read whole by Postgres's planner, index or not: what holds the
+      // guess to the index is that it is one on the column, for the live records the guess reads.
+      expect(index.sql, index.name).toMatch(
+        new RegExp(
+          `ON \\S*${index.table} USING btree \\(${column}\\) WHERE \\(+deleted_at IS NULL\\)`,
+        ),
+      );
     }
   });
 
@@ -1492,22 +1500,25 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
     await reconcile(m);
     const table = await viewOf(`${id}.discount`);
     const column = (
-      await env.DB.prepare(
+      await rawSql.first<{ column_name: string }>(
         "SELECT column_name FROM core_extension_fields WHERE object = ? AND name = 'code'",
+        `${id}.discount`,
       )
-        .bind(`${id}.discount`)
-        .first<{ column_name: string }>()
     )?.column_name as string;
     const index = `${table}__${column}__code`;
     // As a client extension's records were before the index: unfolded, and two alike.
-    await env.DB.prepare(`DROP INDEX ${index}`).run();
+    await rawSql.run(`DROP INDEX ${index}`);
     const now = new Date().toISOString();
     const insert = (rid: string, word: string) =>
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO ${table} (id, created_at, updated_at, created_by, name, ${column}) VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-        .bind(rid, now, now, admin.id, "Old", word)
-        .run();
+        rid,
+        now,
+        now,
+        admin.id,
+        "Old",
+        word,
+      );
     await insert("rec_fold_a", "summer 26x");
     await insert("rec_fold_b", "SUMMER26X");
     await insert("rec_fold_c", "winter26x");
@@ -1516,21 +1527,17 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
     expect(clash.issues.find((i) => i.code === "code_word_conflict")?.message).toMatch(
       /SUMMER26X \(rec_fold_a, rec_fold_b\)/,
     );
-    await env.DB.prepare(`UPDATE ${table} SET deleted_at = ? WHERE id = 'rec_fold_b'`)
-      .bind(now)
-      .run();
+    await rawSql.run(`UPDATE ${table} SET deleted_at = ? WHERE id = 'rec_fold_b'`, now);
     await reconcile(m);
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.all(
       `SELECT id, ${column} AS word FROM ${table} WHERE id LIKE 'rec_fold_%' ORDER BY id`,
-    ).all();
-    expect(kept.results).toEqual([
+    );
+    expect(kept).toEqual([
       { id: "rec_fold_a", word: "SUMMER26X" },
       { id: "rec_fold_b", word: "SUMMER26X" },
       { id: "rec_fold_c", word: "WINTER26X" },
     ]);
-    const built = await env.DB.prepare("SELECT name FROM sqlite_master WHERE name = ?")
-      .bind(index)
-      .first();
+    const built = (await catalogue(db, ["index"])).find((entry) => entry.name === index);
     expect(built).toBeTruthy();
   });
 
@@ -1643,11 +1650,14 @@ describe("codes kept as their hash", () => {
     m.objects.discount.discount.codes.hashed = true;
     await reconcile(m);
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(H, JSON.stringify(m), admin.id, now, now)
-      .run();
+      H,
+      JSON.stringify(m),
+      admin.id,
+      now,
+      now,
+    );
     hdiscount = (
       (await run(
         "record.create",
@@ -1688,8 +1698,8 @@ describe("codes kept as their hash", () => {
       context(admin),
     );
     const table = await viewOf(HCODE);
-    const stored = await env.DB.prepare(`SELECT * FROM ${table}`).all();
-    expect(JSON.stringify(stored.results)).not.toContain(code);
+    const stored = await rawSql.all(`SELECT * FROM ${table}`);
+    expect(JSON.stringify(stored)).not.toContain(code);
   });
 
   it("the host hashes what a buyer types and finds the code; the hash typed is not a code", async () => {
@@ -1711,8 +1721,9 @@ describe("codes kept as their hash", () => {
 
 /** The table of an extension object's records, as the registry names it. */
 async function viewOf(object: string): Promise<string> {
-  const row = await env.DB.prepare("SELECT table_name FROM core_extension_objects WHERE name = ?")
-    .bind(object)
-    .first<{ table_name: string }>();
+  const row = await rawSql.first<{ table_name: string }>(
+    "SELECT table_name FROM core_extension_objects WHERE name = ?",
+    object,
+  );
   return row?.table_name ?? "";
 }

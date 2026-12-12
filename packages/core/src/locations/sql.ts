@@ -14,6 +14,7 @@
 // A side that is empty (no location, or no room) agrees with anything. A record in the Trash is
 // not read; restoring it is an update of `deleted_at`, and checked.
 import { fitName, ident } from "../extensions/naming.ts";
+import { createTrigger, dropTrigger } from "../extensions/triggers.ts";
 
 /** A side of a rule: a column of the row, or (`via`) a column of the row its relation names. */
 export interface AgreeSide {
@@ -25,6 +26,8 @@ export interface AgreeSide {
 export interface AgreeTables {
   table: string;
   rules: readonly { a: AgreeSide; b: AgreeSide }[];
+  /** Written for Postgres (stage 67 step 7): PL/pgSQL triggers. SQLite when absent. */
+  pg?: boolean | undefined;
 }
 
 /**
@@ -47,7 +50,8 @@ export const LOCATION_IN_USE = "core_location_in_use";
  * check before a reconcile reads what the rows will hold after it.
  */
 export function sideExpr(side: AgreeSide, present: Presence = () => "exists", table = ""): string {
-  const main = "(SELECT id FROM core_location WHERE main = 1)";
+  // `main` is a boolean (1 on SQLite, true on Postgres): read as a truth, the same on both.
+  const main = "(SELECT id FROM core_location WHERE main)";
   const value = (t: string, column: string, alias: string) => {
     const state = present(t, column);
     if (state === "main") return main;
@@ -106,7 +110,7 @@ export function agreeTriggerNames(t: AgreeTables): string[] {
 
 /** DROP TRIGGER statements for an object's agree triggers (safe when they do not exist). */
 export function dropAgreeTriggers(t: AgreeTables): string[] {
-  return agreeTriggerNames(t).map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
+  return agreeTriggerNames(t).map((name) => dropTrigger(name));
 }
 
 /** The columns of the declaring table an index helps the other tables' triggers find it by. */
@@ -116,10 +120,12 @@ export function agreeIndexColumns(t: AgreeTables): string[] {
 
 /** CREATE TRIGGER statements keeping an object's rules (run after its columns exist). */
 export function createAgreeTriggers(t: AgreeTables): string[] {
-  const table = ident(t.table);
-  const [ins, upd, ...vias] = agreeTriggerNames(t).map(ident);
-  const refuse = (where: string, message = LOCATION_MISMATCH) =>
-    `SELECT RAISE(ABORT, '${message}') FROM ${table} r WHERE ${where} AND r.deleted_at IS NULL AND (${disagrees(t)}) LIMIT 1;`;
+  const [ins, upd, ...vias] = agreeTriggerNames(t) as [string, string, ...string[]];
+  const refuse = (where: string, raise = LOCATION_MISMATCH) => ({
+    raise,
+    from: `${ident(t.table)} r`,
+    where: `${where} AND r.deleted_at IS NULL AND (${disagrees(t)})${""}`,
+  });
   const columns = [
     ...new Set([
       "id",
@@ -128,17 +134,36 @@ export function createAgreeTriggers(t: AgreeTables): string[] {
     ]),
   ].map(ident);
   const out = [
-    `CREATE TRIGGER ${ins} AFTER INSERT ON ${table} BEGIN ${refuse("r.id = NEW.id")} END`,
-    `CREATE TRIGGER ${upd} AFTER UPDATE OF ${columns.join(", ")} ON ${table} BEGIN ${refuse("r.id = NEW.id")} END`,
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.table,
+      steps: [refuse("r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: columns,
+      table: t.table,
+      steps: [refuse("r.id = NEW.id")],
+    }),
   ];
   agreeVias(t).forEach((via, i) => {
     const naming = via.links.map((c) => `r.${ident(c)} = NEW.id`).join(" OR ");
-    const watched = via.columns.map(ident).join(", ");
     out.push(
-      `CREATE TRIGGER ${vias[i]} AFTER UPDATE OF ${watched} ON ${ident(via.table)} BEGIN ${refuse(`(${naming})`, LOCATION_IN_USE)} END`,
+      createTrigger({
+        name: vias[i] as string,
+        timing: "AFTER",
+        event: "UPDATE",
+        of: via.columns.map(ident),
+        table: via.table,
+        steps: [refuse(`(${naming})`, LOCATION_IN_USE)],
+      }),
     );
   });
-  return out;
+  return out.flat();
 }
 
 /** Live records that disagree once a reconcile's columns are filled: read before its triggers. */

@@ -1,6 +1,6 @@
 // query.sql: read-only SQL over the rec_* views (ADR 0010, ADR 0020).
 //
-// D1 has no read-only connections, so this validator is the boundary. It lexes the SQL exactly as
+// The reader runs in the client's own schema, and this validator is the boundary. It lexes the SQL exactly as
 // SQLite does (no backslash escapes, no `#` comments) and then checks, fail-closed:
 //   1. one statement, starting with SELECT or WITH; balanced parentheses;
 //   2. no statement keywords that write or change the connection (INSERT, PRAGMA, ATTACH, …),
@@ -9,11 +9,13 @@
 //      json_tree; no schema-qualified names;
 //   4. no identifier anywhere (bare or quoted) names a non-rec_* schema object or uses a reserved
 //      prefix (sqlite_, pragma_, core_, x_, _cf_, d1_), and no dangerous functions;
-//   5. only `?` / `?NNN` parameters, bound by D1.
+//   5. only `?` / `?NNN` parameters, bound by the reader.
 // The checked SQL then runs wrapped as `SELECT * FROM (\n<sql>\n) LIMIT n+1` under a time limit.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, catalogue, numberPlaceholders } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
+import type { validateQuerySql } from "@composable-os/db/query-sql";
 import { OLD_VIEW_PREFIX, renamedMessage, renamedView, VIEW_PREFIX } from "@composable-os/sdk";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 import { z } from "zod";
 import { OperationError, ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
@@ -194,20 +196,28 @@ const FORBIDDEN_WORDS = new Set([
 ]);
 /** Functions that touch the filesystem, load code, or expose internals. */
 const FORBIDDEN_FUNCTIONS = new Set([
-  "load_extension",
-  "readfile",
-  "writefile",
-  "edit",
-  "fts3_tokenizer",
-  "zipfile",
-  "sqlar_compress",
-  "sqlar_uncompress",
-  "unhex_into",
+  "pg_read_file",
+  "pg_read_binary_file",
+  "pg_ls_dir",
+  "pg_stat_file",
+  "lo_import",
+  "lo_export",
+  "dblink",
+  "pg_sleep",
+  "set_config",
 ]);
-const RESERVED_PREFIXES = ["sqlite_", "pragma_", "core_", "x_", "_cf_", "d1_"];
-const RESERVED_NAMES = new Set(["dbstat", "sqlite_master", "sqlite_schema", "sqlite_temp_master"]);
-/** Table-valued functions allowed in FROM. */
-const TABLE_FUNCTIONS = new Set(["json_each", "json_tree"]);
+const RESERVED_PREFIXES = ["pg_", "core_", "x_", "cos_", "registry", "information_schema"];
+const RESERVED_NAMES = new Set(["extensions"]);
+/** Set-returning functions allowed in FROM (query-sql.ts's). */
+const TABLE_FUNCTIONS = new Set([
+  "generate_series",
+  "unnest",
+  "jsonb_array_elements",
+  "jsonb_array_elements_text",
+  "jsonb_each",
+  "jsonb_each_text",
+  "jsonb_object_keys",
+]);
 /** Words that end a FROM clause's table list at the same depth. */
 const FROM_END = new Set([
   "where",
@@ -236,13 +246,13 @@ export const MAX_SQL_LENGTH = 20_000;
 
 /**
  * The longest SQL the host itself puts together from parts that each passed the guards (Today's
- * items read as columns of one statement, ADR 0874), under D1's 100,000 bytes per statement.
+ * items read as columns of one statement, ADR 0874), under the 100,000 bytes per statement.
  */
 export const MAX_COMBINED_SQL_LENGTH = 90_000;
 
 /**
- * Validates read-only SQL over rec_* views. `schemaObjects` is every name in sqlite_master (any
- * case): identifiers naming one that is not a rec_* view are refused even outside FROM.
+ * Validates read-only SQL over rec_* views. `schemaObjects` is every name in the schema's
+ * catalogue (any case): identifiers naming one that is not a rec_* view are refused even outside FROM.
  * `maxLength` is MAX_SQL_LENGTH unless the host combined the SQL itself from checked parts.
  */
 export function validateReadOnlySql(
@@ -431,7 +441,7 @@ const paramSchema = z.union([z.string().max(10_000), z.number(), z.boolean(), z.
 export const querySql = defineOperation({
   name: "query.sql",
   description:
-    "Run one read-only SQL query (SQLite dialect) over the rec_* views: rec_person, " +
+    "Run one read-only SQL query (Postgres) over the rec_* views: rec_person, " +
     "rec_organisation, rec_affiliation, rec_activity, rec_activity_link, rec_task, " +
     "rec_task_link, rec_record_tag, rec_user, rec_publish_version (the published versions of " +
     "publishable records, without their content), rec_capacity and rec_capacity_claim (places, " +
@@ -446,10 +456,12 @@ export const querySql = defineOperation({
     "days_in_stage), rec_state_history (the same for objects with a state machine: state, " +
     "is_final, days_in_state) and extension objects as rec_x_<ext>_<object> (e.g. rec_x_deals_deal; see " +
     "schema.objects). Only a single SELECT or WITH is allowed; " +
-    "core_* and sqlite_* tables, PRAGMA, ATTACH, writes, recursive CTEs and named parameters " +
-    "are refused. Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting " +
-    "them into the SQL. Multi-valued columns (emails, domains, tags) are JSON arrays: use " +
-    `json_each. Returns at most maxRows rows (default ${QUERY_LIMITS.defaultRows}, max ` +
+    "core_* tables, the catalogue (pg_*, information_schema), writes, recursive CTEs and named " +
+    "parameters are refused, and only functions on an allow-list run (a refusal names what to " +
+    "write instead). Pass values as params bound to ? (or ?1, ?2) placeholders, never by pasting " +
+    "them into the SQL. Instants are timestamptz and dates date (group months with " +
+    "to_char(created_at, 'YYYY-MM')); booleans are true and false. Multi-valued columns (emails, " +
+    `domains, tags) are jsonb arrays: use jsonb_array_elements_text. Returns at most maxRows rows (default ${QUERY_LIMITS.defaultRows}, max ` +
     `${QUERY_LIMITS.maxRows}) with truncated set when there were more, and fails after ` +
     `timeoutMs (default ${QUERY_LIMITS.defaultTimeoutMs}). Use list operations for simple ` +
     "filtering; use this for joins, grouping and counts. Read-only.",
@@ -479,10 +491,9 @@ export const querySql = defineOperation({
   },
 });
 
-/** Every name in sqlite_master, for validateReadOnlySql. */
+/** Every table, view and index name of the schema, for validateReadOnlySql. */
 export async function schemaObjectNames(db: Kysely<CoreDatabase>): Promise<Set<string>> {
-  const schema = await sql<{ name: string }>`SELECT name FROM sqlite_master`.execute(db);
-  return new Set(schema.rows.map((r) => r.name));
+  return new Set((await catalogue(db)).map((entry) => entry.name));
 }
 
 export interface ReadOnlySqlResult {
@@ -491,6 +502,98 @@ export interface ReadOnlySqlResult {
   rowCount: number;
   truncated: boolean;
   views: string[];
+}
+
+/**
+ * Query SQL as Postgres reads it: its `?` and `?NNN` placeholders (how the operation's callers
+ * and `bindNamedParams` write them) numbered `$N`; text that already has a `$N` is left as it is.
+ */
+function postgresQueryText(source: string): string {
+  return /\$\d/.test(source) ? source : numberPlaceholders(source);
+}
+
+/**
+ * Step 8's query SQL module, loaded only on Postgres: it reaches `pg` (through the Postgres
+ * handle), which a Worker without Postgres and the docs' extraction of core's operations must not load.
+ */
+type QuerySqlModule = typeof import("@composable-os/db/query-sql");
+function loadQuerySql(): Promise<QuerySqlModule> {
+  return import("@composable-os/db/query-sql");
+}
+
+/**
+ * The Postgres validator's refusal as query.sql's own (the same reason, a ValidationError). A table
+ * named under the old view contract is told its new name, as validateReadOnlySql tells it.
+ */
+function asRejected(module: QuerySqlModule, error: unknown): unknown {
+  if (!(error instanceof module.QuerySqlRefused)) return error;
+  const name = error.details.name;
+  const lower = typeof name === "string" ? name.toLowerCase() : "";
+  const renamed = lower.startsWith(OLD_VIEW_PREFIX) ? renamedMessage(lower) : null;
+  if (renamed) return new SqlRejectedError(renamed, { name, renamedTo: renamedView(lower) });
+  return new SqlRejectedError(error.reason, error.details);
+}
+
+/**
+ * Checks read-only SQL for the database `db` reaches, without running it: on Postgres the step 8
+ * validator (`validateQuerySql`, over the schema's rec_* views in `schemaObjects`). It refuses
+ * with a SqlRejectedError.
+ */
+export async function checkReadOnlySql(
+  source: string,
+  schemaObjects: ReadonlySet<string>,
+  maxLength?: number,
+): Promise<{ parameterCount: number; views: string[] }> {
+  const module = await loadQuerySql();
+  try {
+    return module.validateQuerySql(postgresQueryText(source), schemaObjects, { maxLength });
+  } catch (error) {
+    throw asRejected(module, error);
+  }
+}
+
+/**
+ * Postgres's path of runReadOnlySql (stage 67 step 8): the validator, then the query as the
+ * schema's reader inside `cos_query`, READ ONLY, under the statement timeout, its parameters
+ * written in as literals.
+ */
+async function runReadOnlySqlOnPostgres(
+  db: Kysely<CoreDatabase>,
+  source: string,
+  params: readonly (string | number | boolean | null)[],
+  limits: { maxRows: number; timeoutMs: number; maxLength?: number },
+  schemaObjects?: ReadonlySet<string>,
+): Promise<ReadOnlySqlResult> {
+  const module = await loadQuerySql();
+  let checked: ReturnType<typeof validateQuerySql>;
+  try {
+    checked = module.validateQuerySql(
+      postgresQueryText(source),
+      schemaObjects ?? (await schemaObjectNames(db)),
+      { maxLength: limits.maxLength },
+    );
+  } catch (error) {
+    throw asRejected(module, error);
+  }
+  if (checked.parameterCount !== params.length) {
+    throw new ValidationError(
+      `The query has ${checked.parameterCount} parameter(s) but ${params.length} were given`,
+      { field: "params" },
+    );
+  }
+  try {
+    const rows = await module.runAsQueryReader(
+      db,
+      module.inlineParameters(checked, params),
+      limits,
+    );
+    return { ...rows, views: checked.views };
+  } catch (error) {
+    if (error instanceof OperationError) throw error;
+    if (module.isQueryTimeout(error)) throw new QueryTimeoutError(limits.timeoutMs);
+    if (error instanceof module.QuerySqlRefused) throw asRejected(module, error);
+    throw new ValidationError(`The query failed: ${databaseFailure(error).message}`);
+  }
 }
 
 /**
@@ -505,53 +608,7 @@ export async function runReadOnlySql(
   limits: { maxRows: number; timeoutMs: number; maxLength?: number },
   schemaObjects?: ReadonlySet<string>,
 ): Promise<ReadOnlySqlResult> {
-  const checked = validateReadOnlySql(
-    source,
-    schemaObjects ?? (await schemaObjectNames(db)),
-    limits.maxLength,
-  );
-  if (checked.parameterCount !== rawParams.length) {
-    throw new ValidationError(
-      `The query has ${checked.parameterCount} parameter(s) but ${rawParams.length} were given`,
-      { field: "params" },
-    );
-  }
-  const params = rawParams.map((p) => (typeof p === "boolean" ? (p ? 1 : 0) : p));
-  // The newline before `)` ends a trailing `--` comment; parentheses are balanced (checked).
-  const wrapped = `SELECT * FROM (\n${checked.sql}\n) LIMIT ${limits.maxRows + 1}`;
-
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new QueryTimeoutError(limits.timeoutMs)), limits.timeoutMs);
-  });
-  let rows: Record<string, unknown>[];
-  // The race returns as soon as the limit passes on a remote D1. Where the database runs in
-  // the same thread (local dev), the timer cannot fire mid-query, so a late result is refused
-  // too: no result is ever returned after the limit.
-  const started = Date.now();
-  try {
-    const result = await Promise.race([
-      db.executeQuery<Record<string, unknown>>(CompiledQuery.raw(wrapped, params)),
-      timeout,
-    ]);
-    if (Date.now() - started > limits.timeoutMs) throw new QueryTimeoutError(limits.timeoutMs);
-    rows = [...result.rows];
-  } catch (error) {
-    if (error instanceof OperationError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
-    throw new ValidationError(`The query failed: ${message.replace(/^D1_ERROR:\s*/, "")}`);
-  } finally {
-    clearTimeout(timer);
-  }
-  const truncated = rows.length > limits.maxRows;
-  const page = rows.slice(0, limits.maxRows);
-  return {
-    columns: Object.keys(page[0] ?? {}),
-    rows: page,
-    rowCount: page.length,
-    truncated,
-    views: checked.views,
-  };
+  return runReadOnlySqlOnPostgres(db, source, rawParams, limits, schemaObjects);
 }
 
 export const queryOperations = [querySql] as const;

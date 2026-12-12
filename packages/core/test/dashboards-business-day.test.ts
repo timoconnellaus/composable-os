@@ -1,7 +1,6 @@
 // Dashboards in the business's day (stage 60 step 1, ADR 0871, issue #306): date windows, `:today`
 // and the result cache follow the organisation's time zone, across midnight and a change of
-// clocks, on real D1.
-import { env } from "cloudflare:workers";
+// clocks, on real Postgres.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -14,6 +13,7 @@ import {
   type WidgetSpecInput,
   widgetCacheKey,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 const HOUR = 3_600_000;
@@ -159,18 +159,18 @@ describe("date windows in the business's zone", () => {
   });
 });
 
-// --- On real D1: the organisation's zone setting ----------------------------------------------
+// --- On real Postgres: the organisation's zone setting ----------------------------------------------
 
 async function setZone(zone: string | null) {
   if (zone === null) {
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'org_timezone'").run();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
     return;
   }
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(zone), new Date().toISOString())
-    .run();
+    JSON.stringify(zone),
+    new Date().toISOString(),
+  );
 }
 
 describe("a widget with the today preset, in a zone ten hours ahead of UTC", () => {
@@ -178,9 +178,9 @@ describe("a widget with the today preset, in a zone ten hours ahead of UTC", () 
   let before: string | null;
 
   beforeAll(async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'org_timezone'",
-    ).first<{ value: string }>();
+    );
     before = row ? (JSON.parse(row.value) as string) : null;
     owner = await createUser("member");
     for (const when of [

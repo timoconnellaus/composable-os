@@ -5,7 +5,7 @@
 //   npx @composable-os/cli install                      install (interactive)
 //   npx @composable-os/cli install --yes --token … …    install (non-interactive, e.g. CI)
 //   cos upgrade [--version X.Y.Z]       same steps as Settings → Updates
-//   cos rollback                        undo the last update (redeploy + restore the bookmark)
+//   cos rollback                        undo the last update (redeploy; the database restored by you)
 //   cos status                          what is installed and what is available
 
 import { existsSync, readFileSync } from "node:fs";
@@ -17,6 +17,7 @@ import {
   ROLE_PRESETS,
   RoleLayerError,
 } from "@composable-os/core/ai-roles";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
 import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
 import {
   CLIENT_NAME_VAR,
@@ -25,16 +26,15 @@ import {
   RENAMED_CLIENT_NAME_VAR,
 } from "@composable-os/product";
 import {
-  apiKillSwitchStore,
-  appliedMigrationsViaApi,
-  applyBundleMigrations,
+  appliedMigrationsOfRun,
+  BACKUP_NEEDED,
   CHANNELS,
   type Channel,
   CloudflareClient,
   compareVersions,
+  DATABASE_URL_ENV,
+  type DeploymentDatabase,
   type DeploymentState,
-  d1ApiMigrations,
-  databaseIdOf,
   deployWorkers,
   type ExtraVerifier,
   fetchReleaseManifest,
@@ -43,8 +43,8 @@ import {
   type GitHubOptions,
   gatewayProviderSlug,
   getRelease,
+  hasPostgresFiles,
   healthSmoke,
-  installedExtensionsViaApi,
   isLocationHint,
   JUDGE_BYOK_VAR,
   JUDGE_GATEWAY_PROVIDER,
@@ -52,34 +52,47 @@ import {
   LOCATION_HINTS,
   type LocationHint,
   listReleases,
-  locateDeployment,
   MODEL_ROLES_VAR,
   mergeSecrets,
   newRunId,
   openBundle,
   type PreflightResult,
+  placementFor,
   preflight,
   provisionAiGateway,
   provisionDeployment,
+  provisionHyperdrive,
   type ReleaseBundle,
   type RunRecord,
   releaseAssetNames,
   retireGatewayToken,
   rollbackTarget,
   runRollback,
-  runsViaApi,
   runUpdate,
+  SINGLE_CLIENT_SCHEMA,
   sameRepository,
-  saveRunViaApi,
   toHex,
   varWorkers,
   verifyBundleBytes,
   withByokProvider,
   withDeploymentVar,
   workersDevHostname,
-  writeDeploymentState,
 } from "@composable-os/release";
 import { choose, type Io, type Redactor } from "./io.ts";
+import {
+  BACKUP_QUESTION,
+  closeDatabases,
+  databaseUrl,
+  FLEET_DATABASE_URL_ENV,
+  findDeployment,
+  openDeploymentDatabase,
+  originOf,
+  postgresMigrationPlan,
+  RESTORED_QUESTION,
+  refuseConnectionStringArgs,
+  STAGING_DATABASE_URL_ENV,
+  untouchedDatabaseNote,
+} from "./postgres-deployment.ts";
 
 export const HELP = `cos: the Composable OS command. One command for a company's own repository and for
 installing a product with no repository.
@@ -166,14 +179,20 @@ A client repo (stage 24)
                                          staff are invited first, never made (docs/importing.md)
 
 Installing a product with no client repo
-  cos install [options]                  install, or repair an existing install (idempotent)
-  cos upgrade [--version X.Y.Z]          update to a newer release (preflight, bookmark, migrate,
-                                         switch all Workers, smoke check; rolls back on failure)
-  cos rollback                           redeploy the previous release and restore its bookmark
+  cos install [options]                  install, or repair an existing install (idempotent);
+                                         on Postgres, its connection string from ${DATABASE_URL_ENV}
+                                         (or asked, hidden)
+  cos upgrade [--version X.Y.Z]          update to a newer release (preflight, migrate,
+                                         switch all Workers, smoke check; rolls back on failure);
+                                         after the provider's backup (--backup-taken)
+  cos rollback                           redeploy the previous release; after migrations, only
+                                         once the database is restored (--database-restored)
   cos status                             installed version, channel, URL and available releases
-  cos uninstall                          delete the Workers, database, bucket and namespace (asks)
+  cos uninstall                          delete the Workers, bucket, namespace and Hyperdrive
+                                         configuration (asks), never the database itself
   cos ext check <dir> | test <dir>       in a checkout of the repository: check an extension with
-                                         the checks the host runs, and run its tests
+                                         the checks the host runs (installed in Postgres in PGlite,
+                                         in memory), and run its tests
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts
                                          and staff.ts) from its registry; see cos client --help
 
@@ -201,29 +220,40 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                                          0600, refused inside a git working tree), never printed
   cos fleet install --env <e> --keys-file <f> --callback-hostname <h> --domain <d>
                     [--location <hint>] [--ai on|off] [--zone z] [--attach custom-domains|wildcard]
-                                         the host, its registry, cos-client-db, the operator's
-                                         Worker and cos-front, with every binding a fleet needs
+                                         the host, its registry, the operator's Worker and
+                                         cos-front, with every binding a fleet needs
                                          (--location and --ai at the first install only); learns
                                          the domain's zone and attaches the callback hostname
                                          and the CNAME target of clients' own domains
   cos fleet upgrade --env <e> --keys-file <f> [--version x.y.z] [--dry-run] [--yes]
-                                         every client paused, bookmarked and migrated, the Workers
-                                         uploaded once, smoke checked, resumed; a client whose
-                                         migration fails is restored and nothing is uploaded; live
-                                         only after staging (--skip-staging, deliberately)
+                    [--backup-taken]
+                                         after the provider's backup (--backup-taken), every
+                                         client paused and migrated in one transaction each (a
+                                         failed one left as it was, paused), the Workers uploaded
+                                         once, smoke checked, resumed; live only after staging
+                                         (--skip-staging, deliberately); staging's state is read
+                                         with ${STAGING_DATABASE_URL_ENV}
+  Both fleet commands and cos client read the fleet's connection string from
+  ${FLEET_DATABASE_URL_ENV} (one client's is ${DATABASE_URL_ENV}).
   cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
                                          registry rows, its database made and
                                          migrated, its staff and builder preview hostnames
                                          attached (a desk one with --desk; a web one, on its own
-                                         domain and unverified, with --web-hostname); no upload
+                                         domain and unverified, with --web-hostname); no upload.
+                                         --staff-hostname on its own domain: unverified, with
+                                         <id>-admin.<domain> its address until verified (and
+                                         --desk then beside it); no first admin until then
   cos client preview <id>                a client added before stage 87 gets its builder's
                                          preview hostname, <id>-preview.<domain>
-  cos client hostname add|verify|remove <id> <hostname>, cos client hostname list <id>
-                                         a client's own web domain: added unverified with the
-                                         DNS records it needs, verified once Cloudflare reports
-                                         it active, then served by cos-front
+  cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk],
+  cos client hostname list <id>
+                                         a hostname on a client's own domain: its web hostname
+                                         (cos-front), or a staff or desk one (cos-app, its
+                                         address once verified): added unverified with the DNS
+                                         records it needs, verified once Cloudflare reports it
+                                         active and its TXT names the client
   cos client pause|resume <id>, cos client list
   cos client secret set|remove <id> <NAME> [--value-file f]
                                          a client's given secret, sealed (this command cannot
@@ -259,8 +289,8 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
 
 Options
   --token <t>            Cloudflare API token (or CLOUDFLARE_API_TOKEN). Needs, on the account:
-                         Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Workers KV
-                         Storage Edit, Queues Edit, Vectorize Edit, Account Settings Read; with AI
+                         Workers Scripts Edit, Hyperdrive Edit, Workers R2 Storage Edit, Workers
+                         KV Storage Edit, Queues Edit, Vectorize Edit, Account Settings Read; with AI
                          on, AI Gateway Edit, Account API Tokens Edit (to generate the gateway's
                          token) and Secrets Store Edit (for --provider-key); and for a custom
                          hostname, Zone Read + Workers Routes Edit on that zone.
@@ -270,7 +300,7 @@ Options
   --hostname <h>         "workers.dev" (default) or a hostname on one of your zones
   --zone <name>          the zone of a custom hostname (default: inferred from it)
   --identity <i>         better-auth (default) or cloudflare-access
-  --location <hint>      a location hint for the D1 database and R2 buckets a first install
+  --location <hint>      a location hint for the R2 buckets a first install
                          creates: none (default), or ${Object.keys(LOCATION_HINTS).join(", ")}
                          (oc is Oceania). A preference Cloudflare follows where it can, not a
                          guarantee; KV, queues and Vectorize take none. An existing install is
@@ -308,9 +338,14 @@ Options
                          against SHA256SUMS, no build attestation; only inside that repository's
                          own GitHub Actions run (GITHUB_REPOSITORY), with its token in GITHUB_TOKEN
   --wait                 after install, wait until /api/health answers
-  --import <dir>         a client's export (cos client export --out) installed as this new
-                         deployment: its database, files and secrets; staff and customers stay
-                         signed in, and its search index is rebuilt (stage 66)
+  ${DATABASE_URL_ENV}       the Postgres connection string (postgres://user:password@host/db),
+                         an environment variable or asked hidden, never a flag (a flag is kept in
+                         shell history and process lists; --database-url is refused). Hyperdrive
+                         keeps the password; cos never prints, logs or stores it
+  --backup-taken         cos upgrade: you took a backup of the database with its
+                         provider (a Neon branch or snapshot) just before; refused without it
+  --database-restored    cos rollback, when the update applied migrations: you
+                         restored the database from that backup first
   --bundle-dir <dir>     use composable-os-<product>-<version>.tar.gz and SHA256SUMS from <dir> instead of downloading
                          (still verified against its build attestation)
   --yes                  don't ask; fail on anything that would need an answer
@@ -402,9 +437,13 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "skip-staging",
       "images-pushed",
       "take-over",
+      "backup-taken",
       "desk",
       "adopt",
       "no-wait",
+      "postgres",
+      "backup-taken",
+      "database-restored",
     ].includes(key);
     let value: string | boolean = true;
     if (takesValue) {
@@ -437,11 +476,17 @@ export interface Env {
   COS_AI_ADMIN_TOKEN?: string;
   /** Where the operator's Worker answers instead of its workers.dev address (tests). */
   COS_OPERATOR_ORIGIN?: string;
+  /** A fleet on Postgres (stage 67 steps 11, 12): the fleet database's connection string. */
+  COS_FLEET_DATABASE_URL?: string;
   /** The staging check's forced failure of `cos fleet upgrade` (fleet/forced-failure.ts). */
   COS_FLEET_FORCE_FAILURE?: string;
   /** Set by GitHub Actions: the forced failure is refused outside the staging check's run. */
   GITHUB_ACTIONS?: string;
   GITHUB_WORKFLOW_REF?: string;
+  /** A deployment's Postgres connection string (stage 67 step 12): a secret, never a flag. */
+  COS_DATABASE_URL?: string;
+  /** A fleet's staging database's, for `cos fleet upgrade --env live`'s staging check. */
+  COS_FLEET_STAGING_DATABASE_URL?: string;
   /** Set by GitHub Actions: the repository the run is in (`--checksums-only`, stage 92 Part C). */
   GITHUB_REPOSITORY?: string;
 }
@@ -455,6 +500,19 @@ export interface Deps {
   fetch?: typeof fetch;
   ghVerifier?: ExtraVerifier | null;
   smokeDelayMs?: number;
+  /**
+   * Opens a deployment's database on Postgres (tests: `memoryDeployment`); by default
+   * `openPostgresDeployment`, loaded only when a deployment is on Postgres.
+   */
+  openPostgres?: (
+    url: string,
+    options: { fleet: boolean },
+  ) => DeploymentDatabase | Promise<DeploymentDatabase>;
+  /**
+   * Opens a fleet's registry (the fleet database's `registry` schema) from its connection string
+   * (tests: a registry schema of their own); by default a small pool over the string.
+   */
+  openRegistry?: (url: string) => Promise<{ registry: RegistryStatements; end(): Promise<void> }>;
 }
 
 export class CliError extends Error {}
@@ -922,7 +980,15 @@ export function refuseOtherProduct(
 export async function install(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const s = await session(flags, deps);
-  const existing = await locateDeployment(s.api, s.accountId, deploymentDatabase(flags, s));
+  // Found by its database's name: its Hyperdrive configuration (stage 67 step 12).
+  const existing = await findDeployment(
+    s.api,
+    s.accountId,
+    deploymentDatabase(flags, s),
+    deps,
+    flags,
+    { fleet: false },
+  );
   const found = existing?.state ?? null;
   refuseFleet(found, "install");
   refuseOtherProduct(found, s.product, deps, deploymentDatabase(flags, s));
@@ -942,16 +1008,29 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
       `Found an existing install (${found.version}); re-running it to repair anything missing.`,
     );
   // A client's export from a host of many clients, installed here (stage 66 step 7, criterion
-  // 13): checked whole before anything is made, and only into a new install.
-  const importDir = str(flags, "import");
-  if (importDir && found) {
-    throw new CliError("--import makes a new install: this account has one already");
+  // 13): a single client's schema does not take one yet.
+  if (str(flags, "import")) {
+    throw new CliError(
+      "--import is not available yet: a client's export cannot be installed as a single-client deployment on Postgres (stage 67 step 14). Nothing was changed.",
+    );
   }
-  const folder = importDir
-    ? (await import("./fleet/clients.ts")).readExportFolder(importDir)
-    : null;
+  // The connection string (a secret input: COS_DATABASE_URL or asked hidden, never a flag), parsed
+  // for Hyperdrive, and the database the state, the schema and the migrations are in.
+  const url = existing ? existing.url : await databaseUrl(deps, flags, "An install");
+  const postgres = {
+    origin: originOf(url),
+    database: existing
+      ? existing.database
+      : await openDeploymentDatabase(url, { fleet: false }, deps),
+    name: existing ? existing.hyperdrive.name : deploymentDatabase(flags, s),
+  };
   const { bundle, digest } = await verified(s, version, deps);
   const manifest = bundle.manifest;
+  if (!hasPostgresFiles(manifest)) {
+    throw new CliError(
+      `${manifest.productLabel} ${version} carries no Postgres baseline: it cannot be installed on Postgres. Nothing was changed.`,
+    );
+  }
   const previous = found;
   const app = manifest.workers.find((w) => w.role === "app");
   if (!app) throw new CliError("The release has no app Worker.");
@@ -1011,8 +1090,8 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     throw new CliError("--identity is better-auth or cloudflare-access");
   }
 
-  // Where new stores are made (ADR 0580): a location hint sent when the D1 database and the R2
-  // buckets are created, chosen at the first install. An install that exists keeps what it was
+  // Where new stores are made (ADR 0580): a location hint sent when the R2 buckets are
+  // created, chosen at the first install. An install that exists keeps what it was
   // made with: a database or a bucket cannot be moved by a setting, so nothing is sent to one.
   const locationFlag = locationChoice(flags);
   let locationHint: LocationHint | undefined = previous?.locationHint;
@@ -1076,20 +1155,6 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   const secrets = parseSecrets(flags, deps.redactor, app.name);
   secrets[app.name] ??= {};
   const appSecrets = secrets[app.name] as Record<string, string>;
-  if (folder) {
-    // The client's own secrets, so its staff and customers stay signed in (never printed).
-    const { exportedAppSecrets } = await import("./fleet/install-import.ts");
-    const exported = exportedAppSecrets(folder);
-    for (const [name, value] of Object.entries(exported.secrets)) {
-      deps.redactor.add(value);
-      appSecrets[name] ??= value;
-    }
-    if (exported.leftOut.length) {
-      io.out(
-        `  not set from the export (not a single-client Worker secret): ${exported.leftOut.join(", ")}`,
-      );
-    }
-  }
   const scripts = new Set((await s.api.listScripts(s.accountId)).map((sc) => sc.id));
   // Secrets are on the Worker as deployed, which a client product names (issue #155): looking
   // under the release's name would find none and make a new staff secret on every deploy.
@@ -1256,10 +1321,25 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   if (!ai) io.out("In-app AI is off (--ai off): no Workers AI or Vectorize bindings.");
   if (!previous && locationHint) {
     io.out(
-      `Location hint: ${describeLocation(locationHint)}, sent when the D1 database and R2 buckets are created. Cloudflare follows it where it can; it is not a guarantee of where data is kept, and KV, queues, Vectorize and logs take no hint.`,
+      `Location hint: ${describeLocation(locationHint)}, sent when the R2 buckets are created. Cloudflare follows it where it can; it is not a guarantee of where data is kept, and KV, queues, Vectorize and logs take no hint. The database is where your Postgres provider keeps it.`,
     );
   }
   io.out("Resources:");
+  // First the Hyperdrive configuration (made or adopted by the deployment's database name,
+  // pointed at the origin).
+  const hyperdrive = await provisionHyperdrive(
+    s.api,
+    s.accountId,
+    postgres.name,
+    postgres.origin,
+    (l) => io.out(l),
+  );
+  const placement = placementFor(postgres.origin);
+  const postgresState: NonNullable<DeploymentState["postgres"]> = {
+    hyperdrive: { id: hyperdrive.id, name: hyperdrive.name },
+    schema: previous?.postgres?.schema ?? SINGLE_CLIENT_SCHEMA,
+    ...(placement ? { placement } : {}),
+  };
   // The same function an upgrade runs: a re-run makes what a newer release added, named as the
   // host's other resources are.
   const provisioned = await provisionDeployment(
@@ -1271,7 +1351,9 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
       ai,
       resources: previous?.resources ?? {},
       resourceNames: previous?.resourceNames ?? names?.resources,
+      workerNames: previous?.workerNames ?? names?.workers ?? {},
       locationHint,
+      postgres: postgresState,
     },
     { log: (l) => io.out(l) },
   );
@@ -1298,6 +1380,7 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     vars,
     ...(sendEmail && Object.keys(sendEmail).length ? { sendEmail } : {}),
     ...(locationHint ? { locationHint } : {}),
+    postgres: postgresState,
     resources,
     bundleDigest: digest,
     installedAt: previous?.installedAt ?? new Date().toISOString(),
@@ -1342,34 +1425,13 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     const on = varWorkers(manifest, MODEL_ROLES_VAR).join(" and ");
     io.out(`Model roles (${MODEL_ROLES_VAR} on ${on}): ${what}`);
   }
-  const databaseId = databaseIdOf(manifest, resources);
-  if (folder) {
-    const imports = await import("./fleet/install-import.ts");
-    io.out(`Importing ${folder.manifest.client}'s export:`);
-    await imports.importIntoD1({
-      api: s.api,
-      accountId: s.accountId,
-      databaseId,
-      bundle,
-      folder,
-      log: (l) => io.out(l),
-    });
-    await imports.importFiles({
-      api: s.api,
-      accountId: s.accountId,
-      bucket: imports.filesBucketOf(manifest, resources),
-      folder,
-      log: (l) => io.out(l),
-    });
-  }
   io.out("Core migrations:");
-  const applied = await applyBundleMigrations(
-    bundle,
-    d1ApiMigrations(s.api, s.accountId, databaseId),
-    (l) => io.out(l),
-  );
+  // Ready before any Worker takes traffic: the schema from the baseline (or found), then the
+  // migrations after it in one transaction, then the state, all in the database itself.
+  await postgres.database.prepare(bundle, (l) => io.out(l));
+  const applied = await postgres.database.migrate(bundle, (l) => io.out(l));
   if (!applied.length) io.out("  up to date");
-  await writeDeploymentState(s.api, databaseId, state);
+  await postgres.database.writeState(state);
   io.out("Workers:");
   for (const [worker, values] of Object.entries(secrets)) {
     if (Object.keys(values).length)
@@ -1406,15 +1468,26 @@ const INSTALL_HEALTH_ATTEMPTS = 60;
 
 // ---- upgrade ------------------------------------------------------------------------------------
 
-async function locate(s: Session, flags: Flags, deps: Pick<Deps, "products">) {
-  const located = await locateDeployment(s.api, s.accountId, deploymentDatabase(flags, s));
+/**
+ * The installed deployment: `database` is where its state, runs and migrations are (the connection
+ * string asked for to reach it).
+ */
+async function locate(s: Session, flags: Flags, deps: Deps) {
+  const located = await findDeployment(
+    s.api,
+    s.accountId,
+    deploymentDatabase(flags, s),
+    deps,
+    flags,
+    { fleet: false },
+  );
   if (!located?.state) {
     throw new CliError(
       `No ${s.product.label} installed from a release was found in this account. Run \`npx @composable-os/cli install\` first.`,
     );
   }
   refuseOtherProduct(located.state, s.product, deps, deploymentDatabase(flags, s));
-  return { databaseId: located.databaseId, state: located.state };
+  return { state: located.state, database: located.database };
 }
 
 function printPreflight(io: Io, result: PreflightResult) {
@@ -1451,7 +1524,7 @@ async function currentManifest(s: Session, version: string) {
 export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const s = await session(flags, deps);
-  const { databaseId, state: found } = await locate(s, flags, deps);
+  const { state: found, database } = await locate(s, flags, deps);
   refuseFleet(found, "upgrade");
   const locationFlag = locationChoice(flags);
   if (locationFlag !== undefined) {
@@ -1467,6 +1540,14 @@ export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
     );
     return 0;
   }
+  // The provider's backup comes first (stage 67 step 12), and without the confirmation nothing is
+  // read further or changed.
+  let backupTaken = Boolean(flags["backup-taken"]);
+  if (!backupTaken && (flags.yes || !io.interactive)) {
+    throw new CliError(
+      `${BACKUP_NEEDED} Run again with --backup-taken once it is. Nothing was changed.`,
+    );
+  }
   const release = await verified(s, target, deps);
   const state = found;
   const secretsSet: Record<string, string[]> = {};
@@ -1476,21 +1557,44 @@ export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
     if (scripts.has(deployed))
       secretsSet[worker.name] = await s.api.listSecrets(s.accountId, deployed);
   }
-  const result = preflight({
+  let result = preflight({
     currentVersion: state.version,
     current: await currentManifest(s, state.version),
     target: release.bundle.manifest,
-    appliedMigrations: await appliedMigrationsViaApi(s.api, s.accountId, databaseId),
-    extensions: await installedExtensionsViaApi(s.api, s.accountId, databaseId),
+    // The database's own migrations are compared below (`postgresMigrationPlan`).
+    appliedMigrations: release.bundle.manifest.migrations.map((m) => m.name),
+    extensions: await database.installedExtensions(),
     installedGatekeepers: state.gatekeepers,
     secretsSet,
   });
+  {
+    const plan = postgresMigrationPlan(release.bundle, await database.appliedMigrations());
+    const blockers = plan.unknown.length
+      ? [
+          ...result.blockers,
+          {
+            code: "database_newer" as const,
+            message: `The database has migrations ${target} does not know (${plan.unknown.join(", ")}); it is newer than this release.`,
+          },
+        ]
+      : result.blockers;
+    result = { ...result, migrations: plan.pending, blockers, ok: blockers.length === 0 };
+  }
   printPreflight(io, result);
   if (!result.ok) return 1;
   if (!flags.yes && io.interactive) {
     const answer = await io.ask(`Update ${state.version} → ${target}? (yes/no)`, { default: "no" });
     if (answer.toLowerCase() !== "yes") return 1;
   }
+  if (!backupTaken) {
+    const answer = await io.ask(BACKUP_QUESTION, { default: "no" });
+    if (answer.toLowerCase() !== "yes") {
+      io.err(`${BACKUP_NEEDED} Nothing was changed.`);
+      return 1;
+    }
+    backupTaken = true;
+  }
+  const saveRun = (record: RunRecord) => database.saveRun(record);
   const run: RunRecord = {
     id: newRunId(),
     kind: "update",
@@ -1507,21 +1611,21 @@ export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
     started_at: new Date().toISOString(),
     finished_at: null,
   };
-  await saveRunViaApi(s.api, s.accountId, databaseId, run);
+  await saveRun(run);
   let previousBundle: ReleaseBundle | null = null;
   const outcome = await runUpdate({
     api: s.api,
     state,
-    databaseId,
+    database,
+    backupTaken,
     target: release.bundle,
     targetDigest: release.digest,
     previous: async () => {
       previousBundle ??= (await verified(s, state.version, deps)).bundle;
       return previousBundle;
     },
-    migrations: d1ApiMigrations(s.api, s.accountId, databaseId),
     // Stage 5's kill switch, reversibly: on before migrating, off after the smoke check or rollback.
-    automations: killSwitchControl(apiKillSwitchStore(s.api, s.accountId, databaseId)),
+    automations: killSwitchControl(database.killSwitch()),
     smoke: (hostname, version) =>
       healthSmoke(hostname, version, {
         ...(deps.fetch ? { fetch: deps.fetch } : {}),
@@ -1530,16 +1634,17 @@ export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
       }),
     onStep: async (step, o) => {
       run.step = step;
-      run.bookmark = o?.bookmark ?? run.bookmark;
       if (step === "done") {
         run.status = o?.status ?? "failed";
         run.error = o?.rollbackError
           ? `${o.error}; rollback failed: ${o.rollbackError}`
           : (o?.error ?? null);
         run.finished_at = new Date().toISOString();
+        // A rollback needs to know whether this update changed the schema.
+        run.preflight = JSON.stringify({ ...result, applied: o?.migrations ?? [] });
       }
-      if (step === "pause" || step === "bookmark" || step === "restored" || step === "done") {
-        await saveRunViaApi(s.api, s.accountId, databaseId, run);
+      if (step === "pause" || step === "done") {
+        await saveRun(run);
       }
     },
     log: (l) => io.out(l),
@@ -1553,8 +1658,8 @@ export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
   io.err(`\nUpdate failed: ${outcome.error}`);
   io.err(
     outcome.status === "rolled_back"
-      ? `Rolled back to ${state.version} and restored the database to bookmark ${outcome.bookmark}.`
-      : `Rollback did not complete (${outcome.rollbackError ?? "no bookmark"}). Run \`cos rollback\`, or see docs/deploying.md.`,
+      ? `Rolled back to ${state.version}: its Workers are deployed again. ${outcome.databaseNote ?? ""}`.trim()
+      : `Rollback did not complete (${outcome.rollbackError ?? "see above"}). Run \`cos rollback\`, or see docs/deploying.md.`,
   );
   return 1;
 }
@@ -1564,21 +1669,36 @@ export async function upgrade(flags: Flags, deps: Deps): Promise<number> {
 async function rollback(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const s = await session(flags, deps);
-  const { databaseId, state } = await locate(s, flags, deps);
-  // A fleet's update is undone by cos fleet upgrade itself; this would restore one database.
+  const { state, database } = await locate(s, flags, deps);
+  // A fleet's update is undone by cos fleet upgrade itself.
   refuseFleet(state, "rollback");
-  const runs = await runsViaApi(s.api, s.accountId, databaseId, 20);
+  const runs = await database.runs(20);
   const last = rollbackTarget(runs);
   if (!last?.from_version) {
     io.err("There is no completed update to roll back.");
     return 1;
   }
+  // A rollback redeploys the previous release's Workers and restores no data (stage 67 step 12).
+  // When the update changed the schema, the database is restored first, with its provider, from
+  // the backup taken before the update, and that is confirmed here.
+  const updateMigrations = appliedMigrationsOfRun(last);
+  let databaseRestored = Boolean(flags["database-restored"]);
+  io.out(`A rollback redeploys ${last.from_version}'s Workers and restores no data.`);
   if (!flags.yes && io.interactive) {
-    const answer = await io.ask(
-      `Roll back ${state.version} → ${last.from_version} and restore the database to before the update (changes since then are lost)? (yes/no)`,
-      { default: "no" },
-    );
+    const answer = await io.ask(`Roll back ${state.version} → ${last.from_version}? (yes/no)`, {
+      default: "no",
+    });
     if (answer.toLowerCase() !== "yes") return 1;
+    if (updateMigrations.length && !databaseRestored) {
+      io.out(`The update applied migrations: ${updateMigrations.join(", ")}.`);
+      databaseRestored =
+        (await io.ask(RESTORED_QUESTION, { default: "no" })).toLowerCase() === "yes";
+    }
+  }
+  if (updateMigrations.length && !databaseRestored) {
+    throw new CliError(
+      `The update applied migrations (${updateMigrations.join(", ")}). Restore the database from the backup taken before it with its provider, then run again with --database-restored: the previous release's Workers would otherwise run on a newer schema. Nothing was changed.`,
+    );
   }
   const previous = await verified(s, last.from_version, deps);
   const record: RunRecord = {
@@ -1588,7 +1708,7 @@ async function rollback(flags: Flags, deps: Deps): Promise<number> {
     to_version: last.from_version,
     status: "running",
     step: null,
-    bookmark: last.bookmark,
+    bookmark: null,
     bundle_digest: previous.digest,
     preflight: null,
     error: null,
@@ -1600,21 +1720,25 @@ async function rollback(flags: Flags, deps: Deps): Promise<number> {
   await runRollback({
     api: s.api,
     state,
-    databaseId,
+    database,
     previous: previous.bundle,
     previousDigest: previous.digest,
-    bookmark: last.bookmark,
-    automations: killSwitchControl(apiKillSwitchStore(s.api, s.accountId, databaseId)),
+    databaseRestored,
+    updateMigrations,
+    automations: killSwitchControl(database.killSwitch()),
     log: (l) => io.out(l),
   });
-  // The restore rewound core_update_runs too: record both runs again.
-  await saveRunViaApi(s.api, s.accountId, databaseId, { ...last, status: "rolled_back" });
-  await saveRunViaApi(s.api, s.accountId, databaseId, {
+  const saveRun = (run: RunRecord) => database.saveRun(run);
+  // A restore from the backup rewound core_update_runs too: record both runs again.
+  await saveRun({ ...last, status: "rolled_back" });
+  await saveRun({
     ...record,
     status: "succeeded",
     finished_at: new Date().toISOString(),
   });
-  io.out(`Rolled back to ${s.product.label} ${last.from_version}.`);
+  io.out(
+    `Rolled back to ${s.product.label} ${last.from_version} (its Workers; the database as it is).`,
+  );
   return 0;
 }
 
@@ -1623,10 +1747,10 @@ async function rollback(flags: Flags, deps: Deps): Promise<number> {
 async function status(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const s = await session(flags, deps);
-  const { state, databaseId } = await locate(s, flags, deps);
+  const { state, database } = await locate(s, flags, deps);
   const releases = await listReleases(state.channel, s.github).catch(() => []);
   const newer = releases.filter((r) => compareVersions(r.version, state.version) > 0);
-  const runs = await runsViaApi(s.api, s.accountId, databaseId, 5);
+  const runs = await database.runs(5);
   if (flags.json) {
     io.out(
       JSON.stringify(
@@ -1646,6 +1770,11 @@ async function status(flags: Flags, deps: Deps): Promise<number> {
   io.out(
     `  location hint at install: ${describeLocation(state.locationHint)} (a preference, not a guarantee)`,
   );
+  if (state.postgres) {
+    io.out(
+      `  database: Postgres through Hyperdrive ${state.postgres.hyperdrive.name}, schema ${state.postgres.schema ?? SINGLE_CLIENT_SCHEMA}${state.postgres.placement && "region" in state.postgres.placement ? `; Workers placed in ${state.postgres.placement.region}` : ""}`,
+    );
+  }
   io.out(
     newer.length
       ? `  available: ${newer.map((r) => r.version).join(", ")} (run \`cos upgrade\`)`
@@ -1670,7 +1799,7 @@ async function uninstall(flags: Flags, deps: Deps): Promise<number> {
   if (!flags.yes) {
     if (!io.interactive) throw new CliError("uninstall deletes everything; pass --yes");
     const answer = await io.ask(
-      `This deletes the Workers, the database and every record of https://${state.hostname}. Type the hostname to confirm`,
+      `This deletes the Workers, the Hyperdrive configuration and the files of https://${state.hostname} (the Postgres database itself is left as it is). Type the hostname to confirm`,
     );
     if (answer !== state.hostname) return 1;
   }
@@ -1706,7 +1835,6 @@ async function uninstall(flags: Flags, deps: Deps): Promise<number> {
     const kind = key.slice(0, key.indexOf("("));
     if (seen.has(`${kind}:${value}`)) continue;
     seen.add(`${kind}:${value}`);
-    if (kind === "D1_ID") await attempt(`D1 ${key}`, () => s.api.deleteD1(s.accountId, value));
     if (kind === "KV_ID") await attempt(`KV ${key}`, () => s.api.deleteKv(s.accountId, value));
     if (kind === "R2_NAME") await attempt(`R2 ${value}`, () => s.api.deleteR2(s.accountId, value));
     if (kind === "VECTORIZE_NAME") {
@@ -1725,6 +1853,14 @@ async function uninstall(flags: Flags, deps: Deps): Promise<number> {
   if (state.aiGatewayTokenId) {
     const tokenId = state.aiGatewayTokenId;
     await attempt("the AI Gateway token", () => s.api.deleteAccountToken(s.accountId, tokenId));
+  }
+  // The Hyperdrive configuration (once no Worker binds it), never the database.
+  if (state.postgres) {
+    const hyperdrive = state.postgres.hyperdrive;
+    await attempt(`Hyperdrive ${hyperdrive.name}`, () =>
+      s.api.deleteHyperdrive(s.accountId, hyperdrive.id),
+    );
+    io.out(untouchedDatabaseNote(state.postgres.schema ?? SINGLE_CLIENT_SCHEMA));
   }
   for (const failure of failures) io.err(`  could not delete ${failure}`);
   return failures.length ? 1 : 0;
@@ -2021,6 +2157,23 @@ async function releaseCommand(argv: string[], deps: Deps): Promise<number> {
 
 export async function runCli(argv: string[], input: Deps): Promise<number> {
   const deps = input;
+  try {
+    return await runCommand(argv, deps);
+  } finally {
+    // Every database a command opened on Postgres (stage 67 step 12), ended with the run.
+    await closeDatabases(deps);
+  }
+}
+
+async function runCommand(argv: string[], deps: Deps): Promise<number> {
+  // A connection string on the command line is refused before anything is read (it would be kept
+  // in shell history and shown in the process list): COS_DATABASE_URL or the hidden prompt.
+  try {
+    refuseConnectionStringArgs(argv);
+  } catch (error) {
+    deps.io.err(`Error: ${(error as Error).message}`);
+    return 1;
+  }
   if (argv[0] === "content") return content(argv.slice(1), deps);
   if (argv[0] === "courses") return courses(argv.slice(1), deps);
   if (argv[0] === "subscriptions") return subscriptions(argv.slice(1), deps);

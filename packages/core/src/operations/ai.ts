@@ -1,6 +1,6 @@
 // ai.* operations: Settings → AI (ADR 0150-0152). The model role registry per role (provider,
 // model, fallback, params) with capability checks and a Test button, provider keys stored as
-// Workers secrets or AI Gateway BYOK through the Cloudflare API (never D1), and usage and spend
+// Workers secrets or AI Gateway BYOK through the Cloudflare API (never the database), and usage and spend
 // per role from AI Gateway. All admin-only and human-only; none is exposed to MCP.
 import { z } from "zod";
 import type { AiAdminStatus } from "../ai/admin.ts";

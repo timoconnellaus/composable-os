@@ -15,17 +15,15 @@ import {
   keepVectorsApart,
   keepWorkflowApart,
 } from "./client-bindings.ts";
-import { type ClientDb, clientDatabaseService } from "./client-db.ts";
-import type { ClientDbQueryService, ClientDbService } from "./client-db-service.ts";
 import {
   adoptDraftMark,
   buildDraftEnvironment,
   type DraftRunnerEntry,
   liveEnvironmentOf,
   PREVIEW_COPY_NAME,
-  previewCopyOverService,
+  type SchemaPreviewCopy,
 } from "./client-draft.ts";
-import { hostPropsKey, PROOF, PROPS_KEY, propsProof } from "./client-proofs.ts";
+import type { CrmDb } from "./handle.ts";
 
 /** The names a wrapper applies to. */
 const named =
@@ -45,30 +43,28 @@ import {
   clientStamp,
   isClientId,
   isUnder,
+  LOOPBACK_REDIRECTS,
   registrableDomain,
 } from "./registry.ts";
 
-/** What this module needs of a Worker's `env`: its D1 binding, and on a many-client host more. */
+/** What this module needs of a Worker's `env`. */
 export interface HostBindings {
-  DB: D1Database;
-  /** The registry. Bound only on a host that serves many clients. */
-  REGISTRY?: D1Database;
+  /** The client's database: its schema's handle (`singleClientEnv`, or the directory's). */
+  DB?: CrmDb;
   /**
-   * Every client's database, one object each (ADR 0612). Bound with REGISTRY, as a Durable
-   * Object namespace of the `ClientDb` class in its own rarely deployed Worker (`cos-client-db`,
-   * by script name): deploying a class's Worker restarts every live object of it, so neither the
-   * app nor the runner exports the class (ADR 0613).
+   * The deployment's one Postgres database: on a host of many clients the registry's schema and
+   * every client's, through Hyperdrive, read by the directory alone.
    */
-  CLIENT_DB?: DurableObjectNamespace<ClientDb>;
+  HYPERDRIVE?: Hyperdrive;
+  /** `"postgres"` on a host of many clients: the registry and the clients' schemas. */
+  COS_REGISTRY?: string;
+  /** `"postgres"` on a single-client deployment: its `DB` is the handle for `COS_SCHEMA`. */
+  COS_DATABASE?: string;
+  /** A single-client deployment's schema (`host`). */
+  COS_SCHEMA?: string;
   /**
-   * The query path of every client's database (stage 66 step 2): a service binding to
-   * `cos-client-db`'s `ClientDbQueries`, which serves queries only. What the app and the runner
-   * bind on a many-client host; the raw namespace (`CLIENT_DB`) is the operator's (step 7).
-   */
-  CLIENT_DB_QUERIES?: ClientDbQueryService;
-  /**
-   * Which environment of its clients this deployment holds (`live` or `staging`). Required with
-   * REGISTRY: the one source of the deployment's environment; a client of the other is unknown.
+   * Which environment of its clients this deployment holds (`live` or `staging`). Required on a
+   * host of many clients: the one source of its environment; a client of the other is unknown.
    */
   COS_HOST_ENVIRONMENT?: string;
   /** The root key of every client's derived secrets (ADR 0616). The host's own. */
@@ -80,7 +76,7 @@ export interface HostBindings {
   COS_CALLBACK_HOSTNAME?: string;
   /** The key that names clients' objects (client-proofs.ts). The host's own. */
   COS_BINDING_KEY?: string;
-  /** The key props and cos-client-db's calls are signed with, and the one before (#515, S4). */
+  /** The key props are signed with, and the one before (#515, S4). */
   COS_PROPS_KEY?: string;
   COS_PROPS_KEY_PREVIOUS?: string;
 }
@@ -275,6 +271,13 @@ export interface ClientPart {
   addresses?: ClientAddresses;
   /** Its verified sender domains (`RegistrySnapshot.senderDomains`): `COS_SENDER_DOMAINS`. */
   senderDomains?: readonly string[];
+  /** Its database: the handle for its schema, opened by the directory (postgres-fleet.ts). */
+  database: CrmDb;
+  /**
+   * Its preview copy: a schema beside its own (`d_<client id>`), made by the directory with
+   * `database` (postgres-preview.ts), given how to make the draft scope.
+   */
+  copy?: SchemaPreviewCopy;
 }
 
 /** The value of an address name for a client, or undefined when it has no such address. */
@@ -307,42 +310,17 @@ function perClientUse(name: string): Extract<EnvNameUse, { use: "per-client" }> 
   return use?.use === "per-client" ? use : null;
 }
 
-/**
- * A client's database, the one place it is opened: through `cos-client-db`'s query-only service
- * (`CLIENT_DB_QUERIES`, stage 66 step 2), never the raw namespace, which is the operator's.
- */
-function openClientDatabase(env: HostBindings, client: ClientRecord): D1Database {
-  const service = env.CLIENT_DB_QUERIES;
-  if (!service) {
-    throw new Error("No CLIENT_DB_QUERIES binding: a client's database cannot be opened");
-  }
-  // Each call carries the host's proof of the client in the host's environment, made here with
-  // the props key (#515, S1; review of #520, M4): cos-client-db answers a call for a client only
-  // with it, so the service binding alone, without the key, opens no client's database, and a
-  // staging host's proof opens no live one.
-  if (!hostPropsKey(env)) {
-    throw new Error(`No ${PROPS_KEY}: a client's database cannot be opened`);
-  }
-  return clientDatabaseService(service, client.id, {
-    ...(client.locationHint ? { locationHint: client.locationHint } : {}),
-    proof: propsProof(env, PROOF.clientDb, client.id),
-  });
-}
-
-/**
- * The client's preview copy on a host of many clients: a second `ClientDb` object (`draft:<id>`),
- * reached only through cos-client-db with a proof of the copy, which a live proof never is. Its
- * draft scope is made over `live`, the client's environment, the first time it is asked for.
- */
-function openPreviewCopy(env: HostBindings, client: ClientRecord, live: object) {
-  const service = env.CLIENT_DB_QUERIES as ClientDbService | undefined;
-  if (!service || !hostPropsKey(env)) return null;
-  const hint = client.locationHint ? { locationHint: client.locationHint } : {};
-  const proof = propsProof(env, PROOF.clientDbCopy, client.id);
+/** The client's preview copy: its schema's copy, the draft scope over it. */
+function openSchemaCopy(
+  env: HostBindings,
+  client: ClientRecord,
+  live: object,
+  copy: SchemaPreviewCopy,
+) {
   const raw = env as unknown as { VECTORIZE?: VectorizeIndex; RUNNER?: DraftRunnerEntry };
-  return previewCopyOverService(service, { client: client.id, copy: true, proof, ...hint }, () =>
+  return copy((database) =>
     buildDraftEnvironment(live, {
-      database: frozen(clientDatabaseService(service, client.id, { ...hint, proof, copy: true })),
+      database: frozen(database),
       client: client.id,
       ...(raw.VECTORIZE ? { vectors: raw.VECTORIZE } : {}),
       ...(raw.RUNNER ? { runner: raw.RUNNER } : {}),
@@ -357,10 +335,16 @@ function frozen<T>(value: T): T {
 
 /**
  * A client's `API_ALLOWED_ORIGINS` with every origin under the fleet's registrable domain (that
- * of the callback hostname, which is on the fleet's domain) left out; anything that is not an
- * http(s) origin is left for the surface's own parser to refuse. With no callback hostname, as is.
+ * of the callback hostname, which is on the fleet's domain) left out, and every one of `served`,
+ * the client's own hostnames cos-app serves (its staff, desk and preview addresses, which since
+ * stage 67 step 13 may be on its own domain); anything that is not an http(s) origin is left for
+ * the surface's own parser to refuse. With no callback hostname, as is.
  */
-export function withoutFleetOrigins(value: string, callback: string | undefined): string {
+export function withoutFleetOrigins(
+  value: string,
+  callback: string | undefined,
+  served: readonly (string | null)[] = [],
+): string {
   const host = canonicalHostname(callback);
   if (!host) return value;
   const fleet = registrableDomain(host);
@@ -370,7 +354,7 @@ export function withoutFleetOrigins(value: string, callback: string | undefined)
     .filter((entry) => {
       try {
         const name = canonicalHostname(new URL(entry).hostname);
-        return !(name && isUnder(name, fleet));
+        return !(name && (isUnder(name, fleet) || served.includes(name)));
       } catch {
         return true;
       }
@@ -378,11 +362,22 @@ export function withoutFleetOrigins(value: string, callback: string | undefined)
     .join(",");
 }
 
+/** A client's native redirects with `cos … import`'s loopback ones added, once each. */
+export function withLoopbackRedirects(value: string): string {
+  const entries = value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const loopback of LOOPBACK_REDIRECTS)
+    if (!entries.includes(loopback)) entries.push(loopback);
+  return entries.join(",");
+}
+
 /**
  * The client's environment on a host that serves many clients: a new, frozen object shaped like
  * `env`, holding only what `envNameUse` lets through.
  *
- * - `DB` is `clientDatabaseService(CLIENT_DB_QUERIES, client)`, at the client's location hint.
+ * - `DB` is the handle for the client's schema, which the directory opened.
  * - Each setting in `CLIENT_SETTINGS` is the client's from the registry; with no row, the
  *   deployment's own value (`inherit`), nothing (`empty`) or an empty value (`blank`: no
  *   `COS_PACKS` is no pack, never the deployment's `"*"`).
@@ -441,6 +436,12 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
           : undefined);
     if (typeof value === "string") out[name] = value;
   }
+  // `cos … import` signs a person in through the browser and a loopback redirect (ADR 0455), as a
+  // single install allows by default: every client allows it beside its own native app's
+  // redirects (issue #879). The sign-in is still confirmed by the signed-in person (ADR 0457).
+  out.NATIVE_REDIRECT_URIS = withLoopbackRedirects(
+    typeof out.NATIVE_REDIRECT_URIS === "string" ? out.NATIVE_REDIRECT_URIS : "",
+  );
   // A client's packs are its product's and its additions (stage 81 step 3, ADR 1002); a client not
   // yet given a product keeps its own `COS_PACKS` row (above) until it is moved.
   const product = typeof out.COS_PRODUCT === "string" ? out.COS_PRODUCT : undefined;
@@ -459,6 +460,7 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
     out.API_ALLOWED_ORIGINS = withoutFleetOrigins(
       out.API_ALLOWED_ORIGINS,
       (env as unknown as { COS_CALLBACK_HOSTNAME?: string }).COS_CALLBACK_HOSTNAME,
+      part.addresses ? [part.addresses.staff, part.addresses.desk, part.addresses.preview] : [],
     );
   }
   // The client's own secrets: each only into a name `ENV_NAMES` says that kind fills, so a
@@ -498,10 +500,11 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
     const domains = (part.senderDomains ?? []).filter((d) => typeof d === "string" && d);
     if (domains.length > 0) out[name] = domains.join(",");
   }
-  out.DB = frozen(openClientDatabase(env, client));
-  // The client's preview copy (stage 87 step 2, ADR 1091): filled, thrown away and restored by
-  // cos-client-db with the host's proof of the copy, and the draft scope made over it.
-  const copy = openPreviewCopy(env, client, out);
+  out.DB = frozen(part.database);
+  // The client's preview copy (stage 87 step 2, ADR 1091): a schema beside the client's (stage 67's
+  // copySchema), made and dropped through the fleet's connection, which only the directory names,
+  // and the draft scope made over it.
+  const copy = part.copy ? openSchemaCopy(env, client, out, part.copy) : null;
   if (copy) out[PREVIEW_COPY_NAME] = copy;
   Object.freeze(out);
   clientOfEnvironment.set(out, client.id);

@@ -1,6 +1,6 @@
 // Support grants (ADR 0212): requested by the control plane, approved by a human admin here,
 // time-limited, audited, and acting only as a separate support user (no impersonation).
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +12,7 @@ import {
   resolveActingUser,
   SUPPORT_MAX_MINUTES,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -22,24 +23,28 @@ beforeAll(async () => {
   member = await createUser("member");
 });
 
-/** What the control plane inserts through the D1 REST API. */
+/** What the control plane inserts directly. */
 async function requestGrant(
   options: { role?: "admin" | "member" | "viewer"; minutes?: number; email?: string } = {},
 ) {
   const id = `sgr_${unique()}`;
   const email = options.email ?? `${unique("staff")}@hosted.example`;
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_support_grants (id, staff_email, reason, role, requested_minutes, status, requested_at) VALUES (?, ?, 'Customer ticket #42', ?, ?, 'requested', ?)",
-  )
-    .bind(id, email, options.role ?? "member", options.minutes ?? 60, new Date().toISOString())
-    .run();
+    id,
+    email,
+    options.role ?? "member",
+    options.minutes ?? 60,
+    new Date().toISOString(),
+  );
   return { id, email };
 }
 
 async function supportPrincipal(grantId: string) {
-  const row = await env.DB.prepare("SELECT user_id FROM core_support_grants WHERE id = ?")
-    .bind(grantId)
-    .first<{ user_id: string }>();
+  const row = await rawSql.first<{ user_id: string }>(
+    "SELECT user_id FROM core_support_grants WHERE id = ?",
+    grantId,
+  );
   return { userId: row?.user_id as string, email: "", name: "" };
 }
 
@@ -64,9 +69,10 @@ describe("support.grant lifecycle", () => {
     expect(expires - before).toBeGreaterThanOrEqual(90 * 60_000 - 5_000);
     expect(expires - before).toBeLessThanOrEqual(90 * 60_000 + 5_000);
 
-    const user = await env.DB.prepare("SELECT * FROM core_user WHERE id = ?")
-      .bind(approved.userId)
-      .first<Record<string, unknown>>();
+    const user = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_user WHERE id = ?",
+      approved.userId,
+    );
     expect(user).toMatchObject({
       email: `support+${id}@support.composableos.invalid`,
       name: `Support (${email})`,
@@ -92,14 +98,17 @@ describe("support.grant lifecycle", () => {
     await expect(resolveActingUser(db, await supportPrincipal(id))).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    const after = await env.DB.prepare("SELECT deactivated_at FROM core_user WHERE id = ?")
-      .bind(approved.userId)
-      .first<{ deactivated_at: string | null }>();
+    const after = await rawSql.first<{ deactivated_at: string | null }>(
+      "SELECT deactivated_at FROM core_user WHERE id = ?",
+      approved.userId,
+    );
     expect(after?.deactivated_at).not.toBeNull();
 
     // Every decision is in the audit log.
     for (const op of ["support.grant.approve", "support.grant.revoke"]) {
-      const rows = (await auditRows(op, admin.id)).filter((r) => String(r.input).includes(id));
+      const rows = (await auditRows(op, admin.id)).filter((r) =>
+        JSON.stringify(jsonColumn(r.input)).includes(id),
+      );
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ outcome: "ok", actor: "human" });
     }
@@ -118,18 +127,18 @@ describe("support.grant lifecycle", () => {
     await invoke("support.grant.approve", { id: expiring.id }, context(admin));
     const principal = await supportPrincipal(expiring.id);
     await resolveActingUser(db, principal);
-    await env.DB.prepare("UPDATE core_support_grants SET expires_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() - 1000).toISOString(), expiring.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_support_grants SET expires_at = ? WHERE id = ?",
+      new Date(Date.now() - 1000).toISOString(),
+      expiring.id,
+    );
     await expect(resolveActingUser(db, principal)).rejects.toThrow(/support access has ended/);
 
     const external = await requestGrant();
     await invoke("support.grant.approve", { id: external.id }, context(admin));
     const p2 = await supportPrincipal(external.id);
     await resolveActingUser(db, p2);
-    await env.DB.prepare("UPDATE core_support_grants SET status = 'revoked' WHERE id = ?")
-      .bind(external.id)
-      .run();
+    await rawSql.run("UPDATE core_support_grants SET status = 'revoked' WHERE id = ?", external.id);
     await expect(resolveActingUser(db, p2)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -142,11 +151,10 @@ describe("support.grant lifecycle", () => {
     await expect(invoke("support.grant.deny", { id }, context(admin))).rejects.toBeInstanceOf(
       ConflictError,
     );
-    const user = await env.DB.prepare(
+    const user = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_user WHERE support_grant_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(user?.n).toBe(0);
   });
 
@@ -163,9 +171,10 @@ describe("support.grant lifecycle", () => {
     await expect(
       invoke("support.grant.list", {}, context(admin, { actor: "mcp" })),
     ).rejects.toBeInstanceOf(ForbiddenError);
-    const grant = await env.DB.prepare("SELECT status FROM core_support_grants WHERE id = ?")
-      .bind(id)
-      .first<{ status: string }>();
+    const grant = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_support_grants WHERE id = ?",
+      id,
+    );
     expect(grant?.status).toBe("requested");
   });
 
@@ -185,9 +194,9 @@ describe("support.grant lifecycle", () => {
   it("a support admin never counts as the last remaining admin", async () => {
     const { id } = await requestGrant({ role: "admin" });
     await invoke("support.grant.approve", { id }, context(admin));
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_user WHERE role = 'admin' AND kind = 'human' AND support_grant_id IS NULL",
-    ).all<{ id: string }>();
+    );
     // Demote every real admin but `admin`; then demoting `admin` must still be refused.
     for (const row of results) {
       if (row.id !== admin.id) {
@@ -213,7 +222,7 @@ describe("support.session.start", () => {
     expect(result.grantId).toBe(id);
     const rows = await auditRows("support.session.start", support.id);
     expect(rows).toHaveLength(1);
-    expect(JSON.parse(String(rows[0]?.input))).toEqual({ grantId: id, staffEmail: email });
+    expect(jsonColumn(rows[0]?.input)).toEqual({ grantId: id, staffEmail: email });
 
     await expect(
       invoke("support.session.start", { grantId: id, staffEmail: email }, context(admin)),

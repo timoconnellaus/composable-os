@@ -9,7 +9,8 @@
 // - Feature bindings: `deploy-inputs.json` `features`, bindings that the committed wrangler.jsonc
 //   leaves out because they only work remotely (stage 7a's `ai` and `vectorize`, ADR 0156) and
 //   that an installer can turn off (`--ai off`). scripts/deploy.mjs reads the same file.
-// - Core migrations and CORE_SCHEMA_VERSION from packages/db; the extension contract from
+// - CORE_SCHEMA_VERSION from packages/db (the Postgres baseline's, or its last migration's; the
+//   files themselves are the bundle's `postgres/`, build-release.ts); the extension contract from
 //   packages/sdk.
 //
 // Every account-specific value becomes a placeholder (see packages/release/src/manifest.ts). A
@@ -100,16 +101,14 @@ export interface DeployablePackage {
 /**
  * Workers with a wrangler.jsonc that are not part of a deployment: the landing page
  * (the Composable OS site, ADR 0191) is deployed on its own by .github/workflows/marketing.yml, the
- * docs site (ADR 0930) by .github/workflows/docs.yml. The proof Worker
- * of a client's database (apps/client-db-proof, stage 66 step 1, ADR 0612) is a measurement,
- * deployed only by hand by .github/workflows/client-db-proof.yml. The Worker that holds clients'
- * databases (apps/client-db, stage 66 step 2, ADR 0614), the operator's Worker (apps/operator,
- * step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
+ * docs site (ADR 0930) by .github/workflows/docs.yml. The proof of the Postgres handle through
+ * Hyperdrive (apps/pg-proof, stage 67) is a measurement, deployed only by hand by its own
+ * scripts/deploy.mjs. The operator's Worker (apps/operator, stage 66 step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
  * whose state is a fleet's (packages/release fleet.ts), never on a single-client one, as is the checks
  * sandbox (apps/checks, stage 87 step 4, ADR 1092): cos-checks and its container, whose image
  * release.yml pushes to the fleet's account.
  */
-const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/client-db-proof"]);
+const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/pg-proof"]);
 
 /** Every wrangler.jsonc under apps/ and packages/, sorted by directory. */
 export function readDeployablePackages(root: string): DeployablePackage[] {
@@ -201,12 +200,7 @@ export function checkAiGateway(dir: string, value: unknown): AiGatewayConfig {
 function roleOf(dir: string): WorkerRole {
   if (dir === "apps/app") return "app";
   if (dir === "apps/runner") return "runner";
-  if (
-    dir === "apps/client-db" ||
-    dir === "apps/operator" ||
-    dir === "apps/front" ||
-    dir === "apps/checks"
-  ) {
+  if (dir === "apps/operator" || dir === "apps/front" || dir === "apps/checks") {
     return "fleet";
   }
   if (dir.startsWith("packages/gatekeeper-")) return "gatekeeper";
@@ -233,7 +227,6 @@ const HANDLED_KEYS = new Set([
   "workers_dev",
   "preview_urls",
   "triggers",
-  "d1_databases",
   "r2_buckets",
   "kv_namespaces",
   "services",
@@ -382,17 +375,6 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
   const bindings: ManifestBinding[] = [];
   const dependsOn = new Set<string>();
 
-  for (const db of config.d1_databases ?? []) {
-    const dbName = named(db.database_name);
-    const ref = placeholder("D1_ID", dbName);
-    bindings.push({ type: "d1", name: db.binding, database_id: ref });
-    addResource(
-      ctx,
-      { type: "d1", name: dbName, placeholder: ref, implicit: false },
-      name,
-      optional,
-    );
-  }
   for (const bucket of config.r2_buckets ?? []) {
     const bucketName = named(bucket.bucket_name);
     const ref = placeholder("R2_NAME", bucketName);
@@ -719,19 +701,30 @@ export interface ReleaseSources {
   imagesPushed?: boolean;
 }
 
-/** Core migrations, in order, with their SQL. */
-export function readMigrations(root: string): [string, string][] {
-  const dir = join(root, "packages/db/migrations");
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".sql"))
-    .sort()
-    .map((name) => [name, readFileSync(join(dir, name), "utf8")]);
+/**
+ * The Postgres files a deployment on Postgres is made from (stage 67 step 12), by their path
+ * inside packages/db/postgres: the baseline and its seeds, search, views and triggers, the
+ * registry, and any migration after the baseline (`migrations/*.sql`). The README and the type
+ * map are the generator's, not a deployment's. Sorted by path.
+ */
+export function readPostgresFiles(root: string): Map<string, string> {
+  const dir = join(root, "packages/db/postgres");
+  const out = new Map<string, string>();
+  const walk = (sub: string) => {
+    for (const entry of readdirSync(join(dir, sub), { withFileTypes: true })) {
+      const path = sub ? `${sub}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".sql")) out.set(path, readFileSync(join(dir, path), "utf8"));
+    }
+  };
+  walk("");
+  return new Map([...out].sort(([a], [b]) => a.localeCompare(b)));
 }
 
 /**
  * CORE_SCHEMA_VERSION as the Workers were built with it: packages/db's generated module, which
  * packages/db/scripts/schema-version.mjs writes from the migration files (on install and in
- * `pnpm build`). generateManifest checks it against the migrations it ships.
+ * `pnpm build`) from the Postgres baseline and the migrations after it.
  */
 export function readCoreSchemaVersion(root: string): number {
   const file = "packages/db/src/generated/schema-version.ts";
@@ -752,11 +745,10 @@ export async function readExtensionContract(root: string) {
   };
 }
 
-/** Assembles the manifest from the configs, the built Workers and the migrations. */
+/** Assembles the manifest from the configs and the built Workers. */
 export async function generateManifest(
   sources: ReleaseSources,
   builds: WorkerBuild[],
-  migrations: [string, string][],
 ): Promise<ReleaseManifest> {
   const ctx: Context = {
     product: sources.product,
@@ -774,10 +766,6 @@ export async function generateManifest(
     names.add(worker.name);
   }
   const schemaVersion = readCoreSchemaVersion(sources.root);
-  const last = Number(migrations.at(-1)?.[0].slice(0, 4));
-  if (last !== schemaVersion) {
-    throw new Error(`CORE_SCHEMA_VERSION is ${schemaVersion} but the last migration is ${last}`);
-  }
 
   const inputs: ManifestInput[] = [
     {
@@ -810,10 +798,6 @@ export async function generateManifest(
     for (const file of Object.values(worker.assets?.files ?? {}))
       assets[file.hash] = { size: file.size };
   }
-  const migrationEntries = [];
-  for (const [name, sql] of migrations)
-    migrationEntries.push({ name, sha256: await sha256Hex(sql) });
-
   return {
     manifestVersion: MANIFEST_VERSION,
     product: sources.product.id,
@@ -825,7 +809,8 @@ export async function generateManifest(
     wranglerVersion: sources.wranglerVersion,
     extensionContract: await readExtensionContract(sources.root),
     coreSchemaVersion: schemaVersion,
-    migrations: migrationEntries,
+    // No SQLite migrations since the switch (stage 67 step 14): the Postgres files are `postgres`.
+    migrations: [],
     workers,
     resources: [...ctx.resources.values()]
       .map((r) => ({ ...r, usedBy: [...r.usedBy].sort() }))

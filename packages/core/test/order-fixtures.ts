@@ -2,7 +2,6 @@
 // deployment's currency, customers with real accounts, and the test doubles of the two pieces of
 // platform code that are not operations: the handler that receives a verified payment, and a
 // direct call to the code that changes an order (to show what the engine refuses).
-import { env } from "cloudflare:workers";
 import { z } from "zod";
 import {
   type ActingUser,
@@ -19,6 +18,7 @@ import {
   type OutsideInvocationContext,
   type PublicPrincipal,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, db, unique } from "./helpers.ts";
 
@@ -114,11 +114,14 @@ export async function createBuyer(
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { principal: { kind: "customer", customerId, personId: person.id }, email };
 }
 
@@ -196,18 +199,15 @@ export async function signedInJustNow(
 ): Promise<{ origin: { surface: "client"; sessionId: string } }> {
   const sessionId = `ses_${unique("s")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-  )
-    .bind(
-      sessionId,
-      buyer.principal.customerId,
-      unique("token"),
-      "9999-12-31T00:00:00.000Z",
-      now,
-      now,
-    )
-    .run();
+    sessionId,
+    buyer.principal.customerId,
+    unique("token"),
+    "9999-12-31T00:00:00.000Z",
+    now,
+    now,
+  );
   return { origin: { surface: "client", sessionId } };
 }
 
@@ -238,26 +238,24 @@ export async function refusal(
 }
 
 export async function orderRow(id: string) {
-  return (await env.DB.prepare("SELECT * FROM core_order WHERE id = ?").bind(id).first()) as Record<
+  return (await rawSql.first("SELECT * FROM core_order WHERE id = ?", id)) as Record<
     string,
     unknown
   >;
 }
 
 export async function historyOf(id: string) {
-  const { results } = await env.DB.prepare(
-    "SELECT position_id, entered_as, entered_by, left_at FROM core_transition_history WHERE object_type = 'order' AND record_id = ? ORDER BY entered_at, rowid",
-  )
-    .bind(id)
-    .all();
+  const results = await rawSql.all(
+    "SELECT position_id, entered_as, entered_by, left_at FROM core_transition_history WHERE object_type = 'order' AND record_id = ? ORDER BY entered_at, id",
+    id,
+  );
   return results as { position_id: string; entered_as: string; entered_by: string | null }[];
 }
 
 export async function paymentsOf(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all(
     "SELECT event_id, amount, currency, outcome FROM core_order_payment WHERE order_id = ? ORDER BY received_at, event_id",
-  )
-    .bind(id)
-    .all();
+    id,
+  );
   return results as { event_id: string; amount: number; currency: string; outcome: string }[];
 }

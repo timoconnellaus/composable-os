@@ -1,10 +1,9 @@
-// Stage 41, fast logging: what a phone's logger relies on in the host, with real D1. A set is
+// Stage 41, fast logging: what a phone's logger relies on in the host, with real Postgres. A set is
 // logged once per person however many saves of it arrive (one after another, or at once); a set
 // ticked by mistake is taken back by its own person (`my.delete`, ADR 0414 amended) or their
 // coach, and by nobody else; and the pack's session log, driven as the session screens drive it
 // (three ticks at once, an answer lost after the host committed, an un-tick), leaves each set on
 // the host exactly once with the numbers last shown.
-import { env } from "cloudflare:workers";
 import type { ActingUser, CustomerPrincipal } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -15,6 +14,7 @@ import {
   type Session,
 } from "../../../packs/programs/client/index.ts";
 import type { Layout } from "../../../packs/programs/layout.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 import {
   as,
@@ -128,9 +128,9 @@ async function rows(sessionId: string, personId: string) {
 
 const trashed = async () =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM x_programs_log WHERE deleted_at IS NOT NULL",
-    ).first<{ n: number }>()
+    )
   )?.n ?? 0;
 
 beforeAll(async () => {

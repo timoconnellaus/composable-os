@@ -8,7 +8,6 @@
 //
 // Clocks: a tool's own calls read the real clock, so the appointments are placed from now, on whole
 // hours (every service's step lands on them in any whole-hour zone).
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -18,6 +17,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import {
   createAdmin,
   createMember,
@@ -91,17 +91,23 @@ async function newCoach(services: string[]) {
   });
   const now = new Date().toISOString();
   for (const service of services) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_qualification (account_id, kind_object, kind_record, set_by, set_at) VALUES (?, 'bookings.service', ?, ?, ?)",
-    )
-      .bind(user.id, service, admin.id, now)
-      .run();
+      user.id,
+      service,
+      admin.id,
+      now,
+    );
   }
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_staff_hours (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'extra', ?, ?, 'UTC', ?, ?)",
-  )
-    .bind(unique("hrs_"), user.id, iso(Date.now() - DAY), iso(Date.now() + 40 * DAY), admin.id, now)
-    .run();
+    unique("hrs_"),
+    user.id,
+    iso(Date.now() - DAY),
+    iso(Date.now() + 40 * DAY),
+    admin.id,
+    now,
+  );
   return { user, staffMember };
 }
 
@@ -151,11 +157,11 @@ async function passFor(personId: string, values: Record<string, unknown>, uses =
 const left = async (passId: string) => (await get("memberships.pass", passId)).left;
 /** A pass valid from a day ago (given now, it would not pay for a session that has started). */
 async function backdate(passId: string) {
-  await env.DB.prepare(
+  await rawSql.run(
     "UPDATE core_allowance SET valid_from = ?, from_date = NULL WHERE object_type = 'memberships.pass' AND record_id = ?",
-  )
-    .bind(iso(Date.now() - DAY), passId)
-    .run();
+    iso(Date.now() - DAY),
+    passId,
+  );
 }
 
 beforeAll(async () => {

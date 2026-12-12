@@ -1,6 +1,7 @@
 // Stage 36 step 1 (ADR 0740): conversations and their messages, notes, private conversations,
-// the inbox's notices and erase, against real D1.
-import { env } from "cloudflare:workers";
+// the inbox's notices and erase, against real Postgres.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkManifest } from "../src/extensions/install.ts";
 import {
@@ -19,6 +20,7 @@ import {
 } from "../src/index.ts";
 import type { HandlerContext } from "../src/operation.ts";
 import { conversationTake } from "../src/operations/inbox.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
 import { createPerson } from "./fixtures.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
@@ -91,11 +93,11 @@ async function inbound(
 }
 
 async function notices(userId: string, type: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string | null; link: string }>(
     "SELECT title, body, link FROM core_notifications WHERE user_id = ? AND type = ? ORDER BY created_at, id",
-  )
-    .bind(userId, type)
-    .all<{ title: string; body: string | null; link: string }>();
+    userId,
+    type,
+  );
   return results;
 }
 
@@ -268,9 +270,10 @@ describe("taking and assigning", () => {
       invoke("conversation.assign", { id: c.id, assigneeId: viewer.id }, context(member)),
     ).rejects.toBeInstanceOf(ValidationError);
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
+      coach.id,
+    );
     await expect(
       invoke("conversation.assign", { id: c.id, assigneeId: coach.id }, context(member)),
     ).rejects.toBeInstanceOf(ValidationError);
@@ -343,29 +346,28 @@ describe("notes", () => {
       context(member),
     );
     expect(timeline.items.map((a) => a.id)).not.toContain(note.id);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ type: string; external_key: string | null; payload: string }>(
       "SELECT type, external_key, payload FROM core_activity WHERE id = ?",
-    )
-      .bind(note.id)
-      .first<{ type: string; external_key: string | null; payload: string }>();
+      note.id,
+    );
     expect(row).toMatchObject({ type: "note", external_key: null });
-    expect(JSON.parse(row?.payload ?? "{}").direction).toBeUndefined();
+    expect(jsonColumn(row?.payload ?? "{}").direction).toBeUndefined();
 
     const mention = (await notices(other.id, "inbox.mention")).filter((n) => n.link.includes(c.id));
     expect(mention).toHaveLength(1);
     expect(JSON.stringify(mention)).not.toContain("knee");
     // The audit log records the note, not its words.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string }>(
       "SELECT input FROM core_audit WHERE operation = 'message.note' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(member.id)
-      .first<{ input: string }>();
+      member.id,
+    );
     expect(audit?.input).toBeDefined();
     expect(audit?.input).not.toContain("knee");
-    const changes = await env.DB.prepare("SELECT diff FROM core_audit_changes WHERE record_id = ?")
-      .bind(note.id)
-      .all<{ diff: string }>();
-    expect(JSON.stringify(changes.results)).not.toContain("knee");
+    const changes = await rawSql.all<{ diff: string }>(
+      "SELECT diff FROM core_audit_changes WHERE record_id = ?",
+      note.id,
+    );
+    expect(JSON.stringify(changes)).not.toContain("knee");
   });
 
   it("refuses a mention of someone who cannot read the conversation", async () => {
@@ -472,12 +474,11 @@ describe("private conversations", () => {
     }
     await invoke("conversation.setPrivate", { id: c.id, private: true }, context(member));
     await invoke("conversation.setPrivate", { id: c.id, private: false }, context(admin));
-    const changes = await env.DB.prepare(
+    const changes = await rawSql.all<{ diff: string; user_id: string }>(
       "SELECT c.diff, a.user_id FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'conversation.setPrivate' ORDER BY c.id",
-    )
-      .bind(c.id)
-      .all<{ diff: string; user_id: string }>();
-    expect(changes.results.map((r) => [r.user_id, JSON.parse(r.diff).private])).toEqual([
+      c.id,
+    );
+    expect(changes.map((r) => [r.user_id, jsonColumn(r.diff).private])).toEqual([
       [member.id, { before: false, after: true }],
       [admin.id, { before: true, after: false }],
     ]);
@@ -487,9 +488,10 @@ describe("private conversations", () => {
     const { id, person, messageId } = await privateOne();
     const open = await conversation({ personId: person.id });
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
+      coach.id,
+    );
     const calls: [string, Record<string, unknown>][] = [
       ["inbox.list", {}],
       ["conversation.get", { id: open.id }],
@@ -567,49 +569,39 @@ describe("erase", () => {
     const note = await invoke("message.note", { id: c.id, body: "noted" }, context(member));
     // A message also linked to another record goes all the same: it is the Person's.
     const elsewhere = await createPerson(member);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_activity_links (activity_id, object_type, record_id) VALUES (?, 'person', ?)",
-    )
-      .bind(second.messageId, elsewhere.id)
-      .run();
-    const { body_ref } = (await env.DB.prepare("SELECT body_ref FROM core_activity WHERE id = ?")
-      .bind(c.messageId)
-      .first<{ body_ref: string }>()) ?? { body_ref: "" };
+      second.messageId,
+      elsewhere.id,
+    );
+    const { body_ref } = (await rawSql.first<{ body_ref: string }>(
+      "SELECT body_ref FROM core_activity WHERE id = ?",
+      c.messageId,
+    )) ?? { body_ref: "" };
 
     await invoke("person.erase", { id: person.id }, context(admin));
 
     for (const id of [c.id, second.id]) {
-      expect(
-        await env.DB.prepare("SELECT id FROM core_conversation WHERE id = ?").bind(id).first(),
-      ).toBeNull();
+      expect(await rawSql.first("SELECT id FROM core_conversation WHERE id = ?", id)).toBeNull();
     }
     for (const id of [c.messageId, second.messageId, note.id]) {
-      expect(
-        await env.DB.prepare("SELECT id FROM core_activity WHERE id = ?").bind(id).first(),
-      ).toBeNull();
+      expect(await rawSql.first("SELECT id FROM core_activity WHERE id = ?", id)).toBeNull();
     }
     expect(
-      await env.DB.prepare("SELECT key FROM core_blob_deletion WHERE key = ?")
-        .bind(body_ref)
-        .first(),
+      await rawSql.first("SELECT key FROM core_blob_deletion WHERE key = ?", body_ref),
     ).not.toBeNull();
   });
 
   it("the Trash purge deletes a purged Person's conversations", async () => {
     const person = await createPerson(member);
     const c = await conversation({ personId: person.id });
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(person.id)
-      .run();
+      person.id,
+    );
     await invoke("trash.purge", { limit: 100 }, context(admin, { actor: "automation" }));
-    expect(
-      await env.DB.prepare("SELECT id FROM core_conversation WHERE id = ?").bind(c.id).first(),
-    ).toBeNull();
-    expect(
-      await env.DB.prepare("SELECT id FROM core_activity WHERE id = ?").bind(c.messageId).first(),
-    ).toBeNull();
+    expect(await rawSql.first("SELECT id FROM core_conversation WHERE id = ?", c.id)).toBeNull();
+    expect(await rawSql.first("SELECT id FROM core_activity WHERE id = ?", c.messageId)).toBeNull();
   });
 
   it("a merge moves the merged Person's conversations to the survivor", async () => {
@@ -663,12 +655,8 @@ describe("the review of PR #381", () => {
       context(member),
     );
     await invoke("person.erase", { id: person.id }, context(admin));
-    expect(
-      await env.DB.prepare("SELECT id FROM core_conversation WHERE id = ?").bind(c.id).first(),
-    ).toBeNull();
-    expect(
-      await env.DB.prepare("SELECT id FROM core_activity WHERE id = ?").bind(c.messageId).first(),
-    ).toBeNull();
+    expect(await rawSql.first("SELECT id FROM core_conversation WHERE id = ?", c.id)).toBeNull();
+    expect(await rawSql.first("SELECT id FROM core_activity WHERE id = ?", c.messageId)).toBeNull();
   });
 
   it("3: notices name who and the channel, never the subject or an unknown address", async () => {

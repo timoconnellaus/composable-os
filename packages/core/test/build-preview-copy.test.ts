@@ -2,12 +2,10 @@
 // preview fills the copy and answers a ticket for the viewer; each change is applied to the copy as
 // it is made; Undo rebuilds it without the change; the builder's sample rows are made only on the
 // copy and never published; Publish fills a fresh copy and replays the draft on it before it
-// touches live, then throws the copy away; Discard throws it away too. The copy here is a second
-// D1 database behind a port shaped as the app's (`buildPreviewFor`).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
-import { fillCopy } from "@composable-os/db/client-draft";
-import { emptyDatabase } from "@composable-os/db/sql-export";
+// touches live, then throws the copy away; Discard throws it away too. The copy here is the run's
+// second database (a schema copied inside Postgres) behind a port shaped as
+// the app's (`buildPreviewFor`).
+import { catalogue } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -19,10 +17,16 @@ import {
   signPreviewTicket,
   verifyPreviewTicket,
 } from "../src/index.ts";
+import { db, type RawSql, rawSql, secondDatabase } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
-const copyDb = (env as unknown as { DRAFT_COPY: D1Database }).DRAFT_COPY;
+const copy = secondDatabase("draft-copy", { empty: true });
 const SECRET = "the-clients-staff-secret-for-tickets";
+/**
+ * A case fills the copy up to three times: on Postgres each is the whole schema copied inside the
+ * database (every table, index and trigger), seconds each on a loaded machine.
+ */
+const COPY_TIMEOUT = 120_000;
 
 /** What the port did, in order. */
 const log: string[] = [];
@@ -35,27 +39,28 @@ const port: BuildPreview = {
     if (watchTitle) {
       liveDashboardWhenFilled =
         (
-          await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
-            .bind(watchTitle)
-            .first<{ id: string }>()
+          await rawSql.first<{ id: string }>(
+            "SELECT id FROM core_dashboards WHERE title = ?",
+            watchTitle,
+          )
         )?.id ?? "none";
     }
     log.push("fill");
-    const filled = await fillCopy(env.DB, copyDb, { hold: "unheld" });
+    const filled = await copy.copyOfRun();
     return { filledAt: filled.filledAt, bookmark: null, heldMs: 0, method: filled.method };
   },
   async discard() {
     log.push("discard");
-    await emptyDatabase(copyDb);
+    await copy.throwAway();
   },
   restore: async () => false,
-  database: () => copyDb,
+  database: () => copy.db,
   invoke: (operation, input, as) =>
     invokeByName(operation, input, {
       ...context(as.user),
       actor: as.actor,
       origin: as.origin,
-      db: createCrmDb(copyDb),
+      db: copy.db,
     }),
   async ticket(viewer, subject) {
     return signPreviewTicket(await previewTicketKey(SECRET), {
@@ -77,34 +82,18 @@ const change = (operation: string, input: unknown) =>
   invokeByName("build.change", { operation, input }, builder(owner)) as Promise<{
     change: { id: string; seq: number };
   }>;
-const titleOn = async (db: D1Database, title: string) =>
-  (
-    await db
-      .prepare("SELECT count(*) AS n FROM core_dashboards WHERE title = ?")
-      .bind(title)
-      .first<{
-        n: number;
-      }>()
-  )?.n ?? 0;
-const orgOn = async (db: D1Database, name: string) =>
-  (
-    await db
-      .prepare("SELECT count(*) AS n FROM core_organisation WHERE name = ?")
-      .bind(name)
-      .first<{
-        n: number;
-      }>()
-  )?.n ?? 0;
-const tables = async (db: D1Database) =>
-  (
-    await db
-      .prepare(
-        "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name LIKE 'core_%'",
-      )
-      .first<{ n: number }>()
-  )?.n ?? 0;
+const countOn = async (on: RawSql, text: string, value: string) =>
+  Number((await on.first<{ n: number | string }>(text, value))?.n ?? 0);
+const titleOn = (on: RawSql, title: string) =>
+  countOn(on, "SELECT count(*) AS n FROM core_dashboards WHERE title = ?", title);
+const orgOn = (on: RawSql, name: string) =>
+  countOn(on, "SELECT count(*) AS n FROM core_organisation WHERE name = ?", name);
+/** The copy's core tables: none once it is thrown away. */
+const tables = async () =>
+  (await catalogue(copy.db, ["table"])).filter((entry) => entry.name.startsWith("core_")).length;
 
 beforeAll(async () => {
+  await copy.ready();
   owner = await createUser("admin");
 });
 
@@ -115,7 +104,9 @@ beforeEach(async () => {
 });
 
 describe("the preview (criteria 1 and 5)", () => {
-  it("fills the copy when opened, with its sample viewers, and answers a ticket for each viewer", async () => {
+  it("fills the copy when opened, with its sample viewers, and answers a ticket for each viewer", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     const opened = (await invoke(
       "build.preview",
       { viewer: "owner", to: "/people" },
@@ -137,10 +128,10 @@ describe("the preview (criteria 1 and 5)", () => {
       u: owner.id,
     });
     // The copy holds live's rows, and the viewers exist there only.
-    expect(await tables(copyDb)).toBeGreaterThan(10);
-    const viewers = await previewViewersOf(copyDb);
+    expect(await tables()).toBeGreaterThan(10);
+    const viewers = await previewViewersOf(copy.db);
     expect(viewers).not.toBeNull();
-    expect(await previewViewersOf(env.DB)).toBeNull();
+    expect(await previewViewersOf(db)).toBeNull();
     const staff = new URL(
       ((await invoke("build.preview", { viewer: "staff" }, withPreview(owner))) as { url: string })
         .url,
@@ -152,31 +143,35 @@ describe("the preview (criteria 1 and 5)", () => {
     expect(log).toEqual(["fill"]);
   });
 
-  it("is not offered where there is no copy", async () => {
+  it("is not offered where there is no copy", { timeout: COPY_TIMEOUT }, async () => {
     await expect(invoke("build.preview", {}, context(owner))).rejects.toThrow(/not available/);
   });
 });
 
 describe("changes on the copy (criteria 1 and 6)", () => {
-  it("applies each change to the copy as it is made, and Undo rebuilds the copy without it", async () => {
+  it("applies each change to the copy as it is made, and Undo rebuilds the copy without it", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     const kept = unique("Kept board ");
     const undone = unique("Undone board ");
     await change("dashboard.create", { title: kept, shared: true });
     const second = await change("dashboard.create", { title: undone, shared: true });
     // On the copy at once; on live only at Publish.
-    expect(await titleOn(copyDb, kept)).toBe(1);
-    expect(await titleOn(copyDb, undone)).toBe(1);
-    expect(await titleOn(env.DB, kept)).toBe(0);
+    expect(await titleOn(copy.rawSql, kept)).toBe(1);
+    expect(await titleOn(copy.rawSql, undone)).toBe(1);
+    expect(await titleOn(rawSql, kept)).toBe(0);
     log.length = 0;
     await invoke("build.undo", { change: second.change.id }, withPreview(owner));
     // A new copy (no point-in-time recovery here) with the rest replayed on it.
     expect(log).toEqual(["fill"]);
-    expect(await titleOn(copyDb, kept)).toBe(1);
-    expect(await titleOn(copyDb, undone)).toBe(0);
+    expect(await titleOn(copy.rawSql, kept)).toBe(1);
+    expect(await titleOn(copy.rawSql, undone)).toBe(0);
   });
 
-  it("Refresh fills a new copy from live and replays the draft and its sample rows", async () => {
+  it("Refresh fills a new copy from live and replays the draft and its sample rows", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     const board = unique("Refreshed board ");
     await change("dashboard.create", { title: board, shared: true });
@@ -188,19 +183,21 @@ describe("changes on the copy (criteria 1 and 6)", () => {
     );
     const onLive = unique("Live since ");
     await invoke("organisation.create", { name: onLive }, context(owner));
-    expect(await orgOn(copyDb, onLive)).toBe(0);
+    expect(await orgOn(copy.rawSql, onLive)).toBe(0);
     const refreshed = (await invoke("build.refresh", {}, withPreview(owner))) as {
       failed: unknown[];
     };
     expect(refreshed.failed).toEqual([]);
-    expect(await orgOn(copyDb, onLive)).toBe(1);
-    expect(await titleOn(copyDb, board)).toBe(1);
-    expect(await orgOn(copyDb, made)).toBe(1);
+    expect(await orgOn(copy.rawSql, onLive)).toBe(1);
+    expect(await titleOn(copy.rawSql, board)).toBe(1);
+    expect(await orgOn(copy.rawSql, made)).toBe(1);
   });
 });
 
 describe("sample rows and Publish (criteria 7 and 8)", () => {
-  it("makes sample rows on the copy only; Publish replays on a fresh copy before live and never publishes them", async () => {
+  it("makes sample rows on the copy only; Publish replays on a fresh copy before live and never publishes them", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     const board = unique("Published board ");
     await change("dashboard.create", { title: board, shared: true });
@@ -211,8 +208,8 @@ describe("sample rows and Publish (criteria 7 and 8)", () => {
       builder(owner),
     )) as { made: string[] };
     expect(made.made).toHaveLength(2);
-    expect(await orgOn(copyDb, sample)).toBe(1);
-    expect(await orgOn(env.DB, sample)).toBe(0);
+    expect(await orgOn(copy.rawSql, sample)).toBe(1);
+    expect(await orgOn(rawSql, sample)).toBe(0);
     // Sample rows are not changes.
     const listed = (await invoke("build.draft", {}, withPreview(owner))) as { changes: unknown[] };
     expect(listed.changes).toHaveLength(1);
@@ -227,13 +224,15 @@ describe("sample rows and Publish (criteria 7 and 8)", () => {
     // A fresh copy first, while live had no such board yet; the copy thrown away at the end.
     expect(log).toEqual(["fill", "discard"]);
     expect(liveDashboardWhenFilled).toBe("none");
-    expect(await titleOn(env.DB, board)).toBe(1);
+    expect(await titleOn(rawSql, board)).toBe(1);
     // The sample rows never reached live.
-    expect(await orgOn(env.DB, sample)).toBe(0);
-    expect(await tables(copyDb)).toBe(0);
+    expect(await orgOn(rawSql, sample)).toBe(0);
+    expect(await tables()).toBe(0);
   });
 
-  it("refuses sample rows anywhere but the copy, and more than 20 at once", async () => {
+  it("refuses sample rows anywhere but the copy, and more than 20 at once", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await expect(
       invokeByName(
         "build.sample",
@@ -250,12 +249,12 @@ describe("sample rows and Publish (criteria 7 and 8)", () => {
     ).rejects.toThrow();
   });
 
-  it("Discard throws the copy away with the draft", async () => {
+  it("Discard throws the copy away with the draft", { timeout: COPY_TIMEOUT }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     await change("dashboard.create", { title: unique("Discarded "), shared: true });
     log.length = 0;
     await invoke("build.discard", {}, withPreview(owner));
     expect(log).toEqual(["discard"]);
-    expect(await tables(copyDb)).toBe(0);
+    expect(await tables()).toBe(0);
   });
 });

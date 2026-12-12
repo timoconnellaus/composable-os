@@ -8,19 +8,23 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts",
-    "./testing/node": "./src/testing/node-sqlite.ts"
+    "./postgres-database": "./src/postgres-database.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
     "@composable-os/config": "workspace:*",
     "@types/node": "24.19.2",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@types/pg": "8.23.1"
   },
   "dependencies": {
-    "@composable-os/product": "workspace:*"
+    "@composable-os/product": "workspace:*",
+    "@composable-os/db": "workspace:*",
+    "kysely": "0.29.8"
   }
 }

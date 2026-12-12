@@ -1,0 +1,38 @@
+{
+  "name": "@composable-os/pack-signage",
+  "version": "0.1.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client/index.ts"
+  },
+  "description": "Signage: what the screens on the wall show (stage 83 step 5, ADRs 1030 and 1032). Slides checked at write and drawn in a sandbox with no script, a message, a timer, the time and a quiet page; the TV's page (pairing, the views, its live topic, the remote); the staff screens to run them. General: no gym words. Requires nothing. Bundled as source into cos-runner.",
+  "composableOs": {
+    "optional": true,
+    "label": "Signage",
+    "description": "What the screens on the wall show: slides, a message, a timer and the time, and other features' views, from the staff admin or the TV's remote."
+  },
+  "scripts": {
+    "typecheck": "tsgo --noEmit && tsgo --noEmit -p blocks/tsconfig.web.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@composable-os/client": "workspace:*",
+    "@composable-os/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.5.1",
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "@types/react": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "tailwind-merge": "3.7.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

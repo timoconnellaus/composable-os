@@ -7,7 +7,6 @@
 // a cancel, a direct booking and two promotions at once, leave the class at its places with no
 // place lost. Spending at promotion and passing a waiter over are proved on the real packs
 // (apps/runner/test/bookings-waitlist.test.ts). Every clock is injected.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -23,6 +22,7 @@ import {
   runWaitlistDue,
   updateRecord,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal as refused, unique } from "./helpers.ts";
 
@@ -68,10 +68,18 @@ const fixture = (id: string) =>
           field: "state",
           initial: "booked",
           create: { in: { waiting: ["staff", "customer"] } },
+          requests: { cancel: ["cancelled"] },
           moves: [
             { from: "waiting", to: "booked", by: ["host"] },
             { from: "waiting", to: "left", by: ["staff", "customer"], final: true },
-            { from: "booked", to: "cancelled", by: ["staff", "customer"], final: true },
+            {
+              from: "booked",
+              to: "cancelled",
+              by: ["staff", "customer"],
+              final: true,
+              // In time until four hours before the class (a customer's; staff are not bound).
+              window: { until: { at: "klass.startsAt", minutesBefore: 240 } },
+            },
             { from: "booked", to: "attended", by: ["staff"] },
           ],
         },
@@ -135,19 +143,19 @@ const move = (id: string, state: string, now = NOW) =>
   invoke("record.update", { object: BOOKING, id, values: { state } }, at(now));
 
 async function counter(id: string) {
-  return env.DB.prepare(
+  return rawSql.first(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(KLASS, id)
-    .first();
+    KLASS,
+    id,
+  );
 }
 
 async function holds(k: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_capacity_claim WHERE object_type = ? AND record_id = ? AND for_type = 'waitlist' AND state = 'held'",
-  )
-    .bind(KLASS, k)
-    .first<{ n: number }>();
+    KLASS,
+    k,
+  );
   return row?.n ?? 0;
 }
 
@@ -215,6 +223,22 @@ describe("joining", () => {
     await book(k);
     const late = await refused(book(k, "waiting", LATE));
     expect(late.details).toMatchObject({ rule: "waitlist", reason: "closed" });
+  });
+
+  it("capacity.get says how many wait, never who, and when the waitlist stops (stage 96 step 7)", async () => {
+    const k = await klass(1);
+    const places = () => invoke("capacity.get", { object: KLASS, id: k }, context(admin));
+    // Two hours before the class: its promoMinutes.
+    const closesAt = "2026-03-10T06:00:00.000Z";
+    expect((await places()).waitlist).toEqual({ waiting: 0, closesAt });
+    await book(k);
+    const w1 = await book(k, "waiting");
+    await book(k, "waiting");
+    expect((await places()).waitlist).toEqual({ waiting: 2, closesAt });
+    await move(w1, "left");
+    expect((await places()).waitlist).toEqual({ waiting: 1, closesAt });
+    // And until when a place taken now is cancelled in time: four hours before the class.
+    expect((await places()).requests).toEqual({ cancel: "2026-03-10T04:00:00.000Z" });
   });
 });
 
@@ -461,11 +485,10 @@ describe("review findings (PR #248)", () => {
     await runWaitlistDue(db, { floor });
     expect((await values(w)).state).toBe("booked");
     expect(await counter(k)).toEqual({ places: 1, held: 0, taken: 1 });
-    const queued = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation LIKE 'waitlist.%' AND json_extract(input, '$.on') = ?",
-    )
-      .bind(k)
-      .first<{ n: number }>();
+    const queued = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation LIKE 'waitlist.%' AND input ->> 'on' = ?",
+      k,
+    );
     expect(queued?.n).toBe(0);
     // A deny still applies, and is not silent: counted as a failure, the hold kept for the waiter.
     const k2 = (
@@ -536,11 +559,11 @@ describe("review findings (PR #248)", () => {
     });
     await invoke("person.erase", { id: erased }, at(NOW));
     // The erased waiter's record is gone (its relation is optional here: deleted all the same).
-    const gone = await env.DB.prepare(
+    const gone = await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM core_capacity_claim WHERE for_type = ? AND for_id = ?`,
-    )
-      .bind(BOOKING, w1)
-      .first<{ n: number }>();
+      BOOKING,
+      w1,
+    );
     expect(gone?.n).toBe(0);
     await expect(
       invoke("record.get", { object: BOOKING, id: w1 }, context(admin)),
@@ -589,13 +612,21 @@ describe("review findings (PR #248)", () => {
     await book(k);
     // A hold the sweep cannot promote into: its claimant object (here the class) has no waitlist,
     // as after a waitlist is dropped between the reconciler's read and its write.
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "UPDATE core_capacity SET held = held + 1 WHERE object_type = ? AND record_id = ?",
-      ).bind(KLASS, k),
-      env.DB.prepare(
+        KLASS,
+        k,
+      ),
+      rawSql.statement(
         "INSERT INTO core_capacity_claim (id, object_type, record_id, quantity, state, for_type, for_id, created_at, updated_at) VALUES (?, ?, ?, 1, 'held', 'waitlist', ?, ?, ?)",
-      ).bind(`clm_${unique("orphan")}`, KLASS, k, KLASS, NOW, NOW),
+        `clm_${unique("orphan")}`,
+        KLASS,
+        k,
+        KLASS,
+        NOW,
+        NOW,
+      ),
     ]);
     expect(await counter(k)).toEqual({ places: 2, held: 1, taken: 1 });
     const result = await tick(NOW);

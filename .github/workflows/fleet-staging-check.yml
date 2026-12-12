@@ -4,15 +4,24 @@
 #
 #   check   two releases built from this commit for a throwaway product (`cosstg-<run id>`), then
 #           cos fleet keys and install (without AI), two clients added, requests to their
-#           hostnames, sender domains, three upgrades to a release with one more migration (a
-#           failed migration, a failed smoke check, a success), export and import, two operator
+#           hostnames, a won deal's automation, sender domains, two upgrades to a release with one
+#           more Postgres migration (one client's migration and the smoke check made to fail at
+#           once, then the real one and a resume), export and import, two operator
 #           commands at once, a remove; each step's result and time in the summary, and a verdict
 #           that fails the job unless every step passed; then the teardown, always, of everything
 #           named `cosstg-<run id>`, which fails if anything is left or cannot be listed
 #   remove  deletes what a failed run left (by its run id or `cosstg-<run id>`), by the same rule
 #
-# Uses FLEET_CLOUDFLARE_API_TOKEN and FLEET_CLOUDFLARE_ACCOUNT_ID, given only to the steps that call
-# Cloudflare. Every job that reads them runs in the `fleet-check` environment, its own: never the
+# On Postgres (stage 67 step 13, ADR 1101): the fleet's database is the check's own, an empty Neon
+# database reached through Hyperdrive, its connection string the environment secret
+# FLEET_DATABASE_URL. Step 0 claims it (the schema cos_staging_check, naming the run) before
+# anything is made, and refuses a database another run left; the teardown drops the run's schemas
+# and query readers, then the claim last. A teardown stopped half-way leaves the claim, so the next
+# run refuses to start, naming the run, and mode remove with that target finishes it.
+#
+# Uses FLEET_CLOUDFLARE_API_TOKEN, FLEET_CLOUDFLARE_ACCOUNT_ID and FLEET_DATABASE_URL, given only to
+# the steps that call Cloudflare or the database, each with NODE_OPTIONS emptied; nothing in the
+# jobs that hold them runs a dependency's install script. Every job that reads them runs in the `fleet-check` environment, its own: never the
 # real staging fleet's `fleet`, which holds that fleet's keys and its clients' secrets. Each such
 # job first stops unless the environment secret FLEET_ENVIRONMENT is `check`, so repository
 # secrets, or an environment GitHub makes on the fly, are never used (review of #547, S6).
@@ -68,6 +77,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE: ${{ secrets.FLEET_DATABASE_URL }}
           MARKER: ${{ secrets.FLEET_ENVIRONMENT }}
         run: |
           if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ] && [ "$MARKER" != "check" ]; then
@@ -75,11 +85,11 @@ jobs:
             echo "::error::FLEET_ENVIRONMENT is not check: these secrets are not the fleet-check environment's own. Nothing was made."
             exit 1
           fi
-          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ] && [ -n "$DATABASE" ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::FLEET_CLOUDFLARE_API_TOKEN / FLEET_CLOUDFLARE_ACCOUNT_ID are not set; no staging fleet is made."
+            echo "::notice::FLEET_CLOUDFLARE_API_TOKEN / FLEET_CLOUDFLARE_ACCOUNT_ID / FLEET_DATABASE_URL are not all set; no staging fleet is made."
           fi
 
   inputs:
@@ -130,9 +140,14 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      # No secret in these steps' environment: dependencies' install scripts and the release build
-      # run without the token (the dependencies' code runs later in the steps that hold it).
-      - run: pnpm install --frozen-lockfile
+      # No secret in these steps' environment. And no dependency's install script runs at all in
+      # this job, which holds the check database's connection string as well as the token: one could
+      # leave code (NODE_OPTIONS in GITHUB_ENV, a changed script) for a step that does, as in
+      # fleet-operate (the re-review of #547). The one install step the build needs, the core schema
+      # version packages/db generates, runs by hand.
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: The core schema version (packages/db's own postinstall)
+        run: node packages/db/scripts/schema-version.mjs
       - name: Build cos
         run: pnpm --filter create-composable-os build
       # The throwaway fleet's cos-checks pulls its container image from the account's registry
@@ -145,6 +160,7 @@ jobs:
         id: checks_image
         continue-on-error: true
         env:
+          NODE_OPTIONS: ""
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/fleet-staging-check.mjs push-checks-image --run "$RUN"
@@ -156,8 +172,12 @@ jobs:
       # fails unless every one passed (a partial one, say for want of a zone, fails it too).
       - name: Check
         env:
+          # Set here, it wins over anything an earlier step put in GITHUB_ENV: no code is preloaded
+          # into the process before it takes the secrets out of its environment.
+          NODE_OPTIONS: ""
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
+          FLEET_DATABASE_URL: ${{ secrets.FLEET_DATABASE_URL }}
           LOCATION: ${{ inputs.location }}
           ZONE: ${{ inputs.zone }}
           CLIENT_ZONE: ${{ inputs.client_zone }}
@@ -167,13 +187,17 @@ jobs:
             --zone "$ZONE" --client-zone "$CLIENT_ZONE" --sending-domain "$SENDING_DOMAIN"
       # Step 9, whatever happened before (a failure, a timeout, a cancel): everything named
       # cosstg-<run id> is deleted, what was and what could not be is listed, and the job fails if
-      # anything is left or a kind could not be listed. Then the run's local folder (the keys file, the exports) is deleted.
+      # anything is left or a kind could not be listed; then the run's schemas and readers in the
+      # check's database, the claim last, and the job fails if any is left. Then the run's local
+      # folder (the keys file, the exports) is deleted.
       - name: Teardown
         # Whatever failed before, but never with secrets the marker step did not vouch for.
         if: always() && steps.marker.outcome == 'success'
         env:
+          NODE_OPTIONS: ""
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
+          FLEET_DATABASE_URL: ${{ secrets.FLEET_DATABASE_URL }}
         run: node scripts/fleet-staging-check.mjs teardown --run "$RUN"
       - name: Delete the local folder
         if: always()
@@ -202,11 +226,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Delete everything named cosstg-<run id>, by exact name
+      # No dependency's install script runs in a job that holds the secrets (as in check).
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: The core schema version (packages/db's own postinstall)
+        run: node packages/db/scripts/schema-version.mjs
+      - name: Delete everything named cosstg-<run id>, by exact name, and its schemas in the check's database
         env:
+          NODE_OPTIONS: ""
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
+          FLEET_DATABASE_URL: ${{ secrets.FLEET_DATABASE_URL }}
           TARGET: ${{ inputs.target }}
           ZONE: ${{ inputs.zone }}
           CLIENT_ZONE: ${{ inputs.client_zone }}

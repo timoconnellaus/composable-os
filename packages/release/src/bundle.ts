@@ -4,6 +4,7 @@
 //   modules/<sha256>         every Worker module, content-addressed
 //   assets/<asset hash>      every static asset, content-addressed
 //   migrations/<name>        every core migration, in order by name
+//   postgres/<name>          the Postgres files a deployment on Postgres is made from (stage 67)
 //
 // Opening a bundle checks every file against the manifest's hashes, so a bundle whose outer
 // sha256 matched but whose contents were swapped (or a hand-assembled one) is refused too.
@@ -25,6 +26,8 @@ export interface ReleaseBundle {
   migration(name: string): string;
   /** The client kit's files (path inside `client/` → bytes), verified. Empty when there is none. */
   clientFiles: Map<string, Uint8Array>;
+  /** The Postgres files (path inside packages/db/postgres → text), verified. Empty when none. */
+  postgresFiles: Map<string, string>;
 }
 
 /** Writes a bundle. Every module/asset/migration the manifest names must be supplied. */
@@ -35,6 +38,8 @@ export async function writeBundle(input: {
   migrations: Map<string, string>;
   /** The client kit, by path inside `client/`; the manifest's `client.files` must list each. */
   client?: Map<string, Uint8Array>;
+  /** The Postgres files, by path inside packages/db/postgres; the manifest's `postgres` lists each. */
+  postgres?: Map<string, string>;
 }): Promise<{ bytes: Uint8Array; manifestText: string }> {
   const manifestText = `${stableStringify(input.manifest)}\n`;
   const encoder = new TextEncoder();
@@ -45,6 +50,9 @@ export async function writeBundle(input: {
     entries.push({ path: `migrations/${name}`, bytes: encoder.encode(sql) });
   }
   for (const [path, bytes] of input.client ?? []) entries.push({ path: `client/${path}`, bytes });
+  for (const [name, text] of input.postgres ?? []) {
+    entries.push({ path: `postgres/${name}`, bytes: encoder.encode(text) });
+  }
   return { bytes: await gzip(writeTar(entries)), manifestText };
 }
 
@@ -115,6 +123,19 @@ export async function openBundle(bytes: Uint8Array): Promise<ReleaseBundle> {
     }
     clientFiles.set(file.path, data);
   }
+  const postgresFiles = new Map<string, string>();
+  for (const file of manifest.postgres ?? []) {
+    if (file.name.split("/").some((part) => part === ".." || part === "")) {
+      throw new BundleError(`Postgres file ${file.name} has an invalid path`);
+    }
+    const path = `postgres/${file.name}`;
+    expected.add(path);
+    const data = files.get(path);
+    if (!data || (await sha256Hex(data)) !== file.sha256) {
+      throw new BundleError(`Postgres file ${file.name} is missing or does not match its hash`);
+    }
+    postgresFiles.set(file.name, decoder.decode(data));
+  }
   for (const path of files.keys()) {
     if (!expected.has(path)) throw new BundleError(`unexpected file in bundle: ${path}`);
   }
@@ -131,7 +152,20 @@ export async function openBundle(bytes: Uint8Array): Promise<ReleaseBundle> {
     asset: (hash) => get(`assets/${hash}`),
     migration: (name) => decoder.decode(get(`migrations/${name}`)),
     clientFiles,
+    postgresFiles,
   };
+}
+
+/** The manifest's `postgres` entry for the Postgres files (path → text), sorted by path. */
+export async function postgresEntry(
+  files: Map<string, string>,
+): Promise<NonNullable<ReleaseManifest["postgres"]>> {
+  const encoder = new TextEncoder();
+  const out = [];
+  for (const name of [...files.keys()].sort()) {
+    out.push({ name, sha256: await sha256Hex(encoder.encode(files.get(name) as string)) });
+  }
+  return out;
 }
 
 /** The release asset names for a version of a product (by id). */

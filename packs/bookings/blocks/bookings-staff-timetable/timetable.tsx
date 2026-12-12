@@ -1,0 +1,633 @@
+// The staff timetable (stage 96 step 7): the week's classes, a band each for the morning and the
+// afternoon and evening, drawn by the generated StaffTimetableView (frame 10150; on a phone, one
+// day of it, 16465). Read from the host's day view, a day at a time. On the desk a class's chip
+// opens its sheet (10589): who is booked and who waits, from the host's class list; a booked name
+// pressed offers to move them (15580) or cancel their place (12948, the host decides whether it is
+// late); the sheet books someone onto a full class's waitlist (14695) and cancels the class
+// (13816). On a phone a chip opens the class list. How full a class is, whether a cancel is late
+// and what a move or a booking may do are the host's; this shows its answers.
+// Not designed yet (stage 96 step 7's Status): booking someone into a class with places (the desk
+// does it, as before), who came to a done class ("13 of 14 came"), the gym's closed weeks.
+import type { ScreenLinks } from "@composable-os/client";
+import { addDays, clockIn, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
+import type { BookingsHooks } from "@composable-os/pack-bookings/client";
+import {
+  classTime,
+  ordinal,
+  takenLabel,
+  viewerTimeZone,
+} from "@composable-os/pack-bookings/client";
+import { t } from "@composable-os/pack-bookings/messages";
+import { useEffect, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../ui-dropdown-menu/dropdown-menu.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { useIsMobile } from "../ui-hooks/use-mobile.ts";
+import { StaffTimetableView, type StaffTimetableViewProps } from "./timetable-view.tsx";
+
+type Day = NonNullable<ReturnType<BookingsHooks["useDay"]>["data"]>;
+type Klass = Day["classes"][number];
+type Chip = StaffTimetableViewProps["crewWeeks2"][number]["visitChips"][number];
+
+/** The bands of a day, by when a class starts in its own zone: before noon, then the rest. */
+const BANDS = [
+  { id: "morning", name: "Morning", from: 0, to: 12 },
+  { id: "later", name: "Afternoon and evening", from: 12, to: 24 },
+] as const;
+
+function hourIn(klass: Klass): number {
+  return clockIn(klass.startsAt, klass.timeZone)?.hour ?? 0;
+}
+
+/** A class's chip: its time, its name and how full it is; done once it has ended. */
+function chipOf(klass: Klass, open: ((classId: string) => void) | undefined, now: number): Chip {
+  const ended = klass.endsAt ? Date.parse(klass.endsAt) < now : false;
+  const name = klass.title ?? klass.classType?.name ?? "Class";
+  return {
+    id: klass.id,
+    time: klass.startsAt ?? "",
+    what: name,
+    where: klass.state === "cancelled" ? "Cancelled" : takenLabel(klass),
+    state: klass.state === "cancelled" ? "away" : ended ? "done" : "default",
+    ...(open
+      ? {
+          visitChipPress: {
+            role: "button",
+            tabIndex: 0,
+            "aria-label": `Open ${name}`,
+            className: "self-stretch cursor-pointer",
+            onClick: () => open(klass.id),
+            onKeyDown: (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                open(klass.id);
+              }
+            },
+          },
+        }
+      : {}),
+  };
+}
+
+/** The view's props from the week's days, as the host gave them. */
+export function timetableProps(
+  week: { date: string; day: Day | undefined }[],
+  chosen: string,
+  today: string,
+  on: {
+    open?: (classId: string) => void;
+    choose?: (date: string) => void;
+    previous?: () => void;
+    next?: () => void;
+    bookSomeoneIn?: () => void;
+    classSettings?: () => void;
+  } = {},
+  now: number = Date.now(),
+): WeekProps {
+  const monday = week[0]?.date ?? chosen;
+  // Sunday only when it has classes: the gym's week is Monday to Saturday.
+  const shown = week.filter((d, i) => i < 6 || (d.day?.classes.length ?? 0) > 0);
+  const classes = shown.flatMap((d) => d.day?.classes ?? []);
+  const inBand = (band: (typeof BANDS)[number], list: Klass[]) =>
+    list.filter((k) => hourIn(k) >= band.from && hourIn(k) < band.to);
+  const chosenDay = week.find((d) => d.date === chosen)?.day?.classes ?? [];
+  return {
+    empty: classes.length === 0,
+    weekStart: monday,
+    // The chosen day (day2: the desk's day heads each take a day of their own).
+    day2: chosen,
+    timeZone: classes.find((k) => k.timeZone)?.timeZone ?? null,
+    dayHeads: shown.map((d) => ({
+      id: d.date,
+      day: d.date,
+      count: d.day?.classes.length ?? 0,
+      today: d.date === today,
+    })),
+    crewWeeks: BANDS.map((band) => ({
+      id: band.id,
+      name: band.name,
+      line: plural(inBand(band, classes).length, "class", "classes"),
+      weekDays: shown.map((d) => {
+        const chips = inBand(band, d.day?.classes ?? []).map((k) => chipOf(k, on.open, now));
+        return {
+          id: d.date,
+          // A day with no class in the band says so, as the design draws it.
+          visitChips: chips.length ? chips : [{ id: `${d.date}-none`, state: "empty" as const }],
+        };
+      }),
+    })),
+    toggleGroupItems: shown.map((d) => ({
+      id: d.date,
+      day: formatDay(d.date, { weekday: "short", month: false, year: false }),
+      pressed: d.date === chosen,
+      toggleGroupItemPress: { onClick: () => on.choose?.(d.date) },
+    })),
+    crewWeeks2: BANDS.map((band) => {
+      const list = inBand(band, chosenDay);
+      return {
+        id: band.id,
+        name: band.name,
+        line: plural(list.length, "class", "classes"),
+        visitChips: list.map((k) => chipOf(k, on.open, now)),
+      };
+    }).filter((band) => band.visitChips.length > 0),
+    previousWeekPress: { onClick: on.previous },
+    nextWeekPress: { onClick: on.next },
+    ...(on.bookSomeoneIn
+      ? {
+          bookSomeoneInPress: { onClick: on.bookSomeoneIn },
+          buttonPress: { onClick: on.bookSomeoneIn, "aria-label": "Book someone in" },
+        }
+      : {}),
+    ...(on.classSettings ? { actionPress: { onClick: on.classSettings } } : {}),
+  };
+}
+
+/** The props a class's sheet gives the view; the week gives the rest. */
+type SheetKey =
+  | "title"
+  | "description"
+  | "when"
+  | "title11"
+  | "title18"
+  | "when2"
+  | "className"
+  | "workRows"
+  | "workRows3"
+  | "queueGroups"
+  | "reason"
+  | "count7"
+  | "count8"
+  | "count9"
+  | "name3"
+  | "name4"
+  | "summary"
+  | "memberSearchSelect"
+  | "moveToSearchSelect";
+/** The week's props, without a class's sheet. */
+export type WeekProps = Omit<StaffTimetableViewProps, SheetKey>;
+
+type List = NonNullable<ReturnType<BookingsHooks["useClassList"]>["data"]>;
+type Booking = List["bookings"][number];
+type Person = { id: string; name: string | null; email: string | null };
+
+/** What the sheet over the week shows: a class, and the question open over it, if any. */
+export type Sheet =
+  | { dialog: null }
+  | { dialog: "cancelPlace"; booking: Booking }
+  | { dialog: "move"; booking: Booking }
+  | { dialog: "book" }
+  | { dialog: "cancelClass" };
+
+const BOOKED = new Set(["booked", "attended", "no_show"]);
+const nameOf = (b: Booking) => b.person?.name ?? "No name";
+const firstName = (name: string) => name.split(" ")[0] ?? name;
+
+/** The sheet's props from the host's class list, and the question open over it. */
+export function sheetProps(
+  list: List,
+  sheet: Sheet,
+  on: {
+    close?: () => void;
+    ask?: (next: Sheet) => void;
+    cancelPlace?: (booking: Booking) => void;
+    move?: (booking: Booking) => void;
+    book?: () => void;
+    cancelClass?: () => void;
+    bookSomeoneIn?: () => void;
+    rowMenu?: (booking: Booking, at: { x: number; y: number }) => void;
+    reason?: { value: string; change: (value: string) => void };
+    member?: {
+      options: Person[];
+      value: string | null;
+      change: (id: string | null) => void;
+      search: (q: string) => void;
+    };
+    moveTo?: {
+      options: { value: string; label: string }[];
+      value: string | null;
+      change: (id: string | null) => void;
+    };
+    busy?: boolean;
+  } = {},
+  now: number = Date.now(),
+): Partial<StaffTimetableViewProps> {
+  const klass = list.class;
+  const name = klass.title ?? klass.classType?.name ?? "Class";
+  const booked = list.bookings.filter((b) => BOOKED.has(b.state ?? ""));
+  const waiting = list.bookings.filter((b) => b.state === "waiting");
+  // Someone waits only on a class the host has said is full.
+  const full = waiting.length > 0;
+  const press = (b: Booking) =>
+    on.rowMenu
+      ? {
+          role: "button",
+          tabIndex: 0,
+          "aria-label": `${nameOf(b)}: move or cancel`,
+          className: "self-stretch cursor-pointer",
+          onClick: (event: { clientX: number; clientY: number }) =>
+            on.rowMenu?.(b, { x: event.clientX, y: event.clientY }),
+          onKeyDown: (event: {
+            key: string;
+            preventDefault: () => void;
+            currentTarget: Element;
+          }) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            const box = event.currentTarget.getBoundingClientRect();
+            on.rowMenu?.(b, { x: box.left + 16, y: box.bottom });
+          },
+        }
+      : undefined;
+  const row = (b: Booking, i: number, fact1: string) => ({
+    id: b.id,
+    title: nameOf(b),
+    fact1,
+    // When they booked is not on the host's list yet (stage 96 step 7's Status).
+    fact2: "",
+    divider: i > 0,
+    ...(BOOKED.has(b.state ?? "") && press(b) ? { workRowPress: press(b) } : {}),
+  });
+  const bookedRows = booked.map((b, i) =>
+    row(b, i, b.state === "attended" ? "Came" : b.state === "no_show" ? "Did not come" : ""),
+  );
+  const waitingRows = waiting.map((b, i) => row(b, i, ordinal(i + 1)));
+  const when = klass.startsAt ? classTime({ ...klass, endsAt: null }) : "";
+  const next = waiting[0] ? nameOf(waiting[0]) : null;
+  const dialog = sheet.dialog;
+  const who = dialog === "cancelPlace" || dialog === "move" ? nameOf(sheet.booking) : "";
+  const chosen = on.member?.options.find((p) => p.id === on.member?.value);
+  const cancelBy = dialog === "cancelPlace" ? sheet.booking.cancelBy : null;
+  const late = dialog === "cancelPlace" && (!cancelBy || Date.parse(cancelBy) <= now);
+  const gives = (whose: string) =>
+    next ? ` ${whose}'s place goes to ${next}, 1st on the waitlist.` : "";
+  return {
+    open: dialog === null,
+    // Late once the host's in-time point (cancelBy) has passed; the host still decides on the cancel.
+    cancelLate: dialog === "cancelPlace" && late,
+    cancelInTime: dialog === "cancelPlace" && !late,
+    move: dialog === "move",
+    bookFull: dialog === "book",
+    cancelClass: dialog === "cancelClass",
+    title: name,
+    className: name,
+    description: [classTime(klass), klass.staffMember, klass.room].filter(Boolean).join(" · "),
+    // When check-in opens is the host's to say; it does not yet (stage 96 step 7's Status).
+    when: "",
+    when2: klass.startsAt ?? "",
+    // Who is booked and who waits: the open sheet as groups (the waitlist only when someone
+    // waits), the sheet under a late cancel as its booked rows (workRows) and waitlist (workRows3).
+    queueGroups: [
+      { id: "booked", label: t("gym.bookings.booked"), count: booked.length, workRows: bookedRows },
+      ...(waiting.length
+        ? [
+            {
+              id: "waiting",
+              label: t("gym.bookings.waitlist"),
+              count: waiting.length,
+              workRows: waitingRows,
+            },
+          ]
+        : []),
+    ],
+    workRows: bookedRows,
+    count7: booked.length,
+    workRows3: waitingRows,
+    count8: waiting.length,
+    count9: booked.length + waiting.length,
+    title11: `Cancel ${who}'s place?`,
+    title18: `Cancel ${who}'s place?`,
+    name3: dialog === "book" ? firstName(chosen?.name ?? "them") : firstName(who),
+    name4: who,
+    summary:
+      dialog === "cancelPlace"
+        ? late
+          ? `${name} starts ${when}, so this is a late cancel: it still counts against ${firstName(who)}'s week.${gives(firstName(who))}`
+          : `${firstName(who)} gets the class back.${gives(firstName(who))}`
+        : dialog === "move"
+          ? `From ${name}, ${when}.${next ? ` The place there goes to ${next}, 1st on the waitlist.` : ""}`
+          : dialog === "book"
+            ? `${when}. The class is full, so ${chosen?.name ?? "they"} join${chosen ? "s" : ""} the waitlist, ${ordinal(waiting.length + 1)}.`
+            : `The ${booked.length} people booked and the ${waiting.length} waiting are cancelled with the class, with your reason. Their places count against no one's week.`,
+    itemSheetOnOpenChange: (open: boolean) => {
+      if (!open) on.close?.();
+    },
+    alertDialogOnOpenChange: (open: boolean) => {
+      if (!open) on.ask?.({ dialog: null });
+    },
+    dialogOnOpenChange: (open: boolean) => {
+      if (!open) on.ask?.({ dialog: null });
+    },
+    // The sheet's own (the week's toolbar has bookSomeoneInPress).
+    bookSomeoneInPress2: {
+      // A class with places is booked at the desk, as before; a full one onto its waitlist here.
+      onClick: () => (full ? on.ask?.({ dialog: "book" }) : on.bookSomeoneIn?.()),
+    },
+    cancelClassPress: {
+      onClick: () => on.ask?.({ dialog: "cancelClass" }),
+      disabled: klass.state === "cancelled",
+    },
+    keepPlacePress: { onClick: () => on.ask?.({ dialog: null }) },
+    cancelPlacePress: {
+      disabled: on.busy,
+      onClick: () => dialog === "cancelPlace" && on.cancelPlace?.(sheet.booking),
+    },
+    cancelPlaceLatePress: {
+      disabled: on.busy,
+      onClick: () => dialog === "cancelPlace" && on.cancelPlace?.(sheet.booking),
+    },
+    keepClassPress: { onClick: () => on.ask?.({ dialog: null }) },
+    closePress: { onClick: () => on.ask?.({ dialog: null }) },
+    cancelAndTellPress: {
+      disabled: on.busy || (on.reason?.value.trim().length ?? 0) < 3,
+      onClick: () => on.cancelClass?.(),
+    },
+    reason: on.reason?.value ?? "",
+    reasonInput: {
+      // The typed reason is the field's value, so the design's sample is not its default.
+      defaultValue: undefined,
+      value: on.reason?.value ?? "",
+      onChange: (event) => on.reason?.change(event.target.value),
+      "aria-label": "Reason",
+    },
+    addToWaitlistPress: { disabled: on.busy || !on.member?.value, onClick: () => on.book?.() },
+    movePress: {
+      disabled: on.busy || !on.moveTo?.value,
+      onClick: () => dialog === "move" && on.move?.(sheet.booking),
+    },
+    moveToSearchSelect: {
+      label: "Move to",
+      options: on.moveTo?.options ?? [],
+      value: on.moveTo?.value ?? null,
+      onValueChange: (id) => on.moveTo?.change(id),
+    },
+    memberSearchSelect: {
+      label: "Member",
+      options: (on.member?.options ?? []).map((p) => ({
+        value: p.id,
+        label: p.name ?? "No name",
+        ...(p.email ? { detail: p.email } : {}),
+      })),
+      value: on.member?.value ?? null,
+      onValueChange: (id) => on.member?.change(id),
+      onQueryChange: (q) => on.member?.search(q),
+    },
+  };
+}
+
+/** What the sheet needs when none is open: the view draws no sheet, but takes every prop. */
+const NO_SHEET: Pick<StaffTimetableViewProps, SheetKey> = {
+  title: "",
+  title11: "",
+  title18: "",
+  description: "",
+  when: "",
+  when2: "",
+  className: "",
+  workRows: [],
+  workRows3: [],
+  queueGroups: [],
+  reason: "",
+  count7: 0,
+  count8: 0,
+  count9: 0,
+  name3: "",
+  name4: "",
+  summary: "",
+  memberSearchSelect: { label: "Member", options: [], value: null, onValueChange: () => {} },
+  moveToSearchSelect: { label: "Move to", options: [], value: null, onValueChange: () => {} },
+};
+
+type SheetHooks = Pick<
+  BookingsHooks,
+  "useClassList" | "useCancelFor" | "useMove" | "useBookFor" | "useFindPeople" | "useCancelClass"
+>;
+
+/** The week with a class's sheet open over it (the desk): the class's list, read from the host. */
+function WeekWithSheet({
+  bookings,
+  week,
+  classId,
+  onClose,
+  onDesk,
+  onRefused,
+  classesThisWeek,
+}: {
+  bookings: SheetHooks;
+  week: StaffTimetableViewProps;
+  classId: string;
+  onClose: () => void;
+  onDesk?: () => void;
+  /** Where a class goes when its sheet is not this person's to read (a coach: its class list). */
+  onRefused?: () => void;
+  classesThisWeek: Klass[];
+}) {
+  const list = bookings.useClassList({ classId });
+  const cancelFor = bookings.useCancelFor();
+  const move = bookings.useMove();
+  const bookFor = bookings.useBookFor();
+  const cancelClass = bookings.useCancelClass();
+  const [sheet, setSheet] = useState<Sheet>({ dialog: null });
+  const [menu, setMenu] = useState<{ booking: Booking; x: number; y: number } | null>(null);
+  const [reason, setReason] = useState("");
+  const [query, setQuery] = useState("");
+  const [member, setMember] = useState<string | null>(null);
+  const [moveTo, setMoveTo] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const found = bookings.useFindPeople({ query });
+  const refused = Boolean(list.error) && Boolean(onRefused);
+  useEffect(() => {
+    if (refused) onRefused?.();
+  }, [refused, onRefused]);
+  if (list.isPending || refused) return <StaffTimetableView {...week} />;
+  if (list.error || !list.data) {
+    return (
+      <>
+        <StaffTimetableView {...week} />
+        <FieldError>We could not load the class.</FieldError>
+      </>
+    );
+  }
+  const ask = (next: Sheet) => {
+    setMessage(null);
+    setSheet(next);
+  };
+  // What the host said, then the list as it is now.
+  const done = async (answer: Promise<{ result: string; message?: string }>, said: string) => {
+    try {
+      const out = await answer;
+      setMessage("message" in out && out.message ? out.message : said);
+      setSheet({ dialog: null });
+    } catch {
+      setMessage("That did not work. Try again.");
+    }
+    await list.refetch?.();
+  };
+  const busy = cancelFor.isPending || move.isPending || bookFor.isPending || cancelClass.isPending;
+  const others = classesThisWeek.filter(
+    // Whether it has a place is the host's: a move to a full class is refused, and said so.
+    (k) => k.id !== classId && k.state === "scheduled",
+  );
+  const props = {
+    ...week,
+    ...sheetProps(list.data, sheet, {
+      close: onClose,
+      ask,
+      busy,
+      rowMenu: (booking, at) => setMenu({ booking, ...at }),
+      ...(onDesk ? { bookSomeoneIn: onDesk } : {}),
+      cancelPlace: (b) =>
+        void done(cancelFor.mutateAsync({ bookingId: b.id }), `${nameOf(b)}'s place is cancelled.`),
+      move: (b) =>
+        moveTo &&
+        void done(
+          move.mutateAsync({ bookingId: b.id, toClassId: moveTo }),
+          `${nameOf(b)} is moved.`,
+        ),
+      book: () =>
+        member &&
+        void done(
+          bookFor.mutateAsync({ classId, personId: member, waitlist: true }),
+          "On the waitlist.",
+        ),
+      cancelClass: () =>
+        void done(
+          cancelClass.mutateAsync({ classId, reason: reason.trim() }),
+          "The class is cancelled.",
+        ),
+      reason: { value: reason, change: setReason },
+      member: {
+        options: found.data?.people ?? [],
+        value: member,
+        change: setMember,
+        search: setQuery,
+      },
+      moveTo: {
+        options: others.map((k) => ({
+          value: k.id,
+          label: `${k.title ?? k.classType?.name ?? "Class"}, ${classTime({ ...k, endsAt: null })}`,
+          detail: takenLabel(k),
+        })),
+        value: moveTo,
+        change: setMoveTo,
+      },
+    }),
+  } as StaffTimetableViewProps;
+  return (
+    <>
+      <StaffTimetableView {...props} />
+      {menu ? (
+        <DropdownMenu open onOpenChange={(open) => (open ? null : setMenu(null))}>
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden="true" style={{ position: "fixed", left: menu.x, top: menu.y }} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem onSelect={() => ask({ dialog: "move", booking: menu.booking })}>
+              Move to another class
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => ask({ dialog: "cancelPlace", booking: menu.booking })}
+            >
+              Cancel place
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {/* Not designed yet: the host's answer (the design's undo toast waits for an undo). */}
+      {message ? (
+        <p role="status" className="sr-only">
+          {message}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** The staff timetable as the admin shows it: this week, from today in this browser's zone. */
+export function StaffTimetable({
+  bookings,
+  links,
+  viewer,
+}: {
+  bookings: Pick<BookingsHooks, "useDay"> & Partial<SheetHooks>;
+  links?: ScreenLinks;
+  /** Who reads it: a coach's chip opens its class list, the check-in, as on a phone. */
+  viewer?: "owner" | "coach" | "staff";
+}) {
+  const timeZone = viewerTimeZone();
+  const today = todayIn(timeZone);
+  const phone = useIsMobile();
+  const [monday, setMonday] = useState(() => weekOf(today));
+  const [chosen, setChosen] = useState(today);
+  const [opened, setOpened] = useState<string | null>(null);
+  // A day each, Monday to Sunday: seven reads, always in this order.
+  const d0 = bookings.useDay({ date: monday, timeZone });
+  const d1 = bookings.useDay({ date: addDays(monday, 1), timeZone });
+  const d2 = bookings.useDay({ date: addDays(monday, 2), timeZone });
+  const d3 = bookings.useDay({ date: addDays(monday, 3), timeZone });
+  const d4 = bookings.useDay({ date: addDays(monday, 4), timeZone });
+  const d5 = bookings.useDay({ date: addDays(monday, 5), timeZone });
+  const d6 = bookings.useDay({ date: addDays(monday, 6), timeZone });
+  const reads = [d0, d1, d2, d3, d4, d5, d6];
+  if (reads.some((r) => r.isPending)) return <p aria-busy="true">Loading the timetable…</p>;
+  if (reads.some((r) => r.error)) return <FieldError>We could not load the timetable.</FieldError>;
+  const move = (days: number) => {
+    const next = addDays(monday, days);
+    setMonday(next);
+    setOpened(null);
+    setChosen(next <= today && today < addDays(next, 7) ? today : next);
+  };
+  const sheets = Boolean(
+    viewer !== "coach" &&
+      bookings.useClassList &&
+      bookings.useCancelFor &&
+      bookings.useMove &&
+      bookings.useBookFor &&
+      bookings.useFindPeople &&
+      bookings.useCancelClass,
+  );
+  const desk = links ? () => links.go(links.screen("desk")) : undefined;
+  const week = {
+    ...NO_SHEET,
+    ...timetableProps(
+      reads.map((r, i) => ({ date: addDays(monday, i), day: r.data })),
+      chosen,
+      today,
+      {
+        choose: setChosen,
+        previous: () => move(-7),
+        next: () => move(7),
+        // On the desk a class opens its sheet over the week; on a phone, its class list.
+        ...(sheets && !phone
+          ? { open: setOpened }
+          : links
+            ? { open: (classId: string) => links.go(links.screen("classList", classId)) }
+            : {}),
+        ...(desk ? { bookSomeoneIn: desk } : {}),
+        ...(links ? { classSettings: () => links.go(links.list("bookings.class")) } : {}),
+      },
+    ),
+  } as StaffTimetableViewProps;
+  return (
+    <section aria-label="Timetable">
+      {opened && sheets && !phone ? (
+        <WeekWithSheet
+          bookings={bookings as SheetHooks}
+          week={week}
+          classId={opened}
+          onClose={() => setOpened(null)}
+          {...(desk ? { onDesk: desk } : {})}
+          {...(links ? { onRefused: () => links.go(links.screen("classList", opened)) } : {})}
+          classesThisWeek={reads.flatMap((r) => r.data?.classes ?? [])}
+        />
+      ) : (
+        <StaffTimetableView {...week} />
+      )}
+    </section>
+  );
+}

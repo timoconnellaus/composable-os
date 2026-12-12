@@ -4,8 +4,7 @@
 // the preview; another runtime or a direct write is refused and the call runs on approval; a
 // nested call that needs its own approval leaves the outer one waiting on it; approving runs it
 // all once.
-import { env } from "cloudflare:workers";
-import { isReadOnlySql } from "@composable-os/db";
+import { isReadOnlySql, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -23,6 +22,7 @@ import {
   toolInputs,
   toolOf,
 } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 const nested = (ctx: { actor: never; user: never; origin: never }) => ({
@@ -258,52 +258,57 @@ const mcp = (sessionId = session(), extra: Partial<InvocationContext> = {}) =>
   });
 
 async function taskTitled(title: string) {
-  return env.DB.prepare("SELECT id, title, deleted_at FROM core_task WHERE title = ?")
-    .bind(title)
-    .first<{ id: string; title: string; deleted_at: string | null }>();
+  return rawSql.first<{ id: string; title: string; deleted_at: string | null }>(
+    "SELECT id, title, deleted_at FROM core_task WHERE title = ?",
+    title,
+  );
 }
 
 async function personNamed(given: string) {
-  return env.DB.prepare("SELECT id FROM core_person WHERE given_name = ? AND deleted_at IS NULL")
-    .bind(given)
-    .first<{ id: string }>();
+  return rawSql.first<{ id: string }>(
+    "SELECT id FROM core_person WHERE given_name = ? AND deleted_at IS NULL",
+    given,
+  );
 }
 
 /** A task linked to `id` (its follow-up names the nested create's provisional id). */
 async function taskLinkedTo(title: string, personId: string | undefined) {
   if (!personId) return null;
-  return env.DB.prepare(
+  return rawSql.first<{ id: string }>(
     "SELECT t.id FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE t.title = ? AND l.record_id = ?",
-  )
-    .bind(title, personId)
-    .first<{ id: string }>();
+    title,
+    personId,
+  );
 }
 
+/** A setting's value as JSON (the column is `jsonb`), or null. */
 async function setting(key: string) {
-  return env.DB.prepare("SELECT value FROM core_settings WHERE key = ?").bind(key).first();
+  const row = await rawSql.first<{ value: unknown }>(
+    "SELECT value FROM core_settings WHERE key = ?",
+    key,
+  );
+  return row ? { value: jsonColumnOf(db, row.value) } : null;
 }
 
 async function pendingRow(actionId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{
+    operation: string;
+    status: string;
+    status_reason: string | null;
+    depends_on: string;
+    preview: string;
+    error: string | null;
+  }>(
     "SELECT operation, status, status_reason, depends_on, preview, error FROM core_pending_action WHERE id = ?",
-  )
-    .bind(actionId)
-    .first<{
-      operation: string;
-      status: string;
-      status_reason: string | null;
-      depends_on: string;
-      preview: string;
-      error: string | null;
-    }>();
+    actionId,
+  );
 }
 
 async function actionsIn(changeSetId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; operation: string; status: string }>(
     "SELECT id, operation, status FROM core_pending_action WHERE change_set_id = ? ORDER BY created_at, id",
-  )
-    .bind(changeSetId)
-    .all<{ id: string; operation: string; status: string }>();
+    changeSetId,
+  );
   return results;
 }
 
@@ -345,10 +350,10 @@ describe("a dry run", () => {
     expect(actions.map((a) => a.operation)).toEqual(["dryRunTest.nestedCreate"]);
     // The nested create is in the preview a reviewer approves.
     const row = await pendingRow(details(queued).actionId);
-    expect(JSON.parse(row?.preview ?? "[]")).toEqual([
+    expect(jsonColumn(row?.preview ?? "[]")).toEqual([
       expect.objectContaining({ object: "task", action: "create" }),
     ]);
-    expect(JSON.parse(row?.depends_on ?? "[]")).toEqual([]);
+    expect(jsonColumn(row?.depends_on ?? "[]")).toEqual([]);
     const result = await approve(details(queued).actionId);
     expect(result.results.map((r) => r.status)).toEqual(["applied"]);
     expect(await taskTitled(title)).toMatchObject({ deleted_at: null });
@@ -366,8 +371,8 @@ describe("a dry run", () => {
     expect(queued).toMatchObject({ code: "pending_approval" });
     expect(await taskTitled(before)).toMatchObject({ id: task.id });
     const row = await pendingRow(details(queued).actionId);
-    expect(JSON.parse(row?.depends_on ?? "[]")).toEqual([]);
-    expect(JSON.parse(row?.preview ?? "[]")).toEqual([
+    expect(jsonColumn(row?.depends_on ?? "[]")).toEqual([]);
+    expect(jsonColumn(row?.preview ?? "[]")).toEqual([
       expect.objectContaining({ object: "task", id: task.id, action: "update" }),
     ]);
     const result = await approve(details(queued).actionId);
@@ -579,11 +584,10 @@ describe("a dry run", () => {
 
   it("a nested call refused in a dry run leaves no audit row: it did not happen", async () => {
     const viewer = await createUser("member");
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'sample.install' AND user_id = ?",
-    )
-      .bind(viewer.id)
-      .first<{ n: number }>();
+      viewer.id,
+    );
     await invokeByName(
       "dryRunTest.nestedForbidden",
       {},
@@ -592,11 +596,10 @@ describe("a dry run", () => {
         origin: { surface: "mcp", sessionId: session() },
       }),
     ).catch((e: unknown) => e);
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'sample.install' AND user_id = ?",
-    )
-      .bind(viewer.id)
-      .first<{ n: number }>();
+      viewer.id,
+    );
     expect(after?.n).toBe(before?.n);
   });
 
@@ -609,7 +612,7 @@ describe("a dry run", () => {
     expect(await setting(key)).toBeNull();
     expect((await notesOf(details(queued).actionId)).join(" ")).toContain("Runs on approval");
     await approve(details(queued).actionId);
-    expect(await setting(key)).toMatchObject({ value: "1" });
+    expect(await setting(key)).toMatchObject({ value: 1 });
   });
 
   it("a batch committed through pipeline.crm is refused the same way", async () => {
@@ -620,7 +623,7 @@ describe("a dry run", () => {
     expect(queued).toMatchObject({ code: "pending_approval" });
     expect(await setting(key)).toBeNull();
     await approve(details(queued).actionId);
-    expect(await setting(key)).toMatchObject({ value: "1" });
+    expect(await setting(key)).toMatchObject({ value: 1 });
   });
 
   it("refuses every other runtime, even when the handler catches the refusal", async () => {
@@ -675,49 +678,8 @@ describe("a dry run", () => {
       }),
     );
     expect(planned).toEqual([expect.objectContaining({ object: "task", action: "create" })]);
-    const { results } = await env.DB.prepare("SELECT id FROM core_task WHERE title = ?")
-      .bind(title)
-      .all();
+    const results = await rawSql.all("SELECT id FROM core_task WHERE title = ?", title);
     expect(results).toHaveLength(1);
-  });
-});
-
-describe("migration 0600", () => {
-  it("marks the tool actions pending at upgrade as having run, and rejects nothing", async () => {
-    const queue = async () => {
-      const queued = await invokeByName(
-        "dryRunTest.nestedCreate",
-        { title: unique("Old tool") },
-        mcp(),
-      ).catch((e: unknown) => e);
-      return details(queued).actionId;
-    };
-    const [tool, other] = [await queue(), await queue()];
-    const fixed = await queue();
-    // A tool action queued before the fix (no `notRun` marker), and one the fixed code queued
-    // (it writes the marker): Workers live before the migration ran must not be flagged.
-    await env.DB.prepare("UPDATE core_pending_action SET operation = 'x.demo.wipe' WHERE id = ?")
-      .bind(tool)
-      .run();
-    await env.DB.prepare(
-      "UPDATE core_pending_action SET operation = 'x.demo.wipe', simulated = json_set(simulated, '$.notRun', json('true')) WHERE id = ?",
-    )
-      .bind(fixed)
-      .run();
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0600_"));
-    expect(migration).toBeTruthy();
-    for (const query of migration?.queries ?? []) await env.DB.prepare(query).run();
-    const view = async (actionId: string) =>
-      (
-        (await invokeByName("approval.status", { actionId }, context(admin))) as {
-          changeSets: { actions: { id: string; status: string; toolRanAtQueue: boolean }[] }[];
-        }
-      ).changeSets
-        .flatMap((s) => s.actions)
-        .find((a) => a.id === actionId);
-    expect(await view(tool)).toMatchObject({ status: "pending", toolRanAtQueue: true });
-    expect(await view(other)).toMatchObject({ status: "pending", toolRanAtQueue: false });
-    expect(await view(fixed)).toMatchObject({ status: "pending", toolRanAtQueue: false });
   });
 });
 

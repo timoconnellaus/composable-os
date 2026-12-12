@@ -11,8 +11,12 @@ import {
   installRelease,
   openBundle,
 } from "../src/index.ts";
-import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
+import {
+  buildFixtureRelease,
+  FakeCloudflare,
+  memoryDeployment,
+  testPostgres,
+} from "../src/testing/index.ts";
 
 const ACCOUNT = "acc0000000000000000000000000ordr";
 
@@ -33,7 +37,7 @@ function state(over: Partial<DeploymentState> = {}): DeploymentState {
 }
 
 async function setup() {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",
@@ -59,11 +63,6 @@ describe("the fake Cloudflare API", () => {
     await expect(api.uploadVersion(ACCOUNT, "binder", meta, modules)).rejects.toThrow(/10143/);
     await api.putScript(ACCOUNT, "missing-worker", { ...meta, bindings: [] }, modules);
     await api.putScript(ACCOUNT, "binder", meta, modules);
-    // A D1 binding to a database the account does not have (10181).
-    const d1 = [{ type: "d1", name: "DB", database_id: "no-such-database" }];
-    await expect(
-      api.putScript(ACCOUNT, "binder", { ...meta, bindings: d1 }, modules),
-    ).rejects.toThrow(/10181: D1 binding "DB" references a database that was not found/);
   });
 
   it("creates a Workflow only by its own call, never by uploading the Worker, and pages the list by total_count", async () => {
@@ -93,6 +92,7 @@ describe("the upload order", () => {
       bundle,
       state: state({ gatekeepers: ["demo-gatekeeper-test"] }),
       secrets,
+      postgres: testPostgres(),
     });
     expect(cf.liveBinding("demo-runner", "GATEKEEPER_TEST")).toMatchObject({
       service: "demo-gatekeeper-test",
@@ -102,7 +102,14 @@ describe("the upload order", () => {
   it("uploads a gatekeeper added to an existing host before the runner's new version binds it", async () => {
     const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
     const { cf, api } = await setup();
-    await installRelease({ api, bundle, state: state(), secrets });
+    const database = memoryDeployment();
+    await installRelease({
+      api,
+      bundle,
+      state: state(),
+      secrets,
+      postgres: testPostgres(database),
+    });
     expect(cf.scripts.has("demo-gatekeeper-test")).toBe(false);
     const logs: string[] = [];
     await installRelease({
@@ -110,6 +117,7 @@ describe("the upload order", () => {
       bundle,
       state: state({ gatekeepers: ["demo-gatekeeper-test"] }),
       secrets,
+      postgres: testPostgres(database),
       log: (l) => logs.push(l),
     });
     expect(cf.liveBinding("demo-runner", "GATEKEEPER_TEST")).toMatchObject({
@@ -121,17 +129,12 @@ describe("the upload order", () => {
   it("orders by the bindings as uploaded, and refuses a cycle", () => {
     const item = (deployedName: string, deps: string[]) => ({ deployedName, deps });
     const ordered = bindingOrder([
-      item("app", ["runner", "client-db"]),
-      item("runner", ["gatekeeper", "client-db"]),
-      item("client-db", []),
+      item("app", ["runner", "operator"]),
+      item("runner", ["gatekeeper", "operator"]),
+      item("operator", []),
       item("gatekeeper", []),
     ]);
-    expect(ordered.map((i) => i.deployedName)).toEqual([
-      "gatekeeper",
-      "client-db",
-      "runner",
-      "app",
-    ]);
+    expect(ordered.map((i) => i.deployedName)).toEqual(["gatekeeper", "operator", "runner", "app"]);
     expect(() => bindingOrder([item("a", ["b"]), item("b", ["a"])])).toThrow(/cycle \(a → b → a\)/);
     expect(
       boundWorkers(

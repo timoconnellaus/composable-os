@@ -25,11 +25,14 @@ export interface ExtIo {
 
 export const EXT_HELP = `cos ext: check and test an extension in a Composable OS checkout.
 
-  cos ext check <dir> [--json]   The checks extension.check runs in a deployment: allowed imports,
+  cos ext check <dir> [--json]
+                                 The checks extension.check runs in a deployment: allowed imports,
                                  types against @composable-os/sdk, the contract, formulas,
-                                 automations, and a dry-run reconcile against an empty local
-                                 database. Exit code 0 only when there are no issues.
-  cos ext test <dir>             The extension's Vitest tests. Fails first if a tool or an
+                                 automations, and the extension installed in an empty local
+                                 Postgres (PGlite, in memory). Exit code 0 only when there are no
+                                 issues.
+  cos ext test <dir>
+                                 The extension's Vitest tests. Fails first if a tool or an
                                  automation is named in no test file.
 `;
 

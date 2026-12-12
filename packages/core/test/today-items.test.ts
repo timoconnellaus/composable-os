@@ -1,5 +1,5 @@
 // Stage 60 (ADR 0870): the host's half of the check on a shipped pack's Today items, against a
-// real D1 (criterion 12). An item's SQL follows the widget rules (one SELECT or WITH over rec_*
+// real Postgres (criterion 12). An item's SQL follows the widget rules (one SELECT or WITH over rec_*
 // views, writing nothing, only Today's parameters) and returns exactly the columns it says: `value`,
 // or the rows' display column and record id. The views the pack's own objects make count as
 // present before the first install creates them. A runtime extension declaring items is refused
@@ -77,7 +77,7 @@ describe("a Today item's SQL (criterion 12)", () => {
   });
 
   it("refuses SQL that reads a table that is not a rec_* view", async () => {
-    for (const table of ["core_user", "x_todaypk_visit", "sqlite_master"]) {
+    for (const table of ["core_user", "x_todaypk_visit", "pg_class"]) {
       const [issue] = await issues({ visits: item(`SELECT count(*) AS value FROM ${table}`) });
       expect(issue).toBe(`todayItems.visits.sql: ${table} is not readable; query the rec_* views`);
     }

@@ -1,6 +1,7 @@
 // Stage 5 engine (ADR 0130, ADR 0133): triggers per type (AC1), durability (AC2), rails (AC3),
 // idempotency (AC4), review pause (AC5), test mode (AC6), event batching, and the executor's
-// stable worker ids. Real D1, Queues message batches, Workflows (introspected) and Worker Loader.
+// stable worker ids. Real Postgres, Queues message batches, Workflows (introspected) and Worker Loader.
+
 import {
   createExecutionContext,
   createMessageBatch,
@@ -21,6 +22,7 @@ import {
   SAMPLE_ACTION_ID,
   sampleApproval,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -33,9 +35,8 @@ import { advanceRun, startRun } from "../src/automations/run.ts";
 import { runAutomationCron, runDateRelative } from "../src/automations/schedule.ts";
 import { Executor } from "../src/executor/executor.ts";
 import { toolWorkerId } from "../src/executor/worker-code.ts";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 import {
-  count,
   dispatch,
   FIXTURE_FILES,
   FIXTURE_ID,
@@ -47,6 +48,7 @@ import {
   tasksOn,
   withEvents,
 } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { call, context, createAdmin, db, install } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -56,6 +58,26 @@ beforeAll(async () => {
   await setPreset("balanced");
   await install(admin, FIXTURE_ID, FIXTURE_FILES);
 });
+
+/** Rows that name one record: what a run on it could write. */
+async function writesAbout(recordId: string) {
+  const like = `%${recordId}%`;
+  const n = async (sql: string, ...binds: string[]) =>
+    Number((await rawSql.first<{ n: number }>(sql, ...binds))?.n ?? 0);
+  return {
+    tasks: (await tasksOn(recordId)).length,
+    pending: await n(
+      "SELECT count(*) AS n FROM core_pending_action WHERE input::text LIKE ?",
+      like,
+    ),
+    notifications: await n(
+      "SELECT count(*) AS n FROM core_notifications WHERE coalesce(link, '') LIKE ? OR coalesce(body, '') LIKE ?",
+      like,
+      like,
+    ),
+    audit: await n("SELECT count(*) AS n FROM core_audit WHERE input::text LIKE ?", like),
+  };
+}
 
 async function createItem(values: Record<string, unknown>) {
   return withEvents<{ id: string }>(admin, "record.create", { object: ITEM, values });
@@ -70,11 +92,9 @@ describe("registry", () => {
       .orderBy("id")
       .execute();
     expect(rows.map((r) => r.id)).toContain(`${FIXTURE_ID}.onCreate`);
-    expect(rows.find((r) => r.id === `${FIXTURE_ID}.nightly`)).toMatchObject({
-      trigger_type: "schedule",
-      trigger_object: null,
-      enabled: 1,
-    });
+    const nightly = rows.find((r) => r.id === `${FIXTURE_ID}.nightly`);
+    expect(nightly).toMatchObject({ trigger_type: "schedule", trigger_object: null });
+    expect(flag(nightly?.enabled)).toBe(true);
   });
 });
 
@@ -89,7 +109,7 @@ describe("AC1: triggers", () => {
     const run = await runRow(started.runIds[0] as string);
     expect(run.status).toBe("completed");
     expect(run.depth).toBe(1);
-    const steps = JSON.parse(run.steps) as {
+    const steps = jsonColumn(run.steps) as {
       name: string;
       status: string;
       operations: unknown[];
@@ -133,7 +153,7 @@ describe("AC1: triggers", () => {
       const result = await runWorkflows(() => runAutomationCron(env, at));
       expect(result.schedule?.runIds).toHaveLength(1);
       const run = await runRow(result.schedule?.runIds[0] as string);
-      expect(JSON.parse(run.trigger)).toMatchObject({
+      expect(jsonColumn(run.trigger)).toMatchObject({
         type: "schedule",
         period: "2026-11-06T09:30",
       });
@@ -188,10 +208,11 @@ describe("AC1: triggers", () => {
       expect((await runsOf(`${FIXTURE_ID}.sleeper`)).length).toBe(before);
       expect(await tasksOn(item.id)).toEqual([]);
       const actionId = (queued as { pending: { actionId: string } }).pending.actionId;
-      const preview = await env.DB.prepare("SELECT simulated FROM core_pending_action WHERE id = ?")
-        .bind(actionId)
-        .first<{ simulated: string }>();
-      expect(JSON.parse(preview?.simulated ?? "{}").notes?.join(" ")).toContain(
+      const preview = await rawSql.first<{ simulated: string }>(
+        "SELECT simulated FROM core_pending_action WHERE id = ?",
+        actionId,
+      );
+      expect(jsonColumn(preview?.simulated ?? "{}").notes?.join(" ")).toContain(
         "Runs on approval: it uses automation runs",
       );
       await setPreset("balanced");
@@ -248,7 +269,7 @@ describe("AC2: durability", () => {
     // Each advance replays `run` from the start in the worker; the journal keeps "first" done.
     expect(await tasksOn(item.id)).toEqual(["Before sleep", "After sleep"]);
     const run = (await runsOf(`${FIXTURE_ID}.sleeper`)).at(-1);
-    const steps = JSON.parse(run?.steps ?? "[]") as { name: string; kind: string }[];
+    const steps = jsonColumn(run?.steps ?? "[]") as { name: string; kind: string }[];
     expect(steps.map((s) => `${s.kind}:${s.name}`)).toEqual(["do:first", "sleep:nap", "do:second"]);
     expect(run?.status).toBe("completed");
   });
@@ -532,12 +553,8 @@ describe("AC5: review pause", () => {
 describe("AC6: test mode", () => {
   it("reports exactly the writes the real run then makes, and writes nothing", async () => {
     const { result: item } = await createItem({ name: "Tested", level: 8 });
-    const before = {
-      tasks: await count("core_task"),
-      pending: await count("core_pending_action"),
-      notifications: await count("core_notifications"),
-      audit: await count("core_audit"),
-    };
+    // Counted for this item only: other test files share the Postgres database and write too.
+    const before = await writesAbout(item.id);
     const { result, messages } = await withEvents<{ report: AutomationTestReport }>(
       admin,
       "automation.test",
@@ -550,12 +567,7 @@ describe("AC6: test mode", () => {
       expect.objectContaining({ object: "task", action: "create", title: "Follow up Tested" }),
     ]);
     expect(report.approvals).toEqual([]);
-    expect({
-      tasks: await count("core_task"),
-      pending: await count("core_pending_action"),
-      notifications: await count("core_notifications"),
-      audit: await count("core_audit"),
-    }).toEqual(before);
+    expect(await writesAbout(item.id)).toEqual(before);
     // The real run does what the test said.
     await runWorkflows(() => dispatch([recordMessage(item)]));
     expect(await tasksOn(item.id)).toEqual(report.writes.map((w) => w.title));
@@ -757,7 +769,7 @@ describe("executor", () => {
       { name: "first", kind: "do", value: (a.advance as { value: unknown }).value },
     ]);
     expect(b.advance).toMatchObject({ kind: "sleep", name: "nap" });
-    const manifest = JSON.parse(ext.manifest) as { permissions: { modules: string[] } };
+    const manifest = jsonColumn(ext.manifest) as { permissions: { modules: string[] } };
     const id = await toolWorkerId({
       extensionId: FIXTURE_ID,
       commit: ext.commit_oid,

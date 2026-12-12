@@ -1,5 +1,5 @@
 // The delivery ledger (core_notification_delivery, migration 0172, ADR 0172): every external send
-// is claimed under a key before it is made (INSERT OR IGNORE on the primary key), then settled as
+// is claimed under a key before it is made (ON CONFLICT DO NOTHING on the primary key), then settled as
 // sent, pending (an outbound action waiting for approval) or failed. A repeated cron tick or a
 // redelivered event finds the key taken and sends nothing. A crash between claim and settle
 // leaves `sending`: the send is never retried (at most once, rather than twice).
@@ -31,7 +31,7 @@ export async function claimDelivery(
 ): Promise<boolean> {
   const result = await db
     .insertInto("core_notification_delivery")
-    .orIgnore()
+    .onConflict((oc) => oc.doNothing())
     .values({
       key: entry.key,
       kind: entry.kind,

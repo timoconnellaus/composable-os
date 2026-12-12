@@ -20,6 +20,8 @@
 //
 // Nothing else changes what was granted: a plan's terms are copied at the start (a plan change is
 // the next build step's), the state field is the host's to move. No extension code runs.
+
+import { flag } from "@composable-os/db";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, RecurringGrantDefinition } from "../fields/types.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -57,7 +59,7 @@ function grantedState(grants: RecurringGrantDefinition, state: string): string |
 export function grantUntil(row: SubscriptionRow, now: string): string | null {
   const ends: string[] = [];
   if (row.state === "ended" || row.state === "expired") ends.push(row.ended_at ?? now);
-  if (row.cancel_at_period_end === 1 && row.current_period_end) ends.push(row.current_period_end);
+  if (flag(row.cancel_at_period_end) && row.current_period_end) ends.push(row.current_period_end);
   if (row.cancel_at) ends.push(row.cancel_at);
   if (row.state === "past_due" && row.failing_since) {
     ends.push(

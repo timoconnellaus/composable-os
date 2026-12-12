@@ -157,7 +157,8 @@ export const FIELD_FORMATS = [
 ] as const;
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
-  timeOfDay: ["number"],
+  // A text field holds it as `HH:MM` (a recurring rule's start time, COS-61), checked by the host.
+  timeOfDay: ["number", "text"],
   timeOfDayEnd: ["number"],
   weekday: ["number"],
   order: ["text"],
@@ -195,7 +196,8 @@ export const fieldManifestSchema = z.object({
   expression: z.string().max(2000).optional(),
   // How a value reads to a person (ADR 0023, amended 2026-11-30): a number field holding minutes
   // after midnight shows as a clock time (`timeOfDay`, or `timeOfDayEnd` for an upper bound, where
-  // 1440 is the end of the day), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
+  // 1440 is the end of the day), and so does a text field holding `HH:MM` (`timeOfDay`, COS-61:
+  // picked with the time picker, and refused by the host when it is not a real time), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
   // text field holding an order's id shows as a link to the order (`order`), one holding the id of
   // a record of one of `refersTo`'s objects as that record's name (`record`). Storage, validation
   // and filters are the type's, unchanged.
@@ -203,6 +205,9 @@ export const fieldManifestSchema = z.object({
   refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
   // A `region` or `postcode` format: the `country` field of the same object it is of.
   countryField: z.string().max(40).optional(),
+  // A datetime field: the `timezone` field of the same object its times are in (ADR 0460, amended
+  // 2026-12-08), for an object with two or more. With one, its datetimes are in it.
+  zoneField: z.string().max(40).optional(),
   // A text field that keeps a user's or a related record's name as it was then (ADR 0023,
   // amended 2026-11-30): the generic pages show it only in place of that field's value once the
   // user or record is gone, never beside it as a second row ("Marked by (name)").
@@ -711,8 +716,10 @@ export const screenViewManifestSchema = z
     label: z.string().min(1).max(60),
     description: z.string().min(10).max(500).optional(),
     block: z.string().min(1).max(80),
+    export: z.string().min(1).max(80),
     read: z.string().min(1).max(40),
     selfSelect: z.literal(true).optional(),
+    over: z.literal(true).optional(),
   })
   .strict();
 export type ScreenViewManifest = z.infer<typeof screenViewManifestSchema>;
@@ -846,6 +853,11 @@ export const screenManifestSchema = z
         // Optional here as on a record tab: the check requires it (ADR 1000).
         tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
       })
+      .strict()
+      .optional(),
+    // The page of an object's records (ADR 1260): one of the objects the screen writes.
+    page: z
+      .object({ object: z.string().min(1).max(81) })
       .strict()
       .optional(),
   })
@@ -1016,6 +1028,11 @@ export const manifestSchema = z.object({
   deviceRoles: z.record(z.string(), deviceRoleManifestSchema).optional(),
   /** A shipped pack's views a screen can show (ADRs 1030 and 1032). */
   screenViews: z.record(z.string(), screenViewManifestSchema).optional(),
+  /** A shipped pack's page a paired screen draws (stage 83 step 5). */
+  screenPage: z
+    .object({ block: z.string().min(1).max(80), export: z.string().min(1).max(80) })
+    .strict()
+    .optional(),
   /** Tool permissions an admin may grant one by one (ADR 0449). */
   grantable: z.array(z.string().max(80)).max(20).optional(),
   /** A shipped extension's routine mail (ADR 0590). */
@@ -1327,6 +1344,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                   : {}),
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
+                ...(screen.page ? { page: { object: screen.page.object } } : {}),
                 ...(screen.record
                   ? {
                       record: {
@@ -1366,12 +1384,17 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 label: view.label,
                 ...(view.description !== undefined ? { description: view.description } : {}),
                 block: view.block,
+                export: view.export,
                 read: view.read,
                 ...(view.selfSelect ? { selfSelect: true as const } : {}),
+                ...(view.over ? { over: true as const } : {}),
               },
             ]),
           ),
         }
+      : {}),
+    ...(extension.screenPage
+      ? { screenPage: { block: extension.screenPage.block, export: extension.screenPage.export } }
       : {}),
     ...(extension.todayItems && Object.keys(extension.todayItems).length
       ? {
@@ -1663,6 +1686,8 @@ export function formulaFields(
 export function screenIssues(m: ExtensionManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
+  // The screen that is each object's page: an object has one.
+  const pages = new Map<string, string>();
   for (const [name, screen] of Object.entries(m.screens ?? {})) {
     const path = `screens.${name}`;
     if (!SCREEN_NAME_RE.test(name)) add(path, `Screen name "${name}" must be camelCase`);
@@ -1730,6 +1755,21 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
       if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
+    }
+    if (screen.page) {
+      const { object } = screen.page;
+      if (!writes.includes(object)) {
+        add(
+          `${path}.page.object`,
+          `"${object}" must be one of the objects this screen writes: a record's page is where it is changed`,
+        );
+      }
+      if (screen.record) {
+        add(`${path}.page`, "A record screen is a tab on a record's page, never the page itself");
+      }
+      const other = pages.get(object);
+      if (other) add(`${path}.page.object`, `"${object}" already has its page: screens.${other}`);
+      pages.set(object, name);
     }
   }
   return issues;
@@ -1875,6 +1915,18 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
   const views = Object.entries(m.screenViews ?? {});
+  if (m.screenPage) {
+    const { block, export: name } = m.screenPage;
+    if (!BLOCK_NAME_RE.test(block) || !block.startsWith(`${m.id}-`) || block.includes("-native-")) {
+      add(
+        "screenPage.block",
+        `"${block}" must be a web block of this pack (${m.id}-<name>, never a native one or another pack's)`,
+      );
+    }
+    if (!COMPONENT_NAME_RE.test(name)) {
+      add("screenPage.export", `"${name}" must be the name of a component (PascalCase)`);
+    }
+  }
   if (views.length > MAX_SCREEN_VIEWS) {
     add("screenViews", `A pack declares at most ${MAX_SCREEN_VIEWS} screen views`);
   }
@@ -1895,6 +1947,9 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
         `${path}.block`,
         `"${view.block}" must be a web block of this pack (${m.id}-<name>, never a native one or another pack's)`,
       );
+    }
+    if (!COMPONENT_NAME_RE.test(view.export)) {
+      add(`${path}.export`, `"${view.export}" must be the name of a component (PascalCase)`);
     }
     const tool = Object.hasOwn(m.tools, view.read) ? m.tools[view.read] : undefined;
     if (!tool) {
@@ -1933,6 +1988,12 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
           `"${permission}" is a staff role's, grantable or restricted: a screen view's read is held by screens only`,
         );
       }
+    }
+    if (view.over && !view.selfSelect) {
+      add(
+        `${path}.over`,
+        "A view runs over another only when the screen may choose it itself: add selfSelect",
+      );
     }
     if (view.selfSelect) {
       const named = [
@@ -2248,7 +2309,8 @@ function validateWhole(
       if (field.renamedFrom === name)
         contract(`${path}.renamedFrom`, "renamedFrom equals the name");
       if (field.type === "select" || field.type === "multiSelect") {
-        if (!field.options?.length)
+        // One whose options admins add to (a pick-or-add list: where an item is) may start empty.
+        if (!field.options?.length && field.editableOptions !== true)
           contract(`${path}.options`, `${field.type} fields need options`);
         const values = field.options?.map((o) => o.value) ?? [];
         if (new Set(values).size !== values.length) {
@@ -2333,6 +2395,20 @@ function validateWhole(
           contract(
             `${path}.countryField`,
             `"${field.countryField}" is not a country field of this object`,
+          );
+        }
+      }
+      if (field.zoneField !== undefined) {
+        const zone = Object.hasOwn(fields, field.zoneField) ? fields[field.zoneField] : undefined;
+        if (field.type !== "datetime") {
+          contract(
+            `${path}.zoneField`,
+            "Only a datetime field names the time zone it is in (zoneField)",
+          );
+        } else if (zone?.type !== "timezone") {
+          contract(
+            `${path}.zoneField`,
+            `"${field.zoneField}" is not a timezone field of this object`,
           );
         }
       }

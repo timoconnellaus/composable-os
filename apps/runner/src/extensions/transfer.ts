@@ -14,6 +14,7 @@ import type { ClientId } from "@composable-os/db/registry";
 import {
   isOperatorCaller,
   type TransferDirection,
+  type TransferHost,
   transferClient,
   WORKSPACE_OBJECT,
   type WorkspaceExportPage,
@@ -30,8 +31,9 @@ export class WorkspaceTransfer extends WorkerEntrypoint<Env> implements Workspac
     if (!isOperatorCaller((this.ctx as { props?: unknown }).props, this.env)) {
       throw new NoClientError("WorkspaceTransfer is offered only to the operator's Worker");
     }
-    // REGISTRY is bound by the deploy engine on a many-client host only: not in the generated Env.
-    const host = this.env as unknown as { REGISTRY?: D1Database; COS_HOST_ENVIRONMENT?: string };
+    // The registry's bindings are the deploy engine's, on a many-client host only: not in the
+    // generated Env.
+    const host = this.env as unknown as TransferHost;
     const found = await transferClient(host, client, direction);
     if (!found.ok) throw new NoClientError(found.why);
     const generation = generationPart(found.client.secretGeneration);

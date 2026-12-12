@@ -22,6 +22,7 @@
 //      or expired is `lapsed`, and admins are told once to refund it from the order. A refund
 //      waiting for a person is never asked again (refundablePayments counts it).
 import type { CrmDb } from "@composable-os/db";
+import { sql } from "kysely";
 import type { EventSink } from "../automations/types.ts";
 import { OperationError } from "../errors.ts";
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
@@ -146,7 +147,9 @@ async function waitingActions(crm: CrmDb, rowId: string, attempt: number, now: s
     .select(["id", "expires_at", "input"])
     .where("action_kind", "=", "payments.refund")
     .where("status", "=", "pending")
-    .where("input", "like", `%"refundId":"${prefix}%`)
+    // The input as text on both databases; Postgres writes `"refundId": "…"` with a space, so the
+    // pattern is the value's opening quote and its prefix, which only a refund id of this row has.
+    .where(sql`CAST(input AS text)`, "like", `%"${prefix}%`)
     .execute();
   return rows.filter((r) => r.expires_at === null || r.expires_at > now);
 }

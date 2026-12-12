@@ -438,7 +438,7 @@ export const salesSummary = defineTool({
       ctx.ops.call<{ currency: string | null }>("order.settings.get", {}),
     ]);
     // Revenue from the order lines the host snapshotted: paid in full, or by deposit. query.sql
-    // binds at most 100 values (and D1 no more), so the ticket types are asked in parts.
+    // binds at most 100 values (and the host no more), so the ticket types are asked in parts.
     const revenue = new Map<string, number>();
     const ids = types.items.map((t) => t.id);
     for (let at = 0; at < ids.length; at += REVENUE_IDS_PER_QUERY) {

@@ -27,12 +27,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Plugin } from "vite";
 
 export const SCREENS_MODULE = "virtual:cos-screens";
 const RESOLVED = `\0${SCREENS_MODULE}`;
+/**
+ * The screen's page and the views it draws (stage 83 step 5): the block a pack declares as
+ * `screenPage`, and each `screenViews` entry's block, keyed `<pack>.<view>`, every one a lazy
+ * import. The desk origin's /screen mounts the page with them; the admin names no pack.
+ */
+export const VIEWS_MODULE = "virtual:cos-screen-views";
+const RESOLVED_VIEWS = `\0${VIEWS_MODULE}`;
 /** The host's view: each pack's gate fingerprint (screens.mine lists only what the build holds). */
 export const BUILT_MODULE = "virtual:cos-screens-built";
 const RESOLVED_BUILT = `\0${BUILT_MODULE}`;
@@ -49,6 +56,11 @@ export interface DeclaredScreen {
 export interface ResolvedScreen extends DeclaredScreen {
   /** The block file exporting the component. */
   file: string;
+  /**
+   * The screen draws its own page header (a view generated from its design with `--page`, whose
+   * PageHeader carries the screen's title and actions): the admin's page then draws none.
+   */
+  ownHeader: boolean;
   /** The pack's headless entry (packs/<id>/client/index.ts). */
   client: string;
   /** Its hooks factory (`createBookingsHooks`) and the operations each hook calls. */
@@ -79,9 +91,21 @@ type ScreensOf = Record<string, { block?: unknown; export?: unknown }>;
 /** The SDK the build reads manifests with: this repository's, wherever the packs are. */
 const SDK_ENTRY = fileURLToPath(new URL("../../packages/sdk/src/index.ts", import.meta.url));
 
+/** A view a pack declares for a screen, or its screen page (`key` is `<pack>.<view>`). */
+export interface DeclaredView {
+  pack: string;
+  key: string;
+  block: string;
+  export: string;
+}
+
 /** What the build reads of the packs: their declared screens and each one's gate fingerprint. */
 export interface PackScreens {
   screens: DeclaredScreen[];
+  /** Every view a screen can show, sorted by key. */
+  views: DeclaredView[];
+  /** The page a paired screen draws, or null when no pack declares one. */
+  page: DeclaredView | null;
   /** `screenGateFingerprint` of each pack that declares screens, by pack id. */
   fingerprints: Record<string, string>;
 }
@@ -93,7 +117,7 @@ export interface PackScreens {
  */
 export async function readPackScreens(root: string): Promise<PackScreens> {
   const ids = packIds(root);
-  if (!ids.length) return { screens: [], fingerprints: {} };
+  if (!ids.length) return { screens: [], views: [], page: null, fingerprints: {} };
   const { build } = await import("esbuild");
   const out = mkdtempSync(join(tmpdir(), "cos-screens-"));
   try {
@@ -121,6 +145,8 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
       screenGateFingerprint: (manifest: unknown) => string | null;
     };
     const screens: DeclaredScreen[] = [];
+    const views: DeclaredView[] = [];
+    const pages: DeclaredView[] = [];
     const fingerprints: Record<string, string> = {};
     for (const id of ids) {
       const module = (await import(pathToFileURL(join(out, `${id}.mjs`)).href)) as {
@@ -128,6 +154,8 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
           id?: string;
           screens?: ScreensOf;
           parts?: Record<string, { screens?: ScreensOf }>;
+          screenViews?: ScreensOf;
+          screenPage?: { block?: unknown; export?: unknown };
         };
       };
       const extension = module.default;
@@ -148,11 +176,33 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
           export: String(screen.export ?? ""),
         });
       }
+      for (const [key, view] of Object.entries(extension.screenViews ?? {})) {
+        views.push({
+          pack: id,
+          key: `${id}.${key}`,
+          block: String(view.block ?? ""),
+          export: String(view.export ?? ""),
+        });
+      }
+      if (extension.screenPage) {
+        pages.push({
+          pack: id,
+          key: `${id}.screenPage`,
+          block: String(extension.screenPage.block ?? ""),
+          export: String(extension.screenPage.export ?? ""),
+        });
+      }
       const fingerprint = sdk.screenGateFingerprint(sdk.withAllParts(sdk.toManifest(extension)));
       if (fingerprint) fingerprints[id] = fingerprint;
     }
     screens.sort((a, b) => `${a.pack}/${a.key}`.localeCompare(`${b.pack}/${b.key}`));
-    return { screens, fingerprints };
+    views.sort((a, b) => a.key.localeCompare(b.key));
+    if (pages.length > 1) {
+      throw new Error(
+        `More than one pack declares a screen page: ${pages.map((p) => p.pack).join(", ")}`,
+      );
+    }
+    return { screens, views, page: pages[0] ?? null, fingerprints };
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -182,6 +232,64 @@ export function exportsName(source: string, name: string): boolean {
     if (names.includes(name)) return true;
   }
   return false;
+}
+
+/**
+ * The file of a pack's web block that exports `name`, or an error naming what is missing (the
+ * block's folder, a web block of this pack, the export in one of its files).
+ */
+export function blockExportFile(
+  root: string,
+  what: string,
+  pack: string,
+  blockName: string,
+  name: string,
+): string {
+  const dir = join(root, "packs", pack, "blocks", blockName);
+  const meta = join(dir, "block.json");
+  if (!existsSync(meta)) {
+    throw new Error(
+      `${what}: no block ${blockName} (packs/${pack}/blocks/${blockName}/block.json)`,
+    );
+  }
+  const block = JSON.parse(readFileSync(meta, "utf8")) as {
+    pack?: string;
+    skin?: string;
+    files?: string[];
+  };
+  if (block.skin !== "web" || block.pack !== pack) {
+    throw new Error(`${what}: ${blockName} is not a web block of ${pack}`);
+  }
+  const files = (block.files ?? []).filter((f) => /\.tsx?$/.test(f)).map((f) => join(dir, f));
+  const file = files.find(
+    (path) => existsSync(path) && exportsName(readFileSync(path, "utf8"), name),
+  );
+  if (!file) throw new Error(`${what}: ${blockName} has no export ${name}`);
+  return file;
+}
+
+/** A view, or the screen page, found: its block's file. */
+export interface ResolvedView extends DeclaredView {
+  file: string;
+}
+
+export function resolveView(root: string, view: DeclaredView): ResolvedView {
+  const what = view.key.endsWith(".screenPage")
+    ? `Screen page of ${view.pack}`
+    : `Screen view ${view.key}`;
+  return { ...view, file: blockExportFile(root, what, view.pack, view.block, view.export) };
+}
+
+/** The views module for the browser: the page and each view, every one a lazy import. */
+export function viewsSource(views: readonly ResolvedView[], page: ResolvedView | null): string {
+  const load = (v: ResolvedView) =>
+    `() => import(${JSON.stringify(v.file)}).then((block) => block[${JSON.stringify(v.export)}])`;
+  const entries = views.map((v) => `  ${JSON.stringify(v.key)}: ${load(v)},`);
+  return (
+    "// Generated by screens-plugin.ts.\n" +
+    `export const SCREEN_VIEWS = {\n${entries.join("\n")}\n};\n` +
+    `export const SCREEN_PAGE = ${page ? load(page) : "null"};\n`
+  );
 }
 
 /**
@@ -216,7 +324,27 @@ export function resolveScreen(root: string, screen: DeclaredScreen): ResolvedScr
       `${name}: packs/${screen.pack}/client/index.ts exports no create…Hooks and …_HOOKS_CALL`,
     );
   }
-  return { ...screen, file, ...hooks };
+  return { ...screen, file, ownHeader: drawsPageHeader(file), ...hooks };
+}
+
+/**
+ * Whether a block's file, or a file of the same block it imports (its generated view), draws a
+ * `PageHeader`: one title per page, so the admin's page draws none around it.
+ */
+export function drawsPageHeader(file: string): boolean {
+  const dir = dirname(file);
+  const seen = new Set<string>();
+  const visit = (path: string): boolean => {
+    if (seen.has(path) || !existsSync(path)) return false;
+    seen.add(path);
+    const source = readFileSync(path, "utf8");
+    if (/<PageHeader\b/.test(source)) return true;
+    for (const [, spec] of source.matchAll(/^import[^;]*?from\s+"(\.\/[^"]+)"/gm)) {
+      if (spec && visit(join(dir, spec))) return true;
+    }
+    return false;
+  };
+  return visit(file);
 }
 
 type PackHooks = { client: string; createHooks: string; calls: string };
@@ -257,7 +385,11 @@ export function registrySource(screens: readonly ResolvedScreen[]): string {
       `createHooks: client[${JSON.stringify(s.createHooks)}], calls: client[${JSON.stringify(s.calls)}] }))`;
     return `  ${JSON.stringify(`${s.pack}/${s.key}`)}: ${load},`;
   });
-  return `// Generated by screens-plugin.ts.\nexport const SCREENS = {\n${entries.join("\n")}\n};\n`;
+  const own = screens.filter((s) => s.ownHeader).map((s) => `${s.pack}/${s.key}`);
+  return (
+    `// Generated by screens-plugin.ts.\nexport const SCREENS = {\n${entries.join("\n")}\n};\n` +
+    `export const OWN_HEADER = ${JSON.stringify(own)};\n`
+  );
 }
 
 /** Every declared screen, resolved; throws on the first one that cannot be (failing the build). */
@@ -329,11 +461,17 @@ export function bundleProblems(
 
 /** The Vite plugin. `root` is the repository's root. */
 export function packScreens(root: string): Plugin {
-  let read: Promise<{ screens: ResolvedScreen[]; fingerprints: Record<string, string> }> | null =
-    null;
+  let read: Promise<{
+    screens: ResolvedScreen[];
+    views: ResolvedView[];
+    page: ResolvedView | null;
+    fingerprints: Record<string, string>;
+  }> | null = null;
   const resolved = () =>
-    (read ??= readPackScreens(root).then(({ screens, fingerprints }) => ({
+    (read ??= readPackScreens(root).then(({ screens, views, page, fingerprints }) => ({
       screens: screens.map((screen) => resolveScreen(root, screen)),
+      views: views.map((view) => resolveView(root, view)),
+      page: page ? resolveView(root, page) : null,
       fingerprints,
     })));
   return {
@@ -341,14 +479,23 @@ export function packScreens(root: string): Plugin {
     resolveId(id) {
       if (id === SCREENS_MODULE) return RESOLVED;
       if (id === BUILT_MODULE) return RESOLVED_BUILT;
+      if (id === VIEWS_MODULE) return RESOLVED_VIEWS;
       return null;
     },
     async load(id) {
       if (id === RESOLVED_BUILT) return builtSource((await resolved()).fingerprints);
+      if (id === RESOLVED_VIEWS) {
+        // The screen's page is drawn in the browser only.
+        if (this.environment?.config.consumer === "server") {
+          return "export const SCREEN_VIEWS = {};\nexport const SCREEN_PAGE = null;\n";
+        }
+        const { views, page } = await resolved();
+        return viewsSource(views, page);
+      }
       if (id !== RESOLVED) return null;
       // No screen renders on the server: its build holds none of their code.
       if (this.environment?.config.consumer === "server") {
-        return "export const SCREENS = {};\nexport const PACK_HOOKS = {};\n";
+        return "export const SCREENS = {};\nexport const OWN_HEADER = [];\nexport const PACK_HOOKS = {};\n";
       }
       return registrySource((await resolved()).screens) + packHooksSource(allPackHooks(root));
     },

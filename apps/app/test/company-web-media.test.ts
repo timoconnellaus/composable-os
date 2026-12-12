@@ -12,7 +12,6 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { mediaStoreFor } from "../src/server/media.ts";
@@ -20,7 +19,7 @@ import { boundTestEnv, WEB_ORIGIN } from "./bound-env.ts";
 import { signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const EXT = `web${Date.now().toString(36)}`;
 const POST = `${EXT}.post`;
 let admin: ActingUser;

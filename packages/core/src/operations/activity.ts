@@ -8,7 +8,7 @@
 // locked row, its text read by `note.open`. Who may change, delete or lower a note is decided here
 // (ADR 0832): its author, or `notes:manage` (with `notes:sensitive` for a sensitive one), and a
 // level is changed and a note deleted by a person only.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { RECORD_FILES_PER_NOTE } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, type Kysely, type Selectable, sql } from "kysely";
 import { z } from "zod";
@@ -365,7 +365,7 @@ function activityOf(row: ActivityRow, links: Activity["links"]): Activity {
     type: row.type,
     subject: row.subject,
     body: row.body,
-    payload: JSON.parse(row.payload) as Record<string, unknown>,
+    payload: jsonColumn<Record<string, unknown>>(row.payload),
     occurredAt: row.occurred_at,
     authorUserId: row.author_user_id,
     authorName: row.author_name,
@@ -383,7 +383,7 @@ function activityOf(row: ActivityRow, links: Activity["links"]): Activity {
     ...(row.level !== "staff" ? { level: row.level } : {}),
     ...(row.kind_id && row.kind_name ? { kind: { id: row.kind_id, name: row.kind_name } } : {}),
     ...(row.type === "note"
-      ? { sections: row.sections ? (JSON.parse(row.sections) as FilledSection[]) : null }
+      ? { sections: row.sections ? jsonColumn<FilledSection[]>(row.sections) : null }
       : {}),
   };
 }
@@ -615,7 +615,7 @@ async function queueAttachFiles(
     );
   }
   const since = new Date(Date.parse(ctx.now) - STAGED_FILE_HOURS * 3_600_000).toISOString();
-  const waiting = sql<boolean>`note_id IS NULL AND uploaded_by = ${ctx.user.id} AND created_at >= ${since} AND id IN (SELECT value FROM json_each(${JSON.stringify(files)}))`;
+  const waiting = sql<boolean>`note_id IS NULL AND uploaded_by = ${ctx.user.id} AND created_at >= ${since} AND id IN ${jsonList(files)}`;
   const found = await ctx.db
     .selectFrom("core_record_file")
     .select(sql<number>`count(*)`.as("n"))
@@ -919,7 +919,11 @@ export const activityUpdate = defineOperation({
           ...(level !== beforeLevel ? { level } : {}),
           ...(kind && kindId !== beforeKindId
             ? // Evidence is copied from the kind at write and never taken away (step 7).
-              { kind_id: kindId, evidence: sql<0 | 1>`max(evidence, ${kind.evidence ? 1 : 0})` }
+              {
+                kind_id: kindId,
+                // A kind with evidence sets it; one without leaves it as it was.
+                evidence: kind.evidence ? 1 : sql<0 | 1>`evidence`,
+              }
             : {}),
           ...(sections !== undefined
             ? { sections: sections ? JSON.stringify(sections) : null }

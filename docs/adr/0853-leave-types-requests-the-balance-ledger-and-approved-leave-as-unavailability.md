@@ -123,3 +123,12 @@ business to confirm with its accountant.
   update under a race.
 - **Putting the person back on their shifts when approved leave is cancelled**: the shifts may have
   been taken by someone else meanwhile; the rosterers decide.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Its triggers are ported to PL/pgSQL with the same rule codes.
+Postgres fires triggers recursively, so a ported trigger guards its re-entry with
+`pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
+(`packages/db/postgres/README.md`, "Porting a trigger"). D1's own limits no longer bind; the bounds
+set from them stay in the code as they are.

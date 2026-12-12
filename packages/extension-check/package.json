@@ -14,13 +14,15 @@
     "./untested": "./src/untested.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "@composable-os/core": "workspace:*",
     "@composable-os/db": "workspace:*",
     "@composable-os/sdk": "workspace:*",
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-socket": "0.3.2",
     "esbuild": "0.28.2",
     "kysely": "0.29.8",
     "sucrase": "3.35.0",

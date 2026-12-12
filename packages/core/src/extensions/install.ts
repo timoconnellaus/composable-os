@@ -1,9 +1,9 @@
 // Checking and installing extensions (ADR 0025). `checkExtension` is `extension.check`;
 // `installExtension` is the one path that makes a version live, used by extension.install,
 // extension.rollback and (stage 3b) extension.approve. Both run inside an operation handler: the
-// install's DDL, state rows and audit commit in the operation's single D1 batch.
+// install's DDL, state rows and audit commit in the operation's single batch.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type ExtensionManifest,
   type ManifestIssue,
@@ -15,7 +15,7 @@ import {
   validateManifest,
   waitingPacks,
 } from "@composable-os/sdk";
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
@@ -324,7 +324,7 @@ async function tieredPacks(
   const packs = new Map<string, TieredPack>();
   for (const row of rows) {
     try {
-      const parsed = JSON.parse(row.manifest) as { objects?: Record<string, unknown> };
+      const parsed = jsonColumn(row.manifest) as { objects?: Record<string, unknown> };
       packs.set(row.id, {
         id: row.id,
         tier: tierOf(parsed),
@@ -353,7 +353,7 @@ async function roleIssues(
     .execute();
   const installed = rows.flatMap((row): RolePack[] => {
     try {
-      const parsed = JSON.parse(row.manifest) as RolePack;
+      const parsed = jsonColumn(row.manifest) as RolePack;
       return parsed.roles ? [{ ...parsed, id: row.id }] : [];
     } catch {
       return [];
@@ -812,9 +812,9 @@ async function storedFeatures(db: Kysely<CoreDatabase>, id: string): Promise<str
 }
 
 /** A JSON array of strings from a column, or empty. */
-function jsonList(text: string | null | undefined): string[] {
+function jsonList(text: unknown): string[] {
   try {
-    const value = JSON.parse(text ?? "[]") as unknown;
+    const value = jsonColumn(text ?? "[]") as unknown;
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
   } catch {
     return [];
@@ -866,24 +866,32 @@ async function roleJoinsOf(
   let before: Record<string, unknown> = {};
   try {
     if (previous?.status === "active") {
-      before = (JSON.parse(previous.manifest) as { roles?: Record<string, unknown> }).roles ?? {};
+      before = (jsonColumn(previous.manifest) as { roles?: Record<string, unknown> }).roles ?? {};
     }
   } catch {
     before = {};
   }
   const keys = Object.keys(manifest.roles ?? {}).filter((key) => !Object.hasOwn(before, key));
   if (!keys.length) return [];
+  // By pack role, summed here by the role's key (what follows its first "."), which both
+  // databases group alike.
   const rows = await db
     .selectFrom("core_user")
-    .select(sql<string>`substr(pack_role, instr(pack_role, '.') + 1)`.as("key"))
+    .select("pack_role")
     .select((eb) => eb.fn.countAll<number>().as("holders"))
     .where("kind", "=", "human")
     .where("deactivated_at", "is", null)
     .where("pack_role", "is not", null)
-    .groupBy("key")
+    .groupBy("pack_role")
     .execute();
+  const byKey = new Map<string, number>();
+  for (const row of rows) {
+    const role = row.pack_role ?? "";
+    const roleKey = role.slice(role.indexOf(".") + 1);
+    byKey.set(roleKey, (byKey.get(roleKey) ?? 0) + Number(row.holders));
+  }
   return keys.flatMap((key) => {
-    const holders = Number(rows.find((r) => r.key === key)?.holders ?? 0);
+    const holders = byKey.get(key) ?? 0;
     const label = manifest.roles?.[key]?.label ?? key;
     return holders > 0 ? [{ key, label, holders }] : [];
   });
@@ -1155,7 +1163,7 @@ export async function reconcileWaiting(
   for (const row of rows) {
     let declared: ExtensionManifest;
     try {
-      declared = JSON.parse(row.declared as string) as ExtensionManifest;
+      declared = jsonColumn(row.declared as string) as ExtensionManifest;
     } catch {
       continue;
     }

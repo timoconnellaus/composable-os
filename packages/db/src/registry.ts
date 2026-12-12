@@ -1,4 +1,4 @@
-// The registry of a host that serves many clients (stage 66 step 3, ADR 0613): the host's own D1
+// The registry of a host that serves many clients (stage 66 step 3, ADR 0613): the host's own
 // database (the REGISTRY binding) of its clients, their hostnames, settings and secrets. Its
 // migrations are `registry-migrations/`, beside the host's. This module reads it; only the
 // operator writes it, through `cos` (stage 66 step 7).
@@ -11,6 +11,7 @@ import type { Product } from "@composable-os/products";
 // CLI never relies on it: it passes the products of the release it works against.
 import { PRODUCT_IDS, productById } from "@composable-os/products/built";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
 export const REGISTRY_MIGRATIONS_TABLE = "registry_migrations";
@@ -433,6 +434,12 @@ export function buildMonthlyUsdProblem(value: string): string | null {
 export interface SettingContext {
   ownHostnames?: readonly string[];
   /**
+   * The client's hostnames cos-app serves (staff, desk and preview), verified or not: the host's
+   * own addresses, never an allowed origin, wherever they are (on the fleet's domain or, since
+   * stage 67 step 13, on the client's own).
+   */
+  appHostnames?: readonly string[];
+  /**
    * The ids of the products a client may name: the release's (its client kit's `products.json`,
    * which `cos` reads; stage 92 Part B). Absent: the products this build carries.
    */
@@ -447,7 +454,8 @@ const isUnderDomain = (host: string, domain: string) =>
 /** A native app's sign-in redirect's one shape: `<scheme>://staff-sign-in` (client-repo.ts). */
 const APP_REDIRECT = /^([a-z][a-z0-9+.-]{1,40}):\/\/staff-sign-in$/;
 /** The command-line tools' loopback sign-in (`cos … import`, ADR 0470): any port is allowed. */
-const LOOPBACK_REDIRECTS = ["http://127.0.0.1/cos-sign-in", "http://[::1]/cos-sign-in"];
+/** `cos … import`'s sign-in redirects (ADR 0455): every client allows them (issue #879). */
+export const LOOPBACK_REDIRECTS = ["http://127.0.0.1/cos-sign-in", "http://[::1]/cos-sign-in"];
 const NOT_APP_SCHEMES = new Set([
   "http",
   "https",
@@ -506,16 +514,21 @@ export const OPERATOR_SETTINGS: Readonly<
       for (const entry of entries) {
         const origin = httpsOrigin(entry);
         if (!origin) return `${entry} is not an https origin with nothing after it`;
-        // Nothing under the fleet's registrable domain, the client's own staff hostname included:
-        // a sibling there is another client's or the fleet's, and the host drops every such
-        // origin from a client's environment (`withoutFleetOrigins`, stage 66 step 8, ADR 0619),
-        // so the registry never holds one either. Without the fleet's domain this cannot be
-        // checked, so it is refused: the write fails closed (review of #552, S-R1).
+        // Nothing under the fleet's registrable domain: a sibling there is another client's or
+        // the fleet's, and the host drops every such origin from a client's environment
+        // (`withoutFleetOrigins`, stage 66 step 8, ADR 0619), so the registry never holds one
+        // either. Without the fleet's domain this cannot be checked, so it is refused: the write
+        // fails closed (review of #552, S-R1). Nor any hostname of the client's that the host
+        // serves (staff, desk, preview), which since stage 67 step 13 may be on the client's own
+        // domain: it is the host's own address, not the client's site, and dropped the same way.
         if (!context.fleetDomain) {
           return "the fleet's domain is needed to check an allowed origin, and none was given";
         }
         if (isUnderDomain(new URL(origin).hostname, context.fleetDomain)) {
           return `${entry} is under the fleet's domain: an allowed origin is the client's own site, never a hostname of the fleet's`;
+        }
+        if ((context.appHostnames ?? []).includes(new URL(origin).hostname)) {
+          return `${entry} is the client's own staff, desk or preview hostname, which the host serves: an allowed origin is the client's own site`;
         }
       }
       return null;
@@ -811,7 +824,8 @@ const STAMP_SQL = "SELECT value, nonce FROM registry_meta WHERE key = 'version'"
 
 const NO_STAMP = "The registry has no version stamp: its migrations have not run";
 
-function stampOf(row: { value: number; nonce: string } | null | undefined): {
+/** A stamp row as `RegistrySnapshot.stamp` says it (`<n>:<nonce>`); throws with no row. */
+export function stampOf(row: { value: number; nonce: string } | null | undefined): {
   version: number;
   stamp: string;
 } {
@@ -820,12 +834,12 @@ function stampOf(row: { value: number; nonce: string } | null | undefined): {
 }
 
 /** The registry's change counter: one row read. */
-export async function readRegistryVersion(registry: D1Database): Promise<number> {
+export async function readRegistryVersion(registry: RegistryStatements): Promise<number> {
   return stampOf(await registry.prepare(STAMP_SQL).first()).version;
 }
 
 /** The registry's stamp (`RegistrySnapshot.stamp`): one row read. */
-export async function readRegistryStamp(registry: D1Database): Promise<string> {
+export async function readRegistryStamp(registry: RegistryStatements): Promise<string> {
   return stampOf(await registry.prepare(STAMP_SQL).first()).stamp;
 }
 
@@ -838,35 +852,33 @@ interface ClientRow {
   location_hint: string | null;
   schema_version: number | null;
   secret_generation: string | null;
-  imported: number;
+  imported: number | boolean;
 }
 
 /**
- * The whole registry in one batch of five statements, whatever the number of clients: no
- * statement binds a parameter or joins a compound SELECT, so D1's limits (100 bound parameters,
- * 5 terms a compound SELECT, 1,000 statements an invocation) hold with any number. A batch is one
- * transaction, so the stamp is the stamp of the rows read with it. A row the code would not
- * accept is left out and named in `problems`.
+ * The registry's five reads as rows, from the Postgres registry (`readPostgresRegistry`,
+ * postgres-fleet.ts): what `registrySnapshotOf` reads. A flag is a boolean (or 0 or 1).
  */
-export async function readRegistry(registry: D1Database): Promise<RegistrySnapshot> {
-  const [meta, clients, settings, hostnames, senders] = await registry.batch([
-    registry.prepare(STAMP_SQL),
-    registry.prepare(
-      "SELECT id, environment, status, tier, repository, location_hint, schema_version, secret_generation, imported FROM registry_clients",
-    ),
-    registry.prepare("SELECT client, name, value FROM registry_settings"),
-    registry.prepare(
-      "SELECT hostname, client, surface, verified, is_primary FROM registry_hostnames",
-    ),
-    registry.prepare("SELECT domain, client, verified FROM registry_sender_domains"),
-  ]);
-  const { version, stamp } = stampOf(
-    meta?.results[0] as { value: number; nonce: string } | undefined,
-  );
+export interface RegistryRows {
+  meta: { value: number; nonce: string } | null | undefined;
+  clients: readonly unknown[];
+  settings: readonly unknown[];
+  hostnames: readonly unknown[];
+  senders: readonly unknown[];
+}
+
+/** A flag as SQLite (0 or 1) or Postgres (a boolean) gives it. */
+function isSet(value: unknown): boolean {
+  return value === true || Number(value) === 1;
+}
+
+/** The registry's snapshot from its rows, read as one consistent read. */
+export function registrySnapshotOf(rows: RegistryRows): RegistrySnapshot {
+  const { version, stamp } = stampOf(rows.meta);
   const problems: string[] = [];
 
   const clientMap = new Map<ClientId, ClientRecord>();
-  for (const row of (clients?.results ?? []) as unknown as ClientRow[]) {
+  for (const row of rows.clients as ClientRow[]) {
     const problem = clientIdProblem(row.id);
     if (problem) {
       problems.push(`client ${JSON.stringify(row.id)} left out: ${problem}`);
@@ -885,12 +897,12 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
         typeof row.secret_generation === "string" && /^[0-9a-f]{32}$/.test(row.secret_generation)
           ? row.secret_generation
           : null,
-      imported: Number(row.imported) === 1,
+      imported: isSet(row.imported),
     });
   }
 
   const settingMap = new Map<ClientId, Record<string, string>>();
-  for (const row of (settings?.results ?? []) as {
+  for (const row of rows.settings as {
     client: string;
     name: string;
     value: string;
@@ -907,12 +919,12 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
 
   const hostnameMap = new Map<string, HostnameRecord>();
   const unverified = new Set<string>();
-  for (const row of (hostnames?.results ?? []) as {
+  for (const row of rows.hostnames as {
     hostname: string;
     client: string;
     surface: string;
-    verified: number;
-    is_primary: number;
+    verified: number | boolean;
+    is_primary: number | boolean;
   }[]) {
     if (!isClientId(row.client) || !clientMap.has(row.client)) continue;
     if (canonicalHostname(row.hostname) !== row.hostname) {
@@ -921,7 +933,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
       );
       continue;
     }
-    if (Number(row.verified) !== 1) {
+    if (!isSet(row.verified)) {
       unverified.add(row.hostname);
       continue;
     }
@@ -929,7 +941,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
       hostname: row.hostname,
       client: row.client,
       surface: row.surface as HostnameSurface,
-      primary: Number(row.is_primary) === 1,
+      primary: isSet(row.is_primary),
     });
   }
 
@@ -971,11 +983,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
     hostnames: hostnameMap,
     unverified,
     addresses: addressMap,
-    senderDomains: readSenderDomains(
-      (senders?.results ?? []) as SenderDomainRow[],
-      clientMap,
-      problems,
-    ),
+    senderDomains: readSenderDomains(rows.senders as SenderDomainRow[], clientMap, problems),
     problems,
   };
 }
@@ -985,7 +993,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
 interface SenderDomainRow {
   domain: string;
   client: string;
-  verified: number;
+  verified: number | boolean;
 }
 
 /**
@@ -1023,7 +1031,7 @@ function readSenderDomains(
       );
       continue;
     }
-    rowsKept.push({ domain: row.domain, client: row.client, verified: Number(row.verified) === 1 });
+    rowsKept.push({ domain: row.domain, client: row.client, verified: isSet(row.verified) });
   }
   const shared = new Set<string>();
   for (const one of rowsKept) {

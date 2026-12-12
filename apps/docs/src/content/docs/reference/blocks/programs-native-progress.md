@@ -1,10 +1,10 @@
 ---
 title: "programs-native-progress"
-description: "History and progress, for the mobile app (stage 41): sessions done per program, and per exercise the sets and bests the host worked out; pressing an exercise shows its sets."
+description: "A person's progress, for the mobile app (stage 41; its look stage 96 step 10): sessions done of those planned, this week's, and per exercise the best the host worked out; pressing an exercise shows its trend and each day's heaviest set."
 editUrl: false
 ---
 
-History and progress, for the mobile app (stage 41): sessions done per program, and per exercise the sets and bests the host worked out; pressing an exercise shows its sets.
+A person's progress, for the mobile app (stage 41; its look stage 96 step 10): sessions done of those planned, this week's, and per exercise the best the host worked out; pressing an exercise shows its trend and each day's heaviest set. The views are generated from the design (design/apps/gym.figcraft#106465, #106466); this file holds their data: the host's reads (x.programs.progress, x.programs.history, the person's sessions this week), nothing worked out here that the host decides.
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-progress.png" alt="programs-native-progress, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 

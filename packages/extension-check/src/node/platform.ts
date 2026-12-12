@@ -1,5 +1,5 @@
 // Where the platform's source is, for a check run outside a deployment: the SDK the extension is
-// written against and the core migrations its dry-run reconcile needs. In a checkout of the
+// written against and the Postgres baseline its dry-run reconcile needs. In a checkout of the
 // Composable OS repository, found by walking up from the extension's directory; in a client repo
 // (stage 24), the copies the installed `cos` carries (`dist/platform/`, its own version's).
 import { createHash } from "node:crypto";
@@ -13,17 +13,17 @@ export interface Platform {
   root: string;
   /** packages/sdk/src: `index.ts` is the SDK's entry. */
   sdkSrc: string;
-  /** packages/db/migrations: the core schema, as numbered .sql files. */
-  migrations: string;
+  /** packages/db/postgres: the core schema on Postgres (the baseline). */
+  postgres: string;
 }
 
 export function findPlatform(from: string): Platform | null {
   let dir = resolve(from);
   for (;;) {
     const sdkSrc = join(dir, "packages", "sdk", "src");
-    const migrations = join(dir, "packages", "db", "migrations");
-    if (existsSync(join(sdkSrc, "index.ts")) && existsSync(migrations)) {
-      return { root: dir, sdkSrc, migrations };
+    const postgres = join(dir, "packages", "db", "postgres");
+    if (existsSync(join(sdkSrc, "index.ts")) && isBaseline(postgres)) {
+      return { root: dir, sdkSrc, postgres };
     }
     const up = dirname(dir);
     if (up === dir) return bundledPlatform();
@@ -31,16 +31,17 @@ export function findPlatform(from: string): Platform | null {
   }
 }
 
-/** The SDK source and migrations bundled with the installed CLI (packages/create-composable-os). */
+/** The SDK source and the baseline bundled with the installed CLI (packages/create-composable-os). */
 function bundledPlatform(): Platform | null {
   const here = dirname(fileURLToPath(import.meta.url));
   for (const root of [join(here, "platform"), join(here, "..", "platform")]) {
     const sdkSrc = join(root, "sdk");
-    const migrations = join(root, "migrations");
-    if (existsSync(join(sdkSrc, "index.ts")) && existsSync(migrations)) {
+    if (existsSync(join(sdkSrc, "index.ts")) && isBaseline(join(root, "postgres"))) {
       // Installed, the CLI is under node_modules, where TypeScript treats sources as a library's
       // and emits no declarations for them: the type check works on a copy outside it.
-      if (!root.split(sep).includes("node_modules")) return { root, sdkSrc, migrations };
+      if (!root.split(sep).includes("node_modules")) {
+        return { root, sdkSrc, postgres: join(root, "postgres") };
+      }
       const copy = join(
         tmpdir(),
         `cos-platform-${createHash("sha256").update(root).digest("hex").slice(0, 16)}`,
@@ -52,8 +53,17 @@ function bundledPlatform(): Platform | null {
         const zod = dirname(createRequire(import.meta.url).resolve("zod/package.json"));
         symlinkSync(zod, join(copy, "node_modules", "zod"), "dir");
       }
-      return { root: copy, sdkSrc: join(copy, "sdk"), migrations: join(copy, "migrations") };
+      return {
+        root: copy,
+        sdkSrc: join(copy, "sdk"),
+        postgres: join(copy, "postgres"),
+      };
     }
   }
   return null;
+}
+
+/** Whether `dir` holds the Postgres baseline. */
+function isBaseline(dir: string): boolean {
+  return existsSync(join(dir, "baseline.sql"));
 }

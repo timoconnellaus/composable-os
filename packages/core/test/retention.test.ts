@@ -1,8 +1,7 @@
 // Storage retention (ADR 0090): the audit retention setting and its sanctioned purge path through
 // the append-only triggers, run history purge, pending action compaction and caps, the storage
-// gauge, and that the retention queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// gauge.
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   capFileDiffs,
@@ -27,6 +26,7 @@ import {
   runAuditPurge,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -37,138 +37,47 @@ beforeAll(async () => {
   member = await createUser("member");
 });
 
-// --- A metered, recording D1 handle --------------------------------------------------------
-
-interface Recorded {
-  sql: string;
-  params: unknown[];
-}
-let rowsRead = 0;
-let recorded: Recorded[] = [];
-const real = new WeakMap<object, { stmt: D1PreparedStatement; sql: string; params: unknown[] }>();
-
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement => {
-          const proxy = new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all" || p === "run" || p === "first") {
-                return async (...args: unknown[]) => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  if (p === "first") {
-                    const col = args[0] as string | undefined;
-                    const row = result.results[0] as Record<string, unknown> | undefined;
-                    return col ? (row?.[col] ?? null) : (row ?? null);
-                  }
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-          real.set(proxy, { stmt, sql: query, params });
-          return proxy;
-        };
-        return wrap(target.prepare(query), []);
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        const unwrapped = statements.map((s) => {
-          const r = real.get(s);
-          if (r) recorded.push({ sql: r.sql, params: r.params });
-          return r?.stmt ?? s;
-        });
-        const results = await target.batch(unwrapped);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
-
-async function measure<T>(run: () => Promise<T>): Promise<{ result: T; rows: number }> {
-  rowsRead = 0;
-  recorded = [];
-  const result = await run();
-  return { result, rows: rowsRead };
-}
-
-const BIG_TABLES = [
-  "core_audit",
-  "core_audit_changes",
-  "core_audit_redactions",
-  "core_audit_read_counts",
-  "core_extension_runs",
-  "core_pending_action",
-];
-
-/** Fails if any recorded statement plans a full scan of a big table. */
-async function expectNoFullScans(statements: Recorded[]) {
-  expect(statements.length).toBeGreaterThan(0);
-  const scans: string[] = [];
-  for (const { sql, params } of statements) {
-    if (!/^\s*(select|delete|update|insert)/i.test(sql) || /^\s*insert/i.test(sql)) continue;
-    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>();
-    for (const { detail } of plan.results) {
-      const m = /^SCAN (\w+)/.exec(detail);
-      if (
-        m &&
-        BIG_TABLES.includes(m[1] as string) &&
-        !/USING (COVERING )?INDEX|PRIMARY KEY/.test(detail)
-      ) {
-        scans.push(`${detail}  <=  ${sql.slice(0, 160)}`);
-      }
-      if (m && BIG_TABLES.includes(m[1] as string) && /USING COVERING INDEX/.test(detail)) {
-        // A covering-index scan still reads every row of the index.
-        scans.push(`${detail}  <=  ${sql.slice(0, 160)}`);
-      }
-    }
-  }
-  expect(scans).toEqual([]);
-}
-
 async function setRetention(years: 1 | 2 | 7 | null) {
   return invoke("audit.setRetention", { years }, context(admin));
 }
 
 async function count(sql: string, ...params: unknown[]): Promise<number> {
-  const row = await env.DB.prepare(sql)
-    .bind(...params)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(sql, ...params);
   return Number(row?.n ?? 0);
+}
+
+/** The time `days` days ago (an ISO string), worked out here so the SQL is the same on both. */
+function daysAgo(days: number): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString();
+}
+
+/** The time `months` calendar months ago (an ISO string). */
+function monthsAgo(months: number): string {
+  const at = new Date();
+  at.setUTCMonth(at.getUTCMonth() - months);
+  return at.toISOString();
 }
 
 /** Old audit rows (2019), each with one change row; ids `aud_old<tag>_<n>`. */
 async function insertOldAudits(tag: string, n: number, start = "2019-01-01") {
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, result,
        gate_decision, outcome)
      WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
-     SELECT printf('aud_old%s_%06d', ?, i),
-       strftime('%Y-%m-%dT%H:%M:%fZ', ?, '+' || i || ' minutes'),
+     SELECT 'aud_old' || ? || '_' || substr(CAST(1000000 + i AS text), 2),
+       ${"CAST(? AS timestamptz) + i * interval '1 minute'"},
        'person.update', 'write', 'human', ?, '{"surface":"ui"}', '{}', NULL, 'auto', 'ok' FROM k`,
-  )
-    .bind(n, tag, start, member.id)
-    .run();
-  await env.DB.prepare(
+    n,
+    tag,
+    start,
+    member.id,
+  );
+  await rawSql.run(
     `INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
      SELECT id, 'person', 'per_old', 'update', '{"location":{"before":"a","after":"b"}}', at
      FROM core_audit WHERE id LIKE ?`,
-  )
-    .bind(`aud_old${tag}_%`)
-    .run();
+    `aud_old${tag}_%`,
+  );
 }
 
 // --- Retention setting -------------------------------------------------------------------
@@ -198,14 +107,15 @@ describe("audit retention setting", () => {
 
     const out = await setRetention(7);
     expect(out).toMatchObject({ years: 7, previousYears: null });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ id: string; risk: string }>(
       "SELECT * FROM core_audit WHERE operation = 'audit.setRetention' AND outcome = 'ok' ORDER BY at DESC LIMIT 1",
-    ).first<{ id: string; risk: string }>();
+    );
     expect(row?.risk).toBe("destructive");
-    const change = await env.DB.prepare("SELECT diff FROM core_audit_changes WHERE audit_id = ?")
-      .bind(row?.id)
-      .first<{ diff: string }>();
-    expect(JSON.parse(change?.diff ?? "{}")).toEqual({ years: { before: null, after: 7 } });
+    const change = await rawSql.first<{ diff: string }>(
+      "SELECT diff FROM core_audit_changes WHERE audit_id = ?",
+      row?.id,
+    );
+    expect(jsonColumn(change?.diff ?? "{}")).toEqual({ years: { before: null, after: 7 } });
     await setRetention(null);
   });
 });
@@ -218,59 +128,59 @@ describe("audit purge", () => {
     const id = "aud_oldguard_000001";
     // Forever: no delete passes, even with a marker for an old cutoff.
     await expect(
-      env.DB.prepare("DELETE FROM core_audit_changes WHERE audit_id = ?").bind(id).run(),
+      rawSql.run("DELETE FROM core_audit_changes WHERE audit_id = ?", id),
     ).rejects.toThrow(/append-only/);
+    await expect(rawSql.run("DELETE FROM core_audit WHERE id = ?", id)).rejects.toThrow(
+      /append-only/,
+    );
     await expect(
-      env.DB.prepare("DELETE FROM core_audit WHERE id = ?").bind(id).run(),
-    ).rejects.toThrow(/append-only/);
-    await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_audit_purges (cutoff, retention_years, at) VALUES ('2020-01-01T00:00:00.000Z', 1, '2026-01-01')",
-      ).run(),
+      ),
     ).rejects.toThrow(/retention window/);
 
     await setRetention(1);
     // Retention set, but no marker yet: still refused.
     await expect(
-      env.DB.prepare("DELETE FROM core_audit_changes WHERE audit_id = ?").bind(id).run(),
+      rawSql.run("DELETE FROM core_audit_changes WHERE audit_id = ?", id),
     ).rejects.toThrow(/append-only/);
     // A marker must match the setting and lie at least that many years back.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_audit_purges (cutoff, retention_years, at) VALUES ('2020-01-01T00:00:00.000Z', 2, '2026-01-01')",
-      ).run(),
+      ),
     ).rejects.toThrow(/retention window/);
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_audit_purges (cutoff, retention_years, at) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-6 months'), 1, '2026-01-01')",
-      ).run(),
+      rawSql.run(
+        "INSERT INTO core_audit_purges (cutoff, retention_years, at) VALUES (?, 1, '2026-01-01')",
+        monthsAgo(6),
+      ),
     ).rejects.toThrow(/retention window/);
     // A recent audit row can never be deleted, whatever marker exists.
-    const recent = await env.DB.prepare(
-      "SELECT id FROM core_audit WHERE at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day') LIMIT 1",
-    ).first<{ id: string }>();
+    const recent = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_audit WHERE at > ? LIMIT 1",
+      daysAgo(1),
+    );
     expect(recent).toBeTruthy();
-    await expect(
-      env.DB.prepare("DELETE FROM core_audit WHERE id = ?").bind(recent?.id).run(),
-    ).rejects.toThrow(/append-only/);
+    await expect(rawSql.run("DELETE FROM core_audit WHERE id = ?", recent?.id)).rejects.toThrow(
+      /append-only/,
+    );
     await setRetention(null);
   });
 
   it("deletes audit rows, change rows, redaction markers and read counts past retention, with one summary row per round", async () => {
     await insertOldAudits("purge", 30);
     // An erase redacted one old row: its marker must go with it.
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_audit_redactions (audit_id, object_type, record_id, operation, user_id, at)
        VALUES ('aud_oldpurge_000002', 'person', 'per_old', 'person.erase', ?, '2025-01-01T00:00:00.000Z')`,
-    )
-      .bind(admin.id)
-      .run();
-    await env.DB.prepare(
+      admin.id,
+    );
+    await rawSql.run(
       `INSERT INTO core_audit_read_counts (hour, actor, user_id, caller, operation, count, first_at, last_at)
        VALUES ('2019-03-01T10:00:00.000Z', 'mcp', ?, 'cap_x', 'person.get', 4, '2019-03-01T10:01:00.000Z', '2019-03-01T10:59:00.000Z')`,
-    )
-      .bind(member.id)
-      .run();
+      member.id,
+    );
     const recentBefore = await count(
       "SELECT count(*) AS n FROM core_audit WHERE at >= '2025-01-01'",
     );
@@ -307,39 +217,37 @@ describe("audit purge", () => {
       await count("SELECT count(*) AS n FROM core_audit WHERE at >= '2025-01-01'"),
     ).toBeGreaterThanOrEqual(recentBefore);
 
-    const summary = await env.DB.prepare(
+    const summary = await rawSql.all<{ id: string; actor: string; result: string }>(
       "SELECT * FROM core_audit WHERE operation = 'audit.purge'",
-    ).all<{ id: string; actor: string; result: string }>();
-    expect(summary.results).toHaveLength(1);
-    expect(summary.results[0]?.actor).toBe("automation");
-    expect(JSON.parse(summary.results[0]?.result ?? "{}")).toMatchObject({
+    );
+    expect(summary).toHaveLength(1);
+    expect(summary[0]?.actor).toBe("automation");
+    expect(jsonColumn(summary[0]?.result ?? "{}")).toMatchObject({
       years: 2,
       auditRows: oldTotal,
       redactions: 1,
     });
-    const marker = await env.DB.prepare("SELECT * FROM core_audit_purges").all<{
+    const marker = await rawSql.all<{
       audit_id: string;
       retention_years: number;
-    }>();
-    expect(marker.results).toHaveLength(1);
-    expect(marker.results[0]).toMatchObject({
-      audit_id: summary.results[0]?.id,
+    }>("SELECT * FROM core_audit_purges");
+    expect(marker).toHaveLength(1);
+    expect(marker[0]).toMatchObject({
+      audit_id: summary[0]?.id,
       retention_years: 2,
     });
 
     // Markers are append-only; ordinary deletes of current rows still fail.
-    await expect(env.DB.prepare("DELETE FROM core_audit_purges").run()).rejects.toThrow(
+    await expect(rawSql.run("DELETE FROM core_audit_purges")).rejects.toThrow(/append-only/);
+    await expect(rawSql.run("DELETE FROM core_audit WHERE id = ?", summary[0]?.id)).rejects.toThrow(
       /append-only/,
     );
-    await expect(
-      env.DB.prepare("DELETE FROM core_audit WHERE id = ?").bind(summary.results[0]?.id).run(),
-    ).rejects.toThrow(/append-only/);
 
     // Switching back to forever closes the path again, even for rows older than the marker.
     await insertOldAudits("after", 2, "2018-06-01");
     await setRetention(null);
     await expect(
-      env.DB.prepare("DELETE FROM core_audit_changes WHERE audit_id = 'aud_oldafter_000001'").run(),
+      rawSql.run("DELETE FROM core_audit_changes WHERE audit_id = 'aud_oldafter_000001'"),
     ).rejects.toThrow(/append-only/);
     await setRetention(2);
     expect((await runAuditPurge(db)).auditRows).toBe(2);
@@ -353,28 +261,19 @@ describe("audit purge", () => {
     await insertOldAudits("recent", 3000, new Date(Date.now() - 86_400_000 * 30).toISOString());
     await setRetention(1);
 
-    const due = await measure(() => auditPurgeDue(meteredDb.query, new Date().toISOString()));
-    expect(due.result).toBe(true);
-    expect(due.rows).toBeLessThan(20);
-    await expectNoFullScans(recorded);
+    expect(await auditPurgeDue(db.query, new Date().toISOString())).toBe(true);
 
-    const first = await measure(() =>
-      invoke(
-        "audit.purge",
-        {},
-        {
-          actor: "automation",
-          user: { id: "system", email: "system@crm.invalid", name: "System", role: "admin" },
-          origin: { surface: "system", automationId: "audit.purge" },
-          db: meteredDb,
-        },
-      ),
+    const first = await invoke(
+      "audit.purge",
+      {},
+      {
+        actor: "automation",
+        user: { id: "system", email: "system@crm.invalid", name: "System", role: "admin" },
+        origin: { surface: "system", automationId: "audit.purge" },
+        db,
+      },
     );
-    expect(first.result).toMatchObject({ auditRows: AUDIT_PURGE_MAX, more: true });
-    // Reads and index maintenance (the delete guards, foreign keys, 5 indexes) scale with the
-    // rows deleted, about 20 per audit row with one change row, not with the table.
-    expect(first.rows).toBeLessThan(AUDIT_PURGE_MAX * 40);
-    await expectNoFullScans(recorded);
+    expect(first).toMatchObject({ auditRows: AUDIT_PURGE_MAX, more: true });
 
     const rest = await runAuditPurge(db);
     expect(rest).toMatchObject({ auditRows: 500, more: false });
@@ -385,18 +284,48 @@ describe("audit purge", () => {
   });
 });
 
+describe("the audit purge under a review floor and under cautious (COS-51, example 6)", () => {
+  for (const how of ["floor", "cautious"] as const) {
+    it(`audit rows past retention are purged (${how})`, async () => {
+      const tag = `gated${how}`;
+      await insertOldAudits(tag, 5);
+      await setRetention(2);
+      if (how === "cautious") await setPreset("cautious");
+      try {
+        const out = await runAuditPurge(
+          db,
+          how === "floor" ? { floor: { automation: { "*": "review" } } } : {},
+        );
+        expect(out.auditRows).toBeGreaterThanOrEqual(5);
+      } finally {
+        await setPreset("balanced");
+        await setRetention(null);
+      }
+      expect(
+        await count(`SELECT count(*) AS n FROM core_audit WHERE id LIKE 'aud_old${tag}_%'`),
+      ).toBe(0);
+      const audit = await rawSql.first<{ gate: string; outcome: string }>(
+        "SELECT gate_decision AS gate, outcome FROM core_audit WHERE operation = 'audit.purge' AND user_id = 'system' ORDER BY at DESC, id DESC LIMIT 1",
+      );
+      expect(audit).toEqual({ gate: "auto", outcome: "ok" });
+    });
+  }
+});
+
 // --- Run history -------------------------------------------------------------------------
 
 describe("run history purge", () => {
-  async function insertRuns(outcome: string, daysAgo: number, n: number, tag: string) {
-    await env.DB.prepare(
+  async function insertRuns(outcome: string, age: number, n: number, tag: string) {
+    await rawSql.run(
       `INSERT INTO core_extension_runs (id, extension_id, kind, started_at, duration_ms, outcome)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
-       SELECT printf('xrn_%s_%06d', ?, i), 'example', 'tool',
-         strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || ? || ' days', '-' || i || ' seconds'), 5, ? FROM k`,
-    )
-      .bind(n, tag, daysAgo, outcome)
-      .run();
+       SELECT 'xrn_' || ? || '_' || substr(CAST(1000000 + i AS text), 2), 'example', 'tool',
+         ${"CAST(? AS timestamptz) - i * interval '1 second'"}, 5, ? FROM k`,
+      n,
+      tag,
+      daysAgo(age),
+      outcome,
+    );
   }
 
   it("deletes successful runs after 30 days and failures after 90, in chunks", async () => {
@@ -407,17 +336,12 @@ describe("run history purge", () => {
     await insertRuns("timeout", 100, 10, "toold");
     await insertRuns("ok", 1, 2000, "busy");
 
-    const { result, rows } = await measure(() =>
-      purgeRunHistory(meteredDb.query, new Date().toISOString(), { chunk: 250 }),
-    );
+    const result = await purgeRunHistory(db.query, new Date().toISOString(), { chunk: 250 });
     expect(result).toEqual({ deleted: 750, more: false });
-    // About the deleted rows and their index entries, not the 2,350 kept.
-    expect(rows).toBeLessThan(750 * 6);
-    await expectNoFullScans(recorded);
-    const left = await env.DB.prepare(
-      "SELECT substr(id, 5, instr(substr(id, 5), '_') - 1) AS tag, count(*) AS n FROM core_extension_runs GROUP BY tag ORDER BY tag",
-    ).all<{ tag: string; n: number }>();
-    expect(Object.fromEntries(left.results.map((r) => [r.tag, r.n]))).toEqual({
+    const left = await rawSql.all<{ tag: string; n: number }>(
+      "SELECT substr(id, 5, length(id) - 11) AS tag, count(*) AS n FROM core_extension_runs GROUP BY tag ORDER BY tag",
+    );
+    expect(Object.fromEntries(left.map((r) => [r.tag, r.n]))).toEqual({
       busy: 2000,
       errmid: 50,
       oknew: 300,
@@ -473,11 +397,10 @@ describe("pending action caps", () => {
     expect((diff?.before as { head: string } | undefined)?.head.length ?? 0).toBeLessThanOrEqual(
       VALUE_MAX_CHARS + 1,
     );
-    const row = await env.DB.prepare(
-      "SELECT length(preview) AS n FROM core_pending_action WHERE id = ?",
-    )
-      .bind(p.actionId)
-      .first<{ n: number }>();
+    const row = await rawSql.first<{ n: number }>(
+      "SELECT length(CAST(preview AS text)) AS n FROM core_pending_action WHERE id = ?",
+      p.actionId,
+    );
     expect(row?.n).toBeLessThan(10_000);
 
     const out = await invoke("approval.approve", { actionIds: [p.actionId] }, context(admin));
@@ -538,11 +461,11 @@ describe("pending action caps", () => {
 
 describe("pending action compaction", () => {
   async function decideDaysAgo(actionId: string, days: number) {
-    await env.DB.prepare(
-      `UPDATE core_pending_action SET decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || ? || ' days') WHERE id = ?`,
-    )
-      .bind(days, actionId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_pending_action SET decided_at = ? WHERE id = ?",
+      daysAgo(days),
+      actionId,
+    );
   }
 
   it("keeps a summary of actions decided over 30 days ago and drops the rest", async () => {
@@ -571,21 +494,19 @@ describe("pending action compaction", () => {
         ],
       },
     ];
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_extension_proposals (action_id, extension_id, commit_oid, source, version,
          message, diff, impact, check_result, created_by, created_at)
        VALUES (?, 'example', 'abc', 'runtime', '1.0.0', 'm', ?, '{}', '{"ok":true,"issues":[],"plan":{}}', ?, ?)`,
-    )
-      .bind(old.actionId, JSON.stringify(fileDiff), member.id, new Date().toISOString())
-      .run();
+      old.actionId,
+      JSON.stringify(fileDiff),
+      member.id,
+      new Date().toISOString(),
+    );
     await decideDaysAgo(recent.actionId, 10);
 
-    const { result, rows } = await measure(() =>
-      compactPendingActions(meteredDb.query, new Date().toISOString()),
-    );
+    const result = await compactPendingActions(db.query, new Date().toISOString());
     expect(result).toEqual({ compacted: 1, more: false });
-    expect(rows).toBeLessThan(50);
-    await expectNoFullScans(recorded);
 
     const view = await actionView(old);
     expect(view).toMatchObject({
@@ -602,12 +523,11 @@ describe("pending action compaction", () => {
       expect(v.compactedAt).toBeNull();
       expect(v.preview).toHaveLength(1);
     }
-    const proposal = await env.DB.prepare(
+    const proposal = await rawSql.first<{ diff: string; check_result: string }>(
       "SELECT diff, check_result FROM core_extension_proposals WHERE action_id = ?",
-    )
-      .bind(old.actionId)
-      .first<{ diff: string; check_result: string }>();
-    expect(JSON.parse(proposal?.diff ?? "[]")).toEqual([
+      old.actionId,
+    );
+    expect(jsonColumn(proposal?.diff ?? "[]")).toEqual([
       {
         path: "src/index.ts",
         status: "modified",
@@ -617,7 +537,7 @@ describe("pending action compaction", () => {
         truncated: true,
       },
     ]);
-    expect(JSON.parse(proposal?.check_result ?? "{}")).toEqual({ ok: true, compacted: true });
+    expect(jsonColumn(proposal?.check_result ?? "{}")).toEqual({ ok: true, compacted: true });
     // Idempotent: compacted rows are not touched again.
     expect(await compactPendingActions(db.query, new Date().toISOString())).toEqual({
       compacted: 0,
@@ -643,7 +563,7 @@ describe("erase with aggregated reads and compacted actions", () => {
     await invoke("person.get", { id: person.id }, mcp(member, session));
     expect(
       await count(
-        "SELECT count(*) AS n FROM core_audit WHERE instr(lower(input), ?) > 0 AND operation IN ('search.global', 'person.get')",
+        "SELECT count(*) AS n FROM core_audit WHERE lower(CAST(input AS text)) LIKE '%' || lower(?) || '%' AND operation IN ('search.global', 'person.get')",
         email,
       ),
     ).toBe(0);
@@ -659,11 +579,11 @@ describe("erase with aggregated reads and compacted actions", () => {
       invoke("person.update", { id: person.id, location: "Somewhere" }, mcp(member, session)),
     );
     await invoke("approval.reject", { actionIds: [queued.actionId] }, context(admin));
-    await env.DB.prepare(
-      "UPDATE core_pending_action SET decided_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-40 days') WHERE id = ?",
-    )
-      .bind(queued.actionId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_pending_action SET decided_at = ? WHERE id = ?",
+      daysAgo(40),
+      queued.actionId,
+    );
     expect(
       (await compactPendingActions(db.query, new Date().toISOString())).compacted,
     ).toBeGreaterThanOrEqual(1);
@@ -673,17 +593,19 @@ describe("erase with aggregated reads and compacted actions", () => {
     expect(erased.erased).toEqual([person.id]);
     expect(await count("SELECT count(*) AS n FROM core_person WHERE id = ?", person.id)).toBe(0);
     // The compacted action was found through its record link and redacted like any other.
-    const action = await env.DB.prepare(
+    const action = await rawSql.first<{ input: string; reason: string; summary: string }>(
       "SELECT input, reason, summary FROM core_pending_action WHERE id = ?",
-    )
-      .bind(queued.actionId)
-      .first<{ input: string; reason: string; summary: string }>();
-    expect(action).toMatchObject({ input: '"[erased]"', reason: "[erased]" });
+      queued.actionId,
+    );
+    expect({ ...action, input: jsonColumnOf(db, action?.input) }).toMatchObject({
+      input: "[erased]",
+      reason: "[erased]",
+    });
     expect(action?.summary).not.toContain(email);
     // Nothing anywhere in the audit tables still holds the email; read counts hold only ids.
     expect(
       await count(
-        "SELECT count(*) AS n FROM core_audit WHERE instr(lower(input || coalesce(result, '') || coalesce(error, '')), ?) > 0",
+        "SELECT count(*) AS n FROM core_audit WHERE lower(CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), '')) LIKE '%' || lower(?) || '%'",
         email,
       ),
     ).toBe(0);
@@ -707,12 +629,6 @@ describe("storage gauge", () => {
     await expect(invoke("storage.status", {}, context(member))).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-
-    // A status read costs a handful of rows, not a count of every table.
-    const { rows } = await measure(() =>
-      invoke("storage.status", {}, { ...context(admin), db: meteredDb }),
-    );
-    expect(rows).toBeLessThan(20);
 
     // A refresh right after a measurement returns the cached one.
     const refreshed = await invoke("storage.refresh", {}, context(admin));

@@ -1,5 +1,5 @@
 // AC2 (formula fields): grammar, type errors, SQL compile and injection-like input. The SQL is
-// executed against real SQLite in packages/core/test/formula-sql.test.ts.
+// executed against Postgres in packages/core/test/formula-sql.test.ts.
 import { describe, expect, it } from "vitest";
 import {
   checkFormula,
@@ -153,6 +153,8 @@ describe("formula SQL compilation", () => {
 
   it("only emits whitelisted function names", () => {
     expect(() => compileFormula("randomblob(10)", env)).toThrow(FormulaError);
-    expect(compileFormula("ROUND(budget, 2)", env).sql).toBe("round(t.budget, 2)");
+    expect(compileFormula("ROUND(budget, 2)", env).sql).toBe(
+      "CAST(round(CAST(t.budget AS numeric), 2) AS double precision)",
+    );
   });
 });

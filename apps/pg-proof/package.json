@@ -1,0 +1,26 @@
+{
+  "name": "@composable-os/pg-proof",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "description": "Stage 67 step 1: the Postgres handle through a real Hyperdrive to Neon, measured. Deployed only by hand.",
+  "type": "module",
+  "scripts": {
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "wrangler types --strict-vars=false --check && tsgo --noEmit",
+    "deploy": "node scripts/deploy.mjs",
+    "run": "node scripts/run.mjs"
+  },
+  "dependencies": {
+    "@composable-os/db": "workspace:*",
+    "kysely": "0.29.8",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/config": "workspace:*",
+    "@types/pg": "8.23.1",
+    "typescript": "6.0.3",
+    "wrangler": "4.157.0"
+  }
+}

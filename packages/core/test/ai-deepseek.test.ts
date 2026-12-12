@@ -3,7 +3,6 @@
 // through the deploy layer (Workers AI fallbacks, `embed` untouched), gateway routing with BYOK,
 // the thinking switch, and the strict parser for operator input. No network: a fake
 // OpenAI-compatible server and a fake Workers AI binding.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -23,12 +22,13 @@ import {
   SHIPPED_ROLES,
 } from "../src/index.ts";
 import { fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const FLASH = { provider: "deepseek" as const, model: "deepseek-flash" };
 const PRESET = () => modelRolesVar("deepseek-flash");
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 describe("deepseek-flash prices", () => {

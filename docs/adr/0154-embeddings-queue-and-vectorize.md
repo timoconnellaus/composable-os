@@ -115,3 +115,7 @@ record changes to the `ros-automation-events` queue, consumed by ros-runner in b
 - The in-memory vector store of local development lives in ros-app, so locally ros-app keeps the
   queue path even though events are sent.
 
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

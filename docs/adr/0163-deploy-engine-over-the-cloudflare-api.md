@@ -83,3 +83,24 @@ and in Workers (the self-updater) alike. No wrangler at runtime.
 - The fake Cloudflare API refuses as the real one does: a missing service binding (10143) and a
   missing D1 database (10181); and it creates a Workflow only by that call, listing them paged by
   `total_count` with no `total_pages`, as the API reference documents, which `all()` now follows.
+
+## Amended 2026-12-08: shapes the upload order cannot deploy are refused first (COS-70)
+
+- Two shapes need more than the order above gives, and no release has either yet, so
+  `deployWorkers` refuses them before it uploads anything (`deployOrderRefusal`), with an error
+  naming the Workers and the binding, instead of failing part-way on Cloudflare's refusal:
+  - a new Worker uploaded early (an existing Worker binds it) that binds another new Worker: the
+    early upload is one level deep, so that Worker does not exist yet;
+  - an existing Worker's new version binding a Durable Object class an existing owner gains by
+    migration: the version is uploaded while staging, the owner's migration only at the switch.
+- Reordering uploads so these deploy is left until a release needs it.
+- The fake Cloudflare API also refuses a Durable Object binding to a class its Worker does not
+  define, or to a Worker that does not exist (code and words modelled, not seen).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The engine provisions a Hyperdrive configuration (found by name, else made, its origin set again on
+every install and upgrade) instead of a D1 database, and builds the schema from the release's
+baseline before any Worker takes traffic; migrations after it run with every pending one in one
+transaction. The token needs Hyperdrive Edit, not D1 Edit. The connection string is a secret input
+(`COS_DATABASE_URL`), never a flag, never stored.

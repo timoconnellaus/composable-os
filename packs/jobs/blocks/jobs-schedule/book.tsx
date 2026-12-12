@@ -1,0 +1,206 @@
+// Book a visit (stage 96 step 3): the sheet that books a job's visit at a time with its crew. The
+// sheet is generated from the design (book-view.tsx); the page it opens over is whichever page
+// opened it (the day by person, the visits to arrange), so the view's page places are left empty and
+// only the sheet, drawn in a portal, shows.
+//
+// What is booked is the host's answer: x.jobs.bookVisit refuses the whole booking when anyone would
+// be in two places at once, and the sheet shows that refusal. Its undo cancels the visit. Who is
+// told, and the words they get, wait for texts and mail on a job (stage 36 step 4; stage 39 step
+// 7): until then nobody is listed.
+
+import { formatClockRange, formatDay, formatMinutes } from "@composable-os/client";
+import {
+  bookingWindows,
+  type JobsHooks,
+  visitLengths,
+  visitTypeOf,
+} from "@composable-os/pack-jobs/client";
+import type { RosteringHooks } from "@composable-os/pack-rostering/client";
+import { useState } from "react";
+import { SelectItem } from "../ui-select/select.tsx";
+import { BookVisitView } from "./book-view.tsx";
+
+type Jobs = Pick<JobsHooks, "useVisitTypes" | "useJobSummary" | "useBookVisit" | "useCancelVisit">;
+type Rostering = Pick<RosteringHooks, "usePeople">;
+
+/** What was booked, for the page's note with its undo. */
+export interface Booked {
+  visitId: string;
+  startsAt: string;
+  endsAt: string;
+  zone: string;
+  crew: string[];
+  /** Cancels the visit just booked. */
+  undo: () => Promise<unknown>;
+}
+
+/** The host's words for a refusal, else the error's own. */
+function refusalOf(error: unknown): string {
+  const e = error as { message?: unknown } | null;
+  return typeof e?.message === "string" && e.message ? e.message : "That did not work. Try again.";
+}
+
+export function BookVisit({
+  jobs,
+  rostering,
+  jobId,
+  date,
+  zone,
+  open,
+  onOpenChange,
+  onBooked,
+}: {
+  jobs: Jobs;
+  rostering: Rostering;
+  /** The job the visit is for. */
+  jobId: string;
+  /** The day to book on (YYYY-MM-DD, in the business's zone). */
+  date: string;
+  zone: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** A visit was booked: the page says so, with its undo. */
+  onBooked?: (booked: Booked) => void;
+}) {
+  const job = jobs.useJobSummary(open ? jobId : null);
+  const types = jobs.useVisitTypes();
+  const people = rostering.usePeople();
+  const book = jobs.useBookVisit();
+  const cancel = jobs.useCancelVisit();
+  const [typeId, setTypeId] = useState<string | null>(null);
+  const [windowKey, setWindowKey] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const [lead, setLead] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  if (!open) return null;
+
+  const kinds = (types.data?.items ?? []).map(visitTypeOf);
+  const type = kinds.find((k) => k.id === typeId) ?? kinds[0] ?? null;
+  const windows = bookingWindows(date, zone);
+  const slot = windows.find((w) => w.key === windowKey) ?? windows[0] ?? null;
+  const length = minutes ?? type?.minutes ?? 60;
+  const staff = people.data?.people ?? [];
+  const summary = job.data;
+  const place = [summary?.site?.address ?? summary?.site?.name, summary?.title]
+    .filter(Boolean)
+    .join(" · ");
+
+  const submit = async () => {
+    if (!type || !slot) return;
+    setRefusal(null);
+    const startsAt = slot.startsAt;
+    const endsAt = new Date(Date.parse(startsAt) + length * 60_000).toISOString();
+    try {
+      const answer = await book.mutateAsync({
+        jobId,
+        visitTypeId: type.id,
+        starts: startsAt,
+        ends: endsAt,
+        zone,
+        crew: lead ? [{ staffId: lead, lead: true }] : [],
+        requestId: `${jobId}:${startsAt}:${lead ?? ""}`,
+      });
+      onOpenChange(false);
+      onBooked?.({
+        visitId: answer.visitId,
+        startsAt,
+        endsAt,
+        zone,
+        crew: staff.filter((p) => p.account === lead).map((p) => p.name),
+        undo: () => cancel.mutateAsync({ visitId: answer.visitId }),
+      });
+    } catch (error) {
+      setRefusal(refusalOf(error));
+    }
+  };
+
+  return (
+    // The page the sheet opens over is the caller's: only the sheet (a portal) is this block's.
+    <div hidden>
+      <BookVisitView
+        // The refused state's alert draws the design's sample words, not the host's (a design fault
+        // sent): until its layers are fields, the host's refusal is said in the sheet's description.
+        refused={false}
+        pageHeader={null}
+        body={null}
+        title={summary?.customer ?? summary?.title ?? ""}
+        description={refusal ?? place}
+        // Who is told waits for texts and mail on a job.
+        names=""
+        toldCards={[]}
+        itemSheetOnOpenChange={onOpenChange}
+        bookPress={{
+          onClick: submit,
+          disabled: !type || !slot || book.isPending,
+          "aria-busy": book.isPending,
+        }}
+        cancelPress={{ onClick: () => onOpenChange(false) }}
+        workSelect={{
+          value: type?.id ?? "",
+          onValueChange: (id) => {
+            setTypeId(id);
+            setMinutes(null);
+          },
+        }}
+        workOptions={kinds.map((k) => (
+          <SelectItem key={k.id} value={k.id}>
+            {k.name}
+          </SelectItem>
+        ))}
+        windowSelect={{ value: slot?.key ?? "", onValueChange: setWindowKey }}
+        windowOptions={windows.map((w) => (
+          <SelectItem key={w.key} value={w.key}>
+            {`${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(w.startsAt, w.endsAt, zone)}`}
+          </SelectItem>
+        ))}
+        lengthSelect={{ value: String(length), onValueChange: (m) => setMinutes(Number(m)) }}
+        lengthOptions={visitLengths(type?.minutes ?? null).map((m) => (
+          <SelectItem key={m} value={String(m)}>
+            {formatMinutes(m)}
+          </SelectItem>
+        ))}
+        // The chosen choice's words, drawn until a select has its value.
+        typeOfWork={type?.name ?? ""}
+        window={
+          slot
+            ? `${formatDay(date, { weekday: "short", year: false })}, ${formatClockRange(slot.startsAt, slot.endsAt, zone)}`
+            : ""
+        }
+        length={formatMinutes(length)}
+        // Who is told, and the refused and booked states' data, wait for texts and mail on a job
+        // (the refused state is not drawn: its refusal is said in the description).
+        how=""
+        who=""
+        words=""
+        crew=""
+        address=""
+        crew2=""
+        minutes=""
+        otherAddress=""
+        workOrder=""
+        name=""
+        day=""
+        radioGroupRadioGroup={{ "aria-label": "Crew" }}
+        radioGroupValue={lead ?? ""}
+        radioGroupOnValueChange={setLead}
+        optionCards={staff.map((person) => {
+          const chosen = person.account === lead;
+          return {
+            id: person.account,
+            title: person.name,
+            // Who is free then, and after which visit, is the host's answer on booking.
+            line: "",
+            value: person.account,
+            kind: chosen ? "chosen" : "open",
+            optionCardPress: {
+              role: "radio",
+              "aria-checked": chosen,
+              tabIndex: 0,
+              onClick: () => setLead(person.account),
+            },
+          };
+        })}
+      />
+    </div>
+  );
+}

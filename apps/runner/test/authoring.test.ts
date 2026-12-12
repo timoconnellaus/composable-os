@@ -2,7 +2,7 @@
 // pending action with the diff and host-computed impact), approve/reject through the approval
 // queue, widening permissions as a review (AC3), shipped extensions extended but not modified,
 // and eject.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   installShippedExtensions,
@@ -10,26 +10,31 @@ import {
   newId,
   PERMISSIONS,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, context, createAdmin, db, extensionRow, host, source, unique } from "./helpers.ts";
 
 let admin: ActingUser;
 
 async function setPreset(preset: "cautious" | "balanced" | "autonomous") {
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset }),
+  );
 }
 
 async function createMember(): Promise<ActingUser> {
   const id = newId("user");
   const email = `${unique("member")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Member', ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Member', ?, TRUE, ?, ?, 'member')",
+    id,
+    email,
+    now,
+    now,
+  );
   return { id, email, name: "Member", role: "member" };
 }
 
@@ -187,11 +192,10 @@ describe("propose, approve and reject", () => {
     // No AI binding in tests: no summary, and the screen says so.
     expect(proposed.aiSummary).toBeNull();
 
-    const action = await env.DB.prepare(
+    const action = await rawSql.first(
       "SELECT operation, risk, actor, status, change_set_id FROM core_pending_action WHERE id = ?",
-    )
-      .bind(proposed.actionId)
-      .first();
+      proposed.actionId,
+    );
     expect(action).toEqual({
       operation: "extension.apply",
       risk: "extension",
@@ -199,9 +203,10 @@ describe("propose, approve and reject", () => {
       status: "pending",
       change_set_id: proposed.changeSetId,
     });
-    const set = await env.DB.prepare("SELECT session_id FROM core_change_set WHERE id = ?")
-      .bind(proposed.changeSetId)
-      .first<{ session_id: string }>();
+    const set = await rawSql.first<{ session_id: string }>(
+      "SELECT session_id FROM core_change_set WHERE id = ?",
+      proposed.changeSetId,
+    );
     expect(set?.session_id).toBe(session);
 
     const detail = await call<{
@@ -226,11 +231,10 @@ describe("propose, approve and reject", () => {
     const row = await extensionRow(id);
     expect(row).toMatchObject({ source: "runtime", status: "active", commit_oid: proposed.commit });
     // The approval, the install and the audit row committed together.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first(
       "SELECT actor, gate_decision, outcome FROM core_audit WHERE operation = 'extension.apply' AND pending_action_id = ? AND outcome = 'ok'",
-    )
-      .bind(proposed.actionId)
-      .first();
+      proposed.actionId,
+    );
     expect(audit).toEqual({ actor: "mcp", gate_decision: "review", outcome: "ok" });
     const created = await call<{ id: string }>(admin, "record.create", {
       object: `${id}.project`,
@@ -249,11 +253,10 @@ describe("propose, approve and reject", () => {
     const proposed = await mcp<Proposed>(admin, session, "extension.propose", { id });
     expect(proposed.status).toBe("check_failed");
     expect(proposed.issues?.[0]).toMatchObject({ stage: "contract" });
-    const count = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM core_pending_action WHERE input LIKE ?",
-    )
-      .bind(`%"id":"${id}"%`)
-      .first<{ n: number }>();
+    const count = await rawSql.first<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM core_pending_action WHERE CAST(input AS text) LIKE ?",
+      `%${id}%`,
+    );
     expect(count?.n).toBe(0);
   });
 
@@ -349,7 +352,7 @@ describe("widening permissions is a reviewable change (AC3)", () => {
       await call(admin, "extension.approve", { actionId: proposed.actionId });
       const row = await extensionRow(id);
       expect(row.version).toBe("1.1.0");
-      expect(JSON.parse(row.manifest).permissions.write).toEqual(["person"]);
+      expect(jsonColumn(row.manifest).permissions.write).toEqual(["person"]);
     } finally {
       await setPreset("balanced");
     }

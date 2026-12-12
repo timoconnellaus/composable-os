@@ -80,7 +80,8 @@ export async function startHandover(
       record_id: input.recordId,
       point: input.point,
       started_by: input.startedBy,
-      customer_present: input.customerPresent ? 1 : 0,
+      // A boolean; Kysely's types still read it as a number.
+      customer_present: input.customerPresent as unknown as 0 | 1,
       person_id: input.personId,
       email: input.email,
       started_at: input.now,

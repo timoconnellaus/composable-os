@@ -4,7 +4,6 @@
 // the provider says the tax was is stored as it said it, on the payment, the order and its lines,
 // never worked out by the host. The real gatekeeper's fake provider is driven end to end in
 // apps/runner/test/payments-tax.test.ts.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +11,7 @@ import {
   type PaymentsEvent,
   splitInProportion,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -260,9 +260,9 @@ describe("the setting (criterion 12)", () => {
     ).toMatchObject({ code: "invalid_input" });
     // The change is audited, as every order setting is.
     await setTax({ tax: true });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_audit_changes WHERE object_type = 'settings' AND record_id = 'order_tax'",
-    ).first<{ n: number }>();
+    );
     expect(audit?.n).toBeGreaterThan(0);
   });
 });
@@ -324,21 +324,20 @@ describe("tax on, for a course (criterion 11)", () => {
       taxCountry: "AU",
     });
     expect(paid.lines[0]).toMatchObject({ total: 9900, taxAmount: 901 });
-    const payment = await env.DB.prepare(
+    const payment = await rawSql.first(
       "SELECT amount, tax_amount, tax_country FROM core_order_payment WHERE order_id = ?",
-    )
-      .bind(placed.id)
-      .first();
+      placed.id,
+    );
     expect(payment).toEqual({ amount: 9900, tax_amount: 901, tax_country: "AU" });
-    const view = await env.DB.prepare("SELECT tax_amount, net FROM rec_order WHERE id = ?")
-      .bind(placed.id)
-      .first();
+    const view = await rawSql.first(
+      "SELECT tax_amount, net FROM rec_order WHERE id = ?",
+      placed.id,
+    );
     expect(view).toEqual({ tax_amount: 901, net: 9900 - 901 });
-    const line = await env.DB.prepare(
+    const line = await rawSql.first(
       "SELECT tax_amount, tax_code FROM rec_order_line WHERE order_id = ?",
-    )
-      .bind(placed.id)
-      .first();
+      placed.id,
+    );
     expect(line).toEqual({ tax_amount: 901, tax_code: COURSE_CODE });
   });
 
@@ -488,19 +487,19 @@ describe("deposits and refunds (criteria 12b and 12c, host side)", () => {
     await refunded(undefined);
     // More than this payment's tax still held (3913 - 65), though less than the order's: not believed.
     await refunded(3900, 5000);
-    const rows = await env.DB.prepare(
-      "SELECT amount, tax_amount FROM core_order_refund WHERE order_id = ? AND status = 'confirmed' ORDER BY confirmed_at, rowid",
-    )
-      .bind(placed.id)
-      .all();
-    expect(rows.results).toEqual([
+    const rows = await rawSql.all(
+      "SELECT amount, tax_amount FROM core_order_refund WHERE order_id = ? AND status = 'confirmed' ORDER BY confirmed_at, id",
+      placed.id,
+    );
+    expect(rows).toEqual([
       { amount: 500, tax_amount: 65 },
       { amount: 500, tax_amount: null },
       { amount: 5000, tax_amount: null },
     ]);
-    const after = await env.DB.prepare("SELECT tax_refunded, refunded FROM core_order WHERE id = ?")
-      .bind(placed.id)
-      .first();
+    const after = await rawSql.first(
+      "SELECT tax_refunded, refunded FROM core_order WHERE id = ?",
+      placed.id,
+    );
     expect(after).toEqual({ tax_refunded: 65, refunded: 6000 });
   });
 
@@ -522,9 +521,10 @@ describe("deposits and refunds (criteria 12b and 12c, host side)", () => {
       occurredAt: new Date().toISOString(),
       tax: { amount: 901 },
     } as PaymentsEvent);
-    const row = await env.DB.prepare("SELECT state, tax_refunded FROM core_order WHERE id = ?")
-      .bind(placed.id)
-      .first();
+    const row = await rawSql.first(
+      "SELECT state, tax_refunded FROM core_order WHERE id = ?",
+      placed.id,
+    );
     expect(row).toEqual({ state: "refunded", tax_refunded: 0 });
   });
 });

@@ -17,6 +17,7 @@ type Props = {
   disabled?: boolean;
   visible?: boolean;
   accessibilityValue?: { text?: string };
+  accessibilityState?: { checked?: boolean | "mixed"; selected?: boolean; expanded?: boolean };
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   [key: string]: unknown;
 };
@@ -40,6 +41,23 @@ export const presses: { text: string; onPress: () => void; disabled: boolean }[]
 /** Each adjustable element last drawn, by its label: its value in words, and its actions. */
 export const adjustables = new Map<string, { value: string; act: (actionName: string) => void }>();
 
+/**
+ * What a screen reader hears of an element's state: ticked (or partly), selected, open. A phone
+ * part says it as aria-* props (react-native-web 0.21 ignores accessibilityState); an older one as
+ * accessibilityState. Both are heard.
+ */
+function stateOf(props: Props): Record<string, string> {
+  const state = props.accessibilityState;
+  const said: Record<string, string> = {};
+  const checked = props["aria-checked"] ?? state?.checked;
+  const selected = props["aria-selected"] ?? state?.selected;
+  const expanded = props["aria-expanded"] ?? state?.expanded;
+  if (checked !== undefined) said["data-checked"] = String(checked);
+  if (selected !== undefined) said["data-selected"] = String(selected);
+  if (expanded !== undefined) said["data-expanded"] = String(expanded);
+  return said;
+}
+
 function Host({ name, props }: { name: string; props: Props }) {
   const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
     props;
@@ -57,6 +75,7 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
       ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
+      ...stateOf(props),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),
     },
     children,
@@ -70,6 +89,10 @@ export const SafeAreaView = (props: Props) => <Host name="safe-area" props={prop
 export const Modal = (props: Props) =>
   props.visible === false ? null : <Host name="modal" props={props} />;
 export const ActivityIndicator = () => <Host name="spinner" props={{}} />;
+export const Image = (props: Props) => {
+  const source = props.source as { uri?: string } | undefined;
+  return createElement("rn-image", { "data-uri": source?.uri ?? "" });
+};
 export const TextInput = (props: Props) => (
   <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />
 );

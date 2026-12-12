@@ -4,7 +4,6 @@
 // customer's order (a record they may not see) and not a supplier (an object they may not read).
 // Only staff call approval.get, and staff see every record today, so the reader that differs is
 // a customer, read by the function approval.get and approval.status name with.
-import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { withRecordNames } from "../src/approvals/names.ts";
 import { type ActingUser, invoke, PendingApprovalError } from "../src/index.ts";
@@ -16,6 +15,7 @@ import {
   ORDER,
   SUPPLIER,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -61,12 +61,11 @@ describe("an approval names only what its reader may see (issue #695)", () => {
       action: "update",
       diff: { note: { before: null, after: "Wrap it" } },
     });
-    await env.DB.prepare("UPDATE core_pending_action SET preview = ? WHERE id = ?")
-      .bind(
-        JSON.stringify([entry(ORDER, mine), entry(ORDER, theirs), entry(SUPPLIER, supplier)]),
-        pending.actionId,
-      )
-      .run();
+    await rawSql.run(
+      "UPDATE core_pending_action SET preview = ? WHERE id = ?",
+      JSON.stringify([entry(ORDER, mine), entry(ORDER, theirs), entry(SUPPLIER, supplier)]),
+      pending.actionId,
+    );
 
     const set = (await invoke(
       "approval.get",

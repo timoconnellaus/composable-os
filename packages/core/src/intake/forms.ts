@@ -1,6 +1,8 @@
 // The form side of the public-write door (stage 29 step 2, ADR 0720): the questions a business
 // saves are checked on every write, and the door finds a form only while it takes answers from
 // the caller.
+
+import { jsonColumn } from "@composable-os/db";
 import { type Questions, SLUG_MAX, SLUG_RE } from "@composable-os/sdk";
 import { NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -197,7 +199,7 @@ export async function openForms(
   const live = new Map(
     versions.map((v) => [
       v.record_id,
-      { version: Number(v.version), content: JSON.parse(v.content) as Record<string, unknown> },
+      { version: Number(v.version), content: jsonColumn(v.content) as Record<string, unknown> },
     ]),
   );
   for (const item of page.items) {

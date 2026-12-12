@@ -12,7 +12,7 @@ Each tool is called as `x.bookings.<tool>`. Its description is the one a model r
 
 ### timetable
 
-The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only.
+The gym's timetable: its scheduled classes between two times (default: the next 7 days), soonest first, each with its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Filter by class type or coach. Only what the public may read: never who is booked. Booking rules (when booking opens, whether the gym books it) are the host's: book answers with them. Read-only.
 
 |  |  |
 | --- | --- |
@@ -48,10 +48,15 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 | `classes[].places` | object | yes |   |   |
 | `classes[].places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
 | `classes[].places.available` | number or null |   |   | Places left; null when unlimited |
+| `classes[].places.places` | number or null |   |   | How many places the class has; null when unlimited |
+| `classes[].waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
+| `classes[].waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
+| `classes[].waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `classes[].cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 
 ### classGet
 
-One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members and how many places are left. Not found once it is not scheduled. Never who is booked. Read-only.
+One scheduled class of the timetable: its name, class type, start and end in its own time zone, coach, room, notes for members, how many places are left of how many, how many wait and until when its waitlist moves people in, and until when a place booked now is cancelled in time. Not found once it is not scheduled. Never who is booked. Read-only.
 
 |  |  |
 | --- | --- |
@@ -83,6 +88,11 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.places` | object | yes |   |   |
 | `class.places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
 | `class.places.available` | number or null |   |   | Places left; null when unlimited |
+| `class.places.places` | number or null |   |   | How many places the class has; null when unlimited |
+| `class.waitlist` | object or null | yes |   | The class's waitlist, as the host tells anyone; null when the host gave none |
+| `class.waitlist.waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many wait for a place (never who) |
+| `class.waitlist.closesAt` | string or null | yes |   | When the waitlist stops moving people in (ISO 8601); null when not known |
+| `class.cancelBy` | string or null | yes |   | Until when a place booked now may be cancelled in time, giving the class back (ISO 8601, as the host works it out); null when not known. Later a cancel is late. |
 
 ### book
 
@@ -170,7 +180,7 @@ No fields.
 
 ### mine
 
-The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
+The signed-in member's own bookings, soonest class first: each with its state (booked, waiting, cancelled, cancelled late…), for one waiting its place on the waitlist, the membership or pass it spent from, and its class (name, start and end in its own time zone, coach, room, whether it still runs), when it was booked and, while cancelling is in time, until when (cancelBy; later a cancel is late). With personId, a child's the gym linked to them instead (see family). Only their own and their children's bookings exist here. Read-only.
 
 |  |  |
 | --- | --- |
@@ -196,6 +206,8 @@ The signed-in member's own bookings, soonest class first: each with its state (b
 | `bookings[].state` | string or null | yes |   |   |
 | `bookings[].position` | number or null | yes |   | While waiting: their place on the waitlist (1 is next); otherwise null |
 | `bookings[].holderId` | string or null | yes |   |   |
+| `bookings[].bookedAt` | string or null | yes |   | When the booking was made (ISO 8601) |
+| `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the class back (ISO 8601), as the host says; null once a cancel would be late, or when not booked |
 | `bookings[].dropInOrderId` | string or null | yes |   | A drop-in's order (pending: pay it with order.checkout); null otherwise |
 | `bookings[].classId` | string or null | yes |   |   |
 | `bookings[].title` | string or null | yes |   |   |
@@ -347,7 +359,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 
 ### classList
 
-A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
+A class's list for staff and coaches: the class (as on the day view) and every booking of it with the person's name, its state (booked, waiting, cancelled, cancelled late…), whether they paid at the desk, the membership or pass it spent from, who booked it, until when a booked one's cancel is in time (cancelBy, as mine gives it), and for the waitlist when they were moved in or why they were passed over. Waiters are in the order they joined. Read-only.
 
 |  |  |
 | --- | --- |
@@ -392,6 +404,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `bookings[].holderId` | string or null | yes |   |   |
 | `bookings[].bookedBy` | string or null | yes |   |   |
 | `bookings[].promotedAt` | string or null | yes |   | When they were moved in from the waitlist |
+| `bookings[].cancelBy` | string or null | yes |   | While booked: until when a cancel is in time and gives the use back (ISO 8601), as the host says (as on mine); null once a cancel would be late, or when not booked |
 | `bookings[].healthNote` | boolean or null | yes |   | A yes on their current health form: a mark only (staff who may read health answers open it from the Person page). Null when not shown. |
 | `bookings[].passedOver` | string or null | yes |   | While waiting: why a free place could not be theirs (what they hold) |
 
@@ -796,6 +809,35 @@ The coaches' day for staff: for each coach (or one, with staffMemberId), their c
 | `staffMembers[].items[].client.id` | string | yes |   |   |
 | `staffMembers[].items[].client.name` | string or null | yes |   |   |
 
+### screenClasses
+
+Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its coach's first name. Never who is booked, nor places left. Called by a screen showing it.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `device` |
+| Permission | `bookings:screen` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `zone` | string | yes |   |   |
+| `loaded` | boolean | yes |   | A timetable is loaded and the connection is on |
+| `classes` | array of object | yes |   |   |
+| `classes[].startsAt` | string | yes |   |   |
+| `classes[].endsAt` | string | yes |   |   |
+| `classes[].title` | string | yes |   |   |
+| `classes[].classType` | string or null | yes |   |   |
+| `classes[].location` | string or null | yes |   |   |
+| `classes[].coach` | string or null | yes |   |   |
+
 ## Automations
 
 ### bookingConfirmed
@@ -911,5 +953,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`agreement.listHealthNotes`](/reference/operations/agreement/#agreementlisthealthnotes)
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
+- [`outside.classes`](/reference/operations/outside/#outsideclasses)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

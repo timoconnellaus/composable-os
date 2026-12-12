@@ -1,9 +1,9 @@
 // Stage 59 step 5 (ADR 0862; spec docs/stages/59-equipment.md, K2 and acceptance criteria 8, 9,
 // 13 and 17): the member's fault report, the members' Out of order list and a member's own
 // reports, in the real host with the Equipment pack installed as shipped, its tools run in the
-// sandbox, real D1. A signed-in member calls the pack's one customer tool (reportFaultAsMember,
+// sandbox, real Postgres. A signed-in member calls the pack's one customer tool (reportFaultAsMember,
 // over my.create) and reads with my.list; nothing is opened to the public.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -13,8 +13,10 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { createAdmin, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
+import { meterDatabase, rawSql } from "./database.ts";
+import { createAdmin, db, host, newCustomer, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -37,7 +39,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => s.id !== "equipment"),
-    { id: "equipment", version: "0.1.0" },
+    { id: "equipment", version: "0.2.0" },
   ],
   commitShipped: (id) =>
     files[id]
@@ -113,11 +115,14 @@ const notFound = (r: { code?: string; inner: string | null }) =>
 async function staffAccount(name: string, permissions: string[]) {
   const id = `usr_${unique("q")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("q")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("q")}@example.com`,
+    now,
+    now,
+  );
   const user = { id, email: "", name, role: "member" } as ActingUser;
   if (permissions.length) await run("user.setPermissions", { id, permissions }, staff(admin));
   return user;
@@ -136,7 +141,7 @@ async function newItem(name: string, extra: Record<string, unknown> = {}) {
         values: {
           name,
           category: "cardio",
-          place: "Cardio floor",
+          location: "cardio_floor",
           tag: unique("EQ-"),
           make: "Techno",
           model: "Run 700",
@@ -175,18 +180,17 @@ const report = (
 
 /** The faults on an item, as stored. */
 async function faultsOn(itemId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    id: string;
+    item: string;
+    description: string;
+    severity: string;
+    state: string;
+    reporter: string | null;
+  }>(
     "SELECT id, item, description, severity, state, reporter FROM x_equipment_fault WHERE item = ? ORDER BY created_at, id",
-  )
-    .bind(itemId)
-    .all<{
-      id: string;
-      item: string;
-      description: string;
-      severity: string;
-      state: string;
-      reporter: string | null;
-    }>();
+    itemId,
+  );
   return results;
 }
 
@@ -194,6 +198,10 @@ beforeAll(async () => {
   admin = await createAdmin();
   await run("extension.install", { id: "equipment", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
+  // Where items are: Location's options, added as an admin adds one from the field's picker.
+  for (const label of ["Cardio floor", "Upstairs"]) {
+    await run("fieldOptions.add", { object: ITEM, field: "location", label }, staff(admin));
+  }
   manager = await staffAccount("Mo Manager", ["equipment:manage"]);
   floor = await staffAccount("Flo Floor", ["equipment:report"]);
   supplier = (
@@ -202,10 +210,11 @@ beforeAll(async () => {
   const a = await newCustomer(staff(admin), "ann", { givenName: "Annwyl" });
   ann = a.principal;
   bob = (await newCustomer(staff(admin), "bob")).principal;
-  const row = await env.DB.prepare("SELECT manifest FROM core_extensions WHERE id = ?")
-    .bind("equipment")
-    .first<{ manifest: string }>();
-  const tool = JSON.parse(row?.manifest ?? "{}").tools?.reportFaultAsMember;
+  const row = await rawSql.first<{ manifest: string }>(
+    "SELECT manifest FROM core_extensions WHERE id = ?",
+    "equipment",
+  );
+  const tool = jsonColumn(row?.manifest ?? "{}").tools?.reportFaultAsMember;
   const keys = Object.keys(tool?.inputSchema?.properties ?? {});
   if (!keys.includes("itemId") && keys.includes("item")) itemKey = "item";
 }, 180_000);
@@ -307,8 +316,8 @@ describe("a member reports a fault (AC 8, decision 3)", () => {
 });
 
 describe("Out of order: what members read of the items (AC 9, decision 5)", () => {
-  it("a listed item out of service is in the members' list with its name, place and since; nothing else of it", async () => {
-    const listed = await newItem("Treadmill 9", { place: "Upstairs" });
+  it("a listed item out of service is in the members' list with its name, location and since; nothing else of it", async () => {
+    const listed = await newItem("Treadmill 9", { location: "upstairs" });
     const hidden = await newItem("Treadmill 10", { listForMembers: "not_listed" });
     const working = await newItem("Treadmill 11");
     for (const id of [listed, hidden]) {
@@ -330,12 +339,12 @@ describe("Out of order: what members read of the items (AC 9, decision 5)", () =
     const row = page.items.find((i) => i.id === listed);
     expect(row?.values).toMatchObject({
       name: "Treadmill 9",
-      place: "Upstairs",
+      location: "upstairs",
       state: "out_of_service",
     });
     expect(row?.values.outSince).toBeTruthy();
     for (const key of Object.keys(row?.values ?? {})) {
-      expect(["name", "category", "place", "state", "outSince"]).toContain(key);
+      expect(["name", "category", "location", "state", "outSince"]).toContain(key);
     }
     const answer = JSON.stringify(page);
     for (const secret of ["4200", "Staff note", "Motor cuts out", "Techno", supplier, manager.id]) {
@@ -364,22 +373,32 @@ describe("Out of order: what members read of the items (AC 9, decision 5)", () =
         tag: unique("LT-"),
         listForMembers: "listed",
       }));
-    const read = () =>
-      run(
+    // Counted on a handle of its own (as today.test.ts's today.get): the file's handle also
+    // carries what the faults reported above start in the background (their automation's runs,
+    // queued), which may still be running beside the read.
+    const read = async () => {
+      const meter = meterDatabase();
+      const outcome = await run(
         "my.list",
         {
           object: ITEM,
           filter: { and: [{ field: "state", op: "eq", value: "out_of_service" }] },
           limit: 50,
         },
-        outside(bob),
+        { ...outside(bob), db: meter.db },
+      ).then(
+        () => "ok",
+        (e: { code?: string }) => String(e.code),
       );
+      return { queries: meter.statements, outcome };
+    };
     await run("record.createMany", { object: ITEM, records: batch(20, 0) }, staff(admin));
-    const small = await queriesOf(read);
+    const small = await read();
     for (let i = 20; i < 500; i += 48) {
       await run("record.createMany", { object: ITEM, records: batch(48, i) }, staff(admin));
     }
-    const large = await queriesOf(read);
+    const large = await read();
+    expect(small.queries).toBeGreaterThan(0);
     expect(small.outcome).toBe("ok");
     expect(large.outcome).toBe("ok");
     expect(large.queries).toBe(small.queries);

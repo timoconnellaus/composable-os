@@ -5,7 +5,7 @@
 // before its input is looked at. A signing tablet calls none of them, and a check-in tablet claims
 // no signing session. Nobody else (staff, a customer, the public, an AI, an automation) reaches a
 // device's operation. All names here are fixture names.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { toolOperation } from "../src/extensions/tools.ts";
 import {
@@ -25,6 +25,7 @@ import {
   type RunToolInput,
 } from "../src/index.ts";
 import { outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { releasePackTools } from "./release-packs.ts";
@@ -144,22 +145,28 @@ async function enrolled(use: "signing" | "role", role?: string) {
 }
 
 async function setPack(status: "active" | "disabled", source: "shipped" | "runtime") {
-  await env.DB.prepare("UPDATE core_extensions SET status = ?, source = ? WHERE id = ?")
-    .bind(status, source, PACK)
-    .run();
+  await rawSql.run(
+    "UPDATE core_extensions SET status = ?, source = ? WHERE id = ?",
+    status,
+    source,
+    PACK,
+  );
 }
 
 beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id,
        installed_at, updated_at)
      VALUES (?, 'shipped', 'active', '1.0.0', 'fixture', ?, ?, ?, ?)`,
-  )
-    .bind(PACK, JSON.stringify(MANIFEST), admin.id, now, now)
-    .run();
+    PACK,
+    JSON.stringify(MANIFEST),
+    admin.id,
+    now,
+    now,
+  );
 }, 60_000);
 
 describe("a device role (ADR 0781)", () => {
@@ -182,13 +189,12 @@ describe("a device role (ADR 0781)", () => {
     const { tablet, deviceId, name } = await enrolled("role", CHECKIN);
     // Seen a minute ago (the claim): the heartbeat sees it again, in its own call's batch.
     const back = new Date(Date.now() - 60_000).toISOString();
-    await env.DB.prepare("UPDATE core_device SET last_seen_at = ? WHERE id = ?")
-      .bind(back, deviceId)
-      .run();
+    await rawSql.run("UPDATE core_device SET last_seen_at = ? WHERE id = ?", back, deviceId);
     expect(await tablet.call("device.heartbeat")).toEqual({ name, role: CHECKIN });
-    const seen = await env.DB.prepare("SELECT last_seen_at FROM core_device WHERE id = ?")
-      .bind(deviceId)
-      .first<{ last_seen_at: string }>();
+    const seen = await rawSql.first<{ last_seen_at: string }>(
+      "SELECT last_seen_at FROM core_device WHERE id = ?",
+      deviceId,
+    );
     expect(Date.parse(seen?.last_seen_at ?? "")).toBeGreaterThan(Date.parse(back));
   });
 
@@ -209,11 +215,11 @@ describe("a device role (ADR 0781)", () => {
       expect(run.caller.principal).toBeUndefined();
     }
     // The write is audited as the device's.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; user_id: string; outcome: string }>(
       "SELECT actor, user_id, outcome FROM core_audit WHERE operation = ? AND user_id = ?",
-    )
-      .bind(`x.${PACK}.tick`, deviceId)
-      .first<{ actor: string; user_id: string; outcome: string }>();
+      `x.${PACK}.tick`,
+      deviceId,
+    );
     expect(audit).toEqual({ actor: "device", user_id: deviceId, outcome: "ok" });
   });
 
@@ -247,12 +253,17 @@ describe("a device role (ADR 0781)", () => {
     // Another device role's tool is refused, audited as this device's.
     const other = await refusal(tablet.call(`x.${PACK}.count`));
     expect(other.code).toBe("forbidden");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; outcome: string; input: unknown }>(
       "SELECT actor, outcome, input FROM core_audit WHERE operation = ? AND user_id = ?",
-    )
-      .bind(`x.${PACK}.count`, deviceId)
-      .first<{ actor: string; outcome: string; input: string }>();
-    expect(audit).toEqual({ actor: "device", outcome: "forbidden", input: "null" });
+      `x.${PACK}.count`,
+      deviceId,
+    );
+    // The input is JSON null (Postgres's jsonb null).
+    expect({ ...audit, input: jsonColumn(audit?.input) }).toEqual({
+      actor: "device",
+      outcome: "forbidden",
+      input: null,
+    });
   });
 
   it("holds nothing while its pack is disabled or not shipped", async () => {

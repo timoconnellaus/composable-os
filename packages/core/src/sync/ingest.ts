@@ -1,18 +1,18 @@
 // sync.ingest (ADR 0052, ADR 0112): one batch of normalised mail and calendar items from one
-// connection, written onto CRM timelines in one D1 batch with one audit row.
+// connection, written onto CRM timelines in one batch with one audit row.
 //
 // What it decides:
 // - matching: people by email address, organisations by domain; internal domains never match;
 // - dedupe across mailboxes: one activity per `external_key` ('email:<Message-ID>',
 //   'ical:<UID>'), looked up through its unique index, never by scanning payloads;
 // - threading: `thread_key` from References / In-Reply-To;
-// - disclosure: the connection's sharing level (full: snippet in D1, body in R2; metadata:
+// - disclosure: the connection's sharing level (full: snippet in the database, body in R2; metadata:
 //   subject, participants and time only; none: nothing);
 // - deletes and updates: a key's activity goes to Trash when the last mailbox holding it drops it;
 // - suggested contacts (counted once per distinct message) and job-change signals;
 // - sync events for stage 5.
 // Restricted reads never get here: the sync service drops them before building the batch.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { enqueueEmbeddings } from "../ai/embedding.ts";
@@ -65,7 +65,7 @@ export async function internalDomains(db: Kysely<CoreDatabase>): Promise<Set<str
   let configured: string[] = [];
   if (row) {
     try {
-      configured = syncSettingsSchema.parse(JSON.parse(row.value)).internalDomains;
+      configured = syncSettingsSchema.parse(jsonColumnOf(db, row.value)).internalDomains;
     } catch {
       configured = [];
     }
@@ -164,7 +164,22 @@ interface ExistingActivity {
   body_ref: string | null;
   subject: string | null;
   occurred_at: string;
-  payload: string;
+  /** As read: SQLite's text, or Postgres's `jsonb` already parsed (its keys reordered). */
+  payload: unknown;
+}
+
+/** JSON with every object's keys in order: equal for equal values, however they were stored. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
+
+/** A stored JSON column and fresh JSON text hold the same value. */
+function sameJson(stored: unknown, json: string): boolean {
+  return canonicalJson(jsonColumn(stored)) === canonicalJson(JSON.parse(json));
 }
 
 interface Ingest {
@@ -308,7 +323,7 @@ function countSuggestions(ing: Ingest, key: string, item: EmailItem) {
           oc.column("email").doUpdateSet((eb) => ({
             message_count: eb("core_suggested_contact.message_count", "+", 1),
             name: sql<string | null>`coalesce(core_suggested_contact.name, excluded.name)`,
-            last_seen_at: sql<string>`max(core_suggested_contact.last_seen_at, excluded.last_seen_at)`,
+            last_seen_at: sql<string>`greatest(core_suggested_contact.last_seen_at, excluded.last_seen_at)`,
           })),
         ),
     );
@@ -688,7 +703,7 @@ function upsertMeeting(ing: Ingest, item: MeetingItem) {
     const changed =
       existing.subject !== subject ||
       existing.occurred_at !== item.startsAt ||
-      existing.payload !== payload;
+      !sameJson(existing.payload, payload);
     if (changed) {
       ing.statements.push(
         db
@@ -928,6 +943,7 @@ export const syncIngest = defineOperation({
             .selectFrom("core_person_emails")
             .select(["email", "person_id"])
             .where("email", "in", jsonList(addresses))
+            // A bound 1, which Postgres reads as true (the partial index is `WHERE live`).
             .where("live", "=", 1)
             .execute()
         : [],
@@ -1087,7 +1103,9 @@ export const syncGetSettings = defineOperation({
       .executeTakeFirst();
     let configured: string[] = [];
     try {
-      configured = row ? syncSettingsSchema.parse(JSON.parse(row.value)).internalDomains : [];
+      configured = row
+        ? syncSettingsSchema.parse(jsonColumnOf(ctx.db, row.value)).internalDomains
+        : [];
     } catch {
       configured = [];
     }

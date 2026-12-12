@@ -24,7 +24,7 @@
 //   end settled: one figure, with the sources it came from. A payment recorded by hand (a
 //   transfer, cash) never reaches the provider and is in no payout and not in this figure.
 // - **Currency**: one, the organisation's; a payout in another is listed apart and summed nowhere.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import type { CountedSource, ReportRow } from "./close.ts";
 import { type BookEntry, type EntryLine, entryKey } from "./entries.ts";
@@ -110,27 +110,32 @@ export interface PayoutBook {
   guards: string[];
 }
 
+/** A JSON array parameter's text elements, as a raw statement's `IN` list. */
+const textList = () => "(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))";
+
 const run = async <T>(db: Db, query: string, params: unknown[]) =>
   (await db.executeQuery<T>(CompiledQuery.raw(query, params))).rows;
 
 /** Not counted by any closed version (the late scan's test), as SQL text over `id`. */
 const UNCOUNTED = (kind: string, id: string) =>
-  `NOT EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period f ON f.id = c.period_id WHERE c.source_kind = '${kind}' AND c.source_id = ${id} AND f.state = 'closed')`;
+  `NOT EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period cp ON cp.id = c.period_id WHERE c.source_kind = '${kind}' AND c.source_id = ${id} AND cp.state = 'closed')`;
 
 /** A payment the books counted: applied, or a late payment staff honoured (ADR 0796). */
-const COUNTED = "(q.outcome = 'applied' OR q.resolved IS 'honoured')";
+const COUNTED = "(q.outcome = 'applied' OR q.resolved IS NOT DISTINCT FROM 'honoured')";
+/** A tab, as a string literal both databases read (SQLite's `char(9)` is Postgres's `chr(9)`). */
+const TAB = "'\t'";
 /**
  * The payment the host stored with a line's reference, as SQL: one the books counted before one
  * they did not, then the first received. Tab-separated: order, id, amount, currency, counted.
  */
-const PAYMENT_MATCH = `(SELECT q.order_id || char(9) || q.provider || ':' || q.event_id || char(9)
-    || q.amount || char(9) || upper(q.currency) || char(9) || (CASE WHEN ${COUNTED} THEN 1 ELSE 0 END)
+const PAYMENT_MATCH = `(SELECT q.order_id || ${TAB} || q.provider || ':' || q.event_id || ${TAB}
+    || q.amount || ${TAB} || upper(q.currency) || ${TAB} || (CASE WHEN ${COUNTED} THEN 1 ELSE 0 END)
   FROM core_order_payment q WHERE q.provider = l.provider AND q.payment_ref = l.payment_ref
     AND q.method = 'provider'
   ORDER BY (CASE WHEN ${COUNTED} THEN 0 ELSE 1 END), q.received_at, q.event_id LIMIT 1)`;
 /** The refund with a line's reference: order, id, amount, currency, confirmed. */
-const REFUND_MATCH = `(SELECT r.order_id || char(9) || r.id || char(9) || r.amount || char(9)
-    || upper(r.currency) || char(9) || (CASE WHEN r.status = 'confirmed' THEN 1 ELSE 0 END)
+const REFUND_MATCH = `(SELECT r.order_id || ${TAB} || r.id || ${TAB} || r.amount || ${TAB}
+    || upper(r.currency) || ${TAB} || (CASE WHEN r.status = 'confirmed' THEN 1 ELSE 0 END)
   FROM core_order_refund r
   WHERE r.provider = l.provider AND r.provider_refund_ref = l.refund_ref LIMIT 1)`;
 
@@ -177,7 +182,7 @@ async function readLines(db: Db, payouts: readonly PayoutRow[]): Promise<Map<str
            THEN ${PAYMENT_MATCH} END AS payment,
          CASE WHEN l.kind = 'refund' AND l.refund_ref IS NOT NULL THEN ${REFUND_MATCH} END AS refund
        FROM core_payout_line l
-       WHERE l.provider = ? AND l.payout_ref IN (SELECT value FROM json_each(?))
+       WHERE l.provider = ? AND l.payout_ref IN ${textList()}
        ORDER BY l.payout_ref, l.occurred_at, l.ref`,
       [provider, JSON.stringify(refs)],
     );
@@ -214,8 +219,8 @@ async function notPaidOut(
        AND l.kind = '${kind}' AND o.arrival_date <= ?)`;
   // The payments the books counted (applied, or honoured) and the refunds confirmed: a late or
   // mismatched payment never honoured is no sale, and its line in a payout matches nothing.
-  const counted = "(p.outcome = 'applied' OR p.resolved IS 'honoured')";
-  const ours = currency === null ? "1" : "upper(currency) = ?";
+  const counted = "(p.outcome = 'applied' OR p.resolved IS NOT DISTINCT FROM 'honoured')";
+  const ours = currency === null ? "true" : "upper(currency) = ?";
   const oursParams = currency === null ? [] : [currency];
   const [payments, refunds, older] = await Promise.all([
     run<{ id: string; order_id: string; amount: number; currency: string }>(
@@ -501,7 +506,7 @@ export async function payoutBook(
         lineCount: p.line_count,
         unreadableLines: p.unreadable_lines,
         status: p.status,
-        itemised: p.itemised === 1,
+        itemised: flag(p.itemised),
         orders: orders.slice(0, ROW_IDS),
         orderCount: orders.length,
       }),
@@ -660,14 +665,14 @@ function payoutGuards(a: string, b: string, late: boolean): string[] {
     `SELECT count(*) * 1000003 + coalesce(sum(amount), 0) + coalesce(sum(line_count), 0) FROM core_payout WHERE ${span}${notCounted}`,
     `SELECT count(*) FROM core_payout_failure f WHERE f.date >= '${a}' AND f.date <= '${b}'${failNotCounted}`,
     // What the lines match: a payment or refund the host recorded meanwhile changes it.
-    `SELECT count(*) + coalesce(sum(substr(m, -1) = '1'), 0) * 1000003 FROM (SELECT CASE WHEN l.kind IN ('payment', 'dispute') AND l.payment_ref IS NOT NULL THEN ${PAYMENT_MATCH} WHEN l.kind = 'refund' AND l.refund_ref IS NOT NULL THEN ${REFUND_MATCH} END AS m FROM core_payout_line l JOIN core_payout ON core_payout.provider = l.provider AND core_payout.ref = l.payout_ref WHERE core_payout.${span}${notCounted}) WHERE m IS NOT NULL`,
+    `SELECT count(*) + count(*) FILTER (WHERE m LIKE '%' || ${TAB} || '1') * 1000003 FROM (SELECT CASE WHEN l.kind IN ('payment', 'dispute') AND l.payment_ref IS NOT NULL THEN ${PAYMENT_MATCH} WHEN l.kind = 'refund' AND l.refund_ref IS NOT NULL THEN ${REFUND_MATCH} END AS m FROM core_payout_line l JOIN core_payout ON core_payout.provider = l.provider AND core_payout.ref = l.payout_ref WHERE core_payout.${span}${notCounted}) WHERE m IS NOT NULL`,
   ];
 }
 
 /** The guards over what is not yet paid out: the provider's money in the window. */
 function notPaidOutGuards(from: string, to: string): string[] {
   return [
-    `SELECT count(*) * 1000003 + coalesce(sum(amount), 0) + 7 * coalesce(sum(outcome = 'applied' OR resolved IS 'honoured'), 0) FROM core_order_payment WHERE method = 'provider' AND received_at >= '${from}' AND received_at < '${to}'`,
+    `SELECT count(*) * 1000003 + coalesce(sum(amount), 0) + 7 * count(*) FILTER (WHERE outcome = 'applied' OR resolved IS NOT DISTINCT FROM 'honoured') FROM core_order_payment WHERE method = 'provider' AND received_at >= '${from}' AND received_at < '${to}'`,
     `SELECT count(*) * 1000003 + coalesce(sum(amount), 0) FROM core_order_refund WHERE status = 'confirmed' AND confirmed_at >= '${from}' AND confirmed_at < '${to}' AND method = 'provider'`,
   ];
 }

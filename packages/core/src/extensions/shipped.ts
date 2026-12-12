@@ -76,7 +76,11 @@ async function installOne(
       .executeTakeFirst();
     // The product's switchable parts changed (stage 78 step 5): installed again to turn them.
     const features = shippedFeatures(shipped, partsList(row?.features));
-    const sameFeatures = !features || row?.features === JSON.stringify(features);
+    // Compared as the list, not as text: Postgres returns the jsonb column already parsed.
+    const sameFeatures =
+      !features ||
+      (row?.features != null &&
+        JSON.stringify(partsList(row.features)) === JSON.stringify(features));
     if (row?.commit_oid === commit && sameFeatures) {
       return done({ id: shipped.id, outcome: "unchanged" });
     }

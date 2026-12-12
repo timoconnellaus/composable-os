@@ -72,3 +72,30 @@ it is the client's identity, like its name and the address its mail comes from.
   template's web Worker then sends the `noindex` header and a disallowing robots file.
 - Later, `cos deploy` and the fleet can deploy a client's buying pages; stage 55 reads this setting
   when built.
+
+## Amended 2026-12-11: the staff app wears its product's theme
+
+The owner saw the gym's staff app on v0.1.0-beta.33 drawn in the default look, where the design
+(`design/README.md`, Themes and A product's theme) gives the gym product's staff app the `Gym`
+brand: the navy frame, the lime main action, round buttons and bold capital headings. The tokens
+held every brand (`design/tokens/tokens.css`, `[data-brand="…"]`) and the frames check drew in
+them, but nothing in the app set a brand or loaded the tokens.
+
+- **A product names its staff theme once:** `theme` in `products/<id>/product.ts`, one of
+  `PRODUCT_THEMES` (`Gym`, `Tradies`), modes of the library's Brand that belong to a product.
+  Left out: the default look (Composable OS). The product check and a bespoke product's parse
+  refuse any other value, so a client's own brand (`Ghetto Movement`) is never a staff theme. The
+  client kit's `products.json` carries it, and `cos product copy` writes it into a client's
+  `product.ts` with the menu.
+- **The host passes it as it passes the rest of the product:** the product a request runs under
+  (`currentProduct()`: the client's own on a host of many, the deployment's otherwise, a bespoke
+  one pinned by hash included), read on the server.
+- **The web: the server writes `data-brand` on `<html>`,** so the first paint is themed and the
+  page never asks for it. The app loads `design/tokens/tokens.css` once, over packages/ui's own
+  theme, as the frames check's page does. Light or dark stays the person's choice: dark is the
+  `.dark` class and the library's `data-theme="Dark"`, both set before the first paint.
+- **The phone:** a client's `product.ts` that names a `theme` gets a `brand.ts` that names it
+  (`product`), so the native theme takes every colour, the heading and the button corner from the
+  same brand (`blocks/native-base/brands.ts`), light, as the phone has no dark choice yet.
+- **A client's brand still sits on top in the staff app as this ADR decided** (its logo and an
+  accent only), never as a `data-brand` of its own.

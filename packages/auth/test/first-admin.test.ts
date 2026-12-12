@@ -13,6 +13,7 @@ import {
   firstAdminMaySignUp,
   type IdentityEnv,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "https://gym-a.test";
 const TOKEN = "first-admin-token-0123456789abcdefghijklmnopqrstuv";
@@ -73,22 +74,22 @@ async function signUp(
 }
 
 async function people(): Promise<{ email: string; role: string }[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ email: string; role: string }>(
     "SELECT email, role FROM core_user WHERE kind = 'human' ORDER BY created_at",
-  ).all<{ email: string; role: string }>();
+  );
   return results;
 }
 
 const LATER = new Date(Date.now() + 3_600_000).toISOString();
 
 beforeEach(async () => {
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM core_session"),
-    env.DB.prepare("DELETE FROM core_account"),
-    env.DB.prepare("DELETE FROM core_user"),
+  await rawSql.batch([
+    rawSql.statement("DELETE FROM core_session"),
+    rawSql.statement("DELETE FROM core_account"),
+    rawSql.statement("DELETE FROM core_user"),
     // An installed pack's principal, as `extension.install` makes one (migration 0020).
-    env.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:ticketing', 'Ticketing', 'ticketing@extensions.crm.invalid', 0, '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z', 'member', 'extension')",
+    rawSql.statement(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:ticketing', 'Ticketing', 'ticketing@extensions.crm.invalid', FALSE, '2026-11-27T00:00:00Z', '2026-11-27T00:00:00Z', 'member', 'extension')",
     ),
   ]);
 });

@@ -1,6 +1,5 @@
 // Installing shipped extensions at boot (ADR 0025): one that fails before another it depends on is
 // installed gets a second try, and the admins are told only when that fails too.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -8,6 +7,7 @@ import {
   installShippedExtensions,
   invokeByName,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -18,21 +18,21 @@ beforeAll(async () => {
 
 /** Notices to the admin about `id`. */
 async function notices(id: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string }>(
     "SELECT title FROM core_notifications WHERE user_id = ? AND title LIKE ?",
-  )
-    .bind(admin.id, `%${id}%`)
-    .all<{ title: string }>();
+    admin.id,
+    `%${id}%`,
+  );
   return results.map((r) => r.title);
 }
 
 /** Notices to the admin about `id` by dedupe key (the title names no id, COS-62). */
 async function noticeBodies(id: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ body: string }>(
     "SELECT body FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE ?",
-  )
-    .bind(admin.id, `shipped-install-failed:${id}:%`)
-    .all<{ body: string }>();
+    admin.id,
+    `shipped-install-failed:${id}:%`,
+  );
   return results.map((r) => r.body);
 }
 
@@ -40,11 +40,13 @@ describe("shipped extensions at boot", () => {
   it("tells no one of a first try that fails when the second succeeds", async () => {
     const id = "shpretry";
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(id, admin.id, now, now)
-      .run();
+      id,
+      admin.id,
+      now,
+      now,
+    );
     let tries = 0;
     const host = {
       shipped: async () => [{ id, optional: false }],
@@ -84,11 +86,11 @@ describe("shipped extensions at boot", () => {
     } as unknown as ExtensionHost;
     await installShippedExtensions({ db, host });
     await installShippedExtensions({ db, host });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ title: string; body: string; dedupe_key: string }>(
       "SELECT title, body, dedupe_key FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
-    )
-      .bind(admin.id, `shipped-install-failed:${id}:unknown`)
-      .all<{ title: string; body: string; dedupe_key: string }>();
+      admin.id,
+      `shipped-install-failed:${id}:unknown`,
+    );
     expect(results.map((r) => r.title)).toEqual(["The Classes extension could not be upgraded"]);
     expect(results[0]?.title).not.toContain(id);
   });
@@ -102,11 +104,11 @@ describe("shipped extensions at boot", () => {
       },
     } as unknown as ExtensionHost;
     await installShippedExtensions({ db, host });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ title: string; body: string }>(
       "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
-    )
-      .bind(admin.id, `shipped-install-failed:${id}:unknown`)
-      .all<{ title: string; body: string }>();
+      admin.id,
+      `shipped-install-failed:${id}:unknown`,
+    );
     expect(results.map((r) => r.title)).toEqual(["An extension could not be upgraded"]);
     const body = results[0]?.body ?? "";
     expect(body.indexOf(id)).toBeGreaterThanOrEqual(0);
@@ -116,11 +118,13 @@ describe("shipped extensions at boot", () => {
   it("updates a retired pack where it is installed and installs it nowhere else (stage 81 step 4)", async () => {
     const [kept, gone] = ["shpretkept", "shpretgone"];
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(kept, admin.id, now, now)
-      .run();
+      kept,
+      admin.id,
+      now,
+      now,
+    );
     const asked: string[] = [];
     const host = {
       shipped: async () => [
@@ -152,7 +156,7 @@ describe("shipped extensions at boot", () => {
       },
     } as unknown as ExtensionHost;
     // The rows the tests above made by hand carry no real manifest, which the list would refuse.
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id LIKE 'shp%'").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id LIKE 'shp%'");
     const ctx = context(admin, { extensionHost: host });
     const listed = (await invokeByName("extension.list", {}, ctx)) as {
       available: { id: string }[];

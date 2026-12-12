@@ -3,6 +3,8 @@
 // of days') is a preview worked out now by the same code the close runs (`moneyBook`), so a
 // preview and the version a close then writes agree. The book entries are read only from closed
 // versions: a preview's are never offered (Accounting sync's read, stage 61).
+
+import { jsonColumn, jsonList } from "@composable-os/db";
 import { sql } from "kysely";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -64,10 +66,10 @@ const NOTES: Record<BuiltReport, string[]> = {
 async function userNames(ctx: HandlerContext, ids: readonly (string | null | undefined)[]) {
   const unique = [...new Set(ids.filter((id): id is string => typeof id === "string"))];
   if (!unique.length) return new Map<string, string>();
-  // One JSON parameter, however many staff a year of refunds names (D1: 100 variables).
+  // One JSON parameter, however many staff a year of refunds names (100 variables).
   const rows = (
     await sql<{ id: string; name: string }>`
-      SELECT id, name FROM core_user WHERE id IN (SELECT value FROM json_each(${JSON.stringify(unique)}))
+      SELECT id, name FROM core_user WHERE id IN ${jsonList(unique)}
     `.execute(ctx.db)
   ).rows;
   return new Map(rows.map((r) => [r.id, r.name]));
@@ -185,7 +187,7 @@ async function storedRows(ctx: HandlerContext, version: PeriodRow, report: Built
     .orderBy("n")
     .execute();
   return rows.map((r) => {
-    const data = JSON.parse(r.data) as Record<string, unknown>;
+    const data = jsonColumn(r.data) as Record<string, unknown>;
     return report === "refunds" ? { ...data, name: r.name, email: r.email } : data;
   });
 }

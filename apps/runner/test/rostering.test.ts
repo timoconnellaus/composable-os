@@ -31,6 +31,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { atLocal } from "./at-local.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -208,11 +209,15 @@ async function account(name: string, role: "member" | "viewer"): Promise<ActingU
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 /** A staff account given a pack role by a human admin. */
@@ -275,12 +280,12 @@ async function reach(ctx: InvocationContext): Promise<Set<string>> {
 }
 
 async function noticesFor(user: ActingUser, since: string) {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ title: string; body: string | null }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? AND created_at >= ? ORDER BY created_at",
-  )
-    .bind(user.id, since)
-    .all<{ title: string; body: string | null }>();
-  return rows.results;
+    user.id,
+    since,
+  );
+  return rows;
 }
 
 let type: string;
@@ -434,11 +439,10 @@ describe("the coach's reach (criterion 6)", () => {
     await run("x.rostering.take", { offer: offered.offer.id }, asUser(lee.user));
     expect((await get(CLASS, ahead)).staffMember).toBe(lee.profile);
     // Made for the people who called the tools, never the extension's own account.
-    const row2 = await env.DB.prepare(
+    const row2 = await rawSql.first(
       "SELECT from_account, made_by, taken_by, state FROM core_staff_offer WHERE id = ?",
-    )
-      .bind(offered.offer.id)
-      .first();
+      offered.offer.id,
+    );
     expect(row2).toEqual({
       from_account: kim.user.id,
       made_by: kim.user.id,
@@ -554,15 +558,14 @@ describe("the team role (criterion 7)", () => {
       "forbidden",
     );
     // The note never reaches the audit log.
-    const audit = await env.DB.prepare(
-      "SELECT operation FROM core_audit WHERE input LIKE '%A private reason%' OR result LIKE '%A private reason%' OR error LIKE '%A private reason%'",
-    ).all<{ operation: string }>();
-    expect(audit.results).toEqual([]);
-    const called = await env.DB.prepare(
+    const audit = await rawSql.all<{ operation: string }>(
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%A private reason%' OR CAST(result AS text) LIKE '%A private reason%' OR CAST(error AS text) LIKE '%A private reason%'",
+    );
+    expect(audit).toEqual([]);
+    const called = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'x.rostering.away' AND user_id = ?",
-    )
-      .bind(cleaner.id)
-      .first<{ n: number }>();
+      cleaner.id,
+    );
     expect(called?.n).toBe(1);
   });
 });
@@ -1164,9 +1167,10 @@ describe("an AI's roster change is approved only by someone who could make it (t
     };
     const trashed = async (object: string, id: string) =>
       (
-        await env.DB.prepare(`SELECT deleted_at FROM ${objectTableOf(object)} WHERE id = ?`)
-          .bind(id)
-          .first<{ deleted_at: string | null }>()
+        await rawSql.first<{ deleted_at: string | null }>(
+          `SELECT deleted_at FROM ${objectTableOf(object)} WHERE id = ?`,
+          id,
+        )
       )?.deleted_at;
     // A shift with its person.
     const shift = await dutyShift(92 * DAY, on.id);
@@ -1359,10 +1363,10 @@ describe("pay (step 6: criteria 8 and 10 on the shipped packs)", () => {
     );
     expect(moved.details?.rule).toBe("pay_period_locked");
     // Nothing of what it totals in the audit log: which period, and who.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ input: string | null; result: string | null }>(
       "SELECT input, result FROM core_audit WHERE operation LIKE 'staffing.pay%' OR operation LIKE 'x.rostering.%'",
-    ).all<{ input: string | null; result: string | null }>();
-    for (const r of audit.results) {
+    );
+    for (const r of audit) {
       expect(`${r.input} ${r.result}`).not.toMatch(/"minutes"|"hours"|by_class|"csv"/);
     }
     await run("x.rostering.reopen", { start: start(), reason: "Checked again" }, staff());
@@ -1536,9 +1540,9 @@ describe("a staff member's own pay-period totals on the shipped pack", () => {
   });
 
   it("the read is audited as which period, never its figures", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ input: string | null; result: string | null }>(
       "SELECT input, result FROM core_audit WHERE operation IN ('staffing.myPay', 'x.rostering.myPay')",
-    ).all<{ input: string | null; result: string | null }>();
+    );
     expect(results.length).toBeGreaterThan(0);
     for (const r of results) {
       expect(`${r.input} ${r.result}`).not.toMatch(/"minutes"|"hours"|by_time|by_class|counted/);
@@ -1560,9 +1564,10 @@ describe("a redacted input in the approval queue is read only by who could appro
     );
     expect(asked.code).toBe("pending_approval");
     const actionId = (asked.details as { actionId: string }).actionId;
-    const row = await env.DB.prepare("SELECT change_set_id FROM core_pending_action WHERE id = ?")
-      .bind(actionId)
-      .first<{ change_set_id: string }>();
+    const row = await rawSql.first<{ change_set_id: string }>(
+      "SELECT change_set_id FROM core_pending_action WHERE id = ?",
+      actionId,
+    );
     const changeSetId = row?.change_set_id as string;
     const viewer = await account("Viewer Rex", "viewer");
     const member = await account("Member Rex", "member");
@@ -1587,9 +1592,9 @@ describe("a redacted input in the approval queue is read only by who could appro
     );
     expect(redacted.actions.find((a) => a.id === actionId)?.input.reason).toBe("[redacted]");
     // What the queue's notice says names nothing of it.
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE title LIKE '%A private reason%' OR body LIKE '%A private reason%'",
-    ).first<{ n: number }>();
+    );
     expect(notices?.n).toBe(0);
   });
 });
@@ -1735,17 +1740,18 @@ describe("the calendar feed on the shipped pack (step 5, criterion 9)", () => {
     expect(feed?.shifts[0]).toMatchObject({ object: SHIFT, place: "Main floor" });
     expect(feed?.shifts.map((s) => s.id)).not.toContain(other);
     // The tool that made it is what the account must still be able to call.
-    const row = await env.DB.prepare("SELECT tool FROM core_staff_feed WHERE account_id = ?")
-      .bind(cleaner.id)
-      .first<{ tool: string }>();
+    const row = await rawSql.first<{ tool: string }>(
+      "SELECT tool FROM core_staff_feed WHERE account_id = ?",
+      cleaner.id,
+    );
     expect(row?.tool).toBe("x.rostering.feedRotate");
     // Not in the audit log, a tool run's record or a notice.
     for (const query of [
-      "SELECT input || coalesce(result, '') || coalesce(error, '') AS t FROM core_audit",
-      "SELECT coalesce(error, '') || logs || operations AS t FROM core_extension_runs",
+      "SELECT CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), '') AS t FROM core_audit",
+      "SELECT coalesce(CAST(error AS text), '') || CAST(logs AS text) || CAST(operations AS text) AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
     ]) {
-      const { results } = await env.DB.prepare(query).all<{ t: string }>();
+      const results = await rawSql.all<{ t: string }>(query);
       expect(results.map((r) => r.t).join("\n"), query).not.toContain(token);
     }
     // A new address: the old one reads nothing.

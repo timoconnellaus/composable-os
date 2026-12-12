@@ -162,16 +162,19 @@ function comparison(
   value: unknown,
   path: string,
 ): RawBuilder<SqlBool> {
-  const nocase = field.type === "text" ? sql` COLLATE NOCASE` : sql``;
+  // Text compares without case: lower() on both sides (Postgres has no NOCASE).
+  const text = field.type === "text";
+  const left = text ? sql`lower(${col})` : col;
+  const bound = (v: SqlValue) => (text ? sql`lower(${v})` : sql`${v}`);
   switch (op) {
     case "is_null":
       return sql<SqlBool>`${col} IS NULL`;
     case "is_not_null":
       return sql<SqlBool>`${col} IS NOT NULL`;
     case "eq":
-      return sql<SqlBool>`${col} = ${scalar(field, value, path)}${nocase}`;
+      return sql<SqlBool>`${left} = ${bound(scalar(field, value, path))}`;
     case "neq":
-      return sql<SqlBool>`(${col} IS NULL OR ${col} <> ${scalar(field, value, path)}${nocase})`;
+      return sql<SqlBool>`(${col} IS NULL OR ${left} <> ${bound(scalar(field, value, path))})`;
     case "lt":
       return sql<SqlBool>`${col} < ${scalar(field, value, path)}`;
     case "lte":
@@ -186,9 +189,9 @@ function comparison(
       return sql<SqlBool>`${col} BETWEEN ${low ?? null} AND ${high ?? null}`;
     }
     case "in":
-      return sql<SqlBool>`${col}${nocase} IN (${sql.join(list(field, value, path))})`;
+      return sql<SqlBool>`${left} IN (${sql.join(list(field, value, path).map(bound))})`;
     case "not_in":
-      return sql<SqlBool>`(${col} IS NULL OR ${col}${nocase} NOT IN (${sql.join(list(field, value, path))}))`;
+      return sql<SqlBool>`(${col} IS NULL OR ${left} NOT IN (${sql.join(list(field, value, path).map(bound))}))`;
     case "contains":
     case "not_contains":
     case "starts_with":
@@ -198,7 +201,8 @@ function comparison(
       const escaped = escapeLike(text);
       const pattern =
         op === "starts_with" ? `${escaped}%` : op === "ends_with" ? `%${escaped}` : `%${escaped}%`;
-      const like = sql<SqlBool>`${col} LIKE ${pattern} ESCAPE '\\'`;
+      // Without case: both sides lowered, as Postgres's LIKE does not.
+      const like = sql<SqlBool>`lower(${col}) LIKE lower(${pattern}) ESCAPE '\\'`;
       return op === "not_contains" ? sql<SqlBool>`(${col} IS NULL OR NOT (${like}))` : like;
     }
   }
@@ -241,8 +245,12 @@ function compileNode(
     }
     const r = field.related;
     const extra = r.where ? sql` AND ${sql.raw(r.where)}` : sql``;
+    // A JSON array column (r.values), read with `jsonb_array_elements_text`; otherwise r.from.
+    const from = r.values
+      ? `${r.values.source} r2, jsonb_array_elements_text(r2.${r.values.column}) AS r(value)`
+      : r.from;
     const exists = (condition: RawBuilder<SqlBool> | null) =>
-      sql<SqlBool>`EXISTS (SELECT 1 FROM ${sql.raw(r.from)} WHERE ${sql.raw(r.link)} = ${sql.ref(`${alias}.id`)}${extra}${condition ? sql` AND ${condition}` : sql``})`;
+      sql<SqlBool>`EXISTS (SELECT 1 FROM ${sql.raw(from)} WHERE ${sql.raw(r.link)} = ${sql.ref(`${alias}.id`)}${extra}${condition ? sql` AND ${condition}` : sql``})`;
     if (op === "is_not_null") return exists(null);
     if (op === "is_null") return sql<SqlBool>`NOT ${exists(null)}`;
     const positive = NEGATED[op];

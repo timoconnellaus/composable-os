@@ -2,7 +2,6 @@
 // model, reasoning content kept and replayed for DeepSeek's thinking mode (against a fake server
 // that enforces DeepSeek's HTTP 400 rule), the history policy, the instructions with the page
 // context in the tail, and the thread operations. No real model is called.
-import { env } from "cloudflare:workers";
 import {
   historyForModel,
   MemoryMessageStore,
@@ -32,10 +31,11 @@ import {
   transcriptFromThread,
   withReasoningPolicy,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 /** A DeepSeek-like model: thinking on by default, reasoning on every reply. */

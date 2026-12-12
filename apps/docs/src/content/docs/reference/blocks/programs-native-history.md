@@ -1,10 +1,10 @@
 ---
 title: "programs-native-history"
-description: "A person's past sessions, for the mobile app (stage 41): newest first, each with its date, its name and how many of its sets were logged; pressing one shows it set by set, read-only, and a logged set can be corrected."
+description: "A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first by month, each with its day, its name and how many of its sets were logged; pressing one shows it set by set, and pressing a logged set corrects or removes it."
 editUrl: false
 ---
 
-A person's past sessions, for the mobile app (stage 41): newest first, each with its date, its name and how many of its sets were logged; pressing one shows it set by set, read-only, and a logged set can be corrected. For a member (their own) or a coach (`personId`, a client's). It holds no rules: whose sessions they are and what a correction may change are the host's (`x.programs.logUpdate`: the numbers done, effort and the note).
+A person's past sessions, for the mobile app (stage 41; its look stage 96 step 10): newest first by month, each with its day, its name and how many of its sets were logged; pressing one shows it set by set, and pressing a logged set corrects or removes it. For a member (their own) or a coach (`personId`, a client's). The views are generated from the design (design/apps/gym.figcraft#106462, #106463, #106464); this file holds their data. It holds no rules: whose sessions they are and what a correction may change are the host's (`x.programs.logUpdate`: the numbers done and effort; `x.programs.logRemove`).
 
 <img class="cos-screen cos-screen-native" src="/screens/programs-native-history.png" alt="programs-native-history, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -27,5 +27,6 @@ Through its hooks; the host decides what each caller may do.
 - [`record.list`](/reference/operations/record/#recordlist)
 - [`x.programs.sessionGet`](/packs/programs/tools/#sessionget)
 - [`x.programs.logUpdate`](/packs/programs/tools/#logupdate)
+- [`x.programs.logRemove`](/packs/programs/tools/#logremove)
 
 Source: [packs/programs/blocks/programs-native-history](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-native-history).

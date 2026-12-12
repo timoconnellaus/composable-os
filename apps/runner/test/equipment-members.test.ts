@@ -1,15 +1,14 @@
 // Stage 59 step 5 (ADR 0862, amended): what members see of the Equipment pack and the one thing
-// they write, in the real host with real D1, the pack's tools run in the sandbox.
+// they write, in the real host with real Postgres, the pack's tools run in the sandbox.
 //
 // What it shows: a signed-in member reports a fault on a listed item through reportFaultAsMember
 // (the reviewed customer write): the host sets them as the reporter, the item stays in service, and
 // the keeper (or the admins) is told; the member reads it in My reports (my.list) with its state,
 // and cannot report on an item not listed, set the reporter, report twice on one item while the
 // first is open, or read another member's report; members read the listed items (name, category,
-// place, state, since) and so the Out of order list, never cost, supplier, notes, keeper, tag or
+// location, state, since) and so the Out of order list, never cost, supplier, notes, keeper, tag or
 // why, and nothing of an unlisted item; who lists an item is a manager's, after it is added; the
 // members' read is a bounded number of statements at 500 items.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -20,6 +19,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -42,7 +42,7 @@ const shippedHost: ExtensionHost = {
   ...host,
   shipped: async () => [
     ...(await host.shipped()).filter((s) => s.id !== "equipment"),
-    { id: "equipment", version: "0.1.0" },
+    { id: "equipment", version: "0.2.0" },
   ],
   commitShipped: (id) =>
     files[id]
@@ -100,11 +100,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("e")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("e")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("e")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -119,7 +122,7 @@ async function newItem(name: string, extra: Record<string, unknown> = {}) {
         values: {
           name,
           category: "cardio",
-          place: "Cardio floor",
+          location: "cardio_floor",
           tag: unique("TM"),
           cost: 4200,
           notes: "Belt replaced in March",
@@ -145,6 +148,10 @@ beforeAll(async () => {
   admin = await createAdmin();
   await run("extension.install", { id: "equipment", shipped: true }, staff(admin));
   await refreshSchemaRegistry(db.query);
+  // Where items are: Location's options, added as an admin adds one from the field's picker.
+  for (const label of ["Cardio floor", "Studio"]) {
+    await run("fieldOptions.add", { object: ITEM, field: "location", label }, staff(admin));
+  }
   member = await createMember();
   keeper = await staffAccount("Kit Keeper");
   alex = (await newCustomer(staff(admin), "alex")).principal;
@@ -299,11 +306,12 @@ describe("a member's report (reportFaultAsMember)", () => {
   it("tells the item's keeper, or the admins when it has none", async () => {
     const count = async (user: string, item: string) =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND (title LIKE ? OR title LIKE ?)",
+          user,
+          `%${item}`,
+          `%${item}%`,
         )
-          .bind(user, `%${item}`, `%${item}%`)
-          .first<{ n: number }>()
       )?.n ?? 0;
     const kept = unique("Cable machine");
     const cable = await newItem(kept, { listForMembers: "listed", keeper: keeper.id });
@@ -312,6 +320,13 @@ describe("a member's report (reportFaultAsMember)", () => {
       timeout: 30_000,
       interval: 500,
     });
+    // Where it is, by the location's name (the Location field's option), not its value.
+    const told = await rawSql.first<{ body: string }>(
+      "SELECT body FROM core_notifications WHERE user_id = ? AND title LIKE ?",
+      keeper.id,
+      `%${kept}%`,
+    );
+    expect(told?.body).toBe("Safety risk, Cardio floor: Cable frayed");
     const loose = unique("Sauna");
     const sauna = await newItem(loose, { listForMembers: "listed" });
     await report(bea, { itemId: sauna, description: "Too cold", severity: "not_working" });
@@ -323,7 +338,7 @@ describe("a member's report (reportFaultAsMember)", () => {
 });
 
 describe("Out of order: the listed items members read", () => {
-  it("shows name, category, place, state and since, and nothing of an unlisted item", async () => {
+  it("shows name, category, location, state and since, and nothing of an unlisted item", async () => {
     const listed = await newItem("Treadmill 7", {
       listForMembers: "listed",
       supplier: null,
@@ -339,7 +354,7 @@ describe("Out of order: the listed items members read", () => {
     expect(ids).not.toContain(unlisted);
     const row = out.items.find((i) => i.id === listed) as Rec;
     expect(Object.keys(row.values).sort()).toEqual(
-      ["category", "name", "outSince", "place", "state"].sort(),
+      ["category", "location", "name", "outSince", "state"].sort(),
     );
     expect(row.values.name).toBe("Treadmill 7");
     expect(row.values.outSince).toBeTruthy();
@@ -395,7 +410,7 @@ describe("Out of order: the listed items members read", () => {
       Array.from({ length: n }, (_, i) => ({
         name: `Mat ${from + i}`,
         category,
-        place: "Studio",
+        location: "studio",
         listForMembers: "listed",
       }));
     const made = async (n: number, from: number) =>

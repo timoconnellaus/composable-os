@@ -1,48 +1,17 @@
 // Stage 35 criterion 23, for the drafts (step 2): the biggest writes of a draft stay well inside
-// D1's limits of 1,000 statements per invocation and 100 bound variables per statement, which
+// the limits of 1,000 statements per invocation and 100 bound variables per statement, which
 // the local runtime does not enforce. A draft has at most DOCUMENT_MAX_LINES lines: starting one
 // with all of them, moving one (every line renumbered) and switching between amounts with and
 // without tax (every line priced again) are the most a call writes.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { meterDatabase } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 import { createTicketType, installBoxOffice, TICKET_TYPE } from "./order-fixtures.ts";
 
-/** What one call ran on D1: each statement's bound variables. */
-let ran: number[] = [];
-
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
-              }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
+/** The meter (test/database.ts): what one call ran, each statement's bound variables. */
+const meter = meterDatabase();
+const countedDb = meter.db;
 
 let admin: ActingUser;
 let ticket: string;
@@ -59,13 +28,13 @@ beforeAll(async () => {
 }, 120_000);
 
 async function measure<T>(call: () => Promise<T>): Promise<{ result: T; statements: number[] }> {
-  ran = [];
+  meter.reset();
   const result = await call();
-  return { result, statements: ran };
+  return { result, statements: [...meter.bound] };
 }
 
 describe("a draft's biggest writes, in a bounded number of statements", () => {
-  it("fifty lines, moved and priced again, stay far inside D1's limits", async () => {
+  it("fifty lines, moved and priced again, stay far inside the limits", async () => {
     const lines: Record<string, unknown>[] = Array.from({ length: 50 }, (_, n) =>
       n === 0
         ? { item: { object: TICKET_TYPE, id: ticket }, quantity: 1 + (n % 3) }

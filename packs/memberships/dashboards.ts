@@ -7,8 +7,6 @@ import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const PLAN = "'memberships.plan'";
 const IN = (column: string) => `${column} >= :dates_from AND ${column} < :dates_to`;
-const WEEK = (column: string) =>
-  `date(${column}, '-' || ((strftime('%w', ${column}) + 6) % 7) || ' days')`;
 const MEMBERS = (states: string) =>
   `SELECT count(*) AS value FROM rec_x_memberships_membership m WHERE m.status IN (${states})`;
 const statusIs = (values: string[]) => ({
@@ -125,9 +123,10 @@ AND ${IN("u.at")}`,
       type: "bar",
       title: "Recurring revenue by month, net of tax",
       description: "Membership periods paid per month, less refunds and tax.",
-      sql: `SELECT substr(o.paid_at, 1, 7) AS month, sum(o.net) / 100.0 AS revenue FROM rec_order o
-JOIN rec_subscription s ON s.id = o.subscription_id
-WHERE s.plan_object = ${PLAN} AND o.state IN ('paid', 'part_paid', 'refunded') AND ${IN("o.paid_at")}
+      sql: `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, sum(o.net) / 100.0 AS revenue
+FROM rec_order o JOIN rec_subscription s ON s.id = o.subscription_id
+WHERE s.plan_object = 'memberships.plan' AND o.state IN ('paid', 'part_paid', 'refunded')
+  AND o.paid_at >= :dates_from AND o.paid_at < :dates_to
 GROUP BY month ORDER BY month`,
       mapping: { x: "month", y: ["revenue"] },
       layout: { w: 6, h: 2 },
@@ -139,12 +138,12 @@ GROUP BY month ORDER BY month`,
       description:
         "Memberships cancelled per month, by the provider's reason: asked for (by the member or " +
         "staff) or payments failed.",
-      sql: `SELECT substr(s.canceled_at, 1, 7) AS month,
+      sql: `SELECT to_char(s.canceled_at, 'YYYY-MM') AS month,
   CASE coalesce(s.end_reason, '') WHEN 'payment_failed' THEN 'Payments failed'
     WHEN 'cancellation_requested' THEN 'Asked for' ELSE 'Other' END AS reason,
   count(*) AS cancelled
-FROM rec_subscription s WHERE s.plan_object = ${PLAN} AND s.canceled_at IS NOT NULL
-AND ${IN("s.canceled_at")} GROUP BY month, reason ORDER BY month, reason`,
+FROM rec_subscription s WHERE s.plan_object = 'memberships.plan' AND s.canceled_at IS NOT NULL
+AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, reason ORDER BY month, reason`,
       mapping: { x: "month", y: ["cancelled"], series: "reason" },
       layout: { w: 6, h: 2 },
     },
@@ -153,9 +152,10 @@ AND ${IN("s.canceled_at")} GROUP BY month, reason ORDER BY month, reason`,
       type: "line",
       title: "Classes taken by week",
       description: "Uses of memberships and passes per week of the classes, not given back.",
-      sql: `SELECT ${WEEK("u.at")} AS week, count(*) AS uses FROM rec_allowance_use u
+      sql: `SELECT to_char(date_trunc('week', u.at), 'YYYY-MM-DD') AS week, count(*) AS uses
+FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
-AND ${IN("u.at")} GROUP BY week ORDER BY week`,
+AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
       mapping: { x: "week", y: ["uses"] },
       layout: { w: 6, h: 2 },
     },

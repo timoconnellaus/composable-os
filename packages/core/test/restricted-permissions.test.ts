@@ -4,7 +4,6 @@
 // automation. And the roster's rules (ADR 0626): who rosters is the admins and those granted the
 // pack's declared `staffing.rosters` permission; the roster's numbers are the pack's settings.
 // Registry-wide for the authority; the contract's refusals; the rosterers read from the database.
-import { env } from "cloudflare:workers";
 import { defineExtension, defineTool, toManifest, validateManifest, z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { toolOperation } from "../src/extensions/tools.ts";
@@ -19,6 +18,7 @@ import {
   staffRightsReach,
 } from "../src/index.ts";
 import { isRosterer, rosterers, rosterNumbers } from "../src/staffing/rosterers.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 
 const pack = defineExtension({
@@ -222,14 +222,18 @@ describe("the rosterers and the roster's numbers (ADR 0626)", () => {
     member = await createUser("member");
     grantedMember = await createUser("member");
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('rpack', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(JSON.stringify(m), admin.id, now, now)
-      .run();
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify(["rpack:manage"]), grantedMember.id)
-      .run();
+      JSON.stringify(m),
+      admin.id,
+      now,
+      now,
+    );
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify(["rpack:manage"]),
+      grantedMember.id,
+    );
   });
 
   it("admins and accounts granted the rosterers' permission roster; nobody else", async () => {
@@ -242,34 +246,35 @@ describe("the rosterers and the roster's numbers (ADR 0626)", () => {
   });
 
   it("a deactivated account, or a pack no longer active, makes nobody a rosterer by grant", async () => {
-    await env.DB.prepare("UPDATE core_extensions SET status = 'disabled' WHERE id = 'rpack'").run();
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = 'rpack'");
     try {
       expect(await isRosterer(db.query, grantedMember.id)).toBe(false);
       expect(await isRosterer(db.query, admin.id)).toBe(true);
       expect(await rosterers(db.query)).not.toContain(grantedMember.id);
     } finally {
-      await env.DB.prepare("UPDATE core_extensions SET status = 'active' WHERE id = 'rpack'").run();
+      await rawSql.run("UPDATE core_extensions SET status = 'active' WHERE id = 'rpack'");
     }
     const gone = await createUser("admin");
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), gone.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      gone.id,
+    );
     expect(await isRosterer(db.query, gone.id)).toBe(false);
   });
 
   it("the numbers are the pack's settings, stored or declared, within bounds", async () => {
     expect(await rosterNumbers(db.query)).toEqual({ cutoffMinutes: 45, uncoveredDays: 14 });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extension_settings (extension_id, value, updated_at) VALUES ('rpack', ?, ?)",
-    )
-      .bind(JSON.stringify({ cutoff: 90 }), new Date().toISOString())
-      .run();
+      JSON.stringify({ cutoff: 90 }),
+      new Date().toISOString(),
+    );
     expect((await rosterNumbers(db.query)).cutoffMinutes).toBe(90);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_extension_settings SET value = ? WHERE extension_id = 'rpack'",
-    )
-      .bind(JSON.stringify({ cutoff: 1_000_000 }))
-      .run();
+      JSON.stringify({ cutoff: 1_000_000 }),
+    );
     expect((await rosterNumbers(db.query)).cutoffMinutes).toBe(10_080);
   });
 });

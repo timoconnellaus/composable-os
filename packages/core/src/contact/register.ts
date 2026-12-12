@@ -121,7 +121,7 @@ export type ChoicesInForce = ReadonlyMap<string, ReadonlyMap<string, ContactChoi
 
 export const choiceKey = (channel: ContactChannel, scope: string) => `${channel}:${scope}`;
 
-/** Binds per statement: D1 allows 100; one per Person. */
+/** Binds per statement: at most 100; one per Person. */
 const PEOPLE_PER_STATEMENT = 90;
 
 /**

@@ -24,7 +24,7 @@
 // A refusal that must still change something (a clone revoked, a device lapsed, a lock-out
 // counted) writes it at once with `runNow`, before the call is refused: a refused call commits
 // nothing of its own batch.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Compilable, CompiledQuery, Kysely } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -283,9 +283,10 @@ export interface DeviceFlag {
   at: string;
 }
 
-export function parseFlags(text: string): DeviceFlag[] {
+/** `core_device.flags` as either database gives it (text, or parsed `jsonb`). */
+export function parseFlags(text: unknown): DeviceFlag[] {
   try {
-    const value = JSON.parse(text) as unknown;
+    const value = jsonColumn<unknown>(text);
     return Array.isArray(value)
       ? value.filter(
           (f): f is DeviceFlag =>

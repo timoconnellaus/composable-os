@@ -14,6 +14,8 @@
 // The notices of one call are gathered and sent once it has queued everything: one notice per
 // person when the call touched one of their shifts, one summary (how many, and the dates) when it
 // touched several (a change of a series, an import), never one per shift.
+
+import { sortedJson } from "../ai/sorted-json.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { NotificationLink } from "../notifications/types.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -24,7 +26,7 @@ import { kindObjectOf } from "./kinds.ts";
 import { cancelOpenOfferStatement, followShiftStatement, openOfferOn, whenOf } from "./offers.ts";
 import { actingAccount, queueNotice, rosterers, shiftLink, staffName } from "./rosterers.ts";
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
 /** A read made at most once, when first asked for. */

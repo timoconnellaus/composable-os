@@ -33,15 +33,16 @@ import {
   type AppBuildRecord,
   AppBuildRefused,
   type AppPlatform,
-  appBuildsViaApi,
+  appBuilds,
   CloudflareClient,
-  locateDeployment,
+  type DeploymentDatabase,
   nextBuildNumber,
-  recordAppBuildViaApi,
+  recordAppBuild,
   recordedIdProblem,
 } from "@composable-os/release";
 import { loadClientProduct } from "./client-repo.ts";
 import { CliError, type Deps, type Flags, parseArgs, str } from "./main.ts";
+import { findDeployment } from "./postgres-deployment.ts";
 import { scanPurchases } from "./purchase-rules.ts";
 
 export const APP_USAGE = `Usage:
@@ -73,18 +74,27 @@ function onPrimary(primary: string): string {
     : "#18181b";
 }
 
-/** `brand.ts` as cos writes it from product.ts's `mobile.app.colours` (stage 63, ADR 0900). */
+/**
+ * `brand.ts` as cos writes it from product.ts's `mobile.app.colours` (stage 63, ADR 0900), and
+ * its staff `theme` when it names one (ADR 1041 as amended 2026-12-11): `product` then names that
+ * brand of the library's, light, and the native base theme takes every colour from it.
+ */
 export function brandText(product: ClientProductDefinition): string {
   const colours = product.mobile?.app?.colours;
   const brand = colours ? { ...colours, onPrimary: onPrimary(colours.primary) } : DEFAULT_BRAND;
-  return `// Written by cos from product.ts (mobile.app.colours): do not edit. Change product.ts and run
+  const theme = product.theme
+    ? `  // The product's theme (product.ts \`theme\`): the phone wears it, as the web does.
+  product: { name: ${JSON.stringify(product.theme)}, mode: "light" },
+`
+    : "";
+  return `// Written by cos from product.ts (mobile.app.colours${product.theme ? " and theme" : ""}): do not edit. Change product.ts and run
 // \`pnpm cos client generate\`. The native base theme reads it (native-base/theme.ts).
 export const brand = {
   primary: ${JSON.stringify(brand.primary)},
   onPrimary: ${JSON.stringify(brand.onPrimary)},
   background: ${JSON.stringify(brand.background)},
   text: ${JSON.stringify(brand.text)},
-} as const;
+${theme}} as const;
 `;
 }
 
@@ -428,9 +438,8 @@ export function buildFor(
 }
 
 interface Host {
-  api: CloudflareClient;
-  accountId: string;
-  databaseId: string;
+  /** The host's deployment database, where core_app_build is. */
+  database: DeploymentDatabase;
 }
 
 /**
@@ -460,19 +469,21 @@ async function hostOf(
     accountId = (accounts[0] as { id: string }).id;
   }
   const named = environmentNames(product).length ? build.environment : undefined;
-  let located = await locateDeployment(api, accountId, clientNames(product, named).database);
+  const find = (name: string) =>
+    findDeployment(api, accountId as string, name, deps, flags, { fleet: false });
+  let located = await find(clientNames(product, named).database);
   // A live host deployed before client names keeps the release's (as cos deploy finds it).
   if (!located?.state && build.environment === LIVE_ENVIRONMENT) {
     const known = deps.products ?? { all: hosts, default: DEFAULT_HOST };
     const release = known.all[product.platform.release];
-    if (release) located = await locateDeployment(api, accountId, release.names.database);
+    if (release) located = await find(release.names.database);
   }
   if (!located?.state) {
     throw new CliError(
       `There is no ${build.environment} host in this account to record builds in: deploy it first (cos deploy${named ? ` --env ${named}` : ""}).`,
     );
   }
-  return { api, accountId, databaseId: located.databaseId };
+  return { database: located.database };
 }
 
 /** The API version the app's generated client calls (`API_VERSION` in its customer.ts). */
@@ -627,12 +638,7 @@ async function mobileProblems(
           return null;
         });
         if (!host) continue;
-        const recorded = await appBuildsViaApi(
-          host.api,
-          host.accountId,
-          host.databaseId,
-          build.environment,
-        );
+        const recorded = await appBuilds(host.database.appBuilds(), build.environment);
         for (const platform of APP_PLATFORMS) {
           const store = build.store as NonNullable<AppBuild["store"]>;
           const problem = recordedIdProblem(recorded ?? [], platform, store.ids[platform]);
@@ -784,12 +790,7 @@ async function buildInfo(flags: Flags, deps: Deps): Promise<number> {
       "The next build number is read from the host's recorded builds: give the deploy credential (CLOUDFLARE_API_TOKEN).",
     );
   }
-  const recorded = await appBuildsViaApi(
-    host.api,
-    host.accountId,
-    host.databaseId,
-    build.environment,
-  );
+  const recorded = await appBuilds(host.database.appBuilds(), build.environment);
   const info = {
     environment: build.environment,
     version: build.version,
@@ -868,7 +869,7 @@ async function record(flags: Flags, deps: Deps): Promise<number> {
     };
     let result: "recorded" | "already";
     try {
-      result = await recordAppBuildViaApi(host.api, host.accountId, host.databaseId, row);
+      result = await recordAppBuild(host.database.appBuilds(), row);
     } catch (error) {
       if (error instanceof AppBuildRefused) throw new CliError(`Not recorded: ${error.message}.`);
       throw error;

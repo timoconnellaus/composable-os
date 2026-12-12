@@ -1,4 +1,4 @@
-// Settings → Storage (admins): the D1 database's size against its 10 GB cap, row counts of the
+// Settings → Storage (admins): the database's size against its 10 GB cap, row counts of the
 // big tables (measured daily, cached), how long audit history is kept (ADR 0090), and the open
 // erase requests of customers who deleted their account (stage 22): erase the person from their
 // page, or decline here with a reason.
@@ -156,7 +156,7 @@ function SizeCard() {
         <div className="grid gap-1">
           <CardTitle>Database</CardTitle>
           <CardDescription>
-            A Cloudflare D1 database holds at most 10 GB. Warnings start at 6 GB.
+            The database is measured against 10 GB. Warnings start at 6 GB.
           </CardDescription>
         </div>
         <Button

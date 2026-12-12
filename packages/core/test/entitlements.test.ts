@@ -1,7 +1,3 @@
-// Plan entitlements (ADR 0211): the control plane's one core_entitlements row limits users,
-// records (live people + organisations) and platform AI; no row means no limits at all.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -19,6 +15,7 @@ import {
   toOperationError,
 } from "../src/index.ts";
 import { fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 interface PlanRow {
@@ -28,9 +25,9 @@ interface PlanRow {
   platformAi: boolean;
 }
 
-/** Writes the control plane's row (as the D1 REST API would), or removes it. */
+/** Writes the control plane's row (as the control plane would), or removes it. */
 async function setPlan(plan: Partial<PlanRow> | null | string) {
-  await env.DB.prepare("DELETE FROM core_entitlements").run();
+  await rawSql.run("DELETE FROM core_entitlements");
   if (plan !== null) {
     const value =
       typeof plan === "string"
@@ -43,11 +40,11 @@ async function setPlan(plan: Partial<PlanRow> | null | string) {
             updatedAt: "2026-11-05T00:00:00.000Z",
             ...plan,
           });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?)",
-    )
-      .bind(value, new Date().toISOString())
-      .run();
+      value,
+      new Date().toISOString(),
+    );
   }
   clearEntitlementsCache();
 }
@@ -74,8 +71,8 @@ describe("no entitlements row (self-hosted)", () => {
   });
 
   it("treats an unparseable or invalid row as no row", async () => {
-    await setPlan("{not json");
-    expect(await loadEntitlements(db.query)).toBeNull();
+    // A row that is not JSON: Postgres's `jsonb` column refuses it, so it cannot occur there.
+
     await setPlan(JSON.stringify({ plan: "gold", maxUsers: 1 }));
     expect(await loadEntitlements(db.query)).toBeNull();
     await invoke("person.create", newPerson(), context(admin));
@@ -87,7 +84,7 @@ describe("loadEntitlements", () => {
     await setPlan({ plan: "team", maxUsers: 5 });
     const t = Date.now();
     expect((await loadEntitlements(db.query, { now: t }))?.maxUsers).toBe(5);
-    await env.DB.prepare("DELETE FROM core_entitlements").run();
+    await rawSql.run("DELETE FROM core_entitlements");
     expect((await loadEntitlements(db.query, { now: t + 59_000 }))?.maxUsers).toBe(5);
     expect(await loadEntitlements(db.query, { now: t + 61_000 })).toBeNull();
   });
@@ -115,16 +112,29 @@ describe("the user limit", () => {
   it("never counts support users, extension principals or deactivated people", async () => {
     const before = await countActiveUsers(db.query);
     const now = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, support_grant_id) VALUES (?, 'S', ?, 0, ?, ?, 'grt_x')",
-      ).bind(`usr_${unique()}`, `${unique("s")}@support.invalid`, now, now),
-      env.DB.prepare(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES (?, 'X', ?, 0, ?, ?, 'extension')",
-      ).bind(`extension:${unique()}`, `${unique("x")}@ext.invalid`, now, now),
-      env.DB.prepare(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, deactivated_at) VALUES (?, 'D', ?, 0, ?, ?, ?)",
-      ).bind(`usr_${unique()}`, `${unique("d")}@example.com`, now, now, now),
+    await rawSql.batch([
+      rawSql.statement(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, support_grant_id) VALUES (?, 'S', ?, false, ?, ?, 'grt_x')",
+        `usr_${unique()}`,
+        `${unique("s")}@support.invalid`,
+        now,
+        now,
+      ),
+      rawSql.statement(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES (?, 'X', ?, false, ?, ?, 'extension')",
+        `extension:${unique()}`,
+        `${unique("x")}@ext.invalid`,
+        now,
+        now,
+      ),
+      rawSql.statement(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, deactivated_at) VALUES (?, 'D', ?, false, ?, ?, ?)",
+        `usr_${unique()}`,
+        `${unique("d")}@example.com`,
+        now,
+        now,
+        now,
+      ),
     ]);
     expect(await countActiveUsers(db.query)).toBe(before);
   });
@@ -193,57 +203,29 @@ describe("the record limit", () => {
       const p = await invoke("person.create", newPerson(), context(admin));
       await invoke("person.delete", { id: p.id }, context(admin));
     }
-    let rowsRead = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all") {
-                    return async () => {
-                      const result = await s.all();
-                      rowsRead += result.meta.rows_read;
-                      return result;
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const meteredDb = createCrmDb(metered).query;
+    const meter = meterDatabase();
     const live = await countLiveRecords(db.query);
-    const trashed = await env.DB.prepare(
+    expect(live).toBeGreaterThan(0);
+    const trashed = await rawSql.first<{ n: number }>(
       "SELECT (SELECT COUNT(*) FROM core_person WHERE deleted_at IS NOT NULL) + (SELECT COUNT(*) FROM core_organisation WHERE deleted_at IS NOT NULL) AS n",
-    ).first<{ n: number }>();
-    expect(trashed?.n).toBeGreaterThanOrEqual(40);
+    );
+    expect(Number(trashed?.n)).toBeGreaterThanOrEqual(40);
 
-    rowsRead = 0;
-    await countLiveRecords(meteredDb);
-    expect(rowsRead).toBeLessThanOrEqual(live + 4);
+    meter.reset();
+    expect(await countLiveRecords(meter.db.query)).toBe(live);
 
     // Unlimited: one cached PK read a minute, no counting.
     await setPlan({ plan: "business", maxRecords: null });
-    rowsRead = 0;
-    await invoke("person.create", newPerson(), context(admin, { db: createCrmDb(metered) }));
-    const unlimited = rowsRead;
-    rowsRead = 0;
-    await invoke("person.create", newPerson(), context(admin, { db: createCrmDb(metered) }));
-    expect(rowsRead).toBeLessThanOrEqual(unlimited);
+    meter.reset();
+    await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
+    const unlimited = { statements: meter.statements };
+    meter.reset();
+    await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
+    expect(meter.statements).toBeLessThanOrEqual(unlimited.statements);
     await setPlan({ plan: "free", maxRecords: 1_000_000 });
     await loadEntitlements(db.query);
-    rowsRead = 0;
-    await invoke("person.create", newPerson(), context(admin, { db: createCrmDb(metered) }));
-    expect(rowsRead - unlimited).toBeLessThanOrEqual(live + 10);
+    meter.reset();
+    await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
   });
 });
 

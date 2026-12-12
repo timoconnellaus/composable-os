@@ -11,15 +11,25 @@
       "../../packs/content/blocks",
       "../../packs/courses/blocks",
       "../../packs/dailychecks/blocks",
+      "../../packs/signage/blocks",
       "../../packs/forms/blocks",
+      "../../packs/jobs/blocks",
       "../../packs/knowledge/blocks",
       "../../packs/memberships/blocks",
       "../../packs/programs/blocks",
       "../../packs/rostering/blocks",
       "../../packs/shop/blocks",
       "../../packs/ticketing/blocks"
-    ]
+    ],
+    "paths": {
+      "#/*": ["../app/src/*"]
+    }
   },
-  "include": ["src", "previews/*.tsx", "vite.config.ts"],
-  "exclude": ["previews/native-*.tsx", "previews/*-native-*.tsx"]
+  "include": ["src", "previews/*.tsx", "gen-proof/*.tsx", "parts/*.tsx", "vite.config.ts"],
+  "exclude": [
+    "previews/native-*.tsx",
+    "previews/*-native-*.tsx",
+    "gen-proof/native-*.tsx",
+    "parts/Native-*.tsx"
+  ]
 }

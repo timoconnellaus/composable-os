@@ -11,7 +11,6 @@
 // inputs are built from each operation's input schema. A newly opened operation is covered
 // without being added here. If one is opened whose input this cannot fill, the test fails and
 // says so.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { objectTableOf } from "../src/extensions/schema.ts";
@@ -57,10 +56,30 @@ import {
   TIER,
   VISIT,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
 const ACCESS_SUITE_EXT = extId("crsi");
+
+/** How many of an operation's sweep calls run at once. */
+const SWEEP_BOUND = 8;
+/** How many tests a write's sweep on one object is dealt across. */
+const WRITE_PARTS = 8;
+/** One test of the sweep: a few hundred calls at most, about half a second on an idle laptop. */
+const SWEEP_LIMIT = 30_000;
+
+/** Runs `task` over `items`, at most `bound` at a time. */
+async function bounded<T>(items: T[], bound: number, task: (item: T) => Promise<void>) {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const item = items[next++] as T;
+      await task(item);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(bound, items.length) }, worker));
+}
 
 /** How a call is made: the same arguments and outcome as `call` in customer-fixtures.ts. */
 export type CallFn = typeof invokeCall;
@@ -252,40 +271,49 @@ export function isolationSuite(how: string, call: CallFn): void {
     return [];
   }
 
-  /** Inputs for one operation: A's own harmless call per object, then each property turned hostile. */
-  function inputsFor(op: AnyOperation): Record<string, unknown>[] {
+  /** An operation's input schema, as JSON schema. */
+  function schemaOf(op: AnyOperation) {
     const schema = z.toJSONSchema(op.input, { unrepresentable: "any", io: "input" }) as {
       properties?: Record<string, Property>;
       required?: string[];
     };
-    const properties = schema.properties ?? {};
-    const required = new Set(schema.required ?? []);
-    const objects = "object" in properties ? OBJECTS : [ORDER];
+    return { properties: schema.properties ?? {}, required: new Set(schema.required ?? []) };
+  }
+
+  /** The objects an operation is aimed at: every one if its input names one, else just orders. */
+  function objectsFor(op: AnyOperation): string[] {
+    return "object" in schemaOf(op).properties ? OBJECTS : [ORDER];
+  }
+
+  /**
+   * Inputs for one operation aimed at one object: A's own harmless call, then each property turned
+   * hostile.
+   */
+  function inputsFor(op: AnyOperation, object: string): Record<string, unknown>[] {
+    const { properties, required } = schemaOf(op);
     const out = new Map<string, Record<string, unknown>>();
     const add = (input: Record<string, unknown>) => {
       const clean = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
       out.set(JSON.stringify(clean), clean);
     };
-    for (const object of objects) {
-      const definition = getObject(object);
-      const base = Object.fromEntries(
-        Object.entries(properties).map(([name, property]) => [
-          name,
-          benign(name, property, object, required.has(name)),
-        ]),
-      );
-      add(base);
-      for (const name of Object.keys(properties)) {
-        for (const value of [
-          ...hostile(name, object, definition),
-          ...(properties[name]?.enum ?? []),
-        ]) {
-          add({ ...base, [name]: value });
-          // A hostile id together with each hostile set of values, for writes.
-          if (isId(name) && "values" in properties) {
-            for (const values of hostile("values", object, definition)) {
-              add({ ...base, [name]: value, values });
-            }
+    const definition = getObject(object);
+    const base = Object.fromEntries(
+      Object.entries(properties).map(([name, property]) => [
+        name,
+        benign(name, property, object, required.has(name)),
+      ]),
+    );
+    add(base);
+    for (const name of Object.keys(properties)) {
+      for (const value of [
+        ...hostile(name, object, definition),
+        ...(properties[name]?.enum ?? []),
+      ]) {
+        add({ ...base, [name]: value });
+        // A hostile id together with each hostile set of values, for writes.
+        if (isId(name) && "values" in properties) {
+          for (const values of hostile("values", object, definition)) {
+            add({ ...base, [name]: value, values });
           }
         }
       }
@@ -391,23 +419,59 @@ export function isolationSuite(how: string, call: CallFn): void {
       }
     });
 
-    it("no response holds a value from B's rows, and no write changes one", async () => {
-      const before = { b: await snapshot(b), supplier: JSON.stringify(supplier) };
-      const secrets = [
-        ...b.secrets,
-        ...supplier.secrets,
-        ...shows.hidden.secrets,
-        ...classes.hidden,
-        ...posts.hidden.secrets,
-      ];
-      const problems: string[] = [];
-      let calls = 0;
-      let withTheirIds = 0;
+    // The sweep: every open operation, as A and as the public, with every input. One test per
+    // operation (and object), so a leak names the operation it came from; within it the calls run
+    // SWEEP_BOUND at a time. B's rows are snapshotted before any of the sweep's writes, and checked
+    // after them all.
+    describe("no response holds a value from B's rows, and no write changes one", () => {
+      let before: { b: string; supplier: string };
+      let secrets: string[];
+      const swept = new Map<string, { calls: number; withTheirIds: number }>();
 
-      for (const { name } of open()) {
-        const op = fixtureRegistry.get(name) as AnyOperation;
-        for (const caller of [a.principal, PUBLIC]) {
-          for (const input of inputsFor(op)) {
+      beforeAll(async () => {
+        before = { b: await snapshot(b), supplier: JSON.stringify(supplier) };
+        secrets = [
+          ...b.secrets,
+          ...supplier.secrets,
+          ...shows.hidden.secrets,
+          ...classes.hidden,
+          ...posts.hidden.secrets,
+        ];
+      });
+
+      // An operation that takes an object has a test per object, and one that writes values has
+      // its calls dealt across WRITE_PARTS tests: a write's sweep on one object is thousands of
+      // calls, and each test's limit is set by the calls it makes.
+      const sweeps = open().flatMap((listed) => {
+        const op = fixtureRegistry.get(listed.name) as AnyOperation;
+        const objects = objectsFor(op);
+        const parts = "values" in schemaOf(op).properties ? WRITE_PARTS : 1;
+        return objects.flatMap((object) =>
+          Array.from({ length: parts }, (_, part) => ({
+            title: [
+              objects.length > 1 ? `${op.name} on ${object}` : op.name,
+              ...(parts > 1 ? [`part ${part + 1} of ${parts}`] : []),
+            ].join(", "),
+            name: op.name,
+            object,
+            part,
+            parts,
+          })),
+        );
+      });
+
+      it.each(sweeps)(
+        "$title",
+        async ({ title, name, object, part, parts }) => {
+          const op = fixtureRegistry.get(name) as AnyOperation;
+          const problems: string[] = [];
+          let calls = 0;
+          let withTheirIds = 0;
+          const inputs = inputsFor(op, object);
+          const attempts = [a.principal, PUBLIC]
+            .flatMap((caller) => inputs.map((input) => ({ caller, input })))
+            .filter((_, i) => i % parts === part);
+          await bounded(attempts, SWEEP_BOUND, async ({ caller, input }) => {
             calls += 1;
             const outcome = await call(name, input, outside(caller));
             const text = JSON.stringify(outcome);
@@ -429,17 +493,29 @@ export function isolationSuite(how: string, call: CallFn): void {
                 );
               }
             }
-          }
-        }
-      }
+          });
+          swept.set(title, { calls, withTheirIds });
+          expect(problems.slice(0, 10), `${problems.length} problem(s)`).toEqual([]);
+        },
+        SWEEP_LIMIT,
+      );
 
-      expect(problems.slice(0, 10), `${problems.length} problem(s)`).toEqual([]);
-      expect(calls).toBeGreaterThan(500);
-      expect(withTheirIds).toBeGreaterThan(100);
-      // Not one byte of B's rows, or of an object with no customer, changed.
-      expect(await snapshot(b)).toBe(before.b);
-      expect(JSON.stringify(supplier)).toBe(before.supplier);
-    }, 300_000);
+      it("swept every open operation, as many calls as ever, and not one byte of B's rows changed", async () => {
+        expect([...swept.keys()].sort()).toEqual(sweeps.map((s) => s.title).sort());
+        const totals = [...swept.values()].reduce(
+          (sum, n) => ({
+            calls: sum.calls + n.calls,
+            withTheirIds: sum.withTheirIds + n.withTheirIds,
+          }),
+          { calls: 0, withTheirIds: 0 },
+        );
+        expect(totals.calls).toBeGreaterThan(500);
+        expect(totals.withTheirIds).toBeGreaterThan(100);
+        // Not one byte of B's rows, or of an object with no customer, changed.
+        expect(await snapshot(b)).toBe(before.b);
+        expect(JSON.stringify(supplier)).toBe(before.supplier);
+      });
+    });
 
     it("A's own valid writes did land, so the writes above were real attempts", async () => {
       const id = a.records[ORDER]?.[0] as string;
@@ -713,9 +789,10 @@ export function isolationSuite(how: string, call: CallFn): void {
       );
       expect(made.ok, JSON.stringify(made)).toBe(true);
       const id = (made as { value: { id: string } }).value.id;
-      const row = await env.DB.prepare(`SELECT * FROM ${objectTableOf(VISIT)} WHERE id = ?`)
-        .bind(id)
-        .first<Record<string, unknown>>();
+      const row = await rawSql.first<Record<string, unknown>>(
+        `SELECT * FROM ${objectTableOf(VISIT)} WHERE id = ?`,
+        id,
+      );
       expect(Object.values(row ?? {})).toContain(kid);
       expect(Object.values(row ?? {})).toContain(a.principal.personId);
       // B's child, B, a guessed Person, A's child on an object that is read only to guardians,

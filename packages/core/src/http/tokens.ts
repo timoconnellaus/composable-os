@@ -12,7 +12,7 @@
 // - A session is one audience's: a staff user's or a customer account's. A customer's token
 //   resolves to that customer, and so is never accepted where only staff may call.
 // - Ending a session deletes it. Erasing a person, or disabling a customer, ends theirs.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import type { Compilable, Kysely } from "kysely";
 import { z } from "zod";
 import { ForbiddenError } from "../errors.ts";
@@ -57,7 +57,7 @@ export async function loadDeviceSessionIdleDays(db: Kysely<CoreDatabase>): Promi
     .executeTakeFirst();
   if (!row) return DEFAULT_DEVICE_SESSION_IDLE_DAYS;
   try {
-    const parsed = deviceSessionIdleDaysSchema.safeParse(JSON.parse(row.value));
+    const parsed = deviceSessionIdleDaysSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : DEFAULT_DEVICE_SESSION_IDLE_DAYS;
   } catch {
     return DEFAULT_DEVICE_SESSION_IDLE_DAYS;
@@ -349,7 +349,7 @@ export async function refreshDeviceSession(
   const hash = await tokenHash(refreshToken);
   const again = await takeGraceAnswer(db, row, refreshToken, hash, sessionId, now);
   if (again) return again;
-  const used = JSON.parse(row.used_refresh_hashes) as string[];
+  const used = jsonColumn(row.used_refresh_hashes) as string[];
   if (used.includes(hash)) {
     // A token already rotated past: someone else holds this session. End it for both (and the
     // seal with it).
@@ -504,7 +504,7 @@ export async function signOutDeviceSession(
   if (!row) return false;
   if (only && (row.audience !== "customer" || row.customer_id !== only.customerId)) return false;
   const hash = await tokenHash(refreshToken);
-  const used = JSON.parse(row.used_refresh_hashes) as string[];
+  const used = jsonColumn(row.used_refresh_hashes) as string[];
   if (hash !== row.refresh_hash && !used.includes(hash)) return false;
   const at = now.toISOString();
   await db.batch([

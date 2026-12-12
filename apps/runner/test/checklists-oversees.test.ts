@@ -18,6 +18,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -170,11 +171,14 @@ async function account(name: string, grants: string[] = []): Promise<ActingUser>
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    email,
+    now,
+    now,
+  );
   if (grants.length) await run("user.setPermissions", { id, permissions: grants }, staff());
   return { id, email, name, role: "member" };
 }
@@ -219,9 +223,11 @@ const stateOf = async (id: string) =>
   (await run<{ values: { state: string } }>("record.get", { object: VISIT, id }, staff())).values
     .state;
 const runRow = (record: string) =>
-  env.DB.prepare("SELECT * FROM core_checklist_run WHERE object_type = ? AND record_id = ?")
-    .bind(VISIT, record)
-    .first<{ id: string; state: string }>();
+  rawSql.first<{ id: string; state: string }>(
+    "SELECT * FROM core_checklist_run WHERE object_type = ? AND record_id = ?",
+    VISIT,
+    record,
+  );
 const cron = (at = new Date()) => runChecklistDue(db, { clock: () => at });
 
 beforeAll(async () => {
@@ -409,10 +415,11 @@ describe("a missed run (P2, P3)", () => {
     expect(await stateOf(id)).toBe("missed");
     const told = async () =>
       (
-        await env.DB.prepare("SELECT user_id FROM core_notifications WHERE title LIKE ?")
-          .bind(`%${name}%`)
-          .all<{ user_id: string }>()
-      ).results.map((r) => r.user_id);
+        await rawSql.all<{ user_id: string }>(
+          "SELECT user_id FROM core_notifications WHERE title LIKE ?",
+          `%${name}%`,
+        )
+      ).map((r) => r.user_id);
     expect(await told()).toContain(manager.id);
     expect(await told()).toContain(admin.id);
     expect(await told()).not.toContain(rosterer.id);

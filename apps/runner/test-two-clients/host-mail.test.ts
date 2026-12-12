@@ -25,8 +25,6 @@ import {
   signInMailState,
   staffInviteEmail,
 } from "@composable-os/core";
-import { CORE_SCHEMA_VERSION, createCrmDb, type Migration } from "@composable-os/db";
-import type { ClientDb } from "@composable-os/db/client-db";
 import { environmentFor, REGISTRY_REFRESH_MS } from "@composable-os/db/client-environment";
 import type { ClientId } from "@composable-os/db/registry";
 import { addSenderDomain, verifySenderDomain } from "@composable-os/db/registry-senders";
@@ -36,15 +34,17 @@ import {
   setClientStatus,
 } from "@composable-os/db/registry-writes";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import {
+  asD1,
+  makeTwoClientDatabase,
+  twoClientRegistryDb,
+} from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { extensionHost } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { extensionHost } from "../src/runner.ts";
 
 const host = env as unknown as Env & {
-  REGISTRY: D1Database;
   TEST_EMAIL_OUTBOX: { list(): Promise<OutboxMessage[]> };
-  OPERATOR_CLIENT_DB: DurableObjectNamespace<ClientDb>;
-  TEST_MIGRATIONS: Migration[];
 };
 
 interface OutboxMessage {
@@ -71,9 +71,10 @@ async function adminIn(clientEnvironment: Env): Promise<ActingUser> {
   const id = newId("user");
   const email = `admin-${id}@staff.test`;
   const now = new Date().toISOString();
-  await clientEnvironment.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
+  await asD1(clientEnvironment.DB)
+    .prepare(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    )
     .bind(id, email, now, now)
     .run();
   return { id, email, name: "Admin", role: "admin" };
@@ -85,14 +86,14 @@ function client(clientEnvironment: Env, admin: ActingUser) {
     actor: "human",
     user: admin,
     origin: { surface: "ui" },
-    db: createCrmDb(clientEnvironment.DB),
+    db: clientEnvironment.DB,
     integrations,
     extensionHost: extensionHost(clientEnvironment),
   });
   return {
     env: clientEnvironment,
     integrations,
-    db: createCrmDb(clientEnvironment.DB).query,
+    db: clientEnvironment.DB.query,
     op: <T>(name: string, input: unknown) => invokeByName(name, input, ctx()) as Promise<T>,
   };
 }
@@ -122,19 +123,18 @@ interface Settings {
 
 beforeAll(async () => {
   await setUpTwoClients(env);
-  await addClientRows(host.REGISTRY, {
+  await addClientRows(twoClientRegistryDb(host), {
     id: h.id,
     environment: "live",
     tier: "standard",
     hostnames: [{ hostname: h.hostname, surface: "staff" }],
   });
-  const operator = host.OPERATOR_CLIENT_DB;
-  await operator.get(operator.idFromName(h.id)).migrate(host.TEST_MIGRATIONS);
-  await recordSchemaVersion(host.REGISTRY, h.id as ClientId, CORE_SCHEMA_VERSION);
+  const version = await makeTwoClientDatabase(host, h.id);
+  await recordSchemaVersion(twoClientRegistryDb(host), h.id as ClientId, version);
   // What `cos client sender add` then `verify` write: the only set-up there is.
-  await addSenderDomain(host.REGISTRY, h.id, h.domain);
-  await verifySenderDomain(host.REGISTRY, h.id, h.domain);
-  await setClientStatus(host.REGISTRY, h.id as ClientId, "active");
+  await addSenderDomain(twoClientRegistryDb(host), h.id, h.domain);
+  await verifySenderDomain(twoClientRegistryDb(host), h.id, h.domain);
+  await setClientStatus(twoClientRegistryDb(host), h.id as ClientId, "active");
   await afterRefresh();
   const hEnv = await clientEnv(h.id, freshHost());
   clientH = client(hEnv, await adminIn(hEnv));
@@ -152,9 +152,8 @@ describe("a client whose sender domain the operator verified", () => {
     expect(settings.hostMail).toEqual({ address: NO_REPLY, problem: null, inUse: true });
     expect(settings.signInMail).toMatchObject({ ready: true, byHost: true, problem: null });
     // Not a connection anyone made: no row, so no operation, tool or extension can name it.
-    const row = await clientH.env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM core_integration_connection WHERE id = ?",
-    )
+    const row = await asD1(clientH.env.DB)
+      .prepare("SELECT COUNT(*) AS n FROM core_integration_connection WHERE id = ?")
       .bind(HOST_MAIL_CONNECTION_ID)
       .first<{ n: number }>();
     expect(row?.n).toBe(0);
@@ -192,9 +191,8 @@ describe("a client whose sender domain the operator verified", () => {
     expect(outcome.status).toBe("pending");
     expect(await outboxTo(to)).toEqual([]);
     // A person rejects it: nothing is sent.
-    const waiting = await clientH.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
-    )
+    const waiting = await asD1(clientH.env.DB)
+      .prepare("SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'")
       .bind(HOST_MAIL_CONNECTION_ID)
       .first<{ id: string }>();
     await clientH.op("approval.reject", { actionIds: [waiting?.id] });
@@ -241,9 +239,10 @@ describe("a client whose sender domain the operator verified", () => {
       { to, ...staffInviteEmail("The CRM", "Admin", `https://${h.hostname}/sign-in`) },
     );
     expect(outcome.status).toBe("pending");
-    const pending = await clientH.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-    )
+    const pending = await asD1(clientH.env.DB)
+      .prepare(
+        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      )
       .bind(HOST_MAIL_CONNECTION_ID)
       .first<{ id: string }>();
     await clientH.op("approval.approve", { actionIds: [pending?.id] });
@@ -259,9 +258,10 @@ describe("a client whose sender domain the operator verified", () => {
     });
     const id = `erq_${crypto.randomUUID().replaceAll("-", "").slice(0, 26)}`;
     const now = new Date().toISOString();
-    await clientH.env.DB.prepare(
-      "INSERT INTO core_erase_request (id, person_id, requested_at, due_at, status) VALUES (?, ?, ?, ?, 'open')",
-    )
+    await asD1(clientH.env.DB)
+      .prepare(
+        "INSERT INTO core_erase_request (id, person_id, requested_at, due_at, status) VALUES (?, ?, ?, ?, 'open')",
+      )
       .bind(id, person.id, now, now)
       .run();
     const reason = "Invoices must be kept for seven years.";
@@ -269,9 +269,10 @@ describe("a client whose sender domain the operator verified", () => {
     // Not at once, although a person declined it: the host sends it, and it waits.
     expect(done.email).toBe("pending");
     expect(await outboxTo(email)).toEqual([]);
-    const pending = await clientH.env.DB.prepare(
-      "SELECT id, user_id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-    )
+    const pending = await asD1(clientH.env.DB)
+      .prepare(
+        "SELECT id, user_id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      )
       .bind(HOST_MAIL_CONNECTION_ID)
       .first<{ id: string; user_id: string }>();
     expect(pending?.user_id).toBe("system");
@@ -363,9 +364,8 @@ describe("once the operator unverifies the client's only sender domain", () => {
     if ("problem" in before) throw new Error(before.problem);
     // What earlier tests left waiting (a code the admin's off held) is rejected: actions on one
     // sender apply in order.
-    const { results: left } = await clientH.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
-    )
+    const { results: left } = await asD1(clientH.env.DB)
+      .prepare("SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'")
       .bind(HOST_MAIL_CONNECTION_ID)
       .all<{ id: string }>();
     if (left.length) await clientH.op("approval.reject", { actionIds: left.map((r) => r.id) });
@@ -377,14 +377,16 @@ describe("once the operator unverifies the client's only sender domain", () => {
       { to: invited, ...staffInviteEmail("The CRM", "Admin", `https://${h.hostname}/sign-in`) },
     );
     expect(queued.status).toBe("pending");
-    const waiting = await clientH.env.DB.prepare(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
-    )
+    const waiting = await asD1(clientH.env.DB)
+      .prepare(
+        "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+      )
       .bind(HOST_MAIL_CONNECTION_ID)
       .first<{ id: string }>();
-    await host.REGISTRY.prepare(
-      "UPDATE registry_sender_domains SET verified = 0, verified_at = NULL WHERE domain = ?",
-    )
+    await twoClientRegistryDb(host)
+      .prepare(
+        "UPDATE registry_sender_domains SET verified = FALSE, verified_at = NULL WHERE domain = ?",
+      )
       .bind(h.domain)
       .run();
     await afterRefresh();
@@ -423,7 +425,7 @@ describe("once the operator unverifies the client's only sender domain", () => {
     expect(said).not.toMatch(/No resource/);
     expect(await outboxTo(invited)).toEqual([]);
     // Verified again: the host's mail is back, with nothing for an admin to do.
-    await verifySenderDomain(host.REGISTRY, h.id, h.domain);
+    await verifySenderDomain(twoClientRegistryDb(host), h.id, h.domain);
     await afterRefresh();
     const again = client(await clientEnv(h.id, freshHost()), await adminIn(clientH.env));
     expect((await again.integrations.hostMail?.())?.address).toBe(NO_REPLY);

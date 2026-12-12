@@ -215,7 +215,11 @@ export const agreementKeptFind = defineOperation({
       const pattern = `%${escapeLike(input.name.toLowerCase())}%`;
       query = query.where(sql<boolean>`lower(a.typed_name) LIKE ${pattern} ESCAPE '\\'`);
     }
-    const rows = await query.orderBy("a.erased_at", "desc").limit(input.limit).execute();
+    const rows = await query
+      .orderBy("a.erased_at", "desc")
+      .orderBy("a.id", "desc")
+      .limit(input.limit)
+      .execute();
     return {
       items: rows.map((r) => ({
         id: r.id,

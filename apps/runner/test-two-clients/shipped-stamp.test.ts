@@ -7,9 +7,10 @@ import { env } from "cloudflare:workers";
 import { runnerCallerProps } from "@composable-os/db/client-entries";
 import { environmentFor } from "@composable-os/db/client-environment";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import { asD1, twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
-import Runner from "../src/index.ts";
+import Runner from "../src/runner.ts";
 
 const { a, b } = TWO_CLIENTS;
 const PACKS = ["deals", "jobs", "leads"];
@@ -30,7 +31,8 @@ const installShipped = (client: string) =>
 async function record(client: string): Promise<{ list: string } | null> {
   const found = await environmentFor(env as unknown as Env, client);
   if (!found.served) throw new Error(`${client} is not served`);
-  const row = await found.env.DB.prepare("SELECT value FROM core_meta WHERE key = ?")
+  const row = await asD1(found.env.DB)
+    .prepare("SELECT value FROM core_meta WHERE key = ?")
     .bind(SHIPPED_STAMP_KEY)
     .first<{ value: string }>();
   return row ? (JSON.parse(row.value) as { list: string }) : null;
@@ -42,9 +44,8 @@ beforeAll(async () => {
   // the client tells their records apart (review of #559, S2). Deals, Jobs and Leads are there for
   // the fixture's setup (stage 91), which makes records of theirs (Leads needs Deals).
   for (const id of [a.id, b.id]) {
-    await (env as unknown as { REGISTRY: D1Database }).REGISTRY.prepare(
-      "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)",
-    )
+    await twoClientRegistryDb(env)
+      .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)")
       .bind(id, PACKS.join(","))
       .run();
   }
@@ -54,9 +55,9 @@ beforeAll(async () => {
 async function ledger(client: string): Promise<{ product: string; key: string; state: string }[]> {
   const found = await environmentFor(env as unknown as Env, client);
   if (!found.served) throw new Error(`${client} is not served`);
-  const { results } = await found.env.DB.prepare(
-    "SELECT product, key, state FROM core_product_setup ORDER BY product, key",
-  ).all<{ product: string; key: string; state: string }>();
+  const { results } = await asD1(found.env.DB)
+    .prepare("SELECT product, key, state FROM core_product_setup ORDER BY product, key")
+    .all<{ product: string; key: string; state: string }>();
   return results;
 }
 

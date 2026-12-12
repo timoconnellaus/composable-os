@@ -1,5 +1,5 @@
 // Stage 32b, build step 6: the Memberships pack (packs/memberships) in the real host, beside
-// Bookings, installed as shipped, with real D1, the real payments gatekeeper and its fake
+// Bookings, installed as shipped, with real Postgres, the real payments gatekeeper and its fake
 // provider. Its holders are spent by a fixture spender with stage 31's ids (`bookings.booking`,
 // packs/memberships/test/fixtures/bookings): when the Bookings pack lands, this test moves to it.
 //
@@ -10,6 +10,7 @@
 // expiry and spent; the intro offer is one per person through the pack's own tool (a second
 // refused, a guest refused); giving a pass by hand is a person's (the assistant is refused);
 // voiding one staff gave.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -20,9 +21,11 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
@@ -223,13 +226,14 @@ describe("a membership, through the fake provider", () => {
     expect(membership.period?.left).toBe(3);
     // The membership starting is the member's journey signal, written by the host in the batch
     // that granted it (stage 53, ADR 0802): a trial is a start, not a trial ended.
-    const { results: signals } = await env.DB.prepare(
-      "SELECT signal, record_id, standing, bulk FROM core_person_signal WHERE person_id = ?",
-    )
-      .bind(member.personId)
-      .all();
+    const signals = (
+      await rawSql.all<{ signal: string; record_id: string; standing: string; bulk: unknown }>(
+        "SELECT signal, record_id, standing, bulk FROM core_person_signal WHERE person_id = ?",
+        member.personId,
+      )
+    ).map((s) => ({ ...s, bulk: flag(s.bulk) }));
     expect(signals).toEqual([
-      { signal: "memberships.started", record_id: membership.id, standing: "host", bulk: 0 },
+      { signal: "memberships.started", record_id: membership.id, standing: "host", bulk: false },
     ]);
 
     // A yoga class next week spends one of next week's three; a spin class is not covered.
@@ -445,11 +449,10 @@ describe("passes", () => {
     expect(JSON.stringify(again)).toContain("once_per_person");
     const bought = await refusal(run("x.memberships.buy", { passTypeId: intro }, as(member)));
     expect(JSON.stringify(bought)).toContain("once_per_person");
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT state, source, given_by, order_id FROM core_sellable_once WHERE person_id = ?",
-    )
-      .bind(member.personId)
-      .first();
+      member.personId,
+    );
     expect(row).toEqual({ state: "used", source: "by_hand", given_by: admin.id, order_id: null });
   });
 });

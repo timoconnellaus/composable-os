@@ -1,5 +1,7 @@
-// Formula type checker and SQLite compiler. One pass over the AST: every node gets a type, and
-// compiles to a SQLite expression only once its operands type-check.
+// Formula type checker and compiler, to Postgres. One pass over the AST: every node gets a type,
+// and compiles to an expression only once its operands type-check. A formula gives the value it
+// gave on SQLite before the switch (stage 67; packages/db/test-postgres/formulas.test.ts holds the
+// answers); where it cannot, it says so below (POSTGRES_DIFFERENCES).
 //
 // Safety: the only SQL text that does not come from this file is the field references, which the
 // host supplies from validated identifiers. Numbers are re-printed from parsed values, strings are
@@ -36,10 +38,24 @@ export interface FormulaEnvironment {
   fields: Record<string, FormulaFieldRef>;
 }
 
+/**
+ * Where a formula's Postgres value differs from its SQLite value, by design or because SQLite's
+ * answer could not be matched in one expression. Each is in the differential test.
+ */
+export const POSTGRES_DIFFERENCES = [
+  "A date or date-and-time is a typed value: a date branch of an if() or coalesce() whose other branch is a date-and-time is that day's midnight UTC as a date-and-time (SQLite gave the date's text).",
+  "A whole number of 10^15 or more joined as text is written as Postgres writes a float (1e+15), not as SQLite does (1.0e+15).",
+  "A number joined as text that 15 significant digits do not hold is written in its shortest exact form on Postgres (0.8999999999999999), with 17 digits on SQLite (0.89999999999999991): the same number.",
+  "Arithmetic past the 64-bit range fails on Postgres (SQLite turned it into a float).",
+  "lower() and upper() fold letters outside A-Z on Postgres as the column's collation does; SQLite folded A-Z only.",
+] as const;
+
 export interface CompiledFormula {
   /** The expression's type. A bare `null` formula is refused, so this is never "null". */
   type: Exclude<FormulaType, "null">;
-  /** A SQLite expression. Booleans are 0/1 integers, dates ISO-8601 text. */
+  /**
+   * The expression: `boolean`, `date`, `timestamptz` and numbers.
+   */
   sql: string;
   /** Field names the formula reads (directly). */
   fields: string[];
@@ -109,15 +125,46 @@ function asText(value: Typed): string {
   switch (value.type) {
     case "text":
       return value.sql;
-    case "number":
-      return `(CASE WHEN ${value.sql} = CAST(${value.sql} AS INTEGER) THEN CAST(CAST(${value.sql} AS INTEGER) AS TEXT) ELSE CAST(${value.sql} AS TEXT) END)`;
+    case "number": {
+      const v = value.sql;
+
+      // A whole number below 10^15 without its ".0". SQLite writes any other float with 15
+      // significant digits when they read back as the same float (0.1 + 0.2 is 0.3), and with 17
+      // when they do not; Postgres writes the 15 the same way, and otherwise its shortest exact form
+      // (a listed difference: 0.8999999999999999 where SQLite writes 0.89999999999999991).
+      const fifteen = `round(CAST(${v} AS numeric), 14 - CAST(floor(log(abs(CAST(${v} AS numeric)))) AS integer))`;
+      return `(CASE WHEN ${v} IS NULL THEN NULL WHEN abs(${v}) < 1e15 AND ${v} = trunc(${v}) THEN CAST(CAST(${v} AS bigint) AS text) WHEN abs(${v}) < 1e15 AND CAST(${fifteen} AS double precision) = ${v} THEN CAST(trim_scale(${fifteen}) AS text) ELSE CAST(CAST(${v} AS double precision) AS text) END)`;
+    }
     case "boolean":
       return `(CASE WHEN ${value.sql} IS NULL THEN NULL WHEN ${value.sql} THEN 'true' ELSE 'false' END)`;
     case "null":
-      return "NULL";
+      return "CAST(NULL AS text)";
+    case "date":
+      return `to_char(${value.sql}, 'YYYY-MM-DD')`;
+    case "datetime":
+      return `to_char(${value.sql} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
     default:
       return value.sql;
   }
+}
+
+/** Postgres: a date as the instant of its midnight UTC; an instant as it is. */
+function pgInstant(value: Typed): string {
+  if (value.type === "date") return `(CAST(${value.sql} AS timestamp) AT TIME ZONE 'UTC')`;
+  if (value.type === "null") return "CAST(NULL AS timestamptz)";
+  return value.sql;
+}
+
+/** Postgres: seconds since 1970 UTC of a date (its midnight) or an instant. */
+function pgEpoch(value: Typed): string {
+  return `extract(epoch FROM ${pgInstant(value)})`;
+}
+
+/** Postgres: a date or an instant as UTC wall time (a `timestamp`), for its calendar parts. */
+function pgWallTime(value: Typed): string {
+  if (value.type === "date") return `CAST(${value.sql} AS timestamp)`;
+  if (value.type === "null") return "CAST(NULL AS timestamp)";
+  return `(${value.sql} AT TIME ZONE 'UTC')`;
 }
 
 class Compiler {
@@ -139,13 +186,22 @@ class Compiler {
   /** A date argument: a date/datetime expression, or a literal such as "2026-03-01". */
   temporal(node: FormulaNode, what: string): Typed {
     if (node.kind === "string") {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(node.value))
-        return { type: "date", sql: sqlString(node.value) };
+      if (/^\d{4}-\d{2}-\d{2}$/.test(node.value)) {
+        const literal = sqlString(node.value);
+        return { type: "date", sql: `CAST(${literal} AS date)` };
+      }
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(node.value)) {
-        return { type: "datetime", sql: sqlString(node.value) };
+        const literal = sqlString(node.value);
+        return { type: "datetime", sql: `CAST(${literal} AS timestamptz)` };
       }
     }
     return this.expect(node, ["date", "datetime"], what);
+  }
+
+  /** Postgres: a value as `type`, where a date meets an instant (its midnight UTC). */
+  coerce(value: Typed, type: FormulaType): string {
+    if (type === "datetime" && value.type === "date") return pgInstant(value);
+    return value.sql;
   }
 
   compile(node: FormulaNode): Typed {
@@ -155,7 +211,10 @@ class Compiler {
       case "string":
         return { type: "text", sql: sqlString(node.value) };
       case "boolean":
-        return { type: "boolean", sql: node.value ? "1" : "0" };
+        return {
+          type: "boolean",
+          sql: node.value ? "TRUE" : "FALSE",
+        };
       case "null":
         return { type: "null", sql: "NULL" };
       case "field":
@@ -244,9 +303,16 @@ class Compiler {
         }
       }
       if (op === "/") {
-        return { type: "number", sql: `(CAST(${left.sql} AS REAL) / NULLIF(${right.sql}, 0))` };
+        const real = "double precision";
+        return { type: "number", sql: `(CAST(${left.sql} AS ${real}) / NULLIF(${right.sql}, 0))` };
       }
-      if (op === "%") return { type: "number", sql: `(${left.sql} % NULLIF(${right.sql}, 0))` };
+      if (op === "%") {
+        // SQLite's % takes the whole part of each side (toward zero) first.
+        return {
+          type: "number",
+          sql: `(CAST(trunc(${left.sql}) AS bigint) % NULLIF(CAST(trunc(${right.sql}) AS bigint), 0))`,
+        };
+      }
       return { type: "number", sql: `(${left.sql} ${op} ${right.sql})` };
     }
     // Comparisons.
@@ -266,7 +332,7 @@ class Compiler {
     if (common === "datetime" && left.type !== right.type) {
       return {
         type: "boolean",
-        sql: `(julianday(${left.sql}) ${sqlOp} julianday(${right.sql}))`,
+        sql: `(${pgInstant(left)} ${sqlOp} ${pgInstant(right)})`,
       };
     }
     return { type: "boolean", sql: `(${left.sql} ${sqlOp} ${right.sql})` };
@@ -316,7 +382,7 @@ class Compiler {
         }
         return {
           type,
-          sql: `(CASE WHEN ${condition.sql} THEN ${then.sql} ELSE ${otherwise.sql} END)`,
+          sql: `(CASE WHEN ${condition.sql} THEN ${this.coerce(then, type)} ELSE ${this.coerce(otherwise, type)} END)`,
         };
       }
       case "coalesce": {
@@ -330,7 +396,7 @@ class Compiler {
           }
           type = next;
         }
-        return { type, sql: `coalesce(${values.map((v) => v.sql).join(", ")})` };
+        return { type, sql: `coalesce(${values.map((v) => this.coerce(v, type)).join(", ")})` };
       }
       case "isBlank": {
         this.arity(node, name, 1, 1);
@@ -352,7 +418,8 @@ class Compiler {
       case "trim": {
         this.arity(node, name, 1, 1);
         const value = this.expect(args[0] as FormulaNode, ["text"], `The argument of ${name}`);
-        return { type: name === "length" ? "number" : "text", sql: `${name}(${value.sql})` };
+        const sql = value.type === "null" ? "CAST(NULL AS text)" : value.sql;
+        return { type: name === "length" ? "number" : "text", sql: `${name}(${sql})` };
       }
       case "round": {
         this.arity(node, name, 1, 2);
@@ -368,18 +435,18 @@ class Compiler {
             throw typeError("round's digits must be between 0 and 10", digitsNode.span);
           }
         }
-        return { type: "number", sql: `round(${value.sql}, ${digits})` };
+        // Postgres rounds a float only to a whole number; as numeric, half away from zero as
+        // SQLite does, and back to a float.
+        return {
+          type: "number",
+          sql: `CAST(round(CAST(${value.sql} AS numeric), ${digits}) AS double precision)`,
+        };
       }
       case "floor":
       case "ceil": {
         this.arity(node, name, 1, 1);
         const v = this.expect(args[0] as FormulaNode, ["number"], `The argument of ${name}`).sql;
-        // SQLite's math functions are optional, so floor/ceil are built from CAST (truncation).
-        const sql =
-          name === "floor"
-            ? `(CASE WHEN ${v} IS NULL THEN NULL WHEN ${v} >= 0 OR ${v} = CAST(${v} AS INTEGER) THEN CAST(${v} AS INTEGER) ELSE CAST(${v} AS INTEGER) - 1 END)`
-            : `(CASE WHEN ${v} IS NULL THEN NULL WHEN ${v} <= 0 OR ${v} = CAST(${v} AS INTEGER) THEN CAST(${v} AS INTEGER) ELSE CAST(${v} AS INTEGER) + 1 END)`;
-        return { type: "number", sql };
+        return { type: "number", sql: `${name}(CAST(${v} AS double precision))` };
       }
       case "abs": {
         this.arity(node, name, 1, 1);
@@ -390,41 +457,39 @@ class Compiler {
       case "max": {
         this.arity(node, name, 2, 20);
         const values = args.map((arg) => this.expect(arg, ["number"], `Arguments of ${name}`));
-        return { type: "number", sql: `${name}(${values.map((v) => v.sql).join(", ")})` };
+        const list = values.map((v) => v.sql).join(", ");
+
+        // SQLite's scalar min and max are null when any argument is; least and greatest skip it.
+        const anyNull = values.map((v) => `${v.sql} IS NULL`).join(" OR ");
+        const fn = name === "min" ? "least" : "greatest";
+        return { type: "number", sql: `(CASE WHEN ${anyNull} THEN NULL ELSE ${fn}(${list}) END)` };
       }
       case "today":
         this.arity(node, name, 0, 0);
-        return { type: "date", sql: "date('now')" };
+        return {
+          type: "date",
+          sql: "CAST(now() AT TIME ZONE 'UTC' AS date)",
+        };
       case "now":
         this.arity(node, name, 0, 0);
-        return { type: "datetime", sql: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" };
+        return {
+          type: "datetime",
+          sql: "date_trunc('milliseconds', now())",
+        };
       case "dateAdd": {
         this.arity(node, name, 3, 3);
         const date = this.temporal(args[0] as FormulaNode, "dateAdd's date");
         const amount = this.expect(args[1] as FormulaNode, ["number"], "dateAdd's amount");
         const unit = this.unit(args[2], name, node.span);
         const n = unit === "week" ? `(${amount.sql}) * 7` : amount.sql;
-        const modifier = `printf('%+d ${unit === "week" ? "day" : unit}s', CAST(${n} AS INTEGER))`;
-        const sql =
-          date.type === "date"
-            ? `date(${date.sql}, ${modifier})`
-            : `strftime('%Y-%m-%dT%H:%M:%fZ', ${date.sql}, ${modifier})`;
-        return { type: date.type === "null" ? "date" : date.type, sql };
+        return { type: date.type === "null" ? "date" : date.type, sql: pgDateAdd(date, n, unit) };
       }
       case "dateDiff": {
         this.arity(node, name, 3, 3);
         const start = this.temporal(args[0] as FormulaNode, "dateDiff's start");
         const end = this.temporal(args[1] as FormulaNode, "dateDiff's end");
         const unit = this.unit(args[2], name, node.span);
-        const days = `(julianday(${end.sql}) - julianday(${start.sql}))`;
-        let sql: string;
-        if (unit === "day") sql = `CAST(${days} AS INTEGER)`;
-        else if (unit === "week") sql = `CAST(${days} / 7 AS INTEGER)`;
-        else {
-          const months = `((CAST(strftime('%Y', ${end.sql}) AS INTEGER) * 12 + CAST(strftime('%m', ${end.sql}) AS INTEGER)) - (CAST(strftime('%Y', ${start.sql}) AS INTEGER) * 12 + CAST(strftime('%m', ${start.sql}) AS INTEGER)))`;
-          sql = unit === "month" ? months : `(${months} / 12)`;
-        }
-        return { type: "number", sql };
+        return { type: "number", sql: pgDateDiff(start, end, unit) };
       }
     }
     throw formulaError("formula_unknown_function", `Unknown function "${node.name}"`, node.span);
@@ -432,8 +497,48 @@ class Compiler {
 }
 
 /**
- * Parses, type-checks and compiles a formula against the fields of one record. Throws
- * FormulaError (see `issue` for the code and span).
+ * Postgres's dateAdd, as SQLite's `date(x, '+N units')`: the amount's whole part (toward zero; a
+ * null amount moves nothing, as SQLite's printf reads it as 0); a month or year moves the month
+ * and keeps the day, and a day past the month's end runs into the next (31 January and a month is
+ * 3 March, as SQLite has it, where Postgres's own interval would stop at 28 February). In UTC.
+ */
+function pgDateAdd(date: Typed, n: string, unit: DateUnit): string {
+  const amount = `CAST(coalesce(trunc(${n}), 0) AS integer)`;
+  if (date.type === "null") return "CAST(NULL AS date)";
+  const months = unit === "year" ? `(${amount} * 12)` : amount;
+  if (date.type === "date") {
+    const d = date.sql;
+    if (unit === "day" || unit === "week") return `(${d} + ${amount})`;
+    return `(CAST(make_date(CAST(extract(year FROM ${d}) AS integer), CAST(extract(month FROM ${d}) AS integer), 1) + make_interval(months => ${months}) AS date) + (CAST(extract(day FROM ${d}) AS integer) - 1))`;
+  }
+  const wall = `(${date.sql} AT TIME ZONE 'UTC')`;
+  if (unit === "day" || unit === "week") {
+    return `((${wall} + make_interval(days => ${amount})) AT TIME ZONE 'UTC')`;
+  }
+  const month = `date_trunc('month', ${wall})`;
+  return `((${month} + make_interval(months => ${months}) + (${wall} - ${month})) AT TIME ZONE 'UTC')`;
+}
+
+/**
+ * Postgres's dateDiff, as SQLite's: days and weeks from the instants (a date at its midnight UTC),
+ * cut toward zero; months and years from the calendar months of each in UTC, years as whole
+ * twelves of months, cut toward zero.
+ */
+function pgDateDiff(start: Typed, end: Typed, unit: DateUnit): string {
+  if (unit === "day" || unit === "week") {
+    const days = `((${pgEpoch(end)} - ${pgEpoch(start)}) / 86400${unit === "week" ? " / 7" : ""})`;
+    return `CAST(trunc(${days}) AS bigint)`;
+  }
+  const monthOf = (value: Typed) => {
+    const wall = pgWallTime(value);
+    return `(CAST(extract(year FROM ${wall}) AS bigint) * 12 + CAST(extract(month FROM ${wall}) AS bigint))`;
+  };
+  const months = `(${monthOf(end)} - ${monthOf(start)})`;
+  return unit === "month" ? months : `(${months} / 12)`;
+}
+
+/**
+ * Parses, type-checks and compiles a formula against the fields of one record, for Postgres. Throws FormulaError (see `issue` for the code and span).
  */
 export function compileFormula(
   expression: string,

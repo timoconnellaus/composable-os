@@ -14,7 +14,9 @@
 // Bounded: at most 31 days and 20 providers a call, in a fixed number of reads however many
 // times, claims or hours there are (a statement count holds it, staffing-free.test.ts).
 // The database still decides a race: the claims' triggers refuse whichever batch commits second.
+import { flag, jsonList } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
@@ -28,6 +30,7 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type KindRef, openRanges, type Range } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
+import { epochSeconds, literal } from "./sql.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: x_* tables are not in CoreDatabase; names come from the registry.
 type AnyDb = Kysely<any>;
@@ -212,7 +215,7 @@ async function providersOf(
 ): Promise<Provider[]> {
   const def = object.staffed;
   if (!def || (only && !only.length)) return [];
-  const filter = only ? JSON.stringify([...new Set(only)].slice(0, FREE_MAX_PROVIDERS)) : null;
+  const filter = only ? [...new Set(only)].slice(0, FREE_MAX_PROVIDERS) : null;
   let rows: { who: string; account: string }[];
   if (def.who.account) {
     const holder = def.who.object ? getObject(def.who.object) : undefined;
@@ -226,7 +229,7 @@ async function providersOf(
           AND q.kind_object = ${kindObject} AND q.kind_record = ${kind}
         JOIN core_user u ON u.id = h.${sql.ref(column)} AND u.deactivated_at IS NULL
         WHERE h.deleted_at IS NULL
-          AND (${filter} IS NULL OR h.id IN (SELECT value FROM json_each(${filter ?? "[]"})))
+          ${filter ? sql`AND h.id IN ${jsonList(filter)}` : sql``}
         ORDER BY h.id LIMIT ${FREE_MAX_PROVIDERS}`.execute(ctx.db)
     ).rows;
   } else {
@@ -235,7 +238,7 @@ async function providersOf(
         SELECT q.account_id AS who, q.account_id AS account FROM core_staff_qualification q
         JOIN core_user u ON u.id = q.account_id AND u.deactivated_at IS NULL
         WHERE q.kind_object = ${kindObject} AND q.kind_record = ${kind}
-          AND (${filter} IS NULL OR q.account_id IN (SELECT value FROM json_each(${filter ?? "[]"})))
+          ${filter ? sql`AND q.account_id IN ${jsonList(filter)}` : sql``}
         ORDER BY q.account_id LIMIT ${FREE_MAX_PROVIDERS}`.execute(ctx.db)
     ).rows;
   }
@@ -282,7 +285,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   if (!(to > from)) return [];
   const providers = await providersOf(ctx, object, kindObject, query.kind, query.providers);
   if (!providers.length) return [];
-  const accounts = JSON.stringify(providers.map((p) => p.account));
+  const accounts = providers.map((p) => p.account);
   const zone = (await loadGeneralSettings(ctx.db)).timezone;
   // What a shift starting in from..to can touch, margins included.
   const lo = from - Math.max(facts.claimBefore, facts.roomBefore);
@@ -321,7 +324,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
       only_for: string | null;
     }>`SELECT account_id, kind, weekdays, start_time, end_time, from_date, until_date, starts_at,
         ends_at, zone, only_for FROM core_staff_hours
-      WHERE account_id IN (SELECT value FROM json_each(${accounts}))`.execute(ctx.db),
+      WHERE account_id IN ${jsonList(accounts)}`.execute(ctx.db),
     // Only time off that can still overlap: one-off ranges ending after the earliest start,
     // regular rules not ended before its first local date.
     sql<{
@@ -337,7 +340,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
       zone: string;
     }>`SELECT account_id, kind, weekdays, start_time, end_time, from_date, until_date, starts_at,
         ends_at, zone FROM core_staff_away
-      WHERE account_id IN (SELECT value FROM json_each(${accounts}))
+      WHERE account_id IN ${jsonList(accounts)}
         AND ((kind != 'regular' AND ends_at > ${iso(from)} AND starts_at < ${iso(to + length)})
           OR (kind = 'regular' AND (until_date IS NULL OR until_date >= ${firstDate})))`.execute(
       ctx.db,
@@ -350,7 +353,7 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
       ends: number;
     }>`
       SELECT account_id, object_type, record_id, starts, ends FROM core_staff_time
-      WHERE account_id IN (SELECT value FROM json_each(${accounts}))
+      WHERE account_id IN ${jsonList(accounts)}
         AND starts < ${hi} AND ends > ${lo}`.execute(ctx.db),
   ]);
 
@@ -380,12 +383,12 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const endsCol = columnOf(object, def.ends);
   const stateCol = columnOf(object, states?.field);
   if (query.client && clientCol && startsCol && endsCol && stateCol) {
-    const s = sql.raw(`CAST(strftime('%s', ${startsCol}) AS INTEGER)`);
-    const e = sql.raw(`CAST(strftime('%s', ${endsCol}) AS INTEGER)`);
+    const s = sql.raw(epochSeconds(startsCol));
+    const e = sql.raw(epochSeconds(endsCol));
     const rows = await sql<{ starts: number; ends: number }>`
       SELECT ${s} AS starts, ${e} AS ends FROM ${sql.table(table)}
       WHERE ${sql.ref(clientCol)} = ${query.client} AND deleted_at IS NULL
-        AND ${sql.ref(stateCol)} IN (SELECT value FROM json_each(${JSON.stringify(def.live)}))
+        AND ${sql.ref(stateCol)} IN ${jsonList(def.live)}
         AND id != ${query.exclude ?? ""} AND ${s} < ${to + length} AND ${e} > ${from}`.execute(
       ctx.db,
     );
@@ -400,23 +403,20 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
     const occupies = object.occupies;
     const thing = getObject(occupies.thingObject);
     const onlyCol = columnOf(thing, occupies.only);
-    const roomIds = JSON.stringify(facts.rooms);
     const found = thing
       ? ((await (ctx.db as AnyDb)
           .selectFrom(visibleSource(orgReader(ctx.db), thing))
           .select(["id", ...(onlyCol ? [`${onlyCol} as only`] : [])])
-          .where("id", "in", sql<string>`(SELECT value FROM json_each(${roomIds}))`)
+          .where("id", "in", jsonList(facts.rooms))
           .execute()) as { id: string; only?: unknown }[])
       : [];
-    const claimed = new Set(
-      found.filter((r) => !occupies.only || r.only === 1 || r.only === true).map((r) => r.id),
-    );
+    const claimed = new Set(found.filter((r) => !occupies.only || flag(r.only)).map((r) => r.id));
     const held = claimed.size
       ? (
           await sql<{ thing_record: string; starts: number; ends: number }>`
             SELECT thing_record, starts, ends FROM core_thing_time
             WHERE thing_object = ${occupies.thingObject}
-              AND thing_record IN (SELECT value FROM json_each(${JSON.stringify([...claimed])}))
+              AND thing_record IN ${jsonList([...claimed])}
               AND starts < ${hi} AND ends > ${lo}
               AND NOT (object_type = ${object.name} AND record_id = ${query.exclude ?? ""})`.execute(
             ctx.db,
@@ -533,7 +533,7 @@ function asksCheck(
   if (!live(after)) return false;
   if (before === null || !live(before)) return true;
   const same = (f: string | undefined) =>
-    !f || JSON.stringify(before[f] ?? null) === JSON.stringify(after[f] ?? null);
+    !f || sortedJson(before[f] ?? null) === sortedJson(after[f] ?? null);
   return ![
     def.who.field,
     def.starts,
@@ -624,13 +624,13 @@ function clientGuard(
   const def = object.staffed as NonNullable<ObjectDefinition["staffed"]>;
   const table = objectTableOf(object.name) as string;
   const col = (f: string | undefined) => columnOf(object, f) as string;
-  const s = `CAST(strftime('%s', ${col(def.starts)}) AS INTEGER)`;
-  const e = `CAST(strftime('%s', ${col(def.ends)}) AS INTEGER)`;
+  const s = epochSeconds(col(def.starts));
+  const e = epochSeconds(col(def.ends));
   return CompiledQuery.raw(
     `INSERT INTO core_client_guard (object_type, record_id, clashes) SELECT ?, ?, count(*) FROM ${table} ` +
-      `WHERE ${col(def.open?.client)} = ? AND deleted_at IS NULL AND ${col(object.states?.field)} IN (SELECT value FROM json_each(?)) ` +
+      `WHERE ${col(def.open?.client)} = ? AND deleted_at IS NULL AND ${col(object.states?.field)} IN (${def.live.map(literal).join(", ")}) ` +
       `AND id != ? AND ${s} < ? AND ${e} > ?`,
-    [object.name, id ?? "", client, JSON.stringify(def.live), id ?? "", ends, starts],
+    [object.name, id ?? "", client, id ?? "", ends, starts],
   );
 }
 
@@ -671,17 +671,11 @@ export async function hostRoomFor(
     ? ((await (ctx.db as AnyDb)
         .selectFrom(visibleSource(orgReader(ctx.db), thing))
         .select(["id", ...(onlyCol ? [`${onlyCol} as only`] : [])])
-        .where(
-          "id",
-          "in",
-          sql<string>`(SELECT value FROM json_each(${JSON.stringify(facts.rooms)}))`,
-        )
+        .where("id", "in", jsonList(facts.rooms))
         .execute()) as { id: string; only?: unknown }[])
     : [];
   const there = new Set(found.map((r) => r.id));
-  const claimed = found
-    .filter((r) => !occupies.only || r.only === 1 || r.only === true)
-    .map((r) => r.id);
+  const claimed = found.filter((r) => !occupies.only || flag(r.only)).map((r) => r.id);
   const from = starts - facts.roomBefore;
   const to = ends + facts.roomAfter;
   const held = new Set(
@@ -690,7 +684,7 @@ export async function hostRoomFor(
           await sql<{ thing_record: string }>`
             SELECT DISTINCT thing_record FROM core_thing_time
             WHERE thing_object = ${occupies.thingObject}
-              AND thing_record IN (SELECT value FROM json_each(${JSON.stringify(claimed)}))
+              AND thing_record IN ${jsonList(claimed)}
               AND starts < ${to} AND ends > ${from}`.execute(ctx.db)
         ).rows.map((r) => r.thing_record)
       : [],

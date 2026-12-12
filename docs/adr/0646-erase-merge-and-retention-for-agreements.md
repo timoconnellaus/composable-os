@@ -219,3 +219,8 @@ of a copy that was waiting for a person.
   too. A checkout the provider confirms after the erase still makes nothing (nor does a live
   payer's whose holder was erased), and is now asked to end by the same rule; staff refund it with the provider only if the business owes it. A pass or
   ticket order paid after erase cancelled it stays on the paid-late list.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

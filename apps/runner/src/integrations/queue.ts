@@ -36,7 +36,6 @@ import {
   stopLinksPossible,
   submitOutbound,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { runnerJudge } from "../extensions/ai.ts";
 import { clientSenderDomains } from "./senders.ts";
 
@@ -201,22 +200,26 @@ export class HostQueue extends RpcTarget {
     const now = new Date().toISOString();
     const o = caller.origin;
     try {
-      await this.#host.env.DB.prepare(
-        `INSERT INTO core_audit_read_counts (hour, actor, user_id, caller, operation, count, simulated, first_at, last_at)
-         VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?)
-         ON CONFLICT (hour, actor, user_id, caller, operation)
-         DO UPDATE SET count = count + 1, last_at = excluded.last_at`,
-      )
-        .bind(
-          readCountHour(now),
-          caller.actor,
-          caller.userId,
-          o.sessionId ?? o.extensionId ?? o.automationId ?? o.clientId ?? "",
-          `gatekeeper.${this.#host.vendor}.observe`,
-          now,
-          now,
+      await this.#host.env.DB.query
+        .insertInto("core_audit_read_counts")
+        .values({
+          hour: readCountHour(now),
+          actor: caller.actor,
+          user_id: caller.userId,
+          caller: o.sessionId ?? o.extensionId ?? o.automationId ?? o.clientId ?? "",
+          operation: `gatekeeper.${this.#host.vendor}.observe`,
+          count: 1,
+          simulated: 0,
+          first_at: now,
+          last_at: now,
+        })
+        .onConflict((oc) =>
+          oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
+            count: eb("core_audit_read_counts.count", "+", 1),
+            last_at: eb.ref("excluded.last_at"),
+          })),
         )
-        .run();
+        .execute();
     } catch (error) {
       console.error("failed to count an observation", error);
     }
@@ -335,7 +338,7 @@ export class HostQueue extends RpcTarget {
     sent: boolean;
   }): Promise<void> {
     if (this.#caller.kind !== "actor") return;
-    const db = createCrmDb(this.#host.env.DB);
+    const db = this.#host.env.DB;
     try {
       await db.batch([
         contactRefusedAudit(db.query, {
@@ -374,7 +377,7 @@ export class HostQueue extends RpcTarget {
       throw new Error('Invalid email: purpose is "follow_up" or "news_and_offers".');
     }
     const purpose = isSendPurpose(input?.purpose) ? input.purpose : null;
-    const db = createCrmDb(this.#host.env.DB).query;
+    const db = this.#host.env.DB.query;
     const at = new Date().toISOString();
     const answer = await checkSend(db, {
       channel,
@@ -419,7 +422,7 @@ export class HostQueue extends RpcTarget {
     let contact: OutboundContact | null = null;
     if (standing && this.#caller.kind === "actor") {
       try {
-        contact = await contactAtSubmit(createCrmDb(host.env.DB), {
+        contact = await contactAtSubmit(host.env.DB, {
           vendor: host.vendor,
           description,
           sender: standing,
@@ -440,8 +443,8 @@ export class HostQueue extends RpcTarget {
     // An agreement's copy submitted again (ADR 0645: a retry of one whose first submission was cut
     // off): if a person's approval already waits for it, that is the answer, never a second one.
     if (this.#caller.kind === "system" && this.#caller.purpose === "agreements") {
-      const waiting = await createCrmDb(host.env.DB)
-        .query.selectFrom("core_pending_action")
+      const waiting = await host.env.DB.query
+        .selectFrom("core_pending_action")
         .select(["id", "change_set_id", "expires_at"])
         .where("connection_id", "=", host.connectionId)
         .where("facet_key", "=", host.facetKey)
@@ -566,7 +569,7 @@ export class HostQueue extends RpcTarget {
         : {}),
       ...(contact ? { contact } : {}),
     };
-    const db = createCrmDb(host.env.DB);
+    const db = host.env.DB;
     const decision = await submitOutbound(db, submission);
     if (decision.decision === "review") {
       this.pending.push(decision.pending);

@@ -34,7 +34,13 @@
 //      end is checked for it before anything is written, so nothing here ever fails the recording
 //      of a subscription's end; the bookings are released by a step of their own after it.
 //   G. Every state has an exit for the member (ADR 0647 lists them).
-import type { CoreDatabase, CoreSubscriptionCoolOffTable, CrmDb } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CoreSubscriptionCoolOffTable,
+  type CrmDb,
+  flag,
+  typed,
+} from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
 import type { EventSink } from "../automations/types.ts";
@@ -86,13 +92,13 @@ export const COOL_OFF_RELEASE_STEP = 15;
 const COOL_OFF_RELEASES_A_TICK = 1;
 /** Uses read per page by a release step; it reads pages until it has a step's worth to release. */
 const RELEASE_PAGE = 200;
-/** The most pages one step reads (its statements stay far under D1's 1,000). */
+/** The most pages one step reads (its statements stay far under the 1,000). */
 const RELEASE_PAGES = 10;
 /** After this many failed release steps admins are told and they stop. */
 const RELEASE_FAILURES_MAX = 3;
 /** A summary email claimed this long ago and not settled is tried again (with its key), once. */
 const MAIL_STUCK_MS = 10 * 60_000;
-/** D1 binds at most 100 values a statement. */
+/** At most 100 bound values a statement. */
 const CHUNK = 90;
 
 /** Why cooling off is not offered for a subscription. */
@@ -430,7 +436,7 @@ export async function coolingOffStatuses(
             askedAt: own.asked_at,
             deadline: own.deadline_at,
             endedAt: own.ended_at,
-            finished: own.finished === 1,
+            finished: flag(own.finished),
             finishing: own.state === "lapsed" ? own.finish_state : null,
             waiting,
             lapsedBecause: own.lapsed_because,
@@ -857,7 +863,7 @@ async function recordAsk(
   if (answer.actionId) {
     await db
       .insertInto("core_subscription_cool_off_action")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .values({ subscription_id: row.id, action_id: answer.actionId, ask, created_at: now })
       .execute();
   }
@@ -1016,11 +1022,11 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
   const inWindow = sql<boolean>`${PAID_AT} <= ${bounds.windowEndsAt}`;
   const after =
     bounds.from === null || bounds.to === null
-      ? sql<boolean>`0`
+      ? sql<boolean>`false`
       : sql<boolean>`(${PAID_AT} > ${bounds.from} AND ${PAID_AT} <= ${bounds.to})`;
   return db
     .insertInto("core_sellable_refund_due")
-    .orIgnore()
+    .onConflict((oc) => oc.doNothing())
     .columns([
       "id",
       "order_id",
@@ -1040,7 +1046,7 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
         .where(sql<boolean>`o.paid > o.refunded`)
         .where(sql<boolean>`(${inWindow} OR ${after})`)
         .select([
-          sql<string>`'rdu_' || substr(o.id, instr(o.id, '_') + 1)`.as("id"),
+          sql<string>`'rdu_' || substr(o.id, strpos(o.id, '_') + 1)`.as("id"),
           "o.id as order_id",
           sql<string>`'subscription'`.as("object_type"),
           sql<string>`${subscriptionId}`.as("record_id"),
@@ -1048,8 +1054,8 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
           sql<string>`${reason}`.as("reason"),
           sql<string>`'due'`.as("state"),
           sql<number>`0`.as("attempt"),
-          sql<string>`${now}`.as("created_at"),
-          sql<string>`${now}`.as("updated_at"),
+          sql<string>`${typed(db, now, "timestamptz")}`.as("created_at"),
+          sql<string>`${typed(db, now, "timestamptz")}`.as("updated_at"),
         ]),
     );
 }
@@ -1398,7 +1404,7 @@ export async function releaseFollowUp(
     .select(["state", "release_left", "released_count"])
     .where("subscription_id", "=", id)
     .executeTakeFirst();
-  if (own?.state !== "ended" || own.release_left !== 1) return { released: 0, left: false };
+  if (own?.state !== "ended" || !flag(own.release_left)) return { released: 0, left: false };
   const row = await loadSubscriptionRow(ctx.db, id);
   const out = await releaseBookingsAhead(ctx, row, COOL_OFF_RELEASE_STEP);
   ctx.write(
@@ -1740,7 +1746,8 @@ async function anythingDue(db: Db, now: string): Promise<boolean> {
   const [open, finishing, release, mail] = await Promise.all([
     dueOpen(db, now),
     dueFinish(db, now),
-    followUp(sql<boolean>`release_left = 1`),
+    // The partial index's own predicate on each database (SQLite matches it as written).
+    followUp(sql<boolean>`release_left`),
     followUp(sql<boolean>`mail_state IN ('due', 'sending')`),
   ]);
   return open.length > 0 || finishing.length > 0 || release.length > 0 || mail.length > 0;
@@ -1820,7 +1827,7 @@ async function sendSummaries(
         continue;
       }
       const count = Number(own.released_count);
-      const stopped = Number(own.release_stopped) === 1;
+      const stopped = flag(own.release_stopped);
       const result = await sendHostEmail(ctx.integrations, resolved.target, {
         to: row.email,
         subject: "Your membership has ended in its cooling-off period",
@@ -1857,7 +1864,7 @@ export interface CoolOffSweepOptions {
  * The minute cron's step: nothing when nothing is due (cheap reads, no operation, no audit row);
  * else at most one `subscription.coolOffRelease` (the cooled-off membership whose bookings ahead
  * have waited longest), then `subscription.coolOffSweep`. One release step a tick keeps the whole
- * scheduled invocation, beside the minute's other work, far under D1's 1,000 statements: a step
+ * scheduled invocation, beside the minute's other work, far under the 1,000 statements: a step
  * is bounded (`COOL_OFF_RELEASE_STEP` bookings), and the sweep is bounded (`COOL_OFF_SWEEP_BATCH`
  * of each kind). A release step that fails `RELEASE_FAILURES_MAX` times in a row tells admins and
  * stops (the summary then says the business will cancel the rest).

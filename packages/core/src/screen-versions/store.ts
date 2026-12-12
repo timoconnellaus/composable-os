@@ -13,7 +13,7 @@
 // stored open, gains files only while open, and once sealed never changes; a sealed version is
 // removed only when ten newer sealed versions exist and nothing holds it; a file named by a
 // version is never removed.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonList, typed } from "@composable-os/db";
 import { SCREEN_VERSION_KINDS } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import type { BlobStore } from "../integrations/runtime.ts";
@@ -198,8 +198,9 @@ export async function sweepScreenVersions(
   if (result.filesQueued) {
     // One batch: each key is queued for deletion exactly when its row goes.
     await crm.batch([
-      sql`INSERT OR IGNORE INTO core_blob_deletion (key, queued_at)
-        SELECT object_key, ${at} FROM core_screen_blob WHERE ${unnamed}`.compile(db),
+      sql`INSERT INTO core_blob_deletion (key, queued_at)
+        SELECT object_key, ${typed(db, at, "timestamptz")} FROM core_screen_blob WHERE ${unnamed}
+        ON CONFLICT DO NOTHING`.compile(db),
       db.deleteFrom("core_screen_blob").where(unnamed),
     ]);
   }
@@ -223,14 +224,13 @@ async function deleteStrays(db: Db, blobs: BlobStore): Promise<number> {
     const keys = listed.keys;
     if (keys.length) {
       const versionOf = (key: string) => key.slice(SCREEN_FILES_PREFIX.length).split("/")[1] ?? "";
-      const keyList = JSON.stringify(keys);
-      const versionList = JSON.stringify([...new Set(keys.map(versionOf))]);
+      const versions = [...new Set(keys.map(versionOf))];
       const named = new Set(
         (
           await db
             .selectFrom("core_screen_blob")
             .select("object_key")
-            .where(sql<boolean>`object_key IN (SELECT value FROM json_each(${keyList}))`)
+            .where(sql<boolean>`object_key IN ${jsonList(keys)}`)
             .execute()
         ).map((r) => r.object_key),
       );
@@ -239,7 +239,7 @@ async function deleteStrays(db: Db, blobs: BlobStore): Promise<number> {
           await db
             .selectFrom("core_blob_deletion")
             .select("key")
-            .where(sql<boolean>`key IN (SELECT value FROM json_each(${keyList}))`)
+            .where(sql<boolean>`key IN ${jsonList(keys)}`)
             .execute()
         ).map((r) => r.key),
       );
@@ -249,7 +249,7 @@ async function deleteStrays(db: Db, blobs: BlobStore): Promise<number> {
             .selectFrom("core_screen_version")
             .select("id")
             .where("state", "=", "open")
-            .where(sql<boolean>`id IN (SELECT value FROM json_each(${versionList}))`)
+            .where(sql<boolean>`id IN ${jsonList(versions)}`)
             .execute()
         ).map((r) => r.id),
       );

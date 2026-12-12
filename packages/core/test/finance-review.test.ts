@@ -1,10 +1,9 @@
 // Stage 52 step 3, the review of PR #423: each sequence it reproduced, kept as a test. A guest's
 // address never lands in a closed Refunds row the erase cannot reach; an erase between the close's
 // read and its batch fails the close; a member granted finance:read reads figures over an MCP
-// connection with the `read` scope (never the file); a Refunds report naming more staff than D1
+// connection with the `read` scope (never the file); a Refunds report naming more staff than 100
 // binds variables; a late payment staff honoured counts the month they honoured it; an order with
 // no lines keeps its tax. Every clock is injected; orders are written as the order code leaves them.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, periodBook, readGuards } from "../src/finance/close.ts";
 import { monthRange } from "../src/finance/day.ts";
@@ -16,6 +15,7 @@ import {
   scopePermissions,
 } from "../src/index.ts";
 import type { HandlerContext } from "../src/operation.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -45,21 +45,29 @@ async function refusal(promise: Promise<unknown>) {
 async function order(lines: number[], personId: string | null, email: string | null) {
   const id = newId("order");
   const total = lines.reduce((n, l) => n + l, 0);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, person_id, email, currency, total, paid, refunded, state, placed_as,
        created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, 0, 'paid', 'public', '2026-03-01T00:00:00.000Z', '2026-03-01T00:00:00.000Z')`,
-  )
-    .bind(id, personId, email, CURRENCY, total, total)
-    .run();
+    id,
+    personId,
+    email,
+    CURRENCY,
+    total,
+    total,
+  );
   for (const [i, total] of lines.entries()) {
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity,
          unit_price, line_total, created_at)
        VALUES (?, ?, ?, ?, 'rec_x', 'Mat', 1, ?, ?, '2026-03-01T00:00:00.000Z')`,
-    )
-      .bind(newId("orderLine"), id, i + 1, GOODS, total, total)
-      .run();
+      newId("orderLine"),
+      id,
+      i + 1,
+      GOODS,
+      total,
+      total,
+    );
   }
   return id;
 }
@@ -70,35 +78,37 @@ async function payment(
   at: string,
   extra: { outcome?: string; resolvedAt?: string; tax?: number } = {},
 ) {
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
        payment_ref, received_at, resolved, resolved_at, tax_amount, tax_country)
      VALUES ('fake', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      unique("evt"),
-      orderId,
-      amount,
-      CURRENCY,
-      extra.outcome ?? "applied",
-      unique("pi"),
-      at,
-      extra.resolvedAt ? "honoured" : null,
-      extra.resolvedAt ?? null,
-      extra.tax ?? null,
-      extra.tax === undefined ? null : "NZ",
-    )
-    .run();
+    unique("evt"),
+    orderId,
+    amount,
+    CURRENCY,
+    extra.outcome ?? "applied",
+    unique("pi"),
+    at,
+    extra.resolvedAt ? "honoured" : null,
+    extra.resolvedAt ?? null,
+    extra.tax ?? null,
+    extra.tax === undefined ? null : "NZ",
+  );
 }
 
 async function refund(orderId: string, amount: number, at: string, requestedBy: string | null) {
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_refund (id, order_id, provider, amount, currency, status, requested_by,
        confirmed_at, created_at)
      VALUES (?, ?, 'fake', ?, ?, 'confirmed', ?, ?, ?)`,
-  )
-    .bind(newId("refund"), orderId, amount, CURRENCY, requestedBy, at, at)
-    .run();
+    newId("refund"),
+    orderId,
+    amount,
+    CURRENCY,
+    requestedBy,
+    at,
+    at,
+  );
 }
 
 async function person(given: string, family: string, email: string): Promise<string> {
@@ -112,14 +122,11 @@ async function person(given: string, family: string, email: string): Promise<str
 }
 
 const closedRefunds = async (month: string) =>
-  (
-    await env.DB.prepare(
-      `SELECT r.person_id, r.name, r.email FROM core_finance_row r JOIN core_finance_period p
+  await rawSql.all<{ person_id: string | null; name: string | null; email: string | null }>(
+    `SELECT r.person_id, r.name, r.email FROM core_finance_row r JOIN core_finance_period p
          ON p.id = r.period_id WHERE p.month = ? AND r.report = 'refunds'`,
-    )
-      .bind(month)
-      .all<{ person_id: string | null; name: string | null; email: string | null }>()
-  ).results;
+    month,
+  );
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -132,11 +139,11 @@ beforeAll(async () => {
     ["order_currency", CURRENCY],
     ["finance_installed_at", "2026-03-02T00:00:00.000Z"],
   ] as const) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(key, JSON.stringify(value))
-      .run();
+      key,
+      JSON.stringify(value),
+    );
   }
   await reconcile(
     manifest(EXT, {
@@ -225,7 +232,7 @@ describe("the review of PR #423", () => {
     ).toBe("forbidden");
   });
 
-  it("a Refunds report naming more staff than D1 binds variables reads their names", async () => {
+  it("a Refunds report naming more staff than 100 bound variables reads their names", async () => {
     const staff: ActingUser[] = [];
     for (let i = 0; i < 105; i++) staff.push(await createUser("member"));
     for (const [i, who] of staff.entries()) {

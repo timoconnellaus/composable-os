@@ -71,7 +71,7 @@ describe("a client product's name maps", () => {
   const manifest = {
     workers: [{ name: "demo-app" }, { name: "demo-runner" }, { name: "demo-gatekeeper-payments" }],
     resources: [
-      { type: "d1", name: "demo" },
+      { type: "r2", name: "demo-blobs" },
       { type: "queue", name: "demo-automation-events" },
       { type: "workflow", name: "demo-automation" },
       // As a release's manifest names a Durable Object class: `<worker>:<Class>`.
@@ -95,7 +95,7 @@ describe("a client product's name maps", () => {
       "demo-gatekeeper-payments": "gym-staging-gatekeeper-payments",
     });
     expect(maps.resources).toEqual({
-      demo: "gym-staging",
+      "demo-blobs": "gym-staging-blobs",
       "demo-automation-events": "gym-staging-automation-events",
       "demo-automation": "gym-staging-automation",
     });

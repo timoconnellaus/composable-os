@@ -1,6 +1,6 @@
 // The schema reconciler (ADR 0024): turns an extension's declared objects and fields into an
 // ordered DDL plan over x_* tables plus the regenerated rec_* views, which can be dry-run
-// (`extension.check`) and is applied atomically in one D1 batch with the state rows.
+// (`extension.check`) and is applied atomically in one batch with the state rows.
 //
 // Rules:
 // - Additive changes (new objects, new fields) apply directly.
@@ -12,6 +12,7 @@
 // - It never touches core_* tables' schema. (Renaming an object re-points the object type of
 //   its tags, links and search entries: data, not schema.)
 import type { CoreDatabase } from "@composable-os/db";
+import { queryReaderGrantsHere } from "@composable-os/db/query-reader";
 import {
   type ExtensionManifest,
   type FieldManifest,
@@ -193,10 +194,52 @@ function clone(state: SchemaState): SchemaState {
   return structuredClone(state);
 }
 
-function columnDdl(name: string, type: FieldTypeName): string {
+/**
+ * A field's column type on Postgres (stage 67, decision 9): a flag `boolean`, a date `date`, a
+ * date and time `timestamptz`, JSON (a document, a list of choices, a relation to many) `jsonb`,
+ * a number `double precision` as SQLite's REAL, and text compared by bytes (`COLLATE "C"`), as on
+ * SQLite.
+ */
+export function postgresColumnType(type: FieldTypeName, many = false): string {
   const storage = FIELD_TYPE_REGISTRY[type].storage;
   if (!storage) throw new Error(`${type} fields have no column`);
-  return `${ident(name)} ${storage}`;
+  if (type === "boolean") return "boolean";
+  if (type === "date") return "date";
+  if (type === "datetime") return "timestamptz";
+  if (FIELD_TYPE_REGISTRY[type].filterType({ type } as FieldManifest) === "json") return "jsonb";
+  if (type === "multiSelect" || (type === "relation" && many)) return "jsonb";
+  if (storage === "REAL") return "double precision";
+  if (storage === "INTEGER") return "bigint";
+  return 'text COLLATE "C"';
+}
+
+function columnDdl(name: string, spec: FieldManifest): string {
+  const storage = FIELD_TYPE_REGISTRY[spec.type].storage;
+  if (!storage) throw new Error(`${spec.type} fields have no column`);
+  return `${ident(name)} ${postgresColumnType(spec.type, spec.many === true)}`;
+}
+
+/** The columns every extension object's table starts with (ADR 0024), for SQLite or Postgres. */
+function objectTableColumns(): string {
+  return 'id text COLLATE "C" PRIMARY KEY NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, created_by text COLLATE "C", updated_by text COLLATE "C", deleted_at timestamptz, deleted_by text COLLATE "C"';
+}
+
+/** The longest name Postgres keeps (NAMEDATALEN - 1); a longer one is cut, silently. */
+const POSTGRES_NAME_MAX = 63;
+
+/**
+ * An index's name as the database keeps it: on Postgres a name past 63 bytes is fitted (cut and
+ * ended with a hash, as `fitName` does), so the name the reconciler compares with the catalogue is
+ * the one Postgres stores, and a reconcile run twice finds its indexes. Unchanged on SQLite.
+ */
+function indexName(name: string): string {
+  if (name.length <= POSTGRES_NAME_MAX) return name;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < name.length; i += 1) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return ident(`${name.slice(0, POSTGRES_NAME_MAX - 9)}_${hash.toString(16).padStart(8, "0")}`);
 }
 
 /**
@@ -233,6 +276,12 @@ function sameStorage(a: FieldTypeName, b: FieldTypeName): boolean {
 }
 
 const raw = (text: string) => CompiledQuery.raw(text);
+
+/**
+ * `(…)` of the text values of a JSON array bound as one `?` (the statement is raw: the handle
+ * numbers its `?`), for an `IN`: SQLite's `json_each`, Postgres's `jsonb_array_elements_text`.
+ */
+const jsonIds = () => "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)";
 
 /**
  * Plans reconciling `manifest` against the current state. Pure apart from reading state; nothing
@@ -324,10 +373,13 @@ async function uniqueFoldData(
         if (!column) continue; // A new field: no record has a value yet.
         const table = sql.table(object.tableName);
         const col = sql.ref(column);
+        // Any character outside printable ASCII: SQLite's GLOB class, Postgres's expression.
+        const outside = sql`${col} ~ '[^ -~]'`;
+        const list = sql`string_agg(id, ', ')`;
         const odd = await sql<{ n: number; ids: string | null }>`
-          SELECT count(*) AS n, (SELECT group_concat(id, ', ') FROM (SELECT id FROM ${table}
-            WHERE ${col} GLOB '*[^ -~]*' LIMIT ${FOLD_REPORT_IDS})) AS ids
-          FROM ${table} WHERE ${col} GLOB '*[^ -~]*'
+          SELECT count(*) AS n, (SELECT ${list} FROM (SELECT id FROM ${table}
+            WHERE ${outside} LIMIT ${FOLD_REPORT_IDS}) AS o) AS ids
+          FROM ${table} WHERE ${outside}
         `.execute(db);
         const n = Number(odd.rows[0]?.n ?? 0);
         if (n > 0) {
@@ -339,7 +391,7 @@ async function uniqueFoldData(
           continue;
         }
         statements.push(
-          sql`UPDATE ${table} SET ${col} = CASE WHEN trim(${col}) = '' THEN NULL ELSE upper(trim(${col})) END WHERE ${col} IS NOT NULL AND ${col} IS NOT upper(trim(${col}))`.compile(
+          sql`UPDATE ${table} SET ${col} = CASE WHEN trim(${col}) = '' THEN NULL ELSE upper(trim(${col})) END WHERE ${col} IS NOT NULL AND ${col} IS DISTINCT FROM upper(trim(${col}))`.compile(
             db,
           ),
         );
@@ -438,7 +490,9 @@ function uniqueIndexes(state: SchemaState, object: ObjectState, ext: string) {
     // A rule that folds (ADR 0864) is another index: gaining `fold` checks the live records again.
     const hashed = rule.fold ? `${where}|fold` : where;
     // Fitted (naming.ts `fitName`): a name that fits is unchanged, so no index is renamed.
-    const name = ident(fitName(`${object.tableName}__${named.join("__")}__u${shortHash(hashed)}`));
+    const name = indexName(
+      ident(fitName(`${object.tableName}__${named.join("__")}__u${shortHash(hashed)}`)),
+    );
     out.push({ rule: i, name, columns: named, where });
   });
   return out;
@@ -470,7 +524,7 @@ function codeWordIndexes(state: SchemaState, object: ObjectState, ext: string) {
         f.tableName === object.tableName,
     )?.columnName;
     if (!column) return [];
-    const name = ident(`${object.tableName}__${column}__code`);
+    const name = indexName(ident(`${object.tableName}__${column}__code`));
     const col = ident(column);
     return [
       {
@@ -497,6 +551,7 @@ async function dataIssues(
   plan: { changes: SchemaChange[]; locationFills?: LocationFill[] | undefined },
 ): Promise<ReconcileIssue[]> {
   const issues: ReconcileIssue[] = [];
+  const pg = true;
   // Org-wide, through the seam: the installed object's view as the registry has it now.
   const reader = orgReader(db);
   // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
@@ -519,7 +574,7 @@ async function dataIssues(
       if (rule.states && !stateColumn) continue;
       let query = anyDb
         .selectFrom(visibleSource(reader, installed))
-        .select(sql<string>`group_concat(id, ', ')`.as("ids"));
+        .select(sql<string>`string_agg(id, ', ')`.as("ids"));
       for (const column of columns) query = query.where(column as string, "is not", null);
       // A value of spaces alone is no value once folded (ADR 0864).
       if (rule.fold) {
@@ -569,7 +624,7 @@ async function dataIssues(
     // (imported data) is refused before its triggers are built, naming them (ADR 0621).
     // Shifts that clash and have both ended are not refused: the claim is not made for the later
     // one, and the plan says which (they happened before anything checked).
-    const staffed = staffedTables(next, object);
+    const staffed = staffedTables(next, object, pg);
     if (staffed && staffedColumnsExist(current, staffed)) {
       const seconds = Math.floor(Date.parse(at) / 1000);
       const clash = await sql.raw<ClashRow>(clashQuery(staffed, seconds)).execute(db);
@@ -595,7 +650,7 @@ async function dataIssues(
     }
     // A claim on a thing over records that already share one at once (ADR 0765): refused for
     // records not yet ended, naming them; past ones are reported and claim nothing.
-    const occupies = occupiesTables(next, object);
+    const occupies = occupiesTables(next, object, pg);
     if (occupies && occupiesColumnsExist(current, occupies)) {
       const seconds = Math.floor(Date.parse(at) / 1000);
       const clash = await sql.raw<ThingClashRow>(thingClashQuery(occupies, seconds)).execute(db);
@@ -623,9 +678,9 @@ async function dataIssues(
     // once the plan's located fields are filled: refused, naming them, before the triggers exist.
     // Read only when the rule, its tables or the plan's fills of them change: otherwise the
     // triggers have held it all along.
-    const agree = agreeTables(next, object);
+    const agree = agreeTables(next, object, pg);
     const present = presence(current, plan.locationFills ?? []);
-    if (agree && agreeChanged(agreeTables(current, before), agree, present)) {
+    if (agree && agreeChanged(agreeTables(current, before, pg), agree, present)) {
       const clash = await sql.raw<{ id: string }>(agreeClashQuery(agree, present)).execute(db);
       if (clash.rows.length) {
         issues.push({
@@ -726,6 +781,7 @@ export function planFromState(
   orgZone = "UTC",
 ): ReconcilePlan {
   const ext = manifest.id;
+  const pg = true;
   const next = clone(current);
   const tableDdl: string[] = [];
   const dataStatements: CompiledQuery[] = [];
@@ -857,11 +913,9 @@ export function planFromState(
     const table = objectTable(ext, local);
     const columns = Object.entries(object.fields)
       .filter(([, field]) => hasColumn(field))
-      .map(
-        ([field, spec]) => columnDdl(columnName(field), spec.type) + stateDefault(object, field),
-      );
+      .map(([field, spec]) => columnDdl(columnName(field), spec) + stateDefault(object, field));
     tableDdl.push(
-      `CREATE TABLE ${table} (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT, updated_by TEXT, deleted_at TEXT, deleted_by TEXT${columns.length ? `, ${columns.join(", ")}` : ""})`,
+      `CREATE TABLE ${table} (${objectTableColumns()}${columns.length ? `, ${columns.join(", ")}` : ""})`,
     );
     knownTables.add(table);
     next.objects.push({
@@ -1021,7 +1075,10 @@ export function planFromState(
               code: "lossy_type_change",
               path: `${path}.type`,
               message: `Changing ${target}.${name} from ${existing.type} to ${spec.type} could lose data`,
-              suggestion: `Add a new ${spec.type} field (e.g. ${local}${spec.type[0]?.toUpperCase()}${spec.type.slice(1)}), copy the values with a tool, then remove ${local}`,
+              suggestion:
+                spec.type === "select" && (existing.type === "text" || existing.type === "longText")
+                  ? `Add a new select field with editableOptions, carry the values into it with fieldOptions.carry (a product's setup runs it once per client, as an upgrade entry), keep ${local} internal and readOnly until then, then remove it`
+                  : `Add a new ${spec.type} field (e.g. ${local}${spec.type[0]?.toUpperCase()}${spec.type.slice(1)}), copy the values with a tool, then remove ${local}`,
             });
             continue;
           }
@@ -1031,6 +1088,22 @@ export function planFromState(
             field: name,
             detail: `${existing.type} → ${spec.type}`,
           });
+          // SQLite keeps both in TEXT; on Postgres a date becoming a date and time is a new column
+          // type, each date its midnight UTC (the views are dropped before this and made after).
+          const from = existing.columnName
+            ? postgresColumnType(existing.type, spec.many === true)
+            : null;
+          const to = existing.columnName ? postgresColumnType(spec.type, spec.many === true) : null;
+          if (from !== to && existing.columnName) {
+            const column = ident(existing.columnName);
+            const using =
+              existing.type === "date" && spec.type === "datetime"
+                ? `(CAST(${column} AS timestamp) AT TIME ZONE 'UTC')`
+                : `CAST(${column} AS ${(to as string).replace(' COLLATE "C"', "")})`;
+            tableDdl.push(
+              `ALTER TABLE ${ident(existing.tableName)} ALTER COLUMN ${column} TYPE ${to} USING ${using}`,
+            );
+          }
           existing.type = spec.type;
         } else if ((existing.definition.many ?? false) !== (spec.many ?? false)) {
           issues.push({
@@ -1051,7 +1124,7 @@ export function planFromState(
       const column = hasColumn(spec) ? columnName(local) : null;
       if (column) {
         if (!own && !knownTables.has(table)) {
-          tableDdl.push(`CREATE TABLE ${table} (id TEXT PRIMARY KEY NOT NULL)`);
+          tableDdl.push(`CREATE TABLE ${table} (${'id text COLLATE "C" PRIMARY KEY NOT NULL'})`);
           knownTables.add(table);
         }
         if (next.fields.some((f) => f.tableName === table && f.columnName === column)) {
@@ -1065,7 +1138,7 @@ export function planFromState(
         }
         const declaring = own ? manifest.objects[target.slice(ext.length + 1)] : undefined;
         tableDdl.push(
-          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec.type)}${stateDefault(declaring, local)}`,
+          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec)}${stateDefault(declaring, local)}`,
         );
         // A time zone added to records that already exist is the deployment's zone, as a new
         // record's is (ADR 0460): no record is left without one, so a required zone never makes
@@ -1075,7 +1148,7 @@ export function planFromState(
           const at = declaring ? locatedZoneExpr(current, next, target, declaring, table) : null;
           dataStatements.push(
             CompiledQuery.raw(
-              `UPDATE ${table} SET ${ident(column)} = COALESCE(${at ? `${at}, ` : ""}(SELECT json_extract(value, '$') FROM core_settings WHERE key = ?), 'UTC') WHERE ${ident(column)} IS NULL`,
+              `UPDATE ${table} SET ${ident(column)} = COALESCE(${at ? `${at}, ` : ""}(SELECT ${"value #>> '{}'"} FROM core_settings WHERE key = ?), 'UTC') WHERE ${ident(column)} IS NULL`,
               [ORG_TIMEZONE_SETTING],
             ),
           );
@@ -1197,7 +1270,7 @@ export function planFromState(
     // A promo code's folded word (ADR 0940): one live record per word, looked up by this index.
     for (const index of codeWordIndexes(next, object, ext)) wanted.set(index.name, index.ddl);
     // A shift's person (ADR 0621): its holder's triggers find its shifts by it.
-    const staffed = staffedTables(next, object);
+    const staffed = staffedTables(next, object, pg);
     if (staffed) {
       const name = ident(`${object.tableName}__${staffed.who}`);
       wanted.set(
@@ -1226,7 +1299,7 @@ export function planFromState(
       }
     }
     // What a claim on a thing is found by (ADR 0765): its thing, and its margins' records.
-    const occupies = occupiesTables(next, object);
+    const occupies = occupiesTables(next, object, pg);
     for (const column of occupies ? occupiesIndexColumns(occupies) : []) {
       const name = ident(fitName(`${object.tableName}__occupies_${column}`));
       wanted.set(
@@ -1235,13 +1308,20 @@ export function planFromState(
       );
     }
     // What the agree triggers on a room find its classes by (ADR 0911).
-    const agree = agreeTables(next, object);
+    const agree = agreeTables(next, object, pg);
     for (const column of agree ? agreeIndexColumns(agree) : []) {
       const name = ident(fitName(`${object.tableName}__agree_${column}`));
       wanted.set(
         name,
         `CREATE INDEX IF NOT EXISTS ${name} ON ${ident(object.tableName)} (${ident(column)}) WHERE deleted_at IS NULL`,
       );
+    }
+    // On Postgres a name past 63 bytes is the fitted one (indexName), in the DDL and the compare.
+    for (const [name, ddl] of [...wanted]) {
+      const fitted = indexName(name);
+      if (fitted === name) continue;
+      wanted.delete(name);
+      wanted.set(fitted, ddl.replace(` ${name} ON `, ` ${fitted} ON `));
     }
     const existing = (current.indexes ?? []).filter(
       (index) => index.table === object.tableName && index.name.startsWith(`${object.tableName}__`),
@@ -1272,12 +1352,12 @@ export function planFromState(
   // The time claim (ADR 0621): the triggers keeping each shift's claim are dropped before the
   // table changes and built again after them, and every claim is derived again from the records.
   // The claim on a thing (ADR 0765) the same way.
-  const staffed = staffedPlan(current, next, ext);
-  const occupies = occupiesPlan(current, next, ext, now);
+  const staffed = staffedPlan(current, next, ext, pg);
+  const occupies = occupiesPlan(current, next, ext, now, pg);
   // The agree rules (ADR 0911) the same way: dropped before, built after, the table changes.
-  const agree = agreePlan(current, next, ext);
+  const agree = agreePlan(current, next, ext, pg);
   // The hold on what an acceptance of a record covers (ADR 0753) the same way.
-  const hold = holdPlan(current, next, ext);
+  const hold = holdPlan(current, next, ext, pg);
   const plan = finishPlan(
     db,
     ext,
@@ -1299,7 +1379,7 @@ export function planFromState(
       ...staffed.statements,
       ...occupies.statements,
       ...seedWrites,
-      ...capacityBackfill(next, ext, now),
+      ...capacityBackfill(next, ext, now, pg),
       ...allowanceBackfill(next, ext, orgZone, now),
       ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
@@ -1331,10 +1411,9 @@ function signalCleanup(current: SchemaState, next: SchemaState, ext: string): Co
     const gone = [...ids(current, counted)].filter((id) => !kept.has(id));
     return gone.length
       ? [
-          CompiledQuery.raw(
-            `DELETE FROM ${table} WHERE signal IN (SELECT value FROM json_each(?))`,
-            [JSON.stringify(gone)],
-          ),
+          CompiledQuery.raw(`DELETE FROM ${table} WHERE signal IN ${jsonIds()}`, [
+            JSON.stringify(gone),
+          ]),
         ]
       : [];
   };
@@ -1430,7 +1509,13 @@ function finishPlan(
   return {
     extension: ext,
     ddl,
-    statements: [...ddl.map(raw), ...dataStatements, ...stateWrites],
+    // A view made again loses its grants: the query reader's are given back (Postgres's alone).
+    statements: [
+      ...ddl.map(raw),
+      ...[raw(queryReaderGrantsHere())],
+      ...dataStatements,
+      ...stateWrites,
+    ],
     changes,
     issues,
     next,
@@ -1543,10 +1628,9 @@ export async function planDropHidden(
       CompiledQuery.raw("DELETE FROM core_person_signal WHERE object_type = ?", [o.name]),
       ...(counted.length
         ? [
-            CompiledQuery.raw(
-              "DELETE FROM core_person_tally WHERE signal IN (SELECT value FROM json_each(?))",
-              [JSON.stringify(counted)],
-            ),
+            CompiledQuery.raw(`DELETE FROM core_person_tally WHERE signal IN ${jsonIds()}`, [
+              JSON.stringify(counted),
+            ]),
           ]
         : []),
     ];
@@ -1679,11 +1763,16 @@ function titleBackfill(state: SchemaState, ext: string): CompiledQuery[] {
   return statements;
 }
 
-function capacityBackfill(state: SchemaState, ext: string, now: string): CompiledQuery[] {
+function capacityBackfill(
+  state: SchemaState,
+  ext: string,
+  now: string,
+  pg: boolean,
+): CompiledQuery[] {
   // Stock objects' records each get a counter with nothing on hand (ADR 0680).
   const stocked = state.objects
     .filter((o) => o.extensionId === ext && o.status === "active" && o.definition.stock)
-    .map((o) => backfillStockCounters({ object: o.name, table: ident(o.tableName), now }));
+    .map((o) => backfillStockCounters({ object: o.name, table: ident(o.tableName), now, pg }));
   const objects = state.objects.filter(
     (o) => o.extensionId === ext && o.status === "active" && o.definition.capacity,
   );
@@ -1716,6 +1805,7 @@ function capacityBackfill(state: SchemaState, ext: string, now: string): Compile
             ? { column: ident(pool.columnName), object: pool.definition.to }
             : undefined,
         now,
+        pg,
       }),
     );
   }
@@ -1819,7 +1909,7 @@ async function shiftLabel(
  * The tables and columns a staffed object's claim is derived from (staffing/sql.ts), from a schema
  * state, or null when the object declares no `staffed` or a field it names has no column.
  */
-function staffedTables(state: SchemaState, object: ObjectState): StaffedTables | null {
+function staffedTables(state: SchemaState, object: ObjectState, pg: boolean): StaffedTables | null {
   const declared = object.definition.staffed;
   const states = object.definition.states;
   if (!declared || !states) return null;
@@ -1898,6 +1988,7 @@ function staffedTables(state: SchemaState, object: ObjectState): StaffedTables |
     ...(margins ? { margins } : {}),
     ...(declared.account === "required" && account ? { required: true } : {}),
     ...(times ? { times } : {}),
+    ...{ pg },
   };
 }
 
@@ -1922,19 +2013,19 @@ function staffedColumnsExist(current: SchemaState, t: StaffedTables): boolean {
  * that declared `staffed` (by the names they had), build them again for every active object that
  * declares it, derive its claims again, and drop the claims of objects that no longer do.
  */
-function staffedPlan(current: SchemaState, next: SchemaState, ext: string) {
+function staffedPlan(current: SchemaState, next: SchemaState, ext: string, pg: boolean) {
   const drops: string[] = [];
   const creates: string[] = [];
   const statements: CompiledQuery[] = [];
   const was = current.objects.filter((o) => o.extensionId === ext && o.definition.staffed);
   for (const object of was) {
-    const t = staffedTables(current, object);
+    const t = staffedTables(current, object, pg);
     if (t) drops.push(...dropStaffedTriggers(t));
   }
   const now = new Set<string>();
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = staffedTables(next, object);
+    const t = staffedTables(next, object, pg);
     if (!t) continue;
     now.add(object.name);
     creates.push(...createStaffedTriggers(t));
@@ -1951,7 +2042,11 @@ function staffedPlan(current: SchemaState, next: SchemaState, ext: string) {
  * The tables and columns an occupying object's claims are derived from (occupies/sql.ts), from a
  * schema state, or null when the object declares no `occupies` or a field it names has no column.
  */
-function occupiesTables(state: SchemaState, object: ObjectState): OccupiesTables | null {
+function occupiesTables(
+  state: SchemaState,
+  object: ObjectState,
+  pg: boolean,
+): OccupiesTables | null {
   const declared = object.definition.occupies;
   const states = object.definition.states;
   if (!declared || !states) return null;
@@ -2000,6 +2095,7 @@ function occupiesTables(state: SchemaState, object: ObjectState): OccupiesTables
     live: [...declared.live],
     ...(before ? { before } : {}),
     ...(after ? { after } : {}),
+    ...{ pg },
   };
 }
 
@@ -2030,19 +2126,25 @@ function occupiesColumnsExist(current: SchemaState, t: OccupiesTables): boolean 
  * every active object that declares it, derive its claims again, and drop the claims of objects
  * that no longer do.
  */
-function occupiesPlan(current: SchemaState, next: SchemaState, ext: string, at: string) {
+function occupiesPlan(
+  current: SchemaState,
+  next: SchemaState,
+  ext: string,
+  at: string,
+  pg: boolean,
+) {
   const drops: string[] = [];
   const creates: string[] = [];
   const statements: CompiledQuery[] = [];
   const was = current.objects.filter((o) => o.extensionId === ext && o.definition.occupies);
   for (const object of was) {
-    const t = occupiesTables(current, object);
+    const t = occupiesTables(current, object, pg);
     if (t) drops.push(...dropOccupiesTriggers(t));
   }
   const now = new Set<string>();
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = occupiesTables(next, object);
+    const t = occupiesTables(next, object, pg);
     if (!t) continue;
     now.add(object.name);
     creates.push(...createOccupiesTriggers(t));
@@ -2061,7 +2163,7 @@ function occupiesPlan(current: SchemaState, next: SchemaState, ext: string, at: 
  */
 function locationFill(table: string, column: string): CompiledQuery {
   return raw(
-    `UPDATE ${ident(table)} SET ${ident(column)} = (SELECT id FROM core_location WHERE main = 1) WHERE ${ident(column)} IS NULL`,
+    `UPDATE ${ident(table)} SET ${ident(column)} = (SELECT id FROM core_location WHERE main = true) WHERE ${ident(column)} IS NULL`,
   );
 }
 
@@ -2102,7 +2204,7 @@ function locatedZoneExpr(
  * The tables and columns an object's agree rules read (locations/sql.ts), from a schema state, or
  * null when it declares none or a field a rule names has no column.
  */
-function agreeTables(state: SchemaState, object: ObjectState): AgreeTables | null {
+function agreeTables(state: SchemaState, object: ObjectState, pg: boolean): AgreeTables | null {
   const declared = object.definition.agree;
   if (!declared?.length) return null;
   const field = (o: ObjectState, local: string) =>
@@ -2131,7 +2233,7 @@ function agreeTables(state: SchemaState, object: ObjectState): AgreeTables | nul
     if (!a || !b) return null;
     rules.push({ a, b });
   }
-  return { table: object.tableName, rules };
+  return { table: object.tableName, rules, ...{ pg } };
 }
 
 /**
@@ -2216,16 +2318,16 @@ async function locationFillNotices(
  * that declared `agree` (by the names they had), and build them again for every active object
  * that declares it.
  */
-function agreePlan(current: SchemaState, next: SchemaState, ext: string) {
+function agreePlan(current: SchemaState, next: SchemaState, ext: string, pg: boolean) {
   const drops: string[] = [];
   const creates: string[] = [];
   for (const object of current.objects.filter((o) => o.extensionId === ext)) {
-    const t = agreeTables(current, object);
+    const t = agreeTables(current, object, pg);
     if (t) drops.push(...dropAgreeTriggers(t));
   }
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = agreeTables(next, object);
+    const t = agreeTables(next, object, pg);
     if (t) creates.push(...createAgreeTriggers(t));
   }
   return { drops, creates };
@@ -2235,7 +2337,7 @@ function agreePlan(current: SchemaState, next: SchemaState, ext: string) {
  * The tables and columns an object's record point holds once accepted (ADR 0753), from a schema
  * state, or null when it declares none or a field it names has no column.
  */
-function holdTables(state: SchemaState, object: ObjectState): HoldTables | null {
+function holdTables(state: SchemaState, object: ObjectState, pg: boolean): HoldTables | null {
   const declared = object.definition.agreements?.record;
   if (!declared) return null;
   const field = (o: ObjectState, local: string) =>
@@ -2261,26 +2363,32 @@ function holdTables(state: SchemaState, object: ObjectState): HoldTables | null 
     if (!via || held.some((c) => !c)) return null;
     lists.push({ table: child.tableName, via, columns: held as string[] });
   }
-  return { object: object.name, table: object.tableName, columns: columns as string[], lists };
+  return {
+    object: object.name,
+    table: object.tableName,
+    columns: columns as string[],
+    lists,
+    ...{ pg },
+  };
 }
 
 /** What a reconcile of `ext` does to the holds: dropped before the tables change, built after. */
-function holdPlan(current: SchemaState, next: SchemaState, ext: string) {
+function holdPlan(current: SchemaState, next: SchemaState, ext: string, pg: boolean) {
   const drops: string[] = [];
   const creates: string[] = [];
   for (const object of current.objects.filter((o) => o.extensionId === ext)) {
-    const t = holdTables(current, object);
+    const t = holdTables(current, object, pg);
     if (t) drops.push(...dropHoldTriggers(t));
   }
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = holdTables(next, object);
+    const t = holdTables(next, object, pg);
     if (t) creates.push(...createHoldTriggers(t));
   }
   return { drops, creates };
 }
 
-/** Applies a plan atomically (one D1 batch). Refuses plans with issues. */
+/** Applies a plan atomically (one batch). Refuses plans with issues. */
 export async function applyPlan(
   batch: (statements: CompiledQuery[]) => Promise<void>,
   plan: ReconcilePlan,

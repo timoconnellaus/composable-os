@@ -6,13 +6,14 @@
 // suppressed refs and addresses of erased Persons, and the links already held. Nothing here
 // writes a Person: a link by address changes no name, address or phone, touches no customer
 // account and sends nothing.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, rawQuery } from "@composable-os/db";
 import {
   type HeldLink,
   type MatchOutcome,
   matchPeople,
 } from "@composable-os/gatekeeper-booking-system";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import type { CompiledQuery, Kysely, SqlBool } from "kysely";
+import { sql } from "kysely";
 import { saltedHash } from "../contact/suppression.ts";
 import { foldAddress, foldedSql, normaliseCustomerEmail } from "../customers/accounts.ts";
 import { ConfigError } from "../errors.ts";
@@ -30,9 +31,9 @@ type Db = Kysely<CoreDatabase>;
 export const LINK_SUBJECT = "Linked to the booking system's list";
 
 /**
- * The most a list of values bound as one JSON text may hold, in bytes: well under D1's 100 KB
+ * The most a list of values bound as one JSON text may hold, in bytes: well under the 100 KB
  * statement and 2 MB string (stage 65 step 4's review, M2), so a large list is read in a few
- * statements, never one too big for D1.
+ * statements, never one too big for the database.
  */
 export const MAX_JSON_PARAM = 90_000;
 
@@ -79,7 +80,7 @@ export async function personsByFolded(
         db
           .selectFrom("core_person_emails as e")
           .select([foldedSql("e.email").as("folded"), "e.person_id"])
-          .where("e.live", "=", 1)
+          .where(sql<SqlBool>`e.live`)
           .where(foldedSql("e.email"), "in", jsonList(part))
           .execute(),
       ),
@@ -182,9 +183,9 @@ export async function droppedOf(
     })),
   );
   const hashes = [...refHashes.map((h) => h.hash), ...addressHashes.map((h) => h.hash)];
-  // One JSON parameter a read (D1 binds at most 100), each at most 90 KB. A list too long for a few
+  // One JSON parameter a read (at most 100 bound), each at most 90 KB. A list too long for a few
   // such reads reads the suppressions whole instead, in one statement: the table holds erased
-  // people only (the review, M2: no parameter past D1's limits, and few statements).
+  // people only (the review, M2: no parameter past the limits, and few statements).
   const parts = boundedChunks(hashes);
   const suppressed = new Set(
     (parts.length > WHOLE_TABLE_AFTER
@@ -365,40 +366,73 @@ export async function unlinkedOf(
 }
 
 /**
+ * An insert of `rows` (each keyed by column name) as one JSON parameter a statement, at most `count`
+ * rows and `max` bytes of JSON each: through
+ * Postgres `jsonb_populate_recordset`, which reads each key as its column's own type (a flag,
+ * a number, an instant, a date, JSON), with `fixed` written into every row. A flag is written as a
+ * JavaScript boolean, a JSON column's value as the value itself on Postgres (not its text).
+ */
+export function insertJsonRows(
+  db: Db,
+  table: string,
+  columns: readonly string[],
+  rows: readonly Record<string, unknown>[],
+  fixed: Record<string, unknown> = {},
+  bounds: { max?: number; count?: number } = {},
+): CompiledQuery[] {
+  const fixedCols = Object.keys(fixed);
+  const all = [...fixedCols, ...columns];
+  const parts = boundedChunks(rows, bounds.max ?? MAX_JSON_PARAM, bounds.count);
+  const text = `INSERT INTO ${table} (${all.join(", ")}) SELECT ${all.map((c) => `j.${c}`).join(", ")} FROM jsonb_populate_recordset(CAST(NULL AS ${table}), CAST(? AS jsonb)) AS j`;
+  return parts.map((part) =>
+    (() => rawQuery(db, text, [JSON.stringify(part.map((r) => ({ ...r, ...fixed })))]))(),
+  );
+}
+
+/**
  * The timeline activity a link adds to each Person linked, naming no address: set based (two
  * statements per 100 Persons), so a load or an import that links hundreds stays in budget.
  */
 export function linkActivityStatements(
+  db: Db,
   persons: readonly string[],
   author: { userId: string | null; actor: string; now: string; how: "address" | "staff" },
 ): CompiledQuery[] {
   if (!persons.length) return [];
   const rows = persons.map((person) => ({ id: newId("activity"), person }));
-  const payload = JSON.stringify({ kind: "outside_link", how: author.how });
+  const payload = { kind: "outside_link", how: author.how };
   // As the pipeline's own activities: an extension's, a customer's or the public's are `system`.
   const actor = ["human", "assistant", "mcp", "automation"].includes(author.actor)
     ? author.actor
     : "system";
+  const each = {
+    type: "system",
+    subject: LINK_SUBJECT,
+    body: null,
+    occurred_at: author.now,
+    author_user_id: author.userId,
+    author_actor: actor,
+    created_at: author.now,
+    updated_at: author.now,
+  };
   return [
-    ...chunk(rows, 100).map((part) =>
-      CompiledQuery.raw(
-        "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_user_id, author_actor, created_at, updated_at) SELECT json_extract(value, '$.id'), 'system', ?, NULL, ?, ?, ?, ?, ?, ? FROM json_each(?)",
-        [
-          LINK_SUBJECT,
-          payload,
-          author.now,
-          author.userId,
-          actor,
-          author.now,
-          author.now,
-          JSON.stringify(part.map((a) => ({ id: a.id }))),
-        ],
-      ),
-    ),
-    ...chunk(rows, 100).map((part) =>
-      CompiledQuery.raw(
-        "INSERT INTO core_activity_links (activity_id, object_type, record_id) SELECT json_extract(value, '$.id'), 'person', json_extract(value, '$.person') FROM json_each(?)",
-        [JSON.stringify(part)],
+    ...(() =>
+      insertJsonRows(
+        db,
+        "core_activity",
+        ["id"],
+        rows.map((a) => ({ id: a.id })),
+        { ...each, payload },
+        { count: 100 },
+      ))(),
+    ...chunk(rows, 100).flatMap((part) =>
+      insertJsonRows(
+        db,
+        "core_activity_links",
+        ["activity_id", "record_id"],
+        part.map((a) => ({ activity_id: a.id, record_id: a.person })),
+        { object_type: "person" },
+        { count: 100, max: Number.POSITIVE_INFINITY },
       ),
     ),
   ];
@@ -488,7 +522,7 @@ export async function matchPersonAddresses(
     .select("enabled")
     .where("id", "=", 1)
     .executeTakeFirst();
-  if (settings?.enabled === 0) return;
+  if (settings && !flag(settings.enabled)) return;
   const sharing = new Map<string, number>();
   for (const r of rows) {
     if (r.address_folded) sharing.set(r.address_folded, (sharing.get(r.address_folded) ?? 0) + 1);
@@ -543,7 +577,7 @@ export async function matchPersonAddresses(
     if (!linked.includes(personId)) linked.push(personId);
   }
   ctx.write(
-    ...linkActivityStatements(linked, {
+    ...linkActivityStatements(ctx.db, linked, {
       userId: ctx.user.id === SYSTEM_USER.id ? null : ctx.user.id,
       actor: ctx.actor,
       now: ctx.now,

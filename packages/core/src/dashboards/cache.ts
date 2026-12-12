@@ -1,5 +1,5 @@
 // The widget result cache (ADR 0057): 60 seconds per query + params + visibility scope, in the
-// Workers Cache API. It is free, needs no binding, and never writes to D1 or KV. Entries are
+// Workers Cache API. It is free, needs no binding, and never writes to the database or KV. Entries are
 // keyed by a SHA-256 of the validated SQL, its bound params, the caller's visibility scope and the
 // organisation's time zone, so a cached result is only served to someone who would see the same
 // rows, and a change of zone is never answered from before it (ADR 0871). Each data centre

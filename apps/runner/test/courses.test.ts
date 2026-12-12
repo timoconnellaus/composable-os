@@ -1,5 +1,5 @@
 // Stage 42, build steps 4, 6 and 8 (the assistant's draft): the Courses pack (packs/courses) in
-// the real host, beside Programs, installed as shipped, with real D1, the real payments gatekeeper
+// the real host, beside Programs, installed as shipped, with real Postgres, the real payments gatekeeper
 // and its fake provider, and the fake Stream (the video host, ADR 0475).
 //
 // Acceptance criteria: 1 (without the pack, none of it; it requires Programs), 4 (buying a course
@@ -11,6 +11,7 @@
 // that keeps the lesson's key; refused without access), 9 (session lessons assigned on the first
 // open; logged with Programs' own tools; none for someone without access) and 14 (a draft over
 // MCP; its publish request is queued for a person, ADR 0480).
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -18,12 +19,14 @@ import {
   type CustomerPrincipal,
   createFakeStream,
   type ExtensionHost,
+  extensionDashboardId,
   getObject,
   type InvocationContext,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
   setVideoHost,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   COURSES_HOOKS_CALL,
@@ -34,6 +37,7 @@ import type { Outline } from "../../../packs/courses/outline.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -504,9 +508,7 @@ describe("buying one course (criteria 4 and 7)", () => {
 
 describe("the course subscription (stage 32a, step 3: ADRs 0488 to 0490)", () => {
   const subscriptionOf = (id: string) =>
-    env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-      .bind(id)
-      .first<Record<string, unknown>>();
+    rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
 
   it("a trial through the provider's page gives every published course, one published later too, until it ends", async () => {
     const planId = await create("courses.plan", {
@@ -748,16 +750,15 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
     // writes under Programs, in the same cascade (one root event, one level deeper).
     const audit = async (operation: string, user?: string) =>
       (
-        await env.DB.prepare(
+        await rawSql.all<{ actor: string; user_id: string; origin: string }>(
           `SELECT actor, user_id, origin FROM core_audit WHERE operation = ?${user ? " AND user_id = ?" : ""} ORDER BY at DESC LIMIT 5`,
+          ...(user ? [operation, user] : [operation]),
         )
-          .bind(...(user ? [operation, user] : [operation]))
-          .all<{ actor: string; user_id: string; origin: string }>()
-      ).results.map((r) => ({ ...r, origin: JSON.parse(r.origin) as Record<string, unknown> }));
-    const users = await env.DB.prepare(
+      ).map((r) => ({ ...r, origin: jsonColumn(r.origin) as Record<string, unknown> }));
+    const users = await rawSql.all<{ id: string; user_id: string }>(
       "SELECT id, user_id FROM core_extensions WHERE id IN ('courses', 'programs')",
-    ).all<{ id: string; user_id: string }>();
-    const userOf = Object.fromEntries(users.results.map((r) => [r.id, r.user_id]));
+    );
+    const userOf = Object.fromEntries(users.map((r) => [r.id, r.user_id]));
     const [call] = await audit("x.programs.assign", userOf.courses);
     expect(call).toMatchObject({
       actor: "automation",
@@ -814,6 +815,18 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
     expect(after.complete).toBe(false);
   });
 
+  it("staff's numbers name each course and count its lessons done", async () => {
+    // The query's camelCase columns are read back by name: quoted, as Postgres folds a bare name
+    // to lower case (stage 67), and the course filter bound as a parameter.
+    const stats = await run<{ courses: { courseId: string; lessonsDone: number }[] }>(
+      "x.courses.stats",
+      { courseId },
+      staff(admin),
+    );
+    expect(stats.courses.map((c) => c.courseId)).toEqual([courseId]);
+    expect(stats.courses[0]?.lessonsDone).toBeGreaterThanOrEqual(3);
+  });
+
   it("someone without access gets no assignment, no session, and cannot log or keep progress", async () => {
     const outsider = await createCustomer("outsider");
     const them = as(outsider.principal);
@@ -837,14 +850,13 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
 
 describe("one extension calling another's tool (ADR 0478)", () => {
   it("is refused unless the caller declares it, and runs under the called extension's own permissions", async () => {
-    const row = await env.DB.prepare(
-      "SELECT user_id FROM core_extensions WHERE id = 'courses'",
-    ).first<{
+    const row = await rawSql.first<{
       user_id: string;
-    }>();
-    const user = await env.DB.prepare("SELECT id, email, name FROM core_user WHERE id = ?")
-      .bind(row?.user_id)
-      .first<{ id: string; email: string; name: string }>();
+    }>("SELECT user_id FROM core_extensions WHERE id = 'courses'");
+    const user = await rawSql.first<{ id: string; email: string; name: string }>(
+      "SELECT id, email, name FROM core_user WHERE id = ?",
+      row?.user_id,
+    );
     const person = await createCustomer("assigned-by-hand");
     const asCourses = (operations: string[]) =>
       ({
@@ -897,11 +909,10 @@ describe("one extension calling another's tool (ADR 0478)", () => {
       expect(queued).toMatchObject({ code: "pending_approval" });
       expect(await assignments()).toBe(0);
       const actionId = (queued as { details?: { actionId?: string } }).details?.actionId;
-      const pending = await env.DB.prepare(
+      const pending = await rawSql.first(
         "SELECT actor, operation, status FROM core_pending_action WHERE id = ?",
-      )
-        .bind(actionId)
-        .first();
+        actionId,
+      );
       expect(pending).toEqual({
         actor: "extension",
         operation: "x.programs.assign",
@@ -1018,5 +1029,37 @@ describe("the hooks (step 7, ADR 0453)", () => {
     const now = Date.parse("2026-11-22T10:00:00Z");
     expect(refreshInMs("2026-11-22T11:00:00Z", now)).toBe(55 * 60_000);
     expect(refreshInMs("2026-11-22T10:01:00Z", now)).toBe(10_000);
+  });
+});
+
+describe("the Courses dashboard and stats on the progress above (stage 67)", () => {
+  it("runs every widget over the rec_* views, and stats counts by course and week", async () => {
+    const dashboardId = extensionDashboardId("courses", "courses");
+    const dashboard = await run<{ widgets: { id: string }[] }>(
+      "dashboard.get",
+      { id: dashboardId },
+      staff(admin),
+    );
+    expect(dashboard.widgets.map((w) => w.id)).toEqual(
+      expect.arrayContaining(["completed", "done-by-week", "quiet"]),
+    );
+    for (const widget of dashboard.widgets) {
+      const result = await run<{ rows: unknown[] }>(
+        "widget.run",
+        { dashboardId, widgetId: widget.id, refresh: true },
+        staff(admin),
+      );
+      expect(Array.isArray(result.rows), widget.id).toBe(true);
+    }
+    const stats = await run<{
+      courses: { courseId: string; lessonsDone: number }[];
+      byWeek: { week: string; done: number }[];
+    }>("x.courses.stats", {}, staff(admin));
+    expect(stats.courses.every((c) => c.courseId.startsWith("rec_"))).toBe(true);
+    const done = stats.courses.reduce((n, c) => n + c.lessonsDone, 0);
+    expect(done).toBeGreaterThan(0);
+    // Each week is the Monday it starts, and the weeks hold every lesson done.
+    expect(stats.byWeek.every((w) => new Date(`${w.week}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
+    expect(stats.byWeek.reduce((n, w) => n + w.done, 0)).toBe(done);
   });
 });

@@ -10,7 +10,7 @@
     "./testing/assert-workerd": "./testing/assert-workerd.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {

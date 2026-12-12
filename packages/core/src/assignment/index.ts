@@ -11,6 +11,8 @@
 // another create advanced it meanwhile the guard writes -1, the CHECK fails the batch, and the
 // pipeline runs the call again (`isAssignmentConflict`). So assignment is exact in sequence,
 // one statement per rule per call (an import chunk adds one state read and one write).
+import { flag, jsonColumn } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import { type Compilable, CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -214,20 +216,20 @@ export function ruleFromRow(row: {
   object_type: string;
   name: string;
   position: number;
-  enabled: number;
-  conditions: string;
+  enabled: unknown;
+  conditions: unknown;
   method: string;
-  user_ids: string;
+  user_ids: unknown;
 }): AssignmentRule {
   return {
     id: row.id,
     object: row.object_type,
     name: row.name,
     position: row.position,
-    enabled: row.enabled === 1,
-    conditions: JSON.parse(row.conditions) as AssignmentCondition[],
+    enabled: flag(row.enabled),
+    conditions: jsonColumn<AssignmentCondition[]>(row.conditions),
     method: row.method as AssignmentMethod,
-    userIds: JSON.parse(row.user_ids) as string[],
+    userIds: jsonColumn<string[]>(row.user_ids),
   };
 }
 
@@ -243,21 +245,21 @@ export async function loadRules(
     object_type: string;
     name: string;
     position: number;
-    enabled: number;
-    conditions: string;
+    enabled: unknown;
+    conditions: unknown;
     method: string;
-    user_ids: string;
+    user_ids: unknown;
   }>`
     SELECT 'rule' AS kind, id, object_type, name, position, enabled, conditions, method, user_ids
     FROM core_assignment_rule
-    WHERE object_type = ${object} ${options.enabledOnly ? sql`AND enabled = 1` : sql``}
+    WHERE object_type = ${object} ${options.enabledOnly ? sql`AND enabled` : sql``}
     UNION ALL
-    SELECT 'fallback', '', object_type, '', 0, 1, '[]', 'user', coalesce(json_array(user_id), '[]')
+    SELECT 'fallback', '', object_type, '', 0, true, '[]', 'user', ${sql`jsonb_build_array(user_id)`}
     FROM core_assignment_fallback WHERE object_type = ${object}
     ORDER BY kind DESC, position
   `.execute(db);
   const fallbackRow = rows.find((r) => r.kind === "fallback");
-  const fallbackIds = fallbackRow ? (JSON.parse(fallbackRow.user_ids) as (string | null)[]) : [];
+  const fallbackIds = fallbackRow ? jsonColumn<(string | null)[]>(fallbackRow.user_ids) : [];
   return {
     rules: rows.filter((r) => r.kind === "rule").map(ruleFromRow),
     fallback: fallbackRow ? (fallbackIds[0] ?? null) : undefined,
@@ -449,6 +451,6 @@ export function recordAssignment(
 
 /** True when a batch failed because a round-robin state moved under it (retry the call). */
 export function isAssignmentConflict(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.includes("core_assignment_state_conflict");
+  const failure = databaseFailure(error);
+  return failure.kind === "check" && failure.constraint === "core_assignment_state_conflict";
 }

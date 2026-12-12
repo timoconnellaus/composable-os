@@ -1,4 +1,4 @@
-// The compaction review data in D1 (ADR 0341, spec W2 "Review data"): every cache observation, every
+// The compaction review data in the database (ADR 0341, spec W2 "Review data"): every cache observation, every
 // planner decision with what the following turns really cost, and the learned cache lifetime per
 // provider and model with its history. The thread's Durable Object sends these with the turn's one
 // bookkeeping write; `ai.cacheReport` exports them in agent-core's export schema, and
@@ -16,7 +16,7 @@ import {
   observeCache,
   parseCacheReportExport,
 } from "@composable-os/agent-core/compaction";
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { HandlerContext } from "../operation.ts";
@@ -46,7 +46,7 @@ export async function loadCacheRails(db: Kysely<CoreDatabase>): Promise<CacheRai
     .executeTakeFirst();
   if (!row) return DEFAULT_CACHE_RAILS;
   try {
-    return cacheRailsSchema.parse(JSON.parse(row.value));
+    return cacheRailsSchema.parse(jsonColumnOf(db, row.value));
   } catch {
     return DEFAULT_CACHE_RAILS;
   }
@@ -86,16 +86,16 @@ export const cacheEstimateSchema = z.object({
 });
 export type CacheEstimate = z.infer<typeof cacheEstimateSchema>;
 
-function readState(raw: string | undefined): CacheLifetimeState {
+function readState(raw: unknown): CacheLifetimeState {
   if (!raw) return emptyCacheLifetimeState();
   try {
-    return JSON.parse(raw) as CacheLifetimeState;
+    return jsonColumn<CacheLifetimeState>(raw);
   } catch {
     return emptyCacheLifetimeState();
   }
 }
 
-/** D1 takes at most 100 bound values a statement, and an observation has nine columns. */
+/** At most 100 bound values a statement, and an observation has nine columns. */
 const INSERT_CHUNK = 9;
 
 /**
@@ -309,11 +309,12 @@ export async function buildCacheReport(
   db: Kysely<CoreDatabase>,
   options: { now: string; since?: string | undefined; limit: number },
 ): Promise<{ report: CacheReportExport; truncated: boolean }> {
-  const since = options.since ?? "";
+  // No `since`: every row (an empty string is no instant on Postgres's `timestamptz`).
+  const since = options.since;
   const observations = await db
     .selectFrom("core_ai_cache_observation")
     .selectAll()
-    .where("at", ">=", since)
+    .$if(since !== undefined, (q) => q.where("at", ">=", since as string))
     .orderBy("at", "desc")
     .orderBy("id", "desc")
     .limit(options.limit)
@@ -321,14 +322,14 @@ export async function buildCacheReport(
   const decisions = await db
     .selectFrom("core_ai_compaction_decision")
     .selectAll()
-    .where("at", ">=", since)
+    .$if(since !== undefined, (q) => q.where("at", ">=", since as string))
     .orderBy("at", "desc")
     .limit(options.limit)
     .execute();
   const history = await db
     .selectFrom("core_ai_cache_estimate_history")
     .selectAll()
-    .where("at", ">=", since)
+    .$if(since !== undefined, (q) => q.where("at", ">=", since as string))
     .orderBy("at", "desc")
     .orderBy("id", "desc")
     .limit(options.limit)
@@ -366,7 +367,7 @@ export async function buildCacheReport(
       role: o.role,
       at: o.at,
       gapSeconds: o.gap_seconds,
-      prefixUnchanged: o.prefix_unchanged === 1,
+      prefixUnchanged: flag(o.prefix_unchanged),
       cachedTokens: o.cached_tokens,
       promptTokens: o.prompt_tokens,
       prefixTokens: o.prefix_tokens,
@@ -377,8 +378,8 @@ export async function buildCacheReport(
       model: d.model,
       role: d.role,
       at: d.at,
-      input: JSON.parse(d.input) as unknown,
-      result: JSON.parse(d.result) as unknown,
+      input: jsonColumn(d.input) as unknown,
+      result: jsonColumn(d.result) as unknown,
       actual:
         d.actual_turns !== null && d.actual_cost !== null
           ? { turns: d.actual_turns, cost: d.actual_cost }

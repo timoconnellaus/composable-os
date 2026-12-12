@@ -1,9 +1,9 @@
 // Contract additions (stage 4a, ADR 0058): record tabs and panels, typed settings, and select
 // choices that require fields, through validateManifest and the host operations.
-import { env } from "cloudflare:workers";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ForbiddenError, invoke, recordViewFilter } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -107,11 +107,14 @@ beforeAll(async () => {
   const m = uiManifest();
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(id, JSON.stringify(m), admin.id, now, now)
-    .run();
+    id,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
 });
 
 describe("manifest checks", () => {
@@ -221,15 +224,11 @@ describe("view.recordViews", () => {
   });
 
   it("hides views of disabled extensions", async () => {
-    await env.DB.prepare("UPDATE core_extensions SET status = 'disabled' WHERE id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = ?", id);
     const views = await invoke("view.recordViews", { object: "organisation" }, context(member));
     expect(views.tabs.some((t) => t.extension === id)).toBe(false);
     expect(views.pageTabs.some((t) => t.key === "projects")).toBe(false);
-    await env.DB.prepare("UPDATE core_extensions SET status = 'active' WHERE id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET status = 'active' WHERE id = ?", id);
   });
 });
 

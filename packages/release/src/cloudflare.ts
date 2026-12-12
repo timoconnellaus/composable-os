@@ -8,7 +8,7 @@ import type { LocationHint } from "@composable-os/product";
 
 export const CLOUDFLARE_API = "https://api.cloudflare.com/client/v4";
 
-// The location hints D1 and R2 accept on create (ADR 0580). Defined with the product definition,
+// The location hints R2 accepts on create (ADR 0580). Defined with the product definition,
 // where a client product's `location` names one; re-exported here beside the calls that send them.
 export { isLocationHint, LOCATION_HINTS, type LocationHint } from "@composable-os/product";
 
@@ -200,10 +200,32 @@ export interface ContainerApplication {
 export interface ContainerApplicationRequest {
   name: string;
   configuration: { image: string; instance_type: string };
-  max_instances: number;
-  /** Deprecated by the API in favour of `max_instances`; wrangler still sends 0. */
-  instances: 0;
   durable_objects: { namespace_id: string };
+  /**
+   * How its containers are placed: by the Durable Object that runs each. The API requires it on a
+   * new application ("expected \"durable_object\"", fleet staging check 48434224569, 2026-12-10),
+   * and then refuses `instances` and `max_instances` ("not supported for durable_object
+   * scheduling", check 48451961791): how many run is the Durable Objects' business.
+   */
+  scheduling_policy: "durable_object";
+}
+
+/** A Postgres origin as Hyperdrive takes it. The password is sent, and never read back. */
+export interface HyperdriveOrigin {
+  scheme: "postgres" | "postgresql";
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+}
+
+/** A Hyperdrive configuration as the API answers it: its origin has no password. */
+export interface HyperdriveConfig {
+  id: string;
+  name: string;
+  origin: Omit<HyperdriveOrigin, "password"> & { password?: never };
+  caching?: { disabled?: boolean };
 }
 
 export interface CloudflareClientOptions {
@@ -348,72 +370,51 @@ export class CloudflareClient {
     ).result.subdomain;
   }
 
-  // ---- Storage resources ----------------------------------------------------------------------
+  // ---- Hyperdrive (stage 67 step 12) ---------------------------------------------------------
+  //
+  // A Hyperdrive configuration holds a Postgres origin, its password included. The API never
+  // gives the password back (a read has the origin without it), so the configuration is where a
+  // deployment's connection string is kept: never in its state, never in a log.
 
-  async listD1(accountId: string) {
+  async listHyperdrive(accountId: string): Promise<HyperdriveConfig[]> {
     return (
-      await this.request<{ uuid: string; name: string }[]>(
-        "GET",
-        `/accounts/${accountId}/d1/database?per_page=10000`,
-      )
+      await this.request<HyperdriveConfig[]>("GET", `/accounts/${accountId}/hyperdrive/configs`)
     ).result;
   }
 
-  /**
-   * Creates a database. A location hint (ADR 0580) is sent as `primary_location_hint`, the D1
-   * create API's field; Cloudflare honours it only at creation, and best effort.
-   */
-  async createD1(accountId: string, name: string, options: { locationHint?: LocationHint } = {}) {
-    return (
-      await this.request<{ uuid: string; name: string }>(
-        "POST",
-        `/accounts/${accountId}/d1/database`,
-        {
-          name,
-          ...(options.locationHint ? { primary_location_hint: options.locationHint } : {}),
-        },
-      )
-    ).result;
-  }
-
-  async deleteD1(accountId: string, id: string) {
-    await this.request("DELETE", `/accounts/${accountId}/d1/database/${id}`);
-  }
-
-  /** Runs SQL (several `;`-separated statements run as one batch). */
-  async queryD1<Row = Record<string, unknown>>(
+  /** Makes a configuration. Caching is off: every unit of work is a transaction (ADR 1101). */
+  async createHyperdrive(
     accountId: string,
-    databaseId: string,
-    sql: string,
-    params: (string | number | null)[] = [],
-  ): Promise<{ results: Row[] }[]> {
+    name: string,
+    origin: HyperdriveOrigin,
+  ): Promise<HyperdriveConfig> {
     return (
-      await this.request<{ results: Row[] }[]>(
-        "POST",
-        `/accounts/${accountId}/d1/database/${databaseId}/query`,
-        { sql, params },
+      await this.request<HyperdriveConfig>("POST", `/accounts/${accountId}/hyperdrive/configs`, {
+        name,
+        origin,
+        caching: { disabled: true },
+      })
+    ).result;
+  }
+
+  /** Points a configuration at `origin` (the password is sent again: it may have changed). */
+  async updateHyperdrive(
+    accountId: string,
+    id: string,
+    name: string,
+    origin: HyperdriveOrigin,
+  ): Promise<HyperdriveConfig> {
+    return (
+      await this.request<HyperdriveConfig>(
+        "PUT",
+        `/accounts/${accountId}/hyperdrive/configs/${id}`,
+        { name, origin, caching: { disabled: true } },
       )
     ).result;
   }
 
-  /** The current D1 Time Travel bookmark. */
-  async d1Bookmark(accountId: string, databaseId: string): Promise<string> {
-    return (
-      await this.request<{ bookmark: string }>(
-        "GET",
-        `/accounts/${accountId}/d1/database/${databaseId}/time_travel/bookmark`,
-      )
-    ).result.bookmark;
-  }
-
-  /** Restores a database to a bookmark, in place. Returns the bookmark that undoes it. */
-  async d1Restore(accountId: string, databaseId: string, bookmark: string) {
-    return (
-      await this.request<{ bookmark: string; previous_bookmark: string }>(
-        "POST",
-        `/accounts/${accountId}/d1/database/${databaseId}/time_travel/restore?bookmark=${encodeURIComponent(bookmark)}`,
-      )
-    ).result;
+  async deleteHyperdrive(accountId: string, id: string) {
+    await this.request("DELETE", `/accounts/${accountId}/hyperdrive/configs/${id}`);
   }
 
   async listR2(accountId: string) {
@@ -1030,7 +1031,7 @@ export class CloudflareClient {
   async modifyContainerApplication(
     accountId: string,
     id: string,
-    changes: Pick<ContainerApplicationRequest, "configuration" | "max_instances">,
+    changes: Pick<ContainerApplicationRequest, "configuration">,
   ) {
     await this.request("PATCH", `/accounts/${accountId}/containers/applications/${id}`, changes);
   }
@@ -1057,7 +1058,10 @@ export class CloudflareClient {
   // ---- Workflows ------------------------------------------------------------------------------
 
   listWorkflows(accountId: string) {
-    return this.all<{ id: string; name: string }>(`/accounts/${accountId}/workflows`);
+    // Each with the Worker that runs it (`script_name`) and its class, as the API lists them.
+    return this.all<{ id: string; name: string; class_name?: string; script_name?: string }>(
+      `/accounts/${accountId}/workflows`,
+    );
   }
 
   /**
@@ -1268,31 +1272,6 @@ export class CloudflareClient {
       },
     );
     return { id: result.id, value: result.value };
-  }
-
-  /**
-   * A full SQL dump of a D1 database (the export API, polled until done). Returns the
-   * Cloudflare-hosted, time-limited download URL: the dump never passes through the caller.
-   */
-  async exportD1(accountId: string, databaseId: string): Promise<string> {
-    let bookmark: string | undefined;
-    for (let i = 0; i < 30; i++) {
-      const { result } = await this.request<{
-        at_bookmark?: string;
-        status?: string;
-        error?: string;
-        result?: { signed_url?: string };
-      }>("POST", `/accounts/${accountId}/d1/database/${databaseId}/export`, {
-        output_format: "polling",
-        ...(bookmark ? { current_bookmark: bookmark } : {}),
-      });
-      if (result.status === "error") throw new Error(`D1 export failed: ${result.error ?? ""}`);
-      if (result.status === "complete" && result.result?.signed_url)
-        return result.result.signed_url;
-      bookmark = result.at_bookmark ?? bookmark;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    throw new Error("D1 export did not finish in time");
   }
 
   async deleteAccountToken(accountId: string, id: string) {

@@ -31,6 +31,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -111,13 +112,13 @@ const TERMINAL = ["completed", "failed", "skipped", "cancelled", "expired"];
 async function finished(automation: string, recordId: string, count = 1) {
   await vi.waitFor(
     async () => {
-      const rows = await env.DB.prepare(
-        "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND test = 0",
-      )
-        .bind(automation, recordId)
-        .all<{ status: string }>();
-      expect(rows.results.length).toBeGreaterThanOrEqual(count);
-      expect(rows.results.map((r) => r.status).filter((s) => !TERMINAL.includes(s))).toEqual([]);
+      const rows = await rawSql.all<{ status: string }>(
+        "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND NOT test",
+        automation,
+        recordId,
+      );
+      expect(rows.length).toBeGreaterThanOrEqual(count);
+      expect(rows.map((r) => r.status).filter((s) => !TERMINAL.includes(s))).toEqual([]);
     },
     { timeout: 30_000, interval: 200 },
   );
@@ -340,13 +341,12 @@ describe("feedback after a class (criteria 13 and 14)", { timeout: 90_000 }, () 
     expect(await submissionsOf(feedback.id)).toHaveLength(1);
 
     // No token in the audit log, nor in a run's record, nor in the sent email's row.
-    const audit = await env.DB.prepare(
-      `SELECT (SELECT count(*) FROM core_audit WHERE input LIKE ?1 OR result LIKE ?1 OR error LIKE ?1)
-         + (SELECT count(*) FROM core_automation_runs WHERE steps LIKE ?1 OR error LIKE ?1)
+    const audit = await rawSql.first<{ n: number }>(
+      `SELECT (SELECT count(*) FROM core_audit WHERE CAST(input AS text) LIKE ?1 OR CAST(result AS text) LIKE ?1 OR CAST(error AS text) LIKE ?1)
+         + (SELECT count(*) FROM core_automation_runs WHERE CAST(steps AS text) LIKE ?1 OR error LIKE ?1)
          + (SELECT count(*) FROM core_routine_mail WHERE body LIKE ?1) AS n`,
-    )
-      .bind(`%${token}%`)
-      .first<{ n: number }>();
+      `%${token}%`,
+    );
     expect(Number(audit?.n)).toBe(0);
   });
 
@@ -495,26 +495,24 @@ describe("nobody who stopped is asked (proof c)", { timeout: 90_000 }, () => {
     );
     const suppressed = await member("suppressed");
     await givePass(suppressed.personId);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_contact_suppression (channel, value_hash, how, at) VALUES ('email', ?, 'provider_unsubscribed', ?)",
-    )
-      .bind(await addressHash(db.query, suppressed.email), new Date().toISOString())
-      .run();
+      await addressHash(db.query, suppressed.email),
+      new Date().toISOString(),
+    );
     for (const who of [stopped, suppressed]) {
       const booking = await cameTo(who);
       await feedbackDue(booking);
-      const rows = await env.DB.prepare(
+      const rows = await rawSql.all<{ status: string }>(
         "SELECT status FROM core_routine_mail WHERE kind = 'bookings.feedback' AND record_id = ?",
-      )
-        .bind(booking.bookingId)
-        .all<{ status: string }>();
-      expect(rows.results.map((r) => r.status)).toEqual(["stopped"]);
+        booking.bookingId,
+      );
+      expect(rows.map((r) => r.status)).toEqual(["stopped"]);
       // No link was made for them: nothing waits in the app either.
-      const links = await env.DB.prepare(
+      const links = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_intake_link WHERE record_id = ?",
-      )
-        .bind(booking.bookingId)
-        .first<{ n: number }>();
+        booking.bookingId,
+      );
       expect(Number(links?.n)).toBe(0);
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -546,12 +544,11 @@ describe("the receipt (criterion 15)", { timeout: 90_000 }, () => {
       expect(mail.text).not.toContain(typed);
       expect(mail.text).not.toContain("Given-");
     }
-    const statuses = await env.DB.prepare(
+    const statuses = await rawSql.all<{ status: string }>(
       "SELECT status FROM core_routine_mail WHERE kind = 'forms.receipt' AND recipient = ? ORDER BY created_at",
-    )
-      .bind(who.email)
-      .all<{ status: string }>();
-    expect(statuses.results.map((r) => r.status).filter((s) => s === "over_limit")).toHaveLength(1);
+      who.email,
+    );
+    expect(statuses.map((r) => r.status).filter((s) => s === "over_limit")).toHaveLength(1);
   });
 
   it("has a daily cap of its own: past it a receipt is not sent, and other routine email is not held", async () => {
@@ -566,11 +563,10 @@ describe("the receipt (criterion 15)", { timeout: 90_000 }, () => {
       );
       const [submission] = await submissionsOf(survey.id);
       await finished("forms.receipt", String(submission?.id));
-      const row = await env.DB.prepare(
+      const row = await rawSql.first(
         "SELECT status, error, body FROM core_routine_mail WHERE kind = 'forms.receipt' AND record_id = ?",
-      )
-        .bind(submission?.id)
-        .first();
+        submission?.id,
+      );
       expect(row).toMatchObject({ status: "over_limit", body: null });
       expect(String(row?.error)).toMatch(/receipts went out today/);
       // Receipts do not count toward the routine email cap: a member's feedback still goes.
@@ -612,11 +608,10 @@ describe("erase and merge (what a link table needs now)", { timeout: 90_000 }, (
     await feedbackDue(booking);
     const token = tokenIn((await mailsOnce(who.email, 1))[0]);
     await run("person.erase", { id: who.personId }, staff());
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ links: number; orphans: number }>(
       "SELECT (SELECT count(*) FROM core_intake_link WHERE person_id = ?) AS links, (SELECT count(*) FROM core_intake_link_token t WHERE NOT EXISTS (SELECT 1 FROM core_intake_link l WHERE l.id = t.link_id)) AS orphans",
-    )
-      .bind(who.personId)
-      .first<{ links: number; orphans: number }>();
+      who.personId,
+    );
     expect(left).toEqual({ links: 0, orphans: 0 });
     const refused = await refusal(
       run(
@@ -654,35 +649,33 @@ describe("erase and merge (what a link table needs now)", { timeout: 90_000 }, (
 describe("a personal link never waits for a person (the review's M1)", { timeout: 90_000 }, () => {
   /** Whatever the host kept that could hold a link: pending actions, the log, the audit. */
   async function nothingKeptHoldsALink() {
-    const kept = await env.DB.batch([
-      env.DB.prepare("SELECT * FROM core_pending_action"),
-      env.DB.prepare("SELECT * FROM core_routine_mail"),
-      env.DB.prepare("SELECT input, result, error FROM core_audit"),
+    const kept = await Promise.all([
+      rawSql.all("SELECT * FROM core_pending_action"),
+      rawSql.all("SELECT * FROM core_routine_mail"),
+      rawSql.all("SELECT input, result, error FROM core_audit"),
     ]);
-    const text = JSON.stringify(kept.map((r) => r.results));
+    const text = JSON.stringify(kept);
     expect(text).not.toContain("/form?t=");
   }
   const linksAbout = async (bookingId: string) =>
     Number(
       (
-        await env.DB.prepare("SELECT count(*) AS n FROM core_intake_link WHERE record_id = ?")
-          .bind(bookingId)
-          .first<{ n: number }>()
+        await rawSql.first<{ n: number }>(
+          "SELECT count(*) AS n FROM core_intake_link WHERE record_id = ?",
+          bookingId,
+        )
       )?.n,
     );
   const rowsAbout = async (bookingId: string) =>
-    (
-      await env.DB.prepare(
-        "SELECT status, error, body, form_link FROM core_routine_mail WHERE kind = 'bookings.feedback' AND record_id = ?",
-      )
-        .bind(bookingId)
-        .all<{
-          status: string;
-          error: string | null;
-          body: string | null;
-          form_link: string | null;
-        }>()
-    ).results;
+    await rawSql.all<{
+      status: string;
+      error: string | null;
+      body: string | null;
+      form_link: string | null;
+    }>(
+      "SELECT status, error, body, form_link FROM core_routine_mail WHERE kind = 'bookings.feedback' AND record_id = ?",
+      bookingId,
+    );
 
   it("with Bookings' routine email off: not sent for approval, failed with why, no link made", async () => {
     await run("routineMail.settings.update", { packs: { bookings: false } }, staff());
@@ -730,11 +723,14 @@ describe("a personal link never waits for a person (the review's M1)", { timeout
     // A run of the feedback automation for the booking, prepared with no connection bound.
     const runId = unique("arn_");
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, test, started_at, updated_at) VALUES (?, 'bookings.feedbackAfterClass', 'bookings', '{\"type\":\"dateRelative\"}', ?, ?, 'running', 0, ?, ?)",
-    )
-      .bind(runId, BOOKING, booking.bookingId, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, test, started_at, updated_at) VALUES (?, 'bookings.feedbackAfterClass', 'bookings', '{\"type\":\"dateRelative\"}', ?, ?, 'running', false, ?, ?)",
+      runId,
+      BOOKING,
+      booking.bookingId,
+      now,
+      now,
+    );
     await prepareRoutineMail(db.query, {
       extensionId: "bookings",
       automationId: "bookings.feedbackAfterClass",

@@ -28,7 +28,7 @@
 // - **The offer follows its plan.** If its plan record is no longer live, and the plan object has
 //   exactly one live record, the offer is shown and taken on that one; otherwise the member is
 //   told to ask the company and staff are told (the minute cron, `sweepOffers`).
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { sql } from "kysely";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -816,14 +816,14 @@ async function offerCounts(
   let q = ctx.db
     .selectFrom("core_subscription_offer")
     .select([
-      sql<number>`coalesce(sum(subscription_id IS NOT NULL), 0)`.as("taken"),
-      sql<number>`coalesce(sum(subscription_id IS NULL AND withdrawn_at IS NOT NULL), 0)`.as(
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NOT NULL)`.as("taken"),
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NULL AND withdrawn_at IS NOT NULL)`.as(
         "withdrawn",
       ),
-      sql<number>`coalesce(sum(subscription_id IS NULL AND withdrawn_at IS NULL AND free_until <= ${ctx.now}), 0)`.as(
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NULL AND withdrawn_at IS NULL AND free_until <= ${ctx.now})`.as(
         "expired",
       ),
-      sql<number>`coalesce(sum(subscription_id IS NULL AND withdrawn_at IS NULL AND free_until > ${ctx.now}), 0)`.as(
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NULL AND withdrawn_at IS NULL AND free_until > ${ctx.now})`.as(
         "open",
       ),
     ]);
@@ -913,7 +913,7 @@ export async function listOffers(
     const subs = await ctx.db
       .selectFrom("core_subscription")
       .select(["id", "state", "created_at", "holder_person_id", "plan_object"])
-      // One bound parameter: a page holds up to 200 offers, past D1's 100 a statement.
+      // One bound parameter: a page holds up to 200 offers, past the 100 a statement.
       .where("holder_person_id", "in", jsonList(untaken.map((r) => r.person_id as string)))
       .where("state", "in", [...GIVING_STATES])
       .orderBy("created_at", "desc")
@@ -932,7 +932,7 @@ export async function listOffers(
         );
   const items: OfferReportItem[] = page.map((r) => {
     const status = offerStatus(r, ctx.now);
-    const chargedFromStart = r.charged_from_start === 1;
+    const chargedFromStart = flag(r.charged_from_start);
     const said = r.checkout_id && status === "open" ? asked.get(r.id) : undefined;
     return {
       id: r.id,

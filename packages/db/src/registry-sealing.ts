@@ -26,6 +26,7 @@ import {
   type SealingPublicKey,
   sealingPublicKey,
 } from "./registry-hpke.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 export { HOST_KEY_BYTES, hostKeyBytes, type SealingPublicKey, sealingPublicKey };
 
@@ -238,7 +239,7 @@ const UPSERT = `INSERT INTO registry_secrets (client, name, kind, enc, ciphertex
     ciphertext = excluded.ciphertext, key_id = excluded.key_id, updated_at = CURRENT_TIMESTAMP`;
 
 async function writeSealed(
-  registry: D1Database,
+  registry: RegistryStatements,
   publicKey: SealingPublicKey,
   place: SecretPlace,
   value: string,
@@ -257,7 +258,7 @@ async function writeSealed(
  * A running host serves the old value for up to `REGISTRY_REFRESH_MS` (10 seconds) more.
  */
 export function writeClientSecret(
-  registry: D1Database,
+  registry: RegistryStatements,
   publicKey: SealingPublicKey,
   place: Omit<SecretPlace, "kind">,
   value: string,
@@ -272,7 +273,7 @@ export function writeClientSecret(
  * value overrides derivation. This is the only way a derivable name is ever stored.
  */
 export function writeImportedSecret(
-  registry: D1Database,
+  registry: RegistryStatements,
   publicKey: SealingPublicKey,
   place: Omit<SecretPlace, "kind">,
   value: string,
@@ -303,7 +304,10 @@ export function importedSecretProblem(value: unknown): string | null {
  * former operator still holds it), so a client should drop its overrides once it has settled in.
  * The client stays marked as imported; with no imported rows nothing is overridden.
  */
-export async function dropImportedSecrets(registry: D1Database, client: ClientId): Promise<number> {
+export async function dropImportedSecrets(
+  registry: RegistryStatements,
+  client: ClientId,
+): Promise<number> {
   const { results } = await registry
     .prepare("DELETE FROM registry_secrets WHERE client = ? AND kind = 'imported' RETURNING name")
     .bind(validateClientId(client))
@@ -313,7 +317,7 @@ export async function dropImportedSecrets(registry: D1Database, client: ClientId
 
 /** Removes one stored secret of a client (`cos client secret remove`, stage 66 step 7). */
 export async function removeClientSecret(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: ClientId,
   name: string,
 ): Promise<void> {

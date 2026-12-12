@@ -1,16 +1,17 @@
+// Core's tests (stage 67: Postgres the only database): inside workerd, reaching the local Postgres
+// (node scripts/postgres.mjs, or CI's service container) through a Hyperdrive binding's local
+// connection string. Each test file gets a database of its own, a copy of the run's template, which
+// holds the whole baseline (packages/db/postgres) built once; it is dropped after the file
+// (test/postgres/schema-per-file.ts, ADR 1190).
+//
+// COS_POSTGRES_FILES (comma-separated test files) runs those files only.
 import { fileURLToPath } from "node:url";
-import { readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
-import { clientDbSetupFiles, withClientDb } from "@composable-os/db/testing/vitest";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { TEST_CATALOGUE } from "@composable-os/config/vitest";
+import { CATALOGUE_MODULE } from "@composable-os/product/node";
+import { defineConfig, type Plugin } from "vitest/config";
+import { postgresUrl } from "../db/testing/postgres-url.ts";
 
-const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
-
-// COS_TEST_DB=two-clients (`pnpm test:two-clients`, stage 66 step 5, ADR 0617): the whole suite
-// with a second client taking turns in the same isolate (test/two-clients-turns.ts).
-const twoClients = process.env.COS_TEST_DB === "two-clients";
-
-// `pnpm relevance:real` (RELEVANCE_REAL=1) runs the semantic search relevance set against the real
-// Workers AI embedding model with the caller's Cloudflare credentials (ADR 0155). Never in CI.
 const realRelevance =
   process.env.RELEVANCE_REAL === "1" &&
   process.env.CLOUDFLARE_ACCOUNT_ID &&
@@ -21,29 +22,93 @@ const realRelevance =
       }
     : {};
 
-export default defineWorkersTestConfig({
-  workers: async () => ({
-    // COS_TEST_DB=client-db: env.DB is a client's database (stage 66, ADR 0612).
-    miniflare: await withClientDb({
-      compatibilityDate: "2026-10-01",
-      compatibilityFlags: ["nodejs_compat"],
-      // DB_OTHER_CLIENT: a second client's database (test/other-client.ts, stage 66 step 5).
-      // DRAFT_COPY: the builder's preview copy (test/build-preview-copy.test.ts, stage 87 step 2).
-      d1Databases: ["DB", "DB_OTHER_CLIENT", "DRAFT_COPY"],
-      // The media library's originals (stage 28, ADR 0444): a real local R2 bucket.
-      r2Buckets: ["MEDIA_TEST"],
-      bindings: {
-        TEST_MIGRATIONS: await readD1Migrations(migrationsDir),
-        // scripts/write-api-contract.mjs sets it to read the contract test prints (ADR 0417).
-        PRINT_API_CONTRACT: process.env.PRINT_API_CONTRACT ?? "",
-        ...realRelevance,
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+const named = process.env.COS_POSTGRES_FILES?.trim();
+
+/** The test files that run: every one, or the files named. */
+export const TEST_FILES: string[] =
+  named && named !== "all" ? named.split(",").map((file) => file.trim()) : ["test/**/*.test.ts"];
+
+/**
+ * COS_POSTGRES_REASONS=1: an internal error's message says the database's error, where the suite
+ * would see only "Internal error" (src/errors.ts keeps it in the details), and a database error's
+ * message says the statement that failed. For finding why a file
+ * fails; it changes the message a test may compare, so it is never on in CI.
+ */
+const internalReasons: Plugin = {
+  name: "cos-postgres-internal-reasons",
+  enforce: "pre",
+  transform(code, id) {
+    if (process.env.COS_POSTGRES_REASONS !== "1") return null;
+    // A file imported as text (`?raw`) is left as it is.
+    if (id.includes("?")) return null;
+    const file = id;
+    if (file.endsWith("/packages/db/src/database-error.ts")) {
+      const superCall = "super(failure.message, options);";
+      if (!code.includes(superCall)) throw new Error("database-error.ts no longer says so");
+      return code.replace(
+        superCall,
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the code put into database-error.ts.
+        'super(`${failure.message}${options?.statement ? ` IN ${options.statement.replace(/\\s+/g, " ").slice(0, 400)}` : ""}`, options);',
+      );
+    }
+    if (file !== here("./src/errors.ts")) return null;
+    const from = 'new OperationError("internal", "Internal error", { reason: messageOf(error) })';
+    if (!code.includes(from))
+      throw new Error("src/errors.ts no longer makes its internal error so");
+    return code.replace(
+      from,
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the code put into errors.ts.
+      'new OperationError("internal", `Internal error: ${messageOf(error)} IN ${String((error as { statement?: string }).statement ?? "").replace(/\\s+/g, " ").slice(0, 400)} AT ${String((error as Error).stack ?? "").split("\\n").slice(1, 4).join(" <")}`, { reason: messageOf(error) })',
+    );
+  },
+};
+
+export default defineConfig({
+  plugins: [
+    internalReasons,
+    cloudflareTest({
+      miniflare: {
+        compatibilityDate: "2026-10-01",
+        compatibilityFlags: ["nodejs_compat"],
+        hyperdrives: { HYPERDRIVE: postgresUrl() },
+        // The media library's originals (stage 28, ADR 0444): a real local R2 bucket.
+        r2Buckets: ["MEDIA_TEST"],
+        bindings: {
+          PRINT_API_CONTRACT: process.env.PRINT_API_CONTRACT ?? "",
+          // COS_POSTGRES_KEEP_SCHEMAS=1 keeps a file's database after it
+          // (test/postgres/schema-per-file.ts), to look at. Never in CI: each is a copy of the
+          // whole baseline left on the server.
+          COS_POSTGRES_KEEP_SCHEMAS: process.env.COS_POSTGRES_KEEP_SCHEMAS ?? "",
+          // `pnpm relevance:real` (RELEVANCE_REAL=1) runs the semantic search relevance set against
+          // the real Workers AI embedding model with the caller's Cloudflare credentials (ADR 0155).
+          // Never in CI.
+          ...realRelevance,
+        },
       },
     }),
-  }),
+  ],
   // The platform's catalogue and the fixture's variant fixture-b (stage 92 Part D): a deployment
   // naming another product than its host's default.
-  catalogue: TEST_CATALOGUE,
-  setupFiles: twoClients
-    ? ["./test/apply-migrations.ts", "./test/two-clients-turns.ts"]
-    : clientDbSetupFiles(["./test/apply-migrations.ts"]),
+  resolve: { alias: { [CATALOGUE_MODULE]: TEST_CATALOGUE } },
+  test: {
+    // Vitest keeps transformed modules between runs, keyed by the file, not by this config's
+    // switches (COS_POSTGRES_REASONS): a run after a reasons run would see its messages.
+    fsModuleCache: false,
+    include: TEST_FILES,
+    globalSetup: [
+      here("../db/testing/postgres-global-setup.ts"),
+      here("../db/testing/postgres-template-setup.ts"),
+    ],
+    setupFiles: ["./test/postgres/schema-per-file.ts"],
+    testTimeout: 20_000,
+    hookTimeout: 120_000,
+    // Files at once. Every file's statements go to one Postgres, and a file used to build a whole
+    // schema first (about 13,000 objects; now it copies the run's template, ADR 1190): at vitest's default (one file a core less than the machine has,
+    // 9 here) the container ran at nearly all of its 10 cores, and cases that take 0.3 to 2 s alone
+    // took 5 to 20 times as long and hit their limits (stage 67 step 9's numbers). COS_POSTGRES_WORKERS
+    // changes it for one run.
+    maxWorkers: Number(process.env.COS_POSTGRES_WORKERS) || 4,
+  },
 });

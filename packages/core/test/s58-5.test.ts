@@ -3,9 +3,9 @@
 // (not one per entry), through the roster's notices; never before 07:00, never twice a day, not to
 // the person whose time it is, never with an entry's note; and not at all when nothing waits.
 // The organisation is in Sydney (daylight time, +11, in October 2026). Every clock is injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, runStaffingDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -102,51 +102,55 @@ const tick = (at: string) => runStaffingDue(db, { clock: () => new Date(at) });
 
 /** Every notice `user` has had that speaks of time waiting. */
 async function waitingNotices(user: ActingUser) {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ title: string; body: string | null }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(user.id)
-    .all<{ title: string; body: string | null }>();
-  return rows.results.filter((n) => /wait/i.test(`${n.title} ${n.body ?? ""}`));
+    user.id,
+  );
+  return rows.filter((n) => /wait/i.test(`${n.title} ${n.body ?? ""}`));
 }
 async function allNotices(user: ActingUser) {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.all<{ title: string; body: string | null }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(user.id)
-    .all<{ title: string; body: string | null }>();
-  return rows.results;
+    user.id,
+  );
+  return rows;
 }
 const named = async (name: string, role: "member" | "viewer", grants: string[] = []) => {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?")
-    .bind(name, grants.length ? JSON.stringify(grants) : null, user.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?",
+    name,
+    grants.length ? JSON.stringify(grants) : null,
+    user.id,
+  );
   return user;
 };
 
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), BEFORE)
-    .run();
+    JSON.stringify(ZONE),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
-  await env.DB.prepare(
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ recordsTime: true }), BEFORE, admin.id)
-    .run();
+    ext,
+    JSON.stringify({ recordsTime: true }),
+    BEFORE,
+    admin.id,
+  );
   manager = await named("Manager Mo", "member", [`${ext}:manage`]);
   sam = await named("Cleaner Sam", "member");
   viewer = await named("Colleague Val", "member");

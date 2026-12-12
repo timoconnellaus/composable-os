@@ -1,14 +1,13 @@
 // Stage 48 step 1: the Orders section of My account, against the real host. The base headless
 // entry (`loadOrders` in @composable-os/client) reads a page of the customer's orders and then
 // their lines in one `my.list` whose filter names every order of the page: each id is a bound
-// variable, so this counts what each call runs on D1 (the local runtime enforces neither 1,000
+// variable, so this counts what each call runs, on either database (the local runtime enforces neither 1,000
 // statements per invocation nor 100 bound variables per statement). It also holds the section to
 // the customer's own orders: never another customer's, never a child's.
-import { env } from "cloudflare:workers";
 import { type AccountClient, loadOrders, ORDERS_PAGE } from "@composable-os/client";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { type DatabaseMeter, meterDatabase } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 import {
   type Buyer,
@@ -20,41 +19,12 @@ import {
   TICKET_TYPE,
 } from "./order-fixtures.ts";
 
-/** What one call ran on D1: each statement's bound variables. */
-let ran: number[] = [];
-
-/** env.DB, noting each statement's bound variables. The statements it hands out are real. */
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              // A statement run with nothing bound is a statement too.
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
-              }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
+/** What a call costs, on either run: each statement's bound variables (./database-meter.ts). */
+let meter: DatabaseMeter | undefined;
+const metered = () => {
+  meter ??= meterDatabase();
+  return meter;
+};
 
 /** The client the account blocks are given, over the host's operations as `buyer` calls them. */
 function clientFor(buyer: Buyer, calls: number[][]): AccountClient {
@@ -63,11 +33,12 @@ function clientFor(buyer: Buyer, calls: number[][]): AccountClient {
       return {
         queryKey: [name, input],
         queryFn: async () => {
-          ran = [];
+          const counted = metered();
+          counted.reset();
           try {
-            return await run(name, input, outside(buyer.principal, { db: countedDb }));
+            return await run(name, input, outside(buyer.principal, { db: counted.db }));
           } finally {
-            calls.push(ran);
+            calls.push([...counted.bound]);
           }
         },
       };
@@ -113,7 +84,7 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("Orders: the customer's own orders, in a bounded number of statements", () => {
-  it("reads a page of orders with their lines in two calls, each well inside D1's limits", async () => {
+  it("reads a page of orders with their lines in two calls, each well inside the limits", async () => {
     const calls: number[][] = [];
     const api = clientFor(member, calls);
     const first = await loadOrders(api);

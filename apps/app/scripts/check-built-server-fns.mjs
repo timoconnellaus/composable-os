@@ -1,8 +1,9 @@
 // Every server function of a production build, called over HTTP with no session, as a signed-out
 // browser calls it: one in a `*.public.ts` file answers 200, every other one the 401 every
 // unauthorized request gets. The build is `vite build`, run by `vite preview` (the built Worker
-// in workerd, with the local D1 `scripts/dev-setup.mjs` migrates), so the check is of the code a
-// release ships, not of the dev server.
+// in workerd), so the check is of the code a release ships, not of the dev server. Its database is
+// a schema of its own on the local Postgres, made fresh here and bound only in this build
+// (COS_BUILT_CHECK, vite.config.ts).
 //
 // Release v0.1.0-beta.16 refused the sign-in page's own functions (`session.public.ts`) 401 to a
 // signed-out browser: the request middleware judged a function by `serverFnMeta.filename`, which
@@ -62,9 +63,24 @@ async function waitForHealth(child, timeoutMs = 120_000) {
   }
 }
 
+/** This check's schema on the local Postgres, made fresh from the baseline (e2e/dev-server.mjs). */
+async function builtCheckSchema() {
+  const { ensureContainer, prepareDevPostgres } = await import("../../../scripts/dev-postgres.mjs");
+  const { devPostgresUrl, devSchemaName } = await import("../dev-database.ts");
+  ensureContainer();
+  const schema = devSchemaName(resolve(APP, "../.."), "e2e", PORT);
+  await prepareDevPostgres({ url: devPostgresUrl(process.env), schema, fresh: true });
+  return schema;
+}
+
 async function main() {
   if (!args.includes("--skip-build")) {
-    const build = spawnSync("pnpm", ["exec", "vite", "build"], { cwd: APP, stdio: "inherit" });
+    const schema = await builtCheckSchema();
+    const build = spawnSync("pnpm", ["exec", "vite", "build"], {
+      cwd: APP,
+      stdio: "inherit",
+      env: { ...process.env, COS_BUILT_CHECK: "1", COS_DEV_SCHEMA: schema },
+    });
     if (build.status !== 0) process.exit(build.status ?? 1);
   }
   const fns = builtServerFns(join(APP, "dist", "server"));

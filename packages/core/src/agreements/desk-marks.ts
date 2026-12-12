@@ -16,7 +16,7 @@
 //
 // Three bounded reads for a page of up to 200 acceptances, whatever is on it, each with a handful
 // of bound values (the people go as one JSON list).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { mailboxKey } from "../customers/limits.ts";
 import { jsonList } from "../records/common.ts";
@@ -68,7 +68,7 @@ export async function deskMarks(
   const live = rows.filter((r) => r.personId);
   if (!live.length) return out;
   const people = [...new Set(live.map((r) => r.personId as string))];
-  // One bound value however many people: D1 allows 100 per statement.
+  // One bound value however many people: at most 100 per statement.
   const ids = jsonList(people);
   const times = live.map((r) => Date.parse(r.acceptedAt));
   const from = new Date(Math.min(...times) - WINDOW_MS).toISOString();
@@ -93,7 +93,7 @@ export async function deskMarks(
         LEFT JOIN core_user u ON u.id = a.user_id
         WHERE c.object_type = 'person' AND c.action != 'create'
           AND c.record_id IN ${ids}
-          AND c.at >= ${from} AND c.at <= ${to} AND c.diff LIKE '%"emails"%')
+          AND c.at >= ${from} AND c.at <= ${to} AND CAST(c.diff AS text) LIKE '%"emails"%')
       WHERE n <= ${CHANGES_PER_PERSON}`
       .execute(db)
       .then((r) => r.rows),
@@ -102,7 +102,7 @@ export async function deskMarks(
   const staffBoxes = new Set(staff.map((u) => mailboxKey(u.email.trim().toLowerCase())));
   const primaryChanges = changes.flatMap((c) => {
     try {
-      const diff = JSON.parse(c.diff) as { emails?: { before?: unknown; after?: unknown } };
+      const diff = jsonColumn(c.diff) as { emails?: { before?: unknown; after?: unknown } };
       if (!diff.emails || primaryOf(diff.emails.before) === primaryOf(diff.emails.after)) return [];
       return [
         {

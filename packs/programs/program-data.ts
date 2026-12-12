@@ -183,10 +183,19 @@ const BLOCK = z.object({
     .string()
     .trim()
     .min(1)
-    .max(80)
+    .max(160)
     .optional()
     .describe(
       "The rounds as written when they are more than a number (Approx 4-7 rounds, EMOM 10 min); shown to members",
+    ),
+  loading: z
+    .string()
+    .trim()
+    .min(1)
+    .max(600)
+    .optional()
+    .describe(
+      "How the load or reps change across the rounds, shown to everyone: Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
     ),
   items: z.array(ITEM).min(1).max(12),
   notes: NOTES,
@@ -341,6 +350,7 @@ export function layoutOf(
               label: block.label,
               ...(block.rounds ? { rounds: block.rounds } : {}),
               ...(block.roundsText ? { roundsText: block.roundsText } : {}),
+              ...(block.loading ? { loading: block.loading } : {}),
               items: block.items.map((item, i): Item => {
                 const iat = `${bat}.items.${i}`;
                 const everyone = item.exercises?.map((p, k) =>
@@ -438,6 +448,7 @@ export function dataOf(
           label: b.label,
           ...(b.rounds ? { rounds: b.rounds } : {}),
           ...(b.roundsText ? { roundsText: b.roundsText } : {}),
+          ...(b.loading ? { loading: b.loading } : {}),
           items: b.items.map((i) => ({
             label: i.label,
             ...(i.exercises?.length ? { exercises: i.exercises.map(p) } : {}),

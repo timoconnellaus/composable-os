@@ -2,7 +2,8 @@
 // A call from outside the org is refused by every operation that does not list its audience,
 // is never queued for review, is audited as actor `customer` or `public`, and gets none of what
 // a staff call carries.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -30,6 +31,7 @@ import {
   outside,
   PUBLIC,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -42,11 +44,7 @@ beforeAll(async () => {
 }, 60_000);
 
 const count = async (sql: string, ...binds: unknown[]) =>
-  (
-    await env.DB.prepare(sql)
-      .bind(...binds)
-      .first<{ n: number }>()
-  )?.n ?? 0;
+  (await rawSql.first<{ n: number }>(sql, ...binds))?.n ?? 0;
 
 describe("default closed (criterion 1)", () => {
   it("every core operation refuses a customer and the public, before it reads the input", async () => {
@@ -376,11 +374,10 @@ describe("the gate allows or refuses, and never queues", () => {
       ok: false,
       error: { code: "denied", message: "fixture.myUpdate is not available" },
     });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT actor, user_id, gate_decision, outcome FROM core_audit WHERE operation = 'fixture.myUpdate' AND outcome = 'denied' AND user_id = ?",
-    )
-      .bind(a.principal.customerId)
-      .first();
+      a.principal.customerId,
+    );
     expect(row).toEqual({
       actor: "customer",
       user_id: a.principal.customerId,
@@ -398,25 +395,24 @@ describe("audit", () => {
       { object: ORDER, id, values: { note: "audited" } },
       outside(a.principal, { clock: () => new Date("2026-11-20T10:00:00.000Z") }),
     );
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<Record<string, string>>(
       `SELECT a.actor, a.user_id, a.risk, a.origin, a.gate_decision, a.outcome, a.at, c.object_type, c.action, c.diff
        FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id
        WHERE c.record_id = ? AND a.actor = 'customer'`,
-    )
-      .bind(id)
-      .first<Record<string, string>>();
-    expect(row).toMatchObject({
+      id,
+    );
+    expect({ ...row, origin: jsonColumn(row?.origin) }).toMatchObject({
       actor: "customer",
       user_id: a.principal.customerId,
       risk: "write",
-      origin: '{"surface":"client"}',
+      origin: { surface: "client" },
       gate_decision: "auto",
       outcome: "ok",
       at: "2026-11-20T10:00:00.000Z",
       object_type: ORDER,
       action: "update",
     });
-    expect(JSON.parse(row?.diff ?? "{}")).toEqual({
+    expect(jsonColumn(row?.diff ?? "{}")).toEqual({
       // The second order's note: the fixture numbers them 1 and 2.
       note: { before: String(a.values[ORDER]?.note).replace(/1$/, "2"), after: "audited" },
     });
@@ -430,9 +426,9 @@ describe("audit", () => {
     }
     await call("fixture.whoAmI", {}, outside(PUBLIC, { clock: at }));
     expect(await count("SELECT count(*) AS n FROM core_audit")).toBe(audits);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT actor, user_id, operation, count FROM core_audit_read_counts WHERE hour = '2026-11-20T11:00:00.000Z' ORDER BY actor",
-    ).all();
+    );
     expect(results).toEqual([
       { actor: "customer", user_id: a.principal.customerId, operation: "fixture.myList", count: 3 },
       { actor: "public", user_id: "", operation: "fixture.whoAmI", count: 1 },
@@ -455,11 +451,11 @@ describe("audit", () => {
       { object: ORDER, id, values: { note: "x" } },
       outside(a.principal),
     );
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ actor: string; outcome: string; error: string }>(
       "SELECT actor, outcome, error FROM core_audit WHERE operation = 'fixture.myUpdate' AND outcome = 'error' ORDER BY at DESC LIMIT 1",
-    ).first<{ actor: string; outcome: string; error: string }>();
+    );
     expect(row).toMatchObject({ actor: "customer", outcome: "error" });
-    expect(JSON.parse(row?.error ?? "{}")).toMatchObject({ code: "not_found" });
+    expect(jsonColumn(row?.error ?? "{}")).toMatchObject({ code: "not_found" });
     expect(
       await count("SELECT count(*) AS n FROM core_audit_changes WHERE record_id = ?", id),
     ).toBe(0);
@@ -594,6 +590,8 @@ describe("the closed handler context (ADR 0413)", () => {
       "screen.current",
       "screen.pairPoll",
       "screen.pairStart",
+      // A picture of the library for a slide (issue #851), read org-wide as media.serve reads it.
+      "screen.picture",
       "screen.select",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
@@ -646,11 +644,10 @@ describe("the closed handler context (ADR 0413)", () => {
       outside(a.principal),
     );
     expect(hidden).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ n: string }>(
       `SELECT internal_note AS n FROM ${`x_${ORDER.replace(".", "_")}`} WHERE id = ?`,
-    )
-      .bind(id)
-      .first<{ n: string }>();
+      id,
+    );
     expect(row?.n).toBe(a.values[ORDER]?.internalNote);
   });
 

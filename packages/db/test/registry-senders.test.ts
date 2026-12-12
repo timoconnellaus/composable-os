@@ -1,11 +1,10 @@
 // A client's sender domains (registry migration 0796; ADR 0616, "Email sending per client"): one
 // client a domain, no domain under or over another client's, only verified ones read, and only
 // into that client's environment as COS_SENDER_DOMAINS.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { envNameUse } from "../src/client-environment.ts";
 import { buildClientEnvironment } from "../src/client-environment-build.ts";
-import { type ClientRecord, readRegistry } from "../src/registry.ts";
+import type { ClientRecord } from "../src/registry.ts";
 import {
   addSenderDomain,
   listSenderDomains,
@@ -14,9 +13,15 @@ import {
   unverifySenderDomain,
   verifySenderDomain,
 } from "../src/registry-senders.ts";
-import { emptyRegistry, insertClient, migrateRegistry } from "./registry-fixtures.ts";
-
-const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+import {
+  emptyRegistry,
+  fleetHost,
+  insertClient,
+  migrateRegistry,
+  readRegistry,
+  registry,
+  registryHandle,
+} from "./registry-fixtures.ts";
 
 beforeAll(async () => {
   await migrateRegistry();
@@ -30,7 +35,7 @@ beforeEach(async () => {
   ]);
 });
 
-const insertDomain = (domain: string, client: string, verified = 0) =>
+const insertDomain = (domain: string, client: string, verified = false) =>
   registry
     .prepare(
       "INSERT INTO registry_sender_domains (domain, client, verified, verified_at) VALUES (?, ?, ?, ?)",
@@ -68,26 +73,26 @@ describe("the registry's sender domains", () => {
     await expect(
       registry
         .prepare(
-          "INSERT INTO registry_sender_domains (domain, client, verified) VALUES ('gym-a.example', 'gym-a', 1)",
+          "INSERT INTO registry_sender_domains (domain, client, verified) VALUES ('gym-a.example', 'gym-a', TRUE)",
         )
         .run(),
     ).rejects.toThrow();
   });
 
   it("leave a removed client's domains with it", async () => {
-    await insertDomain("gym-a.example", "gym-a", 1);
+    await insertDomain("gym-a.example", "gym-a", true);
     await registry.prepare("DELETE FROM registry_clients WHERE id = 'gym-a'").run();
     expect(await listSenderDomains(registry)).toEqual([]);
   });
 
   it("move the version stamp on every write", async () => {
-    const stamps = [(await readRegistry(registry)).stamp];
+    const stamps = [(await readRegistry()).stamp];
     await addSenderDomain(registry, "gym-a", "gym-a.example");
-    stamps.push((await readRegistry(registry)).stamp);
+    stamps.push((await readRegistry()).stamp);
     await verifySenderDomain(registry, "gym-a", "gym-a.example");
-    stamps.push((await readRegistry(registry)).stamp);
+    stamps.push((await readRegistry()).stamp);
     await removeSenderDomain(registry, "gym-a", "gym-a.example");
-    stamps.push((await readRegistry(registry)).stamp);
+    stamps.push((await readRegistry()).stamp);
     expect(new Set(stamps).size).toBe(stamps.length);
   });
 });
@@ -105,7 +110,7 @@ describe("the operator's writes", () => {
     await verifySenderDomain(registry, "gym-a", "gym-a.example", "2026-11-27T01:02:03Z");
     expect((await listSenderDomains(registry, "gym-a"))[0]).toMatchObject({
       verified: true,
-      verifiedAt: "2026-11-27T01:02:03Z",
+      verifiedAt: "2026-11-27T01:02:03.000Z",
     });
     await unverifySenderDomain(registry, "gym-a", "gym-a.example");
     expect((await listSenderDomains(registry, "gym-a"))[0]?.verified).toBe(false);
@@ -132,7 +137,7 @@ describe("the operator's writes", () => {
     );
     // A client the registry does not hold: its foreign key.
     await expect(addSenderDomain(registry, "gym-nobody", "gym-b.example")).rejects.toThrow(
-      /FOREIGN KEY/,
+      /foreign key/i,
     );
     expect(await listSenderDomains(registry, "gym-b")).toEqual([]);
   });
@@ -140,11 +145,11 @@ describe("the operator's writes", () => {
 
 describe("the read of the registry", () => {
   it("gives each client its verified domains only, sorted", async () => {
-    await insertDomain("gym-a.example", "gym-a", 1);
-    await insertDomain("b.gym-a.example", "gym-a", 1);
-    await insertDomain("pending.gym-a.example", "gym-a", 0);
-    await insertDomain("gym-b.example", "gym-b", 1);
-    const snapshot = await readRegistry(registry);
+    await insertDomain("gym-a.example", "gym-a", true);
+    await insertDomain("b.gym-a.example", "gym-a", true);
+    await insertDomain("pending.gym-a.example", "gym-a", false);
+    await insertDomain("gym-b.example", "gym-b", true);
+    const snapshot = await readRegistry();
     expect(snapshot.senderDomains.get("gym-a" as never)).toEqual([
       "b.gym-a.example",
       "gym-a.example",
@@ -154,33 +159,20 @@ describe("the read of the registry", () => {
   });
 
   it("leaves out, for both clients, a domain of a tree two clients hold (a registry without the triggers)", async () => {
-    await insertDomain("gym-a.example", "gym-a", 1);
-    await insertDomain("gym-b.example", "gym-b", 1);
-    await registry.prepare("DROP TRIGGER registry_sender_domains_one_tree_insert").run();
+    await insertDomain("gym-a.example", "gym-a", true);
+    await insertDomain("gym-b.example", "gym-b", true);
+    const trigger = "registry_sender_domains_11_one_tree_insert";
+    await registry.prepare(`ALTER TABLE registry_sender_domains DISABLE TRIGGER ${trigger}`).run();
     try {
-      await insertDomain("mail.gym-a.example", "gym-b", 1);
-      const snapshot = await readRegistry(registry);
+      await insertDomain("mail.gym-a.example", "gym-b", true);
+      const snapshot = await readRegistry();
       expect(snapshot.senderDomains.get("gym-a" as never)).toBeUndefined();
       expect(snapshot.senderDomains.get("gym-b" as never)).toEqual(["gym-b.example"]);
       expect(snapshot.problems.join("\n")).toMatch(/mail.gym-a.example of gym-b left out/);
       expect(snapshot.problems.join("\n")).toMatch(/gym-a.example of gym-a left out/);
     } finally {
       await registry.prepare("DELETE FROM registry_sender_domains").run();
-      // The migration's trigger, put back as it made it.
-      await registry
-        .prepare(
-          `CREATE TRIGGER registry_sender_domains_one_tree_insert
-BEFORE INSERT ON registry_sender_domains
-WHEN EXISTS (
-  SELECT 1 FROM registry_sender_domains
-  WHERE client <> NEW.client
-    AND (NEW.domain LIKE '%.' || domain OR domain LIKE '%.' || NEW.domain)
-)
-BEGIN
-  SELECT RAISE(ABORT, 'a sender domain under or over another client''s is refused');
-END`,
-        )
-        .run();
+      await registry.prepare(`ALTER TABLE registry_sender_domains ENABLE TRIGGER ${trigger}`).run();
     }
   });
 });
@@ -200,10 +192,8 @@ describe("a client's environment", () => {
     }) as ClientRecord;
   const host = () =>
     ({
-      DB: (env as unknown as { DB: D1Database }).DB,
-      REGISTRY: registry,
-      CLIENT_DB_QUERIES: (env as unknown as { CLIENT_DB_QUERIES: unknown }).CLIENT_DB_QUERIES,
-      COS_PROPS_KEY: (env as unknown as { TEST_PROPS_KEY: string }).TEST_PROPS_KEY,
+      ...fleetHost,
+      COS_PROPS_KEY: "registry-senders-test-props-key-0123456789",
       COS_HOST_ENVIRONMENT: "live",
       COS_BINDING_KEY: "registry-senders-test-binding-key-0123456789",
       // The deployment's own list and a value of the name on the host are never a client's.
@@ -216,6 +206,7 @@ describe("a client's environment", () => {
     const a = buildClientEnvironment(host(), {
       client: record("gym-a"),
       settings: {},
+      database: registryHandle,
       senderDomains: ["b.gym-a.example", "gym-a.example"],
     }) as unknown as Record<string, unknown>;
     expect(a.COS_SENDER_DOMAINS).toBe("b.gym-a.example,gym-a.example");
@@ -223,6 +214,7 @@ describe("a client's environment", () => {
     const none = buildClientEnvironment(host(), {
       client: record("gym-b"),
       settings: {},
+      database: registryHandle,
       senderDomains: [],
     }) as unknown as Record<string, unknown>;
     expect("COS_SENDER_DOMAINS" in none).toBe(false);
@@ -239,8 +231,8 @@ describe("a client's environment", () => {
 });
 
 describe("a sender domain handed to another client (issue #529, F1; registry migration 0797)", () => {
-  it("starts unverified: an update, an upsert and an insert-or-replace cannot carry the verification over", async () => {
-    await insertDomain("gym-a.example", "gym-a", 1);
+  it("starts unverified: an update and an upsert cannot carry the verification over", async () => {
+    await insertDomain("gym-a.example", "gym-a", true);
     await expect(
       registry
         .prepare(
@@ -251,14 +243,7 @@ describe("a sender domain handed to another client (issue #529, F1; registry mig
     await expect(
       registry
         .prepare(
-          "INSERT INTO registry_sender_domains (domain, client, verified) VALUES ('gym-a.example', 'gym-b', 1) ON CONFLICT (domain) DO UPDATE SET client = excluded.client, verified = excluded.verified",
-        )
-        .run(),
-    ).rejects.toThrow(/starts unverified/);
-    await expect(
-      registry
-        .prepare(
-          "INSERT OR REPLACE INTO registry_sender_domains (domain, client, verified) VALUES ('gym-a.example', 'gym-b', 1)",
+          "INSERT INTO registry_sender_domains (domain, client, verified, verified_at) VALUES ('gym-a.example', 'gym-b', TRUE, '2026-11-27T00:00:00Z') ON CONFLICT (domain) DO UPDATE SET client = excluded.client, verified = excluded.verified",
         )
         .run(),
     ).rejects.toThrow(/starts unverified/);
@@ -268,7 +253,7 @@ describe("a sender domain handed to another client (issue #529, F1; registry mig
     // Handed over unverified, it is allowed: the new client's operator verifies it again.
     await registry
       .prepare(
-        "UPDATE registry_sender_domains SET client = 'gym-b', verified = 0, verified_at = NULL WHERE domain = 'gym-a.example'",
+        "UPDATE registry_sender_domains SET client = 'gym-b', verified = FALSE, verified_at = NULL WHERE domain = 'gym-a.example'",
       )
       .run();
     expect((await listSenderDomains(registry, "gym-b"))[0]?.verified).toBe(false);
@@ -276,16 +261,9 @@ describe("a sender domain handed to another client (issue #529, F1; registry mig
 });
 
 describe("a sender domain renamed (the second review of #526, N4; registry migration 0798)", () => {
-  it("starts unverified: a rename, an UPDATE OR REPLACE onto another's domain and an upsert cannot carry the verification", async () => {
-    await insertDomain("a.example", "gym-a", 1);
-    await insertDomain("b.example", "gym-b", 0);
-    await expect(
-      registry
-        .prepare(
-          "UPDATE OR REPLACE registry_sender_domains SET domain = 'b.example' WHERE domain = 'a.example'",
-        )
-        .run(),
-    ).rejects.toThrow(/renamed starts unverified/);
+  it("starts unverified: a rename and an upsert cannot carry the verification", async () => {
+    await insertDomain("a.example", "gym-a", true);
+    await insertDomain("b.example", "gym-b", false);
     await expect(
       registry
         .prepare(
@@ -296,7 +274,7 @@ describe("a sender domain renamed (the second review of #526, N4; registry migra
     await expect(
       registry
         .prepare(
-          "INSERT INTO registry_sender_domains (domain, client, verified, verified_at) VALUES ('a.example', 'gym-a', 1, 'now') ON CONFLICT (domain) DO UPDATE SET domain = 'c.example'",
+          "INSERT INTO registry_sender_domains (domain, client, verified, verified_at) VALUES ('a.example', 'gym-a', TRUE, '2026-11-27T00:00:00Z') ON CONFLICT (domain) DO UPDATE SET domain = 'c.example'",
         )
         .run(),
     ).rejects.toThrow(/renamed starts unverified/);
@@ -306,7 +284,7 @@ describe("a sender domain renamed (the second review of #526, N4; registry migra
     // Renamed and left unverified: allowed.
     await registry
       .prepare(
-        "UPDATE registry_sender_domains SET domain = 'a2.example', verified = 0, verified_at = NULL WHERE domain = 'a.example'",
+        "UPDATE registry_sender_domains SET domain = 'a2.example', verified = FALSE, verified_at = NULL WHERE domain = 'a.example'",
       )
       .run();
     expect((await listSenderDomains(registry, "gym-a"))[0]).toMatchObject({

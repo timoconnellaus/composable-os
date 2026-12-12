@@ -2,9 +2,8 @@
 // its own extension's object that it lists in its customerFields, and only when it makes the
 // caller's record through the seam. Never on a later change through the same tool, never a
 // read-only field it does not list, never a fact a stage waits on; whose record it is (the customer
-// field, read-only here) is the seam's to set, to the caller. Real D1, real bindings; the pack is
+// field, read-only here) is the seam's to set, to the caller. Real Postgres, real bindings; the pack is
 // installed as a shipped one so its tool is open to customers.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -14,6 +13,7 @@ import {
   type OutsideInvocationContext,
 } from "../src/index.ts";
 import { outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -117,11 +117,14 @@ beforeAll(async () => {
     },
   };
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(EXT, JSON.stringify(shipped), admin.id, now, now)
-    .run();
+    EXT,
+    JSON.stringify(shipped),
+    admin.id,
+    now,
+    now,
+  );
   alex = await person("Alex");
   bea = await person("Bea");
 }, 60_000);

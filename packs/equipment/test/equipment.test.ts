@@ -14,9 +14,13 @@ const COACH = { kind: "staff" as const, userId: "usr_coach", name: "Coach Kim" }
 
 type Rows = Record<string, ({ id: string } & Record<string, unknown>)[]>;
 
+/** The Location field's options, as fieldOptions.list answers. */
+const LOCATIONS = [{ value: "cardio_floor", label: "Cardio floor", fixed: false }];
+
 function hostWith(
   records: Rows = {},
   sql: (input: Record<string, unknown>) => unknown = () => ({ rows: [] }),
+  operations: NonNullable<Parameters<typeof createTestHost>[1]>["operations"] = {},
 ) {
   const calls: Record<string, unknown>[] = [];
   const host = createTestHost(extension, {
@@ -26,6 +30,10 @@ function hostWith(
         calls.push(input);
         return sql(input);
       },
+      "fieldOptions.list": () => ({
+        items: [{ object: ITEM, field: "location", options: LOCATIONS }],
+      }),
+      ...operations,
     },
   });
   return { host, calls };
@@ -43,7 +51,7 @@ const treadmill = (extra: Record<string, unknown> = {}) => ({
   name: "Treadmill 3",
   tag: "TM-03",
   category: "cardio",
-  place: "Cardio floor",
+  location: "cardio_floor",
   state: "in_service",
   warrantyUntil: "2999-01-01",
   cost: 4200,
@@ -103,6 +111,17 @@ describe("the Equipment pack (test host)", () => {
       expect(fault?.fields[field]?.readOnly, field).toBe(true);
     }
     expect(item?.fields.listForMembers?.default).toBe("not_listed");
+    // Where it is: a pick-or-add list (0.2.0), starting empty. The old free-text place is kept
+    // out of every form and page, and written by nothing, until each client's values are carried
+    // into Location (fieldOptions.carry, the Gym product's setup).
+    expect(item?.fields.location).toMatchObject({
+      type: "select",
+      label: "Location",
+      editableOptions: true,
+      options: [],
+    });
+    expect(item?.fields.place).toMatchObject({ type: "text", internal: true, readOnly: true });
+    expect(item?.byHand?.fields).toEqual(["name", "category", "location", "tag"]);
     expect(fault?.fields.reportedBy?.readOnly).toBe(true);
   });
 
@@ -157,10 +176,10 @@ describe("the Equipment pack (test host)", () => {
     expect(tools.reportFaultAsMember?.customerFields).toEqual({
       [FAULT]: ["item", "description", "severity", "reportKey"],
     });
-    // Members read the listed items (name, category, place, state, since), and their own reports.
+    // Members read the listed items (name, category, location, state, since), and their own reports.
     const { item, fault } = m.objects;
     expect(item?.signedIn).toEqual({
-      read: ["name", "category", "place", "state", "outSince"],
+      read: ["name", "category", "location", "state", "outSince"],
       when: { field: "listForMembers", in: ["listed"] },
     });
     expect(item?.customer).toBeUndefined();
@@ -222,12 +241,21 @@ describe("register", () => {
     await host.runTool("register", {
       state: "retired",
       category: "cardio",
-      place: "floor",
+      location: "cardio_floor",
       q: "TM-03",
     });
     expect(String(calls[0]?.sql)).toContain("i.state = ?");
+    // A location is an option now: matched exactly, as the category is.
+    expect(String(calls[0]?.sql)).toContain("i.location = ?");
     expect(String(calls[0]?.sql)).not.toContain("TM-03");
-    expect(calls[0]?.params).toEqual(["retired", "cardio", "floor", "TM-03", "TM-03", "TM-03"]);
+    expect(calls[0]?.params).toEqual([
+      "retired",
+      "cardio",
+      "cardio_floor",
+      "TM-03",
+      "TM-03",
+      "TM-03",
+    ]);
   });
 
   it("says when the register is longer than one answer", async () => {
@@ -618,6 +646,8 @@ describe("memberReport (automation)", () => {
     expect(run.notifications).toHaveLength(1);
     expect(run.notifications[0]?.userIds).toEqual(["usr_keeper"]);
     expect(run.notifications[0]?.title).toMatch(/Safety risk/);
+    // Where it is, by the location's name, not its value.
+    expect(run.notifications[0]?.body).toContain("Safety risk, Cardio floor: Cable frayed");
   });
 
   it("tells the admins when the item has no keeper", async () => {

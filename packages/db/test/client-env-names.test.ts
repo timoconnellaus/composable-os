@@ -41,8 +41,6 @@ describe("the names of the host's environment", () => {
   it("list nothing no Worker declares or reads (except the host's own bindings to come)", () => {
     const toCome = new Set([
       "REGISTRY",
-      "CLIENT_DB",
-      "CLIENT_DB_QUERIES",
       "COS_HOST_ENVIRONMENT",
       "CLIENT_FANOUT",
       "COS_BINDING_KEY",
@@ -61,6 +59,12 @@ describe("the names of the host's environment", () => {
       "COS_ADDITIONS",
       // Set by the builder alone, read through `previewCopyOf` (stage 87 step 2, ADR 1091).
       "COS_PREVIEW_COPY",
+      // Stage 67 step 10: a fleet on Postgres, bound by the deploy engine from step 12.
+      "HYPERDRIVE",
+      "COS_REGISTRY",
+      // Stage 67 step 12: a single-client deployment on Postgres, set by the deploy engine.
+      "COS_DATABASE",
+      "COS_SCHEMA",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

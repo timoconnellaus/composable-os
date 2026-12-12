@@ -94,7 +94,9 @@ GROUP BY t.id, t.name ORDER BY came DESC, type LIMIT 20`,
       type: "bar",
       title: "Attendance by time of day",
       description: "Who came, by the hour the class starts in its own time zone.",
-      sql: `SELECT printf('%02d:00', b.minute / 60) AS hour, count(*) AS came
+      // The hour as text, `07:00`, in a form both databases run (a whole minute, so its CAST is exact).
+      sql: `SELECT CASE WHEN CAST(b.minute AS integer) / 60 < 10 THEN '0' ELSE '' END ||
+  CAST(CAST(b.minute AS integer) / 60 AS text) || ':00' AS hour, count(*) AS came
 ${BOOKINGS} AND b.state = 'attended' AND b.minute IS NOT NULL
 GROUP BY hour ORDER BY hour`,
       mapping: { x: "hour", y: ["came"] },
@@ -116,10 +118,12 @@ GROUP BY co.id, co.name ORDER BY came DESC, coach LIMIT 20`,
       type: "line",
       title: "Late cancels and no-shows by month",
       description: "Per month of the class.",
-      sql: `SELECT substr(c.starts_at, 1, 7) AS month,
+      sql: `SELECT to_char(c.starts_at, 'YYYY-MM') AS month,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
   sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
-${BOOKINGS} GROUP BY month ORDER BY month`,
+FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
+WHERE c.starts_at >= :dates_from AND c.starts_at < :dates_to AND c.state != 'cancelled'
+GROUP BY month ORDER BY month`,
       mapping: { x: "month", y: ["late_cancels", "no_shows"] },
       layout: { w: 6, h: 2 },
     },
@@ -169,7 +173,8 @@ ORDER BY f.first, p.display_name LIMIT 100`,
   sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
   sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
 ${BOOKINGS.replace("WHERE", "JOIN rec_person p ON p.id = b.person WHERE")} AND b.state IN ('late_cancelled', 'no_show')
-GROUP BY p.id, p.display_name ORDER BY late_cancels + no_shows DESC, member LIMIT 50`,
+-- Every row counted is a late cancel or a no-show, so the most first is the most rows first.
+GROUP BY p.id, p.display_name ORDER BY count(*) DESC, member LIMIT 50`,
       mapping: { columns: ["member", "late_cancels", "no_shows"] },
       layout: { w: 12, h: 2 },
     },

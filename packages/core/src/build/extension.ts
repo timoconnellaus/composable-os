@@ -9,6 +9,7 @@
 // (a reverse). The commit it installs over is read where it is applied (the copy's, or live's at
 // Publish), never kept: a publish refreshes and replays on a fresh copy before live, so what it
 // installs over is known there.
+import type { CrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import type { SchemaChange } from "../extensions/reconciler.ts";
 import type { BuildUndo } from "../operation.ts";
@@ -41,11 +42,12 @@ export function extensionChangeInput(input: unknown): ExtensionChangeInput | nul
 }
 
 /** The extension `id` as `db` has it installed, or null. */
-export async function installedIn(db: D1Database, id: string): Promise<InstalledExtension | null> {
-  const row = await db
-    .prepare("SELECT commit_oid, version, status FROM core_extensions WHERE id = ?")
-    .bind(id)
-    .first<{ commit_oid: string; version: string; status: string }>();
+export async function installedIn(db: CrmDb, id: string): Promise<InstalledExtension | null> {
+  const row = await db.query
+    .selectFrom("core_extensions")
+    .select(["commit_oid", "version", "status"])
+    .where("id", "=", id)
+    .executeTakeFirst();
   return row ? { commit: row.commit_oid, version: row.version, status: row.status } : null;
 }
 

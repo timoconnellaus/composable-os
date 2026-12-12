@@ -8,7 +8,7 @@
 //
 // One statement per OBJECTS_PER_STATEMENT objects, each object costing two bound variables (the
 // Person id, twice); state names and object names are the registry's own, written as literals.
-// Each object's count is a column of one row, not a term of a compound SELECT: D1 limits a
+// Each object's count is a column of one row, not a term of a compound SELECT: SQLite limited a
 // compound's terms (as me.portal's reads, stage 48 step 7 found it with many packs installed).
 import { sql } from "kysely";
 import { listObjects } from "../fields/index.ts";

@@ -11,8 +11,21 @@
     "x.rostering.offer",
     "x.rostering.markNotWorked"
   ],
-  "files": ["week.tsx", "assign.tsx", "LICENSE"],
-  "dependsOn": ["ui-badge", "ui-button", "ui-input", "ui-item", "ui-hooks", "ui-field"],
+  "files": ["week.tsx", "assign.tsx", "parts.tsx", "week-view.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-badge",
+    "ui-button",
+    "ui-field",
+    "ui-hooks",
+    "ui-input",
+    "ui-item",
+    "ui-page-layout",
+    "ui-schedule",
+    "ui-separator",
+    "ui-toggle-group",
+    "ui-utils",
+    "ui-week"
+  ],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

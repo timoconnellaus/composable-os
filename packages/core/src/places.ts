@@ -14,12 +14,17 @@
 //   as packs do): Today, Inbox, People and Organisations first, then the packs' places, then
 //   Payments, Reports and Settings.
 // - A place left with no tab is dropped.
+// - With slices (stage 86 Part B, ADR 1080), `buildSlices` groups the caller's places: the landing
+//   place (Today), each slice with the places the caller has in it (a slice with none is dropped),
+//   and the places across every slice. A place the product puts in no slice (one an addition
+//   brought) is a slice of its own, after the product's (ADR 1002: an addition only adds).
 import {
   CORE_PAGES,
   type CorePageId,
   type Menu,
   type PlaceItem,
   placeForSuggestion,
+  sliceOfPlace,
   tabItems,
 } from "@composable-os/products";
 import { placeLabel } from "@composable-os/sdk";
@@ -167,6 +172,7 @@ export const NEUTRAL_PLACE_ICONS: Readonly<Record<string, string>> = Object.free
   team: "contact",
   equipment: "wrench",
   website: "globe",
+  screens: "monitor",
   payments: "credit-card",
   reports: "chart-column",
   settings: "settings",
@@ -339,6 +345,14 @@ export function buildSettings(
   offers: readonly SettingsOffer[],
 ): PlaceSettings[] {
   const filed = new Map<string, string>();
+  const slices = preset?.slices ?? [];
+  /** In a menu with slices, a place's settings are its slice's (stage 86 Part B). */
+  const grouped = (key: string): string => {
+    if (!preset || !slices.length) return key;
+    if (slices.some((s) => s.key === key)) return key;
+    const at = sliceOfPlace(preset, key);
+    return at && at !== "across" && at !== "landing" ? at : key;
+  };
   for (const [key, held] of Object.entries(preset?.settings ?? {})) {
     for (const pack of held.packs ?? []) filed.set(`settings:${pack}`, key);
     for (const list of held.lists ?? []) filed.set(`list:${list}`, key);
@@ -351,7 +365,7 @@ export function buildSettings(
         ? (placeForSuggestion(preset, offer.suggests) ?? offer.suggests)
         : offer.suggests
       : GENERAL_SETTINGS_PLACE;
-    const key = filed.get(id) ?? suggested;
+    const key = filed.get(id) ?? grouped(suggested);
     const list = byPlace.get(key) ?? [];
     list.push(offer.entry);
     byPlace.set(key, list);
@@ -359,9 +373,10 @@ export function buildSettings(
   const presetPlaces = preset?.places ?? [];
   // The business as a whole comes first (General), then the places in the preset's order.
   const general = byPlace.has(GENERAL_SETTINGS_PLACE) ? [GENERAL_SETTINGS_PLACE] : [];
-  const known = presetPlaces
-    .map((p) => p.key)
-    .filter((k) => byPlace.has(k) && k !== GENERAL_SETTINGS_PLACE);
+  // Slices first, in their order, then the places (across every slice) in theirs.
+  const known = [
+    ...new Set([...slices.map((s) => s.key), ...presetPlaces.map((p) => p.key)]),
+  ].filter((k) => byPlace.has(k) && k !== GENERAL_SETTINGS_PLACE);
   const rest = neutralOrder(
     [...byPlace.keys()].filter((k) => !known.includes(k) && k !== GENERAL_SETTINGS_PLACE),
     new Map(),
@@ -371,7 +386,9 @@ export function buildSettings(
     label:
       key === GENERAL_SETTINGS_PLACE
         ? "General"
-        : (presetPlaces.find((p) => p.key === key)?.label ?? placeLabel(key)),
+        : (slices.find((s) => s.key === key)?.label ??
+          presetPlaces.find((p) => p.key === key)?.label ??
+          placeLabel(key)),
     // A pack's settings are edited on the place's own page of Your business (step 11), never
     // under the list of what is installed.
     entries: (byPlace.get(key) ?? [])
@@ -381,4 +398,101 @@ export function buildSettings(
       // A pack's own settings first, then core's set-up pages, then the set-up lists.
       .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.label.localeCompare(b.label)),
   }));
+}
+
+/** One slice of the caller's menu (stage 86 Part B, ADR 1080). */
+export interface MySlice {
+  key: string;
+  /** Its link's words across the top. */
+  label: string;
+  icon: string | null;
+  /** The caller's places in it, by key, in the menu's order: at least one. */
+  places: string[];
+  /** Settings → Your business at this slice's group, when the caller has one; else null. */
+  settingsRoute: string | null;
+  /** The words of the link to it, the last entry of the slice's menu ("Class settings"). */
+  settingsLabel: string;
+  /** The packs whose screens and lists its places hold: what a Today item's dot is for. */
+  packs: string[];
+}
+
+export interface MySlices {
+  /** The place everyone lands on (Today), when the caller has it; null with no slices. */
+  landing: string | null;
+  /** The caller's slices, in the product's order, then any an addition brought. */
+  slices: MySlice[];
+  /** The caller's places across every slice (People, Payments, Reports, Settings). */
+  across: string[];
+}
+
+/** The pack a part comes from (`bookings/desk`, `shop.item@stock`), or null for core's own. */
+function packOfPart(part: PlacePart): string | null {
+  if (part.kind === "core") return null;
+  const pack = part.ref.split(/[./]/)[0] ?? "";
+  return pack && pack !== "core" ? pack : null;
+}
+
+/**
+ * The caller's places grouped into the product's slices (stage 86 Part B): the landing place,
+ * each slice holding at least one of the caller's places, and the places across. A menu with no
+ * slices gives none: the places are the menu, as before. Pure, so the grouping is tested without
+ * a database; `settings` is `buildSettings`'s answer for the same caller.
+ */
+export function buildSlices(
+  preset: Menu | null,
+  places: readonly MyPlace[],
+  settings: readonly PlaceSettings[],
+): MySlices {
+  if (!preset?.slices?.length) return { landing: null, slices: [], across: [] };
+  const mine = new Map(places.map((p) => [p.key, p]));
+  const placed = new Set<string>();
+  const slices: MySlice[] = [];
+  const sliceOf = (
+    key: string,
+    label: string,
+    icon: string | null,
+    keys: string[],
+    settingsLabel?: string,
+  ): MySlice => {
+    const held = keys.map((k) => mine.get(k)).filter((p): p is MyPlace => p !== undefined);
+    const packs = new Set<string>();
+    for (const place of held) {
+      for (const tab of place.tabs) {
+        for (const part of tab.parts) {
+          const pack = packOfPart(part);
+          if (pack) packs.add(pack);
+        }
+      }
+    }
+    return {
+      key,
+      label,
+      icon,
+      places: held.map((p) => p.key),
+      settingsRoute: settings.some((g) => g.place === key) ? `/settings/business/${key}` : null,
+      settingsLabel: settingsLabel ?? `${label} settings`,
+      packs: [...packs].sort(),
+    };
+  };
+  // In the role's menu's order (`buildPlaces`), within each slice.
+  const order = places.map((p) => p.key);
+  for (const slice of preset.slices) {
+    const keys = order.filter((k) => slice.places.includes(k));
+    for (const k of keys) placed.add(k);
+    if (keys.length === 0) continue;
+    slices.push(sliceOf(slice.key, slice.label, slice.icon, keys, slice.settingsLabel));
+  }
+  const landing = preset.landing && mine.has(preset.landing) ? preset.landing : null;
+  if (landing) placed.add(landing);
+  const across = order.filter((k) => preset.across?.includes(k));
+  for (const k of across) placed.add(k);
+  // What the product puts in no slice (an addition's place): a slice of its own, after the rest.
+  const taken = new Set(slices.map((s) => s.key));
+  for (const place of places) {
+    if (placed.has(place.key)) continue;
+    const key = taken.has(place.key) ? `${place.key}Added` : place.key;
+    taken.add(key);
+    slices.push(sliceOf(key, place.label, place.icon, [place.key]));
+  }
+  return { landing, slices, across };
 }

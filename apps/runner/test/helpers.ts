@@ -1,4 +1,4 @@
-// Helpers for runtime tests: real D1, the real extension workspace DO and Worker Loader.
+// Helpers for runtime tests: real Postgres, the real extension workspace DO and Worker Loader.
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -9,11 +9,11 @@ import {
   newId,
   type OutsideInvocationContext,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { automationHost } from "../src/automations/host.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
+import { rawSql, statementsDuring } from "./database.ts";
 
-export const db = createCrmDb(env.DB);
+export const db = env.DB;
 export const host = extensionHost(env);
 
 let counter = 0;
@@ -26,11 +26,13 @@ export async function createAdmin(): Promise<ActingUser> {
   const id = newId("user");
   const email = `${unique("admin")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
-    .bind(id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    id,
+    email,
+    now,
+    now,
+  );
   return { id, email, name: "Admin", role: "admin" };
 }
 
@@ -52,11 +54,14 @@ export async function newCustomer(
   )) as { id: string };
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { principal: { kind: "customer", customerId, personId: person.id }, email };
 }
 
@@ -77,7 +82,7 @@ export async function refusal(call: Promise<unknown>) {
 /** A staff user with the member role. */
 export async function createMember(): Promise<ActingUser> {
   const user = await createAdmin();
-  await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(user.id).run();
+  await rawSql.run("UPDATE core_user SET role = 'member' WHERE id = ?", user.id);
   return { ...user, role: "member" };
 }
 
@@ -118,17 +123,17 @@ export async function extensionRow(id: string) {
 }
 
 export async function auditFor(operation: string, userId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    actor: string;
+    outcome: string;
+    user_id: string;
+    origin: string;
+    error: string | null;
+  }>(
     "SELECT actor, outcome, user_id, origin, error FROM core_audit WHERE operation = ? AND user_id = ? ORDER BY at, id",
-  )
-    .bind(operation, userId)
-    .all<{
-      actor: string;
-      outcome: string;
-      user_id: string;
-      origin: string;
-      error: string | null;
-    }>();
+    operation,
+    userId,
+  );
   return results;
 }
 
@@ -152,26 +157,41 @@ export default defineExtension({
   };
 }
 
-/** How many statements `call` prepares against D1 (each is one query), and "ok" or its refusal. */
+/** How many statements `call` runs (each is one query, on either run), and "ok" or its refusal. */
 export async function queriesOf(
   call: () => Promise<unknown>,
 ): Promise<{ queries: number; outcome: string }> {
-  const d1 = env.DB as unknown as { prepare: (...a: unknown[]) => unknown };
-  const prepare = d1.prepare.bind(d1);
-  let queries = 0;
-  d1.prepare = (...a: unknown[]) => {
-    queries++;
-    return prepare(...a);
-  };
-  try {
-    const outcome = await call().then(
+  let outcome = "";
+  const statements = await statementsDuring(async () => {
+    outcome = await call().then(
       () => "ok",
       (e: { code?: string }) => String(e.code),
     );
-    return { queries, outcome };
-  } finally {
-    d1.prepare = prepare;
+  });
+  return { queries: statements.length, outcome };
+}
+
+/**
+ * `queriesOf` for a read whose statements cannot be counted on a handle of its own (an extension
+ * tool's reads, which the runner's host makes over `env.DB` itself): the file's handle also carries
+ * whatever runs beside the call, such as an automation run that a record event queued earlier
+ * starts (the queue delivers it within seconds), and a single reading can catch one. Reads until
+ * two readings in a row agree and returns that one, so `call` must be safe to repeat. Where the
+ * call takes a `db`, count on `meterDatabase()`'s handle instead (today.test.ts).
+ */
+export async function steadyQueriesOf(
+  call: () => Promise<unknown>,
+  tries = 6,
+): Promise<{ queries: number; outcome: string }> {
+  let last = await queriesOf(call);
+  const readings = [last.queries];
+  for (let i = 1; i < tries; i++) {
+    const next = await queriesOf(call);
+    readings.push(next.queries);
+    if (next.outcome === last.outcome && next.queries === last.queries) return next;
+    last = next;
   }
+  throw new Error(`No two readings in a row agreed: ${readings.join(", ")} statements`);
 }
 
 /** Calls an operation in `ctx`, staff or outside, and returns its output as `T`. */

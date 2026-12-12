@@ -21,15 +21,16 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ApiEnv } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
 import { handleStaffFeed, type StaffFeedEnv } from "../src/server/http/staffing-feed.ts";
+import { rawSql } from "./database.ts";
 import { testEnv, unique } from "./mcp-helpers.ts";
 
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const ext = `feedroute${Date.now().toString(36)}`;
 const DUTY = `${ext}.duty`;
 const KIND = `${ext}.kind`;
@@ -125,18 +126,23 @@ const newToken = () => {
 
 async function person(name: string, role: "admin" | "member" = "member"): Promise<Person> {
   const id = newId("user");
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(id, name, `${unique("feed")}@example.com`, NOW, NOW)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, id).run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    id,
+    name,
+    `${unique("feed")}@example.com`,
+    NOW,
+    NOW,
+  );
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, id);
   const token = newToken();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_staff_feed (account_id, token_hash, tool, created_at) VALUES (?, ?, ?, ?)",
-  )
-    .bind(id, await sha256(token), `x.${ext}.feedRotate`, NOW)
-    .run();
+    id,
+    await sha256(token),
+    `x.${ext}.feedRotate`,
+    NOW,
+  );
   return { id, name, token };
 }
 
@@ -195,11 +201,14 @@ beforeAll(async () => {
   await applyPlan((statements) => db.batch(statements), plan);
   await refreshSchemaRegistry(db.query);
   const admin = await person("Admin Fixture", "admin");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, NOW, NOW)
-    .run();
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    NOW,
+    NOW,
+  );
   sam = await person("Sam Fixture");
   ann = await person("Ann Fixture");
   const ctx = {
@@ -274,9 +283,11 @@ describe("the feed (criterion 9)", () => {
     expect(lines).toContain("DTSTAMP:20260617T090000Z");
     expect(lines.some((l) => l.startsWith("LAST-MODIFIED"))).toBe(false);
     const table = objectTableOf(DUTY) as string;
-    await env.DB.prepare(`UPDATE ${table} SET updated_at = ? WHERE id = ?`)
-      .bind("2026-06-14T23:59:00.000Z", samDuty)
-      .run();
+    await rawSql.run(
+      `UPDATE ${table} SET updated_at = ? WHERE id = ?`,
+      "2026-06-14T23:59:00.000Z",
+      samDuty,
+    );
     expect(await (await get(path(sam.token))).text()).toBe(before);
   });
 
@@ -291,11 +302,13 @@ describe("the feed (criterion 9)", () => {
 describe("a token that opens nothing (criterion 9)", () => {
   it("made-up, malformed, rotated, revoked and a deactivated person's: one identical 404", async () => {
     const rotatedFrom = (await person("Rae Fixture")).token;
-    await env.DB.prepare("UPDATE core_staff_feed SET token_hash = ? WHERE token_hash = ?")
-      .bind(await sha256(newToken()), await sha256(rotatedFrom))
-      .run();
+    await rawSql.run(
+      "UPDATE core_staff_feed SET token_hash = ? WHERE token_hash = ?",
+      await sha256(newToken()),
+      await sha256(rotatedFrom),
+    );
     const revoked = await person("Rev Fixture");
-    await env.DB.prepare("DELETE FROM core_staff_feed WHERE account_id = ?").bind(revoked.id).run();
+    await rawSql.run("DELETE FROM core_staff_feed WHERE account_id = ?", revoked.id);
     const left = await person("Lee Fixture");
     await invokeByName(
       "user.deactivate",
@@ -392,10 +405,10 @@ describe("the token is never logged", () => {
     await get(path(newToken()));
     const broken = feedEnv({
       DB: {
-        prepare: () => {
-          throw new Error(`D1 failed for ${sam.token}`);
+        get query(): never {
+          throw new Error(`The database failed for ${sam.token}`);
         },
-      } as unknown as D1Database,
+      } as unknown as CrmDb,
     });
     const failed = await get(path(sam.token), { env: broken });
     expect(failed.status).toBe(503);

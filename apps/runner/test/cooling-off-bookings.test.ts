@@ -4,7 +4,7 @@
 // business's (`cancelled_by_us`), its place freed so the waiting list moves people in as usual, and
 // the member's own place on a waiting list it would pay for goes too (one naming it, or naming
 // nothing when they hold nothing else live). The end's own batch releases none (ADR 0647, rule F):
-// the minute cron's steps do, 15 at a time and one step a minute tick, every batch well under D1's
+// the minute cron's steps do, 15 at a time and one step a minute tick, every batch well under the
 // 1,000 statements. Every name and figure is invented.
 import { env, exports } from "cloudflare:workers";
 import {
@@ -16,12 +16,15 @@ import {
   runCoolOffSweep,
   runWaitlistDue,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { minuteTick } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { minuteTick } from "../src/runner.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 const integrations = integrationRuntime(env);
 const runner = exports.default as unknown as {
@@ -165,7 +168,7 @@ async function givePass(who: CustomerPrincipal, uses = 5, validDays = 60): Promi
 let yoga: string;
 let unlimited: string;
 
-// Every D1 batch the Worker sends, by size, while a probe watches.
+// Every database batch the Worker sends, by size, while a probe watches.
 const batches: number[] = [];
 const failures: string[] = [];
 let watching = false;
@@ -209,7 +212,7 @@ beforeAll(async () => {
   );
   const original = env.DB.batch.bind(env.DB);
   // biome-ignore lint/suspicious/noExplicitAny: a probe's instrument.
-  (env.DB as any).batch = async (statements: D1PreparedStatement[]) => {
+  (env.DB as any).batch = async (statements: Parameters<typeof original>[0]) => {
     if (watching) batches.push(statements.length);
     try {
       return await original(statements);
@@ -221,11 +224,10 @@ beforeAll(async () => {
 }, 120_000);
 
 async function subscriptionOf(personId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ id: string; state: string }>(
     "SELECT id, state FROM core_subscription WHERE holder_person_id = ? ORDER BY created_at DESC",
-  )
-    .bind(personId)
-    .first<{ id: string; state: string }>();
+    personId,
+  );
 }
 
 async function coolOffWith(n: number, extras = false) {
@@ -268,11 +270,10 @@ async function coolOffWith(n: number, extras = false) {
     async () =>
       expect(
         (
-          await env.DB.prepare(
+          await rawSql.first<{ state: string }>(
             "SELECT state FROM core_subscription_cool_off WHERE subscription_id = ?",
+            sub?.id,
           )
-            .bind(sub?.id)
-            .first<{ state: string }>()
         )?.state,
       ).toBe("ended"),
     { timeout: 30_000 },
@@ -280,21 +281,19 @@ async function coolOffWith(n: number, extras = false) {
   const endBatch = Math.max(0, ...batches);
   // The minute cron's follow-ups, until nothing is left to release.
   for (let i = 0; i < 10; i += 1) {
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ release_left: number }>(
       "SELECT release_left FROM core_subscription_cool_off WHERE subscription_id = ?",
-    )
-      .bind(sub?.id)
-      .first<{ release_left: number }>();
+      sub?.id,
+    );
     if (!left?.release_left) break;
     await runCoolOffSweep(db, { integrations });
   }
   watching = false;
   const states = await Promise.all(bookings.map(async (b) => (await get(BOOKING, b)).state));
-  const dues = await env.DB.prepare(
+  const dues = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_sellable_refund_due d JOIN core_order o ON o.id = d.order_id WHERE o.subscription_id = ?",
-  )
-    .bind(sub?.id)
-    .first<{ n: number }>();
+    sub?.id,
+  );
   return {
     sub: sub?.id as string,
     states,
@@ -326,7 +325,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     expect(out.endBatch).toBeLessThan(500);
   }, 180_000);
 
-  it("60 ahead: none in the end's batch, all by the steps after; every batch well under D1's limit", async () => {
+  it("60 ahead: none in the end's batch, all by the steps after; every batch well under the limit", async () => {
     const out = await coolOffWith(60);
     expect(out.failures).toEqual([]);
     expect(out.states.every((s) => s === "cancelled_by_us")).toBe(true);
@@ -358,11 +357,10 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       async () =>
         expect(
           (
-            await env.DB.prepare(
+            await rawSql.first<{ state: string }>(
               "SELECT state FROM core_subscription_cool_off WHERE subscription_id = ?",
+              sub?.id,
             )
-              .bind(sub?.id)
-              .first<{ state: string }>()
           )?.state,
         ).toBe("ended"),
       { timeout: 30_000 },
@@ -373,7 +371,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     expect((await get(BOOKING, namedPass)).state).toBe("waiting");
   }, 180_000);
 
-  it("four members cooling off at once, 31 ahead each: every whole minute tick stays under D1's 1,000 statements", async () => {
+  it("four members cooling off at once, 31 ahead each: every whole minute tick stays under 1,000 statements", async () => {
     const subs: string[] = [];
     for (let m = 0; m < 4; m += 1) {
       const who = await member(`tick${m}`);
@@ -389,58 +387,33 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       subs.push(sub?.id as string);
     }
     const states = async () =>
-      (
-        await env.DB.prepare(
-          `SELECT state, release_left, mail_state FROM core_subscription_cool_off WHERE subscription_id IN (${subs.map(() => "?").join(", ")})`,
-        )
-          .bind(...subs)
-          .all<{ state: string; release_left: number; mail_state: string | null }>()
-      ).results;
+      await rawSql.all<{
+        state: string;
+        release_left: number | boolean;
+        mail_state: string | null;
+      }>(
+        `SELECT state, release_left, mail_state FROM core_subscription_cool_off WHERE subscription_id IN (${subs.map(() => "?").join(", ")})`,
+        ...subs,
+      );
     await vi.waitFor(
       async () => expect((await states()).every((r) => r.state === "ended")).toBe(true),
       { timeout: 60_000 },
     );
     // Every statement the scheduled invocation sends, batch statements included.
-    let queries = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(st, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(st.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") queries += 1;
-                  const value = Reflect.get(st, p);
-                  return typeof value === "function" ? value.bind(st) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (statements: D1PreparedStatement[]) => {
-            queries += statements.length;
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    const meter = meterStatements();
     const ticks: number[] = [];
     for (let n = 0; n < 20; n += 1) {
-      queries = 0;
-      const out = await minuteTick({ ...env, DB: metered }, new Date());
-      ticks.push(queries);
+      meter.reset();
+      const out = await minuteTick({ ...env, DB: meter.db }, new Date());
+      ticks.push(meter.statements.length);
       expect(out.orders?.coolingOff?.releases ?? 0).toBeLessThanOrEqual(1);
       const rows = await states();
-      if (rows.every((r) => r.release_left === 0 && r.mail_state !== "due")) break;
+      if (rows.every((r) => !flag(r.release_left) && r.mail_state !== "due")) break;
     }
     const left = await states();
-    expect(left.every((r) => r.release_left === 0)).toBe(true);
+    expect(left.every((r) => !flag(r.release_left))).toBe(true);
     console.log("cooling off: statements a whole minute tick", { ticks, max: Math.max(...ticks) });
-    // Measured 499 (ADR 0647): kept well under D1's 1,000, so a busy minute has room.
+    // Measured 499 (ADR 0647): kept well under 1,000, so a busy minute has room.
     expect(Math.max(...ticks)).toBeLessThan(700);
   }, 600_000);
 });

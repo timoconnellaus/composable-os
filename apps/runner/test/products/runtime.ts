@@ -28,6 +28,7 @@ import type {
 import { automationHost } from "../../src/automations/host.ts";
 import { shippedExtensions } from "../../src/extensions/shipped-list.ts";
 import { integrationRuntime } from "../../src/integrations/runtime.ts";
+import { rawSql } from "../database.ts";
 import { db, host, unique } from "../helpers.ts";
 
 /** The extension host of a deployment whose product lists `packs`. */
@@ -64,9 +65,10 @@ export function harnessRuntime(): HarnessRuntime {
   });
   /** The account as the pipeline reads it now (its role changes with a pack role). */
   async function acting(handle: StaffHandle): Promise<ActingUser> {
-    const row = await env.DB.prepare("SELECT id, name, email, role FROM core_user WHERE id = ?")
-      .bind(handle.id)
-      .first<ActingUser>();
+    const row = await rawSql.first<ActingUser>(
+      "SELECT id, name, email, role FROM core_user WHERE id = ?",
+      handle.id,
+    );
     if (!row) throw new Error(`No user ${handle.id}`);
     return row;
   }
@@ -89,17 +91,21 @@ export function harnessRuntime(): HarnessRuntime {
     dryRunSetup: (product) => dryRunProductSetup({ db, product, extensionHost }),
     runSetup: (product) => runProductSetup({ db, product, extensionHost }),
     async ledger(product) {
-      const { results } = await env.DB.prepare(
+      const results = await rawSql.all<{
+        key: string;
+        kind: string;
+        state: string;
+        made: { id?: string | null } | null;
+      }>(
         "SELECT key, kind, state, made FROM core_product_setup WHERE product = ? ORDER BY key",
-      )
-        .bind(product)
-        .all<{ key: string; kind: string; state: string; made: string | null }>();
+        product,
+      );
       return results.map(
         (r): LedgerRow => ({
           key: r.key,
           kind: r.kind,
           state: r.state,
-          id: (JSON.parse(r.made ?? "null") as { id?: string | null } | null)?.id ?? null,
+          id: r.made?.id ?? null,
         }),
       );
     },
@@ -107,11 +113,15 @@ export function harnessRuntime(): HarnessRuntime {
       const id = newId("user");
       const email = `${unique("staff")}@example.com`;
       const now = new Date().toISOString();
-      await env.DB.prepare(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-      )
-        .bind(id, name, email, now, now, role)
-        .run();
+      await rawSql.run(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+        id,
+        name,
+        email,
+        now,
+        now,
+        role,
+      );
       return { id, name };
     },
     async customerAccount(by, label) {
@@ -124,11 +134,14 @@ export function harnessRuntime(): HarnessRuntime {
       )) as { id: string };
       const customerId = `cus_${tag}`;
       const now = new Date().toISOString();
-      await env.DB.prepare(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-      )
-        .bind(customerId, person.id, email, now, now)
-        .run();
+      await rawSql.run(
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+        customerId,
+        person.id,
+        email,
+        now,
+        now,
+      );
       return { personId: person.id, customerId, email };
     },
     async callAsStaff(as, op, input, at) {

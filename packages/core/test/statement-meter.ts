@@ -1,44 +1,27 @@
-// What a call runs on D1: every statement's bound variables. The local runtime enforces neither
-// D1's 1,000 statements per invocation nor, for every statement shape, its 100 bound variables per
-// statement, so a test that must stay inside them counts them through this binding.
-
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// What a call runs: every statement's bound variables. The local runtime enforces neither the
+// 1,000 statements per invocation nor, for every statement shape, its 100 bound variables per
+// statement, so a test that must stay inside them counts them through this handle.
+//
+// Stage 67 step 5: a view of the run's own meter (`meterDatabase`, ./database-meter.ts), so a test
+// that uses it runs on Postgres. New tests use `meterDatabase()` itself.
+import type { CrmDb } from "@composable-os/db";
+import { meterDatabase } from "./database.ts";
 
 export interface StatementMeter {
   /** The database to hand to `context(…, { db })`: every statement through it is counted. */
-  db: ReturnType<typeof createCrmDb>;
+  db: CrmDb;
   /** Bound variables of each statement run since the last reset, in order. */
   readonly bound: readonly number[];
   reset(): void;
 }
 
-export function meterStatements(binding: D1Database = env.DB): StatementMeter {
-  let bound: number[] = [];
-  const counted = new Proxy(binding, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          const bind = statement.bind.bind(statement);
-          statement.bind = (...values: unknown[]) => {
-            bound.push(values.length);
-            return bind(...values);
-          };
-          return statement;
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+export function meterStatements(): StatementMeter {
+  const meter = meterDatabase();
   return {
-    db: createCrmDb(counted),
+    db: meter.db,
     get bound() {
-      return bound;
+      return meter.bound;
     },
-    reset() {
-      bound = [];
-    },
+    reset: () => meter.reset(),
   };
 }

@@ -6,14 +6,20 @@
 // A screen's code is built into the admin (screens-plugin.ts) as one chunk each, loaded when it
 // is opened. It is given its pack's hooks over the staff client (#/lib/staff-client: the host's
 // HTTP surface on this origin, with the staff session) and nothing from the shell but its record's
-// id. Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
+// id and its links (where its pack's screens and a record's page are, stage 96 step 7). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
-import { SCREENS } from "virtual:cos-screens";
-import type { HookCalls } from "@composable-os/client";
+import { OWN_HEADER, SCREENS } from "virtual:cos-screens";
+import type { HookCalls, ScreenLinks } from "@composable-os/client";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouteContext } from "@tanstack/react-router";
+import {
+  type QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useNavigate, useRouteContext } from "@tanstack/react-router";
 import { TriangleAlertIcon } from "lucide-react";
 import {
   Component,
@@ -31,23 +37,34 @@ export { NotFoundPage } from "#/components/not-found";
 import type { CoreOutput } from "@composable-os/core";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
+import { readCached } from "#/lib/query";
+import { recordHref } from "#/lib/schema";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
 export type MyScreen = MyScreens[number];
 
-/** The screens the host lets the signed-in person open (`screens.mine`). */
 /**
  * The screens the host lets the signed-in person open (`screens.mine`), keyed by the account, so
- * another account signed in on the same page never sees this one's list.
+ * another account signed in on the same page never sees this one's list. Kept for minutes and
+ * asked again after a write that can change it (SHELL_WRITES, lib/query.ts) or a refusal (below).
  */
+export function myScreensQuery(userId: string) {
+  return queryOptions({
+    queryKey: [...MY_SCREENS_KEY, userId],
+    queryFn: () => callOp("screens.mine", {}),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** The cached `screens.mine`, else the call (refreshed in the background once stale). */
+export function readMyScreens(client: QueryClient, userId: string) {
+  return readCached(client, myScreensQuery(userId));
+}
+
 export function useMyScreens() {
   const { user } = useRouteContext({ from: "/_app" });
-  return useQuery({
-    queryKey: [...MY_SCREENS_KEY, user.id],
-    queryFn: () => callOp("screens.mine", {}),
-    staleTime: 60_000,
-  });
+  return useQuery(myScreensQuery(user.id));
 }
 
 /** Every account's `screens.mine` (the key's prefix). */
@@ -92,6 +109,52 @@ type Loaded = {
 };
 
 /**
+ * Each screen's code once loaded, by `<pack>/<key>`: the route's loader starts the load on hover
+ * (`preloadScreen`), so the screen opens with its code already here rather than after it mounts.
+ * Only code is kept; a screen's data is still forgotten when it closes (`forgetScreen`).
+ */
+const loadedScreens = new Map<string, Loaded | ComponentType>();
+const loadingScreens = new Map<string, Promise<Loaded | ComponentType | null>>();
+
+function loadScreenCode(pack: string, key: string): Promise<Loaded | ComponentType | null> {
+  const scope = `${pack}/${key}`;
+  const held = loadedScreens.get(scope);
+  if (held) return Promise.resolve(held);
+  const loading = loadingScreens.get(scope);
+  if (loading) return loading;
+  const core = pack === "core" && Object.hasOwn(CORE_SCREENS, key) ? CORE_SCREENS[key] : undefined;
+  const pending: Promise<Loaded | ComponentType | null> = core
+    ? core()
+    : SCREENS[scope]
+      ? SCREENS[scope]().then((module) =>
+          typeof module.Component === "function" && typeof module.createHooks === "function"
+            ? {
+                Component: module.Component as Loaded["Component"],
+                createHooks: module.createHooks as Loaded["createHooks"],
+                calls: module.calls,
+              }
+            : null,
+        )
+      : Promise.resolve(null);
+  const done = pending
+    .then((loaded) => {
+      if (loaded) loadedScreens.set(scope, loaded);
+      return loaded;
+    })
+    .finally(() => loadingScreens.delete(scope));
+  loadingScreens.set(scope, done);
+  return done;
+}
+
+/** Starts loading a screen's code (a route loader, on hover); a failure shows when it opens. */
+export function preloadScreen(pack: string, key: string): Promise<void> {
+  return loadScreenCode(pack, key).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/**
  * Core's own staff screens (`pack: "core"`, `CORE_SCREENS` in screens.mine): the admin's own
  * components, each a chunk of its own, given nothing from the shell. Stage 44 step 6: Sign at
  * the desk.
@@ -105,20 +168,30 @@ const CORE_SCREENS: Readonly<Record<string, () => Promise<ComponentType>>> = {
 export const isBuiltScreen = (pack: string, key: string) =>
   pack === "core" ? Object.hasOwn(CORE_SCREENS, key) : `${pack}/${key}` in SCREENS;
 
+/**
+ * Whether a pack's screen draws its own page header (a view from its design, built with `--page`):
+ * its page then draws none, so the page has one title (screens-plugin.ts reads it from the block).
+ */
+export const drawsOwnHeader = (pack: string, key: string) =>
+  pack !== "core" && OWN_HEADER.includes(`${pack}/${key}`);
+
 /** One of core's screens, loaded when shown, in the same boundary as a pack's. */
 function CoreScreenView({ screen }: { screen: MyScreen }) {
-  const [View, setView] = useState<ComponentType | null>(null);
+  const [View, setView] = useState<ComponentType | null>(
+    () => (loadedScreens.get(`core/${screen.key}`) as ComponentType | undefined) ?? null,
+  );
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    const load = Object.hasOwn(CORE_SCREENS, screen.key) ? CORE_SCREENS[screen.key] : undefined;
-    if (!load) {
+    if (!Object.hasOwn(CORE_SCREENS, screen.key)) {
       setFailed(true);
       return;
     }
-    load()
+    loadScreenCode("core", screen.key)
       .then((component) => {
-        if (live) setView(() => component);
+        if (!live) return;
+        if (component) setView(() => component as ComponentType);
+        else setFailed(true);
       })
       .catch(() => {
         if (live) setFailed(true);
@@ -154,39 +227,88 @@ function CoreScreenView({ screen }: { screen: MyScreen }) {
 export function ScreenView({
   screen,
   recordId,
+  viewer,
 }: {
   screen: MyScreen;
-  /** The record a record screen is shown on; absent when opened from the navigation. */
+  /**
+   * The record a record screen is shown on, or the one of its own records another screen has open
+   * (`?record=`); absent when opened from the navigation.
+   */
   recordId?: string;
+  /** Who is reading, for a screen drawn differently by role (Today's classes); not a permission. */
+  viewer?: ScreenViewer;
 }) {
   if (screen.pack === "core") return <CoreScreenView screen={screen} />;
-  return <PackScreenView screen={screen} {...(recordId ? { recordId } : {})} />;
+  return (
+    <PackScreenView
+      screen={screen}
+      {...(recordId ? { recordId } : {})}
+      {...(viewer ? { viewer } : {})}
+    />
+  );
 }
 
-function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: string }) {
+/**
+ * Whose screen it is, as a screen drawn for its reader takes it (Today's classes): the owner (an
+ * admin), a coach (the fixed `staffmember` role), or other staff. The app says so from the
+ * signed-in account; what each may read is still the host's: this only picks the view.
+ */
+export type ScreenViewer = "owner" | "coach" | "staff";
+
+/** Whose screen it is, from the signed-in account: its fixed pack role, else whether an admin. */
+export function viewerOf(packRole: string | null, isAdmin: boolean): ScreenViewer {
+  if (packRole) return packRole.endsWith(".staffmember") ? "coach" : "staff";
+  return isAdmin ? "owner" : "staff";
+}
+
+function PackScreenView({
+  screen,
+  recordId,
+  viewer,
+}: {
+  screen: MyScreen;
+  recordId?: string;
+  viewer?: ScreenViewer;
+}) {
   const scope = `${screen.pack}/${screen.key}`;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  // Wherever it is shown (its own page, a place's part), a screen drawn for its reader is told who.
+  const context = useRouteContext({ from: "/_app" });
+  const reader = viewer ?? viewerOf(context.packRole?.name ?? null, context.isAdmin);
+  const [loaded, setLoaded] = useState<Loaded | null>(
+    () => (loadedScreens.get(scope) as Loaded | undefined) ?? null,
+  );
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const links = useMemo<ScreenLinks>(
+    () => ({
+      screen: (key, record) =>
+        `/s/${screen.pack}/${key}${record ? `?record=${encodeURIComponent(record)}` : ""}`,
+      record: recordHref,
+      list: (object) =>
+        object === "person"
+          ? "/people"
+          : object === "organisation"
+            ? "/organisations"
+            : `/x/${object}`,
+      go: (href) => void navigate({ to: href }),
+    }),
+    [screen.pack, navigate],
+  );
   useEffect(() => {
     let live = true;
-    const load = SCREENS[scope];
-    if (!load) {
+    if (!SCREENS[scope]) {
       setFailed(true);
       return;
     }
-    load()
+    loadScreenCode(screen.pack, screen.key)
       .then((module) => {
         if (!live) return;
-        if (typeof module.Component !== "function" || typeof module.createHooks !== "function") {
+        if (!module) {
           setFailed(true);
           return;
         }
-        setLoaded({
-          Component: module.Component as Loaded["Component"],
-          createHooks: module.createHooks as Loaded["createHooks"],
-          calls: module.calls,
-        });
+        setLoaded(module as Loaded);
       })
       .catch(() => {
         if (live) setFailed(true);
@@ -194,7 +316,7 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
     return () => {
       live = false;
     };
-  }, [scope]);
+  }, [scope, screen.pack, screen.key]);
   // What the screen read and sent is held no longer than it is open.
   useEffect(() => () => forgetScreen(queryClient, scope), [queryClient, scope]);
   const hooks = useMemo(
@@ -228,7 +350,11 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
   const Screen = loaded.Component;
   const props: Record<string, unknown> = { [screen.pack]: hooks };
-  if (screen.record && recordId) props[screen.record.as] = recordId;
+  // A record screen takes its record as the prop it declares; another screen, the one of its own
+  // records it has open (`?record=`, the builder's program), as `recordId`.
+  if (recordId) props[screen.record?.as ?? "recordId"] = recordId;
+  props.viewer = reader;
+  props.links = links;
   return (
     <ScreenBoundary label={screen.label}>
       <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>
@@ -257,4 +383,23 @@ export function useEditingScreen(
   if (tab) return { label: tab.label, tab: `s:${tab.pack}.${tab.key}` };
   const page = built.find((s) => s.place && !s.record && s.writes.includes(object));
   return page ? { label: page.label, route: page.route } : null;
+}
+
+/**
+ * The screen that is the page of `object`'s records (ADR 1260), when the signed-in person may
+ * open it and this build holds it: a link to a record of the object opens that screen on it
+ * (`<route>?record=<id>`) in place of the generic record page.
+ */
+export function useRecordPageScreen(object: string): {
+  isPending: boolean;
+  screen: { label: string; route: string } | null;
+} {
+  const mine = useMyScreens();
+  const screen = (mine.data?.screens ?? []).find(
+    (s) => s.page?.object === object && isBuiltScreen(s.pack, s.key),
+  );
+  return {
+    isPending: mine.isPending,
+    screen: screen ? { label: screen.label, route: screen.route } : null,
+  };
 }

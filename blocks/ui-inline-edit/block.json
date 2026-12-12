@@ -1,0 +1,18 @@
+{
+  "name": "ui-inline-edit",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "inline-edit.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-hooks",
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0"
+  }
+}

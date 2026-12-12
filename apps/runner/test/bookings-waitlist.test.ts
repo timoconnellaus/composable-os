@@ -31,6 +31,7 @@ import {
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -133,11 +134,11 @@ const book = (who: CustomerPrincipal, classId: string, extra: Record<string, unk
   run<BookOut>("x.bookings.book", { classId, ...extra }, as(who));
 
 async function counter(id: string) {
-  return env.DB.prepare(
+  return rawSql.first(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(CLASS, id)
-    .first();
+    CLASS,
+    id,
+  );
 }
 
 /** The fake provider's page: pay. */
@@ -315,11 +316,10 @@ describe("spending (step 4)", () => {
     const at = local(addDays(monday(2), 4), 10);
     const auto = await book(who, await klass(spin, at));
     expect(auto).toMatchObject({ result: "booked", holderId: membership });
-    const uses = await env.DB.prepare(
+    const uses = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_allowance_use WHERE record_id = ? AND returned_at IS NULL",
-    )
-      .bind(membership)
-      .first<{ n: number }>();
+      membership,
+    );
     expect(uses?.n).toBe(1);
     // They name the pass: it is the one spent.
     const named = await book(who, await klass(spin, local(addDays(monday(2), 4), 12)), {
@@ -373,8 +373,16 @@ describe("the waitlist (step 5)", () => {
       as(a),
     );
     expect(await counter(k)).toEqual({ places: 1, held: 1, taken: 0 });
-    const shown = await run<{ status: string }>("capacity.get", { object: CLASS, id: k }, guest);
+    const shown = await run<{ status: string; waitlist?: unknown }>(
+      "capacity.get",
+      { object: CLASS, id: k },
+      guest,
+    );
     expect(shown.status).toBe("sold_out");
+    // The public is told how many wait, never who, and when the waitlist stops (stage 96 step 7).
+    expect(shown.waitlist).toEqual({ waiting: 2, closesAt: expect.any(String) });
+    // Of how many (show: exact), and until when a place taken now is cancelled in time.
+    expect(shown).toMatchObject({ places: 1, requests: { cancel: expect.any(String) } });
     // Someone booking now joins the waitlist behind them.
     expect(await book(d, k)).toMatchObject({ result: "waiting", position: 3 });
 

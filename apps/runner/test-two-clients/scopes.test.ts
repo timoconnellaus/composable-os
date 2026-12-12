@@ -25,7 +25,6 @@ import {
   newId,
   recordIntegrationEvents,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { clientObjectName } from "@composable-os/db/client-bindings";
 import { PARKING, PARKING_LEDGER_NAME, runnerCallerProps } from "@composable-os/db/client-entries";
 import { environmentFor } from "@composable-os/db/client-environment";
@@ -39,6 +38,7 @@ import {
   TWO_CLIENT_PRESETS,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -46,7 +46,7 @@ import { automationHost } from "../src/automations/host.ts";
 import { clientKeyOf, inClientScope } from "../src/client-scope.ts";
 import { RunHost, type RunState } from "../src/executor/host.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
-import Runner, { extensionHost } from "../src/index.ts";
+import Runner, { extensionHost } from "../src/runner.ts";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "../test/automation-fixture.ts";
 
 const { a, b } = TWO_CLIENTS;
@@ -84,12 +84,14 @@ async function setUp(id: string): Promise<Client> {
   const cEnv = await clientEnv(id);
   const userId = newId("user");
   const now = new Date().toISOString();
-  await cEnv.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
+  await asD1(cEnv.DB)
+    .prepare(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    )
     .bind(userId, `admin-${userId}@example.com`, now, now)
     .run();
-  await cEnv.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
+  await asD1(cEnv.DB)
+    .prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
     .bind(JSON.stringify({ preset: "balanced" }))
     .run();
   const admin: ActingUser = {
@@ -106,7 +108,7 @@ async function setUp(id: string): Promise<Client> {
       actor: "human",
       user: admin,
       origin: { surface: "ui" },
-      db: createCrmDb(cEnv.DB),
+      db: cEnv.DB,
       extensionHost: extensionHost(cEnv),
       automationHost: automationHost(cEnv),
       ...overrides,
@@ -133,8 +135,8 @@ async function toCompletion<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function runsOf(client: Client, automation: string) {
-  return createCrmDb(client.env.DB)
-    .query.selectFrom("core_automation_runs")
+  return client.env.DB.query
+    .selectFrom("core_automation_runs")
     .select(["id", "status"])
     .where("automation_id", "=", `${FIXTURE_ID}.${automation}`)
     .execute();
@@ -172,9 +174,10 @@ describe("a record-triggered automation on a many-client host (review of #522, S
       const runs = await runsOf(client, "onCreate");
       expect(runs.map((r) => r.status)).toEqual(["completed"]);
       // The step's task, in this client's database only.
-      const tasks = await client.env.DB.prepare(
-        "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
-      )
+      const tasks = await asD1(client.env.DB)
+        .prepare(
+          "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
+        )
         .bind(item.id)
         .all<{ title: string }>();
       expect(tasks.results.map((t) => t.title)).toEqual([`Follow up Item of ${client.id}`]);
@@ -209,7 +212,7 @@ describe("a fan-out tick on a many-client host (review of #522, M5)", () => {
     at.setUTCHours(9, 30, 0, 0);
     // An integration event waiting: the tick dispatches it as a trigger, which loads the client's
     // schema outside any operation.
-    await recordIntegrationEvents(createCrmDb(client.env.DB), [
+    await recordIntegrationEvents(client.env.DB, [
       {
         source: "webhook",
         connectionId: "conn-tick",
@@ -234,9 +237,9 @@ describe("a fan-out tick on a many-client host (review of #522, M5)", () => {
       expect(result.explicitAcks).toEqual(["tick-a"]);
     });
     expect((await runsOf(client, "nightly")).map((r) => r.status)).toContain("completed");
-    const waiting = await client.env.DB.prepare(
-      "SELECT count(*) AS n FROM core_integration_event WHERE consumed_at IS NULL",
-    ).first<{ n: number }>();
+    const waiting = await asD1(client.env.DB)
+      .prepare("SELECT count(*) AS n FROM core_integration_event WHERE consumed_at IS NULL")
+      .first<{ n: number }>();
     expect(waiting?.n).toBe(0);
   });
 });
@@ -284,9 +287,10 @@ describe("a parked automation event, handed back once its client is served (revi
       const result = await getQueueResult(batch, ctx);
       expect(result.retryMessages).toEqual([]);
     });
-    const tasks = await client.env.DB.prepare(
-      "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
-    )
+    const tasks = await asD1(client.env.DB)
+      .prepare(
+        "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
+      )
       .bind(item.id)
       .all<{ title: string }>();
     expect(tasks.results.map((t) => t.title)).toEqual(["Follow up Parked"]);

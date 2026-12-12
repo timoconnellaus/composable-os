@@ -20,6 +20,7 @@
 // ACCOUNT_DELETE_MOST orders and subscriptions acted on (any beyond are left for staff, and the
 // preview says so).
 
+import { flag } from "@composable-os/db";
 import { sha256Hex } from "../content/cache.ts";
 import type { HandlerContext } from "../operation.ts";
 import { changeOrder, loadOrderRow } from "../orders/orders.ts";
@@ -137,7 +138,7 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
   const endsLater = (row: (typeof paid)[number]) => {
     const until = paidUntil(row);
     return (
-      row.cancel_at_period_end !== 1 &&
+      !flag(row.cancel_at_period_end) &&
       row.cancel_at !== null &&
       (until === null || row.cancel_at > until)
     );
@@ -167,7 +168,7 @@ export async function deletePreview(ctx: HandlerContext, personId: string): Prom
   const subscriptions: EndingSubscription[] = acted.map((row) => {
     const ending: EndingSubscription["ending"] = coolingOff.has(row.id)
       ? "cooling_off"
-      : row.cancel_at_period_end === 1 || row.cancel_at !== null
+      : flag(row.cancel_at_period_end) || row.cancel_at !== null
         ? "already"
         : "period_end";
     return {

@@ -30,24 +30,15 @@ export function TabBar<K extends string>({
 }) {
   const bar = (
     <View accessibilityRole="tablist" style={styles.tabs}>
-      {tabs.map((tab) => {
-        const selected = tab.key === current;
-        return (
-          <Pressable
-            key={tab.key}
-            accessibilityRole="tab"
-            accessibilityLabel={tab.label}
-            accessibilityState={{ selected }}
-            style={styles.tab}
-            onPress={() => onChange(tab.key)}
-          >
-            {tab.icon ? (
-              <Icon icon={tab.icon} size={24} tone={selected ? "primary" : "muted"} />
-            ) : null}
-            <Text style={[styles.label, selected ? styles.current : null]}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
+      {tabs.map((tab) => (
+        <TabBarTab
+          key={tab.key}
+          label={tab.label}
+          icon={tab.icon}
+          current={tab.key === current}
+          onPress={() => onChange(tab.key)}
+        />
+      ))}
     </View>
   );
   return inset === undefined ? (
@@ -57,8 +48,38 @@ export function TabBar<K extends string>({
   );
 }
 
+/** One tab of the bar (Native / Tab): its label, its icon above it when it has one. */
+export function TabBarTab({
+  label,
+  icon,
+  current,
+  onPress,
+}: {
+  label: string;
+  icon?: LucideIcon | undefined;
+  /** The tab whose screen is shown. */
+  current?: boolean;
+  onPress: () => void;
+}) {
+  const selected = Boolean(current);
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      aria-selected={selected}
+      style={[styles.tab, selected ? styles.tabCurrent : null]}
+      onPress={onPress}
+    >
+      {icon ? <Icon icon={icon} size={24} tone={selected ? "primary" : "muted"} /> : null}
+      <Text style={[styles.label, selected ? styles.current : null]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   bar: {
+    // The bar spans its place, whatever the view that holds it aligns to.
+    alignSelf: "stretch",
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.color.border,
     backgroundColor: theme.color.background,
@@ -70,9 +91,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
-    paddingVertical: theme.space.xs + 2,
+    paddingVertical: theme.space.sm + theme.space.xs,
     paddingHorizontal: theme.space.xs,
+    borderTopWidth: 3,
+    borderTopColor: "transparent",
   },
-  label: { fontSize: theme.font.small, color: theme.color.muted },
-  current: { color: theme.color.primary, fontWeight: "600" },
+  /** The tab shown: a line over it in the chrome's own colour, which a brand's bar may change. */
+  tabCurrent: { borderTopColor: theme.color.chromeCurrent },
+  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  current: { color: theme.color.chromeCurrent, fontFamily: theme.font.family, fontWeight: "600" },
 });

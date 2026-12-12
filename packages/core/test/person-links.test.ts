@@ -3,7 +3,9 @@
 // and nothing more (one hop, one direction, objects that opt in only); that ending a link, or the
 // dependant going to the Trash, stops it at once, the write's own batch included (the guard); and
 // a merge and an erase of either Person.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import { CompiledQuery } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -31,6 +33,7 @@ import {
   TICKET,
   VISIT,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -154,19 +157,23 @@ describe("who makes and ends a link", () => {
     });
     // The database refuses a self-link and a second live link whatever code asks.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_person_link (id, guardian_id, dependant_id, created_by, created_at) VALUES ('pln_x', ?, ?, 'usr_x', 'now')",
-      )
-        .bind(parent, parent)
-        .run(),
+        parent,
+        parent,
+      ),
     ).rejects.toThrow();
-    await expect(
-      env.DB.prepare(
+    const second = await rawSql
+      .run(
         "INSERT INTO core_person_link (id, guardian_id, dependant_id, created_by, created_at) VALUES ('pln_y', ?, ?, 'usr_x', 'now')",
+        parent,
+        child,
       )
-        .bind(parent, child)
-        .run(),
-    ).rejects.toThrow(/UNIQUE/);
+      .then(
+        () => null,
+        (error: unknown) => databaseFailure(error).kind,
+      );
+    expect(second).toBe("unique");
     const listed = await invoke("person.link.list", { personId: child }, context(admin));
     expect(listed.items.map((l: { guardian: { id: string } }) => l.guardian.id)).toEqual([parent]);
   });
@@ -363,30 +370,32 @@ describe("what a live link gives, and only that", () => {
     const child = await person("Child");
     const made = await link(parent, child);
     const guard = () =>
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_person_link_guard (guardian_id, dependant_id) VALUES (?, ?)",
-      ).bind(parent, child);
+        parent,
+        child,
+      );
     const table = objectTableOf(VISIT) as string;
     // Live: the guard passes and stores nothing.
-    await env.DB.batch([guard()]);
+    await rawSql.batch([guard()]);
     await invoke("person.link.end", { id: made.id }, context(admin));
-    const before = await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>(`SELECT count(*) AS n FROM ${table}`);
     // Ended: the whole batch fails, the write beside it included.
     await expect(
-      env.DB.batch([
+      rawSql.batch([
         guard(),
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${table} (id, created_at, updated_at) VALUES ('rec_guarded', 'now', 'now')`,
         ),
       ]),
     ).rejects.toThrow(/core_person_link_not_live/);
-    const after = await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>();
+    const after = await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`);
     expect(after?.n).toBe(before?.n);
-    const stored = await env.DB.prepare("SELECT count(*) AS n FROM core_person_link_guard").first<{
+    const stored = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_person_link_guard");
     expect(stored?.n).toBe(0);
   });
 
@@ -426,9 +435,10 @@ describe("what a live link gives, and only that", () => {
       ),
     ).rejects.toMatchObject({ code: "not_found" });
     // Nothing of the batch was applied: the link is live, no visit was made.
-    const row = await env.DB.prepare("SELECT ended_at FROM core_person_link WHERE id = ?")
-      .bind(made.id)
-      .first<{ ended_at: string | null }>();
+    const row = await rawSql.first<{ ended_at: string | null }>(
+      "SELECT ended_at FROM core_person_link WHERE id = ?",
+      made.id,
+    );
     expect(row?.ended_at).toBeNull();
     expect(await visitsOf(customer(child))).toEqual(before);
   });
@@ -466,9 +476,10 @@ describe("what a live link gives, and only that", () => {
         outside(customer(parent)),
       ),
     ).rejects.toMatchObject({ code: "not_found" });
-    const row = await env.DB.prepare("SELECT ended_at FROM core_person_link WHERE id = ?")
-      .bind(made.id)
-      .first<{ ended_at: string | null }>();
+    const row = await rawSql.first<{ ended_at: string | null }>(
+      "SELECT ended_at FROM core_person_link WHERE id = ?",
+      made.id,
+    );
     expect(row?.ended_at).toBeNull();
     const after = await invoke("record.get", { object: VISIT, id: childs }, context(admin));
     expect(after.values.note).toBe("before");
@@ -524,11 +535,12 @@ describe("what a live link gives, and only that", () => {
         outside(customer(parent)),
       ),
     ).rejects.toMatchObject({ code: "not_found" });
-    const row = await env.DB.prepare(`SELECT id FROM ${table} WHERE id = ?`).bind(id).first();
+    const row = await rawSql.first(`SELECT id FROM ${table} WHERE id = ?`, id);
     expect(row).toBeNull();
-    const still = await env.DB.prepare("SELECT ended_at FROM core_person_link WHERE id = ?")
-      .bind(made.id)
-      .first<{ ended_at: string | null }>();
+    const still = await rawSql.first<{ ended_at: string | null }>(
+      "SELECT ended_at FROM core_person_link WHERE id = ?",
+      made.id,
+    );
     expect(still?.ended_at).toBeNull();
   });
 
@@ -584,11 +596,14 @@ describe("what a live link gives, and only that", () => {
     const parent = await person("Parent");
     // The parent's account signs in with this address (their Person has another).
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-    )
-      .bind(`cus_${unique("acct")}`, parent, email, now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
+      `cus_${unique("acct")}`,
+      parent,
+      email,
+      now,
+      now,
+    );
     const child = (
       await invoke(
         "person.create",
@@ -655,13 +670,11 @@ describe("what a live link gives, and only that", () => {
 
 describe("merging and erasing People with links", () => {
   const links = async (id: string) =>
-    (
-      await env.DB.prepare(
-        "SELECT guardian_id, dependant_id, ended_at, end_reason FROM core_person_link WHERE guardian_id = ? OR dependant_id = ? ORDER BY created_at",
-      )
-        .bind(id, id)
-        .all<Record<string, string | null>>()
-    ).results;
+    await rawSql.all<Record<string, string | null>>(
+      "SELECT guardian_id, dependant_id, ended_at, end_reason FROM core_person_link WHERE guardian_id = ? OR dependant_id = ? ORDER BY created_at",
+      id,
+      id,
+    );
 
   it("a merge re-points links to the survivor, drops a self-link and ends a duplicate", async () => {
     const parent = await person("Parent");
@@ -741,22 +754,23 @@ describe("merging and erasing People with links", () => {
     const b = await person("B");
     await link(a, b);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_person_link (id, guardian_id, dependant_id, created_by, created_at) VALUES (?, ?, ?, 'usr_x', 'now')",
-      )
-        .bind(`pln_${unique("r")}`, b, a)
-        .run(),
+        `pln_${unique("r")}`,
+        b,
+        a,
+      ),
     ).rejects.toThrow(/core_person_link_reverse/);
     // Two staff linking a new pair in opposite directions at once: one link is made.
     const c = await person("C");
     const d = await person("D");
     const both = await Promise.allSettled([link(c, d), link(d, c)]);
     expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    const made = await env.DB.prepare(
+    const made = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person_link WHERE ended_at IS NULL AND guardian_id IN (?, ?)",
-    )
-      .bind(c, d)
-      .first<{ n: number }>();
+      c,
+      d,
+    );
     expect(made?.n).toBe(1);
   });
 
@@ -809,9 +823,10 @@ describe("merging and erasing People with links", () => {
     return (error as PendingApprovalError).pending.actionId;
   };
   const pending = (id: string) =>
-    env.DB.prepare("SELECT status, review_source FROM core_pending_action WHERE id = ?")
-      .bind(id)
-      .first<{ status: string; review_source: string | null }>();
+    rawSql.first<{ status: string; review_source: string | null }>(
+      "SELECT status, review_source FROM core_pending_action WHERE id = ?",
+      id,
+    );
 
   it("a merge queued with no links, a link made after: the adjudicator leaves it for a person", async () => {
     await setPreset("balanced");
@@ -820,14 +835,11 @@ describe("merging and erasing People with links", () => {
       { text: "- Merging duplicates is fine." },
       context(admin),
     );
-    await env.DB.prepare(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
-    )
-      .bind(
-        JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
-        new Date().toISOString(),
-      )
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
+      new Date().toISOString(),
+    );
     const approving: ModelRunner = {
       async run() {
         return {
@@ -856,7 +868,7 @@ describe("merging and erasing People with links", () => {
       expect(strangerLinks).toEqual([]);
       expect((await links(parent)).filter((l) => l.ended_at === null)).toHaveLength(1);
     } finally {
-      await env.DB.prepare("DELETE FROM core_settings WHERE key = 'adjudicator'").run();
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'adjudicator'");
     }
   });
 
@@ -893,10 +905,11 @@ describe("merging and erasing People with links", () => {
     // Asked again, the fresh preview names the link: it moves, and it now waits for a person.
     const again = await queueMerge(stranger, parent);
     expect((await pending(again))?.review_source).toBe("always");
-    const preview = await env.DB.prepare("SELECT preview FROM core_pending_action WHERE id = ?")
-      .bind(again)
-      .first<{ preview: string }>();
-    expect(preview?.preview).toContain("1 moved, 0 ended, 0 deleted");
+    const preview = await rawSql.first<{ preview: string }>(
+      "SELECT preview FROM core_pending_action WHERE id = ?",
+      again,
+    );
+    expect(JSON.stringify(jsonColumn(preview?.preview))).toContain("1 moved, 0 ended, 0 deleted");
   });
 
   it("a merge that moves a live link needs people:link: a member is refused, an admin is not", async () => {
@@ -942,12 +955,11 @@ describe("merging and erasing People with links", () => {
     expect(erased.dependantsWithoutGuardian).toEqual([child]);
     expect(await links(parent)).toEqual([]);
     expect(await invoke("person.get", { id: child }, context(admin))).toMatchObject({ id: child });
-    const notes = await env.DB.prepare(
+    const notes = await rawSql.all<{ subject: string }>(
       "SELECT a.subject FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id WHERE l.object_type = 'person' AND l.record_id = ?",
-    )
-      .bind(child)
-      .all<{ subject: string }>();
-    expect(notes.results.map((n) => n.subject)).toContain("No guardian linked any more");
+      child,
+    );
+    expect(notes.map((n) => n.subject)).toContain("No guardian linked any more");
     // The twin still has a guardian, so nothing is said there.
     expect(erased.dependantsWithoutGuardian).not.toContain(twin);
     // Erasing a dependant removes their links with them.

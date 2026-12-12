@@ -7,10 +7,17 @@ import {
   FIXTURE_PRODUCT_DEFINITION as DEMO,
   FakeCloudflare,
   FakeGitHub,
+  type MemoryDeployment,
+  memoryDeployment,
+  TEST_CONNECTION_STRING,
 } from "@composable-os/release/testing";
-import { nodeSqliteEngine } from "@composable-os/release/testing/node";
 import { Redactor } from "../src/io.ts";
 import { type Env, runCli } from "../src/main.ts";
+import { registryOpener } from "./registry.ts";
+
+/** A fleet's connection string in the tests: parsed into Hyperdrive's origin, never connected to. */
+export const FLEET_CONNECTION_STRING =
+  "postgres://fleet:Fleet-Pa55word-not-real@fleet-db.example.test:5432/fleet?sslmode=require";
 
 export const TOKEN = "cf-token-0123456789-secret";
 export const ACCOUNT = "acc00000000000000000000000000cli";
@@ -26,13 +33,21 @@ export interface World {
   githubHook?: ((path: string) => Response | undefined) | undefined;
   /** The products `--host` may name (default: the fixture's demo alone). */
   products?: { all: Record<string, HostDefinition>; default: string };
+  /**
+   * The deployment databases `cos` opens, in memory, one per connection string: COS_DATABASE_URL
+   * is TEST_CONNECTION_STRING by default, COS_FLEET_DATABASE_URL FLEET_CONNECTION_STRING.
+   */
+  databases: Map<string, MemoryDeployment>;
+  /** Opens the registry of a fleet's connection string (one per string, on the test Postgres). */
+  openRegistry: ReturnType<typeof registryOpener>;
+  /** The database a connection string names (made on first use; COS_DATABASE_URL's by default). */
+  database(url?: string): MemoryDeployment;
 }
 
 export async function startWorld(): Promise<World> {
   const cf = new FakeCloudflare({
     token: TOKEN,
     accountId: ACCOUNT,
-    sql: nodeSqliteEngine,
     subdomain: "acme",
     zones: [
       { id: "zone00000000000000000000000shop", name: "shop.example" },
@@ -78,6 +93,15 @@ export async function startWorld(): Promise<World> {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   github = new FakeGitHub("example/demo", origin);
+  const databases = new Map<string, MemoryDeployment>();
+  const opened = (url: string) => {
+    let db = databases.get(url);
+    if (!db) {
+      db = memoryDeployment();
+      databases.set(url, db);
+    }
+    return db;
+  };
   world = {
     githubCalls: [],
     cf,
@@ -88,7 +112,12 @@ export async function startWorld(): Promise<World> {
       COS_GITHUB_API: origin,
       COS_HEALTH_ORIGIN: origin,
       CLOUDFLARE_API_TOKEN: TOKEN,
+      COS_DATABASE_URL: TEST_CONNECTION_STRING,
+      COS_FLEET_DATABASE_URL: FLEET_CONNECTION_STRING,
     },
+    openRegistry: registryOpener(),
+    databases,
+    database: (url = TEST_CONNECTION_STRING) => opened(url),
   };
   return world;
 }
@@ -110,6 +139,8 @@ export async function runIn(world: World, ...argv: string[]) {
     env: world.env,
     ghVerifier: null,
     smokeDelayMs: 0,
+    openRegistry: world.openRegistry,
+    openPostgres: (url) => world.database(url),
   });
   return { code, output: lines.join("\n") };
 }

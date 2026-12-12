@@ -9,7 +9,8 @@
 // Every operation is called as a shipped pack's tool run calls it: the extension's account as
 // `ctx.user`, the person as the verified caller. Every clock is injected. All names are fixture
 // names.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import type { ToolManifest } from "@composable-os/sdk";
 import type { CompiledQuery } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -22,6 +23,7 @@ import {
   newFeedToken,
   readStaffFeed,
 } from "../src/staffing/feed.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal } from "./helpers.ts";
 
@@ -240,22 +242,22 @@ async function update(object: string, id: string, values: Record<string, unknown
 async function newPerson(key: string, role: "member" | "viewer" = "member") {
   const user = await createUser(role);
   const name = `${key} Fixture`;
-  await env.DB.prepare("UPDATE core_user SET name = ? WHERE id = ?").bind(name, user.id).run();
+  await rawSql.run("UPDATE core_user SET name = ? WHERE id = ?", name, user.id);
   people[key] = { ...user, name };
   return people[key] as ActingUser;
 }
 /** Every stored text a secret could end up in: the audit log, notices, approvals, runs. */
 async function storedText(): Promise<string> {
   const tables = [
-    "SELECT input || coalesce(result, '') || coalesce(error, '') AS t FROM core_audit",
-    "SELECT coalesce(diff, '') AS t FROM core_audit_changes",
+    "SELECT CAST(input AS TEXT) || coalesce(CAST(result AS TEXT), '') || coalesce(CAST(error AS TEXT), '') AS t FROM core_audit",
+    "SELECT coalesce(CAST(diff AS TEXT), '') AS t FROM core_audit_changes",
     "SELECT coalesce(title, '') || coalesce(body, '') AS t FROM core_notifications",
-    "SELECT coalesce(input, '') || coalesce(result, '') AS t FROM core_pending_action",
-    "SELECT coalesce(response, '') AS t FROM core_idempotency_key",
+    "SELECT coalesce(CAST(input AS TEXT), '') || coalesce(CAST(result AS TEXT), '') AS t FROM core_pending_action",
+    "SELECT coalesce(CAST(response AS TEXT), '') AS t FROM core_idempotency_key",
   ];
   const out: string[] = [];
   for (const q of tables) {
-    const { results } = await env.DB.prepare(q).all<{ t: string }>();
+    const results = await rawSql.all<{ t: string }>(q);
     out.push(...results.map((r) => r.t));
   }
   return out.join("\n");
@@ -264,20 +266,21 @@ async function storedText(): Promise<string> {
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), BEFORE)
-    .run();
+    JSON.stringify(ZONE),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
   for (const key of ["Sam", "Ann"]) {
     const user = await newPerson(key);
     profile[key] = await create(COACH, { name: user.name, user: user.id });
@@ -333,9 +336,10 @@ describe("the feed's address (a person's own, shown once, kept as a hash)", () =
     const token = await rotate(sam);
     expect(token).toMatch(FEED_TOKEN_RE);
     expect(await call("staffing.feed.status", sam)).toEqual({ active: true, createdAt: NOW });
-    const row = await env.DB.prepare("SELECT * FROM core_staff_feed WHERE account_id = ?")
-      .bind(sam.id)
-      .first<Record<string, string>>();
+    const row = await rawSql.first<Record<string, string>>(
+      "SELECT * FROM core_staff_feed WHERE account_id = ?",
+      sam.id,
+    );
     expect(row).toMatchObject({
       token_hash: await feedTokenHash(token),
       tool: `x.${ext}.feedRotate`,
@@ -345,10 +349,10 @@ describe("the feed's address (a person's own, shown once, kept as a hash)", () =
     // Not in the audit log (the rotation is recorded, never the address), a notice, an approval or
     // a stored reply.
     expect(await storedText()).not.toContain(token);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'staffing.feed.rotate' ORDER BY at DESC LIMIT 1",
-    ).first<{ result: string }>();
-    expect(JSON.parse(audit?.result ?? "null")).toEqual({ feed: "rotated" });
+    );
+    expect(jsonColumn(audit?.result ?? "null")).toEqual({ feed: "rotated" });
   });
 
   it("is never made, changed or revoked by an assistant, an MCP client or an automation", async () => {
@@ -470,9 +474,7 @@ describe("leaving, and losing the pack's permission, kill the feed at once", () 
     const count = refused.details?.count as number;
     await invokeByName("user.deactivate", { id: leaver.id, confirm: count }, as(admin));
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_staff_feed WHERE account_id = ?")
-        .bind(leaver.id)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_staff_feed WHERE account_id = ?", leaver.id),
     ).toBeNull();
     expect(await read(token)).toBeNull();
     await invokeByName("user.reactivate", { id: leaver.id }, as(admin));
@@ -482,9 +484,7 @@ describe("leaving, and losing the pack's permission, kill the feed at once", () 
   it("a deactivated account's feed answers nothing even if its row were left", async () => {
     const gone = await newPerson("Gil");
     const token = await rotate(gone);
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(NOW, gone.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET deactivated_at = ? WHERE id = ?", NOW, gone.id);
     expect(await read(token)).toBeNull();
   });
 
@@ -497,9 +497,7 @@ describe("leaving, and losing the pack's permission, kill the feed at once", () 
     await invokeByName("user.setPackRole", { id: tia.id, role: null }, as(admin));
     expect(await read(token)).toBeNull();
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_staff_feed WHERE account_id = ?")
-        .bind(tia.id)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_staff_feed WHERE account_id = ?", tia.id),
     ).toBeNull();
     // A member made an admin keeps hers.
     const mae = await newPerson("Mae");
@@ -530,9 +528,7 @@ describe("leaving, and losing the pack's permission, kill the feed at once", () 
     await invokeByName("user.setPermissions", { id: cal.id, permissions: [] }, as(admin));
     expect(await read(token)).toBeNull();
     expect(
-      await env.DB.prepare("SELECT 1 FROM core_staff_feed WHERE account_id = ?")
-        .bind(cal.id)
-        .first(),
+      await rawSql.first("SELECT 1 FROM core_staff_feed WHERE account_id = ?", cal.id),
     ).toBeNull();
     // The grant given back does not bring the old address back.
     await invokeByName(
@@ -546,15 +542,11 @@ describe("leaving, and losing the pack's permission, kill the feed at once", () 
   it("the pack disabled answers nothing", async () => {
     const pia = await newPerson("Pia");
     const token = await rotate(pia);
-    await env.DB.prepare("UPDATE core_extensions SET status = 'disabled' WHERE id = ?")
-      .bind(ext)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = ?", ext);
     try {
       expect(await read(token)).toBeNull();
     } finally {
-      await env.DB.prepare("UPDATE core_extensions SET status = 'active' WHERE id = ?")
-        .bind(ext)
-        .run();
+      await rawSql.run("UPDATE core_extensions SET status = 'active' WHERE id = ?", ext);
     }
     expect(await read(token)).not.toBeNull();
   });
@@ -569,20 +561,20 @@ const compiled = (statements: unknown[]) =>
       : (s as CompiledQuery),
   );
 const feedRow = (account: string) =>
-  env.DB.prepare("SELECT tool FROM core_staff_feed WHERE account_id = ?").bind(account).first();
+  rawSql.first("SELECT tool FROM core_staff_feed WHERE account_id = ?", account);
 const plantFeed = async (account: string, tool: string) =>
-  env.DB.prepare(
+  rawSql.run(
     "INSERT INTO core_staff_feed (account_id, token_hash, tool, created_at) VALUES (?, ?, ?, ?)",
-  )
-    .bind(account, await feedTokenHash(newFeedToken()), tool, NOW)
-    .run();
+    account,
+    await feedTokenHash(newFeedToken()),
+    tool,
+    NOW,
+  );
 
 describe("a rotate racing a deactivation or a change of access (the review of PR #295)", () => {
   it("is refused once the account is deactivated, and reactivating deletes any feed left", async () => {
     const r = await newPerson("Ray");
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(NOW, r.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET deactivated_at = ? WHERE id = ?", NOW, r.id);
     const error = await refusal(call("staffing.feed.rotate", r));
     expect(error.details?.rule).toBe("feed");
     expect(await feedRow(r.id)).toBeNull();
@@ -601,7 +593,7 @@ describe("a rotate racing a deactivation or a change of access (the review of PR
     ]) {
       const p = await newPerson("Guard");
       const guard = await feedAccessGuard(db.query, p.id);
-      await env.DB.prepare(change).bind(p.id).run();
+      await rawSql.run(change, p.id);
       const insert = db.query
         .insertInto("core_staff_feed")
         .values({
@@ -635,11 +627,14 @@ describe("a rotate racing a deactivation or a change of access (the review of PR
 
 describe("the pack that made feeds (the review of PR #295)", () => {
   const installOther = (other: string) =>
-    env.DB.prepare(
+    rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(other, JSON.stringify({ ...installed, id: other }), admin.id, NOW, NOW)
-      .run();
+      other,
+      JSON.stringify({ ...installed, id: other }),
+      admin.id,
+      NOW,
+      NOW,
+    );
 
   it("disabled pauses them; an upgrade without the tool deletes them", async () => {
     const other = `${ext}up`;
@@ -647,14 +642,14 @@ describe("the pack that made feeds (the review of PR #295)", () => {
     const p = await newPerson("Upg");
     await plantFeed(p.id, `x.${other}.feedRotate`);
     const upgrade = (manifest: unknown) =>
-      env.DB.prepare("UPDATE core_extensions SET manifest = ? WHERE id = ?")
-        .bind(JSON.stringify(manifest), other)
-        .run();
+      rawSql.run(
+        "UPDATE core_extensions SET manifest = ? WHERE id = ?",
+        JSON.stringify(manifest),
+        other,
+      );
     await upgrade({ ...installed, id: other, version: "1.1.0" });
     expect(await feedRow(p.id)).not.toBeNull();
-    await env.DB.prepare("UPDATE core_extensions SET status = 'disabled' WHERE id = ?")
-      .bind(other)
-      .run();
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = ?", other);
     expect(await feedRow(p.id)).not.toBeNull();
     await upgrade({ ...installed, id: other, tools: { other: installed.tools.other } });
     expect(await feedRow(p.id)).toBeNull();
@@ -665,7 +660,7 @@ describe("the pack that made feeds (the review of PR #295)", () => {
     await installOther(other);
     const p = await newPerson("Rem");
     await plantFeed(p.id, `x.${other}.feedRotate`);
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(other).run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", other);
     expect(await feedRow(p.id)).toBeNull();
   });
 });
@@ -674,19 +669,20 @@ describe("a support user's feed (the review of PR #295)", () => {
   it("answers only while the support grant is approved and unexpired", async () => {
     const s = await newPerson("Sup");
     const grant = `sgr_${ext}`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_support_grants (id, staff_email, reason, role, requested_minutes, status, requested_at, expires_at) VALUES (?, 'support@example.com', 'A ticket', 'member', 60, 'approved', ?, ?)",
-    )
-      .bind(grant, NOW, new Date(Date.now() + 3_600_000).toISOString())
-      .run();
-    await env.DB.prepare("UPDATE core_user SET support_grant_id = ? WHERE id = ?")
-      .bind(grant, s.id)
-      .run();
+      grant,
+      NOW,
+      new Date(Date.now() + 3_600_000).toISOString(),
+    );
+    await rawSql.run("UPDATE core_user SET support_grant_id = ? WHERE id = ?", grant, s.id);
     const token = await rotate(s);
     expect(await read(token)).not.toBeNull();
-    await env.DB.prepare("UPDATE core_support_grants SET expires_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() - 60_000).toISOString(), grant)
-      .run();
+    await rawSql.run(
+      "UPDATE core_support_grants SET expires_at = ? WHERE id = ?",
+      new Date(Date.now() - 60_000).toISOString(),
+      grant,
+    );
     expect(await read(token)).toBeNull();
   });
 });

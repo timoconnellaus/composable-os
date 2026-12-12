@@ -1,0 +1,13 @@
+{
+  "name": "bookings-check-in-code",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": ["me.code"],
+  "files": ["my-code-view.tsx", "LICENSE"],
+  "dependsOn": ["ui-page-layout"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  },
+  "noPurchase": true
+}

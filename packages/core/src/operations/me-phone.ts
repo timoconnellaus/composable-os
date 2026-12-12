@@ -161,6 +161,7 @@ export const mePhoneCheck = defineOperation({
         .where("checked_at", "is", null)
         .where("started_at", ">", since)
         .orderBy("started_at", "desc")
+        .orderBy("id", "desc")
         .executeTakeFirst();
       const target = await textTarget(ctx.db);
       if (!open || !target || !integrations?.callAsHost) return { checked: false };

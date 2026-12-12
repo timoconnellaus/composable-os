@@ -125,7 +125,7 @@ export function runAfterCommit<T>(value: AfterCommit<T>): Promise<T> {
 
 /**
  * What a handler receives. Reads run immediately through `db`; writes are queued with `write()`
- * and committed by the pipeline in one D1 batch together with the audit row and any timeline
+ * and committed by the pipeline in one batch together with the audit row and any timeline
  * activities, so an operation applies completely or not at all. Queued writes are not visible
  * to reads in the same handler.
  */

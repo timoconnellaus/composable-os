@@ -1,0 +1,272 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Overview dashboard on Postgres > activities-by-type returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "label": "note",
+    "value": 2,
+  },
+  {
+    "label": "call",
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > activities-by-type returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "label": "note",
+    "value": 2,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > activities-logged returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "value": 3,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > activities-logged returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "value": 2,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > added-over-time returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "bucket_end": "2026-11-01T00:00:00.000Z",
+    "bucket_start": "2026-10-01T00:00:00.000Z",
+    "month": "2026-10",
+    "object": "person",
+    "series": "People",
+    "value": 1,
+  },
+  {
+    "bucket_end": "2026-12-01T00:00:00.000Z",
+    "bucket_start": "2026-11-01T00:00:00.000Z",
+    "month": "2026-11",
+    "object": "organisation",
+    "series": "Organisations",
+    "value": 1,
+  },
+  {
+    "bucket_end": "2026-12-01T00:00:00.000Z",
+    "bucket_start": "2026-11-01T00:00:00.000Z",
+    "month": "2026-11",
+    "object": "person",
+    "series": "People",
+    "value": 1,
+  },
+  {
+    "bucket_end": "2027-01-01T00:00:00.000Z",
+    "bucket_start": "2026-12-01T00:00:00.000Z",
+    "month": "2026-12",
+    "object": "organisation",
+    "series": "Organisations",
+    "value": 1,
+  },
+  {
+    "bucket_end": "2027-01-01T00:00:00.000Z",
+    "bucket_start": "2026-12-01T00:00:00.000Z",
+    "month": "2026-12",
+    "object": "person",
+    "series": "People",
+    "value": 2,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > added-over-time returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "bucket_end": "2026-11-01T00:00:00.000Z",
+    "bucket_start": "2026-10-01T00:00:00.000Z",
+    "month": "2026-10",
+    "object": "person",
+    "series": "People",
+    "value": 1,
+  },
+  {
+    "bucket_end": "2026-12-01T00:00:00.000Z",
+    "bucket_start": "2026-11-01T00:00:00.000Z",
+    "month": "2026-11",
+    "object": "organisation",
+    "series": "Organisations",
+    "value": 1,
+  },
+  {
+    "bucket_end": "2027-01-01T00:00:00.000Z",
+    "bucket_start": "2026-12-01T00:00:00.000Z",
+    "month": "2026-12",
+    "object": "person",
+    "series": "People",
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > organisations-added returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "value": 2,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > organisations-added returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > people-added returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "value": 4,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > people-added returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "value": 2,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > tasks-due returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "due_from": "0000-01-01T00:00:00.000Z",
+    "due_to": "2026-12-08T07:00:00.000Z",
+    "label": "Overdue",
+    "value": 1,
+  },
+  {
+    "due_from": "2026-12-08T07:00:00.000Z",
+    "due_to": "2026-12-15T07:00:00.000Z",
+    "label": "Next 7 days",
+    "value": 1,
+  },
+  {
+    "due_from": "2026-12-15T07:00:00.000Z",
+    "due_to": "9999-12-31T23:59:59.999Z",
+    "label": "Later",
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > tasks-due returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "due_from": "0000-01-01T00:00:00.000Z",
+    "due_to": "2026-12-08T07:00:00.000Z",
+    "label": "Overdue",
+    "value": 1,
+  },
+  {
+    "due_from": "2026-12-08T07:00:00.000Z",
+    "due_to": "2026-12-15T07:00:00.000Z",
+    "label": "Next 7 days",
+    "value": 0,
+  },
+  {
+    "due_from": "2026-12-15T07:00:00.000Z",
+    "due_to": "9999-12-31T23:59:59.999Z",
+    "label": "Later",
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > tasks-due-soon returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "assignee": "Una",
+    "due": "2026-12-01T09:00:00.000Z",
+    "id": "tsk_1",
+    "title": "Call back",
+  },
+  {
+    "assignee": "Ola",
+    "due": "2026-12-10T09:00:00.000Z",
+    "id": "tsk_2",
+    "title": "Send quote",
+  },
+  {
+    "assignee": "Una",
+    "due": "2027-01-20T00:00:00.000Z",
+    "id": "tsk_3",
+    "title": "Renew",
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > tasks-due-soon returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "assignee": "Una",
+    "due": "2026-12-01T09:00:00.000Z",
+    "id": "tsk_1",
+    "title": "Call back",
+  },
+  {
+    "assignee": "Una",
+    "due": "2027-01-20T00:00:00.000Z",
+    "id": "tsk_3",
+    "title": "Renew",
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > tasks-overdue returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > tasks-overdue returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > top-owners returns the rows SQLite gave (owner: anyone) 1`] = `
+[
+  {
+    "label": "Una",
+    "owner_id": "usr_1",
+    "value": 2,
+  },
+  {
+    "label": "Ola",
+    "owner_id": "usr_2",
+    "value": 1,
+  },
+]
+`;
+
+exports[`the Overview dashboard on Postgres > top-owners returns the rows SQLite gave (owner: usr_1) 1`] = `
+[
+  {
+    "label": "Una",
+    "owner_id": "usr_1",
+    "value": 2,
+  },
+]
+`;

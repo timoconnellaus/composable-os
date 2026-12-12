@@ -4,7 +4,7 @@
 // refused, not queued); the assistant may write the working copy, through the gate; every change
 // to what is due bumps the counter step 2's guard reads; nothing reaches query.sql or the views.
 // The document text here is fixture text, not wording anyone should use.
-import { env } from "cloudflare:workers";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -14,12 +14,15 @@ import {
   PendingApprovalError,
   runAgreementsDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { check, extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
 const POINT = `pt${Date.now().toString(36)}`;
+/** A made-up hash a raw writer gives a forged version (64 hex digits, as the check wants). */
+const FORGED_HASH = "0".repeat(64);
 
 const body = (text: string) => ({
   blocks: [{ type: "paragraph", content: [{ type: "text", text }] }],
@@ -58,12 +61,11 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 const rev = async () =>
-  (await env.DB.prepare("SELECT rev FROM core_agreement_rev WHERE id = 1").first<{ rev: number }>())
-    ?.rev ?? -1;
+  (await rawSql.first<{ rev: number }>("SELECT rev FROM core_agreement_rev WHERE id = 1"))?.rev ??
+  -1;
 
 const pendingCount = async () =>
-  (await env.DB.prepare("SELECT COUNT(*) AS n FROM core_pending_action").first<{ n: number }>())
-    ?.n ?? 0;
+  (await rawSql.first<{ n: number }>("SELECT COUNT(*) AS n FROM core_pending_action"))?.n ?? 0;
 
 /** A draft document with a publishable working copy. */
 async function draftDocument(
@@ -138,7 +140,7 @@ describe("a published version is never changed or deleted", () => {
       "UPDATE core_agreement_version SET hash = hash WHERE id = ?",
       "DELETE FROM core_agreement_version WHERE id = ?",
     ]) {
-      await expect(env.DB.prepare(statement).bind(version.id).run()).rejects.toThrow(
+      await expect(rawSql.run(statement, version.id)).rejects.toThrow(
         /core_agreement_version_immutable/,
       );
     }
@@ -153,41 +155,33 @@ describe("a published version is never changed or deleted", () => {
     ).rejects.toThrow(/immutable/);
     // The document itself cannot be deleted either.
     await expect(
-      env.DB.prepare("DELETE FROM core_agreement_document WHERE id = ?").bind(id).run(),
+      rawSql.run("DELETE FROM core_agreement_document WHERE id = ?", id),
     ).rejects.toThrow(/immutable/);
     // A version cannot be inserted out of order, nor from a working copy that moved on.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label, how,
            who, for_whom, change, effective_from, published_at, published_by, draft_rev, hash)
          SELECT 'agv_x', id, 3, 't', '{}', 'l', 'typed', 'participant', 'everyone', 'small',
-           'now', 'now', 'usr', draft_rev, printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
-      )
-        .bind(id)
-        .run(),
+           'now', 'now', 'usr', draft_rev, '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
+        id,
+      ),
     ).rejects.toThrow(/core_agreement_draft_changed/);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label, how,
            who, for_whom, change, effective_from, published_at, published_by, draft_rev, hash)
          SELECT 'agv_y', id, 2, 't', '{}', 'l', 'typed', 'participant', 'everyone', 'small',
-           'now', 'now', 'usr', draft_rev + 1, printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
-      )
-        .bind(id)
-        .run(),
+           'now', 'now', 'usr', draft_rev + 1, '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
+        id,
+      ),
     ).rejects.toThrow(/core_agreement_draft_changed/);
     // agree_from never goes back; the counter never goes back or away.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET agree_from = 0 WHERE id = ?")
-        .bind(id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET agree_from = 0 WHERE id = ?", id),
     ).rejects.toThrow(/agree_from_back/);
-    await expect(env.DB.prepare("UPDATE core_agreement_rev SET rev = 0").run()).rejects.toThrow(
-      /rev_back/,
-    );
-    await expect(env.DB.prepare("DELETE FROM core_agreement_rev").run()).rejects.toThrow(
-      /rev_back/,
-    );
+    await expect(rawSql.run("UPDATE core_agreement_rev SET rev = 0")).rejects.toThrow(/rev_back/);
+    await expect(rawSql.run("DELETE FROM core_agreement_rev")).rejects.toThrow(/rev_back/);
     // And the version reads back exactly as published.
     const read = await invoke("agreement.version.get", { id: version.id }, context(member));
     expect(read).toEqual(version);
@@ -390,9 +384,7 @@ describe("publishing is a person's", () => {
     expect(await refusal(publish(health.id, again.draftHash))).toMatchObject({ code: "conflict" });
     // Even host code cannot change a retired document.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET state = 'live' WHERE id = ?")
-        .bind(health.id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET state = 'live' WHERE id = ?", health.id),
     ).rejects.toThrow(/core_agreement_retired/);
   });
 });
@@ -478,11 +470,11 @@ describe("effective dates, attaching and the counter", () => {
     ).toMatchObject({ code: "conflict", details: { rule: "agreement_not_live" } });
     // The database refuses it too.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_agreement_point (document_id, point, attached_at, attached_by) VALUES (?, ?, 'now', 'usr')",
-      )
-        .bind(id, POINT)
-        .run(),
+        id,
+        POINT,
+      ),
     ).rejects.toThrow(/core_agreement_not_live/);
     await publish(id, hash);
     expect(
@@ -526,7 +518,7 @@ describe("effective dates, attaching and the counter", () => {
     const rows = await auditRows("agreement.publish", admin.id);
     const row = rows.at(-1) as Record<string, unknown>;
     expect(row).toMatchObject({ actor: "human", outcome: "ok" });
-    expect(JSON.parse(String(row.result))).toMatchObject({
+    expect(jsonColumn(row.result)).toMatchObject({
       documentId: id,
       number: 1,
       change: "first",
@@ -546,10 +538,8 @@ describe("what reaches bulk paths", () => {
         await refusal(invoke("query.sql", { sql: `SELECT * FROM ${table}` }, context(admin))),
       ).toMatchObject({ code: "invalid_input" });
     }
-    const views = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_agreement%'",
-    ).all();
-    expect(views.results).toEqual([]);
+    const views = (await catalogue(db, ["view"])).filter((v) => v.sql?.includes("core_agreement"));
+    expect(views).toEqual([]);
     const { id } = await draftDocument();
     const found = await invoke("search.global", { query: "Fixture text" }, context(admin));
     expect(JSON.stringify(found)).not.toContain(id);
@@ -738,9 +728,7 @@ describe("the publish pins every term, not only the words (review A1)", () => {
     ).toMatchObject({ code: "conflict", details: { rule: "agreement_draft_changed" } });
     // In the database: a save planned from an old rev (the same new value) is refused.
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET draft_rev = ? WHERE id = ?")
-        .bind(rev0 + 1, id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET draft_rev = ? WHERE id = ?", rev0 + 1, id),
     ).rejects.toThrow(/core_agreement_draft_changed/);
     const doc = await invoke("agreement.get", { id }, context(admin));
     expect(doc.draft).toMatchObject({ tickLabel: "First", rev: rev0 + 1, updatedVia: "human" });
@@ -756,29 +744,32 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
     const { id, hash } = await draftDocument();
     const { version } = await publish(id, hash);
     await expect(
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO core_agreement_version (id, document_id, number, title, body,
+      rawSql.run(
+        `INSERT INTO core_agreement_version (id, document_id, number, title, body,
            tick_label, how, who, for_whom, change, effective_from, published_at, published_by,
            draft_rev, hash)
          SELECT id, document_id, number, 'forged', body, tick_label, how, who, for_whom, change,
            effective_from, published_at, published_by, draft_rev, hash
-         FROM core_agreement_version WHERE id = ?`,
-      )
-        .bind(version.id)
-        .run(),
+         FROM core_agreement_version WHERE id = ?
+         ON CONFLICT (id) DO UPDATE SET title = excluded.title`,
+        version.id,
+      ),
     ).rejects.toThrow(/immutable/);
     await expect(
-      env.DB.prepare("INSERT OR REPLACE INTO core_agreement_rev (id, rev) VALUES (1, 0)").run(),
+      rawSql.run(
+        "INSERT INTO core_agreement_rev (id, rev) VALUES (1, 0) ON CONFLICT (id) DO UPDATE SET rev = excluded.rev",
+      ),
     ).rejects.toThrow(/rev_back/);
     await invoke("agreement.retire", { documentId: id }, context(admin));
     await expect(
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO core_agreement_document (id, kind, state, draft_title,
+      rawSql.run(
+        `INSERT INTO core_agreement_document (id, kind, state, draft_title,
            draft_updated_at, draft_updated_by, created_at, created_by, agree_from)
-         VALUES (?, 'waiver', 'live', 'revived', 'now', 'usr', 'now', 'usr', 0)`,
-      )
-        .bind(id)
-        .run(),
+         VALUES (?, 'waiver', 'live', 'revived', 'now', 'usr', 'now', 'usr', 0)
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, draft_title = excluded.draft_title,
+           agree_from = excluded.agree_from`,
+        id,
+      ),
     ).rejects.toThrow(/immutable/);
     expect(await invoke("agreement.version.get", { id: version.id }, context(admin))).toMatchObject(
       { title: version.title, intact: true },
@@ -797,39 +788,32 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
     const second = (await publish(id, saved.hash)).version;
     // A forged next version: the right rev and number, made-up content.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label, how,
            who, for_whom, change, effective_from, published_at, published_by, draft_rev, hash)
          SELECT 'agv_forged', id, 3, 'Made up', '{"blocks":[]}', draft_tick_label, draft_how,
-           draft_who, draft_for, 'small', 'now', 'now', 'usr', draft_rev, printf('%064d', 0)
+           draft_who, draft_for, 'small', 'now', 'now', 'usr', draft_rev, '${FORGED_HASH}'
          FROM core_agreement_document WHERE id = ?`,
-      )
-        .bind(id)
-        .run(),
+        id,
+      ),
     ).rejects.toThrow(/core_agreement_draft_changed/);
     for (const statement of [
       "UPDATE core_agreement_document SET current_version_id = NULL WHERE id = ?",
       `UPDATE core_agreement_document SET current_version_id = '${first.id}' WHERE id = ?`,
     ]) {
-      await expect(env.DB.prepare(statement).bind(id).run()).rejects.toThrow(/agree_from_back/);
+      await expect(rawSql.run(statement, id)).rejects.toThrow(/agree_from_back/);
     }
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET state = 'draft' WHERE id = ?")
-        .bind(id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET state = 'draft' WHERE id = ?", id),
     ).rejects.toThrow(/document_fixed/);
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET kind = 'terms' WHERE id = ?")
-        .bind(id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET kind = 'terms' WHERE id = ?", id),
     ).rejects.toThrow(/document_fixed/);
     // A new document cannot be inserted already live or with something in effect.
     await expect(
-      env.DB.prepare(
-        `INSERT INTO core_agreement_document (id, kind, state, draft_title, draft_updated_at,
+      rawSql.run(`INSERT INTO core_agreement_document (id, kind, state, draft_title, draft_updated_at,
            draft_updated_by, created_at, created_by) VALUES ('agd_forged', 'waiver', 'live', 't',
-           'now', 'usr', 'now', 'usr')`,
-      ).run(),
+           'now', 'usr', 'now', 'usr')`),
     ).rejects.toThrow(/document_new/);
     expect((await invoke("agreement.get", { id }, context(admin))).current?.id).toBe(second.id);
   });
@@ -837,16 +821,15 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
   it("a version whose content matches but whose hash was forged reads as not intact", async () => {
     const { id } = await draftDocument();
     // Content copied from the working copy, so the trigger lets it in; SQLite cannot hash.
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label,
          questions, how, who, for_whom, ask_again_months, change, effective_from, published_at,
          published_by, draft_rev, hash)
        SELECT 'agv_badhash', id, 1, draft_title, draft_body, draft_tick_label, draft_questions,
          draft_how, draft_who, draft_for, draft_ask_again_months, 'first', 'now', 'now', 'usr',
-         draft_rev, printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
-    )
-      .bind(id)
-      .run();
+         draft_rev, '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
+      id,
+    );
     expect(
       await invoke("agreement.version.get", { id: "agv_badhash" }, context(admin)),
     ).toMatchObject({ intact: false });
@@ -1023,11 +1006,11 @@ describe("each term is pinned on its own (review: tests the rev check masked)", 
     for (const [column, value, field] of TERMS) {
       const { id } = await draftDocument("health");
       const preview = await invoke("agreement.publishPreview", { id }, context(admin));
-      await env.DB.prepare(
+      await rawSql.run(
         `UPDATE core_agreement_document SET ${column} = ?, draft_rev = draft_rev + 1 WHERE id = ?`,
-      )
-        .bind(value, id)
-        .run();
+        value,
+        id,
+      );
       const refused = await refusal(
         invoke(
           "agreement.publish",
@@ -1074,15 +1057,14 @@ describe("each term is pinned on its own (review: tests the rev check masked)", 
         .map(([c, d]) => (c === column ? expression : d))
         .join(", ");
       await expect(
-        env.DB.prepare(
+        rawSql.run(
           `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label,
              questions, how, who, for_whom, ask_again_months, change, effective_from, published_at,
              published_by, draft_rev, hash)
            SELECT 'agv_f_${column}', id, 1, ${select}, 'first', 'now', 'now', 'usr', draft_rev,
-             printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
-        )
-          .bind(id)
-          .run(),
+             '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
+          id,
+        ),
         column,
       ).rejects.toThrow(/core_agreement_draft_changed/);
     }
@@ -1095,32 +1077,27 @@ describe("raw SQL gaps (review B2)", () => {
     await publish(live.id, live.hash);
     const draft = await draftDocument();
     await expect(
-      env.DB.prepare("UPDATE OR REPLACE core_agreement_document SET id = ? WHERE id = ?")
-        .bind(live.id, draft.id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET id = ? WHERE id = ?", live.id, draft.id),
     ).rejects.toThrow(/document_fixed/);
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET id = 'agd_moved' WHERE id = ?")
-        .bind(draft.id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET id = 'agd_moved' WHERE id = ?", draft.id),
     ).rejects.toThrow(/document_fixed/);
     await invoke("agreement.attach", { documentId: live.id, points: [POINT] }, context(admin));
     await expect(
-      env.DB.prepare("UPDATE core_agreement_point SET document_id = ? WHERE document_id = ?")
-        .bind(draft.id, live.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_point SET document_id = ? WHERE document_id = ?",
+        draft.id,
+        live.id,
+      ),
     ).rejects.toThrow(/core_agreement_not_live/);
     await expect(
-      env.DB.prepare("UPDATE core_agreement_document SET draft_title = 'Raw' WHERE id = ?")
-        .bind(draft.id)
-        .run(),
+      rawSql.run("UPDATE core_agreement_document SET draft_title = 'Raw' WHERE id = ?", draft.id),
     ).rejects.toThrow(/core_agreement_draft_changed/);
     // With the rev moved, the change is allowed (and the editor sees a new rev).
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_document SET draft_title = 'Raw', draft_rev = draft_rev + 1 WHERE id = ?",
-    )
-      .bind(draft.id)
-      .run();
+      draft.id,
+    );
     expect((await invoke("agreement.get", { id: draft.id }, context(admin))).draft.title).toBe(
       "Raw",
     );
@@ -1173,9 +1150,10 @@ describe("core permission namespaces are reserved (review B5)", () => {
 
   it("an account holding a pack role is refused an agreements:manage grant", async () => {
     const coach = await createUser("viewer");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
+      coach.id,
+    );
     expect(
       await refusal(
         invoke(

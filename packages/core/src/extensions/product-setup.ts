@@ -29,7 +29,7 @@
 // The dry run (`dryRunProductSetup`) is the builder's (`simulatedCall`, ADR 0022's simulation):
 // every entry in order as a new business would run it, over one overlay, ids carried from one
 // entry to the next, nothing written. The product test runs it before the real run.
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumn } from "@composable-os/db";
 import {
   asRef,
   asSeedRef,
@@ -361,7 +361,7 @@ async function ledgerOf(db: CrmDb, product: string): Promise<Map<string, LedgerR
   return new Map(
     rows.map((r) => [
       r.key,
-      { ...r, made: r.made ? (JSON.parse(r.made) as Made) : null } as LedgerRow,
+      { ...r, made: r.made ? (jsonColumn(r.made) as Made) : null } as LedgerRow,
     ]),
   );
 }

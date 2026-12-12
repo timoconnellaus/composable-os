@@ -11,6 +11,7 @@
 //
 // Clocks: a tool's own calls read the real clock, so the day that is ticked is today in the
 // business's zone; the minute cron is run with an explicit clock.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -21,9 +22,11 @@ import {
   runChecklistDue,
   toOperationError,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -88,11 +91,15 @@ async function account(name: string, role: "member" | "viewer" = "member"): Prom
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 /** A staff account given a pack role by a human admin. */
@@ -179,31 +186,27 @@ const tick = (
     asUser(user),
   );
 const runRow = (template: string, date = today()) =>
-  env.DB.prepare(
+  rawSql.first<{
+    id: string;
+    state: string;
+    account_id: string | null;
+    closed_by: string | null;
+    closed_why: string | null;
+    missed_steps: string | null;
+    doers_kind: string;
+    doers_value: string | null;
+    due_at: number | null;
+    opens: number;
+    closes: number;
+  }>(
     "SELECT * FROM core_checklist_run WHERE object_type = 'checklist.day' AND record_id = ?",
-  )
-    .bind(`${template}:${date}`)
-    .first<{
-      id: string;
-      state: string;
-      account_id: string | null;
-      closed_by: string | null;
-      closed_why: string | null;
-      missed_steps: string | null;
-      doers_kind: string;
-      doers_value: string | null;
-      due_at: number | null;
-      opens: number;
-      closes: number;
-    }>();
+    `${template}:${date}`,
+  );
 const dbError = (statement: string, ...binds: unknown[]) =>
-  env.DB.prepare(statement)
-    .bind(...binds)
-    .run()
-    .then(
-      () => null,
-      (e: Error) => e.message,
-    );
+  rawSql.run(statement, ...binds).then(
+    () => null,
+    (e: Error) => e.message,
+  );
 
 beforeAll(async () => {
   admin = await createAdmin();
@@ -369,7 +372,7 @@ describe("each due day gets one run that anyone who may do it ticks", () => {
       ["DELETE FROM core_checklist_run WHERE id = ?", [row?.id], "core_checklist_closed"],
       ["DELETE FROM core_checklist_tick WHERE run_id = ?", [row?.id], "core_checklist_fixed"],
       [
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_late', ?, 0, 'cleared', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_late', ?, 0, 'cleared', ?, ?, false, ?)",
         [row?.id, first.id, first.id, new Date().toISOString()],
         "core_checklist_closed",
       ],
@@ -460,7 +463,7 @@ describe("only someone allowed ticks, for every writer", () => {
     const open = await runRow(forMembers);
     expect(
       await dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, false, ?)",
         newId("checklistTick"),
         open?.id,
         viewer.id,
@@ -471,7 +474,7 @@ describe("only someone allowed ticks, for every writer", () => {
     // And one on someone's behalf by anyone who does not manage checklists.
     expect(
       await dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, on_behalf_why, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 1, 'covering', ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, on_behalf_why, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, true, 'covering', ?)",
         newId("checklistTick"),
         open?.id,
         member.id,
@@ -506,7 +509,7 @@ describe("only someone allowed ticks, for every writer", () => {
     // Someone who may do it, for themselves: done.
     expect(await finish(member.id, member.id, null)).toBeNull();
     // The host answers this rule's refusal as one (a race: someone's role changed meanwhile).
-    const mapped = toOperationError(new Error("D1_ERROR: core_checklist_not_allowed: SQLITE"));
+    const mapped = toOperationError(new Error("core_checklist_not_allowed"));
     expect(mapped.code).toBe("forbidden");
     expect((mapped.details as { rule?: string }).rule).toBe("checklist_not_allowed");
     // A day run's who and when are fixed while it is open.
@@ -526,7 +529,7 @@ describe("only someone allowed ticks, for every writer", () => {
     const at = (s: number) => new Date(s * 1000).toISOString();
     const tickAt = (when: string) =>
       dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, false, ?)",
         newId("checklistTick"),
         open?.id,
         person.id,
@@ -545,7 +548,7 @@ describe("only someone allowed ticks, for every writer", () => {
     // Missed before its day ends, or by someone: refused, and the host says so as a rule.
     expect(await miss(new Date().toISOString(), null)).toMatch(/core_checklist_window/);
     expect(await miss(at(Number(open?.closes)), person.id)).toMatch(/core_checklist_window/);
-    expect(toOperationError(new Error("D1_ERROR: core_checklist_window")).code).toBe("conflict");
+    expect(toOperationError(new Error("core_checklist_window")).code).toBe("conflict");
     expect((await runRow(id))?.state).toBe("open");
     // Once its day has ended, by nobody: the minute cron's close.
     await cron(new Date((Number(open?.closes) + 1) * 1000));
@@ -630,22 +633,21 @@ describe("those who manage checklists", () => {
     await cron(new Date((Number(open?.closes) + 1) * 1000));
     const missed = await runRow(id);
     expect(missed?.state).toBe("missed");
-    expect(JSON.parse(missed?.missed_steps ?? "[]")).toEqual([1]);
+    expect(jsonColumn(missed?.missed_steps ?? "[]")).toEqual([1]);
     expect(
       await dbError("UPDATE core_checklist_run SET state = 'done' WHERE id = ?", missed?.id),
     ).toMatch(/core_checklist_closed/);
-    const told = await env.DB.prepare(
+    const told = await rawSql.all<{ user_id: string; body: string; human_only: number }>(
       "SELECT user_id, body, human_only FROM core_notifications WHERE body LIKE ?",
-    )
-      .bind(`%${name}%`)
-      .all<{ user_id: string; body: string; human_only: number }>();
-    expect(told.results.map((n) => n.user_id)).toContain(admin.id);
+      `%${name}%`,
+    );
+    expect(told.map((n) => n.user_id)).toContain(admin.id);
     // One notice a minute names every day missed in it: this one's line names its step not done.
     const line = (n: { body: string }) => n.body.split("\n").find((l) => l.includes(name)) ?? "";
-    expect(
-      told.results.every((n) => line(n).includes("Alarm on") && !line(n).includes("Lock up")),
-    ).toBe(true);
-    expect(told.results.every((n) => n.human_only === 1)).toBe(true);
+    expect(told.every((n) => line(n).includes("Alarm on") && !line(n).includes("Lock up"))).toBe(
+      true,
+    );
+    expect(told.every((n) => flag(n.human_only))).toBe(true);
     // How each day went: the managers'.
     const history = await run<{
       days: { run: string; state: string; missed: string[]; finishedBy: string | null }[];
@@ -695,12 +697,18 @@ describe("those who manage checklists", () => {
     // before this manager in the order it read them (older ids).
     const now = new Date().toISOString();
     const ids = Array.from({ length: 520 }, (_, i) => newId("user", 1_000_000 + i));
-    await env.DB.prepare(
-      `INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, granted_permissions)
-       SELECT j.value, 'Granted ' || j.key, 'granted' || j.key || '@example.com', 1, ?1, ?1, 'member', '["records:publish"]' FROM json_each(?2) j`,
-    )
-      .bind(now, JSON.stringify(ids))
-      .run();
+    const rows = ids.map((userId, i) =>
+      rawSql.statement(
+        `INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, granted_permissions)
+         VALUES (?, ?, ?, true, ?, ?, 'member', '["records:publish"]')`,
+        userId,
+        `Granted ${i}`,
+        `granted${i}@example.com`,
+        now,
+        now,
+      ),
+    );
+    for (let i = 0; i < rows.length; i += 100) await rawSql.batch(rows.slice(i, i + 100));
     const manager = await account(unique("Zed Ze"));
     await run(
       "user.setPermissions",
@@ -712,12 +720,12 @@ describe("those who manage checklists", () => {
     await cron();
     const open = await runRow(id);
     await cron(new Date((Number(open?.closes) + 1) * 1000));
-    const told = await env.DB.prepare(
+    const told = await rawSql.all(
       "SELECT user_id FROM core_notifications WHERE body LIKE ? AND user_id = ?",
-    )
-      .bind(`%${name}%`, manager.id)
-      .all();
-    expect(told.results).toHaveLength(1);
+      `%${name}%`,
+      manager.id,
+    );
+    expect(told).toHaveLength(1);
   });
 });
 
@@ -837,9 +845,9 @@ describe("with Rostering installed", () => {
     expect(runs.runs.some((r) => r.object === "checklist.day")).toBe(false);
     expect(runs.runs.map((r) => r.record)).toContain(shift);
     // A day run is not a shift's: the rosterers' correction does not reach it (one missed above).
-    const missed = await env.DB.prepare(
+    const missed = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_checklist_run WHERE object_type = 'checklist.day' AND state != 'open' LIMIT 1",
-    ).first<{ id: string }>();
+    );
     expect(missed?.id).toEqual(expect.any(String));
     expect(
       await rule(run("x.rostering.checklistCorrect", { run: missed?.id, text: "Note" }, staff())),
@@ -870,21 +878,24 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
       role: "programs.staffmember",
     });
     // Saved as the role is listed.
-    const saved = await env.DB.prepare("SELECT doers_value FROM core_checklist WHERE id = ?")
-      .bind(id)
-      .first<{ doers_value: string }>();
+    const saved = await rawSql.first<{ doers_value: string }>(
+      "SELECT doers_value FROM core_checklist WHERE id = ?",
+      id,
+    );
     expect(saved?.doers_value).toBe("bookings.staffmember");
     const coach = await fixedRole(unique("Coach Co"), "programs.staffmember");
     // Given as either pack's spelling, the account holds the role as it is listed.
-    const stored = await env.DB.prepare("SELECT pack_role FROM core_user WHERE id = ?")
-      .bind(coach.id)
-      .first<{ pack_role: string }>();
+    const stored = await rawSql.first<{ pack_role: string }>(
+      "SELECT pack_role FROM core_user WHERE id = ?",
+      coach.id,
+    );
     expect(stored?.pack_role).toBe("bookings.staffmember");
     // An account that held Programs' spelling before (no row changes): a coach all the same.
     const earlier = await fixedRole(unique("Coach Ea"), "bookings.staffmember");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'programs.staffmember' WHERE id = ?")
-      .bind(earlier.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'programs.staffmember' WHERE id = ?",
+      earlier.id,
+    );
     await cron();
     expect((await itemOf(coach, id))?.mayDo).toBe(true);
     expect((await itemOf(earlier, id))?.mayDo).toBe(true);
@@ -895,7 +906,7 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
     const open = await runRow(id);
     expect(
       await dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, false, ?)",
         newId("checklistTick"),
         open?.id,
         earlier.id,
@@ -911,11 +922,11 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
 
 // --- What one call reads -----------------------------------------------------------------------------
 
-/** Well under D1's 1,000 a call, for the largest input each takes. */
+/** Well under 1,000 statements a call, for the largest input each takes. */
 const CEILING = 250;
 
 describe("what one call reads, at the largest input", () => {
-  it("the cron making and closing 200 days of 50 steps, today's list and the history each stay well under D1's limit", async () => {
+  it("the cron making and closing 200 days of 50 steps, today's list and the history each stay well under the limit", async () => {
     const steps = Array.from({ length: 50 }, (_, i) => ({
       text: `Step ${i + 1} ${"of a long day's checklist ".repeat(10)}`.slice(0, 300),
       note: i % 10 === 0,
@@ -948,11 +959,10 @@ describe("what one call reads, at the largest input", () => {
       expect([label, n < CEILING]).toEqual([label, true]);
     }
     // Every day made in one minute, and closed in the next ones (at most 200 a minute).
-    const open = await env.DB.prepare(
+    const open = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_checklist_run WHERE object_type = 'checklist.day' AND state = 'open' AND closes <= ?",
-    )
-      .bind(Math.floor((Date.now() + 2 * DAY) / 1000))
-      .first<{ n: number }>();
+      Math.floor((Date.now() + 2 * DAY) / 1000),
+    );
     expect(Number(open?.n)).toBeLessThanOrEqual(200);
     expect(Object.keys(counted).sort()).toEqual(["cron close", "cronMake", "history", "today"]);
     console.info(`statements per call: ${JSON.stringify(counted)}`);

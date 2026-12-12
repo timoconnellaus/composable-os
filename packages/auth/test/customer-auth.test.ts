@@ -1,4 +1,4 @@
-// Stage 22 step 4 (ADR 0402): customer sign-in, against real D1 with a fake email-send gatekeeper.
+// Stage 22 step 4 (ADR 0402): customer sign-in, against real Postgres with a fake email-send gatekeeper.
 // Acceptance criteria 7 (sessions apart), 10 (sign-in links, creates, refuses to guess, refuses
 // erased addresses), 11 (invite only answers the same and sends nothing) and the part of 14 that
 // says no client address is stored.
@@ -11,7 +11,6 @@ import {
   memoryRateLimit,
   sendCustomerCode,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   CUSTOMER_COOKIE_PREFIX,
@@ -21,13 +20,14 @@ import {
   getCustomerIdentity,
   IdentityConfigError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "http://localhost:5173";
 const STAFF_SECRET = "test-secret-test-secret-test-secret-123";
 const CUSTOMER_SECRET = "customer-secret-customer-secret-456";
 const CLIENT_IP = "203.0.113.77";
 const CLIENT_AGENT = "TestBrowser/9.9 (client agent)";
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 // The email-send gatekeeper, faked as other tests fake it: every send applies at once.
 type Call = Parameters<CallIntegration>[0];
@@ -118,9 +118,10 @@ async function signInFully(email: string) {
 const asRequest = (cookie: string) => new Request(`${ORIGIN}/`, { headers: { cookie } });
 
 async function customerRow(email: string) {
-  return env.DB.prepare("SELECT * FROM core_customer WHERE email = ?")
-    .bind(email)
-    .first<{ id: string; person_id: string | null; link_state: string; status: string }>();
+  return rawSql.first<{ id: string; person_id: string | null; link_state: string; status: string }>(
+    "SELECT * FROM core_customer WHERE email = ?",
+    email,
+  );
 }
 
 async function setSignup(mode: "open" | "invite_only") {
@@ -155,12 +156,13 @@ async function erasedHash(email: string): Promise<string> {
 beforeAll(async () => {
   const id = "usr_01JCUSTOMERADMIN000000000A";
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Admin', 'admin@org.example', 1, ?, ?)",
-  )
-    .bind(id, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET role = 'admin' WHERE id = ?").bind(id).run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Admin', 'admin@org.example', TRUE, ?, ?)",
+    id,
+    now,
+    now,
+  );
+  await rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id);
   admin = { id, email: "admin@org.example", name: "Admin", role: "admin" };
 });
 
@@ -170,7 +172,7 @@ beforeEach(async () => {
 
 describe("invite only (criterion 11)", () => {
   it("is the default", async () => {
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'customer_signup'").run();
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'customer_signup'");
     expect(
       await invoke(
         "customer.settings.get",
@@ -199,11 +201,10 @@ describe("invite only (criterion 11)", () => {
     expect(toStranger.sent).toHaveLength(0);
 
     // Nothing is kept for the stranger, so no code can be guessed into an account.
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_customer_verification WHERE identifier LIKE ?",
-    )
-      .bind(`%${stranger}`)
-      .first<{ n: number }>();
+      `%${stranger}`,
+    );
     expect(stored?.n).toBe(0);
     const guessed = await signIn(stranger, "123456");
     expect(guessed.response.ok).toBe(false);
@@ -220,11 +221,10 @@ describe("invite only (criterion 11)", () => {
       method: "send",
     });
     expect(sent[0]?.args[0]).toMatchObject({ to: [email] });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_customer_verification WHERE identifier = ?",
-    )
-      .bind(`sign-in-otp-${email}`)
-      .first<{ value: string }>();
+      `sign-in-otp-${email}`,
+    );
     expect(row?.value).toBeTruthy();
     expect(row?.value).not.toContain(code ?? "missing");
   });
@@ -233,7 +233,7 @@ describe("invite only (criterion 11)", () => {
     const email = address("returning");
     await inviteCustomer(db, email, admin.id);
     await signInFully(email);
-    await env.DB.prepare("DELETE FROM core_customer_invite WHERE email = ?").bind(email).run();
+    await rawSql.run("DELETE FROM core_customer_invite WHERE email = ?", email);
     expect((await requestCode(email)).sent).toHaveLength(1);
   });
 
@@ -242,9 +242,7 @@ describe("invite only (criterion 11)", () => {
     await inviteCustomer(db, email, admin.id);
     const { cookie } = await signInFully(email);
     expect((await customers.resolve(asRequest(cookie))).kind).toBe("customer");
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE email = ?")
-      .bind(email)
-      .run();
+    await rawSql.run("UPDATE core_customer SET status = 'disabled' WHERE email = ?", email);
     expect(await customers.resolve(asRequest(cookie))).toEqual({ kind: "public" });
     expect((await requestCode(email)).sent).toHaveLength(0);
   });
@@ -302,11 +300,10 @@ describe("signing in again in place ends the session it replaces", () => {
     expect(again.response.status).toBe(200);
     expect((await customers.resolve(asRequest(again.cookie))).kind).toBe("customer");
     expect(await customers.resolve(asRequest(first.cookie))).toEqual({ kind: "public" });
-    const sessions = await env.DB.prepare(
+    const sessions = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_customer_session WHERE customer_id = ?",
-    )
-      .bind(first.body.user.id)
-      .first<{ n: number }>();
+      first.body.user.id,
+    );
     expect(sessions?.n).toBe(1);
   });
 });
@@ -327,13 +324,12 @@ describe("first sign-in links the account (criterion 10)", () => {
       customerId: row?.id,
       personId: person.id,
     });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; result: unknown }>(
       "SELECT actor, user_id, result FROM core_audit WHERE operation = 'customer.link' AND user_id = ?",
-    )
-      .bind(row?.id)
-      .first<{ actor: string; result: string }>();
+      row?.id,
+    );
     expect(audit?.actor).toBe("customer");
-    expect(JSON.parse(audit?.result ?? "{}")).toMatchObject({
+    expect(audit?.result).toMatchObject({
       linkState: "linked",
       personId: person.id,
       created: false,
@@ -360,13 +356,12 @@ describe("first sign-in links the account (criterion 10)", () => {
     expect(person.emails.map((e) => e.email)).toEqual([email]);
     // Created by the same operation staff use, so it is audited and searchable like any Person.
     // Sign-up is open and nobody invited the address, so it is created for the first admin.
-    const created = await env.DB.prepare(
-      "SELECT actor, user_id, origin FROM core_audit WHERE operation = 'person.create' AND result LIKE ?",
-    )
-      .bind(`%${row?.person_id}%`)
-      .first<{ actor: string; user_id: string; origin: string }>();
+    const created = await rawSql.first<{ actor: string; user_id: string; origin: unknown }>(
+      "SELECT actor, user_id, origin FROM core_audit WHERE operation = 'person.create' AND result::text LIKE ?",
+      `%${row?.person_id}%`,
+    );
     expect(created).toMatchObject({ actor: "automation", user_id: admin.id });
-    expect(JSON.parse(created?.origin ?? "{}")).toMatchObject({
+    expect(created?.origin).toMatchObject({
       surface: "system",
       automationId: "customer.link",
     });
@@ -379,13 +374,14 @@ describe("first sign-in links the account (criterion 10)", () => {
     const email = address("several");
     const first = await createPerson(email);
     const second = await createPerson(address("other"));
-    await env.DB.prepare("DROP INDEX core_person_emails_live_email_uq").run();
+    await rawSql.run("DROP INDEX core_person_emails_live_email_uq");
     try {
-      await env.DB.prepare(
-        "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES ('eml_several', ?, ?, 0, 1, ?)",
-      )
-        .bind(second.id, email, new Date().toISOString())
-        .run();
+      await rawSql.run(
+        "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES ('eml_several', ?, ?, FALSE, 1, ?)",
+        second.id,
+        email,
+        new Date().toISOString(),
+      );
       await inviteCustomer(db, email, admin.id);
       const { cookie, body } = await signInFully(email);
       expect(body.account).toBe("needs_attention");
@@ -393,19 +389,19 @@ describe("first sign-in links the account (criterion 10)", () => {
       const row = await customerRow(email);
       expect(row).toMatchObject({ person_id: null, link_state: "needs_merge" });
       expect(await customers.resolve(asRequest(cookie))).toEqual({ kind: "public" });
-      const notice = await env.DB.prepare(
+      const notice = await rawSql.first<{ title: string; body: string; link: string }>(
         "SELECT title, body, link FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
-      )
-        .bind(admin.id, `customer.needs_merge:${row?.id}`)
-        .first<{ title: string; body: string; link: string }>();
+        admin.id,
+        `customer.needs_merge:${row?.id}`,
+      );
       expect(notice?.title).toBe("A customer account needs a merge");
       expect(notice?.body).toContain("2 people");
       expect([first.id, second.id]).toContain(JSON.parse(notice?.link ?? "{}").id);
     } finally {
-      await env.DB.prepare("DELETE FROM core_person_emails WHERE id = 'eml_several'").run();
-      await env.DB.prepare(
-        "CREATE UNIQUE INDEX core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
-      ).run();
+      await rawSql.run("DELETE FROM core_person_emails WHERE id = 'eml_several'");
+      await rawSql.run(
+        "CREATE UNIQUE INDEX core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
+      );
     }
     // Once staff have merged (here: the duplicate address is gone), the next sign-in links.
     const { body } = await signInFully(email);
@@ -417,11 +413,11 @@ describe("first sign-in links the account (criterion 10)", () => {
     await setSignup("open");
     const email = address("erased");
     const control = await requestCode(address("control"));
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at, erased_by) VALUES (?, 'person', ?, NULL)",
-    )
-      .bind(await erasedHash(email), new Date().toISOString())
-      .run();
+      await erasedHash(email),
+      new Date().toISOString(),
+    );
     const refused = await requestCode(email);
     expect(refused.status).toBe(control.status);
     expect(refused.body).toBe(control.body);
@@ -501,11 +497,12 @@ describe("no client address is stored (criterion 14)", () => {
 
   it("the customer tables have no column for one", async () => {
     for (const table of TABLES) {
-      const { results } = await env.DB.prepare(
-        `SELECT name FROM pragma_table_info('${table}')`,
-      ).all<{
+      const results = await rawSql.all<{
         name: string;
-      }>();
+      }>(
+        "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?",
+        table,
+      );
       expect(results.length).toBeGreaterThan(0);
       for (const { name } of results) expect(name).not.toMatch(/ip|address|agent/i);
     }
@@ -517,7 +514,7 @@ describe("no client address is stored (criterion 14)", () => {
     await requestCode(address("noip-stranger"));
     await signInFully(email);
     for (const table of TABLES) {
-      const { results } = await env.DB.prepare(`SELECT * FROM ${table}`).all();
+      const results = await rawSql.all(`SELECT * FROM ${table}`);
       const text = JSON.stringify(results);
       expect(text).not.toContain(CLIENT_IP);
       expect(text).not.toContain(CLIENT_AGENT);
@@ -533,14 +530,15 @@ describe("no client address is stored (criterion 14)", () => {
   it("no table anywhere has a client-address column or a row holding the client's address", async () => {
     // Except the staff session table: staff sign-in (better-auth.ts) keeps Better Auth's session
     // columns, and a customer never reaches it.
-    const { results: tables } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('d1_migrations', 'core_session')",
-    ).all<{ name: string }>();
+    const tables = await rawSql.all<{ name: string }>(
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND table_name <> 'core_session'",
+    );
     expect(tables.length).toBeGreaterThan(50);
     for (const { name } of tables) {
-      const { results: columns } = await env.DB.prepare(
-        `SELECT name FROM pragma_table_info('${name}')`,
-      ).all<{ name: string }>();
+      const columns = await rawSql.all<{ name: string }>(
+        "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?",
+        name,
+      );
       for (const column of columns) {
         // Except the enrolled device's own browser and network (stage 51 step 1, ADR 0780): they
         // describe the business's tablet and premises, never a customer's device (stage 44,
@@ -550,7 +548,7 @@ describe("no client address is stored (criterion 14)", () => {
           /(^|[._])ip($|_)|ip_?address|client_?addr|remote_?addr|forwarded|user_?agent/i,
         );
       }
-      const { results: rows } = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
+      const rows = await rawSql.all(`SELECT * FROM "${name}"`);
       expect(JSON.stringify(rows), name).not.toContain(CLIENT_IP);
     }
   });
@@ -588,11 +586,10 @@ describe("code requests are limited per address asked for (criterion 14)", () =>
     const third = await ask(email, "198.51.100.2");
     expect(third).toEqual({ status: 429, sent: 0 });
     // Nothing was stored for the refused request: still only the codes of the first two.
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT id FROM core_customer_verification WHERE identifier = ?",
-    )
-      .bind(`sign-in-otp-${email}`)
-      .all();
+      `sign-in-otp-${email}`,
+    );
     expect(results.length).toBeLessThanOrEqual(2);
     // Another address is counted on its own, and an uninvited one is limited the same way, so
     // the limit says nothing about who is a customer.
@@ -664,11 +661,10 @@ describe("stage 23: per client address, and not set up", () => {
     expect(invited.status).toBe(503);
     expect(invited.body).toContain("Customer sign-in is not set up");
     expect(stranger).toEqual(invited);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT id FROM core_customer_verification WHERE identifier = ?",
-    )
-      .bind(`sign-in-otp-${email}`)
-      .all();
+      `sign-in-otp-${email}`,
+    );
     expect(results).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@
   "description": "Builds release bundles and their manifest (ADR 0053, ADR 0160). See README.md.",
   "scripts": {
     "build-release": "node build-release.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

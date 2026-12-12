@@ -6,10 +6,10 @@
 // It never blocks. Every call goes through the pipeline with a grant guard (core's grants.ts):
 // filling an empty field or adding a note or task applies at once, anything else needing review
 // goes into the job's change set, and the work moves on. Something outside the grant comes back as
-// its own card. When it finishes it copies its results to the parent and to D1, then deletes its
+// its own card. When it finishes it copies its results to the parent and to the database, then deletes its
 // storage; while changes still wait for the person, a small row and a reminder alarm stay.
 //
-// Writes to D1 go only through operations: `agent.report`, as its person.
+// Writes to the database go only through operations: `agent.report`, as its person.
 import { DurableObject } from "cloudflare:workers";
 import { type A2uiPart, prepareCard } from "@composable-os/agent-a2ui";
 import {
@@ -55,7 +55,7 @@ import {
   scrubPattern,
   scrubText,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -144,6 +144,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     const row = this.#sql
       .exec<{ value: string }>("SELECT value FROM job_meta WHERE key = ?", key)
       .toArray()[0];
+    // postgres-forms: the Durable Object's own SQLite storage, not the database.
     return row ? (JSON.parse(row.value) as T) : null;
   }
 
@@ -180,7 +181,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
   }
 
-  /** Stops it after its current step. `agent.stop` has already said so in D1. */
+  /** Stops it after its current step. `agent.stop` has already said so in the database. */
   async stop(_jobId: string): Promise<void> {
     this.#abort?.abort();
     if (this.#meta<Phase>("phase") === "running") {
@@ -234,13 +235,13 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   /** Reads the job's row, once, and writes what the agent is told. Never the thread. */
   async #seed(jobId: string): Promise<void> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const row = await db.query
       .selectFrom("core_agent_job")
       .selectAll()
       .where("id", "=", jobId)
       .executeTakeFirstOrThrow();
-    const records = JSON.parse(row.records) as JobSpec["records"];
+    const records = jsonColumn<JobSpec["records"]>(row.records);
     const spec: JobSpec = {
       id: row.id,
       userId: row.user_id,
@@ -249,8 +250,8 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       role: row.role,
       profile: row.profile,
       records,
-      grant: JSON.parse(row.access) as Grant,
-      reviewEverything: row.review_everything === 1,
+      grant: jsonColumn<Grant>(row.access),
+      reviewEverything: flag(row.review_everything),
       changeSetId: null,
     };
     // Memory and pending lines as they are now, read-only (ADR 0342): the line saved on the last
@@ -292,7 +293,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   }
 
   async #user(userId: string): Promise<ActingUser> {
-    const user = await activeUser(createCrmDb(this.#env.DB), userId);
+    const user = await activeUser(this.#env.DB, userId);
     if (!user) throw new Error("This person's account is closed");
     return user;
   }
@@ -308,7 +309,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     slice?: { db: CrmDb; ai: ReturnType<typeof aiContextFor> },
   ) {
     const env = this.#env;
-    const db = slice?.db ?? createCrmDb(env.DB);
+    const db = slice?.db ?? env.DB;
     const extensionHost = extensionHostFor(env);
     const integrations = integrationRuntimeFor(env);
     const blobs = blobStoreFor(env);
@@ -424,7 +425,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
         actor: "human",
         user,
         origin: { surface: "system", jobId: spec.id },
-        db: createCrmDb(env.DB),
+        db: env.DB,
         ...(agentJobs ? { agentJobs } : {}),
       },
     )) as { state: string };
@@ -433,7 +434,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
 
   async #slice(): Promise<void> {
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     let spec = this.#meta<JobSpec>("spec") as JobSpec;
     const row = await db.query
       .selectFrom("core_agent_job")
@@ -441,10 +442,10 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       .where("id", "=", spec.id)
       .executeTakeFirst();
     if (!row) return this.#cleanUp();
-    // `agent.stop` says so in D1 first.
+    // `agent.stop` says so in the database first.
     if (row.state === "stopped" || row.state === "cancelled") return this.#finish("stopped", {});
     if (row.state !== "running") return;
-    const budget = JSON.parse(row.budget) as JobBudget;
+    const budget = jsonColumn<JobBudget>(row.budget);
     const user = await this.#user(spec.userId);
     spec = await this.#openChangeSet(user, spec);
 
@@ -569,7 +570,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   ): Promise<void> {
     const spec = this.#meta<JobSpec>("spec") as JobSpec;
     const env = this.#env;
-    const db = createCrmDb(env.DB);
+    const db = env.DB;
     const user = await this.#user(spec.userId);
     const result = outcome.result ?? (jobResult(this.#messages()) || undefined);
     await this.#report(spec, user, {
@@ -612,7 +613,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   }
 
   async #pendingCount(spec: Pick<JobSpec, "id">): Promise<number> {
-    const db = createCrmDb(this.#env.DB);
+    const db = this.#env.DB;
     const now = new Date().toISOString();
     const row = await db.query
       .selectFrom("core_pending_action as p")
@@ -626,7 +627,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
   }
 
   async #scheduleReminder(): Promise<void> {
-    const settings = await loadAgentSettings(createCrmDb(this.#env.DB).query);
+    const settings = await loadAgentSettings(this.#env.DB.query);
     await this.ctx.storage.setAlarm(Date.now() + settings.reminderHours * 3_600_000);
   }
 

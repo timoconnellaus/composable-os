@@ -23,8 +23,6 @@
 // - reads `exports` of anything but `module` (`ctx.exports` through parentheses, `!`, a cast or an
 //   alias; `state.exports`; `x["exports"]`), or destructures `{ exports }`;
 // - imports `deploymentEnv`, the host's own env as the entry modules read it at load;
-// - names `CLIENT_DB`, `CLIENT_DB_QUERIES` or `ClientDb`, or imports cos-client-db's modules (except
-//   packages/db, which defines them): a client's database is its environment's `DB`;
 // - declares a Durable Object class (extending `DurableObject`, the Agents SDK's `Agent` or
 //   partyserver's `Server`, under any import alias or local alias, or a class of the same file that
 //   does) that does not extend `ClientDurableObject(...)`;
@@ -56,7 +54,7 @@ export const SCANNED = {
   deploymentEnv: [
     "apps/app/src/server.ts",
     "apps/app/src/server/request-env.ts",
-    "apps/runner/src/index.ts",
+    "apps/runner/src/runner.ts",
     "apps/runner/src/deployment-env.ts",
   ],
   /**
@@ -67,23 +65,17 @@ export const SCANNED = {
   ctxExports: ["apps/runner/src/integrations/host.ts", "apps/runner/src/integrations/fake.ts"],
   /**
    * Durable Object classes that are not a client's: the fake gatekeeper's (each refuses to be built
-   * on a host of many clients); the host's own in packages/db (`ClientDb`, cos-client-db's class;
-   * `ParkingLedger`, which checks its own name's proof); and the mixin that is the client objects'
-   * base.
+   * on a host of many clients); the host's own in packages/db (`ParkingLedger`,
+   * which checks its own name's proof); the mixin that is the client objects'
+   * base; and the runner's main module's shells (ADR 1230), which give their base no `env` and
+   * build the real class, a `ClientDurableObject`, with the runtime's arguments at its first call.
    */
   hostObjects: [
+    "apps/runner/src/index.ts",
     "apps/runner/src/integrations/fake.ts",
-    "packages/db/src/client-db.ts",
     "packages/db/src/client-parking.ts",
     "packages/db/src/client-objects.ts",
   ],
-  /**
-   * Where `CLIENT_DB` and `ClientDb` are defined: the name rule does not apply there. And the deploy
-   * engine's fleet bindings (stage 66 step 7, ADR 0618), which write a binding of that name into a
-   * Worker upload's metadata and never hold one: reached from the app only because the self-updater
-   * imports packages/release's index.
-   */
-  definesClientDb: ["packages/db/src/", "packages/release/src/fleet.ts"],
   /**
    * Files not read: Node-only modules (build scripts' helpers, never bundled into a Worker), and
    * third-party code bundled at build time (TypeScript's compiler, which only the type checker
@@ -199,11 +191,6 @@ const SOURCE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const WORKERS_MODULE = "cloudflare:workers";
 const ENV_MODULE = /(^|\/)(request-env|deployment-env)(\.[cm]?[jt]s)?$/;
-const CLIENT_DB_NAMES = new Set(["CLIENT_DB", "CLIENT_DB_QUERIES", "ClientDb"]);
-const CLIENT_DB_MODULES = new Set([
-  "@composable-os/db/client-db",
-  "@composable-os/db/client-db-service",
-]);
 /** The base classes of a Durable Object, by the module that exports each. */
 const OBJECT_BASES = {
   "cloudflare:workers": ["DurableObject"],
@@ -314,7 +301,6 @@ export function findings(text, file = "file.ts") {
       const typeOnly = ts.isImportDeclaration(node)
         ? Boolean(node.importClause?.isTypeOnly)
         : node.isTypeOnly;
-      if (CLIENT_DB_MODULES.has(from)) add("client-db", node);
       if (!typeOnly && (from === "node:module" || from === "module")) add("require", node);
       const named = ts.isImportDeclaration(node)
         ? node.importClause?.namedBindings
@@ -350,7 +336,6 @@ export function findings(text, file = "file.ts") {
         if (!isString(specifier)) add("computed-import", node);
         else if (specifier.text === WORKERS_MODULE) add("module-env", node);
         else if (ENV_MODULE.test(specifier.text)) add("env-module-whole", node);
-        else if (CLIENT_DB_MODULES.has(specifier.text)) add("client-db", node);
       }
       const callee = bare(node.expression);
       if (
@@ -391,9 +376,6 @@ export function findings(text, file = "file.ts") {
       const moduleExports = target && ts.isIdentifier(target) && target.text === "module";
       if (!moduleExports) add("ctx-exports", node);
     }
-    // CLIENT_DB, CLIENT_DB_QUERIES, ClientDb: as a name or a string key
-    if (ts.isIdentifier(node) && CLIENT_DB_NAMES.has(node.text)) add("client-db", node);
-    if (isString(node) && CLIENT_DB_NAMES.has(node.text)) add("client-db", node);
     // Durable Object classes; a client object's constructor and its real `env`
     if (ts.isClassDeclaration(node) || ts.isClassExpression(node)) {
       const kind = kindOf(node);
@@ -549,16 +531,6 @@ export function importsDeploymentEnv(text) {
   return findings(text).some((f) => f.rule === "deployment-env");
 }
 
-/**
- * Whether `text` reaches every client's databases directly: the `CLIENT_DB` or `CLIENT_DB_QUERIES`
- * binding, the `ClientDb` class or cos-client-db's modules. The app and the runner reach a client's
- * database only as the `DB` of its environment (inside packages/db, with the host's proof of the
- * client on each call), and no code of theirs can call an operator's method on a client's object.
- */
-export function reachesClientDb(text) {
-  return findings(text).some((f) => f.rule === "client-db");
-}
-
 /** Whether `text` loads code by a name the check cannot read: a computed `import()`, `require`. */
 export function loadsByComputedName(text) {
   return findings(text).some((f) => f.rule === "computed-import" || f.rule === "require");
@@ -582,8 +554,6 @@ const MESSAGES = {
   require: "calls require or createRequire, which this check cannot read (ADR 0615)",
   "ctx-exports": "reads exports (ctx.exports or an alias of it) (ADR 0615)",
   "deployment-env": "imports deploymentEnv, the host's own env (ADR 0615)",
-  "client-db":
-    "reaches CLIENT_DB, CLIENT_DB_QUERIES or ClientDb; a client's database is its environment's DB (ADR 0615)",
   "object-base":
     "declares a Durable Object class that does not extend ClientDurableObject(...), so it would hold the host's env (ADR 0615)",
   "constructor-env":
@@ -596,8 +566,6 @@ const MESSAGES = {
 
 /** Who may break which rule: the allow-lists above. */
 function allowed(rule, file) {
-  if (SCANNED.definesClientDb.some((dir) => file.startsWith(dir)) && rule === "client-db")
-    return true;
   if (rule === "module-env") return SCANNED.moduleEnv.includes(file);
   if (rule === "deployment-env" || rule === "env-module-whole") {
     return SCANNED.deploymentEnv.includes(file);

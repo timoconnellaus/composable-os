@@ -17,17 +17,19 @@ import { operatorCallerProps, PROOF, propsProof } from "@composable-os/db/client
 import type { ClientId } from "@composable-os/db/registry";
 import { addClientRows, beginOperation, readClient } from "@composable-os/db/registry-writes";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import type { TransferFile, WorkspaceFlags } from "@composable-os/db/workspace-transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WorkspaceTransfer } from "../src/extensions/transfer.ts";
 import type { ExtensionWorkspace } from "../src/extensions/workspace.ts";
+import { realOf } from "../src/index.ts";
 
 const { a, b, paused, moving } = TWO_CLIENTS;
 /** The suite's object-naming key (vitest.two-client.config.ts). */
 const KEY = "two-client-suite-binding-key-0123456789abcdef";
 const PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
 const NEW = "gym-new";
-const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+const registry = twoClientRegistryDb(env);
 const AUTHOR = { name: "Admin", email: "admin@gym-a.test" };
 
 /** The entry as a binding with `props` reaches it. */
@@ -344,14 +346,14 @@ describe("carrying a client's extension workspace (stage 87 step 11)", () => {
       /\.\. part/,
     );
     const imported = await rawWorkspace(NEW);
-    const seen = await runInDurableObject(
-      imported,
-      async (instance: ExtensionWorkspace, state) => ({
+    const seen = await runInDurableObject(imported, async (shell, state) => {
+      const instance = await realOf<ExtensionWorkspace>(shell);
+      return {
         log: (await instance.workspace.git.log({ dir: "/extensions/notes" })).map((c) => c.oid),
         draft: await instance.workspace.fs.readFile("/extensions/notes/index.ts", "utf8"),
         dirty: await state.storage.get("dirty:notes"),
-      }),
-    );
+      };
+    });
     expect(seen).toEqual({
       log: versions.map((v) => v.commit),
       draft: "// v3, a draft\n",

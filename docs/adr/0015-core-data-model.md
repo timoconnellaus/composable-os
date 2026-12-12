@@ -29,3 +29,8 @@ Status: accepted, 2026-11-04 (stage 1 interview).
 - **Search** is an external-content FTS5 index (`core_search`) over `core_search_docs`, maintained
   entirely by triggers.
 - More id prefixes: `tag_`, `eml_`, `phn_`, `dom_`, `adr_`, `aud_`, `vw_`, `usr_`.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Postgres has schemas, and the host uses one per client; core tables keep their `core_*` names inside
+it, so nothing here is renamed.

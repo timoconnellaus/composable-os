@@ -1,7 +1,7 @@
 // The automation registry (ADR 0130): core_automations mirrors the `automations` of every
 // installed extension. extension.install syncs it in the install's own batch; the queue consumer,
 // the cron and the automation.* operations read it.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type AutomationManifest, automationManifestSchema } from "@composable-os/sdk";
 import { type Compilable, type Kysely, sql } from "kysely";
 import { jsonList } from "../records/common.ts";
@@ -86,9 +86,10 @@ export interface AutomationRow {
   owner_user_id?: string | null;
 }
 
-export function parseSpec(json: string): AutomationManifest | null {
+/** A spec: `core_automations.spec` as either database gives it (text, or parsed `jsonb`). */
+export function parseSpec(json: unknown): AutomationManifest | null {
   try {
-    const parsed = automationManifestSchema.safeParse(JSON.parse(json));
+    const parsed = automationManifestSchema.safeParse(jsonColumn(json));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -137,7 +138,8 @@ export async function loadEnabledAutomations(
       "a.removed_at",
       "a.owner_user_id",
     ])
-    .where(sql<boolean>`a.enabled = 1 AND a.paused_reason IS NULL AND a.removed_at IS NULL`)
+    // The flags as booleans, as the partial index core_automations_trigger_idx writes them.
+    .where(sql<boolean>`a.enabled AND a.paused_reason IS NULL AND a.removed_at IS NULL`)
     .where("a.trigger_type", "in", jsonList([...triggerTypes]))
     // A routine has no extension (ADR 0343).
     .where(sql<boolean>`(e.status = 'active' OR a.scope = 'personal')`);
@@ -240,7 +242,7 @@ export async function loadAutomationSettings(
     const row = rows.find((r) => r.key === key);
     if (!row) return undefined;
     try {
-      return JSON.parse(row.value) as unknown;
+      return jsonColumnOf<unknown>(db, row.value);
     } catch {
       return undefined;
     }

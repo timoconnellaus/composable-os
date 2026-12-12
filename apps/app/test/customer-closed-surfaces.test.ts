@@ -5,7 +5,6 @@
 import { env } from "cloudflare:workers";
 import { createCustomerAuth, customerIdentity } from "@composable-os/auth";
 import { inviteCustomer } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { authorize, refusesAnonymous, unauthorized } from "../src/server/identity.ts";
 import { appFor, ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";
@@ -38,7 +37,7 @@ const post = (path: string, body: unknown) =>
 beforeAll(async () => {
   admin = await signUp(mcpEnv, "admin");
   const email = `${unique("customer")}@example.com`;
-  await inviteCustomer(createCrmDb(env.DB), email, admin.id, new Date().toISOString());
+  await inviteCustomer(env.DB, email, admin.id, new Date().toISOString());
   await customers.handle(
     post("/api/customer-auth/email-otp/send-verification-otp", { email, type: "sign-in" }),
   );

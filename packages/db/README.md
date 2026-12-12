@@ -1,63 +1,50 @@
 # @composable-os/db
 
-Core D1 schema for a deployment.
+The core schema of a deployment, on Postgres (stage 67, ADR 1101), and the handle every operation
+uses.
 
-- `migrations/`: numbered SQL migrations for `core_*` tables. Both Workers point their D1 binding's
-  `migrations_dir` here, so `wrangler d1 migrations apply DB` applies them. Never touch `x_*`
-  tables from a core migration.
-- `applyMigrations(db, migrations)`: the same runner for tests and upgrade code. It shares the
-  `core_migrations` bookkeeping table with wrangler. `{ table: "registry_migrations" }` applies
-  the registry's.
-- `registry-migrations/`: the registry's own migrations (stage 66, ADR 0613), for the `REGISTRY`
-  database of a host that serves many clients, never a client's. `@composable-os/db/registry`
-  reads it (client ids, exact hostnames, settings, the version stamp, `isSchemaBehind`), and
-  `@composable-os/db/client-environment` builds a client's environment from it (`DB` from
-  `@composable-os/db/client-db`). Neither is exported from `@composable-os/db`.
-  `@composable-os/db/registry-sealing` (stage 66 step 6, ADR 0616) is the operator's side: the
-  host's keys (`newHostKeys`) and sealing a client's given secrets to the host's public key with
-  HPKE (`@hpke/core`), `writeClientSecret` and `writeImportedSecret`; it cannot open. The host's
-  side, deriving a client's secrets from `COS_ROOT_KEY` and opening its given ones with
-  `COS_SECRETS_PRIVATE_KEY`, is `src/registry-secrets.ts`, not exported. Migration 0792 seals the
-  table to HPKE and adds each client's secret generation.
-  `@composable-os/db/callbacks` is the deployment's one gatekeeper callback hostname.
-  Migration 0791 marks which verified hostname is a surface's address.
-- `getMigrationLevel(db)`: the applied level, reported by `/api/health`.
-- `createDb(d1)`: typed [Kysely](https://kysely.dev) access to core tables (ADR 0014).
-- `createCrmDb(d1)`: the handle operations use: `{ query: Kysely, batch(statements) }`, where
-  `batch` runs compiled statements as one D1 transaction.
-- `@composable-os/db/seed` (`src/seed.ts`): deterministic demo data (default 10k records: 6k people with
-  emails, phones and primary affiliations, 2k organisations with domains, 1k activities, 1k
+- `postgres/`: the schema. One baseline (`baseline.sql` with `seeds.sql`, `search.sql`,
+  `views.sql` and `triggers/<area>.sql`), a fleet's registry (`registry.sql`) and the column type
+  map (`types.tsv`). Migrations after the baseline go in `postgres/migrations/NNNN_name.sql`.
+  [`postgres/README.md`](postgres/README.md) says how each file was made and the conventions for
+  triggers. Never touch `x_*` tables from a core migration.
+- `@composable-os/db/postgres`: `createPostgresCrmDb`, the handle for one client's schema:
+  `{ query: Kysely, batch(statements), readOnly(), size() }`. A unit of
+  work is one transaction at `READ COMMITTED`; a batch takes the client's advisory lock first, so
+  a client's writes run one at a time. A failed unit throws a `DatabaseError`
+  (`@composable-os/db/errors`): the kind, the rule code a trigger raised, the table.
+- `applyMigrations(db, migrations)` and `getMigrationLevel(db)` (`src/migrate.ts`): every pending
+  migration in one transaction, recorded in `core_migrations`; the level is reported by
+  `/api/health`.
+- `@composable-os/db/postgres-fleet`: a fleet's database: the `registry` schema and a schema per
+  client, `c_<client id>` (`createClientSchema`, `dropClientSchema`, `clientDatabase`), reached
+  through one Hyperdrive binding (`hyperdriveConnection`).
+  `@composable-os/db/registry` reads the registry and `@composable-os/db/client-environment` builds a
+  client's environment from it. `@composable-os/db/registry-sealing` and `registry-writes` are the
+  operator's side (ADR 0616); `@composable-os/db/postgres-operator` is what the operator's Worker runs.
+- `@composable-os/db/postgres-transfer`: a schema's rows out and in (`cos client export`, moving a
+  client). `@composable-os/db/postgres-draft`: the builder's preview copy, a second schema
+  (`d_<client id>`, ADR 1091).
+- `@composable-os/db/query-sql`: query SQL (ADR 0020), run as a read-only role per schema.
+- `@composable-os/db/seed` (`src/seed.ts`): deterministic demo data (default 10k records: 6k people
+  with emails, phones and primary affiliations, 2k organisations with domains, 1k activities, 1k
   tasks, plus the fixed `SEED_FIXTURES` "Ada Lovelace" / "Analytical Engines").
-  `seedDatabase(env.DB, options)` seeds a D1 binding (tests); `pnpm --filter @composable-os/db seed`
-  (`scripts/seed.ts`) seeds the local dev database (`-- --people 500 …` for smaller sets,
-  `-- --remote` for a deployed one). Inserts are `INSERT OR IGNORE`, so re-running is harmless.
+  `pnpm db:seed` (`scripts/seed.ts`) seeds the local dev schema (`-- --people 500 …` for smaller
+  sets). Inserts are `ON CONFLICT DO NOTHING`, so re-running is harmless.
+- `testing/`: a test file's own database on the local Postgres, a copy of the run's template
+  (ADR 1190: `postgres-template-setup.ts` builds it once, `file-database.ts` copies and drops it;
+  `postgres-suite.ts`, `postgres-database.ts`), the two-client suites' deployment
+  (`two-clients.ts`) and the statement meter (`database-meter.ts`).
 
-Migrations:
-
-| File | Contents |
-| --- | --- |
-| `0001_init.sql` | Better Auth identity tables, `core_meta` |
-| `0002_users_settings.sql` | `core_user.role` (+ first-user-is-admin trigger), `core_settings` (approval policy) |
-| `0003_people_organisations.sql` | person (+ emails, phones), organisation (+ domains, addresses), affiliation, tags |
-| `0004_activities_tasks.sql` | activity + `core_activity_links`, task + `core_task_links` |
-| `0005_views_audit.sql` | `core_views` (saved views), `core_audit` + `core_audit_changes` (append-only) |
-| `0006_search.sql` | `core_search_docs` + FTS5 `core_search`, sync triggers |
-| `0007_crm_views.sql` | read views, under older names that `0380_rec_views.sql` changed to `rec_*` |
-| `0008_audit_redaction.sql` | `core_audit_redactions` + guarded audit triggers: the sanctioned "[erased]" redaction path (ADR 0019) |
-| `0020_extensions.sql` | Stage 3: `core_audit` rebuilt to accept actor `extension`; `core_user.kind` (extension principals); `core_base_*` views under the reconciler-owned `rec_person`, `rec_organisation`, `rec_activity` and `rec_task`; `core_extensions`, `core_extension_versions`, `core_extension_runs`, `core_extension_kv`, `core_extension_objects`, `core_extension_fields` (ADR 0040) |
-| `0080_views_dashboards.sql` | Stage 4a: `core_views.shared`, `core_dashboards`, `core_user_home` (Home), `core_extension_settings`, live `created_at` indexes on people and organisations for dashboard widgets (ADR 0056, ADR 0057) |
-
-`test/schema.test.ts` covers the constraints and triggers (live-unique emails/domains, primary
-flags, first admin, FTS sync, append-only audit and its redaction path, views).
-
-To add a migration: create `migrations/NNNN_name.sql`, end it by updating
-`core_meta.schema_version`, and update `src/schema.ts`. Numbers may skip (parallel stages reserve
-ranges); `CORE_SCHEMA_VERSION` is the highest, generated from the files by
+The handle's Kysely table types are still `src/schema.ts`, in SQLite's shapes (a flag is read
+with `flag()`, JSON with `jsonColumn()`, from `src/postgres-forms.ts`); `src/schema-postgres.ts`
+holds the Postgres types, not yet swapped in. `CORE_SCHEMA_VERSION` is the baseline's
+version or the highest migration after it, generated from the files by
 `scripts/schema-version.mjs` into the gitignored `src/generated/` (on install and before this
-package's typecheck, test and build), so nobody edits it. Ranges mean migrations can
-be applied out of numeric order, so the schema version is the highest migration recorded in
-`core_migrations`: `applyMigrations` writes it to `core_meta` after applying and
-`getMigrationLevel` reads it that way (ADR 0002 amendment). Change the person,
-organisation, activity and task read views through their `core_base_*` views, never the `rec_*`
-views themselves (the schema reconciler owns those).
+package's typecheck, test and build), so nobody edits it.
 
+To add a migration: create `postgres/migrations/NNNN_name.sql` (numbered above the baseline's
+version; parallel stages take ranges, so numbers may skip), update `src/schema.ts`, `src/schema-postgres.ts`
+and `postgres/types.tsv`, and keep rule codes as the triggers raise them. Never edit `baseline.sql`.
+Change the person, organisation, activity and task read views through their `core_base_*` views,
+never the `rec_*` views themselves (the schema reconciler owns those).

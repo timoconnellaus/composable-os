@@ -13,6 +13,7 @@ import {
 } from "@composable-os/core";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
+import { rawSql } from "./database.ts";
 import { context, db } from "./helpers.ts";
 
 export const FIXTURE_ID = "autot";
@@ -184,11 +185,10 @@ export async function runWorkflows<T>(
 }
 
 export async function tasksOn(recordId: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string }>(
     "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ? AND t.deleted_at IS NULL ORDER BY t.created_at, t.id",
-  )
-    .bind(recordId)
-    .all<{ title: string }>();
+    recordId,
+  );
   return results.map((r) => r.title);
 }
 
@@ -211,12 +211,13 @@ export async function runsOf(automationId: string) {
 }
 
 export async function setPreset(preset: "cautious" | "balanced" | "autonomous") {
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset }),
+  );
 }
 
 export async function count(table: string): Promise<number> {
-  const row = await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`);
   return row?.n ?? 0;
 }

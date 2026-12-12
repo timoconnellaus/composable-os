@@ -58,7 +58,7 @@ function Choice({
   return (
     <Pressable
       accessibilityRole={several ? "checkbox" : "radio"}
-      accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={label}
       onPress={onPress}
       style={[styles.option, checked ? styles.optionOn : null, invalid ? styles.invalid : null]}
@@ -335,8 +335,18 @@ export function LinkedFormScreen({
 const styles = StyleSheet.create({
   body: { gap: theme.space.md },
   question: { gap: theme.space.xs },
-  heading: { fontSize: theme.font.body + 2, fontWeight: "600", color: theme.color.text },
-  label: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
+  heading: {
+    fontSize: theme.font.body + 2,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  label: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
   list: { gap: theme.space.xs },
   row: { flexDirection: "row", flexWrap: "wrap", gap: theme.space.xs },
   option: {
@@ -351,7 +361,12 @@ const styles = StyleSheet.create({
   },
   optionOn: { borderColor: theme.color.primary, backgroundColor: theme.color.surface },
   invalid: { borderColor: theme.color.danger },
-  optionLabel: { fontSize: theme.font.body, color: theme.color.text, flexShrink: 1 },
+  optionLabel: {
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+    flexShrink: 1,
+  },
   mark: {
     width: 20,
     height: 20,

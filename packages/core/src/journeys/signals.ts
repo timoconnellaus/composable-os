@@ -11,8 +11,9 @@
 // the write's value marks do) and whether it was a bulk write, for the journey engine to read.
 //
 // Nothing here reads the database: one statement per batch whatever the number of records, its
-// rows in one bound JSON parameter (D1 allows 100 bound parameters a statement).
+// rows in one bound JSON parameter (at most 100 bound parameters a statement).
 
+import { jsonRows, typed } from "@composable-os/db";
 import { journeySignalFires } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import { sql } from "kysely";
@@ -81,9 +82,9 @@ export function signalStatements(
   const json = JSON.stringify(rows.map((r) => [r.person, r.signal, r.object, r.record]));
   return [
     sql`INSERT INTO core_person_signal (person_id, signal, last_at, object_type, record_id, standing, bulk)
-      SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ${info.now},
-        json_extract(value, '$[2]'), json_extract(value, '$[3]'), ${info.standing}, ${info.bulk ? 1 : 0}
-      FROM json_each(${json}) WHERE true
+      SELECT j.value ->> 0, j.value ->> 1, ${typed(ctx.db, info.now, "timestamptz")},
+        j.value ->> 2, j.value ->> 3, CAST(${info.standing} AS text), ${info.bulk ? sql`true` : sql`false`}
+      FROM ${jsonRows(ctx.db, json)} WHERE true
       ON CONFLICT (person_id, signal) DO UPDATE SET
         last_at = excluded.last_at, object_type = excluded.object_type,
         record_id = excluded.record_id, standing = excluded.standing, bulk = excluded.bulk
@@ -95,7 +96,7 @@ export function signalStatements(
 export function queueMergeSignals(ctx: HandlerContext, survivorId: string, mergedId: string): void {
   ctx.write(
     sql`INSERT INTO core_person_signal (person_id, signal, last_at, object_type, record_id, standing, bulk)
-      SELECT ${survivorId}, signal, last_at, object_type, record_id, standing, bulk
+      SELECT CAST(${survivorId} AS text), signal, last_at, object_type, record_id, standing, bulk
       FROM core_person_signal WHERE person_id = ${mergedId}
       ON CONFLICT (person_id, signal) DO UPDATE SET
         last_at = excluded.last_at, object_type = excluded.object_type,

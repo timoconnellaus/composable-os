@@ -84,14 +84,14 @@ export function seedStatements(
     const all = ["id", "created_at", "updated_at", "created_by", ...columns];
     statements.push(
       CompiledQuery.raw(
-        `INSERT OR IGNORE INTO ${table} (${all.join(", ")}) VALUES (${all.map(() => "?").join(", ")})`,
+        `INSERT INTO ${table} (${all.join(", ")}) VALUES (${all.map(() => "?").join(", ")}) ON CONFLICT DO NOTHING`,
         [id, now, now, principal, ...params],
       ),
     );
     const title = values[object.titleField];
     statements.push(
       CompiledQuery.raw(
-        "INSERT OR IGNORE INTO core_search_docs (object_type, record_id, title, body) VALUES (?, ?, ?, '')",
+        "INSERT INTO core_search_docs (object_type, record_id, title, body) VALUES (?, ?, ?, '') ON CONFLICT DO NOTHING",
         [`${manifest.id}.${local}`, id, typeof title === "string" ? title : ""],
       ),
     );

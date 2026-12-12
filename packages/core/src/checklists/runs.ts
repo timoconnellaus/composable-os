@@ -17,8 +17,8 @@
 // Nothing here can fail for ever: every statement is guarded by what it reads (an insert only where
 // no run is, a removal only of an untouched open run, a close only of an open one), so the triggers
 // that keep a closed run unchanged are never what refuses it.
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import { type CoreDatabase, flag, jsonColumn, typed } from "@composable-os/db";
+import { type CompiledQuery, type Kysely, type RawBuilder, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -49,6 +49,7 @@ import {
   type RecordFacts,
   type RunState,
   type RunStep,
+  runStepRows,
   stepsOf,
   templateCopies,
   usable,
@@ -153,10 +154,10 @@ const iso = (s: number) => new Date(s * 1000).toISOString();
 export const TICKS_PER_STEP = 50;
 export const HISTORY_SHOWN = 20;
 
-function parseList(json: string | null): number[] {
+function parseList(json: unknown): number[] {
   if (!json) return [];
   try {
-    const parsed = JSON.parse(json) as unknown;
+    const parsed = jsonColumn(json) as unknown;
     return Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === "number") : [];
   } catch {
     return [];
@@ -185,6 +186,7 @@ export async function runViews(
     .selectAll()
     .where("run_id", "in", jsonList(ids))
     .orderBy("written_at")
+    .orderBy("id")
     .execute();
   const names = await namesOf(db, [
     ...runs.flatMap((r) => [r.account_id, r.closed_by]),
@@ -209,9 +211,9 @@ export async function runViews(
       byName,
       for: t.ticked_for,
       forName,
-      onBehalf: t.on_behalf === 1,
+      onBehalf: flag(t.on_behalf),
       at: t.ticked_at,
-      label: t.on_behalf === 1 ? `${verb} by ${byName} for ${forName}` : `${verb} by ${byName}`,
+      label: flag(t.on_behalf) ? `${verb} by ${byName} for ${forName}` : `${verb} by ${byName}`,
     };
   };
   return runs.map((r) => {
@@ -296,6 +298,10 @@ export const ticked = (t: { state: TickState } | undefined) =>
 /** The most runs one minute makes, and the most open runs it looks at, per object. */
 const PER_TICK = 200;
 
+/** An instant column of a declaring object's records as unix seconds. */
+const secondsOf = (column: RawBuilder<unknown>) =>
+  sql`CAST(floor(extract(epoch FROM CAST(${column} AS timestamptz))) AS bigint)`;
+
 /** The template's SQL on a declaring object's records (`t`, joined to its holder `v`). */
 function templateOf(d: Declared, joinKind: "JOIN" | "LEFT JOIN") {
   const tpl = d.template.via
@@ -324,8 +330,8 @@ async function needingRuns(
   // By the index on the opening time: from two days back (a long record still open) to a day ahead.
   const lo = iso(now - 3 * 86_400);
   const hi = iso(now + MAKE_AHEAD_SECONDS + 86_400);
-  const opens = sql`CAST(strftime('%s', t.${sql.ref(d.opens)}) AS INTEGER)`;
-  const closes = sql`CAST(strftime('%s', t.${sql.ref(d.closes)}) AS INTEGER)`;
+  const opens = secondsOf(sql`t.${sql.ref(d.opens)}`);
+  const closes = secondsOf(sql`t.${sql.ref(d.closes)}`);
   const rows = await sql<{
     id: string;
     who: string | null;
@@ -338,7 +344,7 @@ async function needingRuns(
       t.${sql.ref(d.closes)} AS closes, ${d.title ? sql`t.${sql.ref(d.title)}` : sql`NULL`} AS title,
       ${d.zone ? sql`t.${sql.ref(d.zone)}` : sql`NULL`} AS zone, ${tpl} AS template
     FROM ${sql.table(d.table)} t ${join}
-    JOIN core_checklist c ON c.id = ${tpl} AND c.active = 1
+    JOIN core_checklist c ON c.id = ${tpl} AND c.active
     WHERE t.deleted_at IS NULL AND t.${sql.ref(d.state)} IN (${sql.join(d.live.map((s) => sql`${s}`))})
       ${d.template.via ? sql`AND v.deleted_at IS NULL` : sql``}
       AND EXISTS (SELECT 1 FROM core_checklist_step s WHERE s.checklist_id = c.id)
@@ -346,7 +352,7 @@ async function needingRuns(
       AND ${opens} <= ${now + MAKE_AHEAD_SECONDS} AND ${closes} + ${GRACE_SECONDS} > ${now}
       AND NOT EXISTS (SELECT 1 FROM core_checklist_run r WHERE r.object_type = ${d.object.name}
         AND r.record_id = t.id)
-    ORDER BY t.${sql.ref(d.opens)} LIMIT ${limit}`.execute(db);
+    ORDER BY t.${sql.ref(d.opens)}, t.id LIMIT ${limit}`.execute(db);
   return rows.rows.map((r) => ({
     object: d.object.name,
     id: r.id,
@@ -375,8 +381,8 @@ async function staleRuns(
   limit: number,
 ): Promise<Stale[]> {
   const { tpl, join } = templateOf(d, "LEFT JOIN");
-  const opens = sql`CAST(strftime('%s', t.${sql.ref(d.opens)}) AS INTEGER)`;
-  const closes = sql`CAST(strftime('%s', t.${sql.ref(d.closes)}) AS INTEGER)`;
+  const opens = secondsOf(sql`t.${sql.ref(d.opens)}`);
+  const closes = secondsOf(sql`t.${sql.ref(d.closes)}`);
   const live = sql`(t.deleted_at IS NULL AND t.${sql.ref(d.state)} IN (${sql.join(
     d.live.map((s) => sql`${s}`),
   )}))`;
@@ -387,7 +393,7 @@ async function staleRuns(
       who: string | null;
       r_opens: string | null;
       r_closes: string | null;
-      is_live: number | null;
+      is_live: number | boolean | null;
       title: string | null;
       zone: string | null;
       template: string | null;
@@ -401,11 +407,11 @@ async function staleRuns(
     LEFT JOIN ${sql.table(d.table)} t ON t.id = r.record_id ${join}
     WHERE r.state = 'open' AND r.object_type = ${d.object.name}
       AND (r.closes + ${GRACE_SECONDS} <= ${now}
-        OR (${live} AND (t.${sql.ref(d.who)} IS NOT r.account_id OR ${opens} IS NOT r.opens
-          OR ${closes} IS NOT r.closes
-          OR (${tpl} IS NOT r.checklist_id AND r.opens > ${now}
+        OR (${live} AND (t.${sql.ref(d.who)} IS DISTINCT FROM r.account_id
+          OR ${opens} IS DISTINCT FROM r.opens OR ${closes} IS DISTINCT FROM r.closes
+          OR (${tpl} IS DISTINCT FROM r.checklist_id AND r.opens > ${now}
             AND NOT EXISTS (SELECT 1 FROM core_checklist_tick k2 WHERE k2.run_id = r.id)))))
-    ORDER BY r.closes LIMIT ${limit}`.execute(db);
+    ORDER BY r.closes, r.id LIMIT ${limit}`.execute(db);
   return rows.rows.map((row) => {
     const { ticks, rec, who, r_opens, r_closes, is_live, title, zone, template, ...run } = row;
     return {
@@ -422,7 +428,7 @@ async function staleRuns(
               account: who || null,
               opens: r_opens ? Math.floor(Date.parse(r_opens) / 1000) : null,
               closes: r_closes ? Math.floor(Date.parse(r_closes) / 1000) : null,
-              live: Number(is_live) === 1,
+              live: flag(is_live),
               template: template || null,
             },
     };
@@ -458,32 +464,34 @@ export async function checklistWorkDue(
  * keeps the positions of the required steps whose latest tick is none or a clear.
  */
 export function closeStatements(
+  db: Kysely<CoreDatabase>,
   ids: readonly string[],
   state: "missed" | "cancelled",
   people: Record<string, string | null>,
   closers: Record<string, string | null>,
   now: string,
 ): CompiledQuery[] {
-  const list = JSON.stringify(ids);
-  return [
-    CompiledQuery.raw(
-      "INSERT INTO core_staff_guard (expected, actual) SELECT ?, count(*) FROM core_checklist_run WHERE id IN (SELECT value FROM json_each(?)) AND state = 'open'",
-      [ids.length, list],
-    ),
-    CompiledQuery.raw(
-      `UPDATE core_checklist_run SET state = ?1, closed_at = ?2,
-        account_id = json_extract(?3, '$."' || id || '"'),
-        closed_by = json_extract(?4, '$."' || id || '"'),
-        missed_steps = CASE WHEN ?1 = 'missed' THEN (SELECT json_group_array(s.key)
-          FROM json_each(core_checklist_run.steps) s
-          WHERE json_extract(s.value, '$.required') = 1
+  const s = runStepRows();
+  // The positions, in order, of the required steps whose latest tick is none or a clear.
+  const positions = sql`coalesce(jsonb_agg(${s.position} ORDER BY ${s.position}), '[]')`;
+  const missedSteps =
+    state === "missed"
+      ? sql`(SELECT ${positions} FROM ${s.from}
+          WHERE ${s.required}
             AND coalesce((SELECT k.state FROM core_checklist_tick k
-              WHERE k.run_id = core_checklist_run.id AND k.position = s.key
-              ORDER BY k.ticked_at DESC, k.id DESC LIMIT 1), 'cleared') = 'cleared')
-          ELSE NULL END
-      WHERE id IN (SELECT value FROM json_each(?5)) AND state = 'open'`,
-      [state, now, JSON.stringify(people), JSON.stringify(closers), list],
-    ),
+              WHERE k.run_id = core_checklist_run.id AND k.position = ${s.position}
+              ORDER BY k.ticked_at DESC, k.id DESC LIMIT 1), 'cleared') = 'cleared')`
+      : sql`NULL`;
+  // Each run's person and closer, read by its id from one JSON map (a key, not a path: `->>`).
+  const byId = (map: Record<string, string | null>) =>
+    sql`(${typed(db, JSON.stringify(map), "jsonb")} ->> id)`;
+  return [
+    sql`INSERT INTO core_staff_guard (expected, actual)
+      SELECT CAST(${ids.length} AS bigint), count(*) FROM core_checklist_run
+      WHERE id IN ${jsonList(ids)} AND state = 'open'`.compile(db),
+    sql`UPDATE core_checklist_run SET state = ${state}, closed_at = ${now},
+        account_id = ${byId(people)}, closed_by = ${byId(closers)}, missed_steps = ${missedSteps}
+      WHERE id IN ${jsonList(ids)} AND state = 'open'`.compile(db),
   ];
 }
 
@@ -511,7 +519,7 @@ export async function checklistDue(
           : [];
       });
       // Made only where no run is: never fails on one made meanwhile.
-      if (runs.length) ctx.write(...makeRunsStatements(runs));
+      if (runs.length) ctx.write(...makeRunsStatements(ctx.db, runs));
       made += runs.length;
       continue;
     }
@@ -560,7 +568,9 @@ export async function checklistDue(
         missed.map((m) => [m.run.id, m.facts.live ? m.facts.account : m.run.account_id]),
       );
       const closers = Object.fromEntries(missed.map((m) => [m.run.id, null]));
-      ctx.write(...closeStatements(Object.keys(people), "missed", people, closers, ctx.now));
+      ctx.write(
+        ...closeStatements(ctx.db, Object.keys(people), "missed", people, closers, ctx.now),
+      );
       missedRuns.push(...missed);
       // A record still live whose declaration names where a missed run leaves it (ADR 0861).
       for (const m of missed) if (m.facts.live) await moveMissed(ctx, d, m.facts.id);
@@ -568,30 +578,30 @@ export async function checklistDue(
     if (cancelled.length) {
       const people = Object.fromEntries(cancelled.map((c) => [c.run.id, c.run.account_id]));
       const closers = Object.fromEntries(cancelled.map((c) => [c.run.id, c.by]));
-      ctx.write(...closeStatements(Object.keys(people), "cancelled", people, closers, ctx.now));
+      ctx.write(
+        ...closeStatements(ctx.db, Object.keys(people), "cancelled", people, closers, ctx.now),
+      );
       cancelledRuns += cancelled.length;
     }
     if (remove.length) {
       // Removed only while untouched and not yet open; the make step then makes the new one.
       ctx.write(
-        CompiledQuery.raw(
-          "DELETE FROM core_checklist_run WHERE id IN (SELECT value FROM json_each(?)) AND state = 'open' AND opens > ? AND NOT EXISTS (SELECT 1 FROM core_checklist_tick k WHERE k.run_id = core_checklist_run.id)",
-          [JSON.stringify(remove), now],
+        sql`DELETE FROM core_checklist_run WHERE id IN ${jsonList(remove)} AND state = 'open'
+          AND opens > ${now}
+          AND NOT EXISTS (SELECT 1 FROM core_checklist_tick k WHERE k.run_id = core_checklist_run.id)`.compile(
+          ctx.db,
         ),
       );
       moved += remove.length;
     }
     if (Object.keys(follow).length) {
       // Each follows its record: its person and times, from one JSON map.
+      const of = (key: string) =>
+        sql`(${typed(ctx.db, JSON.stringify(follow), "jsonb")} -> id ->> ${sql.lit(key)})`;
       ctx.write(
-        CompiledQuery.raw(
-          `UPDATE core_checklist_run SET
-            account_id = json_extract(?1, '$."' || id || '".account'),
-            opens = json_extract(?1, '$."' || id || '".opens'),
-            closes = json_extract(?1, '$."' || id || '".closes')
-          WHERE id IN (SELECT key FROM json_each(?1)) AND state = 'open'`,
-          [JSON.stringify(follow)],
-        ),
+        sql`UPDATE core_checklist_run SET account_id = ${of("account")},
+            opens = CAST(${of("opens")} AS bigint), closes = CAST(${of("closes")} AS bigint)
+          WHERE id IN ${jsonList(Object.keys(follow))} AND state = 'open'`.compile(ctx.db),
       );
       moved += Object.keys(follow).length;
     }
@@ -668,13 +678,13 @@ async function checklistDaysDue(
     const runs = [...scheduled.values()].map((s) =>
       newDayRunValues(newId("checklistRun"), s, date, timezone, ctx.now),
     );
-    if (runs.length) ctx.write(...makeDayRunsStatements(runs));
+    if (runs.length) ctx.write(...makeDayRunsStatements(ctx.db, runs));
     return { made: runs.length, missed: 0 };
   }
   const ended = (await dayRunsEnded(ctx.db, Math.floor(Date.parse(ctx.now) / 1000))) as RunRow[];
   if (!ended.length) return { made: 0, missed: 0 };
   const nobody = Object.fromEntries(ended.map((r) => [r.id, null]));
-  ctx.write(...closeStatements(Object.keys(nobody), "missed", nobody, nobody, ctx.now));
+  ctx.write(...closeStatements(ctx.db, Object.keys(nobody), "missed", nobody, nobody, ctx.now));
   await tellDaysMissed(ctx, ended);
   return { made: 0, missed: ended.length };
 }

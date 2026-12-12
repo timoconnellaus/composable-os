@@ -1,6 +1,5 @@
 // The builder's preview (stage 87 step 2, ADR 1091): a preview ticket is good only for its client,
 // its key and 15 minutes; the copy's sample viewers are made once, and are plainly samples.
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
   makePreviewViewers,
@@ -13,6 +12,7 @@ import {
   signPreviewTicket,
   verifyPreviewTicket,
 } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 
 describe("preview tickets", () => {
   it("are good for their client, under their key, until they lapse", async () => {
@@ -44,20 +44,24 @@ describe("preview tickets", () => {
 });
 
 describe("the copy's sample viewers", () => {
-  it("are a sample staff member and a sample customer, made once", async () => {
-    expect(await previewViewersOf(env.DB)).toBeNull();
-    const viewers = await makePreviewViewers(env.DB);
-    expect(await makePreviewViewers(env.DB)).toEqual(viewers);
-    expect(await previewViewersOf(env.DB)).toEqual(viewers);
-    const staff = await env.DB.prepare("SELECT name, email, role FROM core_user WHERE id = ?")
-      .bind(viewers.staff)
-      .first();
+  it("are a sample staff member and a sample customer, made once, also by two calls at once", async () => {
+    expect(await previewViewersOf(db)).toBeNull();
+    const [viewers, together] = await Promise.all([makePreviewViewers(db), makePreviewViewers(db)]);
+    expect(together).toEqual(viewers);
+    expect(await makePreviewViewers(db)).toEqual(viewers);
+    expect(
+      await rawSql.all("SELECT id FROM core_user WHERE email = ?", SAMPLE_STAFF.email),
+    ).toHaveLength(1);
+    expect(await previewViewersOf(db)).toEqual(viewers);
+    const staff = await rawSql.first(
+      "SELECT name, email, role FROM core_user WHERE id = ?",
+      viewers.staff,
+    );
     expect(staff).toEqual({ name: SAMPLE_STAFF.name, email: SAMPLE_STAFF.email, role: "member" });
-    const customer = await env.DB.prepare(
+    const customer = await rawSql.first(
       "SELECT c.email, p.display_name FROM core_customer c JOIN core_person p ON p.id = c.person_id WHERE c.id = ?",
-    )
-      .bind(viewers.customer.customerId)
-      .first();
+      viewers.customer.customerId,
+    );
     expect(customer).toEqual({ email: SAMPLE_CUSTOMER.email, display_name: "Sample Customer" });
   });
 });

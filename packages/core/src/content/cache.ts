@@ -52,11 +52,17 @@ export function contentGenerationWrites(changes: readonly RecordChange[], now: s
   return objects.map((object) => generationWrite(object, now));
 }
 
+/** 32 random hex digits: a new object's epoch (kept by every later bump). */
+function randomEpoch(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** Bumps one object's generation: what the public read of it before is not read again. */
 export function generationWrite(object: string, now: string): CompiledQuery {
   return CompiledQuery.raw(
-    "INSERT INTO core_content_generation (object_type, generation, epoch, changed_at) VALUES (?, 1, lower(hex(randomblob(16))), ?) ON CONFLICT (object_type) DO UPDATE SET generation = core_content_generation.generation + 1, changed_at = excluded.changed_at",
-    [object, now],
+    "INSERT INTO core_content_generation (object_type, generation, epoch, changed_at) VALUES (?, 1, ?, ?) ON CONFLICT (object_type) DO UPDATE SET generation = core_content_generation.generation + 1, changed_at = excluded.changed_at",
+    [object, randomEpoch(), now],
   );
 }
 

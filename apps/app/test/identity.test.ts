@@ -1,4 +1,4 @@
-// The identity middleware's decisions (src/server/identity.ts), run in workerd against real D1.
+// The identity middleware's decisions (src/server/identity.ts), run in workerd against real Postgres.
 import { env } from "cloudflare:workers";
 import { ACCESS_JWT_HEADER, awaitingFirstUser, type IdentityEnv } from "@composable-os/auth";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -110,7 +110,7 @@ describe("with IDENTITY_PROVIDER=better-auth", () => {
   });
 
   it("resolves the Principal from a Better Auth session", async () => {
-    expect(await awaitingFirstUser(authEnv.DB as D1Database)).toBe(true);
+    expect(await awaitingFirstUser(authEnv.DB)).toBe(true);
     const signUp = await fetchAuth(authEnv, "/api/auth/sign-up/email", {
       email: "first@example.com",
       password: "correct-horse-battery",
@@ -126,7 +126,7 @@ describe("with IDENTITY_PROVIDER=better-auth", () => {
   });
 
   it("takes the first user only, unless sign-up is opened", async () => {
-    expect(await awaitingFirstUser(authEnv.DB as D1Database)).toBe(false);
+    expect(await awaitingFirstUser(authEnv.DB)).toBe(false);
     const second = await fetchAuth(authEnv, "/api/auth/sign-up/email", {
       email: "second@example.com",
       password: "correct-horse-battery",

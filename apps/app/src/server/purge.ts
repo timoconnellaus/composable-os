@@ -29,11 +29,11 @@ import {
   runTrashPurge,
   sweepScreenVersions,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
 
 export interface PurgeEnv {
-  DB: D1Database;
+  DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /** cos-runner: expired outbound items are dropped on their gatekeepers. */
   RUNNER?: Fetcher;
@@ -44,7 +44,7 @@ export interface PurgeEnv {
 }
 
 export async function runScheduledPurge(env: PurgeEnv, clock?: () => Date) {
-  const result = await runTrashPurge(createCrmDb(env.DB), {
+  const result = await runTrashPurge(env.DB, {
     floor: parseFloor(env.APPROVAL_FLOOR),
     ...(clock ? { clock } : {}),
   });
@@ -62,7 +62,7 @@ export async function runScheduledPurge(env: PurgeEnv, clock?: () => Date) {
  */
 export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date) {
   const purge = await runScheduledPurge(env, clock);
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const now = (clock?.() ?? new Date()).toISOString();
   const expired = await expirePendingActions(
     db,
@@ -190,11 +190,11 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
  * erases, the Trash purge and sync queued in core_blob_deletion, retrying what the post-commit
  * drain missed. Never throws.
  */
-export async function runBlobDeletionCron(env: { DB: D1Database; BLOBS?: R2Bucket }) {
+export async function runBlobDeletionCron(env: { DB: CrmDb; BLOBS?: R2Bucket }) {
   const blobs = blobStoreFor(env);
   if (!blobs) return null;
   try {
-    const result = await drainAllBlobDeletions(createCrmDb(env.DB).query, blobs, 20);
+    const result = await drainAllBlobDeletions(env.DB.query, blobs, 20);
     if (result.deleted || result.failed) {
       console.log(`blob deletions: ${result.deleted} deleted, ${result.failed} failed`);
     }

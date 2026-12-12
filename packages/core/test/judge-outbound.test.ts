@@ -3,7 +3,8 @@
 // pending action for its approver; a judge that cannot answer does the same (fails closed); off
 // changes nothing. A person's own message and notification delivery are never checked. The
 // recipients are checked only against a person's own words, passed by code.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -25,6 +26,7 @@ import {
   submitOutbound,
   unavailableJudge,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 const PART_LABELS = ["fine", "promises", "unsupported", "not_a_claim"] as const;
@@ -87,10 +89,11 @@ function submission(
 }
 
 async function check(actionId: string) {
-  const row = await env.DB.prepare("SELECT outbound_check FROM core_pending_action WHERE id = ?")
-    .bind(actionId)
-    .first<{ outbound_check: string | null }>();
-  return JSON.parse(row?.outbound_check ?? "null");
+  const row = await rawSql.first<{ outbound_check: string | null }>(
+    "SELECT outbound_check FROM core_pending_action WHERE id = ?",
+    actionId,
+  );
+  return jsonColumn(row?.outbound_check ?? "null");
 }
 
 beforeEach(async () => {
@@ -271,11 +274,11 @@ describe("outbound.message in submitOutbound", () => {
 
 describe("spend (ADR 0234)", () => {
   const usage = () =>
-    env.DB.prepare(
-      "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'outbound.message'",
-    )
-      .bind(new Date().toISOString().slice(0, 10))
-      .first<{ calls: number; input_tokens: number }>()
+    rawSql
+      .first<{ calls: number; input_tokens: number }>(
+        "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'outbound.message'",
+        new Date().toISOString().slice(0, 10),
+      )
       .then((r) => ({ calls: r?.calls ?? 0, tokens: r?.input_tokens ?? 0 }));
   const withTokens = (judge: Judge, inputTokens: number): Judge => ({
     provider: "jev",

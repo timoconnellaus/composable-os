@@ -8,7 +8,7 @@
 // client (`clientState`), found from the client scope the code runs in.
 //
 // The scope is the database the client's requests reach: one object per client and isolate (the
-// client's environment's `DB`, or the D1 binding of a single-client deployment). It is held by an
+// client's environment's `DB`, or a single-client deployment's). It is held by an
 // AsyncLocalStorage the host Worker gives once at load (`provideClientScope`), set at each entry
 // once it has decided the client (`runInClientScope`) and by `invoke` for every operation, and it
 // follows the code through every await and anything it starts. This module never imports

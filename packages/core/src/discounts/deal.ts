@@ -469,7 +469,9 @@ async function automaticOnes(
 ): Promise<DiscountRecord[]> {
   const found: DiscountRecord[] = [];
   const today = now.slice(0, 10);
-  const empty = (col: string) => sql<boolean>`(${sql.ref(col)} IS NULL OR ${sql.ref(col)} = '')`;
+  // A date or datetime field is a typed column on Postgres: compared to '' as text.
+  const empty = (col: string) =>
+    sql<boolean>`(${sql.ref(col)} IS NULL OR CAST(${sql.ref(col)} AS text) = '')`;
   for (const object of discountObjects()) {
     const declared = object.discount;
     const auto = column(object, declared.automatic);
@@ -489,7 +491,7 @@ async function automaticOnes(
     // A date runs through its day (`>=` today); a datetime until its moment.
     if (until) {
       query = query.where(
-        sql<boolean>`(${empty(until)} OR (length(${sql.ref(until)}) = 10 AND ${sql.ref(until)} >= ${today}) OR ${sql.ref(until)} >= ${now})`,
+        sql<boolean>`(${empty(until)} OR (length(CAST(${sql.ref(until)} AS text)) = 10 AND ${sql.ref(until)} >= ${today}) OR ${sql.ref(until)} >= ${now})`,
       );
     }
     if (guest) {

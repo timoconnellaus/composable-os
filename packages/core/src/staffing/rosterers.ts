@@ -18,7 +18,7 @@
 // say), written in the batch of the write that causes them, so a take or a reassignment made by
 // any path tells the same people. Nothing here writes to a member.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -96,18 +96,17 @@ const SETTING_KEYS = [
 
 /** The installed, active, shipped packs that declare the roster's rules (ADR 0626). */
 async function declarations(db: Kysely<CoreDatabase>): Promise<StaffingDeclaration[]> {
-  const rows = await sql<{ id: string; staffing: string | null; grantable: string | null }>`
-    SELECT id, json_extract(manifest, '$.staffing') AS staffing,
-      json_extract(manifest, '$.grantable') AS grantable
+  const rows = await sql<{ id: string; staffing: unknown; grantable: unknown }>`
+    SELECT id, manifest -> 'staffing' AS staffing, manifest -> 'grantable' AS grantable
     FROM core_extensions
     WHERE status = 'active' AND source = 'shipped'
-      AND json_extract(manifest, '$.staffing') IS NOT NULL
+      AND manifest -> 'staffing' IS NOT NULL
     ORDER BY id
   `.execute(db);
   const out: StaffingDeclaration[] = [];
   for (const row of rows.rows) {
     try {
-      const staffing = JSON.parse(row.staffing ?? "null") as {
+      const staffing = jsonColumn(row.staffing ?? null) as {
         rosters?: unknown;
         pays?: unknown;
         settings?: Record<string, unknown>;

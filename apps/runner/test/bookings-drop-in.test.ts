@@ -28,6 +28,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -101,23 +102,24 @@ const places = async (id: string) => {
   return { held: v.held, taken: v.taken, available: v.available };
 };
 const order = (id: string) =>
-  env.DB.prepare("SELECT state, person_id, total, tax_amount FROM core_order WHERE id = ?")
-    .bind(id)
-    .first<{ state: string; person_id: string | null; total: number; tax_amount: number }>();
+  rawSql.first<{ state: string; person_id: string | null; total: number; tax_amount: number }>(
+    "SELECT state, person_id, total, tax_amount FROM core_order WHERE id = ?",
+    id,
+  );
 const peopleWith = async (email: string) =>
   Number(
     (
-      await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM core_person_emails e WHERE e.email = ? AND e.live = 1",
+      await rawSql.first<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM core_person_emails e WHERE e.email = ? AND e.live",
+        email,
       )
-        .bind(email)
-        .first<{ n: number }>()
     )?.n ?? 0,
   );
 const owed = (orderId: string) =>
-  env.DB.prepare("SELECT state, entered FROM core_sellable_refund_due WHERE order_id = ?")
-    .bind(orderId)
-    .first<{ state: string; entered: string }>();
+  rawSql.first<{ state: string; entered: string }>(
+    "SELECT state, entered FROM core_sellable_refund_due WHERE order_id = ?",
+    orderId,
+  );
 
 /** The provider's page: open it for `bought` and pay. */
 async function pay(bought: Bought, ctx: OutsideInvocationContext = guest, country?: string) {
@@ -294,9 +296,10 @@ describe("a visitor pays for one class (criterion 8)", () => {
       await waitForBooked(bought.bookingId);
       // AU 10% inclusive on the fake provider's table: 2500 / 11, rounded.
       expect(await order(bought.orderId)).toMatchObject({ total: 2500, tax_amount: 227 });
-      const line = await env.DB.prepare("SELECT tax_code FROM core_order_line WHERE order_id = ?")
-        .bind(bought.orderId)
-        .first<{ tax_code: string | null }>();
+      const line = await rawSql.first<{ tax_code: string | null }>(
+        "SELECT tax_code FROM core_order_line WHERE order_id = ?",
+        bought.orderId,
+      );
       expect(line?.tax_code).toBe("txcd_50021003");
     } finally {
       await run("order.settings.update", { tax: false }, staff());
@@ -492,9 +495,10 @@ describe("the place and the clock", () => {
 
   it("a guest learns nothing of who has an address, and holds nothing in their name", async () => {
     const who = await member("privacy");
-    const account = await env.DB.prepare("SELECT email FROM core_customer WHERE id = ?")
-      .bind(who.customerId)
-      .first<{ email: string }>();
+    const account = await rawSql.first<{ email: string }>(
+      "SELECT email FROM core_customer WHERE id = ?",
+      who.customerId,
+    );
     const email = account?.email as string;
     const id = await klass(yoga, 5 * HOUR);
     // A stranger starts a drop-in with the member's address: the same answer as for anyone.
@@ -533,10 +537,12 @@ describe("the place and the clock", () => {
       { givenName: "Twin2", emails: [{ email: `${unique("twin")}@dropin.test`.toLowerCase() }] },
       staff(),
     );
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(shared, second.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      shared,
+      second.id,
+    );
     const twin = await buyAsGuest(id, shared);
     expect(twin.result).toBe("pending");
     await pay(twin);
@@ -545,22 +551,23 @@ describe("the place and the clock", () => {
       timeout: 15_000,
     });
     expect((await get(BOOKING, twin.bookingId)).state).toBe("pending");
-    const twins = await env.DB.prepare(
+    const twins = await rawSql.all<{ id: string }>(
       "SELECT e.person_id AS id FROM core_person_emails e WHERE e.email = ? ORDER BY e.person_id",
-    )
-      .bind(shared)
-      .all<{ id: string }>();
-    await run("order.setPerson", { id: twin.orderId, personId: twins.results[0]?.id }, staff());
+      shared,
+    );
+    await run("order.setPerson", { id: twin.orderId, personId: twins[0]?.id }, staff());
     expect(await get(BOOKING, twin.bookingId)).toMatchObject({
       state: "booked",
-      person: twins.results[0]?.id,
+      person: twins[0]?.id,
     });
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(`${unique("twin")}@dropin.test`.toLowerCase(), second.id)
-      .run();
-    await env.DB.prepare(
-      "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
-    ).run();
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      `${unique("twin")}@dropin.test`.toLowerCase(),
+      second.id,
+    );
+    await rawSql.run(
+      "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
+    );
   });
 
   it("unpaid guest holds are limited per class; the answer is try again shortly", async () => {
@@ -606,11 +613,15 @@ describe("the place and the clock", () => {
       const bought = await buyAsGuest(id);
       await Promise.all([
         pay(bought),
+        // The sweep is one batch whose write checks each order's version: when the payment lands
+        // first, it is refused whole as a conflict (the next minute's sweep takes the rest).
         run(
           "order.expireDue",
           {},
           staff({ actor: "automation", clock: () => new Date(Date.now() + 16 * 60_000) }),
-        ),
+        ).catch((error: { code?: string }) => {
+          if (error.code !== "conflict") throw error;
+        }),
       ]);
       await vi.waitFor(
         async () => {
@@ -740,11 +751,14 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     // (Another test's paid drop-in, cancelled by staff in time, may be asked for in this sweep.)
     expect((await sweep()).failed).toBe(0);
     expect((await owed(bought.orderId))?.state).toBe("asked");
-    const refund = await env.DB.prepare(
+    const refund = await rawSql.first<{
+      amount: number;
+      status: string;
+      pending_action_id: string;
+    }>(
       "SELECT amount, status, pending_action_id FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(bought.orderId)
-      .first<{ amount: number; status: string; pending_action_id: string }>();
+      bought.orderId,
+    );
     expect(refund).toMatchObject({ amount: 2500, status: "requested" });
     // A second sweep asks nothing more.
     expect(await sweep()).toMatchObject({ asked: 0 });
@@ -754,16 +768,17 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
       { actionIds: [refund?.pending_action_id] },
       staff({ actor: "assistant" }),
     ).catch(() => undefined);
-    const action = await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-      .bind(refund?.pending_action_id)
-      .first<{ status: string }>();
+    const action = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_pending_action WHERE id = ?",
+      refund?.pending_action_id,
+    );
     expect(action?.status).toBe("pending");
     expect((await order(bought.orderId))?.state).toBe("paid");
     // Gatekeeper actions apply in order: approve every refund the sweep asked for, together.
-    const waiting = await env.DB.prepare(
+    const waiting = await rawSql.all<{ id: string }>(
       "SELECT pending_action_id AS id FROM core_order_refund WHERE status = 'requested' AND pending_action_id IS NOT NULL ORDER BY pending_action_id",
-    ).all<{ id: string }>();
-    await run("approval.approve", { actionIds: waiting.results.map((r) => r.id) }, staff());
+    );
+    await run("approval.approve", { actionIds: waiting.map((r) => r.id) }, staff());
     await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
       timeout: 15_000,
     });
@@ -868,19 +883,19 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     );
     await sweep();
     expect((await owed(bought.orderId))?.state).toBe("asked");
-    const refund = await env.DB.prepare(
+    const refund = await rawSql.first<{ id: string }>(
       "SELECT pending_action_id AS id FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(bought.orderId)
-      .first<{ id: string }>();
+      bought.orderId,
+    );
     await run("approval.reject", { actionIds: [refund?.id] }, staff());
     expect((await sweep()).lapsed).toBeGreaterThanOrEqual(1);
     expect(await owed(bought.orderId)).toMatchObject({ state: "lapsed" });
-    const told = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM core_notifications WHERE title = ? AND body LIKE ?",
-    )
-      .bind("A refund owed was not approved", `%${bought.orderId}%`)
-      .first<{ n: number }>()
+    const told = await rawSql
+      .first<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM core_notifications WHERE title = ? AND body LIKE ?",
+        "A refund owed was not approved",
+        `%${bought.orderId}%`,
+      )
       .catch(() => null);
     if (told) expect(Number(told.n)).toBeGreaterThanOrEqual(1);
     // Told once: another sweep does nothing more; and staff can ask again from the order.
@@ -911,12 +926,37 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     expect(out.failed).toBeGreaterThanOrEqual(1);
     const row = await owed(bought.orderId);
     expect(row?.state).toBe("skipped");
-    const refunds = await env.DB.prepare(
+    const refunds = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(bought.orderId)
-      .first<{ n: number }>();
+      bought.orderId,
+    );
     expect(Number(refunds?.n)).toBe(0);
+  });
+
+  it("under a review floor the host still asks for the refund it owes (COS-51, example 12)", async () => {
+    const who = await member("floored");
+    const id = await klass(yoga, 5 * HOUR);
+    const bought = await buy(id, as(who));
+    await pay(bought, as(who));
+    await waitForBooked(bought.bookingId);
+    await run(
+      "x.bookings.cancel",
+      { bookingId: bought.bookingId, confirm: true, expect: "cancelled" },
+      as(who),
+    );
+    const out = await runRefundsDue(db, {
+      integrations,
+      floor: { automation: { "*": "review" } },
+    });
+    expect(out.failed).toBe(0);
+    expect((await owed(bought.orderId))?.state).toBe("asked");
+    // The refund itself waits for a person, as always: asked once, nothing sent yet.
+    const refund = await rawSql.first<{ status: string; pending_action_id: string | null }>(
+      "SELECT status, pending_action_id FROM core_order_refund WHERE order_id = ?",
+      bought.orderId,
+    );
+    expect(refund?.status).toBe("requested");
+    expect(refund?.pending_action_id).toBeTruthy();
   });
 
   it("a paid drop-in staff move to another class keeps its refund, once, on the new booking", async () => {
@@ -967,11 +1007,10 @@ describe("refunds through approval (decision 15, criterion 6's drop-in part)", (
     expect((await owed(bought.orderId))?.state).toBe("due");
     expect(await sweep()).toMatchObject({ skipped: 1 });
     expect((await owed(bought.orderId))?.state).toBe("skipped");
-    const refunds = await env.DB.prepare(
+    const refunds = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(bought.orderId)
-      .first<{ n: number }>();
+      bought.orderId,
+    );
     expect(refunds?.n).toBe(1);
   });
 });
@@ -996,23 +1035,20 @@ describe("round two (review)", () => {
     expect(paid.status).toBe(303);
   };
   const refundsOf = (orderId: string) =>
-    env.DB.prepare(
+    rawSql.all<{ amount: number; ref: string }>(
       "SELECT amount, payment_ref AS ref FROM core_order_refund WHERE order_id = ? ORDER BY id",
-    )
-      .bind(orderId)
-      .all<{ amount: number; ref: string }>();
+      orderId,
+    );
   const paymentsOf = (orderId: string) =>
-    env.DB.prepare(
+    rawSql.all<{ ref: string; outcome: string }>(
       "SELECT payment_ref AS ref, outcome FROM core_order_payment WHERE order_id = ? ORDER BY received_at",
-    )
-      .bind(orderId)
-      .all<{ ref: string; outcome: string }>();
+      orderId,
+    );
   const owedRows = (orderId: string) =>
-    env.DB.prepare(
+    rawSql.all<{ entered: string; amount: number | null; ref: string | null; state: string }>(
       "SELECT entered, amount, payment_ref AS ref, state FROM core_sellable_refund_due WHERE order_id = ? ORDER BY created_at",
-    )
-      .bind(orderId)
-      .all<{ entered: string; amount: number | null; ref: string | null; state: string }>();
+      orderId,
+    );
 
   it("paid twice: one booked place, and only the second payment is owed back", async () => {
     const id = await klass(yoga, 5 * HOUR);
@@ -1022,21 +1058,16 @@ describe("round two (review)", () => {
     await payPage(first.url);
     await waitForBooked(bought.bookingId);
     await payPage(second.url);
-    await vi.waitFor(
-      async () => expect((await paymentsOf(bought.orderId)).results).toHaveLength(2),
-      {
-        timeout: 15_000,
-      },
-    );
-    const payments = (await paymentsOf(bought.orderId)).results;
-    const rows = (await owedRows(bought.orderId)).results;
+    await vi.waitFor(async () => expect(await paymentsOf(bought.orderId)).toHaveLength(2), {
+      timeout: 15_000,
+    });
+    const payments = await paymentsOf(bought.orderId);
+    const rows = await owedRows(bought.orderId);
     expect(rows).toEqual([
       { entered: "duplicate_payment", amount: 2500, ref: payments[1]?.ref, state: "due" },
     ]);
     await sweep();
-    expect((await refundsOf(bought.orderId)).results).toEqual([
-      { amount: 2500, ref: payments[1]?.ref },
-    ]);
+    expect(await refundsOf(bought.orderId)).toEqual([{ amount: 2500, ref: payments[1]?.ref }]);
     expect((await get(BOOKING, bought.bookingId)).state).toBe("booked");
     expect((await order(bought.orderId))?.state).toBe("paid");
   });
@@ -1049,13 +1080,13 @@ describe("round two (review)", () => {
     await expire(bought.orderId);
     await payPage(first.url);
     await payPage(second.url);
-    await vi.waitFor(async () => expect((await owedRows(bought.orderId)).results).toHaveLength(2), {
+    await vi.waitFor(async () => expect(await owedRows(bought.orderId)).toHaveLength(2), {
       timeout: 15_000,
     });
     await sweep();
     await sweep();
-    const payments = (await paymentsOf(bought.orderId)).results.map((p) => p.ref).sort();
-    const refunds = (await refundsOf(bought.orderId)).results;
+    const payments = (await paymentsOf(bought.orderId)).map((p) => p.ref).sort();
+    const refunds = await refundsOf(bought.orderId);
     expect(refunds.map((r) => r.ref).sort()).toEqual(payments);
     expect(refunds.every((r) => r.amount === 2500)).toBe(true);
   });
@@ -1099,24 +1130,22 @@ describe("round two (review)", () => {
         // place went back.
         await vi.waitFor(
           async () =>
-            expect((await paymentsOf(bought.orderId)).results.map((p) => p.outcome)).toEqual([
-              "late",
-            ]),
+            expect((await paymentsOf(bought.orderId)).map((p) => p.outcome)).toEqual(["late"]),
           { timeout: 15_000 },
         );
         expect((await order(bought.orderId))?.state).toBe("cancelled");
-        const owed = (await owedRows(bought.orderId)).results;
+        const owed = await owedRows(bought.orderId);
         expect(owed).toEqual([
           {
             entered: "late",
             amount: expect.any(Number),
-            ref: (await paymentsOf(bought.orderId)).results[0]?.ref,
+            ref: (await paymentsOf(bought.orderId))[0]?.ref,
             state: "due",
           },
         ]);
       } else {
         expect((await order(bought.orderId))?.state).toBe("paid");
-        expect((await owedRows(bought.orderId)).results).toEqual([
+        expect(await owedRows(bought.orderId)).toEqual([
           { entered: "unmatched", amount: null, ref: null, state: "due" },
         ]);
       }
@@ -1124,61 +1153,76 @@ describe("round two (review)", () => {
     }
   });
 
-  it("several People share the address and nobody settles it before booking closes: released, owed", async () => {
-    const shared = `${unique("unsettled")}@dropin.test`.toLowerCase();
-    await run("person.create", { givenName: "U1", emails: [{ email: shared }] }, staff());
-    const second = await run<{ id: string }>(
-      "person.create",
-      { givenName: "U2", emails: [{ email: `${unique("u2")}@dropin.test`.toLowerCase() }] },
-      staff(),
-    );
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(shared, second.id)
-      .run();
-    try {
-      const id = await klass(yoga, 2 * HOUR);
-      const bought = await buyAsGuest(id, shared);
-      await pay(bought);
-      await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("paid"), {
-        timeout: 15_000,
-      });
-      expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
-      // More than a tick's scan of other paid orders with no one on them (other packs' guests,
-      // and ones already dealt with) never keeps it from being looked at.
-      const stamp = new Date(Date.now() - DAY).toISOString();
-      for (let n = 0; n < 60; n += 1) {
-        const fake = `ord_FAKEGUEST${String(n).padStart(4, "0")}${unique("x").slice(-8)}`;
-        await env.DB.prepare(
-          "INSERT INTO core_order (id, person_id, email, currency, total, paid, state, pay, placed_as, refunded, created_at, updated_at, paid_at, version) VALUES (?, NULL, NULL, 'AUD', 1000, 1000, 'paid', 'full', 'public', 0, ?, ?, ?, 1)",
-        )
-          .bind(fake, stamp, stamp, stamp)
-          .run();
-        await env.DB.prepare(
-          "INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) VALUES (?, ?, 0, 'ticketing.tickettype', ?, 'Ticket', 1, 1000, 1000, ?)",
-        )
-          .bind(`orl_${fake.slice(4)}`, fake, `rec_${fake.slice(4)}`, stamp)
-          .run();
+  // Under a review floor and under cautious too (COS-51, example 2): the release is a host step.
+  for (const how of ["none", "floor", "cautious"] as const) {
+    it(`several People share the address and nobody settles it before booking closes: released, owed (${how})`, async () => {
+      const shared = `${unique("unsettled")}@dropin.test`.toLowerCase();
+      await run("person.create", { givenName: "U1", emails: [{ email: shared }] }, staff());
+      const second = await run<{ id: string }>(
+        "person.create",
+        { givenName: "U2", emails: [{ email: `${unique("u2")}@dropin.test`.toLowerCase() }] },
+        staff(),
+      );
+      await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+      await rawSql.run(
+        "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+        shared,
+        second.id,
+      );
+      try {
+        const id = await klass(yoga, 2 * HOUR);
+        const bought = await buyAsGuest(id, shared);
+        await pay(bought);
+        await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("paid"), {
+          timeout: 15_000,
+        });
+        expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
+        // More than a tick's scan of other paid orders with no one on them (other packs' guests,
+        // and ones already dealt with) never keeps it from being looked at.
+        const stamp = new Date(Date.now() - DAY).toISOString();
+        for (let n = 0; n < 60; n += 1) {
+          const fake = `ord_FAKEGUEST${String(n).padStart(4, "0")}${unique("x").slice(-8)}`;
+          await rawSql.run(
+            "INSERT INTO core_order (id, person_id, email, currency, total, paid, state, pay, placed_as, refunded, created_at, updated_at, paid_at, version) VALUES (?, NULL, NULL, 'AUD', 1000, 1000, 'paid', 'full', 'public', 0, ?, ?, ?, 1)",
+            fake,
+            stamp,
+            stamp,
+            stamp,
+          );
+          await rawSql.run(
+            "INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) VALUES (?, ?, 0, 'ticketing.tickettype', ?, 'Ticket', 1, 1000, 1000, ?)",
+            `orl_${fake.slice(4)}`,
+            fake,
+            `rec_${fake.slice(4)}`,
+            stamp,
+          );
+        }
+        // Not yet: booking for the class is still open.
+        await runUnsettledGuests(db);
+        expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
+        // After it closes (the class's start), the minute cron releases it.
+        if (how === "cautious") await setPreset("cautious");
+        const out = await runUnsettledGuests(db, {
+          clock: () => new Date(Date.now() + 3 * HOUR),
+          ...(how === "floor" ? { floor: { automation: { "*": "review" } } } : {}),
+        }).finally(() => setPreset("balanced"));
+        expect(out.released).toBeGreaterThanOrEqual(1);
+        expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
+        expect(await owedRows(bought.orderId)).toEqual([
+          { entered: "unsettled", amount: null, ref: null, state: "due" },
+        ]);
+      } finally {
+        await rawSql.run(
+          "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+          `${unique("u2")}@dropin.test`.toLowerCase(),
+          second.id,
+        );
+        await rawSql.run(
+          "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
+        );
       }
-      // Not yet: booking for the class is still open.
-      await runUnsettledGuests(db);
-      expect((await get(BOOKING, bought.bookingId)).state).toBe("pending");
-      // After it closes (the class's start), the minute cron releases it.
-      const out = await runUnsettledGuests(db, { clock: () => new Date(Date.now() + 3 * HOUR) });
-      expect(out.released).toBeGreaterThanOrEqual(1);
-      expect((await get(BOOKING, bought.bookingId)).state).toBe("expired");
-      expect((await owedRows(bought.orderId)).results).toEqual([
-        { entered: "unsettled", amount: null, ref: null, state: "due" },
-      ]);
-    } finally {
-      await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-        .bind(`${unique("u2")}@dropin.test`.toLowerCase(), second.id)
-        .run();
-      await env.DB.prepare(
-        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
-      ).run();
-    }
-  });
+    });
+  }
 
   it("erasing a Person deletes their bookings (booked, a paid drop-in, waiting), places back", async () => {
     const id = await klass(yoga, 5 * HOUR, 2);
@@ -1229,18 +1273,17 @@ describe("round two (review)", () => {
       await run("person.erase", { id: who.personId }, staff());
     }
     for (const bookingId of [b1.bookingId, drop.bookingId, w.bookingId]) {
-      const row = await env.DB.prepare(
+      const row = await rawSql.first<{ n: number }>(
         "SELECT COUNT(*) AS n FROM core_capacity_claim WHERE for_id = ? AND state IN ('held', 'confirmed')",
-      )
-        .bind(bookingId)
-        .first<{ n: number }>();
+        bookingId,
+      );
       expect(Number(row?.n)).toBe(0);
       expect(await refusal(get(BOOKING, bookingId))).toMatchObject({ code: "not_found" });
     }
     expect(await places(id)).toMatchObject({ held: 0, taken: 0 });
     // The drop-in's order stays (the money's record) with no one on it, and nothing is owed.
     expect((await order(drop.orderId))?.person_id ?? null).toBeNull();
-    expect((await owedRows(drop.orderId)).results).toEqual([]);
+    expect(await owedRows(drop.orderId)).toEqual([]);
   });
 
   it("a booking outside a guest's unpaid hold always has its Person, for every writer", async () => {
@@ -1295,10 +1338,12 @@ describe("round three (review)", () => {
       { givenName: "R2", emails: [{ email: `${unique("r2")}@dropin.test`.toLowerCase() }] },
       staff(),
     );
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(shared, second.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      shared,
+      second.id,
+    );
     const off = onRecordMove(BOOKING, (_ctx, move) => {
       if (move.id === target && move.to.id === "expired") {
         throw new Error("conflict: settled at the same moment");
@@ -1328,12 +1373,14 @@ describe("round three (review)", () => {
       expect((await order(due.orderId))?.state).toBe("expired");
     } finally {
       off();
-      await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-        .bind(`${unique("r2")}@dropin.test`.toLowerCase(), second.id)
-        .run();
-      await env.DB.prepare(
-        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
-      ).run();
+      await rawSql.run(
+        "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+        `${unique("r2")}@dropin.test`.toLowerCase(),
+        second.id,
+      );
+      await rawSql.run(
+        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
+      );
     }
   });
 
@@ -1375,11 +1422,10 @@ describe("round three (review)", () => {
     expect(waits.result).toBe("waiting");
     await run("person.erase", { id: parent.personId }, staff());
     expect(await get(BOOKING, booked.bookingId)).toMatchObject({ state: "booked", person: kid });
-    const claims = await env.DB.prepare(
+    const claims = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_capacity_claim WHERE for_id = ? AND state IN ('held', 'confirmed')",
-    )
-      .bind(booked.bookingId)
-      .first<{ n: number }>();
+      booked.bookingId,
+    );
     expect(Number(claims?.n)).toBe(1);
     expect(await places(full)).toMatchObject({ available: 0 });
     expect((await get(BOOKING, waits.bookingId)).state).toBe("waiting");
@@ -1411,11 +1457,11 @@ describe("round three (review)", () => {
     await vi.waitFor(
       async () =>
         expect(
-          await env.DB.prepare(
-            "SELECT COUNT(*) AS n FROM core_sellable_refund_due WHERE order_id = ?",
-          )
-            .bind(bought.orderId)
-            .first<{ n: number }>()
+          await rawSql
+            .first<{ n: number }>(
+              "SELECT COUNT(*) AS n FROM core_sellable_refund_due WHERE order_id = ?",
+              bought.orderId,
+            )
             .then((r) => Number(r?.n)),
         ).toBe(1),
       { timeout: 15_000 },
@@ -1423,12 +1469,11 @@ describe("round three (review)", () => {
     // Staff refund 1000 of it by hand first (the newest payment, the second).
     await run("order.refund", { id: bought.orderId, amount: 1000, reason: "Part" }, staff());
     expect((await runRefundsDue(db, { integrations })).failed).toBe(0);
-    const asked = await env.DB.prepare(
+    const asked = await rawSql.all<{ amount: number }>(
       "SELECT amount FROM core_order_refund WHERE order_id = ? AND id LIKE 'rfd_%' ORDER BY amount",
-    )
-      .bind(bought.orderId)
-      .all<{ amount: number }>();
-    expect(asked.results.map((r) => r.amount)).toEqual([1000, 1500]);
+      bought.orderId,
+    );
+    expect(asked.map((r) => r.amount)).toEqual([1000, 1500]);
   });
 
   it("a payment after the order was refunded is owed back with that reason", async () => {
@@ -1459,22 +1504,21 @@ describe("round three (review)", () => {
       staff(),
     );
     // Gatekeeper actions apply in order: every refund still waiting, together.
-    const waiting = await env.DB.prepare(
+    const waiting = await rawSql.all<{ id: string }>(
       "SELECT r.pending_action_id AS id FROM core_order_refund r JOIN core_pending_action p ON p.id = r.pending_action_id WHERE p.status = 'pending' ORDER BY r.pending_action_id",
-    ).all<{ id: string }>();
-    expect(waiting.results.map((r) => r.id)).toContain(refund.refunds[0]?.pendingActionId);
-    await run("approval.approve", { actionIds: waiting.results.map((r) => r.id) }, staff());
+    );
+    expect(waiting.map((r) => r.id)).toContain(refund.refunds[0]?.pendingActionId);
+    await run("approval.approve", { actionIds: waiting.map((r) => r.id) }, staff());
     await vi.waitFor(async () => expect((await order(bought.orderId))?.state).toBe("refunded"), {
       timeout: 15_000,
     });
     await payPage(second.url);
     await vi.waitFor(
       async () => {
-        const row = await env.DB.prepare(
+        const row = await rawSql.first<{ reason: string }>(
           "SELECT reason FROM core_sellable_refund_due WHERE order_id = ? AND payment_ref IS NOT NULL",
-        )
-          .bind(bought.orderId)
-          .first<{ reason: string }>();
+          bought.orderId,
+        );
         expect(row?.reason).toBe("Paid again after it was refunded");
       },
       { timeout: 15_000 },

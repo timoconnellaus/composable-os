@@ -18,6 +18,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -139,11 +140,15 @@ async function account(name: string, role: "member" | "viewer"): Promise<ActingU
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 /** A staff account given a pack role by a human admin. */
@@ -478,9 +483,11 @@ describe("the regular week (x.rostering.patterns, setPattern)", () => {
 describe("the staff and the kinds of work (x.rostering.people)", () => {
   it("lists active staff by name and every kind of work (class types and duties); never a deactivated account", async () => {
     const gone = await account(unique("Gone Gil"), "member");
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), gone.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      gone.id,
+    );
     const answer = await run<{
       people: { account: string }[];
       kinds: { object: string; id: string }[];
@@ -616,13 +623,13 @@ describe("who is counted, everyone (x.rostering.payBases)", () => {
   });
 });
 
-// --- What one call reads (ADR 0629: a D1 call runs at most 1,000 queries) -------------------------
+// --- What one call reads (ADR 0629: a call runs at most 1,000 queries) ----------------------------
 
-/** Well under D1's 1,000 a call, for the largest input each takes. */
+/** Well under 1,000 statements a call, for the largest input each takes. */
 const CEILING = 250;
 
 describe("what one call reads, at the largest input (ADR 0629)", () => {
-  it("planCheck, candidates, patterns, week, people and payBases each stay well under D1's limit", async () => {
+  it("planCheck, candidates, patterns, week, people and payBases each stay well under the limit", async () => {
     // A business's worth of staff and patterns, every one on the plans.
     const staffers: ActingUser[] = [];
     for (let i = 0; i < 110; i++) staffers.push(await account(`Load ${i} ${unique("")}`, "member"));

@@ -1,19 +1,24 @@
-// The UI adapter for operations (src/server/operations.ts), run in workerd against real D1.
+// The UI adapter for operations (src/server/operations.ts), run in workerd against real Postgres.
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import type { CoreInput, CoreOutput, Person } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { callOp } from "../src/lib/operations.ts";
 import { parseOperationCall, runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 
 async function insertUser(id: string, email: string, role: string) {
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(id, email, email, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, id).run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    id,
+    email,
+    email,
+    now,
+    now,
+  );
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, id);
 }
 
 const member: Principal = {
@@ -40,10 +45,14 @@ describe("runOperation", () => {
     if (!result.ok) return;
     expect(result.data).toMatchObject({ displayName: "Ada Lovelace", createdBy: member.userId });
 
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; origin: string; user_id: string }>(
       "SELECT actor, origin, user_id FROM core_audit WHERE operation = 'person.create'",
-    ).first<{ actor: string; origin: string; user_id: string }>();
-    expect(audit).toEqual({ actor: "human", origin: '{"surface":"ui"}', user_id: member.userId });
+    );
+    expect({ ...audit, origin: jsonColumn(audit?.origin) }).toEqual({
+      actor: "human",
+      origin: { surface: "ui" },
+      user_id: member.userId,
+    });
   });
 
   it("returns typed errors instead of throwing", async () => {
@@ -73,9 +82,10 @@ describe("runOperation", () => {
     };
     const result = await runOperation(env, accessUser, { name: "person.list", input: {} });
     expect(result.ok).toBe(true);
-    const row = await env.DB.prepare("SELECT id, role FROM core_user WHERE email = ?")
-      .bind("new.person@example.com")
-      .first<{ id: string; role: string }>();
+    const row = await rawSql.first<{ id: string; role: string }>(
+      "SELECT id, role FROM core_user WHERE email = ?",
+      "new.person@example.com",
+    );
     expect(row?.id).toMatch(/^usr_/);
     expect(row?.role).toBe("member");
   });

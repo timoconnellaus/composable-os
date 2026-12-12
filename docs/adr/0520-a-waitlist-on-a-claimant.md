@@ -163,3 +163,39 @@ claimant object gives its waitlist's holds back with its claims.
 A staff move (ADR 0551) frees its old place to the waitlist as a cancel does, and never takes a
 place held for one (the hold counts). The promotion's move in queues the `unmoved` guard on its
 class (ADR 0550), so a class cancelled meanwhile fails it. Promote by hand is still to come.
+
+## Amended 2026-12-08: every system step (COS-51)
+
+Under a review floor or a policy that reviews automation, a call the host makes as the system user
+from the system origin was queued, and could never be applied: approving re-runs it as its user,
+and "the user system no longer exists". Orders stopped expiring and scheduled records stopped
+publishing, with nothing said. Decided:
+
+- **Seven more host steps.** `order.expireDue`, `order.releaseUnsettled`,
+  `order.applyPaymentEvent`, `record.publishDue`, `content.reindex`, `audit.purge` and
+  `trash.purge` carry out what a person or a declaration already set (an order's time to pay, a
+  class's booking close, the provider's verified event, a person's scheduled publish, the objects'
+  declarations, the admin's retention, the Trash's promised retention), so each is `hostStep`. As
+  for the waitlist's: never queued from the system origin, a deny still refuses it, and any other
+  origin is judged as usual. `order.refundDue` stays `bookkeeping` (the refund itself waits for a
+  person at the gatekeeper).
+- **A registry rule.** An operation only automation may call is `hostStep` or `bookkeeping`, or is
+  on a short, commented exception list in `packages/core/test/system-steps.test.ts` (today
+  `sync.ingest`, which runs as a real user, so a queued call can be approved).
+- **Any other system step is refused, not queued.** A call as the system user from the system
+  origin, of an operation that is neither, which the gate would send to review (the floor, the
+  policy or a forced review such as `alwaysReview`) is refused with `denied` (`details.rule`
+  `system_review`), naming the operation and saying a system step cannot wait for review. Its
+  audit row records the refusal (gate `review`, outcome `denied`), nothing is queued, and it is
+  logged, where the cron or job that made it logs its failures too. A system-origin call made as a
+  real user (a person's agent job) can be approved, so it still waits as before.
+- **Decided against:** giving "system" an approver identity so a queued system step could be
+  applied, and a blanket rule that exempts every system-origin call from review. Each operation is
+  judged on its own.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Writes of one client still run one at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED` (stage 67, "Writes, guards and the
+lock").

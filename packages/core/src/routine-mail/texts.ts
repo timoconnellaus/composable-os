@@ -14,7 +14,7 @@
 // - A STOP (the gatekeeper's verified reply) stops every text to the number, on any Person: the
 //   next is `stopped`. START lifts it. Numbers are kept only as salted hashes, on the consent
 //   register's suppression list (contact/suppression.ts, ADR 0675).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { registerRefusal } from "../contact/decide.ts";
 import { saltedHash, suppress, suppressed, unsuppress } from "../contact/suppression.ts";
@@ -85,7 +85,7 @@ export async function textReach(db: Db, personId: string): Promise<Reached> {
   for (const phone of phones) {
     const to = mobileInCountries(phone.number, settings.textCountries);
     if (to) {
-      chosen = { raw: phone.number, to, primary: phone.is_primary === 1 };
+      chosen = { raw: phone.number, to, primary: flag(phone.is_primary) };
       break;
     }
   }
@@ -179,8 +179,9 @@ async function refundSpend(db: Db, month: string, segments: number, cost: number
   await db
     .updateTable("core_text_spend")
     .set({
-      segments: sql`MAX(0, segments - ${segments})`,
-      estimated_minor: sql`MAX(0, estimated_minor - ${cost})`,
+      // Never below nothing (a CASE: SQLite's scalar MAX is not Postgres's GREATEST).
+      segments: sql`CASE WHEN segments > ${segments} THEN segments - ${segments} ELSE 0 END`,
+      estimated_minor: sql`CASE WHEN estimated_minor > ${cost} THEN estimated_minor - ${cost} ELSE 0 END`,
       updated_at: now,
     })
     .where("month", "=", month)
@@ -326,7 +327,7 @@ export async function claimRoutineText(
   const current = row.status;
   /** Where the row goes back to when it is not handed over now. */
   const from: "ready" | "held" =
-    current === "ready" || (current === "sending" && row.routine === 1) ? "ready" : "held";
+    current === "ready" || (current === "sending" && flag(row.routine)) ? "ready" : "held";
   const settings = await loadRoutineMailSettings(db);
   const reservedMonth = row.claimed_at ? textMonth(row.claimed_at, settings.quietZone) : null;
   const settle = async (
@@ -389,7 +390,7 @@ export async function claimRoutineText(
     row: {
       id: row.id,
       kind: row.kind,
-      routine: from === "ready" && row.routine === 1,
+      routine: from === "ready" && flag(row.routine),
       heldReason: row.held_reason,
       automationId: row.automation_id,
       runId: row.run_id,
@@ -703,7 +704,7 @@ export async function textTarget(
     .execute();
   for (const row of rows) {
     try {
-      const resources = JSON.parse(row.resources) as { key?: unknown; pattern?: unknown }[];
+      const resources = jsonColumn(row.resources) as { key?: unknown; pattern?: unknown }[];
       const bound = Array.isArray(resources)
         ? resources.find((r) => r.pattern === TEXT_SENDER_URL && typeof r.key === "string")
         : undefined;

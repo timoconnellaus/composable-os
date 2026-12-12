@@ -10,8 +10,16 @@
 // out of the Trash), or nothing (other work). The host's clock is the record of a clocked entry:
 // its start and finish are `ctx.now`, never a time the request carries. No finish is ever
 // invented: an entry left open is marked finish missing and its person told.
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely, type Selectable, sql } from "kysely";
+import { type CoreDatabase, flag } from "@composable-os/db";
+import {
+  type Compilable,
+  CompiledQuery,
+  type Kysely,
+  type RawBuilder,
+  type Selectable,
+  type SqlBool,
+  sql,
+} from "kysely";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -224,6 +232,8 @@ export async function proposedShift(
     .where("starts", "<=", now + PROPOSE_MINUTES * 60)
     .orderBy("ends")
     .orderBy("starts")
+    .orderBy("object_type")
+    .orderBy("record_id")
     .limit(1)
     .executeTakeFirst();
   if (!claim) return null;
@@ -238,13 +248,16 @@ export async function overlapOf(
   ends: number | null,
   except?: string,
 ): Promise<{ id: string; starts: number; ends: number | null } | undefined> {
+  // An open entry's end read as the far future, written as each database's index
+  // core_time_entry_account_end has it (SQLite matches an index expression by its text).
+  const end = sql`coalesce(ends, 9223372036854775807)`;
   return (
     await sql<{ id: string; starts: number; ends: number | null }>`
       SELECT id, starts, ends FROM core_time_entry
       WHERE account_id = ${account} AND id != ${except ?? ""}
-        AND ifnull(ends, 9223372036854775807) > ${starts}
-        AND starts < ifnull(${ends}, 9223372036854775807)
-      ORDER BY starts LIMIT 1`.execute(db)
+        AND ${end} > ${starts}
+        AND starts < coalesce(${ends}, 9223372036854775807)
+      ORDER BY starts, id LIMIT 1`.execute(db)
   ).rows[0];
 }
 
@@ -285,12 +298,46 @@ export async function inLockedPeriod(db: Kysely<CoreDatabase>, seconds: number):
 }
 
 /**
- * A statement for the batch right after a guarded write: it fails the batch whole
- * (`core_staff_changed`) unless that write changed exactly one row, so an answer never reports
- * a change that was not made (an entry finished, approved or changed a moment before).
+ * A guarded write, for the batch: it fails the batch whole (`core_staff_changed`) unless the
+ * write changed exactly `expected` rows (one by default), so an answer never reports a change
+ * that was not made (an entry finished, approved or changed a moment before). Postgres has no
+ * `changes()`, so one statement: the write
+ * `RETURNING 1` in a data-modifying `WITH`, and the guard on how many rows it returned. Spread
+ * into `ctx.write(...guarded(ctx.db, write))`.
  */
-export const changedOne = () =>
-  CompiledQuery.raw("INSERT INTO core_staff_guard (expected, actual) VALUES (1, changes())");
+export function guarded(
+  db: Kysely<CoreDatabase>,
+  write: Compilable | CompiledQuery | RawBuilder<unknown>,
+  expected = 1,
+): CompiledQuery[] {
+  // Written into the text (never a placeholder beside the write's own, numbered or not).
+  if (!Number.isSafeInteger(expected) || expected < 0) {
+    throw new Error(`A guarded write expects a whole number of rows, not ${expected}`);
+  }
+  const statement =
+    "isRawBuilder" in write ? write.compile(db) : "compile" in write ? write.compile() : write;
+  return [
+    CompiledQuery.raw(
+      `WITH w AS (${statement.sql} RETURNING 1) INSERT INTO core_staff_guard (expected, actual) SELECT ${expected}, count(*) FROM w`,
+      [...statement.parameters],
+    ),
+  ];
+}
+
+/**
+ * A flag written as SQL's `true` or `false`: core's table types (schema.ts) read a flag as a
+ * number, so a JavaScript boolean is refused there.
+ */
+export const flagValue = (value: boolean) => sql<number>`${sql.raw(value ? "true" : "false")}`;
+
+/**
+ * An entry whose finish is not marked missing (over `alias`, if given), as the partial index
+ * core_time_entry_open_starts writes it: `NOT finish_missing`.
+ */
+export const finishNotMissing = (alias?: string) => {
+  const column = sql.ref(alias ? `${alias}.finish_missing` : "finish_missing");
+  return sql<SqlBool>`NOT ${column}`;
+};
 
 /** One entry as the person and the screens read it. */
 export interface TimeEntryItem {
@@ -389,7 +436,7 @@ export async function itemsOf(
       zone: r.zone,
       localDate: r.local_date,
       against,
-      finishMissing: r.finish_missing === 1,
+      finishMissing: flag(r.finish_missing),
       note: r.note,
       rejectedWhy: r.rejected_why,
       approval:
@@ -438,10 +485,10 @@ export async function missingFinishes(
       SELECT e.id, e.account_id, e.starts, e.zone FROM core_time_entry e
       LEFT JOIN core_staff_time c
         ON c.object_type = e.against_object AND c.record_id = e.against_record
-      WHERE e.ends IS NULL AND e.finish_missing = 0 AND e.starts <= ${now - 3600}
+      WHERE e.ends IS NULL AND ${finishNotMissing("e")} AND e.starts <= ${now - 3600}
         AND ((c.ends IS NOT NULL AND c.ends + ${hours * 3600} <= ${now})
           OR (c.ends IS NULL AND e.starts + ${NO_SHIFT_MISSING_HOURS * 3600} <= ${now}))
-      ORDER BY e.starts LIMIT ${limit}`.execute(db)
+      ORDER BY e.starts, e.id LIMIT ${limit}`.execute(db)
   ).rows;
 }
 
@@ -453,16 +500,18 @@ export async function missingFinishes(
 export async function finishMissing(ctx: HandlerContext, hours: number): Promise<number> {
   const due = await missingFinishes(ctx.db, secondsOf(ctx.now), hours);
   for (const entry of due) {
+    // An entry finished meanwhile fails the tick whole (nothing marked, nobody told); the next
+    // tick reads it again and leaves it.
     ctx.write(
-      ctx.db
-        .updateTable("core_time_entry")
-        .set({ finish_missing: 1, updated_at: ctx.now })
-        .where("id", "=", entry.id)
-        .where("ends", "is", null)
-        .where("finish_missing", "=", 0),
-      // An entry finished meanwhile fails the tick whole (nothing marked, nobody told); the next
-      // tick reads it again and leaves it.
-      changedOne(),
+      ...guarded(
+        ctx.db,
+        ctx.db
+          .updateTable("core_time_entry")
+          .set({ finish_missing: flagValue(true), updated_at: ctx.now })
+          .where("id", "=", entry.id)
+          .where("ends", "is", null)
+          .where(finishNotMissing()),
+      ),
     );
     await queueNotice(ctx, {
       to: [entry.account_id],
@@ -590,6 +639,7 @@ export async function differencesOf(
   if (options.objects) query = query.where("against_object", "in", jsonList([...options.objects]));
   const rows = await query
     .orderBy("starts")
+    .orderBy("id")
     .limit(SET_ROWS_MAX + 1)
     .execute();
   if (rows.length > SET_ROWS_MAX) {

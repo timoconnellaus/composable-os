@@ -1,7 +1,6 @@
 // A fake Cloudflare REST API for tests of the CLI and the self-updater (ADR 0163). It keeps
-// in-memory accounts, D1 databases (SQL runs on an injected engine), R2, KV, queues, Vectorize,
-// Worker scripts with versions and deployments, secrets, schedules, assets upload sessions,
-// Time Travel bookmarks, AI Gateways with custom providers and BYOK provider keys, Secrets Store
+// in-memory accounts, Hyperdrive configurations, R2, KV, queues, Vectorize, Worker scripts with
+// versions and deployments, secrets, schedules, assets upload sessions, AI Gateways with custom providers and BYOK provider keys, Secrets Store
 // stores and account API tokens. It answers `fetch(Request)`, so it can be passed to the client directly
 // or served over HTTP (packages/create-composable-os/test).
 //
@@ -9,14 +8,6 @@
 // the right old_tag, a version upload cannot carry migrations, and bearer tokens must match.
 
 import { isLocationHint } from "@composable-os/product";
-
-export interface SqlEngine {
-  /** Runs SQL. Multi-statement SQL without params runs atomically. Returns one result set. */
-  query(sql: string, params: unknown[]): Promise<Record<string, unknown>[]>;
-  /** An opaque bookmark of the current state. */
-  bookmark(): Promise<string>;
-  restore(bookmark: string): Promise<void>;
-}
 
 interface FakeScript {
   name: string;
@@ -53,7 +44,6 @@ export interface FakeCloudflareOptions {
   accountName?: string;
   subdomain?: string | null;
   zones?: { id: string; name: string }[];
-  sql: () => SqlEngine;
 }
 
 const json = (status: number, body: unknown) =>
@@ -72,14 +62,20 @@ const fail = (status: number, code: number, message: string) =>
 export class FakeCloudflare {
   readonly accountId: string;
   readonly calls: { method: string; path: string }[] = [];
-  readonly d1 = new Map<string, { name: string; engine: SqlEngine }>();
   readonly r2 = new Set<string>();
   /**
-   * Every D1 and R2 create, with the location hint it carried (`primary_location_hint` for D1,
-   * `locationHint` for R2, ADR 0580), or undefined when it carried none. A hint the real API
-   * would refuse is refused here too.
+   * Hyperdrive configurations (stage 67 step 12), each with the origin it was given, password
+   * included, as Cloudflare keeps it. Like the real API, no answer ever carries the password.
    */
-  readonly creates: { type: "d1" | "r2"; name: string; locationHint: string | undefined }[] = [];
+  readonly hyperdrive = new Map<
+    string,
+    { name: string; origin: Record<string, unknown>; caching?: unknown }
+  >();
+  /**
+   * Every R2 create, with the location hint it carried (`locationHint`, ADR 0580), or undefined
+   * when it carried none. A hint the real API would refuse is refused here too.
+   */
+  readonly creates: { type: "r2"; name: string; locationHint: string | undefined }[] = [];
   /** R2 objects by `<bucket>/<key>` (the object upload API, stage 24). */
   readonly r2Objects = new Map<string, Uint8Array>();
   /** Each bucket's lifecycle rules, as last put (stage 66 step 7: the exports bucket's expiry). */
@@ -551,49 +547,49 @@ export class FakeCloudflare {
       return this.subdomain ? ok({ subdomain: this.subdomain }) : fail(404, 10007, "no subdomain");
     }
 
-    // D1
-    if (path === `${a}/d1/database`) {
+    // Hyperdrive: the origin is kept whole and answered without its password.
+    const withoutPassword = (id: string, h: { name: string; origin: Record<string, unknown> }) => {
+      const { password: _kept, ...origin } = h.origin;
+      return { id, name: h.name, origin, caching: { disabled: true } };
+    };
+    if (path === `${a}/hyperdrive/configs`) {
       if (method === "POST") {
         const name = String(b.name);
-        if ([...this.d1.values()].some((d) => d.name === name)) return fail(400, 7502, "exists");
-        const hint = b.primary_location_hint;
-        if (hint !== undefined && !isLocationHint(hint))
-          return fail(400, 7400, "invalid primary_location_hint");
-        this.creates.push({ type: "d1", name, locationHint: hint });
-        const uuid = this.id("d1");
-        this.d1.set(uuid, { name, engine: this.options.sql() });
-        return ok({ uuid, name });
+        if ([...this.hyperdrive.values()].some((h) => h.name === name)) {
+          return fail(400, 2017, "A Hyperdrive config with that name already exists");
+        }
+        const origin = (b.origin ?? {}) as Record<string, unknown>;
+        if (!origin.host || !origin.database || !origin.user || !origin.password) {
+          return fail(400, 2008, "origin needs host, database, user and password");
+        }
+        const id = this.id("hd")
+          .replace(/[^0-9a-f]/g, "0")
+          .padEnd(32, "0")
+          .slice(0, 32);
+        this.hyperdrive.set(id, { name, origin, caching: b.caching });
+        return ok(withoutPassword(id, { name, origin }));
       }
-      return ok([...this.d1].map(([uuid, d]) => ({ uuid, name: d.name })));
+      return ok([...this.hyperdrive].map(([id, h]) => withoutPassword(id, h)));
     }
-    let m = new RegExp(`^${a}/d1/database/([^/]+)(/.*)?$`).exec(path);
-    if (m) {
-      const db = this.d1.get(m[1] as string);
-      if (!db) return fail(404, 7404, "database not found");
-      const rest = m[2] ?? "";
-      if (rest === "" && method === "DELETE") {
-        this.d1.delete(m[1] as string);
+    const hd = new RegExp(`^${a}/hyperdrive/configs/([^/]+)$`).exec(path);
+    if (hd) {
+      const id = hd[1] as string;
+      const found = this.hyperdrive.get(id);
+      if (!found) return fail(404, 2001, "Hyperdrive config not found");
+      if (method === "DELETE") {
+        this.hyperdrive.delete(id);
         return ok(null);
       }
-      if (rest === "/query") {
-        const rows = await db.engine.query(String(b.sql), (b.params as unknown[]) ?? []);
-        return ok([{ results: rows, success: true, meta: {} }]);
+      if (method === "PUT" || method === "PATCH") {
+        const origin = { ...found.origin, ...((b.origin ?? {}) as Record<string, unknown>) };
+        const next = { name: String(b.name ?? found.name), origin, caching: b.caching };
+        this.hyperdrive.set(id, next);
+        return ok(withoutPassword(id, next));
       }
-      if (rest === "/export" && method === "POST") {
-        // Completes at once: a dump URL on a Cloudflare-hosted, signed location.
-        return ok({
-          status: "complete",
-          at_bookmark: await db.engine.bookmark(),
-          result: { signed_url: `https://d1-exports.example/${m[1]}.sql?sig=fake` },
-        });
-      }
-      if (rest === "/time_travel/bookmark") return ok({ bookmark: await db.engine.bookmark() });
-      if (rest === "/time_travel/restore") {
-        const previous = await db.engine.bookmark();
-        await db.engine.restore(url.searchParams.get("bookmark") ?? "");
-        return ok({ bookmark: url.searchParams.get("bookmark"), previous_bookmark: previous });
-      }
+      return ok(withoutPassword(id, found));
     }
+
+    let m: RegExpExecArray | null;
 
     // R2, KV, queues, Vectorize
     if (path === `${a}/r2/buckets`) {
@@ -1046,12 +1042,24 @@ export class FakeCloudflare {
         ),
       );
       if (!live) return fail(400, 1000, `no Durable Object namespace ${namespace}`);
+      // As the real API answers an application without it (fleet staging check 48434224569).
+      if (b.scheduling_policy !== "durable_object") {
+        return fail(400, 1602, 'scheduling_policy: invalid input: expected "durable_object"');
+      }
+      // Nor does it take a count for such an application (check 48451961791).
+      if (b.instances !== undefined || b.max_instances !== undefined) {
+        return fail(
+          400,
+          1602,
+          "instances, max_instances: is not supported for durable_object scheduling",
+        );
+      }
       const id = `app-${this.containerApplications.size + 1}`;
       const app = {
         id,
         name,
         configuration: b.configuration as { image: string; instance_type: string },
-        max_instances: Number(b.max_instances),
+        max_instances: 0,
         durable_objects: { namespace_id: namespace },
         rollouts: [],
       };
@@ -1065,7 +1073,13 @@ export class FakeCloudflare {
       if (!app) return fail(404, 1000, "application not found");
       if (!m[2] && method === "PATCH") {
         if (b.configuration) app.configuration = b.configuration as typeof app.configuration;
-        if (b.max_instances !== undefined) app.max_instances = Number(b.max_instances);
+        if (b.instances !== undefined || b.max_instances !== undefined) {
+          return fail(
+            400,
+            1602,
+            "instances, max_instances: is not supported for durable_object scheduling",
+          );
+        }
         return ok({ id: app.id });
       }
       if (m[2] && method === "POST") {
@@ -1082,7 +1096,12 @@ export class FakeCloudflare {
       // Paged as the real API documents it: `total_count`, and no `total_pages`.
       const page = Number(url.searchParams.get("page") ?? 1);
       const perPage = Number(url.searchParams.get("per_page") ?? 50);
-      const all = [...this.workflows.keys()].map((name) => ({ id: name, name }));
+      const all = [...this.workflows].map(([name, w]) => ({
+        id: name,
+        name,
+        class_name: w.className,
+        script_name: w.script,
+      }));
       return ok(all.slice((page - 1) * perPage, page * perPage), {
         page,
         per_page: perPage,
@@ -1277,11 +1296,14 @@ export class FakeCloudflare {
     const exists = (worker: string) =>
       worker === name || store.has(worker) || this.scripts.has(worker);
     for (const b of bindings) {
-      // A D1 binding to a database the account does not have: 10181, as a deploy error quoted in
-      // workers-sdk issue #17195 shows it.
-      const database = (b as { id?: string; database_id?: string }).database_id;
-      if (b.type === "d1" && database && !this.d1.has(database)) {
-        return fail(400, 10181, `D1 binding "${b.name}" references a database that was not found`);
+      // A Hyperdrive binding to a configuration the account does not have.
+      const config = (b as { id?: string }).id;
+      if (b.type === "hyperdrive" && !(config && this.hyperdrive.has(config))) {
+        return fail(
+          400,
+          10021,
+          `Hyperdrive binding "${b.name}" references a config that was not found`,
+        );
       }
       if (b.type === "service" && b.service && !exists(b.service)) {
         return fail(
@@ -1289,6 +1311,24 @@ export class FakeCloudflare {
           10143,
           `Service binding '${b.name}' references Worker '${b.service}' which was not found. Verify the Worker exists in your account and that the service name is correct.`,
         );
+      }
+      // A Durable Object binding to another Worker's class: that Worker must exist and define the
+      // class (its live version binds it with no script_name). The real API refuses both (COS-70);
+      // the code and words here are modelled, not copied from a seen refusal.
+      if (b.type === "durable_object_namespace" && b.script_name && b.script_name !== name) {
+        const owner = store.get(b.script_name) ?? this.scripts.get(b.script_name);
+        const live = owner?.versions.find((v) => v.id === owner.current);
+        const classes = ((live?.metadata.bindings ?? []) as typeof bindings)
+          .filter((x) => x.type === "durable_object_namespace" && !x.script_name)
+          .map((x) => (x as { class_name?: string }).class_name);
+        const className = (b as { class_name?: string }).class_name;
+        if (!owner || !classes.includes(className)) {
+          return fail(
+            400,
+            10061,
+            `Durable Object binding '${b.name}' references class '${className}' in script '${b.script_name}', which ${owner ? "does not define it" : "was not found"}.`,
+          );
+        }
       }
     }
     return null;

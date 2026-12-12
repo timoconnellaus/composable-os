@@ -6,11 +6,12 @@
 // also set it itself, for a view that declares `selfSelect` (`screen.select`, the TV's remote:
 // ADR 0781's note of that date). The device check (caller.ts) holds the screen to it on every call:
 // `device.heartbeat`, `screen.current`, `screen.select`, and the read tool of the view it shows,
-// called with exactly the arguments it shows. Nothing else.
+// called with exactly the arguments it shows; and, when a view runs over it (`over`, migration
+// 1880: a timer over a class's program), that view's read with exactly its arguments. Nothing else.
 //
 // A view's arguments are its read tool's input: the host parses them with that tool's own schema,
 // and keeps what the parse gave, so the screen sends back exactly what it was told it shows.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest, ScreenViewManifest } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
@@ -25,6 +26,8 @@ export const SCREEN_CORE: readonly string[] = [
   "device.heartbeat",
   "screen.current",
   "screen.select",
+  // The pictures its slides name (issue #851): the slide's frame loads nothing itself.
+  "screen.picture",
 ];
 
 /** A view's key: `<pack>.<view>`. */
@@ -37,12 +40,15 @@ export interface ScreenView {
   readonly extension: string;
   readonly label: string;
   readonly description: string | null;
-  /** The web block that draws it. */
+  /** The web block that draws it, and the component it exports. */
   readonly block: string;
+  readonly export: string;
   /** The read tool's operation, `x.<pack>.<tool>`. */
   readonly read: string;
   /** The screen may choose it itself. */
   readonly selfSelect: boolean;
+  /** It may run over the view the screen shows (a timer; migration 1880). */
+  readonly over: boolean;
 }
 
 function viewOf(extension: string, local: string, view: ScreenViewManifest): ScreenView {
@@ -52,14 +58,17 @@ function viewOf(extension: string, local: string, view: ScreenViewManifest): Scr
     label: view.label,
     description: view.description ?? null,
     block: view.block,
+    export: view.export,
     read: `x.${extension}.${view.read}`,
     selfSelect: view.selfSelect === true,
+    over: view.over === true && view.selfSelect === true,
   });
 }
 
-function parseManifest(text: string): Partial<ExtensionManifest> | null {
+/** A pack's manifest: SQLite's text, or Postgres's `jsonb` as the driver parsed it. */
+function parseManifest(value: unknown): Partial<ExtensionManifest> | null {
   try {
-    return JSON.parse(text) as Partial<ExtensionManifest>;
+    return jsonColumn<Partial<ExtensionManifest>>(value);
   } catch {
     return null;
   }

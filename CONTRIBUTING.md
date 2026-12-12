@@ -25,12 +25,12 @@ You need Node 24 (`.nvmrc`) and pnpm 10.
 
 ```sh
 pnpm install
-pnpm dev                    # the app on http://localhost:5173, with the runner and a local D1
+pnpm dev                    # the app on http://localhost:5173, with the runner and a local Postgres
 pnpm lint && pnpm typecheck && pnpm test
 ```
 
 - Every user action is an **operation** in `packages/core` with zod schemas, a description, a
-  permission and a risk class. UI, MCP and extension code call operations, never D1 directly.
+  permission and a risk class. UI, MCP and extension code call operations, never the database directly.
 - Tests run in workerd. Prefer integration tests against real bindings over mocks.
 - Biome formats and lints (`pnpm format`). TypeScript is strict.
 - `pnpm lint` fails on a committed generated file that a change elsewhere made stale, and prints
@@ -41,6 +41,29 @@ pnpm lint && pnpm typecheck && pnpm test
   `Date.now() + n * DAY`) fails late in the evening in the organisation's zone; `pnpm lint` refuses
   it. Use `atLocal(days, hour, zone)` from `apps/runner/test/at-local.ts` (issue #779).
 - Never commit secrets, account IDs or `.dev.vars`.
+- **Postgres locally** (ADR 1101): the database is Postgres, here as everywhere. You need Docker.
+  `pnpm dev` starts the shared local container if it is not running (`node scripts/postgres.mjs`:
+  `postgres:17` on port 54329; `--url` prints its connection string, `--stop` stops it, its data
+  kept; nothing stops it for you), and builds this checkout's own schema from the baseline when it
+  is absent (`cos_dev_<folder>_<hash>`, so worktrees never meet; `node scripts/dev-postgres.mjs
+  --name` prints it, `--fresh` drops and rebuilds it, its data gone). The app and the runner reach
+  it through a local Hyperdrive binding that `vite dev` adds. The tests use the same container
+  (`COS_POSTGRES_URL` names another server): a run builds the baseline once in a template
+  database of its own (`cos_t_<time>_<random>_tpl`), and each test file runs in a copy of it,
+  dropped after the file (ADR 1190, `packages/db/testing/file-database.ts`); its role needs
+  `CREATEDB` and `CREATEROLE`. Runs never share a name, so worktrees can test against one server at
+  once; a killed run's databases are dropped by a later run after six hours. The e2e suite builds a
+  fresh schema for each run. `pnpm db:seed` fills the dev schema with demo records.
+- **A migration** changes a core table: a new file `packages/db/postgres/migrations/NNNN_name.sql`,
+  in Postgres's SQL and types (`boolean`, `timestamptz`, `date`, `time`, `jsonb`; money in whole
+  minor units as `bigint`; every `text` column `COLLATE "C"`), numbered above the baseline's
+  schema version (the header of `baseline.sql`) and inside your stage's range. Every pending file is
+  applied in one transaction, so a failure leaves the schema as it was. Change the Kysely types with it,
+  both `packages/db/src/schema.ts` (which the handle still uses, in SQLite's shapes) and
+  `packages/db/src/schema-postgres.ts`, and the type map `packages/db/postgres/types.tsv`.
+  A trigger that refuses a write raises a rule code (`packages/db/postgres/README.md`, "Porting a
+  trigger"); a new code goes in core's error table. Never edit `baseline.sql` or touch an `x_*`
+  table.
 - **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
   (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
   admin), making either account when it is missing. They exist only in a dev build on a local
@@ -102,7 +125,10 @@ Namespace, see below); the e2e shards wait for Lint, so a change that fails it d
 fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
-- **Unit tests**, in ten shards: core in three (vitest `--shard`), the runner in three
+- **Unit tests**, in shards, each against a throwaway Postgres (`node scripts/postgres.mjs
+  --throwaway`, each test file in its own copy of the run's template database, ADR 1190): core in
+  four (vitest `--shard`, three files at once; one more when a shard passes
+  about 15 minutes: `CORE_SHARDS` in `scripts/ci-unit-shards.mjs`), the runner in three
   (`apps/runner/scripts/test.mjs`: its main suite split, then the products and two-client suites),
   the app in two, the gatekeepers, and every other package together. Each runs only the test
   tasks (`turbo run test --only`): no package's typecheck, which the Typecheck job does once, so a
@@ -127,21 +153,18 @@ CI uses two lanes ([ADR 0630](docs/adr/0630-ci-on-namespace-runners.md)), chosen
 the first step of the `changes` job ("What changed") in `ci.yml`.
 
 - **The fast lane** is the Namespace runner profile `namespace-profile-composable-os`
-  (8 vCPU, a cache volume that holds Playwright's browsers). It runs the jobs on the critical
-  path: the four e2e shards, typecheck, and the unit shards marked `critical` in
-  `scripts/ci-unit-shards.mjs`. The profile runs only eight runners at once across all runs,
+  (4 vCPU, 8 GB, no cache volume: ADR 0630, note of 2026-12-11). It runs the jobs on the
+  critical path: the four e2e shards, typecheck, and the unit shards marked `critical` in
+  `scripts/ci-unit-shards.mjs`. The profile runs only sixteen runners at once across all runs,
   so nothing else goes there.
 - **The standard lane** is GitHub's `ubuntu-latest`. It runs every other job (lint, the npm
   packages, the landing page, the control plane, the other unit shards), plus the small jobs
   that only pick lanes, check documents or gather results.
 - **Pull requests from forks run everything on `ubuntu-latest`**, always. A stranger's change
-  never spends the project's Namespace minutes and never reaches its cache volume. Pull requests
-  from this repository's branches and pushes to `main` use both lanes.
-- **Only `main` writes the cache volume.** That is set on the runner profile in the Namespace
-  account, not in the workflow. Other branches read it.
+  never spends the project's Namespace minutes. Pull requests from this repository's branches and pushes to `main` use both lanes.
 - Turborepo's remote cache stays off: unit tests cache nothing between runs.
 - `release.yml`, `install-test.yml`, `marketing.yml`, `docs.yml`, `upstream-check.yml`, `cla.yml`,
-  `client-db-proof.yml`, `fleet-operate.yml` and `fleet-staging-check.yml` run on GitHub's runners.
+  `fleet-operate.yml` and `fleet-staging-check.yml` run on GitHub's runners.
   npm trusted publishing and provenance need them, and the deploy, test-account and fleet tokens
   stay there.
 
@@ -171,21 +194,18 @@ edits. Do not edit:
 
 - `CORE_SCHEMA_VERSION`. It is generated from the migration files
   (`packages/db/scripts/schema-version.mjs`, run on install and before `@composable-os/db`'s
-  typecheck, test and build). Adding a migration is adding its file (and `src/schema.ts`).
-- The migrations in the release golden manifest. The golden leaves them out and the test checks
-  them against `packages/db/migrations`. Regenerate the golden only when a Worker's config changes.
+  typecheck, test and build). Adding a migration is adding its file (and its types in
+  `src/schema.ts` and `src/schema-postgres.ts`).
+- The release golden manifest, for a migration. The release ships the files of
+  `packages/db/postgres` as they are. Regenerate the golden only when a Worker's config changes.
 - A stage's row in `docs/roadmap.md`, or a block's row in `docs/parallel-work.md`, per build
   step. A roadmap row gives the stage's state when its spec was agreed; a block's row is written
   once, when the block is claimed.
-- A rows-read budget, to make room for a migration's tables. A cold call scans `sqlite_master`
-  once (the schema cache; query.sql's guard and erase read it too). It has no index, so the scan
-  reads a row for every table, index and trigger in the database, and every migration makes it
-  longer. Budgets leave that scan out: measure with `packages/core/test/rows-read-meter.ts`
-  (`rows` is the path's own rows, `schemaScans` counts the scans apart, and a test bounds it),
-  warm the cache unmetered first (`refreshSchemaRegistry`), or derive the bound from
-  `SELECT count(*) FROM sqlite_master` (`deals.test.ts`, the runner's `stage6b-rows-read.test.ts`).
-  A budget that fails after you add a migration is measuring the schema: fix the test, don't
-  raise the number.
+- A statement budget, to make room for a migration. A cost test holds a path to a number of
+  statements and round trips (`meterDatabase()`, `packages/core/test/database.ts`); a cold call
+  reads the catalogue once (the schema cache), which the meter also counts as `schemaScans`. Warm the cache
+  unmetered first (`refreshSchemaRegistry`). A budget that fails after you add a migration is
+  measuring the schema: fix the test, don't raise the number.
 
 Progress is recorded in the stage spec (`docs/stages/NN-*.md`), in its `## Status` section, and
 read with `pnpm stage:status` (`--next` lists every step whose needs are all built, `--json` the

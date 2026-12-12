@@ -7,6 +7,7 @@ import { memoryRateLimit } from "@composable-os/core";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createAppHandler, type McpEnv } from "../src/server/mcp/handler.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 
 export const ORIGIN = "https://crm.test";
 export const REDIRECT = "http://localhost:3333/callback";
@@ -73,11 +74,12 @@ export async function signUp(
     }),
   );
   if (response?.status !== 200) throw new Error(`sign-up failed: ${response?.status}`);
-  const user = await env.DB.prepare("SELECT id FROM core_user WHERE email = ?")
-    .bind(email)
-    .first<{ id: string }>();
+  const user = await rawSql.first<{ id: string }>(
+    "SELECT id FROM core_user WHERE email = ?",
+    email,
+  );
   if (!user) throw new Error("user row missing");
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, user.id);
   return { id: user.id, email, cookie: cookiesOf(response).join("; ") };
 }
 
@@ -250,7 +252,8 @@ export async function call(
 }
 
 export async function setPreset(preset: "cautious" | "balanced" | "autonomous") {
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset }),
+  );
 }

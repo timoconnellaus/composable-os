@@ -7,10 +7,10 @@
 //
 // Two values depend on the time of the run and are left out: `days_in_stage` of a record's
 // current stage (it runs to now) and the tool's `avgDaysInStage`, which averages over it.
-import { env } from "cloudflare:workers";
 import { type ActingUser, installShippedExtensions, seedRecordId } from "@composable-os/core";
-import { seedDatabase } from "@composable-os/db/seed";
+import { generateSeed } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
@@ -46,16 +46,17 @@ async function sha256(text: string): Promise<string> {
 async function historyRows(): Promise<HistoryRow[]> {
   const rows: HistoryRow[] = [];
   for (let offset = 0; ; offset += 2000) {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<HistoryRow>(
       "SELECT * FROM rec_stage_history ORDER BY id LIMIT 2000 OFFSET ?",
-    )
-      .bind(offset)
-      .all<HistoryRow>();
+      offset,
+    );
     rows.push(...results);
     if (results.length < 2000) break;
   }
   return rows.map((row) => ({
     ...row,
+    // A boolean (0 or 1 on SQLite): the recorded hash has SQLite's number.
+    is_current: Number(row.is_current),
     days_in_stage: row.left_at === null ? null : row.days_in_stage,
   }));
 }
@@ -71,7 +72,7 @@ async function metrics(pipelineId: string): Promise<Metrics> {
 beforeAll(async () => {
   admin = await createAdmin();
   await installShippedExtensions({ db, host });
-  await seedDatabase(env.DB, {
+  const { statements, dealStatements } = generateSeed({
     people: 50,
     organisations: 40,
     activities: 0,
@@ -80,6 +81,10 @@ beforeAll(async () => {
     owners: [admin.id],
     dealsUntil: "2026-11-01",
   });
+  const all = [...statements, ...dealStatements];
+  for (let i = 0; i < all.length; i += 20) {
+    await rawSql.batch(all.slice(i, i + 20).map((sql) => rawSql.statement(sql)));
+  }
 }, 120_000);
 
 describe("stage history and stage metrics on the seeded data (stage 25, AC 2)", () => {

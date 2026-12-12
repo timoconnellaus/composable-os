@@ -1,0 +1,20 @@
+{
+  "name": "signage-control",
+  "pack": "signage",
+  "skin": "web",
+  "operations": ["screen.list", "screen.show", "screen.configure", "screen.pair"],
+  "files": ["control.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-badge",
+    "ui-button",
+    "ui-card",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-select",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/pack-signage": "*"
+  }
+}

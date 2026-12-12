@@ -18,7 +18,7 @@
 //      long it stays low.
 //
 // The cost is the same for one record as for a count of hundreds. Who is told is `stockKeepers`.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonList, typed } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -83,16 +83,22 @@ export async function lowStatements(
   const ref = (column: string) => sql.ref(`t.${column}`);
   // A number field is stored as REAL: 5, not 5.0.
   const shown = (column: string) =>
-    sql`CASE WHEN ${ref(column)} = CAST(${ref(column)} AS INTEGER) THEN CAST(CAST(${ref(column)} AS INTEGER) AS TEXT) ELSE ${ref(column)} END`;
+    sql`CASE WHEN ${ref(column)} = CAST(${ref(column)} AS INTEGER) THEN CAST(CAST(${ref(column)} AS INTEGER) AS TEXT) ELSE CAST(${ref(column)} AS TEXT) END`;
   const onHand = "coalesce(c.places, 0) - c.taken";
-  const ids = JSON.stringify([...new Set(records)]);
+  const unique = [...new Set(records)];
+  // A list of text as rows named `alias` with the column `value`.
+  const textRows = (values: readonly string[], alias: string) =>
+    sql`jsonb_array_elements_text(CAST(${JSON.stringify(values)} AS jsonb)) AS ${sql.id(alias)}(value)`;
+  // 16 random hex characters made by the statement (Postgres has no randomblob).
+  const randomHex = sql`upper(substr(md5(random()::text || clock_timestamp()::text), 1, 16))`;
+  const at = typed(db, now, "timestamptz");
   const view = sql.table(definition.source);
   // A record at or below its level, as the batch leaves it.
   const low = (record: string) =>
     sql`SELECT 1 FROM core_capacity c JOIN ${view} t ON t.id = c.record_id WHERE c.object_type = ${object} AND c.record_id = ${sql.raw(record)} AND ${ref(level)} IS NOT NULL AND ${sql.raw(onHand)} <= ${ref(level)}`;
   const statements = [
-    sql`DELETE FROM core_stock_low WHERE object_type = ${object} AND record_id IN (SELECT value FROM json_each(${ids})) AND NOT EXISTS (${low("core_stock_low.record_id")})`,
-    sql`INSERT INTO core_stock_low (object_type, record_id, crossing, since) SELECT ${object}, j.value, ${idStem("stockLow")} || upper(hex(randomblob(8))), ${now} FROM json_each(${ids}) j WHERE EXISTS (${low("j.value")}) ON CONFLICT (object_type, record_id) DO NOTHING`,
+    sql`DELETE FROM core_stock_low WHERE object_type = ${object} AND record_id IN ${jsonList(unique)} AND NOT EXISTS (${low("core_stock_low.record_id")})`,
+    sql`INSERT INTO core_stock_low (object_type, record_id, crossing, since) SELECT CAST(${object} AS text), j.value, ${idStem("stockLow")} || ${randomHex}, ${at} FROM ${textRows(unique, "j")} WHERE EXISTS (${low("j.value")}) ON CONFLICT (object_type, record_id) DO NOTHING`,
   ];
   const keepers = await stockKeepers(db, definition);
   if (keepers.length) {
@@ -103,13 +109,13 @@ export async function lowStatements(
       ? sql`CASE WHEN ${ref(quantity)} IS NULL THEN '' ELSE ' Reorder quantity: ' || ${shown(quantity)} || '.' END`
       : sql`''`;
     statements.push(
-      sql`INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT ${idStem("notification")} || upper(hex(randomblob(8))), u.value, 'system.message', substr(${name} || ' is low: ' || (${sql.raw(onHand)}) || ' on hand', 1, 200), 'At or below its reorder level of ' || ${shown(level)} || '.' || ${reorder}, json_object('kind', 'record', 'object', l.object_type, 'id', l.record_id), ${JSON.stringify({ actor })}, 'stock_low:' || l.crossing, 0, NULL, ${now} FROM core_stock_low l JOIN core_capacity c ON c.object_type = l.object_type AND c.record_id = l.record_id JOIN ${view} t ON t.id = l.record_id JOIN json_each(${JSON.stringify(keepers)}) u WHERE l.object_type = ${object} AND l.told_at IS NULL AND l.record_id IN (SELECT value FROM json_each(${ids}))`,
+      sql`INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT ${idStem("notification")} || ${randomHex}, u.value, 'system.message', substr(${name} || ' is low: ' || (${sql.raw(onHand)}) || ' on hand', 1, 200), 'At or below its reorder level of ' || ${shown(level)} || '.' || ${reorder}, '{"kind":"record","object":"' || l.object_type || '","id":"' || l.record_id || '"}', ${typed(db, JSON.stringify({ actor }), "jsonb")}, 'stock_low:' || l.crossing, false, NULL, ${at} FROM core_stock_low l JOIN core_capacity c ON c.object_type = l.object_type AND c.record_id = l.record_id JOIN ${view} t ON t.id = l.record_id CROSS JOIN ${textRows(keepers, "u")} WHERE l.object_type = ${object} AND l.told_at IS NULL AND l.record_id IN ${jsonList(unique)} ON CONFLICT DO NOTHING`,
     );
   }
   // Each crossing is told once, whoever was a keeper then: kept on the crossing itself, so it
   // outlives the notices (purged after 90 days).
   statements.push(
-    sql`UPDATE core_stock_low SET told_at = ${now} WHERE object_type = ${object} AND told_at IS NULL AND record_id IN (SELECT value FROM json_each(${ids}))`,
+    sql`UPDATE core_stock_low SET told_at = ${now} WHERE object_type = ${object} AND told_at IS NULL AND record_id IN ${jsonList(unique)}`,
   );
   return statements.map((statement) => statement.compile(db));
 }
@@ -168,7 +174,7 @@ export async function stockKeepers(
     >;
   } = {};
   try {
-    manifest = row?.manifest ? JSON.parse(row.manifest) : {};
+    manifest = row?.manifest ? jsonColumn(row.manifest) : {};
   } catch {
     // A manifest that does not parse declares nothing: admins only (fail closed).
   }

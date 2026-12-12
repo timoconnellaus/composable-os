@@ -2,7 +2,7 @@
 // Workers secrets or AI Gateway BYOK, and usage and spend per role from AI Gateway's logs.
 //
 // A key passes through here once, straight to the Cloudflare API, and is never returned, logged
-// or written to D1. The Workers secret API creates a new Worker version with the secret, so a key
+// or written to the database. The Workers secret API creates a new Worker version with the secret, so a key
 // takes effect on the next request served by that version (within seconds).
 //   Workers secrets: PUT /accounts/{account}/workers/scripts/{script}/secrets  (Workers Scripts Write)
 //   AI Gateway BYOK: CloudflareClient.setGatewayProviderKey (ADR 0180, ADR 0203): the gateway's

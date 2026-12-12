@@ -21,6 +21,14 @@ import { hostAlias, productsAlias } from "../../../packages/product/src/node.ts"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+/** COS_HOST's host and COS_PRODUCTS's catalogue (stage 92 Part A), as wrangler's `--alias` args. */
+export function aliasArgs() {
+  return Object.entries({ ...hostAlias(), ...productsAlias() }).flatMap(([from, to]) => [
+    "--alias",
+    `${from}:${to}`,
+  ]);
+}
+
 /**
  * Builds cos-runner into `outDir` as it ships. `args` are passed to wrangler (e.g. `--config`).
  * Returns the paths of the main module and its source map.
@@ -28,11 +36,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export async function buildRunner(outDir, args = [], { quiet = false } = {}) {
   const out = resolve(root, outDir);
   await rm(out, { recursive: true, force: true });
-  // COS_HOST's host and COS_PRODUCTS's catalogue (stage 92 Part A) replace the platform's own.
-  const alias = Object.entries({ ...hostAlias(), ...productsAlias() }).flatMap(([from, to]) => [
-    "--alias",
-    `${from}:${to}`,
-  ]);
+  const alias = aliasArgs();
   execFileSync(
     "pnpm",
     ["exec", "wrangler", "deploy", "--dry-run", "--outdir", out, ...alias, ...args],

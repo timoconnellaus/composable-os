@@ -284,8 +284,18 @@ export function HelpPageScreen({
 const styles = StyleSheet.create({
   page: { padding: theme.space.md, gap: theme.space.md },
   header: { gap: theme.space.xs },
-  title: { fontSize: theme.font.title, fontWeight: "700", color: theme.color.text },
-  groupTitle: { fontSize: theme.font.body, fontWeight: "700", color: theme.color.text },
+  title: {
+    fontSize: theme.font.title,
+    fontWeight: "700",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  groupTitle: {
+    fontSize: theme.font.body,
+    fontWeight: "700",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
   gap: { gap: theme.space.sm },
   gapLg: { gap: theme.space.lg },
   list: { borderRadius: theme.radius, backgroundColor: theme.color.surface, overflow: "hidden" },
@@ -296,5 +306,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.color.border,
   },
-  rowTitle: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
+  rowTitle: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
 });

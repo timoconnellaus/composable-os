@@ -15,7 +15,6 @@ import {
   routineDefinitionSchema,
   type TranscriptItem,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, handleState, handleTurn } from "../src/server/assistant/http.ts";
 import { handleRoutineDeliveries } from "../src/server/assistant/routines.ts";
@@ -23,7 +22,7 @@ import { assistantThreadsFor, runOperation } from "../src/server/operations.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member(): Promise<Principal> {

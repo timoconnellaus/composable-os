@@ -2,9 +2,9 @@
 // A queued change's read (`approval.get`, `approval.status`) carries `names`: the record it
 // changes, the records its relations point at before and after, and the people it links, each as
 // its page names it; a record the reader may not see, or one not made yet, has none.
-import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, PendingApprovalError } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -169,11 +169,11 @@ describe("an approval names the records it shows (issue #695)", () => {
       also: { object: ITEM, ids: [tee] },
       personId: person.id,
     };
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_pending_action SET operation = 'x.nam.restock', preview = '[]', input = ? WHERE id = ?",
-    )
-      .bind(JSON.stringify(input), pending.actionId)
-      .run();
+      JSON.stringify(input),
+      pending.actionId,
+    );
 
     const set = (await invoke(
       "approval.get",
@@ -231,26 +231,20 @@ describe("an approval names the records it shows (issue #695)", () => {
         recordAction: { object: VARIANT, label: "Restock", idInput: "variantId" },
       },
     };
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(
-        EXT,
-        JSON.stringify({ id: EXT, version: "1.0.0", contractVersion: 1, tools }),
-        admin.id,
-        now,
-        now,
-      )
-      .run();
-    await env.DB.prepare(
+      EXT,
+      JSON.stringify({ id: EXT, version: "1.0.0", contractVersion: 1, tools }),
+      admin.id,
+      now,
+      now,
+    );
+    await rawSql.run(
       "UPDATE core_pending_action SET operation = ?, preview = '[]', input = ? WHERE id = ?",
-    )
-      .bind(
-        `x.${EXT}.restock`,
-        JSON.stringify({ variantId: variant, quantity: 12 }),
-        pending.actionId,
-      )
-      .run();
+      `x.${EXT}.restock`,
+      JSON.stringify({ variantId: variant, quantity: 12 }),
+      pending.actionId,
+    );
     const set = (await invoke(
       "approval.get",
       { changeSetId: pending.changeSetId },

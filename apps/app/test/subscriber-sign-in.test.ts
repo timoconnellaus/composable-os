@@ -13,15 +13,15 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { boundTestEnv, sentCodes, WEB_ORIGIN } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { callAs, ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const SCHOOL = `studio${Date.now().toString(36)}`;
 const PLAN = `${SCHOOL}.plan`;
 let admin: TestUser;
@@ -67,7 +67,7 @@ async function ask(email: string) {
 
 const address = (label: string) => `${unique(label)}@visitors.test`.toLowerCase();
 const count = async (table: string) =>
-  (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0;
+  (await rawSql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))?.n ?? 0;
 
 beforeAll(async () => {
   admin = await signUp(hostEnv as never, "admin");
@@ -99,22 +99,19 @@ beforeAll(async () => {
   await refreshSchemaRegistry(db.query);
   await asAdmin("order.settings.update", { currency: "AUD", returnOrigins: [WEB_ORIGIN] });
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES ('con_PAYTEST', 'payments', 'org', ?, 'Payments', 'active', ?, ?, ?)",
-  )
-    .bind(
-      admin.id,
-      JSON.stringify([
-        {
-          key: "merchant",
-          url: "payments://merchant/fake",
-          pattern: "payments://merchant/:provider",
-        },
-      ]),
-      now,
-      now,
-    )
-    .run();
+    admin.id,
+    JSON.stringify([
+      {
+        key: "merchant",
+        url: "payments://merchant/fake",
+        pattern: "payments://merchant/:provider",
+      },
+    ]),
+    now,
+    now,
+  );
   plan = (
     await asAdmin("record.create", {
       object: PLAN,

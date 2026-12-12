@@ -6,8 +6,8 @@
 // stop moving (`stuck`), and a page carry lines the gatekeeper could not read (`unreadable`). The
 // real gatekeeper and its fake provider are driven end to end in
 // apps/runner/test/finance-payouts.test.ts.
-import { env } from "cloudflare:workers";
 import type { IntegrationRuntime } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { unique } from "./helpers.ts";
 
 export interface DoubleLine {
@@ -162,26 +162,23 @@ export function payoutsDouble(currency: string): PayoutsDouble {
     async connect(ownerId) {
       const id = `con_${unique("pay").toUpperCase()}`;
       const now = new Date().toISOString();
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'payments', 'org', ?, 'Payments', 'active', ?, ?, ?)",
-      )
-        .bind(
-          id,
-          ownerId,
-          JSON.stringify([
-            {
-              key: "merchant",
-              url: "payments://merchant/fake",
-              pattern: "payments://merchant/:provider",
-              title: "Payments with Fake provider",
-              tsType: "PaymentsSession",
-              bindingName: "PAYMENTS",
-            },
-          ]),
-          now,
-          now,
-        )
-        .run();
+        id,
+        ownerId,
+        JSON.stringify([
+          {
+            key: "merchant",
+            url: "payments://merchant/fake",
+            pattern: "payments://merchant/:provider",
+            title: "Payments with Fake provider",
+            tsType: "PaymentsSession",
+            bindingName: "PAYMENTS",
+          },
+        ]),
+        now,
+        now,
+      );
       return id;
     },
     pay(arrivalDate, lines, extra = {}) {

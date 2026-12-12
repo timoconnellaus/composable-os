@@ -6,10 +6,10 @@
 // 2. A `timezone` field added to an object that already has records (ADR 0460): the reconciler
 //    fills it with the deployment's zone, and a record that somehow has none still takes an
 //    unrelated edit.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type CustomerPrincipal, invoke } from "../src/index.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -172,19 +172,17 @@ describe("a time zone added to records that already exist (ADR 0460)", () => {
 
       // Even a record left with none (written past the record code) takes an edit of another
       // field: a required field is checked when it is set, not on every save.
-      const table = (await env.DB.prepare(
+      const table = (await rawSql.first<{ table_name: string; column_name: string }>(
         "SELECT table_name, column_name FROM core_extension_fields WHERE extension_id = ? AND local_name = 'timezone'",
-      )
-        .bind(EXT)
-        .first<{ table_name: string; column_name: string }>()) ?? {
+        EXT,
+      )) ?? {
         table_name: "",
         column_name: "",
       };
-      await env.DB.prepare(
+      await rawSql.run(
         `UPDATE ${table.table_name} SET "${table.column_name}" = NULL WHERE id = ?`,
-      )
-        .bind(before)
-        .run();
+        before,
+      );
       await invoke(
         "record.update",
         { object: TRIP, id: before, values: { notes: "edited" } },

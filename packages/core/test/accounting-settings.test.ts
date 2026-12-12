@@ -2,8 +2,8 @@
 // The books are an org connection of a gatekeeper the catalogue marks `implements: "accounting"`
 // (the fake books here); nothing is sent in this step, so the tests read the settings, the mapping,
 // who may change them, and the outbox's own guards in the database.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -13,7 +13,9 @@ import {
   PERMISSIONS,
   ROLE_PERMISSIONS,
 } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const NOW = "2026-11-24T00:00:00.000Z";
 const BOOKS = "books";
@@ -30,6 +32,19 @@ async function refusal(promise: Promise<unknown>) {
   }
   throw new Error("expected a refusal");
 }
+
+/** The kind of database failure a write ends in, in the normal form either database gives. */
+async function failureKind(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    return databaseFailure(error).kind;
+  }
+  throw new Error("expected the database to refuse");
+}
+
+/** SQLite's REPLACE, which deletes the row it conflicts with; Postgres has none: the plain write. */
+const orReplace = (verb: "INSERT" | "UPDATE") => verb;
 
 const AI_ACTORS: { actor: Actor; origin: InvocationContext["origin"] }[] = [
   { actor: "assistant", origin: { surface: "assistant", sessionId: "ath_accounting" } },
@@ -50,25 +65,22 @@ const aiContext = (extra: (typeof AI_ACTORS)[number]) =>
 /** An org connection of `vendor` with the fake books bound as `books`. */
 async function connection(vendor = "accounting-fake", status = "active") {
   const id = unique("con");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, ?, 'org', ?, 'Books', ?, ?, ?, ?)",
-  )
-    .bind(
-      id,
-      vendor,
-      admin.id,
-      status,
-      JSON.stringify([
-        {
-          key: BOOKS,
-          url: "accounting-fake://books/demo",
-          pattern: "accounting-fake://books/:name",
-        },
-      ]),
-      NOW,
-      NOW,
-    )
-    .run();
+    id,
+    vendor,
+    admin.id,
+    status,
+    JSON.stringify([
+      {
+        key: BOOKS,
+        url: "accounting-fake://books/demo",
+        pattern: "accounting-fake://books/:name",
+      },
+    ]),
+    NOW,
+    NOW,
+  );
   return id;
 }
 
@@ -79,8 +91,8 @@ const setMap = (input: Record<string, unknown>, user = admin) =>
   invoke("accounting.map.set", input as never, context(user));
 
 async function resetSettings() {
-  await env.DB.prepare("DELETE FROM core_accounting_settings").run();
-  await env.DB.prepare("DELETE FROM core_accounting_post WHERE state != 'sent'").run();
+  await rawSql.run("DELETE FROM core_accounting_settings");
+  await rawSql.run("DELETE FROM core_accounting_post WHERE state != 'sent'");
 }
 
 beforeAll(async () => {
@@ -120,9 +132,10 @@ describe("accounting:manage", () => {
     });
     // Never to a pack role.
     const coach = await createUser("viewer");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
+      coach.id,
+    );
     expect(
       await refusal(
         invoke(
@@ -149,10 +162,8 @@ describe("accounting:manage", () => {
         expect(refused.code, `${extra.actor} ${op}`).toBe("forbidden");
       }
     }
-    const rows = await env.DB.prepare("SELECT * FROM core_accounting_map WHERE connection_id = ?")
-      .bind(con)
-      .all();
-    expect(rows.results).toEqual([]);
+    const rows = await rawSql.all("SELECT * FROM core_accounting_map WHERE connection_id = ?", con);
+    expect(rows).toEqual([]);
     // Reading is open to an assistant acting for someone who holds it.
     await invoke("accounting.settings.get", {}, aiContext(AI_ACTORS[0] as never));
   });
@@ -229,11 +240,10 @@ describe("settings", () => {
     expect((await refusal(update({ approveUntil: 7 }))).code).toBe("invalid_input");
     expect((await refusal(update({ settleDays: 0 }))).code).toBe("invalid_input");
     await update({ approveUntil: 30, settleDays: 3 });
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_accounting_settings SET approved_days = 30, automatic_told_at = ?",
-    )
-      .bind(NOW)
-      .run();
+      NOW,
+    );
     expect((await get()).approval).toEqual({
       approvedDays: 30,
       approveUntil: 30,
@@ -241,7 +251,7 @@ describe("settings", () => {
     });
     const again = await update({ restartApproval: true });
     expect(again.approval).toEqual({ approvedDays: 0, approveUntil: 30, automatic: false });
-    const row = await env.DB.prepare("SELECT * FROM core_accounting_settings").first();
+    const row = await rawSql.first("SELECT * FROM core_accounting_settings");
     expect(row).toMatchObject({ approved_days: 0, automatic_told_at: null, updated_by: admin.id });
   });
 
@@ -251,13 +261,18 @@ describe("settings", () => {
     await update({ books: { connectionId: con, resource: BOOKS }, startDate: "2026-12-01" });
     await update({ startDate: "2026-12-02" });
     const id = unique("acp");
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_accounting_post (id, connection_id, kind, source_kind, source_id, reference,
          carries_date, belongs_date, state, books_ref, sent_at, created_at, updated_at)
        VALUES (?, ?, 'summary', 'day', ?, ?, '2026-12-02', '2026-12-02', 'sent', 'jnl_1', ?, ?, ?)`,
-    )
-      .bind(id, con, id, `cos:summary:${id}:1`, NOW, NOW, NOW)
-      .run();
+      id,
+      con,
+      id,
+      `cos:summary:${id}:1`,
+      NOW,
+      NOW,
+      NOW,
+    );
     expect(await refusal(update({ startDate: "2026-11-01" }))).toMatchObject({
       details: { rule: "accounting_start_fixed" },
     });
@@ -269,15 +284,15 @@ describe("settings", () => {
     await resetSettings();
     const con = await connection();
     await update({ books: { connectionId: con, resource: BOOKS }, settleDays: 4 });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ diff: string }>(
       `SELECT c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id
        WHERE a.operation = 'accounting.settings.update' AND a.user_id = ? ORDER BY c.id DESC`,
-    )
-      .bind(admin.id)
-      .first<{ diff: string }>();
-    expect(audit?.diff).toContain(con);
-    expect(audit?.diff).toContain("settleDays");
-    const row = await env.DB.prepare("SELECT * FROM core_accounting_settings").first();
+      admin.id,
+    );
+    const diff = JSON.stringify(jsonColumn(audit?.diff));
+    expect(diff).toContain(con);
+    expect(diff).toContain("settleDays");
+    const row = await rawSql.first("SELECT * FROM core_accounting_settings");
     expect(Object.keys(row ?? {}).join(",")).not.toMatch(/token|secret|key/i);
   });
 });
@@ -343,14 +358,15 @@ describe("mapping", () => {
     expect((await get()).mapping).toHaveLength(2);
 
     // Every change is audited with what it was and what it became.
-    const changes = await env.DB.prepare(
-      `SELECT c.action, c.record_id, c.diff FROM core_audit_changes c
+    const changes = await rawSql.all<{
+      action: string;
+      diff: string;
+    }>(`SELECT c.action, c.record_id, c.diff FROM core_audit_changes c
        JOIN core_audit a ON a.id = c.audit_id
        WHERE a.operation IN ('accounting.map.set', 'accounting.map.clear') AND c.object_type = 'accounting_map'
-         AND c.record_id = 'clearing:' ORDER BY c.id`,
-    ).all<{ action: string; diff: string }>();
-    expect(changes.results.map((c) => c.action)).toEqual(["create", "update"]);
-    expect(changes.results[1]?.diff).toContain("acc_clear2");
+         AND c.record_id = 'clearing:' ORDER BY c.id`);
+    expect(changes.map((c) => c.action)).toEqual(["create", "update"]);
+    expect(JSON.stringify(jsonColumn(changes[1]?.diff))).toContain("acc_clear2");
   });
 
   it("is a person's with accounting:manage, granted or an admin's", async () => {
@@ -389,11 +405,10 @@ describe("the outbox's own guards", () => {
       ...extra,
     };
     const keys = Object.keys(row);
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_accounting_post (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-    )
-      .bind(...Object.values(row))
-      .run();
+      ...Object.values(row),
+    );
     return row;
   };
 
@@ -407,80 +422,76 @@ describe("the outbox's own guards", () => {
       "carries_date = '2026-12-04'",
     ]) {
       await expect(
-        env.DB.prepare(`UPDATE core_accounting_post SET ${change} WHERE id = ?`)
-          .bind(sent.id)
-          .run(),
+        rawSql.run(`UPDATE core_accounting_post SET ${change} WHERE id = ?`, sent.id),
         change,
       ).rejects.toThrow(/core_accounting_post_fixed/);
     }
     await expect(
-      env.DB.prepare("DELETE FROM core_accounting_post WHERE id = ?").bind(sent.id).run(),
+      rawSql.run("DELETE FROM core_accounting_post WHERE id = ?", sent.id),
     ).rejects.toThrow(/core_accounting_post_fixed/);
     await expect(
-      env.DB.prepare(
-        `INSERT OR REPLACE INTO core_accounting_post (id, connection_id, kind, source_kind, source_id,
+      rawSql.run(
+        `${orReplace("INSERT")} INTO core_accounting_post (id, connection_id, kind, source_kind, source_id,
            reference, carries_date, belongs_date, state, created_at, updated_at)
          VALUES (?, 'con_guard', 'summary', 'day', ?, ?, '2026-12-03', '2026-12-03', 'queued', ?, ?)`,
-      )
-        .bind(unique("acp"), sent.source_id, sent.reference, NOW, NOW)
-        .run(),
+        unique("acp"),
+        sent.source_id,
+        sent.reference,
+        NOW,
+        NOW,
+      ),
     ).rejects.toThrow(/core_accounting_post_fixed/);
     // What an erase may clear stays clearable.
-    await env.DB.prepare("UPDATE core_accounting_post SET detail = NULL WHERE id = ?")
-      .bind(sent.id)
-      .run();
+    await rawSql.run("UPDATE core_accounting_post SET detail = NULL WHERE id = ?", sent.id);
     // Sent needs the books' ref; skipped needs who and why.
-    await expect(post("sent")).rejects.toThrow(/CHECK constraint failed/);
-    await expect(post("skipped")).rejects.toThrow(/CHECK constraint failed/);
-    await expect(post("queued", { reference: "jnl:not-ours" })).rejects.toThrow(
-      /CHECK constraint failed/,
-    );
+    expect(await failureKind(post("sent"))).toBe("check");
+    expect(await failureKind(post("skipped"))).toBe("check");
+    expect(await failureKind(post("queued", { reference: "jnl:not-ours" }))).toBe("check");
     // An entry not yet sent may move on, or be dropped.
     const queued = await post("queued");
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_accounting_post SET state = 'held', error_code = 'unmapped' WHERE id = ?",
-    )
-      .bind(queued.id)
-      .run();
-    await env.DB.prepare("DELETE FROM core_accounting_post WHERE id = ?").bind(queued.id).run();
+      queued.id,
+    );
+    await rawSql.run("DELETE FROM core_accounting_post WHERE id = ?", queued.id);
   });
 
   it("links one way and the other once, counts an event once, and asks one open question per bill-to", async () => {
     const link = (object: string, id: string, ref: string, kind = "contact") =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_accounting_link (connection_id, object, object_id, books_kind, books_ref, created_at) VALUES ('con_guard', ?, ?, ?, ?, ?)",
-      )
-        .bind(object, id, kind, ref, NOW)
-        .run();
+        object,
+        id,
+        kind,
+        ref,
+        NOW,
+      );
     await link("person", "per_1", "ct_1");
-    await expect(link("person", "per_1", "ct_2")).rejects.toThrow(/UNIQUE/);
-    await expect(link("organisation", "org_1", "ct_1")).rejects.toThrow(/UNIQUE/);
-    await expect(link("invoice", "inv_1", "doc_1", "contact")).rejects.toThrow(/CHECK/);
+    expect(await failureKind(link("person", "per_1", "ct_2"))).toBe("unique");
+    expect(await failureKind(link("organisation", "org_1", "ct_1"))).toBe("unique");
+    expect(await failureKind(link("invoice", "inv_1", "doc_1", "contact"))).toBe("check");
     await link("invoice", "inv_1", "doc_1", "document");
 
     const item = (post: string) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_accounting_item (source_kind, source_id, post_id, belongs_date, amount, created_at) VALUES ('payment', 'pay_1', ?, '2026-12-03', 500, ?)",
-      )
-        .bind(post, NOW)
-        .run();
+        post,
+        NOW,
+      );
     await item("acp_a");
-    await expect(item("acp_b")).rejects.toThrow(/UNIQUE/);
+    expect(await failureKind(item("acp_b"))).toBe("unique");
 
     const match = (state = "open") =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_accounting_match (id, connection_id, reason, object, object_id, state, decided_by, decided_at, created_at) VALUES (?, 'con_guard', 'unsure', 'organisation', 'org_9', ?, ?, ?, ?)",
-      )
-        .bind(
-          unique("acm"),
-          state,
-          state === "open" ? null : admin.id,
-          state === "open" ? null : NOW,
-          NOW,
-        )
-        .run();
+        unique("acm"),
+        state,
+        state === "open" ? null : admin.id,
+        state === "open" ? null : NOW,
+        NOW,
+      );
     await match();
-    await expect(match()).rejects.toThrow(/UNIQUE/);
+    expect(await failureKind(match())).toBe("unique");
     await match("created");
   });
 });
@@ -505,37 +516,39 @@ describe("the outbox's guards against every form of write", () => {
       ...extra,
     };
     const keys = Object.keys(row);
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_accounting_post (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-    )
-      .bind(...Object.values(row))
-      .run();
+      ...Object.values(row),
+    );
     return row;
   };
   const rowOf = (id: string) =>
-    env.DB.prepare("SELECT * FROM core_accounting_post WHERE id = ?")
-      .bind(id)
-      .first<Record<string, unknown>>();
+    rawSql.first<Record<string, unknown>>("SELECT * FROM core_accounting_post WHERE id = ?", id);
 
   it("an UPDATE OR REPLACE of another entry never takes a sent one's reference or id", async () => {
     const sent = await post("sent");
     const queued = await post("queued");
     await expect(
-      env.DB.prepare("UPDATE OR REPLACE core_accounting_post SET reference = ? WHERE id = ?")
-        .bind(sent.reference, queued.id)
-        .run(),
+      rawSql.run(
+        `${orReplace("UPDATE")} core_accounting_post SET reference = ? WHERE id = ?`,
+        sent.reference,
+        queued.id,
+      ),
     ).rejects.toThrow(/core_accounting_post_fixed/);
     await expect(
-      env.DB.prepare("UPDATE OR REPLACE core_accounting_post SET id = ? WHERE id = ?")
-        .bind(sent.id, queued.id)
-        .run(),
+      rawSql.run(
+        `${orReplace("UPDATE")} core_accounting_post SET id = ? WHERE id = ?`,
+        sent.id,
+        queued.id,
+      ),
     ).rejects.toThrow(/core_accounting_post_fixed/);
     expect(await rowOf(sent.id)).toMatchObject({ state: "sent", reference: sent.reference });
     // A queued entry's reference and id never change either: an entry is its reference.
     await expect(
-      env.DB.prepare("UPDATE core_accounting_post SET reference = 'cos:other:1' WHERE id = ?")
-        .bind(queued.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_accounting_post SET reference = 'cos:other:1' WHERE id = ?",
+        queued.id,
+      ),
     ).rejects.toThrow(/core_accounting_post_fixed/);
   });
 
@@ -545,33 +558,25 @@ describe("the outbox's guards against every form of write", () => {
     // decides; it is tested in the runner's tests.
     for (const state of ["skipped", "awaiting_approval", "retrying"]) {
       await expect(
-        env.DB.prepare("UPDATE core_accounting_post SET state = ? WHERE id = ?")
-          .bind(state, unknown.id)
-          .run(),
+        rawSql.run("UPDATE core_accounting_post SET state = ? WHERE id = ?", state, unknown.id),
         state,
       ).rejects.toThrow(/core_accounting_post_fixed/);
     }
     const sending = await post("sending");
     for (const state of ["queued", "awaiting_approval", "skipped"]) {
       await expect(
-        env.DB.prepare("UPDATE core_accounting_post SET state = ? WHERE id = ?")
-          .bind(state, sending.id)
-          .run(),
+        rawSql.run("UPDATE core_accounting_post SET state = ? WHERE id = ?", state, sending.id),
         state,
       ).rejects.toThrow(/core_accounting_post_fixed/);
     }
-    await env.DB.prepare("UPDATE core_accounting_post SET state = 'unknown' WHERE id = ?")
-      .bind(sending.id)
-      .run();
+    await rawSql.run("UPDATE core_accounting_post SET state = 'unknown' WHERE id = ?", sending.id);
     // Found by its reference: sent. Not found: queued again (the runner looks it up first).
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_accounting_post SET state = 'sent', books_ref = 'jnl_found', sent_at = ? WHERE id = ?",
-    )
-      .bind(NOW, sending.id)
-      .run();
-    await env.DB.prepare("UPDATE core_accounting_post SET state = 'queued' WHERE id = ?")
-      .bind(unknown.id)
-      .run();
+      NOW,
+      sending.id,
+    );
+    await rawSql.run("UPDATE core_accounting_post SET state = 'queued' WHERE id = ?", unknown.id);
   });
 
   it("keeps who approved a sent entry, what it waited on and what it carried", async () => {
@@ -590,18 +595,16 @@ describe("the outbox's guards against every form of write", () => {
       'detail = \'{"name":"B"}\'',
     ]) {
       await expect(
-        env.DB.prepare(`UPDATE core_accounting_post SET ${change} WHERE id = ?`)
-          .bind(sent.id)
-          .run(),
+        rawSql.run(`UPDATE core_accounting_post SET ${change} WHERE id = ?`, sent.id),
         change,
       ).rejects.toThrow(/core_accounting_post_fixed/);
     }
     // Only an erase's clearing of what it carried is allowed.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_accounting_post SET detail = NULL, updated_at = ? WHERE id = ?",
-    )
-      .bind(NOW, sent.id)
-      .run();
+      NOW,
+      sent.id,
+    );
     expect(await rowOf(sent.id)).toMatchObject({ detail: null, approved_by: "usr_approver" });
   });
 });
@@ -615,48 +618,42 @@ describe("the start date once an entry may be in the books", () => {
     await update({ startDate: "2026-12-02" });
     for (const state of ["unknown", "sending", "sent"]) {
       const id = unique("acp");
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_accounting_post (id, connection_id, kind, source_kind, source_id, reference,
            carries_date, belongs_date, state, books_ref, sent_at, created_at, updated_at)
          VALUES (?, ?, 'summary', 'day', ?, ?, '2026-12-02', '2026-12-02', ?, ?, ?, ?, ?)`,
-      )
-        .bind(
-          id,
-          con,
-          id,
-          `cos:summary:${id}:1`,
-          state,
-          state === "sent" ? "jnl_s" : null,
-          state === "sent" ? NOW : null,
-          NOW,
-          NOW,
-        )
-        .run();
+        id,
+        con,
+        id,
+        `cos:summary:${id}:1`,
+        state,
+        state === "sent" ? "jnl_s" : null,
+        state === "sent" ? NOW : null,
+        NOW,
+        NOW,
+      );
       expect(await refusal(update({ startDate: "2026-06-01" })), state).toMatchObject({
         details: { rule: "accounting_start_fixed" },
       });
       // The database refuses it too, so a write planned before the entry was claimed fails.
       await expect(
-        env.DB.prepare("UPDATE core_accounting_settings SET start_date = '2026-06-01'").run(),
+        rawSql.run("UPDATE core_accounting_settings SET start_date = '2026-06-01'"),
         state,
       ).rejects.toThrow(/core_accounting_start_fixed/);
       await expect(
-        env.DB.prepare(
-          "INSERT OR REPLACE INTO core_accounting_settings (id, connection_id, resource, start_date, updated_by, updated_at) VALUES (1, ?, ?, '2026-06-01', 'x', 'y')",
-        )
-          .bind(con, BOOKS)
-          .run(),
+        rawSql.run(
+          `${orReplace("INSERT")} INTO core_accounting_settings (id, connection_id, resource, start_date, updated_by, updated_at) VALUES (1, ?, ?, '2026-06-01', 'x', ?)`,
+          con,
+          BOOKS,
+          NOW,
+        ),
         state,
       ).rejects.toThrow(/core_accounting_start_fixed/);
       if (state !== "sent") {
         // Resolved as not in the books, it is queued again and dropped: the date moves again.
-        await env.DB.prepare("UPDATE core_accounting_post SET state = 'unknown' WHERE id = ?")
-          .bind(id)
-          .run();
-        await env.DB.prepare("UPDATE core_accounting_post SET state = 'queued' WHERE id = ?")
-          .bind(id)
-          .run();
-        await env.DB.prepare("DELETE FROM core_accounting_post WHERE id = ?").bind(id).run();
+        await rawSql.run("UPDATE core_accounting_post SET state = 'unknown' WHERE id = ?", id);
+        await rawSql.run("UPDATE core_accounting_post SET state = 'queued' WHERE id = ?", id);
+        await rawSql.run("DELETE FROM core_accounting_post WHERE id = ?", id);
         await update({ startDate: "2026-12-02" });
       }
     }
@@ -675,31 +672,17 @@ describe("a settings change made while the runner counts a day", () => {
     await update({ approveUntil: 20 });
     // The database as the operation sees it: just before its writes commit, the runner (step 4)
     // counts an approved day.
-    let counted = false;
-    const racing = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            if (!counted) {
-              counted = true;
-              await target
-                .prepare("UPDATE core_accounting_settings SET approved_days = approved_days + 1")
-                .run();
-            }
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run("UPDATE core_accounting_settings SET approved_days = approved_days + 1"),
     });
     await invoke(
       "accounting.settings.update",
       { settleDays: 5 },
-      context(admin, { db: createCrmDb(racing) }),
+      context(admin, { db: racing.db }),
     );
-    expect(counted).toBe(true);
-    const row = await env.DB.prepare("SELECT * FROM core_accounting_settings").first();
+    expect(racing.fired).toBe(true);
+    const row = await rawSql.first("SELECT * FROM core_accounting_settings");
     expect(row).toMatchObject({ settle_days: 5, approved_days: 1, approve_until: 20 });
   });
 });

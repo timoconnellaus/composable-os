@@ -2,7 +2,7 @@
 // queue writes with ctx.write, record before/after snapshots with ctx.recordChange, and return
 // the record (reading it after commit where that is simpler). See ../../README.md.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import {
@@ -250,11 +250,11 @@ export async function loadPerson(
     displayName: row.display_name,
     givenName: row.given_name,
     familyName: row.family_name,
-    emails: emails.map((e) => ({ email: e.email, label: e.label, primary: e.is_primary === 1 })),
-    phones: phones.map((p) => ({ number: p.number, label: p.label, primary: p.is_primary === 1 })),
+    emails: emails.map((e) => ({ email: e.email, label: e.label, primary: flag(e.is_primary) })),
+    phones: phones.map((p) => ({ number: p.number, label: p.label, primary: flag(p.is_primary) })),
     location: row.location,
     timezone: row.timezone,
-    socialProfiles: JSON.parse(row.social_profiles) as Person["socialProfiles"],
+    socialProfiles: jsonColumn(row.social_profiles) as Person["socialProfiles"],
     avatarKey: row.avatar_key,
     ownerId: row.owner_id,
     description: row.description,
@@ -378,7 +378,7 @@ async function assertEmailsFree(
   }
 }
 
-/** Email rows per insert: seven bound variables each, under D1's 100 per statement. */
+/** Email rows per insert: seven bound variables each, under the 100 per statement. */
 const EMAIL_ROWS_PER_INSERT = 14;
 
 function queueEmails(ctx: HandlerContext, personId: string, emails: Person["emails"]) {
@@ -770,7 +770,7 @@ export const personList = defineOperation({
       givenName: row.given_name,
       familyName: row.family_name,
       primaryEmail: row.primary_email,
-      emails: JSON.parse(row.emails) as string[],
+      emails: jsonColumn<string[]>(row.emails),
       primaryPhone: row.primary_phone,
       jobTitle: row.job_title,
       organisationId: row.organisation_id,
@@ -779,7 +779,7 @@ export const personList = defineOperation({
       timezone: row.timezone,
       ownerId: row.owner_id,
       avatarKey: row.avatar_key,
-      tags: JSON.parse(row.tags) as string[],
+      tags: jsonColumn<string[]>(row.tags),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

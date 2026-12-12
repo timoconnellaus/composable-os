@@ -1,0 +1,16 @@
+{
+  "name": "ui-item-sheet",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "item-sheet.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-hooks",
+    "ui-sheet",
+    "ui-utils"
+  ],
+  "packages": {}
+}

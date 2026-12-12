@@ -10,7 +10,7 @@
 // written in outcomes, and the model is told the same (prompt.ts).
 import { type A2uiPart, prepareCard } from "@composable-os/agent-a2ui";
 import type { MessagePart } from "@composable-os/agent-core";
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import {
   type AutomationManifest,
   automationConditionSchema,
@@ -142,7 +142,7 @@ export async function routineMinInterval(db: Kysely<CoreDatabase>): Promise<numb
     .where("key", "=", ROUTINE_MIN_INTERVAL_SETTING)
     .executeTakeFirst();
   try {
-    const value = row ? (JSON.parse(row.value) as unknown) : null;
+    const value = row ? jsonColumnOf(db, row.value) : null;
     return typeof value === "number" && value >= DEFAULT_ROUTINE_MIN_INTERVAL
       ? value
       : DEFAULT_ROUTINE_MIN_INTERVAL;
@@ -522,9 +522,9 @@ export function routinesQuery(db: Kysely<CoreDatabase>) {
     .select([...ROUTINE_COLUMNS]);
 }
 
-export function parseDefinition(json: string): RoutineDefinition | null {
+export function parseDefinition(json: unknown): RoutineDefinition | null {
   try {
-    const parsed = routineDefinitionSchema.safeParse(JSON.parse(json));
+    const parsed = routineDefinitionSchema.safeParse(jsonColumn(json));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -536,9 +536,9 @@ export interface RoutineRunReport {
 }
 
 /** What a run's `report` holds for a routine: the checks it made. */
-export function routineRunChecks(report: string | null): RoutineCheck[] {
+export function routineRunChecks(report: unknown): RoutineCheck[] {
   try {
-    return report ? ((JSON.parse(report) as RoutineRunReport).routine?.checks ?? []) : [];
+    return report ? (jsonColumn<RoutineRunReport>(report).routine?.checks ?? []) : [];
   } catch {
     return [];
   }

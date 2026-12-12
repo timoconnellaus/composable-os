@@ -1,6 +1,6 @@
 // Batch variants (person/organisation updateMany and deleteMany): diffs per record, timeline
 // posts, all-or-nothing within a call, and the gate seeing the real bulk size.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -11,6 +11,7 @@ import {
   PendingApprovalError,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import {
   auditChanges,
   auditRows,
@@ -128,7 +129,7 @@ describe("person.deleteMany", () => {
     }
     const audit = (await auditRows("person.deleteMany", member.id)).at(-1);
     expect(audit).toMatchObject({ risk: "destructive", outcome: "ok" });
-    expect(JSON.parse(String(audit?.result))).toMatchObject({ count: 3 });
+    expect(jsonColumn(audit?.result)).toMatchObject({ count: 3 });
   });
 });
 
@@ -146,13 +147,12 @@ describe("gate for batch operations", () => {
       ["auto", "ok"],
       ["review", "review"],
     ]);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       `SELECT COUNT(*) AS n FROM core_person WHERE timezone = 'Australia/Perth' AND id IN (${ids
         .map(() => "?")
         .join(",")})`,
-    )
-      .bind(...ids)
-      .all<{ n: number }>();
+      ...ids,
+    );
     expect(results[0]?.n).toBe(0);
   });
 

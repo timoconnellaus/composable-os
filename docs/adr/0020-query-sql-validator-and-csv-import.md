@@ -80,3 +80,12 @@ operations accept `{ csv } | { r2Key }`.
   non-crm schema object, quoting variants, recursion, named params, lexer edge cases, row and time
   limits, and injection through params).
 - `crm_*` views remain the place to add record-level permission filters later (ADR 0010).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Query SQL runs on Postgres (`@composable-os/db/query-sql`, stage 67 step 8). The validator reads
+Postgres's lexical rules and allows a list of Postgres's functions, refusing SQLite's with what to
+write instead. Postgres has read-only users: the SQL runs as a role per client schema that may read
+only its `rec_*` views, in a `READ ONLY` transaction, and the time limit is a `statement_timeout`
+the database enforces, so a running statement is cancelled. `?` and `?NNN` parameters are numbered
+`$N` for Postgres.

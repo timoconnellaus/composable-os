@@ -13,6 +13,8 @@
 //
 // The file never passes through an operation's input or a Worker body: the browser sends it to
 // the address Stream gave. A record may name a video only once it is ready (record.ts).
+
+import { flag } from "@composable-os/db";
 import {
   CAPTION_LANGUAGE_RE,
   isWebVtt,
@@ -80,7 +82,7 @@ async function captionsOf(ctx: HandlerContext, id: string) {
   return rows.map((r) => ({
     language: r.language,
     label: r.label,
-    generated: Number(r.generated) === 1,
+    generated: flag(r.generated),
     state: r.state,
   }));
 }

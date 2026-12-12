@@ -1,6 +1,7 @@
 // The executor (ADR 0043): stable loader ids for repeat code, load() only for Code Mode, no run
 // state left in a reused worker, deadlines, the build/check cache by content hash, and Code Mode's
 // write permission, per-user concurrency and rate limit.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -11,10 +12,12 @@ import {
   PERMISSIONS,
   withCodeModeRateLimit,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Executor } from "../src/executor/executor.ts";
 import { checkerWorkerId, manifestWorkerId, toolWorkerId } from "../src/executor/worker-code.ts";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
 import { context, createAdmin, extensionRow, install, source, unique } from "./helpers.ts";
 
 /** A Worker Loader that records every get (with its id) and load. */
@@ -166,14 +169,14 @@ const original = snapshot();`,
     // The same isolate (module state carried over: same extension version, same principal), and
     // still nothing patched.
     expect(second).toEqual({ runs: 2, same });
-    const runs = await env.DB.prepare(
+    const runs = await rawSql.all<{ logs: string }>(
       "SELECT logs FROM core_extension_runs WHERE extension_id = ? AND kind = 'tool' ORDER BY started_at, id",
-    )
-      .bind(id)
-      .all<{ logs: string }>();
-    expect(
-      runs.results.map((r) => JSON.parse(r.logs).map((l: { message: string }) => l.message)),
-    ).toEqual([["run one"], ["run two"]]);
+      id,
+    );
+    expect(runs.map((r) => jsonColumn(r.logs).map((l: { message: string }) => l.message))).toEqual([
+      ["run one"],
+      ["run two"],
+    ]);
   });
 
   it("concurrent runs on one worker each keep their own logs", async () => {
@@ -205,13 +208,12 @@ const original = snapshot();`,
     expect(
       await Promise.all(tags.map((tag) => callWith(host, admin, `x.${id}.slow`, { tag }))),
     ).toEqual(tags);
-    const runs = await env.DB.prepare(
+    const runs = await rawSql.all<{ logs: string }>(
       "SELECT logs FROM core_extension_runs WHERE extension_id = ? AND kind = 'tool'",
-    )
-      .bind(id)
-      .all<{ logs: string }>();
-    const logs = runs.results
-      .map((r) => JSON.parse(r.logs).map((l: { message: string }) => l.message))
+      id,
+    );
+    const logs = runs
+      .map((r) => jsonColumn(r.logs).map((l: { message: string }) => l.message))
       .sort((a: string[], b: string[]) => a[0]?.localeCompare(b[0] ?? "") ?? 0);
     expect(logs).toEqual(tags.map((t) => [`start ${t}`, `end ${t}`]));
   });
@@ -246,17 +248,15 @@ describe("deadlines", () => {
       details: expect.objectContaining({ code: "timeout" }),
     });
     await scheduler.wait(600);
-    const late = await env.DB.prepare(
+    const late = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_extension_kv WHERE extension_id = ? AND key = 'late'",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(late?.n).toBe(0);
-    const run = await env.DB.prepare(
+    const run = await rawSql.first<{ outcome: string }>(
       "SELECT outcome FROM core_extension_runs WHERE extension_id = ? AND kind = 'tool'",
-    )
-      .bind(id)
-      .first<{ outcome: string }>();
+      id,
+    );
     expect(run?.outcome).toBe("timeout");
   });
 });

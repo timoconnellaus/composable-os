@@ -3,12 +3,11 @@
 // another environment's, staff or desk hostname, and anything under the fleet's registrable
 // domain, the same 404 reaching no client (criterion 8); a paused client "being updated"; headers
 // that could name a client never reach the target; and every answer carries the security headers.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type FrontClient,
   type FrontEnv,
-  frontFetch,
+  frontFetch as frontFetchOf,
   holdingPage,
   isClientNamingHeader,
   ownPagePolicy,
@@ -16,17 +15,23 @@ import {
 } from "../src/front.ts";
 import {
   emptyRegistry,
+  fleetHost,
   insertClient,
   insertHostname,
   migrateRegistry,
+  registry,
+  registrySchema,
 } from "./registry-fixtures.ts";
 
-const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
 const front: FrontEnv = {
-  REGISTRY: registry,
+  ...fleetHost,
   COS_HOST_ENVIRONMENT: "live",
   COS_FLEET_DOMAIN: "fleet.example",
 };
+
+/** cos-front over this file's registry schema. */
+const frontFetch = (request: Request, env: FrontEnv, target: WebTarget = holdingPage) =>
+  frontFetchOf(request, env, target, { registrySchema });
 
 beforeAll(async () => {
   await migrateRegistry();
@@ -154,6 +159,24 @@ describe("cos-front with two clients", () => {
     expect(target.seen).toEqual([]);
   });
 
+  it("gives no holding page to a staff or desk hostname on the client's own domain: cos-app's, the one 404 here (stage 67 step 13)", async () => {
+    // Verified, as `cos client hostname verify` leaves them, routed to cos-app; a request that
+    // reached cos-front anyway (a proxied CNAME through the target's route) is served nothing.
+    await registry.batch([
+      insertHostname(registry, "admin.gym-a.example", "gym-a", "staff"),
+      insertHostname(registry, "desk.gym-a.example", "gym-a", "desk"),
+    ]);
+    const unknown = await (await frontFetch(get("https://nobody.example/"), front)).text();
+    for (const url of ["https://admin.gym-a.example/", "https://desk.gym-a.example/sign-in"]) {
+      const response = await frontFetch(get(url), front);
+      expect(response.status, url).toBe(404);
+      expectSecurityHeaders(response);
+      expect(await response.text(), url).toBe(unknown);
+    }
+    // The client's web hostname on the same domain is still its own.
+    expect((await frontFetch(get("https://www.gym-a.example/"), front)).status).toBe(200);
+  });
+
   it("answers a paused or moving client with 'being updated', and the other client as before", async () => {
     await registry
       .prepare("UPDATE registry_clients SET status = 'paused' WHERE id = 'gym-a'")
@@ -206,16 +229,11 @@ describe("cos-front with two clients", () => {
   });
 
   it("answers a registry failure with nothing about it", async () => {
-    const broken: FrontEnv = {
-      ...front,
-      REGISTRY: {
-        prepare() {
-          throw new Error("D1_ERROR: secret detail");
-        },
-      } as unknown as D1Database,
-    };
-    const response = await frontFetch(get("https://www.gym-a.example/"), broken);
+    // A registry schema that is not there: the database's error names the relation.
+    const response = await frontFetchOf(get("https://www.gym-a.example/"), front, holdingPage, {
+      registrySchema: "no_such_registry",
+    });
     expect(response.status).toBe(503);
-    expect(await response.text()).not.toContain("secret detail");
+    expect(await response.text()).not.toContain("registry_hostnames");
   });
 });

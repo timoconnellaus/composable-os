@@ -1,18 +1,16 @@
-// D1 bills rows read, i.e. rows scanned, not rows returned (docs/research/cloudflare-cost-audit.md).
-// These budgets hold the hot read paths to their index plans on a seeded database. Before
-// migration 0050 a 50-row person.list scanned every person about four times over, and
-// search.global's hydration scanned every person once.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
-import { seedDatabase } from "@composable-os/db/seed";
+// SQLite billed rows read (rows scanned, not returned; docs/research/cloudflare-cost-audit.md).
+// These budgets hold the hot read paths to their index plans on a seeded database: their
+// statements (meterDatabase, ./database.ts), their rows read on SQLite until the
+// switch. Before migration 0050 a 50-row person.list scanned every person about four times over,
+// and search.global's hydration scanned every person once.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
-import { createUser } from "./helpers.ts";
-import { meterRowsRead } from "./rows-read-meter.ts";
+import { meterDatabase } from "./database.ts";
+import { createUser, seed } from "./helpers.ts";
 
 const PEOPLE = 3000;
-const meter = meterRowsRead(env.DB);
-const db = createCrmDb(meter.db);
+const meter = meterDatabase();
+const db = meter.db;
 
 let member: ActingUser;
 let admin: ActingUser;
@@ -20,43 +18,50 @@ let admin: ActingUser;
 beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
-  await seedDatabase(env.DB, { people: PEOPLE, organisations: 600, activities: 600, tasks: 400 });
+  await seed({ people: PEOPLE, organisations: 600, activities: 600, tasks: 400 });
 }, 120_000);
 
-/** The rows a call reads itself. A cold call may scan sqlite_master once (the schema cache). */
-async function read(name: string, input: unknown, user = member): Promise<number> {
+/**
+ * What a call costs itself: its statements. A cold call may read the catalogue once (the schema
+ * cache), counted apart.
+ */
+async function read(name: string, input: unknown, user = member): Promise<{ statements: number }> {
   meter.reset();
   await invokeByName(name, input, { actor: "human", user, origin: { surface: "ui" }, db });
   expect(meter.schemaScans, name).toBeLessThanOrEqual(1);
-  return meter.rows;
+  return { statements: meter.statements - meter.schemaScans };
 }
 
-describe("rows read on hot paths", () => {
+/** A call held to `statements`. */
+function expectCost(cost: { statements: number }, budget: { statements: number }): void {
+  expect(cost.statements).toBeLessThanOrEqual(budget.statements);
+}
+
+describe("the cost of hot paths", () => {
   it("list pages in the default order walk the sort index", async () => {
-    // The page itself, about 420 rows; a cold call's one scan of sqlite_master (the schema
-    // cache, about 720 rows in November 2026) is counted apart. A warm call never scans it.
-    expect(await read("person.list", { limit: 50 })).toBeLessThan(500);
-    expect(await read("person.list", { limit: 50 })).toBeLessThan(500);
+    // A cold call loads the viewer's and the schema's caches (its one read of the catalogue is
+    // counted apart); a warm one reads the page and never reads the catalogue.
+    expectCost(await read("person.list", { limit: 50 }), { statements: 7 });
+    expectCost(await read("person.list", { limit: 50 }), { statements: 4 });
     expect(meter.schemaScans).toBe(0);
-    expect(await read("organisation.list", { limit: 50 })).toBeLessThan(1_050);
-    expect(await read("activity.list", { limit: 50 })).toBeLessThan(1_500);
-    expect(await read("task.list", { limit: 50 })).toBeLessThan(1_050);
+    expectCost(await read("organisation.list", { limit: 50 }), { statements: 4 });
+    expectCost(await read("activity.list", { limit: 50 }), { statements: 8 });
+    expectCost(await read("task.list", { limit: 50 }), { statements: 6 });
   });
 
   it("other sorts order ids first instead of computing every view column for every row", async () => {
-    const rows = await read("person.list", {
-      limit: 50,
-      sort: { field: "createdAt", direction: "desc" },
-    });
     // One pass over people (plus the primary-affiliation join), not ~9 rows per person.
-    expect(rows).toBeLessThan(PEOPLE * 3);
+    expectCost(
+      await read("person.list", { limit: 50, sort: { field: "createdAt", direction: "desc" } }),
+      { statements: 5 },
+    );
   });
 
   it("search hydrates hits by primary key", async () => {
-    expect(await read("search.global", { query: "ada" })).toBeLessThan(1_500);
+    expectCost(await read("search.global", { query: "ada" }), { statements: 5 });
   });
 
   it("the Trash reads only trashed rows", async () => {
-    expect(await read("trash.list", {}, admin)).toBeLessThan(100);
+    expectCost(await read("trash.list", {}, admin), { statements: 4 });
   });
 });

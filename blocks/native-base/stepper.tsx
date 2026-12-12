@@ -57,7 +57,7 @@ export function Stepper({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Decrease ${label}`}
-        accessibilityState={{ disabled: atLeast }}
+        aria-disabled={atLeast}
         disabled={atLeast}
         onPress={() => press(-1)}
         style={[styles.press, large ? styles.largePress : null, atLeast ? styles.off : null]}
@@ -82,7 +82,7 @@ export function Stepper({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Increase ${label}`}
-        accessibilityState={{ disabled: atMost }}
+        aria-disabled={atMost}
         disabled={atMost}
         onPress={() => press(1)}
         style={[styles.press, large ? styles.largePress : null, atMost ? styles.off : null]}
@@ -115,7 +115,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
     color: theme.color.text,
+    fontFamily: theme.font.family,
   },
   largeValue: { fontSize: theme.font.title * 2 },
-  caption: { fontSize: theme.font.small, color: theme.color.muted },
+  caption: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
 });

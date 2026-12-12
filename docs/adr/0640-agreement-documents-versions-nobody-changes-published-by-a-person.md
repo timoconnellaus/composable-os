@@ -153,3 +153,8 @@ whole version, the publish names the preview's rev as well, saves are compare-an
 is compared in the insert trigger, an existing id is refused on insert, and the confirm step
 shows the exact snapshot. Pictures were refused and links pinned to their address at the same time
 (the coordinator's decision).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

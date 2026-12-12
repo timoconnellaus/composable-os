@@ -4,13 +4,12 @@
 // Worker's config (a new binding, a new secret) fails this test until the golden file is
 // regenerated, which forces a look at how the change reaches installed deployments.
 //
-// The core migrations and coreSchemaVersion are left out of the golden (it holds placeholders for
-// them) and checked against packages/db/migrations instead, so adding a migration is only adding
-// its file: parallel PRs that each add one do not all edit the golden (CONTRIBUTING.md, Working in
-// parallel).
+// coreSchemaVersion is left out of the golden (it holds a placeholder for it) and checked against
+// the Postgres baseline instead, so adding a migration is only adding its file: parallel PRs that
+// each add one do not all edit the golden (CONTRIBUTING.md, Working in parallel).
 //
 // Regenerate: UPDATE_GOLDEN=1 pnpm --filter @composable-os/release-scripts test
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUILD_HOST, hosts } from "@composable-os/hosts";
@@ -31,7 +30,6 @@ import {
   generateManifest,
   parseJsonc,
   readDeployablePackages,
-  readMigrations,
   type WorkerBuild,
 } from "../manifest-lib.ts";
 
@@ -71,7 +69,6 @@ async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<Re
       wranglerVersion: "0.0.0-fixture",
     },
     builds,
-    readMigrations(ROOT),
   );
 }
 
@@ -86,7 +83,6 @@ describe("release manifest", () => {
     expect(names).toContain("demo-runner");
     expect(names.filter((n) => !n.startsWith("demo-"))).toEqual([]);
     expect(names.filter((n) => n.startsWith("demo-gatekeeper-")).length).toBeGreaterThan(0);
-    expect(manifest.resources.find((r) => r.type === "d1")?.name).toBe("demo");
     // Nothing in the manifest still carries the default product's names.
     const text = stableStringify(manifest);
     for (const name of [PRODUCT.names.app, PRODUCT.names.runner, PRODUCT.names.resourcePrefix]) {
@@ -106,28 +102,19 @@ describe("release manifest", () => {
     const manifest = await fixtureManifest();
     const text = `${stableStringify({
       ...manifest,
-      coreSchemaVersion: "<from packages/db/migrations>",
-      migrations: "<from packages/db/migrations>",
+      coreSchemaVersion: "<from packages/db/postgres>",
     })}\n`;
     if (process.env.UPDATE_GOLDEN) writeFileSync(GOLDEN, text);
     expect(text).toBe(readFileSync(GOLDEN, "utf8"));
   });
 
-  it("ships every core migration, sorted, with its hash, and the highest as the schema version", async () => {
+  it("ships no SQLite migration, and the Postgres files' schema version (stage 67 step 14)", async () => {
     const manifest = await fixtureManifest();
-    const files = readdirSync(join(ROOT, "packages/db/migrations"))
-      .filter((name) => name.endsWith(".sql"))
-      .sort();
-    const expected = await Promise.all(
-      files.map(async (name) => ({
-        name,
-        sha256: await sha256Hex(readFileSync(join(ROOT, "packages/db/migrations", name), "utf8")),
-      })),
-    );
-    expect(manifest.migrations).toEqual(expected);
-    expect(manifest.coreSchemaVersion).toBe(
-      Math.max(...files.map((name) => Number.parseInt(name, 10))),
-    );
+    expect(manifest.migrations).toEqual([]);
+    const { postgresSchemaVersion } = (await import(
+      join(ROOT, "packages/db/scripts/schema-version.mjs")
+    )) as { postgresSchemaVersion: () => number };
+    expect(manifest.coreSchemaVersion).toBe(postgresSchemaVersion());
   });
 
   it("never carries a resolved account value (placeholders only)", async () => {
@@ -142,7 +129,6 @@ describe("release manifest", () => {
     expect([...kinds].sort()).toEqual(
       expect.arrayContaining([
         "ACCOUNT_ID",
-        "D1_ID",
         "HOSTNAME",
         "KV_ID",
         "R2_NAME",
@@ -159,7 +145,6 @@ describe("release manifest", () => {
       expect(worker, pkg.dir).toBeDefined();
       const names = new Set(worker?.bindings.map((b) => b.name));
       const declared = [
-        ...(pkg.config.d1_databases ?? []).map((b: { binding: string }) => b.binding),
         ...(pkg.config.r2_buckets ?? []).map((b: { binding: string }) => b.binding),
         ...(pkg.config.kv_namespaces ?? []).map((b: { binding: string }) => b.binding),
         ...(pkg.config.services ?? []).map((b: { binding: string }) => b.binding),
@@ -203,7 +188,6 @@ describe("release manifest", () => {
         wranglerVersion: "x",
       },
       builds,
-      readMigrations(ROOT),
     );
     const entry = manifest.workers.find((w) => w.name === RUNNER);
     expect(entry?.bindings).toContainEqual({
@@ -279,7 +263,6 @@ describe("release manifest", () => {
           wranglerVersion: "x",
         },
         builds,
-        readMigrations(ROOT),
       ),
     ).rejects.toThrow(/feature ai has key\(s\).*browser/);
   });
@@ -300,7 +283,6 @@ describe("release manifest", () => {
           wranglerVersion: "x",
         },
         packages.map((pkg) => ({ pkg, mainModule: "index.js", modules: [] })),
-        readMigrations(ROOT),
       ),
     ).rejects.toThrow(/hyperdrive/);
   });

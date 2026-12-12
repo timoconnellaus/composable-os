@@ -2,7 +2,7 @@
 // - audit.retention / audit.setRetention: how long write audits are kept (human admins only);
 // - audit.purge: one round of the retention purge, run by the daily cron as an automation;
 // - audit.readCounts: hourly counts of non-human reads, which replaced one audit row per read;
-// - storage.status / storage.refresh: the D1 size against its 10 GB cap and the big tables.
+// - storage.status / storage.refresh: the database size against its 10 GB cap and the big tables.
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -118,6 +118,8 @@ export const auditPurge = defineOperation({
   // The destructive decision was the admin's retention setting (audit.setRetention, risk
   // destructive). Carrying it out is a system write, like the Trash purge (ADR 0018 amendment).
   risk: "write",
+  // The admin's retention, carried out (COS-51, ADR 0520): never queued from the system.
+  hostStep: true,
   actors: ["automation"],
   mcp: { expose: false },
   auditSummary: (output) => output,
@@ -314,7 +316,7 @@ export const auditReadCounts = defineOperation({
 
 const storageOutput = z.object({
   sizeBytes: z.number().nullable().describe("Database size now, when the runtime reports it"),
-  capBytes: z.number().describe("D1's hard limit per database"),
+  capBytes: z.number().describe("The cap the database is measured against"),
   warnBytes: z.number(),
   criticalBytes: z.number(),
   level: z.enum(["ok", "warning", "critical", "unknown"]),
@@ -352,7 +354,7 @@ function storageView(
 export const storageStatus = defineOperation({
   name: "storage.status",
   description:
-    "How full the database is: its size against D1's 10 GB limit (warning from 6 GB, critical " +
+    "How full the database is: its size against the 10 GB limit (warning from 6 GB, critical " +
     "from 8 GB) and row counts of the largest tables as of the last daily measurement. " +
     "Admins only. Read-only.",
   input: z.object({}),

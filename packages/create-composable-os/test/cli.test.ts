@@ -5,6 +5,7 @@ import { modelRolesVar } from "@composable-os/core/ai-roles";
 import {
   buildFixtureRelease,
   FIXTURE_PRODUCT_DEFINITION as DEMO,
+  FIXTURE_POSTGRES,
 } from "@composable-os/release/testing";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ACCOUNT, runIn, startWorld, TOKEN, type World } from "./world.ts";
@@ -12,10 +13,11 @@ import { ACCOUNT, runIn, startWorld, TOKEN, type World } from "./world.ts";
 let world: World;
 const cli = (...argv: string[]) => runIn(world, ...argv);
 
-async function sql(query: string) {
-  const db = [...world.cf.d1.values()].find((d) => d.name === "demo");
-  if (!db) throw new Error("no database");
-  return db.engine.query(query, []);
+/** The deployment's state, as `cos` wrote it into the deployment database. */
+function installState() {
+  const state = world.database().state;
+  if (!state) throw new Error("no state");
+  return structuredClone(state);
 }
 
 beforeEach(async () => {
@@ -61,7 +63,7 @@ describe("create-composable-os install", () => {
     expect(world.cf.liveBinding("demo-app", "NATIVE_REDIRECT_URIS")?.text).toBe(
       "http://127.0.0.1/cos-sign-in",
     );
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state).toMatchObject({
       version: "1.0.0",
       channel: "stable",
@@ -91,7 +93,7 @@ describe("create-composable-os install", () => {
     expect(world.cf.vectorize.size).toBe(0);
     expect(world.cf.liveBinding("demo-runner", "AI")).toBeUndefined();
     expect(world.cf.liveBinding("demo-runner", "VECTORIZE")).toBeUndefined();
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state.ai).toBe(false);
     // The chosen gateway is remembered, but with AI off none is created or wired.
     expect(state.aiGateway).toBe("demo-gw");
@@ -130,12 +132,8 @@ describe("create-composable-os install", () => {
     expect(first.code, first.output).toBe(0);
     expect(first.output).toContain("Location hint: oc (Oceania)");
     expect(first.output).toContain("not a guarantee");
-    expect(first.output).toContain("D1 demo: created (location hint oc)");
-    expect(world.cf.creates).toEqual([
-      { type: "d1", name: "demo", locationHint: "oc" },
-      { type: "r2", name: "demo-blobs", locationHint: "oc" },
-    ]);
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    expect(world.cf.creates).toEqual([{ type: "r2", name: "demo-blobs", locationHint: "oc" }]);
+    const state = installState();
     expect(state.locationHint).toBe("oc");
     expect((await cli("status")).output).toContain("location hint at install: oc (Oceania)");
 
@@ -144,22 +142,22 @@ describe("create-composable-os install", () => {
     const again = await cli("install", "--yes", "--location", "none");
     expect(again.code, again.output).toBe(0);
     expect(again.output).toContain("a setting cannot move them");
-    expect(world.cf.creates).toHaveLength(2);
-    const kept = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    expect(world.cf.creates).toHaveLength(1);
+    const kept = installState();
     expect(kept.locationHint).toBe("oc");
   });
 
   it("an install with no --location sends no hint, and an upgrade with one says it moves nothing", async () => {
     await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
     expect((await cli("install", "--yes")).code).toBe(0);
-    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined, undefined]);
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined]);
+    const state = installState();
     expect(state.locationHint).toBeUndefined();
     await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
-    const up = await cli("upgrade", "--yes", "--location", "oc");
+    const up = await cli("upgrade", "--yes", "--backup-taken", "--location", "oc");
     expect(up.code, up.output).toBe(0);
     expect(up.output).toContain("an upgrade never changes where data is stored");
-    expect(world.cf.creates).toHaveLength(2);
+    expect(world.cf.creates).toHaveLength(1);
   });
 
   it("is idempotent: a re-run creates nothing new and keeps secrets", async () => {
@@ -170,7 +168,7 @@ describe("create-composable-os install", () => {
       world.cf.calls.filter(
         (c) =>
           c.method === "POST" &&
-          /\/(d1\/database|r2\/buckets|storage\/kv\/namespaces)$/.test(c.path),
+          /\/(hyperdrive\/configs|r2\/buckets|storage\/kv\/namespaces)$/.test(c.path),
       ).length;
     const before = creates();
     const { code, output } = await cli("install", "--yes");
@@ -178,7 +176,7 @@ describe("create-composable-os install", () => {
     expect(output).toContain("re-running it to repair");
     expect(creates()).toBe(before);
     expect(world.cf.scripts.get("demo-app")?.secrets.get("BETTER_AUTH_SECRET")).toBe(secret);
-    expect(world.cf.d1.size).toBe(1);
+    expect(world.cf.hyperdrive.size).toBe(1);
   });
 
   it("refuses a tampered bundle and deploys nothing", async () => {
@@ -222,13 +220,13 @@ describe("create-composable-os install", () => {
  */
 async function makePreRestInstall() {
   for (const token of world.cf.tokens.values()) token.permissionGroups = ["pg-aig-run"];
-  const [row] = await sql("SELECT value FROM core_install");
-  const state = JSON.parse(String(row?.value));
+  const db = world.database();
+  const state = installState();
   delete state.aiGatewayTokenWorkersAi;
   for (const values of Object.values(state.vars) as Record<string, string>[]) {
     delete values.AI_GATEWAY_REST;
   }
-  await sql(`UPDATE core_install SET value = '${JSON.stringify(state).replace(/'/g, "''")}'`);
+  db.state = state as unknown as typeof db.state;
   for (const worker of ["demo-app", "demo-runner"]) {
     const binding = world.cf.liveBinding(worker, "AI_GATEWAY_REST");
     if (binding) binding.text = "";
@@ -280,7 +278,7 @@ describe("create-composable-os install: AI Gateway", () => {
     expect(world.cf.scripts.get("demo-runner")?.secrets.get("AI_GATEWAY_TOKEN")).toBe(token.value);
     expect(output).not.toContain(token.value);
     expect(output).toContain("AI Gateway demo: created");
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state).toMatchObject({
       aiGateway: "demo",
       aiGatewayCreated: true,
@@ -312,7 +310,7 @@ describe("create-composable-os install: AI Gateway", () => {
       expect(world.cf.liveBinding(worker, "AI_GATEWAY_REST")?.text).toBe("true");
     }
     expect(output).not.toContain(token.value);
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state).toMatchObject({ aiGatewayTokenId: newId, aiGatewayTokenWorkersAi: true });
   });
 
@@ -353,7 +351,7 @@ describe("create-composable-os install: AI Gateway", () => {
       authentication: true,
       cache_ttl: 60,
     });
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state.aiGatewayCreated).toBeUndefined();
   });
 
@@ -419,13 +417,13 @@ describe("create-composable-os install: AI Gateway", () => {
       expect(world.cf.liveBinding(worker, "AI_MODEL_ROLES")?.text).toBe(preset);
       expect(world.cf.liveBinding(worker, "AI_GATEWAY_BYOK")?.text).toBe("deepseek");
     }
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state.vars["demo-runner"]).toMatchObject({ AI_MODEL_ROLES: preset });
 
     // A plain re-run and an upgrade keep the choice.
     expect((await cli("install", "--yes")).code).toBe(0);
     await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
-    const upgraded = await cli("upgrade", "--yes");
+    const upgraded = await cli("upgrade", "--yes", "--backup-taken");
     expect(upgraded.code, upgraded.output).toBe(0);
     for (const worker of ["demo-app", "demo-runner"]) {
       expect(world.cf.liveBinding(worker, "AI_MODEL_ROLES")?.text).toBe(preset);
@@ -496,7 +494,7 @@ describe("create-composable-os install: AI Gateway", () => {
     expect(gone.output).not.toContain("could not delete");
     expect(world.cf.scripts.size).toBe(0);
     expect(world.cf.queues.size).toBe(0);
-    expect(world.cf.d1.size).toBe(0);
+    expect(world.cf.hyperdrive.size).toBe(0);
   });
 });
 
@@ -518,7 +516,6 @@ describe("cos upgrade, rollback and status", () => {
   async function installed() {
     await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
     expect((await cli("install", "--yes")).code).toBe(0);
-    await sql("INSERT INTO core_person (id, name) VALUES ('per_1', 'Ada')");
   }
 
   it("upgrades to the newest release on the channel, and records the run", async () => {
@@ -526,23 +523,24 @@ describe("cos upgrade, rollback and status", () => {
     await world.github.publish(
       await buildFixtureRelease({
         version: "1.1.0",
-        migrations: [["0161_note.sql", "ALTER TABLE core_person ADD COLUMN note TEXT;"]],
+        postgres: {
+          ...FIXTURE_POSTGRES,
+          "migrations/1871_note.sql": "ALTER TABLE core_person ADD COLUMN note text;",
+        },
       }),
     );
     await world.github.publish(await buildFixtureRelease({ version: "1.2.0-beta.1" }));
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code, output).toBe(0);
     expect(output).toContain("Updated to Demo 1.1.0");
     // Automations were paused with the kill switch and resumed after the smoke check.
     expect(output).toContain("pause…");
-    expect(
-      await sql("SELECT value FROM core_settings WHERE key = 'automations_kill_switch'"),
-    ).toEqual([{ value: "false" }]);
+    const db = world.database();
+    expect(db.calls).toEqual(expect.arrayContaining(["killSwitch:true", "killSwitch:false"]));
+    expect(db.killSwitchOn).toBe(false);
     expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
-    const runs = await sql(
-      "SELECT kind, status, from_version, to_version, bookmark FROM core_update_runs",
-    );
-    expect(runs).toEqual([
+    expect(db.applied).toContain("1871_note.sql");
+    expect(db.runsKept).toEqual([
       expect.objectContaining({
         kind: "update",
         status: "succeeded",
@@ -550,8 +548,7 @@ describe("cos upgrade, rollback and status", () => {
         to_version: "1.1.0",
       }),
     ]);
-    expect(runs[0]?.bookmark).toBeTruthy();
-    expect(await sql("SELECT name, note FROM core_person")).toEqual([{ name: "Ada", note: null }]);
+    expect(db.runsKept[0]?.bookmark).toBeNull();
   });
 
   it("installs and upgrades from a release built before the host rename (stage 81 step 1)", async () => {
@@ -569,10 +566,10 @@ describe("cos upgrade, rollback and status", () => {
     const install = await cli("install", "--yes", "--product", DEMO.id);
     expect(install.code, install.output).toBe(0);
     expect(install.output).toContain("--product is now --host");
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state.product).toBe(DEMO.id);
     await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
-    const upgrade = await cli("upgrade", "--yes", "--host", DEMO.id);
+    const upgrade = await cli("upgrade", "--yes", "--backup-taken", "--host", DEMO.id);
     expect(upgrade.code, upgrade.output).toBe(0);
     expect(upgrade.output).toContain("Updated to Demo 1.1.0");
     expect(upgrade.output).not.toContain("--product is now");
@@ -584,7 +581,7 @@ describe("cos upgrade, rollback and status", () => {
     expect((await cli("install", "--yes")).code).toBe(0);
     expect(world.cf.gateways.size).toBe(0);
     await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code, output).toBe(0);
     expect(world.cf.gateways.get("demo")).toMatchObject({
       authentication: true,
@@ -592,7 +589,7 @@ describe("cos upgrade, rollback and status", () => {
     });
     expect(world.cf.liveBinding("demo-runner", "AI_GATEWAY_ID")?.text).toBe("demo");
     expect(world.cf.scripts.get("demo-runner")?.secrets.has("AI_GATEWAY_TOKEN")).toBe(true);
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state).toMatchObject({ version: "1.1.0", aiGateway: "demo", aiGatewayCreated: true });
     for (const token of world.cf.tokens.values()) expect(output).not.toContain(token.value);
   });
@@ -601,7 +598,7 @@ describe("cos upgrade, rollback and status", () => {
     await installed();
     await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
     world.cf.failOn = denyAiGateway;
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code, output).toBe(0);
     expect(output).toContain("needs AI Gateway Edit");
     expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
@@ -612,7 +609,7 @@ describe("cos upgrade, rollback and status", () => {
     await makePreRestInstall();
     const oldId = [...world.cf.tokens.keys()][0] as string;
     await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code, output).toBe(0);
     expect(output).toContain("AI_GATEWAY_TOKEN: replaced");
     expect(world.cf.tokens.has(oldId)).toBe(false);
@@ -623,7 +620,7 @@ describe("cos upgrade, rollback and status", () => {
       expect(world.cf.liveBinding(worker, "AI_GATEWAY_REST")?.text).toBe("true");
     }
     expect(output).not.toContain(token?.value);
-    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    const state = installState();
     expect(state).toMatchObject({ version: "1.1.0", aiGatewayTokenWorkersAi: true });
   });
 
@@ -639,7 +636,7 @@ describe("cos upgrade, rollback and status", () => {
             { status: 403 },
           )
         : undefined;
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code, output).toBe(0);
     expect(output).toMatch(/stays on the binding/);
     expect(world.cf.tokens.has(oldId)).toBe(true);
@@ -649,65 +646,24 @@ describe("cos upgrade, rollback and status", () => {
 
   it("preflight blocks an update that would break a runtime extension", async () => {
     await installed();
-    await sql(
-      `INSERT INTO core_extensions (id, source, status, manifest) VALUES ('scoring', 'runtime', 'active', '{"contractVersion":1}')`,
-    );
+    world.database().extensions.push({
+      id: "scoring",
+      source: "runtime",
+      status: "active",
+      contractVersion: 1,
+    });
     await world.github.publish(
       await buildFixtureRelease({ version: "2.0.0", contract: { version: 2, supported: [2] } }),
     );
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code).toBe(1);
     expect(output).toMatch(/blocked: Extension "scoring" is written against extension contract 1/);
     expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.0.0");
   });
 
-  it("a failing migration rolls back with data restored", async () => {
-    await installed();
-    await world.github.publish(
-      await buildFixtureRelease({
-        version: "1.1.0",
-        migrations: [
-          ["0161_wipe.sql", "DELETE FROM core_person;"],
-          ["0162_broken.sql", "ALTER TABLE missing ADD COLUMN x TEXT;"],
-        ],
-      }),
-    );
-    const { code, output } = await cli("upgrade", "--yes");
-    expect(code).toBe(1);
-    expect(output).toContain("Rolled back to 1.0.0");
-    expect(await sql("SELECT name FROM core_person")).toEqual([{ name: "Ada" }]);
-    expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.0.0");
-    const runs = await sql("SELECT status FROM core_update_runs");
-    expect(runs).toEqual([{ status: "rolled_back" }]);
-  });
-
-  it("rollback redeploys the previous release and restores the bookmark", async () => {
-    await installed();
-    await world.github.publish(
-      await buildFixtureRelease({
-        version: "1.1.0",
-        migrations: [["0161_x.sql", "CREATE TABLE core_x (id TEXT);"]],
-      }),
-    );
-    expect((await cli("upgrade", "--yes")).code).toBe(0);
-    await sql("INSERT INTO core_person (id, name) VALUES ('per_2', 'After update')");
-    const { code, output } = await cli("rollback", "--yes");
-    expect(code, output).toBe(0);
-    expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.0.0");
-    expect(await sql("SELECT name FROM core_person")).toEqual([{ name: "Ada" }]);
-    const runs = await sql("SELECT kind, status FROM core_update_runs ORDER BY started_at");
-    expect(runs).toEqual([
-      { kind: "update", status: "rolled_back" },
-      { kind: "rollback", status: "succeeded" },
-    ]);
-    const status = await cli("status");
-    expect(status.output).toContain("Demo 1.0.0 (stable channel)");
-    expect(status.output).toContain("available: 1.1.0");
-  });
-
   it("does nothing when already up to date", async () => {
     await installed();
-    const { code, output } = await cli("upgrade", "--yes");
+    const { code, output } = await cli("upgrade", "--yes", "--backup-taken");
     expect(code).toBe(0);
     expect(output).toContain("nothing newer");
   });

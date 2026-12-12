@@ -3,7 +3,6 @@
 // crew member booked in two places at once (the `staffed` rule, ADR 0621), a visit moved moves
 // its crew (`timesFrom`, ADR 0751), and a cancelled visit cancels its crew places (ADR 0507). An
 // object adopting it with a states map keeps its own states, and `schema.objects` carries the map.
-import { env } from "cloudflare:workers";
 import {
   adopt,
   adoptAlongside,
@@ -14,6 +13,7 @@ import {
 } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, type ObjectInfo } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -92,11 +92,13 @@ const as = (user: ActingUser) => context(user, { clock: () => new Date(NOW) });
 beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(manifest, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 type Values = Record<string, unknown>;

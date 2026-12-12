@@ -6,7 +6,6 @@
 // what was granted and returns the places), 6a's host half (a deposit grants at the first
 // payment; cancelling after the due date voids and returns the place), and the rules every
 // behaviour keeps: they hold for every actor and in the approval queue's dry run.
-import { env } from "cloudflare:workers";
 import type { CrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -21,6 +20,7 @@ import {
   memoryEventSink,
   PendingApprovalError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -129,28 +129,28 @@ async function pay(order: OrderOut, amount?: number) {
 
 /** What an order granted, as staff read it. */
 async function granted(orderId: string): Promise<Ticket[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ record_id: string; code: string | null }>(
     "SELECT record_id, code FROM core_order_grant WHERE order_id = ? ORDER BY record_id",
-  )
-    .bind(orderId)
-    .all<{ record_id: string; code: string | null }>();
+    orderId,
+  );
   return Promise.all(
     results.map((r) => run<Ticket>("record.get", { object: TICKET, id: r.record_id }, staff())),
   );
 }
 
 async function counter(object: string, record: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ places: number | null; held: number; taken: number }>(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(object, record)
-    .first<{ places: number | null; held: number; taken: number }>();
+    object,
+    record,
+  );
 }
 
 async function ordersFor(email: string) {
-  const row = await env.DB.prepare("SELECT count(*) AS n FROM core_order WHERE email = ?")
-    .bind(email)
-    .first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(
+    "SELECT count(*) AS n FROM core_order WHERE email = ?",
+    email,
+  );
   return row?.n ?? 0;
 }
 
@@ -242,27 +242,47 @@ describe("buying two kinds (criterion 2)", () => {
     // granting outside the paid batch, the order would be paid with no tickets.
     const table = objectTableOf(TICKET) as string;
     const { id } = await ticketType({ name: "Refuse me" });
-    await env.DB.prepare(
-      `CREATE TRIGGER IF NOT EXISTS test_refuse_ticket BEFORE INSERT ON ${table} WHEN NEW.${fieldStorage(TICKET, "name")?.column} LIKE 'Refuse me%' BEGIN SELECT RAISE(ABORT, 'test refused'); END`,
-    ).run();
+    const refuse = await refuseInserts(
+      "test_refuse_ticket",
+      table,
+      `NEW.${fieldStorage(TICKET, "name")?.column} LIKE 'Refuse me%'`,
+    );
     try {
       const order = await start([{ id, quantity: 2 }]);
       await checkout(order);
       await expect(providerPays(order.id)).rejects.toThrow();
       expect(await state(order.id)).toBe("pending");
       expect(await granted(order.id)).toEqual([]);
-      const applied = await env.DB.prepare(
+      const applied = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_order_payment WHERE order_id = ?",
-      )
-        .bind(order.id)
-        .first<{ n: number }>();
+        order.id,
+      );
       expect(applied?.n).toBe(0);
       expect(await counter(TICKET_TYPE, id)).toMatchObject({ held: 2, taken: 0 });
     } finally {
-      await env.DB.prepare("DROP TRIGGER IF EXISTS test_refuse_ticket").run();
+      await refuse.drop();
     }
   });
 });
+
+/**
+ * A trigger refusing every insert into `table` for which `when` holds (a PL/pgSQL function).
+ * `drop()` takes it off.
+ */
+async function refuseInserts(name: string, table: string, when: string) {
+  await rawSql.run(
+    `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test refused'; END $$`,
+  );
+  await rawSql.run(
+    `CREATE TRIGGER ${name} BEFORE INSERT ON ${table} FOR EACH ROW WHEN (${when}) EXECUTE FUNCTION ${name}()`,
+  );
+  return {
+    async drop() {
+      await rawSql.run(`DROP TRIGGER IF EXISTS ${name} ON ${table}`);
+      await rawSql.run(`DROP FUNCTION IF EXISTS ${name}()`);
+    },
+  };
+}
 
 describe("granted in the paid batch (criterion 2, both ways)", () => {
   it("a payment whose own row cannot be written grants nothing", async () => {
@@ -271,21 +291,22 @@ describe("granted in the paid batch (criterion 2, both ways)", () => {
     const { id } = await ticketType();
     const order = await start([{ id }]);
     await checkout(order);
-    await env.DB.prepare(
-      `CREATE TRIGGER IF NOT EXISTS test_refuse_payment BEFORE INSERT ON core_order_payment WHEN NEW.order_id = '${order.id}' BEGIN SELECT RAISE(ABORT, 'test refused'); END`,
-    ).run();
+    const refuse = await refuseInserts(
+      "test_refuse_payment",
+      "core_order_payment",
+      `NEW.order_id = '${order.id}'`,
+    );
     try {
       await expect(providerPays(order.id)).rejects.toThrow();
       expect(await state(order.id)).toBe("pending");
       expect(await granted(order.id)).toEqual([]);
-      const tickets = await env.DB.prepare(
+      const tickets = await rawSql.first<{ n: number }>(
         `SELECT count(*) AS n FROM ${objectTableOf(TICKET)} WHERE ${fieldStorage(TICKET, "order")?.column} = ?`,
-      )
-        .bind(order.id)
-        .first<{ n: number }>();
+        order.id,
+      );
       expect(tickets?.n).toBe(0);
     } finally {
-      await env.DB.prepare("DROP TRIGGER IF EXISTS test_refuse_payment").run();
+      await refuse.drop();
     }
     // Once the payment can be written, it grants.
     await providerPays(order.id);
@@ -353,9 +374,9 @@ describe("the host's rules (criterion 3)", () => {
   it("the approval queue's dry run reports the refusal and queues nothing", async () => {
     await setPreset("cautious");
     const { id: closed } = await ticketType({ onSaleUntil: earlier });
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_pending_action");
     expect((await refusal(start([{ id: closed }], { ctx: asMcp() }))).details).toMatchObject({
       rule: "sale_window",
     });
@@ -363,9 +384,9 @@ describe("the host's rules (criterion 3)", () => {
     expect(
       (await refusal(start([{ id: limited, quantity: 2 }], { ctx: asMcp() }))).details,
     ).toMatchObject({ rule: "max_per_order" });
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_pending_action");
     expect(after?.n).toBe(before?.n);
   });
 });
@@ -527,10 +548,12 @@ describe("order.setPerson", () => {
       { givenName: "Second", emails: [{ email: `${unique("other")}@buyers.example` }] },
       context(admin),
     );
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(email, second.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      email,
+      second.id,
+    );
     const { id } = await ticketType();
     const order = await start([{ id, quantity: 2 }], { email });
     await pay(order);
@@ -612,7 +635,7 @@ describe("units per line when a line grants (the paid batch has a size)", () => 
     const one = await paidBatch(1, 1);
     const most = await paidBatch(GRANTS_PER_ORDER_CEILING, GRANTS_PER_ORDER_CEILING);
     expect((most - one) / (GRANTS_PER_ORDER_CEILING - 1)).toBe(5);
-    // Half of D1's 1,000 queries per invocation, with room for holds, audit and the email.
+    // Half of the 1,000 queries per invocation, with room for holds, audit and the email.
     expect(most).toBeLessThanOrEqual(550);
   });
 

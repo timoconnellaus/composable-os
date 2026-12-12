@@ -9,7 +9,9 @@
 #   5. tear everything down
 #
 # Needs the repository secrets CF_TEST_ACCOUNT_ID and CF_TEST_API_TOKEN, created by a person with
-# scripts/setup-ci-cloudflare.sh. Without them every job is skipped and the workflow passes.
+# scripts/setup-ci-cloudflare.sh, and (since stage 67 step 14, the database on Postgres)
+# CF_TEST_DATABASE_URL, the connection string of a Postgres database kept for this test. Without
+# them every job is skipped and the workflow passes.
 name: Install test
 
 on:
@@ -37,6 +39,8 @@ on:
         required: false
       CF_TEST_API_TOKEN:
         required: false
+      CF_TEST_DATABASE_URL:
+        required: false
 
 concurrency:
   # One run at a time: they share the test account.
@@ -57,12 +61,13 @@ jobs:
         env:
           ACCOUNT: ${{ secrets.CF_TEST_ACCOUNT_ID }}
           TOKEN: ${{ secrets.CF_TEST_API_TOKEN }}
+          DATABASE: ${{ secrets.CF_TEST_DATABASE_URL }}
         run: |
-          if [[ -n "$ACCOUNT" && -n "$TOKEN" ]]; then
+          if [[ -n "$ACCOUNT" && -n "$TOKEN" && -n "$DATABASE" ]]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::CF_TEST_ACCOUNT_ID / CF_TEST_API_TOKEN are not set; skipping the real-account install test. Run scripts/setup-ci-cloudflare.sh to create them."
+            echo "::notice::CF_TEST_ACCOUNT_ID / CF_TEST_API_TOKEN / CF_TEST_DATABASE_URL are not set; skipping the real-account install test. Run scripts/setup-ci-cloudflare.sh to create them."
           fi
 
   install-upgrade-rollback:
@@ -74,6 +79,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CF_TEST_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_TEST_ACCOUNT_ID }}
+      COS_DATABASE_URL: ${{ secrets.CF_TEST_DATABASE_URL }}
       GH_TOKEN: ${{ github.token }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -114,6 +120,13 @@ jobs:
         if: steps.versions.outputs.to != ''
         run: node packages/create-composable-os/dist/cli.js uninstall --yes || true
 
+      # Uninstall leaves the database (a person's records are theirs): the test's own is emptied.
+      - name: Empty the test database
+        if: steps.versions.outputs.to != ''
+        env:
+          INSTALL_TEST_DATABASE: "yes"
+        run: node packages/db/scripts/install-test-reset-db.mjs
+
       - name: Install N (or N+1 when there is no N)
         if: steps.versions.outputs.to != ''
         id: install
@@ -141,15 +154,19 @@ jobs:
           from="${{ steps.versions.outputs.from }}"
           IFS=. read -r major minor patch <<< "${from%%-*}"
           broken="$major.$minor.$((patch + 1))-beta.9999"
-          printf "UPDATE core_person SET display_name = 'wiped by a broken release';\nUPDATE core_meta SET value = '9998' WHERE key = 'schema_version';\n" > packages/db/migrations/9998_install_test_wipe.sql
-          printf "INSERT INTO install_test_table_that_does_not_exist VALUES (1);\nUPDATE core_meta SET value = '9999' WHERE key = 'schema_version';\n" > packages/db/migrations/9999_install_test_fail.sql
+          # The Postgres migrations after the baseline (stage 67 step 14): the update applies them in
+          # one transaction, so the failing one takes the wipe before it back with it.
+          mkdir -p packages/db/postgres/migrations
+          printf "UPDATE core_person SET display_name = 'wiped by a broken release';\nUPDATE core_meta SET value = '9998' WHERE key = 'schema_version';\n" > packages/db/postgres/migrations/9998_install_test_wipe.sql
+          printf "INSERT INTO install_test_table_that_does_not_exist VALUES (1);\nUPDATE core_meta SET value = '9999' WHERE key = 'schema_version';\n" > packages/db/postgres/migrations/9999_install_test_fail.sql
           # CORE_SCHEMA_VERSION follows the migration files (packages/db/scripts/schema-version.mjs,
           # run by the release build's `pnpm build`), so the broken release expects 9999.
           node scripts/release/build-release.ts --version "$broken" --out broken-release
-          rm packages/db/migrations/9998_install_test_wipe.sql packages/db/migrations/9999_install_test_fail.sql
+          rm packages/db/postgres/migrations/9998_install_test_wipe.sql packages/db/postgres/migrations/9999_install_test_fail.sql
           node packages/db/scripts/schema-version.mjs
           set +e
-          node packages/create-composable-os/dist/cli.js upgrade --yes --version "$broken" --bundle-dir broken-release --unverified 2>&1 | tee upgrade.log
+          # A test database holds nothing worth a backup: the confirmation is given as a person would.
+          node packages/create-composable-os/dist/cli.js upgrade --yes --backup-taken --version "$broken" --bundle-dir broken-release --unverified 2>&1 | tee upgrade.log
           code=${PIPESTATUS[0]}
           set -e
           if [[ "$code" == "0" ]]; then echo "::error::the broken release was not refused"; exit 1; fi

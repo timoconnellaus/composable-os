@@ -3,11 +3,9 @@
 // record page's scroll panels (independent on desktop, one scroll with a collapsing header on
 // phones). Runs at desktop width, and the `@phone` tests at phone width too (see
 // playwright.config.ts).
-import { execFileSync } from "node:child_process";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { isPhone, open, unique } from "./helpers.ts";
+import { seedLocal } from "./local-database.ts";
 import { commitImport, importToReview } from "./org-helpers.ts";
 
 const ROWS = 240;
@@ -257,8 +255,7 @@ test("People with the 10k seed scrolls smoothly with a bounded DOM", async ({ pa
   test.skip(isPhone(page), "measured once, at desktop width");
   test.setTimeout(240_000);
   // The deterministic demo seed (6,000 people, idempotent): see packages/db/scripts/seed.ts.
-  const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-  execFileSync("pnpm", ["--filter", "@composable-os/db", "seed"], { cwd: root, stdio: "ignore" });
+  seedLocal();
 
   await open(page, "/people");
   const count = page.getByTestId("page-count");

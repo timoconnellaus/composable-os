@@ -207,7 +207,8 @@ function entryQuery(
   const place = entry.place ? compile(entry.place, true) : null;
   const state = compile(stateField);
   if (!starts || !ends || !title || !state || (entry.place && !place)) return null;
-  const seconds = (c: Compiled) => sql`CAST(strftime('%s', ${c.sql}) AS INTEGER)`;
+  const seconds = (c: Compiled) =>
+    sql`CAST(extract(epoch FROM CAST(${c.sql} AS timestamptz)) AS bigint)`;
   const query = sql<EntryRow>`SELECT r.id AS id, o.owner AS owner, ${starts.sql} AS starts,
       ${ends.sql} AS ends, ${title.sql} AS title, ${place ? place.sql : sql`NULL`} AS place
     FROM ${visibleSource(reader, object, "r")}

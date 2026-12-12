@@ -28,7 +28,8 @@ ORDER BY s.position, s.name`;
 
 /** Won deals of the pipeline: how many, how long from first stage to won, and their value. */
 const VELOCITY_SQL = `
-SELECT count(*) AS won, avg(julianday(w.entered_at) - julianday(f.first_entered)) AS avg_days_to_win,
+SELECT count(*) AS won,
+  CAST(avg(extract(epoch FROM CAST(w.entered_at AS timestamptz) - CAST(f.first_entered AS timestamptz))) / 86400 AS double precision) AS avg_days_to_win,
   coalesce(sum(d.value), 0) AS won_value
 FROM rec_stage_history w
 JOIN (

@@ -2,9 +2,9 @@
 // (ADR 0642's one question): the acceptances, names and facts of a whole list are read in a fixed
 // number of statements, each binding its ids as one parameter, not one read per Person and one
 // variable per id.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
@@ -92,11 +92,14 @@ beforeAll(async () => {
     );
   }
   const now = new Date().toISOString();
-  await env.DB.batch(
+  await rawSql.batch(
     people.map((personId) =>
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_agreement_minor (person_id, set_by, set_at) VALUES (?, ?, ?)",
-      ).bind(personId, admin.id, now),
+        personId,
+        admin.id,
+        now,
+      ),
     ),
   );
 }, 120_000);

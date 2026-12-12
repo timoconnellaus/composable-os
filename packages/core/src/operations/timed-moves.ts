@@ -116,8 +116,11 @@ function dueQuery(
     ? `JOIN ${ident(plan.atSource)} a ON a.id = r.${ident(plan.relationColumn)}`
     : "";
   const moment = plan.relationColumn ? `a.${ident(plan.atColumn)}` : `r.${ident(plan.atColumn)}`;
+  // An instant as the database compares it: SQLite's julianday reads any ISO form; Postgres's
+  // timestamptz (the cast is a no-op on a typed column).
+  const instant = (value: string) => `CAST(${value} AS timestamptz)`;
   const params: unknown[] = [...states];
-  let sql = `SELECT r.id AS id, r.${ident(plan.stateColumn)} AS state FROM ${r} r ${at} WHERE r.${ident(plan.stateColumn)} IN (${states.map(() => "?").join(", ")}) AND ${moment} IS NOT NULL AND julianday(${moment}) <= julianday(?) AND julianday(${moment}) > julianday(?)`;
+  let sql = `SELECT r.id AS id, r.${ident(plan.stateColumn)} AS state FROM ${r} r ${at} WHERE r.${ident(plan.stateColumn)} IN (${states.map(() => "?").join(", ")}) AND ${moment} IS NOT NULL AND ${instant(moment)} <= ${instant("?")} AND ${instant(moment)} > ${instant("?")}`;
   params.push(latest, earliest);
   if (plan.rule.ifAnyIn?.length && plan.relationColumn) {
     const rel = ident(plan.relationColumn);
@@ -129,16 +132,17 @@ function dueQuery(
     const field = plan.object.fields.find((f) => f.name === name);
     const column = field ? viewColumnOf(field) : null;
     if (!column) {
-      sql += " AND 0";
+      sql += " AND false";
       continue;
     }
-    sql += ` AND r.${ident(column)} IS NOT NULL AND r.${ident(column)} != ''`;
+    // Any type of field: as text, so an empty value is the same test on both databases.
+    sql += ` AND r.${ident(column)} IS NOT NULL AND CAST(r.${ident(column)} AS text) != ''`;
   }
   if (id !== undefined) {
     sql += " AND r.id = ?";
     params.push(id);
   }
-  sql += ` ORDER BY julianday(${moment}), r.id LIMIT ? OFFSET ?`;
+  sql += ` ORDER BY ${instant(moment)}, r.id LIMIT ? OFFSET ?`;
   params.push(limit, offset);
   return CompiledQuery.raw(sql, params);
 }

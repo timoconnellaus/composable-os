@@ -54,7 +54,8 @@ describe("semver and channels", () => {
 describe("placeholders", () => {
   it("resolves the closed list and refuses anything else", () => {
     expect(renderString("https://$HOSTNAME/x", values)).toBe("https://crm.example.com/x");
-    expect(renderString("$D1_ID(demo)", values)).toBe("D1_ID:demo");
+    expect(renderString("$KV_ID(demo-app-oauth-kv)", values)).toBe("KV_ID:demo-app-oauth-kv");
+    expect(() => renderString("$D1_ID(demo)", values)).toThrow(/unknown placeholder/);
     expect(renderString("$WORKER_NAME(demo-runner)", values)).toBe("x-demo-runner");
     expect(() => renderString("$PUBLIC_BASE_URL", values)).toThrow(/unknown placeholder/);
   });
@@ -74,9 +75,9 @@ describe("placeholders", () => {
     const { manifest } = await buildFixtureRelease({ version: "1.0.0" });
     expect(() => assertUnresolved(manifest)).not.toThrow();
     const bad = structuredClone(manifest);
-    (bad.workers[0]?.bindings[0] as Record<string, unknown>).database_id =
-      "0123456789abcdef0123456789abcdef";
-    expect(() => assertUnresolved(bad)).toThrow(/database_id is not a placeholder/);
+    const kv = bad.workers[0]?.bindings.find((b) => b.type === "kv_namespace");
+    (kv as Record<string, unknown>).namespace_id = "0123456789abcdef0123456789abcdef";
+    expect(() => assertUnresolved(bad)).toThrow(/namespace_id is not a placeholder/);
   });
 });
 

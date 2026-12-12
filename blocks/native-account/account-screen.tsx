@@ -210,5 +210,5 @@ export function AccountScreen({
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: theme.color.background },
   back: { paddingHorizontal: theme.space.md, paddingTop: theme.space.sm },
-  muted: { fontSize: theme.font.body, color: theme.color.muted },
+  muted: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

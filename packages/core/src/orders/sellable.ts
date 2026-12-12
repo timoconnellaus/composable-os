@@ -17,7 +17,7 @@ export type Sellable = SellableDefinition;
  * The most records one order may be granted, across its lines. Each grant adds 5 statements to
  * the paid batch (the record, its history row, its search document's delete and insert, the grant
  * row; measured in test/sellable.test.ts), on about 15 for the payment itself, so 100 grants is a
- * batch of about 515 statements: half the 1,000 queries a Worker invocation may make on D1, which
+ * batch of about 515 statements: half the 1,000 queries a Worker invocation may make, which
  * leaves room for several lines' holds, the audit and the confirmation.
  */
 export const GRANTS_PER_ORDER_CEILING = 100;

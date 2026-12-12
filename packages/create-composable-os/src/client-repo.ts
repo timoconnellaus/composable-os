@@ -50,7 +50,6 @@ import {
   CloudflareClient,
   contentTypeOf,
   type DeploymentState,
-  locateDeployment,
   type ModulePart,
   type ReleaseManifest,
   releaseAssetNames,
@@ -59,6 +58,7 @@ import {
 } from "@composable-os/release";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { writeBrand, writeTvProperties } from "./app.ts";
+import { notInstalled } from "./app-installs.ts";
 import { lineDiff } from "./diff.ts";
 import { HOST_MODULES, recordHostModules, STATE_FILE, upgradeHostModules } from "./host-modules.ts";
 import type { Io } from "./io.ts";
@@ -74,6 +74,7 @@ import {
   verified,
 } from "./main.ts";
 import { installAll, movePlatformVersions, staleInstalls } from "./platform-versions.ts";
+import { locateState } from "./postgres-deployment.ts";
 
 /** The web app's routes that reach the host: the template's, unless product.ts says others. */
 export function hostRoutes(product?: Pick<ClientProductDefinition, "web">): string[] {
@@ -374,12 +375,24 @@ export async function generateClients(
   return written;
 }
 
+/** The apps cos type-checks: the web app and the mobile app, where product.ts has them. */
+const productApps = (product: ClientProductDefinition): string[] =>
+  [product.web?.dir, product.mobile?.dir].filter((d): d is string => Boolean(d));
+
+/**
+ * The apps whose packages are not installed, one line each with the install to run (COS-23).
+ * Checked before the type check: an app without its packages would print every import as an error.
+ */
+export function uninstalledApps(root: string, product: ClientProductDefinition): string[] {
+  return notInstalled(root, productApps(product));
+}
+
 /** The type errors in each app, with its own tsconfig, before anything is deployed. */
 export async function typeErrors(
   root: string,
   product: ClientProductDefinition,
 ): Promise<string[]> {
-  const apps = [product.web?.dir, product.mobile?.dir].filter((d): d is string => Boolean(d));
+  const apps = productApps(product);
   const errors: string[] = [];
   let ts: typeof import("typescript");
   try {
@@ -618,8 +631,16 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
   if (mobile && product.mobile && kit.has("blocks/native-account/block.json")) {
     const { copyBlocks, saveLock } = await import("./blocks.ts");
     const lock = {};
-    copyBlocks(root, product, kit, version, ["native-account"], lock);
+    const { needs } = copyBlocks(root, product, kit, version, ["native-account"], lock);
     saveLock(root, lock);
+    // The packages the copied files import (native-base's icons: lucide-react-native and
+    // react-native-svg) go into the app's package.json, so the first pnpm install brings them;
+    // cos add, in a repo that is the client's, prints the install command instead.
+    const manifest = join(root, product.mobile.dir, "package.json");
+    writeFileSync(
+      manifest,
+      withDependencies(readFileSync(manifest, "utf8"), "dependencies", Object.fromEntries(needs)),
+    );
   }
   await generateClients(root, product, kit, io);
   // What cos wrote of the host modules, so cos upgrade can tell an edited one (ADR 0451).
@@ -1050,7 +1071,8 @@ async function ownExtensionFacts(root: string): Promise<Record<string, PackFacts
 
 /**
  * A bespoke product as the host reads it (`product-definitions/<sha256>.json`, stage 81 step 6):
- * its id, label, packs and menu, checked (`checkBespokeProduct`), with its bytes and their hash.
+ * its id, label, packs, menu and theme (ADR 1041 as amended 2026-12-11), checked
+ * (`checkBespokeProduct`), with its bytes and their hash.
  */
 export async function bespokeDefinition(
   root: string,
@@ -1066,7 +1088,13 @@ export async function bespokeDefinition(
   );
   if (issues.length) return { issues };
   const bytes = new TextEncoder().encode(
-    JSON.stringify({ id: product.id, label: product.label, packs, menu }),
+    JSON.stringify({
+      id: product.id,
+      label: product.label,
+      packs,
+      menu,
+      ...(product.theme ? { theme: product.theme } : {}),
+    }),
   );
   return { bytes, hash: await sha256Hex(bytes) };
 }
@@ -1384,6 +1412,13 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
     io.err("An extension in extensions/ failed cos ext check: nothing was deployed.");
     return 1;
   }
+  // An app without its packages would print every import as a type error: say what to install.
+  const uninstalled = flags["no-typecheck"] ? [] : uninstalledApps(root, product);
+  if (uninstalled.length) {
+    for (const line of uninstalled) io.err(line);
+    io.err("Install the apps' packages, then deploy again: nothing was deployed.");
+    return 1;
+  }
   const errors = flags["no-typecheck"] ? [] : await typeErrors(root, product);
   if (errors.length) {
     for (const e of errors) io.err(e);
@@ -1428,15 +1463,16 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   const source = releaseSource(hostFlags, scoped, release);
   const { bundle } = await verified(source, product.platform.version, scoped);
   const manifest = bundle.manifest;
-  const inRelease = kitPacks(bundle.clientFiles);
   // A listed pack brings the packs it requires (Courses: Programs, Bookings and Content): the host
   // installs them too, as the pack cannot install without them.
-  const brought = requiredPacks(bundle.clientFiles, product.packs);
-  const missing = [...product.packs, ...brought].filter((pack) => !inRelease.has(pack));
-  if (missing.length) {
-    io.err(
-      `${release.label} ${product.platform.version} does not carry the pack${missing.length > 1 ? "s" : ""} ${missing.join(", ")} that product.ts lists${brought.some((p) => missing.includes(p)) ? " or its packs require" : ""} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs it in a release first. Nothing was deployed.`,
-    );
+  const { inRelease, brought, refusal } = releasePacks(
+    release.label,
+    product.platform.version,
+    bundle.clientFiles,
+    product.packs,
+  );
+  if (refusal) {
+    io.err(`${refusal} Nothing was deployed.`);
     return 1;
   }
   if (product.menu) {
@@ -1503,12 +1539,14 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   // release's) is found under those and never renamed. Only the live environment (or a product
   // without environments) can be such a host.
   const names = clientNames(product, environment);
-  const ownHost = await locateDeployment(api, accountId, names.database);
+  // On Postgres (stage 67 step 12): a host is found by its Hyperdrive configuration's name, the
+  // same, and its state read from its database.
+  const ownHost = await locateState(api, accountId, names.database, deps, flags);
   const mayBeLegacy = environment === undefined || environment === LIVE_ENVIRONMENT;
   const legacyHost =
     ownHost?.state || !mayBeLegacy
       ? null
-      : await locateDeployment(api, accountId, release.names.database);
+      : await locateState(api, accountId, release.names.database, deps, flags);
   const database = legacyHost?.state ? release.names.database : names.database;
   hostFlags.database = database;
   hostFlags.label = product.label;
@@ -1557,7 +1595,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
 
   // The org's own extensions, pinned by hash: the runner installs them as shipped.
   if (own.length) {
-    const located = await locateDeployment(api, accountId, database);
+    const located = await locateState(api, accountId, database, deps, flags);
     if (!located?.state) throw new CliError("The host's deployment state is missing.");
     const bucket = blobsBucket(manifest, located.state);
     await api.putR2Object(accountId, bucket, `org-extensions/${ownHash}.json`, ownBytes);
@@ -1566,7 +1604,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   // The bespoke product, pinned by hash: the host builds menus from it.
   const definitionHash = str(hostFlags, "product-definition") ?? "";
   if (definitionBytes && definitionHash) {
-    const located = await locateDeployment(api, accountId, database);
+    const located = await locateState(api, accountId, database, deps, flags);
     if (!located?.state) throw new CliError("The host's deployment state is missing.");
     const bucket = blobsBucket(manifest, located.state);
     await api.putR2Object(
@@ -1619,7 +1657,7 @@ export async function upgradeRepo(flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  const { kit, version, manifest } = await fetchKit(
+  const { kit, version, manifest, release } = await fetchKit(
     flags,
     deps,
     product.platform.release,
@@ -1647,9 +1685,9 @@ export async function upgradeRepo(flags: Flags, deps: Deps): Promise<number> {
     );
     return 1;
   }
-  const missing = product.packs.filter((pack) => !kitPacks(kit).has(pack));
-  if (missing.length) {
-    io.err(`${version} has no pack ${missing.join(", ")}: nothing changed.`);
+  const { refusal } = releasePacks(release.label, version, kit, product.packs);
+  if (refusal) {
+    io.err(`${refusal} Nothing changed.`);
     return 1;
   }
   setPlatformVersion(root, version);
@@ -1690,6 +1728,15 @@ async function packagesAndTypes(
     );
     io.out(`\nOn ${version}, not yet type-checked. Nothing is deployed.`);
     return 0;
+  }
+  const uninstalled = uninstalledApps(root, product);
+  if (uninstalled.length) {
+    io.err(
+      `\nThe apps were not type-checked against ${version}: their packages are not installed.`,
+    );
+    for (const line of uninstalled) io.err(`  ${line}`);
+    io.err("Install them, then run cos upgrade again to type-check. Nothing was deployed.");
+    return 1;
   }
   const errors = await typeErrors(root, product);
   if (errors.length) {
@@ -1738,17 +1785,52 @@ export function requiredPacks(kit: ClientKit, packs: readonly string[]): string[
   return brought;
 }
 
+/**
+ * product.ts's packs against a release, the one check cos client generate, cos deploy and
+ * cos upgrade share (COS-25): the packs the release carries (`kitPacks`), the packs the listed
+ * ones require and product.ts does not list (`requiredPacks`), and, when the release lacks any of
+ * either, the refusal naming them all. Each command adds its own "Nothing was …" sentence.
+ */
+export function releasePacks(
+  label: string,
+  version: string,
+  kit: ClientKit,
+  packs: readonly string[],
+): { inRelease: Set<string>; brought: string[]; refusal: string | null } {
+  const inRelease = kitPacks(kit);
+  const brought = requiredPacks(kit, packs);
+  const unknown = packs.filter((pack) => !inRelease.has(pack));
+  const lacking = brought.filter((pack) => !inRelease.has(pack));
+  if (!unknown.length && !lacking.length) return { inRelease, brought, refusal: null };
+  const named = (ids: string[]) => `the pack${ids.length > 1 ? "s" : ""} ${ids.join(", ")}`;
+  const parts = [
+    ...(unknown.length ? [`${named(unknown)} that product.ts lists`] : []),
+    ...(lacking.length ? [`${named(lacking)} that a pack product.ts lists requires`] : []),
+  ];
+  const them = unknown.length + lacking.length > 1 ? "them" : "it";
+  return {
+    inRelease,
+    brought,
+    refusal: `${label} ${version} does not carry ${parts.join(", or ")} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs ${them} in a release first.`,
+  };
+}
+
 /** `cos client generate` in a client repo: each app's typed client from its release, again. */
 export async function regenerate(flags: Flags, deps: Deps): Promise<number> {
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  const { kit } = await fetchKit(
+  const { kit, version, release } = await fetchKit(
     flags,
     deps,
     product.platform.release,
     product.platform.repository,
     product.platform.version,
   );
+  const { refusal } = releasePacks(release.label, version, kit, product.packs);
+  if (refusal) {
+    deps.io.err(`${refusal} Nothing was written.`);
+    return 1;
+  }
   const written = await generateClients(root, product, kit, deps.io);
   if (!written.length) deps.io.out("product.ts names no app: nothing to generate.");
   return 0;
@@ -1814,7 +1896,7 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   const file = join(root, "product.ts");
   const before = readFileSync(file, "utf8");
   const packs = [...source.packs, ...product.packs.filter((p) => !source.packs.includes(p))];
-  const after = withMenu(before, menu, packs);
+  const after = withMenu(before, menu, packs, source.theme);
   if (!after) {
     io.err(
       "Could not find defineClientProduct({ … }) and its packs in product.ts to add the menu. Nothing was changed.",
@@ -1836,6 +1918,7 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   io.out(
     `Copied the ${source.label ?? id} product's menu into product.ts (${menu.places.length} places: ${menu.places.map((p) => p.label).join(", ")}).`,
   );
+  if (source.theme) io.out(`Its staff apps wear its theme too: ${source.theme}.`);
   if (added.length) io.out(`Its packs are listed too: ${added.join(", ")}.`);
   io.out(
     "The menu is this product's own now: change it freely in product.ts. cos deploy checks it against the release's packs and your own extensions, then pins it for the host.",
@@ -1849,8 +1932,16 @@ function kitProductsOf(kit: ReadonlyMap<string, Uint8Array>): Record<string, Kit
   return bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, KitProduct>) : null;
 }
 
-/** product.ts with `menu` added to its client product and `packs` set, or null when not found. */
-function withMenu(text: string, menu: Menu, packs: readonly string[]): string | null {
+/**
+ * product.ts with `menu` (and the product's staff `theme`, when it has one) added to its client
+ * product and `packs` set, or null when not found.
+ */
+function withMenu(
+  text: string,
+  menu: Menu,
+  packs: readonly string[],
+  theme?: string,
+): string | null {
   const call = /defineClientProduct\s*\(\s*\{/.exec(text);
   if (!call) return null;
   const open = call.index + call[0].length - 1;
@@ -1869,5 +1960,8 @@ function withMenu(text: string, menu: Menu, packs: readonly string[]): string | 
   const trimmed = withPacks.trimEnd();
   const comma = trimmed.endsWith(",") || trimmed.endsWith("{") ? "" : ",";
   const key = quoted ? '"menu"' : "menu";
-  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${text.slice(close)}`;
+  const themed = theme
+    ? `${indent}// The staff apps' theme, web and phone (ADR 1041): the copied product's.\n${indent}${quoted ? '"theme"' : "theme"}: ${JSON.stringify(theme)},\n`
+    : "";
+  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${themed}${text.slice(close)}`;
 }

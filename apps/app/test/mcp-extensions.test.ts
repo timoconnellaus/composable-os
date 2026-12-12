@@ -1,8 +1,8 @@
 // Extension tools over MCP: installed `x.<ext>.<tool>` operations appear in describe_operations
 // and crm://schema, run through call_operation (here against a stub runtime; the real one is
 // tested in apps/runner), and a write tool goes through the approval queue like any operation.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import {
   appFor,
   call,
@@ -46,13 +46,18 @@ const manifest = {
 beforeAll(async () => {
   member = await signUp(mcpEnv, "member");
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:stubby', 'Stubby', 'stubby@extensions.crm.invalid', 0, ?, ?, 'extension')",
-    ).bind(now, now),
-    env.DB.prepare(
+  await rawSql.batch([
+    rawSql.statement(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:stubby', 'Stubby', 'stubby@extensions.crm.invalid', FALSE, ?, ?, 'extension')",
+      now,
+      now,
+    ),
+    rawSql.statement(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('stubby', 'runtime', 'active', '1.0.0', 'abc123', ?, 'extension:stubby', ?, ?)",
-    ).bind(JSON.stringify(manifest), now, now),
+      JSON.stringify(manifest),
+      now,
+      now,
+    ),
   ]);
 });
 

@@ -68,6 +68,9 @@ jobs:
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
           if [[ "$tag" == *-beta.* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
 
+      # The release tooling's tests make Postgres schemas (stage 67), as CI's unit jobs do.
+      - name: A throwaway Postgres for the tests
+        run: node scripts/postgres.mjs --throwaway
       - name: Release tooling tests (golden manifest, verification, CLI)
         run: pnpm --filter @composable-os/release --filter @composable-os/release-scripts --filter create-composable-os test
 
@@ -102,8 +105,9 @@ jobs:
 
       - name: Every npm package already exists, so the npm job can publish it
         # Trusted publishing cannot create a package: a new one (a new pack) is published once by
-        # hand first (docs/deploying.md, "Publishing to npm", steps 2 and 3). Checked here, before
-        # the release goes public, rather than failing the npm job after it.
+        # hand first (docs/deploying.md, "Publishing to npm", steps 2 and 3). Checked here and
+        # named as a warning: the host's release goes out, and the npm job skips each package npm
+        # does not have yet (v0.1.0-beta.29 stopped here on three new packages).
         if: ${{ vars.NPM_PUBLISH == 'true' }}
         run: |
           missing=""
@@ -112,7 +116,7 @@ jobs:
             npm view "$name" name > /dev/null 2>&1 || missing="$missing $name"
           done
           if [[ -n "$missing" ]]; then
-            echo "::error::Not on npm yet, publish each once by hand and add its trusted publisher first:$missing"; exit 1
+            echo "::warning::Not on npm yet, so not published by this release: publish each once by hand and add its trusted publisher:$missing"
           fi
 
       - uses: actions/upload-artifact@v4
@@ -156,6 +160,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # No pnpm in this job: setup-node would look for it to cache (release run 48461132034).
+          package-manager-cache: false
       - name: Build and test the image
         env:
           CHECKS_IMAGE: cos-checks:${{ github.ref_name }}
@@ -305,5 +311,7 @@ jobs:
           for t in ./npm-out/*.tgz; do
             id=$(tar -xOzf "$t" package/package.json | node -p "const p=JSON.parse(require('fs').readFileSync(0));p.name+'@'+p.version")
             if npm view "$id" version > /dev/null 2>&1; then echo "Already on npm, skipped: $id"; continue; fi
+            # A package npm has never had cannot be made by trusted publishing (the build job warned).
+            if ! npm view "${id%@*}" name > /dev/null 2>&1; then echo "::warning::Not on npm yet, skipped: ${id%@*}"; continue; fi
             npm publish "$t" --provenance --access public --tag "$tag"
           done

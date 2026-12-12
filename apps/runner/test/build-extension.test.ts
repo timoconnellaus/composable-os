@@ -20,14 +20,15 @@ import {
   previewTicketKey,
   signPreviewTicket,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, catalogue, tableColumns } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { extensionHost } from "../src/index.ts";
+import { extensionHost } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
 import { context, createAdmin, db, install, refusal, source, unique } from "./helpers.ts";
 
 const copy = previewCopyOf(env);
-if (!copy) throw new Error("the runner's tests bind DRAFT_DB");
+if (!copy) throw new Error("the runner's tests make a preview copy");
 const draftEnv = copy.environment<Env>();
 const copyDb = draftEnv.DB;
 
@@ -45,7 +46,7 @@ const port: BuildPreview = {
       ...context(as.user),
       actor: as.actor,
       origin: as.origin,
-      db: createCrmDb(copyDb),
+      db: copyDb,
       extensionHost: extensionHost(draftEnv),
     }),
   async ticket(viewer, subject) {
@@ -184,15 +185,9 @@ describe("projects", () => {
   };
 }
 
-const tableOn = async (d1: D1Database, table: string) =>
-  (await d1
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .bind(table)
-    .first()) !== null;
-const columnsOf = async (d1: D1Database, table: string) =>
-  (
-    await d1.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>()
-  ).results.map((r) => r.name);
+const tableOn = async (table: string, on: CrmDb = db) =>
+  (await catalogue(on, ["table"])).some((entry) => entry.name === table);
+const columnsOf = (table: string) => tableColumns(db, table);
 const draft = () =>
   asPerson<{
     changes: { id: string; seq: number; kind: string; state: string; words: string }[];
@@ -259,7 +254,9 @@ describe("the builder's extension tools (criteria 1, 3)", () => {
   });
 });
 
-describe("an extension in the draft (criteria 1, 4)", () => {
+// Filling the preview copy on Postgres copies the whole schema (copySchema): seconds, not SQLite's
+// moment, on a shared local Postgres.
+describe("an extension in the draft (criteria 1, 4)", { timeout: 90_000 }, () => {
   it("is written, checked, recorded as one change, installed on the copy, and published unqueued", async () => {
     await asPerson("build.preview", { viewer: "owner" }).catch(() => {});
     await asPerson("build.refresh", {});
@@ -281,8 +278,8 @@ describe("an extension in the draft (criteria 1, 4)", () => {
     });
     expect(built.change.live).toContain("Project: a new kind of record, empty");
     // On the copy, not on live.
-    expect(await tableOn(copyDb, `x_${id}_project`)).toBe(true);
-    expect(await tableOn(env.DB, `x_${id}_project`)).toBe(false);
+    expect(await tableOn(`x_${id}_project`, copyDb)).toBe(true);
+    expect(await tableOn(`x_${id}_project`)).toBe(false);
     const seen = await draft();
     expect(seen.changes.map((c) => [c.kind, c.state])).toEqual([["extension", "draft"]]);
     expect(seen.canPublish).toBe(true);
@@ -301,7 +298,7 @@ describe("an extension in the draft (criteria 1, 4)", () => {
 
     const published = await publish();
     expect(published).toMatchObject({ failed: null, published: 2 });
-    expect(await tableOn(env.DB, `x_${id}_project`)).toBe(true);
+    expect(await tableOn(`x_${id}_project`)).toBe(true);
     const row = await db.query
       .selectFrom("core_extensions")
       .select(["commit_oid", "status", "source"])
@@ -309,11 +306,11 @@ describe("an extension in the draft (criteria 1, 4)", () => {
       .executeTakeFirstOrThrow();
     expect(row).toEqual({ commit_oid: built.commit, status: "active", source: "runtime" });
     // Applied by the person publishing, on the builder's surface: never queued.
-    const audit = await env.DB.prepare(
-      "SELECT actor, outcome, pending_action_id FROM core_audit WHERE operation = 'extension.apply' AND user_id = ? AND input LIKE ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(owner.id, `%${built.commit}%`)
-      .first();
+    const audit = await rawSql.first(
+      "SELECT actor, outcome, pending_action_id FROM core_audit WHERE operation = 'extension.apply' AND user_id = ? AND CAST(input AS text) LIKE ? ORDER BY at DESC LIMIT 1",
+      owner.id,
+      `%${built.commit}%`,
+    );
     expect(audit).toEqual({ actor: "human", outcome: "ok", pending_action_id: null });
   });
 
@@ -346,7 +343,7 @@ describe("an extension in the draft (criteria 1, 4)", () => {
   });
 });
 
-describe("a check that fails (criterion 6)", () => {
+describe("a check that fails (criterion 6)", { timeout: 90_000 }, () => {
   it("is recorded as needing a fix with its issues, and Publish waits until a later commit passes", async () => {
     const id = unique("bad").slice(0, 16);
     await asBuilder("extension.write", {
@@ -381,7 +378,7 @@ describe("a check that fails (criterion 6)", () => {
   });
 });
 
-describe("removing a field and going back (criterion 5)", () => {
+describe("removing a field and going back (criterion 5)", { timeout: 90_000 }, () => {
   it("hides a removed field on publish, keeps its data, and going back reinstalls the earlier commit", async () => {
     const id = unique("gb").slice(0, 16);
     await asBuilder("extension.write", { id, files: projects(id, clients) });
@@ -406,10 +403,11 @@ describe("removing a field and going back (criterion 5)", () => {
     const removed = await publish();
     expect(removed.failed).toBeNull();
     // Hidden, never dropped: the column and its value are still there.
-    expect(await columnsOf(env.DB, `x_${id}_project`)).toContain("budget");
-    const kept = await env.DB.prepare(`SELECT budget FROM x_${id}_project WHERE id = ?`)
-      .bind(made.id)
-      .first<{ budget: number }>();
+    expect(await columnsOf(`x_${id}_project`)).toContain("budget");
+    const kept = await rawSql.first<{ budget: number }>(
+      `SELECT budget FROM x_${id}_project WHERE id = ?`,
+      made.id,
+    );
     expect(kept?.budget).toBe(1200);
 
     await asPerson("build.goBack", { version: first.version });
@@ -450,6 +448,6 @@ describe("removing a field and going back (criterion 5)", () => {
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
     expect(row.status).toBe("disabled");
-    expect(await tableOn(env.DB, `x_${id}_thing`)).toBe(true);
+    expect(await tableOn(`x_${id}_thing`)).toBe(true);
   });
 });

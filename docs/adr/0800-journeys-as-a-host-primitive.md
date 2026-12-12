@@ -151,3 +151,8 @@ Each check was removed, its test seen to fail, and restored (`packages/core/test
 
 The handler's refusal of an adjudicator's approval is a second wall behind the review source
 `always`; no test reaches it, as none can get past the first.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

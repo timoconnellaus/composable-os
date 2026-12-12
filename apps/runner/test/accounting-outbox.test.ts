@@ -5,7 +5,7 @@
 // in order, and none lost. One run is bounded whatever the backlog.
 import { env } from "cloudflare:workers";
 import { LOOKUPS_PER_RUN, runAccounting, SENDS_PER_RUN, STALE_MS } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -20,6 +20,7 @@ import {
   summaryEntry,
   transferEntry,
 } from "./accounting-fixture.ts";
+import { rawSql } from "./database.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const NOW = "2026-11-26T03:00:00.000Z";
@@ -47,7 +48,7 @@ describe("an entry sent", () => {
     const row = await post(q.id);
     expect(row.state).toBe("sent");
     expect(row.books_ref).toMatch(/^fake-summary-/);
-    const request = JSON.parse(row.request ?? "{}");
+    const request = jsonColumn(row.request ?? "{}");
     expect(request).toMatchObject({
       reference: q.reference,
       currency: "AUD",
@@ -239,7 +240,7 @@ async function integrationsRetry(id: string) {
       actor: "human",
       user: b.admin,
       origin: { surface: "ui" },
-      db: createCrmDb(env.DB),
+      db: env.DB,
       integrations,
     },
   );
@@ -290,17 +291,15 @@ describe("one run", () => {
     }
     if (state === "unknown") {
       // A backlog of answers lost (none of them in the books): each is looked up first.
-      await env.DB.prepare(
-        "UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'queued'",
-      ).run();
+      await rawSql.run("UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'queued'");
     }
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     const result = await runAccounting({
-      db: createCrmDb(meter.db).query,
+      db: meter.db.query,
       integrations,
       clock: () => new Date(NOW),
     });
-    return { result, statements: meter.statements.length, rowsWritten: meter.rowsWritten };
+    return { result, statements: meter.statements.length };
   }
 
   it(`sends at most ${SENDS_PER_RUN} entries in a bounded number of statements, whatever the backlog`, async () => {
@@ -310,7 +309,7 @@ describe("one run", () => {
     expect(large.result).toMatchObject({ sent: SENDS_PER_RUN, more: true });
     // The same statements for 30 entries on file as for 200: the backlog adds none.
     expect(large.statements).toBe(small.statements);
-    // Three statements an entry and about a dozen a run: 86 on 2026-11-26, far inside D1's 1,000
+    // Three statements an entry and about a dozen a run: 86 on 2026-11-26, far inside 1,000
     // a Worker invocation (a run of look-ups adds two or three each, at most 25 of them).
     expect(small.statements).toBeLessThanOrEqual(100);
   }, 120_000);

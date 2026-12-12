@@ -2,7 +2,8 @@
 // adjudicator's, F1), who an order's email may go to (D2), the daily caps counted where a row is
 // claimed so concurrent runs cannot race past them, per mailbox with plus-tags folded and for the
 // organisation (D4), the log's retention and a Person's erase (D5).
-import { env } from "cloudflare:workers";
+
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +13,7 @@ import {
   purgeRoutineMail,
   routineOrderRecipient,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -36,17 +38,22 @@ beforeAll(async () => {
       },
     },
   };
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES (?, 'Mailer', ?, 0, ?, ?, 'member', 'extension')",
-  )
-    .bind(`extension:${EXT}`, `${EXT}@extensions.crm.invalid`, now, now)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES (?, 'Mailer', ?, false, ?, ?, 'member', 'extension')",
+    `extension:${EXT}`,
+    `${EXT}@extensions.crm.invalid`,
+    now,
+    now,
+  );
+  await rawSql.run(
     `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at)
      VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)`,
-  )
-    .bind(EXT, JSON.stringify(manifest), `extension:${EXT}`, now, now)
-    .run();
+    EXT,
+    JSON.stringify(manifest),
+    `extension:${EXT}`,
+    now,
+    now,
+  );
   await invokeByName(
     "routineMail.settings.update",
     { packs: { [EXT]: true }, orgDailyCap: 2_000 },
@@ -58,36 +65,34 @@ beforeAll(async () => {
 async function ready(recipient: string, key: string, extra: { claimed?: string } = {}) {
   const id = newId("routineMail");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_routine_mail (id, kind, message, extension_id, record_object, record_id,
        recipient, recipient_key, recipient_rule, automation_id, run_id, trigger_type,
        idempotency_key, routine, status, connection_id, subject, body, claimed_at, created_at, updated_at)
-     VALUES (?, ?, 'note', ?, ?, 'rec_1', ?, ?, 'person', ?, 'arn_1', 'record', ?, 1, ?, ?, 'Note',
+     VALUES (?, ?, 'note', ?, ?, 'rec_1', ?, ?, 'person', ?, 'arn_1', 'record', ?, true, ?, ?, 'Note',
        'A note.', ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      `${EXT}.note`,
-      EXT,
-      `${EXT}.visit`,
-      recipient,
-      key,
-      `${EXT}.a`,
-      `${id}:${unique("k")}`,
-      extra.claimed ? "sent" : "ready",
-      CONNECTION,
-      extra.claimed ?? null,
-      now,
-      now,
-    )
-    .run();
+    id,
+    `${EXT}.note`,
+    EXT,
+    `${EXT}.visit`,
+    recipient,
+    key,
+    `${EXT}.a`,
+    `${id}:${unique("k")}`,
+    extra.claimed ? "sent" : "ready",
+    CONNECTION,
+    extra.claimed ?? null,
+    now,
+    now,
+  );
   return id;
 }
 
 const routineOf = async (id: string) =>
-  (await env.DB.prepare("SELECT routine, held_reason FROM core_routine_mail WHERE id = ?")
-    .bind(id)
-    .first<{ routine: number; held_reason: string | null }>()) as {
+  (await rawSql.first<{ routine: number; held_reason: string | null }>(
+    "SELECT routine, held_reason FROM core_routine_mail WHERE id = ?",
+    id,
+  )) as {
     routine: number;
     held_reason: string | null;
   };
@@ -102,8 +107,8 @@ describe("the daily caps, counted when a row is claimed (D4)", () => {
     const racing = [await ready(key, key), await ready(key, key), await ready(key, key)];
     await Promise.all(racing.map((id) => claimRoutineMail(db.query, id, CONNECTION)));
     const after = await Promise.all(racing.map(routineOf));
-    expect(after.filter((r) => r.routine === 1)).toHaveLength(1);
-    expect(after.filter((r) => r.routine === 0).map((r) => r.held_reason)).toEqual([
+    expect(after.filter((r) => flag(r.routine))).toHaveLength(1);
+    expect(after.filter((r) => !flag(r.routine)).map((r) => r.held_reason)).toEqual([
       expect.stringMatching(/has had 20 routine emails today/),
       expect.stringMatching(/has had 20 routine emails today/),
     ]);
@@ -117,9 +122,9 @@ describe("the daily caps, counted when a row is claimed (D4)", () => {
       await claimRoutineMail(db.query, first, CONNECTION);
       await claimRoutineMail(db.query, second, CONNECTION);
       expect((await routineOf(second)).held_reason).toMatch(/the organisation has sent/);
-      const told = await env.DB.prepare(
+      const told = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key LIKE 'routine-mail.org-cap:%'",
-      ).first<{ n: number }>();
+      );
       expect(told?.n).toBeGreaterThan(0);
     } finally {
       await invokeByName("routineMail.settings.update", { orgDailyCap: 2_000 }, context(admin));
@@ -135,9 +140,7 @@ describe("the daily caps, counted when a row is claimed (D4)", () => {
     );
     try {
       expect(await claimRoutineMail(db.query, id, CONNECTION)).toBe("off");
-      const row = await env.DB.prepare("SELECT status, body FROM core_routine_mail WHERE id = ?")
-        .bind(id)
-        .first();
+      const row = await rawSql.first("SELECT status, body FROM core_routine_mail WHERE id = ?", id);
       expect(row).toEqual({ status: "off", body: null });
     } finally {
       await invokeByName(
@@ -164,11 +167,14 @@ describe("an order's address (D2)", () => {
     );
     const personId = (person as { id: string }).id;
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-    )
-      .bind(`cus_${unique("f")}`, personId, "verified@x.test", now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
+      `cus_${unique("f")}`,
+      personId,
+      "verified@x.test",
+      now,
+      now,
+    );
     expect(
       await routineOrderRecipient(db.query, {
         email: "free-typed@x.test",
@@ -182,11 +188,11 @@ describe("an order's address (D2)", () => {
 
 describe("who stands behind a write (the marks), and the adjudicator is not a person (F1)", () => {
   const markOf = async (id: string, field: string) =>
-    env.DB.prepare(
+    rawSql.first<{ standing: string }>(
       "SELECT standing FROM core_value_mark WHERE object_type = 'person' AND record_id = ? AND field = ?",
-    )
-      .bind(id, field)
-      .first<{ standing: string }>();
+      id,
+      field,
+    );
 
   it("a person's write is a person's; an AI's is an AI's; one a human approved is a person's; one the adjudicator approved is not", async () => {
     const person = (await invokeByName(
@@ -229,16 +235,17 @@ describe("the log's retention (D5)", () => {
   it("rows older than the retention setting are deleted; newer ones stay", async () => {
     const old = await ready(`${unique("old")}@x.test`, unique("ko"));
     const fresh = await ready(`${unique("new")}@x.test`, unique("kn"));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_routine_mail SET created_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(old)
-      .run();
+      old,
+    );
     await purgeRoutineMail(db.query, new Date().toISOString());
-    const left = await env.DB.prepare("SELECT id FROM core_routine_mail WHERE id IN (?, ?)")
-      .bind(old, fresh)
-      .all<{ id: string }>();
-    expect(left.results.map((r) => r.id)).toEqual([fresh]);
+    const left = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_routine_mail WHERE id IN (?, ?)",
+      old,
+      fresh,
+    );
+    expect(left.map((r) => r.id)).toEqual([fresh]);
   });
 
   it("a Person's erase deletes the rows about them, those sent to a guardian included", async () => {
@@ -250,15 +257,13 @@ describe("the log's retention (D5)", () => {
       id: string;
     };
     const id = await ready(`${unique("parent")}@x.test`, unique("kp"));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_routine_mail SET about_person_id = ?, recipient_rule = 'guardian' WHERE id = ?",
-    )
-      .bind(child.id, id)
-      .run();
+      child.id,
+      id,
+    );
     await invokeByName("person.erase", { id: child.id }, context(admin));
-    const row = await env.DB.prepare("SELECT id FROM core_routine_mail WHERE id = ?")
-      .bind(id)
-      .first();
+    const row = await rawSql.first("SELECT id FROM core_routine_mail WHERE id = ?", id);
     expect(row).toBeNull();
   });
 });

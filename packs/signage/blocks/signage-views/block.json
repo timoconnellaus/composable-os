@@ -1,0 +1,17 @@
+{
+  "name": "signage-views",
+  "pack": "signage",
+  "skin": "web",
+  "operations": [
+    "x.signage.homeView",
+    "x.signage.messageView",
+    "x.signage.timerView",
+    "x.signage.slidesView",
+    "x.signage.idleView"
+  ],
+  "files": ["views.tsx", "LICENSE"],
+  "dependsOn": ["ui-wall"],
+  "packages": {
+    "@composable-os/pack-signage": "*"
+  }
+}

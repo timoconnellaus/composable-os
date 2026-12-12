@@ -12,9 +12,10 @@
 // and two reads at once, record each once; (c) a recorded payout cannot be changed by any write
 // path, and a provider correction (a failure after arrival) becomes a new entry; (d) a payout
 // dated in a closed month does not change it: it is counted, late, in the next.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invokeByName, newId, runPayoutsDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { type DoublePayout, payoutsDouble } from "./payouts-double.ts";
 
@@ -57,28 +58,36 @@ async function refusal(promise: Promise<unknown>) {
 const sync = (now: string) => runPayoutsDue(db, { integrations, clock: at(now) });
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 async function order(total: number, paid: number, refunded = 0): Promise<string> {
   const id = newId("order");
   const now = "2026-04-01T00:00:00.000Z";
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, email, currency, total, paid, refunded, state, placed_as,
        created_at, updated_at) VALUES (?, NULL, ?, ?, ?, ?, 'paid', 'public', ?, ?)`,
-  )
-    .bind(id, CURRENCY, total, paid, refunded, now, now)
-    .run();
-  await env.DB.prepare(
+    id,
+    CURRENCY,
+    total,
+    paid,
+    refunded,
+    now,
+    now,
+  );
+  await rawSql.run(
     `INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity,
        unit_price, line_total, created_at) VALUES (?, ?, 1, 'x_goods', 'rec_goods', 'Mat', 1, ?, ?, ?)`,
-  )
-    .bind(newId("orderLine"), id, total, total, now)
-    .run();
+    newId("orderLine"),
+    id,
+    total,
+    total,
+    now,
+  );
   return id;
 }
 
@@ -90,12 +99,17 @@ async function payment(
   receivedAt: string,
   outcome = "applied",
 ) {
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
        payment_ref, received_at) VALUES ('fake', ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(event, orderId, amount, CURRENCY, outcome, ref, receivedAt)
-    .run();
+    event,
+    orderId,
+    amount,
+    CURRENCY,
+    outcome,
+    ref,
+    receivedAt,
+  );
 }
 
 async function refund(
@@ -106,12 +120,18 @@ async function refund(
   at: string,
 ) {
   const id = newId("refund");
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_refund (id, order_id, provider, payment_ref, amount, currency, status,
        provider_refund_ref, confirmed_at, created_at) VALUES (?, ?, 'fake', ?, ?, ?, 'confirmed', ?, ?, ?)`,
-  )
-    .bind(id, orderId, paymentRef, amount, CURRENCY, ref, at, at)
-    .run();
+    id,
+    orderId,
+    paymentRef,
+    amount,
+    CURRENCY,
+    ref,
+    at,
+    at,
+  );
   return id;
 }
 
@@ -166,14 +186,15 @@ beforeAll(async () => {
   refundR2 = await refund(o2, "fre_r2", "fpi_a2", 2000, "2026-04-12T01:00:00.000Z");
   // A bank transfer recorded by hand: the provider never sees it.
   const o3 = await order(3000, 3000);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
        received_at, method, recorded_kind, recorded_by, received_on)
      VALUES ('host', 'rec_1', ?, 3000, ?, 'applied', '2026-04-11T01:00:00.000Z', 'recorded',
        'transfer', ?, '2026-04-11')`,
-  )
-    .bind(o3, CURRENCY, admin.id)
-    .run();
+    o3,
+    CURRENCY,
+    admin.id,
+  );
   // Paid after the order had closed, never honoured: not a sale, but the provider pays it out.
   const o5 = await order(1500, 0);
   await payment(o5, "evt_late", "fpi_late", 1500, "2026-04-12T02:00:00.000Z", "late");
@@ -207,9 +228,7 @@ beforeAll(async () => {
 });
 
 async function count(table: string): Promise<number> {
-  return (
-    (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`))?.n ?? 0;
 }
 
 describe("reading payouts (proof b: once each, however often and however many at once)", () => {
@@ -222,16 +241,15 @@ describe("reading payouts (proof b: once each, however often and however many at
     expect(await count("core_payout_sync")).toBe(1);
     // The payout still in transit is not recorded until it arrives.
     const refs = (
-      await env.DB.prepare("SELECT ref FROM core_payout ORDER BY arrival_date").all<{
+      await rawSql.all<{
         ref: string;
-      }>()
-    ).results.map((r) => r.ref);
+      }>("SELECT ref FROM core_payout ORDER BY arrival_date")
+    ).map((r) => r.ref);
     expect(refs).toEqual([p1.ref, p2.ref, p3.ref]);
-    const recorded = await env.DB.prepare(
+    const recorded = await rawSql.first(
       "SELECT amount, line_count, lines_net, arrival_date FROM core_payout WHERE ref = ?",
-    )
-      .bind(p1.ref)
-      .first();
+      p1.ref,
+    );
     expect(recorded).toEqual({
       amount: 16553,
       line_count: 7,
@@ -253,19 +271,17 @@ describe("reading payouts (proof b: once each, however often and however many at
   });
 
   it("a payout whose lines do not sum to it tells those who may close the books, once", async () => {
-    const rows = (
-      await env.DB.prepare(
-        "SELECT user_id FROM core_notifications WHERE dedupe_key LIKE 'finance.payout_mismatch:%'",
-      ).all<{ user_id: string }>()
-    ).results;
+    const rows = await rawSql.all<{ user_id: string }>(
+      "SELECT user_id FROM core_notifications WHERE dedupe_key LIKE 'finance.payout_mismatch:%'",
+    );
     // Admins only here: one notification each, for the one payout that does not sum (P2).
     expect(rows.filter((r) => r.user_id === admin.id)).toHaveLength(1);
     expect(rows.some((r) => r.user_id === member.id)).toBe(false);
     const keys = (
-      await env.DB.prepare(
+      await rawSql.all<{ k: string }>(
         "SELECT DISTINCT dedupe_key AS k FROM core_notifications WHERE dedupe_key LIKE 'finance.payout_mismatch:%'",
-      ).all<{ k: string }>()
-    ).results.map((r) => r.k);
+      )
+    ).map((r) => r.k);
     expect(keys).toEqual([`finance.payout_mismatch:fake:${p2.ref}`]);
   });
 });
@@ -333,12 +349,12 @@ describe("the Payouts report (proof a: every line matched or listed, every payme
   it("every provider payment and refund is in exactly one payout, or not yet paid out", async () => {
     // Every one the books counted: the payments applied or honoured, the refunds confirmed.
     const all = (
-      await env.DB.prepare(
-        `SELECT provider || ':' || event_id AS id FROM core_order_payment WHERE method = 'provider'
-           AND (outcome = 'applied' OR resolved IS 'honoured')
-         UNION ALL SELECT id FROM core_order_refund WHERE method = 'provider' AND status = 'confirmed'`,
-      ).all<{ id: string }>()
-    ).results
+      await rawSql.all<{
+        id: string;
+      }>(`SELECT provider || ':' || event_id AS id FROM core_order_payment WHERE method = 'provider'
+           AND (outcome = 'applied' OR resolved IS NOT DISTINCT FROM 'honoured')
+         UNION ALL SELECT id FROM core_order_refund WHERE method = 'provider' AND status = 'confirmed'`)
+    )
       .map((x) => x.id)
       .sort();
     for (const [month, now] of [
@@ -400,15 +416,13 @@ describe("closing April: one payout entry per payout, each balanced", () => {
     // A closed version keeps each payout and the lines that matched nothing; a matched line is
     // read again from the line table (ADR 0793), so a month's rows grow with its exceptions.
     const kept = (
-      await env.DB.prepare(
-        `SELECT json_extract(r.data, '$.type') AS t, json_extract(r.data, '$.matched') AS m
-         FROM core_finance_row r JOIN core_finance_period p ON p.id = r.period_id
-         WHERE p.month = '2026-04' AND r.report = 'payouts'`,
-      ).all<{ t: string; m: number | null }>()
-    ).results;
-    expect(kept.filter((k) => k.t === "line" && k.m === 1)).toEqual([]);
+      await rawSql.all<{ data: unknown }>(`SELECT r.data FROM core_finance_row r
+         JOIN core_finance_period p ON p.id = r.period_id
+         WHERE p.month = '2026-04' AND r.report = 'payouts'`)
+    ).map((r) => jsonColumn<{ type: string; matched?: boolean }>(r.data));
+    expect(kept.filter((k) => k.type === "line" && k.matched === true)).toEqual([]);
     // P1's late payment, its direct charge, dispute and adjustment; P2's adjustment.
-    expect(kept.filter((k) => k.t === "line")).toHaveLength(5);
+    expect(kept.filter((k) => k.type === "line")).toHaveLength(5);
     // The closed report is the preview as it was.
     const closed = await report({ month: "2026-04" });
     expect(closed.preview).toBe(false);
@@ -431,29 +445,27 @@ describe("a recorded payout never changes (proof c)", () => {
     const tries = [
       "UPDATE core_payout SET amount = 1 WHERE ref = ?1",
       "DELETE FROM core_payout WHERE ref = ?1",
-      "INSERT OR REPLACE INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', 1, 0, 0, 'x', 'x')",
-      "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', 1, 7, 16553, 'x', 'x') ON CONFLICT (provider, ref) DO UPDATE SET amount = 1",
-      "UPDATE OR REPLACE core_payout SET amount = 1 WHERE ref = ?1",
+      "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', true, 0, 0, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z') ON CONFLICT (provider, ref) DO UPDATE SET amount = excluded.amount, line_count = excluded.line_count, lines_net = excluded.lines_net",
+      "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', true, 7, 16553, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z') ON CONFLICT (provider, ref) DO UPDATE SET amount = 1",
+      "UPDATE core_payout SET amount = 1 WHERE ref = ?1",
       "UPDATE core_payout_line SET amount = 1 WHERE payout_ref = ?1",
       "DELETE FROM core_payout_line WHERE payout_ref = ?1",
-      "UPDATE OR REPLACE core_payout_line SET fee = 0 WHERE payout_ref = ?1",
-      "INSERT OR REPLACE INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) SELECT provider, ref, payout_ref, kind, 1, 0, currency, occurred_at FROM core_payout_line WHERE payout_ref = ?1",
+      "UPDATE core_payout_line SET fee = 0 WHERE payout_ref = ?1",
+      "INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) SELECT provider, ref, payout_ref, kind, 1, 0, currency, occurred_at FROM core_payout_line WHERE payout_ref = ?1 ON CONFLICT (provider, ref) DO UPDATE SET amount = excluded.amount, fee = excluded.fee",
       // A new line onto a payout already recorded.
-      "INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) VALUES ('fake', 'ftx_new', ?1, 'adjustment', 5, 0, 'NZD', 'x')",
+      "INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) VALUES ('fake', 'ftx_new', ?1, 'adjustment', 5, 0, 'NZD', '2026-04-15T00:00:00.000Z')",
     ];
     for (const q of tries) {
-      await expect(env.DB.prepare(q).bind(p1.ref).run(), q).rejects.toThrow(/core_payout_fixed/);
+      await expect(rawSql.run(q, p1.ref), q).rejects.toThrow(/core_payout_fixed/);
     }
     // A payout whose lines are not those read for it is refused too.
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', 'fpo_made_up', 100, 'NZD', '2026-04-15', 'paid', 1, 1, 100, 'x', 'x')",
-      ).run(),
+      rawSql.run(
+        "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', 'fpo_made_up', 100, 'NZD', '2026-04-15', 'paid', true, 1, 100, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z')",
+      ),
     ).rejects.toThrow(/core_payout_fixed/);
     expect(
-      await env.DB.prepare("SELECT amount, lines_net FROM core_payout WHERE ref = ?")
-        .bind(p1.ref)
-        .first(),
+      await rawSql.first("SELECT amount, lines_net FROM core_payout WHERE ref = ?", p1.ref),
     ).toEqual({ amount: 16553, lines_net: 16553 });
   });
 
@@ -462,9 +474,9 @@ describe("a recorded payout never changes (proof c)", () => {
     const provider = double.payouts.find((p) => p.ref === p2.ref) as DoublePayout;
     provider.amount = 999_999;
     await sync(MAY7);
-    expect(
-      await env.DB.prepare("SELECT amount FROM core_payout WHERE ref = ?").bind(p2.ref).first(),
-    ).toEqual({ amount: 400 });
+    expect(await rawSql.first("SELECT amount FROM core_payout WHERE ref = ?", p2.ref)).toEqual({
+      amount: 400,
+    });
     provider.amount = 400;
   });
 });
@@ -484,9 +496,7 @@ describe("after April closed (proof d, and a correction as a new entry)", () => 
     await sync("2026-05-09T00:00:00.000Z");
     expect(await count("core_payout_failure")).toBe(1);
     expect(
-      await env.DB.prepare("SELECT date FROM core_payout_failure WHERE payout_ref = ?")
-        .bind(p3.ref)
-        .first(),
+      await rawSql.first("SELECT date FROM core_payout_failure WHERE payout_ref = ?", p3.ref),
     ).toEqual({ date: "2026-05-08" });
 
     const april = await report({ month: "2026-04" }, JUNE);
@@ -541,9 +551,7 @@ describe("after April closed (proof d, and a correction as a new entry)", () => 
     expect(againApril.entries).toEqual(aprilEntries.entries);
     // And the recorded payout itself never changed.
     expect(
-      await env.DB.prepare("SELECT amount, status FROM core_payout WHERE ref = ?")
-        .bind(p3.ref)
-        .first(),
+      await rawSql.first("SELECT amount, status FROM core_payout WHERE ref = ?", p3.ref),
     ).toEqual({ amount: 6847, status: "paid" });
   });
 });

@@ -22,6 +22,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { atLocal } from "./at-local.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -82,11 +83,15 @@ async function account(name: string, role: "member" | "viewer"): Promise<ActingU
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 async function teamMember(name: string): Promise<ActingUser> {
@@ -131,13 +136,11 @@ const local = (ms: number) => {
 const localDate = (ms: number) => local(ms).slice(0, 10);
 
 async function noticesFor(user: ActingUser, since: string) {
-  return (
-    await env.DB.prepare(
-      "SELECT title, body FROM core_notifications WHERE user_id = ? AND created_at >= ? ORDER BY created_at",
-    )
-      .bind(user.id, since)
-      .all<{ title: string; body: string | null }>()
-  ).results;
+  return await rawSql.all<{ title: string; body: string | null }>(
+    "SELECT title, body FROM core_notifications WHERE user_id = ? AND created_at >= ? ORDER BY created_at",
+    user.id,
+    since,
+  );
 }
 /** What refused a call: the host operation's rule and code, through the tool that asked it. */
 async function refused(call: Promise<unknown>): Promise<{ code: string; rule: unknown }> {
@@ -559,9 +562,9 @@ describe("a person's own at the screen", () => {
   });
 
   it("no note, why or amount reaches the audit log", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ input: string | null; result: string | null }>(
       "SELECT input, result FROM core_audit WHERE operation LIKE 'x.rostering.%' OR operation LIKE 'staffing.time.%' OR operation LIKE 'staffing.leave.%'",
-    ).all<{ input: string | null; result: string | null }>();
+    );
     expect(results.length).toBeGreaterThan(0);
     const text = results.map((r) => `${r.input} ${r.result}`).join("\n");
     for (const secret of [

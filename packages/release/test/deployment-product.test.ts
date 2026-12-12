@@ -4,12 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   CloudflareClient,
   type DeploymentState,
-  d1ApiMigrations,
   fetchReleaseManifest,
   getRelease,
   installRelease,
   openBundle,
-  readDeploymentState,
   releaseAssetNames,
   runRollback,
   runUpdate,
@@ -19,8 +17,9 @@ import {
   FakeCloudflare,
   FakeGitHub,
   FIXTURE_PRODUCT_DEFINITION,
+  memoryDeployment,
+  testPostgres,
 } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
 
 const ACCOUNT = "acc0000000000000000000000000test";
 
@@ -38,7 +37,7 @@ const OTHER = {
 };
 
 async function installed() {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",
@@ -57,38 +56,39 @@ async function installed() {
     vars: {},
     resources: {},
   };
-  const result = await installRelease({
+  const database = memoryDeployment();
+  await installRelease({
     api,
     bundle,
     state,
     secrets: { "demo-app": { BETTER_AUTH_SECRET: "x".repeat(64) } },
+    postgres: testPostgres(database),
   });
-  const databaseId = result.state.resources["D1_ID(demo)"] as string;
-  return { cf, api, bundle, databaseId };
+  return { cf, api, bundle, database };
 }
 
 describe("a deployment's product", () => {
   it("is recorded by an install and kept by an update", async () => {
-    const { api, bundle, databaseId } = await installed();
-    const state = (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState;
+    const { api, bundle, database } = await installed();
+    const state = (await database.readState()) as DeploymentState;
     expect(state.product).toBe("demo");
     const target = await openBundle((await buildFixtureRelease({ version: "1.1.0" })).bundle);
     const outcome = await runUpdate({
       api,
       state,
-      databaseId,
+      database,
+      backupTaken: true,
       target,
       previous: async () => bundle,
-      migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
       smoke: async () => {},
     });
     expect(outcome.status, outcome.error).toBe("succeeded");
-    expect((await readDeploymentState(api, ACCOUNT, databaseId))?.product).toBe("demo");
+    expect((await database.readState())?.product).toBe("demo");
   });
 
   it("refuses an update, a rollback and an install from another product's release, changing nothing", async () => {
-    const { cf, api, bundle, databaseId } = await installed();
-    const state = (await readDeploymentState(api, ACCOUNT, databaseId)) as DeploymentState;
+    const { cf, api, bundle, database } = await installed();
+    const state = (await database.readState()) as DeploymentState;
     const other = await openBundle(
       (await buildFixtureRelease({ version: "1.1.0", product: OTHER })).bundle,
     );
@@ -98,22 +98,22 @@ describe("a deployment's product", () => {
       runUpdate({
         api,
         state,
-        databaseId,
+        database,
+        backupTaken: true,
         target: other,
         previous: async () => bundle,
-        migrations: d1ApiMigrations(api, ACCOUNT, databaseId),
         smoke: async () => {},
       }),
     ).rejects.toThrow(/runs demo's release, not other's/);
-    await expect(
-      runRollback({ api, state, databaseId, previous: other, bookmark: null }),
-    ).rejects.toThrow(/not other's/);
-    await expect(installRelease({ api, bundle: other, state, secrets: {} })).rejects.toThrow(
+    await expect(runRollback({ api, state, database, previous: other })).rejects.toThrow(
       /not other's/,
     );
+    await expect(
+      installRelease({ api, bundle: other, state, secrets: {}, postgres: testPostgres() }),
+    ).rejects.toThrow(/not other's/);
     expect(writes()).toBe(before);
     expect([...cf.scripts.keys()].filter((n) => n.startsWith("other"))).toEqual([]);
-    expect([...cf.d1.values()].map((d) => d.name)).toEqual(["demo"]);
+    expect([...cf.hyperdrive.values()].map((d) => d.name)).toEqual(["demo"]);
   });
 });
 

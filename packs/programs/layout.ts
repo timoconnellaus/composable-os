@@ -8,10 +8,14 @@
 // An item is for everyone (`kind: "all"`: one or more bank exercises done together) or has
 // levels (`kind: "levels"`: up to five, possibly sparse, each one exercise, several done
 // together, or alternatives), and an item with levels may also have exercises for everyone
-// beside them (a hold everyone does after the level they took). Each exercise is a bank exercise (a ref the host checks is a live
-// `programs.exercise`) with typed sets (reps, time or a hold, with load, tempo and rest) and a
-// free-text note in the coach's words. A note on a session, block or item is for coaches only
-// unless marked `members: true`; the host removes the others from what a member reads.
+// beside them (a hold everyone does after the level they took). Each exercise is a bank exercise
+// (a ref the host checks is a live `programs.exercise`) with typed sets (reps, time or a hold,
+// with load in kilograms or as a percentage of the person's one-rep max, tempo and rest), a
+// free-text note in the coach's words, and optionally its target as
+// the coach writes it (8-12 sec, legs as straight as possible), shown as written. An item may have
+// a name (L sit to planche); a block its rounds and its loading as the coach writes them. A note
+// on a session, block, item or level is for coaches only unless marked `members: true`; the host
+// removes the others from what a member reads.
 //
 // A generated session carries its own slice of the layout (SESSION_PLAN_SCHEMA): the session
 // node and the definitions it uses, so a session is read in one record and keeps the version it
@@ -30,6 +34,16 @@ const LOAD = {
   step: 0.25,
   optional: true,
   description: "Kilograms, added to the body",
+} as const;
+const PERCENT = {
+  type: "number",
+  min: 30,
+  max: 110,
+  step: 0.5,
+  optional: true,
+  description:
+    "The load as a percentage of the person's one-rep max on the exercise, instead of or beside " +
+    "the kilograms: 70",
 } as const;
 const TEMPO = {
   type: "text",
@@ -67,6 +81,7 @@ const SET: DocumentUnionNode = {
           description: "The top of a range: 8 to 12",
         },
         load: LOAD,
+        percent: PERCENT,
         tempo: TEMPO,
         rest: REST,
       },
@@ -76,6 +91,7 @@ const SET: DocumentUnionNode = {
       fields: {
         seconds: { type: "number", min: 1, max: 7200, integer: true },
         load: LOAD,
+        percent: PERCENT,
         rest: REST,
       },
     },
@@ -92,6 +108,7 @@ const SET: DocumentUnionNode = {
           description: "Holds in the set (one when left out)",
         },
         load: LOAD,
+        percent: PERCENT,
         rest: REST,
       },
     },
@@ -109,6 +126,16 @@ const PRESCRIPTION: DocumentObjectNode = {
       max: 300,
       optional: true,
       description: "The coach's wording beside the numbers: legs as straight as possible",
+    },
+    rx: {
+      type: "text",
+      max: 160,
+      optional: true,
+      description:
+        "The prescription as the coach writes it, shown as written on the wall and to members: " +
+        "8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets " +
+        "stay the numbers a set is logged against. Empty: no target shown here (a level that is " +
+        "only a choice of set-up, the movement's own target applying).",
     },
   },
 };
@@ -148,6 +175,7 @@ const LEVEL: DocumentUnionNode = {
       fields: {
         level: { type: "number", min: 1, max: 5, integer: true },
         exercise: { type: "use", def: "prescription" },
+        notes: NOTES,
       },
     },
     together: {
@@ -155,6 +183,7 @@ const LEVEL: DocumentUnionNode = {
       fields: {
         level: { type: "number", min: 1, max: 5, integer: true },
         exercises: EXERCISES(2),
+        notes: NOTES,
       },
     },
     alternatives: {
@@ -162,6 +191,7 @@ const LEVEL: DocumentUnionNode = {
       fields: {
         level: { type: "number", min: 1, max: 5, integer: true },
         exercises: EXERCISES(2),
+        notes: NOTES,
       },
     },
   },
@@ -176,6 +206,12 @@ const ITEM: DocumentUnionNode = {
       description: "For everyone: one exercise, or several done together",
       fields: {
         label: { type: "text", min: 1, max: 6 },
+        name: {
+          type: "text",
+          max: 80,
+          optional: true,
+          description: "The movement's name, shown above it: L sit to planche",
+        },
         exercises: EXERCISES(1),
         notes: NOTES,
       },
@@ -186,6 +222,12 @@ const ITEM: DocumentUnionNode = {
         "Up to five levels, possibly sparse (only 1 and 5), and optionally exercises for everyone",
       fields: {
         label: { type: "text", min: 1, max: 6 },
+        name: {
+          type: "text",
+          max: 80,
+          optional: true,
+          description: "The movement's name, shown above it: L sit to planche",
+        },
         exercises: {
           ...EXERCISES(1),
           optional: true,
@@ -211,10 +253,20 @@ const BLOCK: DocumentObjectNode = {
     rounds: { type: "number", min: 1, max: 50, integer: true, optional: true },
     roundsText: {
       type: "text",
-      min: 1,
-      max: 80,
+      max: 160,
       optional: true,
-      description: "The rounds as the coach wrote them, shown to members: Approx 4-7 rounds",
+      description:
+        "The rounds as the coach writes them, shown as written: Approx 4-7 rounds, 1-3 rounds " +
+        "depending on time. `rounds` stays the number a set is counted against.",
+    },
+    loading: {
+      type: "text",
+      max: 600,
+      multiline: true,
+      optional: true,
+      description:
+        "How the load or reps change across the rounds, shown to everyone: Pyramid loading: " +
+        "Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 3 reps",
     },
     items: { type: "array", min: 1, max: 12, unique: "label", of: { type: "use", def: "item" } },
     notes: NOTES,
@@ -303,28 +355,45 @@ export type SetTarget =
       reps: number;
       repsMax?: number;
       load?: number;
+      /** The load as a percentage of the person's one-rep max. */
+      percent?: number;
       tempo?: string;
       rest?: number;
     }
-  | { kind: "time"; seconds: number; load?: number; rest?: number }
-  | { kind: "hold"; seconds: number; holds?: number; load?: number; rest?: number };
+  | { kind: "time"; seconds: number; load?: number; percent?: number; rest?: number }
+  | {
+      kind: "hold";
+      seconds: number;
+      holds?: number;
+      load?: number;
+      percent?: number;
+      rest?: number;
+    };
 export interface Prescription {
   exercise: string;
   sets: SetTarget[];
   note?: string;
+  /** The prescription as written, shown as written. */
+  rx?: string;
 }
 export interface Note {
   text: string;
   members?: boolean;
 }
 export type Level =
-  | { mode: "one"; level: number; exercise: Prescription }
-  | { mode: "together" | "alternatives"; level: number; exercises: Prescription[] };
+  | { mode: "one"; level: number; exercise: Prescription; notes?: Note[] }
+  | {
+      mode: "together" | "alternatives";
+      level: number;
+      exercises: Prescription[];
+      notes?: Note[];
+    };
 export type Item =
-  | { kind: "all"; label: string; exercises: Prescription[]; notes?: Note[] }
+  | { kind: "all"; label: string; name?: string; exercises: Prescription[]; notes?: Note[] }
   | {
       kind: "levels";
       label: string;
+      name?: string;
       /** Done by everyone beside the levels. */
       exercises?: Prescription[];
       levels: Level[];
@@ -333,8 +402,8 @@ export type Item =
 export interface Block {
   label: string;
   rounds?: number;
-  /** The rounds as written ("Approx 4-7 rounds"), shown instead of the number when there is one. */
   roundsText?: string;
+  loading?: string;
   items: Item[];
   notes?: Note[];
 }

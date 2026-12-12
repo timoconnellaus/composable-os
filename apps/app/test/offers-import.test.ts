@@ -18,7 +18,6 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -34,10 +33,11 @@ import {
 import courses from "../../../packs/courses/index.ts";
 import { handleApi } from "../src/server/http/api.ts";
 import { boundTestEnv } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const fetcher = (async (input: string, init?: RequestInit) =>
   (await handleApi(new Request(input, init), hostEnv)) ??
   new Response("Not found", { status: 404 })) as unknown as typeof fetch;
@@ -71,11 +71,10 @@ const csv = () =>
   ].join("\n");
 
 async function offers() {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ email: string; person_id: string; free_until: string }>(
     "SELECT email, person_id, free_until FROM core_subscription_offer WHERE email LIKE ? ORDER BY email",
-  )
-    .bind(`%-${tag}@moving.test`)
-    .all<{ email: string; person_id: string; free_until: string }>();
+    `%-${tag}@moving.test`,
+  );
   return results;
 }
 
@@ -110,11 +109,14 @@ beforeAll(async () => {
     );
     const customerId = `cus_${who}${tag}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-    )
-      .bind(customerId, person.id, email(who), now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+      customerId,
+      person.id,
+      email(who),
+      now,
+      now,
+    );
     people[who] = { kind: "customer", customerId, personId: person.id };
   }
 });
@@ -143,14 +145,15 @@ describe("cos subscriptions offers import, against the real host", () => {
       [email("ben"), people.ben?.personId],
     ]);
     // Nobody was created for eve.
-    const eve = await env.DB.prepare("SELECT count(*) AS n FROM core_person_emails WHERE email = ?")
-      .bind(email("eve"))
-      .first<{ n: number }>();
+    const eve = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_person_emails WHERE email = ?",
+      email("eve"),
+    );
     expect(Number(eve?.n)).toBe(0);
     // Done as the person who signed in, a human.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ actor: string; user_id: string }>(
       "SELECT actor, user_id FROM core_audit WHERE operation = 'subscription.offer.import' ORDER BY at DESC LIMIT 1",
-    ).first<{ actor: string; user_id: string }>();
+    );
     expect(audit).toEqual({ actor: "human", user_id: admin.id });
 
     const again = await runOffersImport(file, host, { plan, dryRun: false, invite: false });

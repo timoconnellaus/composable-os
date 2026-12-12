@@ -1,0 +1,16 @@
+{
+  "name": "ui-today",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "today.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-badge",
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {}
+}

@@ -25,19 +25,22 @@ A release is one reproducible bundle of every Worker, the migrations and every p
 manifest and SHA256SUMS, verified against its build attestation before anything is deployed. The
 deploy engine works over the Cloudflare API, with no wrangler
 ([ADR 0163](../adr/0163-deploy-engine-over-the-cloudflare-api.md),
-[ADR 0165](../adr/0165-installer-cli-and-deployment-state.md)). An upgrade runs a preflight,
-bookmarks the database, migrates, creates any resource the new release adds (as an install
-does, with the same code), switches every Worker and smoke-checks, and rolls back on failure.
+[ADR 0165](../adr/0165-installer-cli-and-deployment-state.md)). An upgrade asks for the
+admin's word that the database provider's backup was taken, runs a preflight, migrates in one
+transaction (a failed migration changes nothing), creates any resource the new release adds (as an
+install does, with the same code), switches every Worker and smoke-checks, and redeploys the
+previous release on failure.
 
 ## Where it runs
 
-A first install may give a location hint for its database and buckets
-([ADR 0580](../adr/0580-a-location-hint-on-new-installs.md)). Where a client's product is hosted
+Every install brings a Postgres database (Neon, or any other the Workers can reach), whose region
+is the provider's; the Workers that reach it are placed beside it. A first install may give a
+location hint for its buckets ([ADR 0580](../adr/0580-a-location-hint-on-new-installs.md)). Where a client's product is hosted
 is decided per client ([ADR 0610](../adr/0610-three-homes-for-a-client-hosted-by-default.md)).
 
 ## A host of many clients
 
-One deployment can serve many clients, each with a database of its own
+One deployment can serve many clients, each with a schema of its own in one Postgres database
 ([ADR 0611](../adr/0611-one-host-a-database-per-client.md)). The operator runs it with `cos fleet`
 and `cos client` ([ADR 0618](../adr/0618-the-operators-commands-for-a-host-of-many-clients.md);
 the steps are in [docs/deploying.md](../deploying.md), "A host of many clients"):
@@ -48,10 +51,10 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   the CRM's.
 - `cos fleet keys` makes the deployment's keys file once; `cos fleet install` installs the host,
   its registry and the operator's Worker; `cos fleet upgrade` takes a release across every client,
-  staging first, and creates any resource the release adds before its upload. A single-client
-  deployment's preview database (`DRAFT_DB`) is not a fleet's: a client's preview copy is a second
-  `ClientDb` there.
-- `cos client add` gives a client its database and hostnames with no Worker upload, and the
+  staging first, after a backup of the database (`--backup-taken`), and creates any resource the
+  release adds before its upload. A client's builder preview copy is a second schema beside its
+  own.
+- `cos client add` gives a client its schema and hostnames with no Worker upload, and the
   product its required `--product <id>` names (`gym`, `crm`), with any additions (`--add
   <pack>`): its packs are the product's and the additions, derived at every request; `pause`,
   `resume`, `secret`, `export`, `import` and `remove` follow it through its life.

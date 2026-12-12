@@ -118,3 +118,10 @@ handful.
   matched through their record links and redacted like any other. `retention.test.ts` covers
   both.
 - Email bodies (cost audit U1) are the next large source of growth. They are out of scope here.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The database is Postgres, which has no 10 GB cap of its own; the host keeps 10 GB as its default cap
+and the same retention. The size is `size()`, the sum of `pg_total_relation_size` over the schema's
+tables, not D1's `meta.size_after`. D1's 2 MB value limit no longer binds, and the bounds set from
+it stay in the code.

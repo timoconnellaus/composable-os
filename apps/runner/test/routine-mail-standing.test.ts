@@ -12,6 +12,7 @@ import { env } from "cloudflare:workers";
 import { type ActingUser, invokeByName } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runRow } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { context, createAdmin, install, unique } from "./helpers.ts";
 
 const EXT = unique("stand").slice(0, 20).toLowerCase();
@@ -135,11 +136,12 @@ const op = <T>(name: string, input: unknown) =>
   invokeByName(name, input, context(admin)) as Promise<T>;
 const markOf = async (id: string, field: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ standing: string }>(
       "SELECT standing FROM core_value_mark WHERE object_type = ? AND record_id = ? AND field = ?",
+      ITEM,
+      id,
+      field,
     )
-      .bind(ITEM, id, field)
-      .first<{ standing: string }>()
   )?.standing ?? null;
 
 beforeAll(async () => {
@@ -228,11 +230,11 @@ describe("an automation authored in the app (the third review, 5)", { timeout: 9
     const [instance] = await introspector.get();
     await instance?.waitForStatus("complete");
     expect((await runRow(runIds[0] as string)).status).toBe("completed");
-    const made = await env.DB.prepare(
+    const made = await rawSql.first<{ record_id: string }>(
       "SELECT record_id FROM core_value_mark WHERE object_type = ? AND field = 'name' AND record_id <> ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(ITEM, item.id)
-      .first<{ record_id: string }>();
+      ITEM,
+      item.id,
+    );
     expect(made).toBeTruthy();
     expect(await markOf(made?.record_id as string, "$created")).toBe("ai");
     expect(await markOf(made?.record_id as string, "name")).toBe("ai");

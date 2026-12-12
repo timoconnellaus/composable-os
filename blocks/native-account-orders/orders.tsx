@@ -148,7 +148,12 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.surface,
   },
   line: { flexDirection: "row", justifyContent: "space-between", gap: theme.space.sm },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.text },
-  muted: { fontSize: theme.font.small, color: theme.color.muted },
+  heading: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  muted: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
 });

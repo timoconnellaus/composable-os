@@ -3,12 +3,13 @@
 // without it and turns on when that pack is installed (its fields, tool, view and permission go
 // live); disabling that pack hides the part and keeps its data, enabling it shows them again; a
 // pack installed after the one it needs has the part at once; a switchable part is on only while
-// the product turns it on. Real D1 and Worker Loader, through extension.install, extension.disable
+// the product turns it on. Real Postgres and Worker Loader, through extension.install, extension.disable
 // and extension.enable.
-import { env } from "cloudflare:workers";
 import type { ActingUser, ExtensionHost } from "@composable-os/core";
 import { invokeByName } from "@composable-os/core";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { db, rawSql } from "./database.ts";
 import { call, context, createAdmin, extensionRow, host, install, refusal } from "./helpers.ts";
 
 /** The pack the part needs (as Programs is for Courses' session lessons). */
@@ -89,13 +90,13 @@ beforeAll(async () => {
 
 async function live(id: string) {
   const row = await extensionRow(id);
-  const manifest = JSON.parse(row.manifest) as {
+  const manifest = jsonColumn(row.manifest) as {
     tools: Record<string, unknown>;
     views: Record<string, unknown>;
     objects: Record<string, { fields: Record<string, unknown> }>;
     permissions: { read: string[] };
   };
-  return { row, manifest, partsOn: JSON.parse(row.parts_on) as string[] };
+  return { row, manifest, partsOn: jsonColumn(row.parts_on) as string[] };
 }
 
 async function noteValues(object: string, id: string): Promise<Record<string, unknown>> {
@@ -104,12 +105,13 @@ async function noteValues(object: string, id: string): Promise<Record<string, un
 }
 
 async function column(table: string, id: string, name: string): Promise<unknown> {
-  const columns = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-  const found = columns.results.find((c) => c.name === name || c.name.endsWith(name));
+  const columns = await tableColumns(db, table);
+  const found = columns.find((c) => c === name || c.endsWith(name));
   if (!found) return undefined;
-  const row = await env.DB.prepare(`SELECT "${found.name}" AS v FROM ${table} WHERE id = ?`)
-    .bind(id)
-    .first<{ v: unknown }>();
+  const row = await rawSql.first<{ v: unknown }>(
+    `SELECT "${found}" AS v FROM ${table} WHERE id = ?`,
+    id,
+  );
   return row?.v;
 }
 
@@ -122,7 +124,7 @@ describe("a part that needs another pack (stage 78 step 5)", () => {
     await install(admin, USER, userFiles(USER, BASE));
     const { row, manifest, partsOn } = await live(USER);
     expect(partsOn).toEqual([]);
-    expect(JSON.parse(row.declared ?? "{}").parts.visits.needs).toEqual([BASE]);
+    expect(jsonColumn(row.declared ?? "{}").parts.visits.needs).toEqual([BASE]);
     expect(manifest.tools).toEqual({});
     expect(manifest.views).toEqual({});
     expect(manifest.permissions.read).toEqual([]);
@@ -220,9 +222,7 @@ describe("a part that needs another pack (stage 78 step 5)", () => {
     expect(refused.message).toContain("ptuserbad's part visits turns on with ptbasebad");
     expect(refused.message).toContain("ptbasebad.vist");
     // Nothing of the refused install was made.
-    expect(
-      await env.DB.prepare("SELECT id FROM core_extensions WHERE id = 'ptbasebad'").first(),
-    ).toBeNull();
+    expect(await rawSql.first("SELECT id FROM core_extensions WHERE id = 'ptbasebad'")).toBeNull();
     expect((await live("ptuserbad")).partsOn).toEqual([]);
   });
 
@@ -313,7 +313,7 @@ describe("a switchable part (stage 78 step 5)", () => {
     await installAs(["waitlist"]);
     const on = await live(SWITCHED);
     expect(on.partsOn).toEqual(["waitlist"]);
-    expect(JSON.parse(on.row.features)).toEqual(["waitlist"]);
+    expect(jsonColumn(on.row.features)).toEqual(["waitlist"]);
     expect(await call(admin, `x.${SWITCHED}.joinWaitlist`, {})).toEqual({ ok: true });
     const item = await call<{ id: string }>(admin, "record.create", {
       object: `${SWITCHED}.item`,

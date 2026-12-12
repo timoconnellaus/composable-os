@@ -73,7 +73,7 @@ function givingSubscriptionSql(
     WHERE holder_person_id = ${personId}
       AND plan_object = ${planObject}
       AND state IN (${sql.join(GIVING_STATES.map((s) => sql`${s}`))})
-      AND NOT (cancel_at_period_end = 1 AND current_period_end IS NOT NULL AND current_period_end <= ${now})
+      AND NOT (cancel_at_period_end AND current_period_end IS NOT NULL AND current_period_end <= ${now})
       AND NOT (cancel_at IS NOT NULL AND cancel_at <= ${now})
       AND NOT (state = 'past_due' AND failing_since IS NOT NULL AND failing_since <= ${pastDueLapsesBefore(now)})
     LIMIT 1`;

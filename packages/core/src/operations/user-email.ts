@@ -12,6 +12,7 @@
 // - user.confirmEmail { code }: the right code marks the address verified; a wrong one counts a
 //   try. Audited as a change to the user.
 // All three: the caller's own account only, a person only, not on MCP.
+import { flag } from "@composable-os/db";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
 import { tokenHash } from "../http/tokens.ts";
@@ -34,7 +35,7 @@ async function ownAccount(ctx: HandlerContext) {
   if (!row || row.kind !== "human" || row.support_grant_id) {
     throw new ForbiddenError("Only a staff member's own account confirms its address");
   }
-  return { ...row, email: row.email.trim().toLowerCase(), verified: Boolean(row.email_verified) };
+  return { ...row, email: row.email.trim().toLowerCase(), verified: flag(row.email_verified) };
 }
 
 export const userEmailStatus = defineOperation({
@@ -184,7 +185,7 @@ export const userConfirmEmail = defineOperation({
     ctx.write(
       ctx.db
         .updateTable("core_user")
-        .set({ email_verified: 1, updated_at: ctx.now })
+        .set({ email_verified: true, updated_at: ctx.now })
         .where("id", "=", account.id)
         // Never an address other than the one the code went to.
         .where((eb) => eb(eb.fn("lower", ["email"]), "=", pending.email)),

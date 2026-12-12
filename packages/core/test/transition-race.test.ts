@@ -4,9 +4,9 @@
 // makes checking a ticket in safe for two scanners at once (packs/ticketing), and it holds for
 // every lifecycle, `states` and `stages`, for every actor. (With the close made unconditional
 // again, as before ADR 0437, the first test fails: several writes win. ADR 0437 records the run.)
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -97,11 +97,11 @@ const update = (object: string, id: string, values: Record<string, unknown>, fro
   );
 
 async function openRows(object: string, id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ position_id: string }>(
     "SELECT position_id FROM core_transition_history WHERE object_type = ? AND record_id = ? AND left_at IS NULL",
-  )
-    .bind(object, id)
-    .all<{ position_id: string }>();
+    object,
+    id,
+  );
   return results.map((r) => r.position_id);
 }
 
@@ -122,11 +122,11 @@ describe("a move is made from a current read (ADR 0437)", () => {
       expect(["not_in_position", "moved_meanwhile"]).toContain(lost.reason);
     }
     // One move in the history, and the record holds the winner's values only.
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ position_id: string }>(
       "SELECT position_id FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, id",
-    )
-      .bind(PASS, id)
-      .all<{ position_id: string }>();
+      PASS,
+      id,
+    );
     expect(results.map((r) => r.position_id)).toEqual(["valid", "used"]);
     expect(await openRows(PASS, id)).toEqual(["used"]);
   });
@@ -139,11 +139,11 @@ describe("a move is made from a current read (ADR 0437)", () => {
     // Whatever the interleaving, the record moved once: later writes saw it used and only
     // edited the note. This is why a check-in passes `from`.
     expect(outcomes.some((o) => o.ok)).toBe(true);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM core_transition_history WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(PASS, id)
-      .all<{ n: number }>();
+      PASS,
+      id,
+    );
     expect(results[0]?.n).toBe(2);
   });
 
@@ -182,11 +182,11 @@ describe("a move is made from a current read (ADR 0437)", () => {
     expect(await openRows(PASS, id)).toEqual(["used"]);
     // A current row left behind by an older path (a position changed outside the engine) is
     // closed by the next move, because the guard reads the record, not the history.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_transition_history SET position_id = 'valid' WHERE object_type = ? AND record_id = ? AND left_at IS NULL",
-    )
-      .bind(PASS, id)
-      .run();
+      PASS,
+      id,
+    );
     expect((await update(PASS, id, { state: "valid" })).ok).toBe(true);
     expect(await openRows(PASS, id)).toEqual(["valid"]);
   });

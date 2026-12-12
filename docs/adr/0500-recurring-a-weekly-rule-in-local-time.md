@@ -140,3 +140,9 @@ records do not contend. See [ADR 0620](0620-field-level-exceptions-in-recurring.
 weeks on given weekdays, every N months on a day (the last day when the month is shorter) or every
 N years on a date, fixed on the calendar from `from`, and a length in days (`lengthDays`). See
 [ADR 0860](0860-the-interval-rule-in-recurring.md).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

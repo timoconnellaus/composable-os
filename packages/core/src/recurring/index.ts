@@ -32,6 +32,7 @@ import {
   type RecurringUnit,
   WEEKDAYS,
 } from "@composable-os/sdk";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -81,7 +82,7 @@ import {
 
 /**
  * The most records one run of one series makes, and one minute tick makes across every series
- * (ADR 0500, "Cost"). A run's records go in one D1 batch, which counts as one query against the
+ * (ADR 0500, "Cost"). A run's records go in one batch, which counts as one query against the
  * 1000 queries a Worker invocation may make on Workers Paid; the reads each record needs (about
  * five) count one each. 25 a run and 100 a tick keep a tick near 500 queries, half the limit,
  * with the rest of the minute cron beside it. A date in a room another record may take (ADR 0765)
@@ -594,7 +595,7 @@ function closuresOf(object: string): RecurringDefinition[] {
   );
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 /** The fields of a generated record its series sets as one: its time, its end and its zone. */
 function timeFieldsOf(def: RecurringDefinition): string[] {
@@ -1000,9 +1001,7 @@ export async function seriesChanged(
     ...Object.values(def.copy),
     ...(def.ended ? [def.ended.field] : []),
   ].filter((f): f is string => typeof f === "string");
-  const changed =
-    options.trashed ||
-    watched.some((f) => JSON.stringify(before[f] ?? null) !== JSON.stringify(after[f] ?? null));
+  const changed = options.trashed || watched.some((f) => !same(before[f], after[f]));
   await guardSeries(ctx, object.name, id);
   ctx.write(armSeriesStatement(object.name, id, ctx.now, ctx.now));
   noteSeriesBump(ctx, object.name, id);

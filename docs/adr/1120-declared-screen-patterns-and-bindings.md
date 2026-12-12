@@ -87,6 +87,19 @@ stage". Jobs, and later matters and claims, use the same one.
 - **A hand-written block** keeps the whole process of stage 86: the interview with mockups, the
   build, the running review.
 
+**Amended 2026-12-08** (the owner, in an interview of 2026-12-07; its plan is
+`.kim/plans/2026-12-07-design-up-front-in-figcraft.md`): the component workbench is dropped, and
+screens are designed up front in FigCraft ([`design/README.md`](../../design/README.md)).
+
+- **A binding to an agreed pattern** is agreed as a frame in FigCraft, drawn from the shared
+  parts' components with the pack's sample rows, before it is built. The frame takes the place of
+  the workbench approval. Nothing marks a frame stale: a change to a binding he has agreed (a
+  different fact, another action) changes its frame, and he agrees it again.
+- **A hand-written block** is agreed as a FigCraft frame too, in place of the interview's mockup.
+- **A pattern** is still agreed running, once.
+- An agreed frame is the design the build must match. He still passes every built screen in a
+  `kim review`, checked against its frame.
+
 ### 6. A slot or an option is added only with the owner's agreement
 
 `docs/screen-patterns.md` is the list. A lint fails when the code has a pattern, slot or option

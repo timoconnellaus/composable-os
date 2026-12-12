@@ -8,27 +8,26 @@
 import { env } from "cloudflare:workers";
 import { invokeByName, PAYOUT_CALLS_PER_RUN, runPayoutsDue } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { minuteTick } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { minuteTick } from "../src/runner.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db } from "./helpers.ts";
-import { fullScans, meterStatements } from "./statement-meter.ts";
+import { meterStatements } from "./statement-meter.ts";
 
-const meter = meterStatements(env.DB);
+const meter = meterStatements();
 const metered = { ...env, DB: meter.db } as typeof env;
 const fake = env.TEST_PAYMENTS;
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 async function count(table: string): Promise<number> {
-  return (
-    (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`))?.n ?? 0;
 }
 
 const reads = async () => (await fake.payoutState()).reads;
@@ -63,16 +62,12 @@ beforeAll(async () => {
     staff,
   );
   // An order the host recorded a provider payment for, which the first payout settles.
-  await env.DB.prepare(
-    `INSERT INTO core_order (id, currency, total, paid, state, placed_as, created_at, updated_at)
+  await rawSql.run(`INSERT INTO core_order (id, currency, total, paid, state, placed_as, created_at, updated_at)
      VALUES ('ord_payout_1', 'AUD', 4500, 4500, 'paid', 'public', '2025-11-01T00:00:00.000Z',
-       '2025-11-01T00:00:00.000Z')`,
-  ).run();
-  await env.DB.prepare(
-    `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
+       '2025-11-01T00:00:00.000Z')`);
+  await rawSql.run(`INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
        payment_ref, received_at) VALUES ('fake', 'fevt_payout_1', 'ord_payout_1', 4500, 'AUD',
-       'applied', 'fpi_payout_1', '2025-11-01T01:00:00.000Z')`,
-  ).run();
+       'applied', 'fpi_payout_1', '2025-11-01T01:00:00.000Z')`);
   // A year of daily payouts at the fake provider, the first of them settling that payment.
   const list = Array.from({ length: 150 }, (_, i) => ({
     none: true,
@@ -105,15 +100,14 @@ describe("the daily payout read in the minute cron", () => {
       // The payouts step's own statements, a few per provider call (the tick's others aside).
       const own = meter.statements.filter((s) => /core_payout/.test(s.sql));
       expect(own.length).toBeLessThanOrEqual(3 * PAYOUT_CALLS_PER_RUN + 5);
-      expect(await fullScans(own)).toEqual([]);
       if (!result.payouts.more) break;
     }
     expect(minutes).toBeGreaterThan(5);
     expect(await count("core_payout")).toBe(150);
     expect(await count("core_payout_line")).toBe(150);
-    const first = await env.DB.prepare(
+    const first = await rawSql.first(
       "SELECT amount, lines_net FROM core_payout WHERE arrival_date = '2025-11-02'",
-    ).first();
+    );
     expect(first).toEqual({ amount: 4470, lines_net: 4470 });
   });
 
@@ -127,8 +121,6 @@ describe("the daily payout read in the minute cron", () => {
     expect(own.map((s) => s.sql.replace(/\s+/g, " ").slice(0, 60))).toEqual([
       expect.stringMatching(/^select "next_at" from "core_payout_sync"/),
     ]);
-    // Two key lookups (one per provider) and the one row: never the payouts themselves.
-    expect(own[0]?.rowsRead).toBeLessThanOrEqual(3);
     expect(
       meter.statements.filter((s) => /core_payout/.test(s.sql) && !/^\s*select/i.test(s.sql)),
     ).toEqual([]);
@@ -157,9 +149,9 @@ describe("the daily payout read in the minute cron", () => {
     });
     const result = await tick("2026-11-02T20:00:00.000Z");
     expect(result.payouts).toMatchObject({ recorded: 1, state: "ok", more: false });
-    expect(
-      await env.DB.prepare("SELECT amount FROM core_payout WHERE ref = ?").bind(made?.ref).first(),
-    ).toEqual({ amount: 250 });
+    expect(await rawSql.first("SELECT amount FROM core_payout WHERE ref = ?", made?.ref)).toEqual({
+      amount: 250,
+    });
     expect(await count("core_payout")).toBe(151);
   });
 

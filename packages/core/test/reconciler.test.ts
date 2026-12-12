@@ -1,6 +1,3 @@
-// AC1: the schema reconciler (ADR 0024). Plans are applied directly here; extension.install runs
-// the same plans through the runtime (apps/runner/test).
-import { env } from "cloudflare:workers";
 import { CompiledQuery, sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getObject } from "../src/fields/index.ts";
@@ -13,6 +10,7 @@ import {
 } from "../src/index.ts";
 import { displayNameSql } from "../src/records/display-name.ts";
 import { orgReader } from "../src/visibility/index.ts";
+import { rawSql } from "./database.ts";
 import { columns, exists, extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -109,11 +107,10 @@ describe("reconciler: objects", () => {
       context(admin),
     );
     expect(got.title).toBe(record.title);
-    const search = await env.DB.prepare(
+    const search = await rawSql.first<{ object_type: string }>(
       "SELECT object_type FROM core_search_docs WHERE record_id = ?",
-    )
-      .bind(record.id)
-      .first<{ object_type: string }>();
+      record.id,
+    );
     expect(search?.object_type).toBe(`${id}.initiative`);
   });
 
@@ -196,7 +193,10 @@ describe("reconciler: fields on core objects", () => {
         },
       }),
     );
-    expect(p.ddl).toContain(`CREATE TABLE x_${id}_organisation (id TEXT PRIMARY KEY NOT NULL)`);
+    // The table's id column, in either database's DDL (Postgres's has the id's collation).
+    expect(p.ddl).toContain(
+      `CREATE TABLE x_${id}_organisation (id text COLLATE "C" PRIMARY KEY NOT NULL)`,
+    );
     expect(await columns(`x_${id}_organisation`)).toEqual(["id", "tier", "score"]);
     expect(await columns("rec_organisation")).toEqual(
       expect.arrayContaining(["name", `${id}__tier`, `${id}__score`]),
@@ -296,9 +296,10 @@ describe("reconciler: fields on core objects", () => {
       expect.objectContaining({ kind: "hide_field", field: `${id}.gone` }),
     );
     expect(await columns("rec_organisation")).not.toContain(`${id}__gone`);
-    const stored = await env.DB.prepare(`SELECT gone FROM x_${id}_organisation WHERE id = ?`)
-      .bind(org.id)
-      .first<{ gone: string }>();
+    const stored = await rawSql.first<{ gone: string }>(
+      `SELECT gone FROM x_${id}_organisation WHERE id = ?`,
+      org.id,
+    );
     expect(stored?.gone).toBe("precious");
 
     // Too early: nothing is dropped.
@@ -319,9 +320,9 @@ describe("reconciler: fields on core objects", () => {
       { kind: "drop_field", object: "organisation", field: `${id}.gone` },
     ]);
     expect(await columns(`x_${id}_organisation`)).toEqual(["id", "keep"]);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ risk: string }>(
       "SELECT risk FROM core_audit WHERE operation = 'extension.dropHidden' AND outcome = 'ok' ORDER BY at DESC LIMIT 1",
-    ).first<{ risk: string }>();
+    );
     expect(audit?.risk).toBe("destructive");
   });
 
@@ -410,9 +411,10 @@ describe("reconciler: views", () => {
       { givenName: "Ada", familyName: "Byron" },
       context(admin),
     );
-    const row = await env.DB.prepare(`SELECT ${b}__shout AS shout FROM rec_person WHERE id = ?`)
-      .bind(person.id)
-      .first<{ shout: string }>();
+    const row = await rawSql.first<{ shout: string }>(
+      `SELECT ${b}__shout AS shout FROM rec_person WHERE id = ?`,
+      person.id,
+    );
     expect(row?.shout).toBe("ADA BYRON");
     // Stage-1 queries over rec_person still work unchanged.
     const list = await invoke("person.list", { limit: 5 }, context(admin));
@@ -449,11 +451,10 @@ describe("reconciler: atomic apply", () => {
     expect(await exists(`x_${id}_organisation`)).toBe(false);
     expect(await exists(`rec_x_${id}_project`)).toBe(false);
     expect(await columns("rec_organisation")).toEqual(viewsBefore);
-    const state = await env.DB.prepare(
+    const state = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_extension_fields WHERE extension_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(state?.n).toBe(0);
     await refreshSchemaRegistry(db.query);
     await expect(

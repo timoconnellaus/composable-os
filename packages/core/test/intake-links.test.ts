@@ -1,9 +1,3 @@
-// Personal links (stage 29 step 5, ADR 0723), at the database: migration 1010's triggers keep a
-// link used once (two batches racing for it: exactly one commits), before it expires, naming what
-// it was made for for good, its expiry only sooner and its Person only the one it was merged into;
-// a token is the SHA-256 of 32 random bytes; a token's lookup answers null for anything wrong;
-// erase deletes links and tokens with their Person.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -17,6 +11,7 @@ import {
   personalLinkUrl,
   useLinkStatement,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -52,7 +47,7 @@ async function link(personId: string, now = new Date().toISOString()) {
 
 /** Runs `statement` in a batch of its own, as an answer's batch is. */
 function batch(...sql: { sql: string; parameters: readonly unknown[] }[]) {
-  return env.DB.batch(sql.map((s) => env.DB.prepare(s.sql).bind(...s.parameters)));
+  return rawSql.batch(sql.map((s) => rawSql.statement(s.sql, ...s.parameters)));
 }
 const use = (id: string, submission: string, now = new Date().toISOString()) =>
   useLinkStatement(db.query, id, submission, now).compile();
@@ -72,11 +67,10 @@ describe("used once, by the database (proof a)", () => {
     for (const r of results) {
       if (r.status === "rejected") expect(String(r.reason)).toMatch(/core_intake_link_used/);
     }
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ used_at: string; submission_id: string }>(
       "SELECT used_at, submission_id FROM core_intake_link WHERE id = ?",
-    )
-      .bind(id)
-      .first<{ used_at: string; submission_id: string }>();
+      id,
+    );
     expect(row?.used_at).toBeTruthy();
   });
 
@@ -100,21 +94,23 @@ describe("what a link names never changes", () => {
       `person_id = '${other}'`,
     ]) {
       await expect(
-        env.DB.prepare(`UPDATE core_intake_link SET ${set} WHERE id = ?`).bind(id).run(),
+        rawSql.run(`UPDATE core_intake_link SET ${set} WHERE id = ?`, id),
         set,
       ).rejects.toThrow(/core_intake_link_fixed/);
     }
     // Its expiry may come sooner: a revoke.
-    await env.DB.prepare("UPDATE core_intake_link SET expires_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() + 1000).toISOString(), id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_intake_link SET expires_at = ? WHERE id = ?",
+      new Date(Date.now() + 1000).toISOString(),
+      id,
+    );
     // A link is never made used, nor replaced.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_intake_link (id, person_id, form_object, form_id, made_for, expires_at, used_at, submission_id, created_at) VALUES (?, ?, 'forms.form', 'rec_f', 'x', '2999-01-01', '2026-01-01', 'rec_s', '2026-01-01')",
-      )
-        .bind(unique("ilk_"), other)
-        .run(),
+        unique("ilk_"),
+        other,
+      ),
     ).rejects.toThrow(/core_intake_link_fixed/);
   });
 });
@@ -126,11 +122,10 @@ describe("tokens", () => {
     const now = new Date().toISOString();
     const token = await linkToken(db.query, id, who, now);
     expect(token).toMatch(LINK_TOKEN);
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ token_hash: string }>(
       "SELECT token_hash FROM core_intake_link_token WHERE link_id = ?",
-    )
-      .bind(id)
-      .first<{ token_hash: string }>();
+      id,
+    );
     expect(stored?.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored?.token_hash).not.toContain(token);
     expect((await liveLinkByToken(db.query, token, now))?.personId).toBe(who);
@@ -173,48 +168,48 @@ describe("never replaced (the review of PR #458)", () => {
   it("refuses an INSERT OR REPLACE colliding on what a link is about, or on a token's hash", async () => {
     const who = await person();
     const { id } = await link(who);
-    const row = await env.DB.prepare("SELECT * FROM core_intake_link WHERE id = ?")
-      .bind(id)
-      .first<Record<string, string>>();
+    const row = await rawSql.first<Record<string, string>>(
+      "SELECT * FROM core_intake_link WHERE id = ?",
+      id,
+    );
     await batch(use(id, "rec_used"));
     // A fresh unused link for the same Person, form and record would let it be answered twice.
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_intake_link (id, person_id, form_object, form_id, record_object, record_id, made_for, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'again', '2999-01-01T00:00:00.000Z', ?)",
-      )
-        .bind(
-          unique("ilk_"),
-          who,
-          row?.form_object,
-          row?.form_id,
-          row?.record_object,
-          row?.record_id,
-          new Date().toISOString(),
-        )
-        .run(),
+      rawSql.run(
+        // SQLite's replace, and Postgres's (an upsert on what the link is about, emptying the use).
+        `${"INSERT"} INTO core_intake_link (id, person_id, form_object, form_id, record_object, record_id, made_for, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'again', '2999-01-01T00:00:00.000Z', ?)${" ON CONFLICT (form_object, (coalesce(form_id, '')), person_id, record_object, record_id) WHERE record_id IS NOT NULL DO UPDATE SET used_at = NULL, submission_id = NULL, used_by = NULL, used_with = NULL"}`,
+        unique("ilk_"),
+        who,
+        row?.form_object,
+        row?.form_id,
+        row?.record_object,
+        row?.record_id,
+        new Date().toISOString(),
+      ),
     ).rejects.toThrow(/core_intake_link_exists/);
     expect(
-      await env.DB.prepare("SELECT used_at FROM core_intake_link WHERE id = ?").bind(id).first(),
+      await rawSql.first("SELECT used_at FROM core_intake_link WHERE id = ?", id),
     ).toMatchObject({ used_at: expect.any(String) });
     // A token is never pointed at another link.
     const other = await link(who);
     await linkToken(db.query, id, who, new Date().toISOString());
-    const hash = await env.DB.prepare(
+    const hash = await rawSql.first<{ token_hash: string }>(
       "SELECT token_hash FROM core_intake_link_token WHERE link_id = ?",
-    )
-      .bind(id)
-      .first<{ token_hash: string }>();
+      id,
+    );
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_intake_link_token (token_hash, link_id, sent_to, created_at) VALUES (?, ?, ?, ?)",
-      )
-        .bind(hash?.token_hash, other.id, who, new Date().toISOString())
-        .run(),
+      rawSql.run(
+        `${"INSERT"} INTO core_intake_link_token (token_hash, link_id, sent_to, created_at) VALUES (?, ?, ?, ?)${" ON CONFLICT (token_hash) DO UPDATE SET link_id = excluded.link_id"}`,
+        hash?.token_hash,
+        other.id,
+        who,
+        new Date().toISOString(),
+      ),
     ).rejects.toThrow(/core_intake_link_fixed/);
     // A used link goes only with its Person.
-    await expect(
-      env.DB.prepare("DELETE FROM core_intake_link WHERE id = ?").bind(id).run(),
-    ).rejects.toThrow(/core_intake_link_fixed/);
+    await expect(rawSql.run("DELETE FROM core_intake_link WHERE id = ?", id)).rejects.toThrow(
+      /core_intake_link_fixed/,
+    );
   });
 });
 
@@ -247,11 +242,10 @@ describe("erase", () => {
     const { id } = await link(who);
     await linkToken(db.query, id, who, new Date().toISOString());
     await invokeByName("person.erase", { id: who }, context(admin));
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT (SELECT count(*) FROM core_intake_link WHERE id = ?1) + (SELECT count(*) FROM core_intake_link_token WHERE link_id = ?1) AS n",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(Number(left?.n)).toBe(0);
   });
 });

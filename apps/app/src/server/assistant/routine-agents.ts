@@ -10,7 +10,6 @@ import {
   parseFloor,
   registerRoutineAgentStarter,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { actingUserOf } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
 import { agentJobsFor, type OperationsEnv } from "../operations.ts";
@@ -24,7 +23,7 @@ function titleOf(brief: string): string {
 
 registerRoutineAgentStarter(async ({ userId, brief, profile }) => {
   const appEnv = requestEnv() as unknown as OperationsEnv;
-  const db = createCrmDb(appEnv.DB);
+  const db = appEnv.DB;
   const row = await db.query
     .selectFrom("core_user")
     .select(["id", "email", "name", "role"])

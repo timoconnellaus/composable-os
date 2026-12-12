@@ -16,6 +16,7 @@ import {
 import { GATEKEEPER_MODULES } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -87,7 +88,7 @@ function summary(reference: string) {
 beforeAll(async () => {
   admin = await createAdmin();
   member = await createAdmin();
-  await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(member.id).run();
+  await rawSql.run("UPDATE core_user SET role = 'member' WHERE id = ?", member.id);
   member = { ...member, role: "member" };
   name = unique("host-path")
     .toLowerCase()

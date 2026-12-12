@@ -184,8 +184,13 @@ describe("balanceReminders", () => {
     const run = await h.runAutomation("balanceReminders", { period: "2026-11-21" });
     expect(run.undeclared).toEqual([]);
     expect(asked.sql).toBe(BALANCE_SQL);
-    // A week from the period and the day after it.
-    expect(asked.params).toEqual(["2026-11-28", "2026-11-22"]);
+    // A week from the period and the day after it, each as its UTC day's instants.
+    expect(asked.params).toEqual([
+      "2026-11-28T00:00:00.000Z",
+      "2026-11-29T00:00:00.000Z",
+      "2026-11-22T00:00:00.000Z",
+      "2026-11-23T00:00:00.000Z",
+    ]);
     expect(BALANCE_SQL).toContain("o.state = 'part_paid'");
     expect(routineAsked(h)).toEqual([{ kind: "balance", record: "ord_1" }]);
   });

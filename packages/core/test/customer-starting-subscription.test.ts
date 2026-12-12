@@ -3,7 +3,8 @@
 // admin's to change. Asking writes nothing; the account and its Person come at sign-in, as for
 // the other modes. The trial rule is unchanged: one per Person per plan object (ADR 0489), so a
 // new address is a new Person and a new trial, and the same Person never gets a second.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   findPlanOnSale,
@@ -26,6 +27,7 @@ import {
   watchSubscriberSignup,
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -51,7 +53,7 @@ const create = async (object: string, values: Record<string, unknown>) =>
   ((await run("record.create", { object, values }, context(admin))) as { id: string }).id;
 
 async function count(table: "core_customer" | "core_person" | "core_customer_invite") {
-  const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
+  const row = await rawSql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`);
   return row?.n ?? 0;
 }
 
@@ -59,11 +61,13 @@ async function count(table: "core_customer" | "core_person" | "core_customer_inv
 async function signIn(email: string) {
   const id = newId("customer");
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
-  )
-    .bind(id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, true, ?, ?)",
+    id,
+    email,
+    now,
+    now,
+  );
   const linked = await linkCustomer(db, id);
   if (!linked.personId) throw new Error("not linked");
   return { kind: "customer" as const, customerId: id, personId: linked.personId };
@@ -193,12 +197,15 @@ describe("who may get a code", () => {
     await invoke("customer.invite", { email: invited }, context(admin));
     const buyer = address("buyer");
     const at = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order (id, email, currency, total, paid, state, placed_as, created_at, updated_at)
        VALUES (?, ?, ?, 5000, 5000, 'paid', 'public', ?, ?)`,
-    )
-      .bind(newId("order"), buyer, CURRENCY, at, at)
-      .run();
+      newId("order"),
+      buyer,
+      CURRENCY,
+      at,
+      at,
+    );
     const member = await createBuyer(admin, "member");
     expect(await customerCodeReason(db.query, invited)).toBe("invite");
     expect(await customerCodeReason(db.query, buyer)).toBe("buyer");
@@ -213,16 +220,14 @@ describe("who may get a code", () => {
 
   it("never an erased address, nor a disabled account", async () => {
     const erased = address("erased");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-    )
-      .bind(await erasedAddressHash(erased), new Date().toISOString())
-      .run();
+      await erasedAddressHash(erased),
+      new Date().toISOString(),
+    );
     expect(await customerCodeReason(db.query, erased)).toBeNull();
     const member = await createBuyer(admin, "disabled");
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE email = ?")
-      .bind(member.email)
-      .run();
+    await rawSql.run("UPDATE core_customer SET status = 'disabled' WHERE email = ?", member.email);
     expect(await customerCodeReason(db.query, member.email)).toBeNull();
   });
 
@@ -310,12 +315,16 @@ describe("people already in the records (review of ADR 0459)", () => {
     );
     const orderId = newId("order");
     const at = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order (id, person_id, email, currency, total, paid, state, placed_as, created_at, updated_at)
        VALUES (?, ?, ?, ?, 5000, 5000, 'paid', 'staff', ?, ?)`,
-    )
-      .bind(orderId, person.id, email, CURRENCY, at, at)
-      .run();
+      orderId,
+      person.id,
+      email,
+      CURRENCY,
+      at,
+      at,
+    );
     // Not a buyer by the mode (invite only), not invited: the switch alone lets them in.
     expect(await customerCodeReason(db.query, email)).toBe("subscription");
     const customer = await signIn(email);
@@ -386,11 +395,10 @@ describe("what is on sale, worked out", () => {
 
 describe("a plan going on sale while the switch is on", () => {
   const opened = async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ body: string }>(
       "SELECT body FROM core_notifications WHERE user_id = ? AND title = 'Customer sign-up is now open to anyone'",
-    )
-      .bind(admin.id)
-      .all<{ body: string }>();
+      admin.id,
+    );
     return results;
   };
 
@@ -410,11 +418,11 @@ describe("a plan going on sale while the switch is on", () => {
     expect(notices).toHaveLength(1);
     expect(notices[0]?.body).toContain("Every class went on sale (last changed by admin user)");
     expect(notices[0]?.body).toContain("including people already in your records");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ actor: string; result: string }>(
       "SELECT actor, result FROM core_audit WHERE operation = 'customer.signupOpened'",
-    ).all<{ actor: string; result: string }>();
-    expect(audit.results).toHaveLength(1);
-    expect(JSON.parse(audit.results[0]?.result ?? "{}")).toMatchObject({
+    );
+    expect(audit).toHaveLength(1);
+    expect(jsonColumn(audit[0]?.result ?? "{}")).toMatchObject({
       plan: { object: PLAN, id: plan },
       changedBy: { userId: admin.id, actor: "human" },
     });
@@ -458,11 +466,10 @@ describe("when it cannot be answered", () => {
     expect(await customerCodeReason(db.query, address("unknown"))).toBeNull();
     await watchSubscriberSignup(db);
     await watchSubscriberSignup(db);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT title FROM core_notifications WHERE user_id = ? AND title = 'Anyone starting a subscription is doing nothing'",
-    )
-      .bind(admin.id)
-      .all();
+      admin.id,
+    );
     expect(results).toHaveLength(1);
   });
 });

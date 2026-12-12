@@ -3,9 +3,9 @@
 // declares the roster's rules (Rostering). Rostering's `recordsTime` switches all recording on or
 // off, as today; its rosterers approve every entry, and the job's `readers` permission only reads.
 // Rostering's own tools work as before. Every clock is injected; the organisation is in UTC.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -197,20 +197,23 @@ async function create(object: string, values: Record<string, unknown>) {
   ).id;
 }
 async function row(id: string) {
-  return env.DB.prepare("SELECT * FROM core_time_entry WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_time_entry WHERE id = ?", id);
 }
 async function setRecording(on: boolean) {
-  await env.DB.prepare("UPDATE core_extension_settings SET value = ? WHERE extension_id = ?")
-    .bind(JSON.stringify({ recordsTime: on }), R)
-    .run();
+  await rawSql.run(
+    "UPDATE core_extension_settings SET value = ? WHERE extension_id = ?",
+    JSON.stringify({ recordsTime: on }),
+    R,
+  );
 }
 const named = async (role: "admin" | "member", name: string, grants: string[] = []) => {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?")
-    .bind(name, grants.length ? JSON.stringify(grants) : null, user.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?",
+    name,
+    grants.length ? JSON.stringify(grants) : null,
+    user.id,
+  );
   return user;
 };
 const ref = (object: string, id: string) => ({ object, id });
@@ -221,31 +224,34 @@ beforeAll(async () => {
     admin = await named("admin", "Admin Ada");
     for (const pack of [A, R]) {
       const account = await createUser("member");
-      await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-        .bind(account.id)
-        .run();
+      await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", account.id);
       extAccount[pack] = account;
     }
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify("UTC"), BEFORE)
-      .run();
+      JSON.stringify("UTC"),
+      BEFORE,
+    );
     const m = packManifest(A);
     await reconcile(m, BEFORE);
     const insert = (id: string, installed: unknown) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-      )
-        .bind(id, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-        .run();
+        id,
+        JSON.stringify(installed),
+        admin.id,
+        BEFORE,
+        BEFORE,
+      );
     await insert(A, { ...m, grantable: [`${A}:manage`, `${A}:work`] });
     await insert(R, rostering);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-    )
-      .bind(R, JSON.stringify({ recordsTime: false }), BEFORE, admin.id)
-      .run();
+      R,
+      JSON.stringify({ recordsTime: false }),
+      BEFORE,
+      admin.id,
+    );
     openStep = await create(`${A}.step`, { name: "Booked", type: "open", position: 1 });
     await create(`${A}.step`, { name: "Done", type: "won", position: 2 });
     trade = await create(`${A}.trade`, { name: "Plumbing" });

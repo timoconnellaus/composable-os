@@ -13,7 +13,7 @@ import {
   resolveActingUser,
   SUPPORT_EMAIL_DOMAIN,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { createServerFn } from "@tanstack/react-start";
 import { NAV_PERMISSIONS } from "../lib/nav-permissions.ts";
 import { requestEnv } from "./request-env.ts";
@@ -27,7 +27,7 @@ import { requestEnv } from "./request-env.ts";
 export const getSession = createServerFn({ method: "GET" }).handler(async ({ context }) => {
   const provider = createIdentityProvider(requestEnv());
   const principal = context.principal ?? null;
-  const db = createCrmDb(requestEnv().DB);
+  const db = requestEnv().DB;
   const user = principal ? await resolveActingUser(db, principal) : null;
   // A fixed-role account (ADR 0436) gets the admin's small shell: its screens, its account, sign
   // out (stage 47, ADR 0660). Read from the account here, by the host, on every navigation; a
@@ -74,9 +74,11 @@ async function supportSession(
 
 async function setupOpen(): Promise<boolean> {
   try {
-    const row = await requestEnv().DB.prepare("SELECT status FROM core_setup WHERE id = 1").first<{
-      status: string;
-    }>();
+    const row = await requestEnv()
+      .DB.query.selectFrom("core_setup")
+      .select("status")
+      .where("id", "=", 1)
+      .executeTakeFirst();
     return row?.status === "pending" || row?.status === "in_progress";
   } catch {
     // Before migration 0161 there is no wizard.

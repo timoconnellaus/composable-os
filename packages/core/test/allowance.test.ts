@@ -7,7 +7,7 @@
 // batch leaving nothing; weeks and months across a change of clocks; conditions on kind and time
 // of day; spending on a move into a state and giving back; moving a use to another spender; a
 // holder not live at the spender's time; unlimited; which holder is spent first; merge and erase.
-import { env } from "cloudflare:workers";
+import { flag, jsonColumnOf } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -30,6 +30,7 @@ import {
   ValidationError,
   wallClockToIso,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { check, extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
@@ -287,19 +288,18 @@ async function refusal(promise: Promise<unknown>) {
   return (error as ValidationError).details as Record<string, unknown>;
 }
 async function uses(where: string, ...params: unknown[]) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     `SELECT * FROM core_allowance_use WHERE ${where} ORDER BY spent_at, id`,
-  )
-    .bind(...params)
-    .all<Record<string, unknown>>();
+    ...params,
+  );
   return results;
 }
 async function periodRow(holder: string, period: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ uses: number | null; used: number }>(
     "SELECT uses, used FROM core_allowance_period WHERE record_id = ? AND period = ?",
-  )
-    .bind(holder, period)
-    .first<{ uses: number | null; used: number }>();
+    holder,
+    period,
+  );
 }
 // Sydney: clocks go forward at 02:00 on Sunday 2026-10-04 (+10 to +11) and back at 03:00 on
 // Sunday 2026-04-05 (+11 to +10).
@@ -682,20 +682,23 @@ describe("holders not live at the spender's time", () => {
   it("the database refuses a use the holder cannot pay, whatever the host read", async () => {
     const p = await person();
     const holder = await pass(p, { uses: 5, per: "total" });
-    await env.DB.prepare("UPDATE core_allowance SET live = 0 WHERE record_id = ?")
-      .bind(holder)
-      .run();
+    await rawSql.run("UPDATE core_allowance SET live = false WHERE record_id = ?", holder);
     // Past the host: a use written straight to the table is refused by its trigger.
-    await env.DB.prepare(
-      "INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) VALUES (?, ?, 'total', 'total', ?, '0000', '9999', 5, 0, 'now')",
-    )
-      .bind(PASS, holder, SYDNEY)
-      .run();
-    const error = await env.DB.prepare(
-      "INSERT INTO core_allowance_use (id, object_type, record_id, period, zone, spender_type, spender_id, person_id, at, at_date, spent_at, spent_by) VALUES ('alu_x1', ?, ?, 'total', ?, ?, 'rec_x', ?, '2026-12-20T23:00:00.000Z', '2026-12-21', 'now', 'staff')",
-    )
-      .bind(PASS, holder, SYDNEY, VISIT, p)
-      .run()
+    await rawSql.run(
+      "INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) VALUES (?, ?, 'total', 'total', ?, '0001-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999Z', 5, 0, 'now')",
+      PASS,
+      holder,
+      SYDNEY,
+    );
+    const error = await rawSql
+      .run(
+        "INSERT INTO core_allowance_use (id, object_type, record_id, period, zone, spender_type, spender_id, person_id, at, at_date, spent_at, spent_by) VALUES ('alu_x1', ?, ?, 'total', ?, ?, 'rec_x', ?, '2026-12-20T23:00:00.000Z', '2026-12-21', 'now', 'staff')",
+        PASS,
+        holder,
+        SYDNEY,
+        VISIT,
+        p,
+      )
       .then(
         () => null,
         (e: unknown) => String(e),
@@ -716,11 +719,10 @@ describe("holders not live at the spender's time", () => {
       rule: "allowance",
       reason: "no_holder",
     });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM core_allowance_use WHERE person_id = ?",
-    )
-      .bind(p)
-      .all<{ n: number }>();
+      p,
+    );
     expect(results[0]?.n).toBe(0);
   });
 });
@@ -731,11 +733,10 @@ describe("unlimited", () => {
     const holder = await create(MEMBERSHIP, { name: unique("Unlimited"), person: p });
     for (let i = 0; i < 4; i += 1) await book(p, await klass(`2026-12-0${i + 1}T23:00:00.000Z`));
     expect(await uses("record_id = ?", holder)).toHaveLength(4);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ used: number; uses: number | null }>(
       "SELECT used, uses FROM core_allowance_period WHERE record_id = ?",
-    )
-      .bind(holder)
-      .all<{ used: number; uses: number | null }>();
+      holder,
+    );
     expect(results.reduce((n, r) => n + r.used, 0)).toBe(4);
     expect(results.every((r) => r.uses === null)).toBe(true);
   });
@@ -896,9 +897,7 @@ describe("a Person merged or erased", () => {
     await invoke("person.erase", { id: survivor }, context(admin));
     expect(await uses("record_id = ?", holder)).toHaveLength(0);
     expect(await periodRow(holder, "total")).toBeNull();
-    const row = await env.DB.prepare("SELECT 1 AS x FROM core_allowance WHERE record_id = ?")
-      .bind(holder)
-      .first();
+    const row = await rawSql.first("SELECT 1 AS x FROM core_allowance WHERE record_id = ?", holder);
     expect(row).toBeNull();
   });
 });
@@ -944,17 +943,18 @@ describe("review 1: a lowered limit is the real limit", () => {
     await book(p, await klass("2027-05-22T23:00:00.000Z"));
     expect(await periodRow(holder, "total")).toEqual({ uses: 2, used: 2 });
     // The database itself refuses past the real limit.
-    const raw = await env.DB.prepare(
-      "UPDATE core_allowance_period SET used = used + 1 WHERE record_id = ? AND period = 'total'",
-    )
-      .bind(holder)
-      .run()
+    const raw = await rawSql
+      .run(
+        "UPDATE core_allowance_period SET used = used + 1 WHERE record_id = ? AND period = 'total'",
+        holder,
+      )
       .then(
         () => "",
         (e: unknown) => String(e),
       );
     expect(raw).toContain("no_uses_left");
-    expect(raw).toContain('"uses":2');
+    // The refusal's details as JSON (Postgres writes it with spaces).
+    expect(raw).toMatch(/"uses"\s*:\s*2/);
   });
 });
 
@@ -1077,11 +1077,10 @@ describe("review 4: the terms row cannot drift from the record", () => {
         staff(),
       ),
     ]);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT uses, until_date FROM core_allowance WHERE record_id = ?",
-    )
-      .bind(holder)
-      .first();
+      holder,
+    );
     expect(row).toEqual({ uses: 7, until_date: "2030-01-01" });
   });
 
@@ -1123,37 +1122,38 @@ describe("review 4: the terms row cannot drift from the record", () => {
       staff(),
     );
     // As if it predated the declaration: no terms row.
-    await env.DB.prepare("DELETE FROM core_allowance WHERE record_id = ?").bind(card).run();
+    await rawSql.run("DELETE FROM core_allowance WHERE record_id = ?", card);
     await reconcile(shape(["active", "paused"]));
-    const row = await env.DB.prepare("SELECT live, uses FROM core_allowance WHERE record_id = ?")
-      .bind(card)
-      .first();
-    expect(row).toEqual({ live: 1, uses: 2 });
+    const row = await rawSql.first(
+      "SELECT live, uses FROM core_allowance WHERE record_id = ?",
+      card,
+    );
+    expect({ ...row, live: flag(row?.live) }).toEqual({ live: true, uses: 2 });
   });
 
   it("a holder keeps the organisation's zone it was given when the setting changes", async () => {
     const set = (zone: string) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-      )
-        .bind(JSON.stringify(zone))
-        .run();
-    const before = await env.DB.prepare(
+        JSON.stringify(zone),
+      );
+    const before = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'org_timezone'",
-    ).first<{ value: string }>();
+    );
     try {
       await set("Europe/London");
       const p = await person();
       const m = await create(MEMBERSHIP, { name: unique("Zoned"), person: p, uses: 2 });
       await set("Asia/Tokyo");
       await invoke("record.update", { object: MEMBERSHIP, id: m, values: { uses: 3 } }, staff());
-      const row = await env.DB.prepare("SELECT zone, uses FROM core_allowance WHERE record_id = ?")
-        .bind(m)
-        .first();
+      const row = await rawSql.first(
+        "SELECT zone, uses FROM core_allowance WHERE record_id = ?",
+        m,
+      );
       expect(row).toEqual({ zone: "Europe/London", uses: 3 });
     } finally {
-      if (before) await set(JSON.parse(before.value) as string);
-      else await env.DB.prepare("DELETE FROM core_settings WHERE key = 'org_timezone'").run();
+      if (before) await set(jsonColumnOf<string>(db, before.value));
+      else await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
     }
   });
 });
@@ -1432,11 +1432,10 @@ describe("review 10: a change of period, a spender with no return, a Person in t
         ),
       ),
     ).toMatchObject({ reason: "not_live" });
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(p)
-      .run();
+      p,
+    );
     await invoke(
       "trash.purge",
       { limit: 50 },
@@ -1448,9 +1447,7 @@ describe("review 10: a change of period, a spender with no return, a Person in t
     );
     expect(await uses("person_id = ?", p)).toHaveLength(0);
     expect(
-      await env.DB.prepare("SELECT 1 AS x FROM core_allowance WHERE record_id = ?")
-        .bind(holder)
-        .first(),
+      await rawSql.first("SELECT 1 AS x FROM core_allowance WHERE record_id = ?", holder),
     ).toBeNull();
   });
 });

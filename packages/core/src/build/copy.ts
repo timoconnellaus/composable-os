@@ -10,6 +10,7 @@
 // (`withIds`, `idsMapped`); the draft keeps the copy's (`copy_ids`), so the next change applied to
 // the copy names the copy's record.
 
+import type { CrmDb } from "@composable-os/db";
 import { toOperationError } from "../errors.ts";
 import { isCoreObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -26,8 +27,8 @@ export interface BuildPreview {
   discard(): Promise<void>;
   /** Puts the copy back to `bookmark`; false where that is not available (fill again instead). */
   restore(bookmark: string): Promise<boolean>;
-  /** The copy's database. */
-  database(): D1Database;
+  /** The copy's database: the copy's schema's handle. */
+  database(): CrmDb;
   /** Runs `operation` in the draft scope (the copy, every store the draft's, nothing sent). */
   invoke(
     operation: string,

@@ -12,7 +12,6 @@ import {
   type TranscriptItem,
   type VoicePrefs,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, handleSocket, threadStub } from "../src/server/assistant/http.ts";
 import { speechProviders, voiceContextFor } from "../src/server/assistant/voice.ts";
@@ -20,7 +19,7 @@ import { threadState as state } from "./assistant-helpers.ts";
 
 const ORIGIN = "https://crm.test";
 const appEnv = env as unknown as AssistantHttpEnv;
-const db = createCrmDb(env.DB);
+const db = env.DB;
 
 let n = 0;
 async function member() {

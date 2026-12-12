@@ -7,6 +7,8 @@
 // Routine messages (ADR 0670): each kind's text and push, switched on by a human admin within what
 // the kind declares; "text only without the app"; quiet hours (ADR 0676). The host's own kinds
 // (`core.*`) are listed with the packs' and turned on the same way.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import {
   channelsOf,
   essentialOf,
@@ -329,7 +331,7 @@ export const routineMailLog = defineOperation({
       items: rows.map((r) => {
         let by: { actor: string; userId: string | null; approved: boolean } | null = null;
         try {
-          by = r.triggered_by ? JSON.parse(r.triggered_by) : null;
+          by = r.triggered_by ? jsonColumn(r.triggered_by) : null;
         } catch {}
         return {
           id: r.id,
@@ -346,7 +348,7 @@ export const routineMailLog = defineOperation({
           runId: r.run_id,
           trigger: r.trigger_type,
           triggeredBy: by,
-          routine: r.routine === 1,
+          routine: flag(r.routine),
           heldReason: r.held_reason,
           status: r.status,
           waitUntil: r.wait_until,

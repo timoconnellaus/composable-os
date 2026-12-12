@@ -1,4 +1,4 @@
-// view.* (saved views) and audit.* (Audit page, History tab) on real D1.
+// view.* (saved views) and audit.* (Audit page, History tab) on real Postgres.
 import { describe, expect, it } from "vitest";
 import {
   type ActingUser,

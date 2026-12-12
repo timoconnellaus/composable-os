@@ -2,6 +2,7 @@
 // object the caller may see, or one of them, with only the fields the caller may see. This is
 // what `my.list` and `my.get` are made of. Nothing here knows who the caller is: the seam does.
 
+import { jsonList } from "@composable-os/db";
 import { type DocumentSchema, isDocumentType, redactDocument } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { NotFoundError, OperationError } from "../errors.ts";
@@ -119,8 +120,8 @@ async function withAuthorValues(
     SELECT o.id AS id, v.field AS field, v.value AS value
     FROM ${sql.table(definition.source)} o
     LEFT JOIN core_restricted_value v ON v.object_type = ${definition.name} AND v.record_id = o.id
-      AND v.field IN (SELECT value FROM json_each(${JSON.stringify(readable)}))
-    WHERE o.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+      AND v.field IN ${jsonList(readable)}
+    WHERE o.id IN ${jsonList(ids)}
       AND ${sql.ref(scope.column)} = ${scope.personId}
   `.execute(ctx.db);
   const own = new Map<string, Record<string, string | null>>();

@@ -1,6 +1,7 @@
-// Personal routines (ADR 0343): the routine.* operations against real D1 with a scripted judge.
+// Personal routines (ADR 0343): the routine.* operations against real Postgres with a scripted judge.
 // Covers the 15 minute minimum, the judge being off, the read-back, the backtest and its flags,
 // turning one on with a button only, ownership, gates in order and what an erase reaches.
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -222,12 +223,12 @@ describe("turning it on", () => {
       .selectAll()
       .where("id", "=", `routine.${made.id}`)
       .executeTakeFirstOrThrow();
-    expect(row).toMatchObject({
+    expect({ ...row, enabled: flag(row.enabled) }).toMatchObject({
       scope: "personal",
       owner_user_id: owner.id,
       trigger_type: "schedule",
       extension_id: "routine",
-      enabled: 1,
+      enabled: true,
     });
     const admin = await createUser("admin");
     const list = (await invokeByName(

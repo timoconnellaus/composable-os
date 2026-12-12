@@ -12,6 +12,7 @@ tracks; to pick up upstream changes, review the diff since that commit and port 
 | [Lucide](https://lucide.dev) | ISC | Icons, as npm dependencies: `lucide-react` in `packages/ui` and the web blocks, `lucide-react-native` (with `react-native-svg`, MIT) in `blocks/native-base`. The screens app draws the native blocks' icons with `lucide-react` | No (dependency) | n/a |
 | [Fontsource](https://fontsource.org) | OFL-1.1 (fonts), MIT (packages) | Poppins for the landing page, as an npm dependency (`@fontsource/poppins` 5.3.0). Only the latin subset and four weights are used, self-hosted from the site | No (dependency) | n/a |
 | [borghei/Claude-Skills](https://github.com/borghei/Claude-Skills) | MIT with the Commons Clause (the skill may not be sold) | The `landing-page-generator` agent skill (`marketing/landing-page-generator`: `SKILL.md`, `references/`, `scripts/`, `assets/`), copied unchanged to `.claude/skills/landing-page-generator/` with the repository's `LICENSE`. All work on the landing page (`apps/marketing`) follows it and runs its three checks | Yes, unchanged | `25bf86b89c6c1e63f433a5b65e8cfcb6cf0b7ad3` (copied 2026-11-21) |
+| [conorbronsdon/avoid-ai-writing](https://github.com/conorbronsdon/avoid-ai-writing) | MIT | The `avoid-ai-writing` agent skill (`skills/avoid-ai-writing`: `SKILL.md`, `references/patterns.md`, `scripts/`, `detector/`, `examples/`, `agents/`), copied unchanged to `.claude/skills/avoid-ai-writing/` with the repository's `LICENSE`. One local addition: a `package.json` there marking its scripts CommonJS, because this repository's packages are ES modules. Every word a person reads (screens, messages, sites, docs for customers) passes it (U41 in `docs/ui-rules.md`) | Yes, unchanged | `8a588e8bbe310d9efa57002c861068df9924babf` (copied 2026-12-08) |
 
 ## Vendored from cloudflare-os
 
@@ -148,7 +149,7 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
 
   Until then (our side): the host stores nothing from mail itself (sync state holds cursors, and
   its error text has mail addresses replaced, `syncErrorText` in `apps/runner`); the mirrored
-  outbound actions in D1 (`core_pending_action`) are redacted by erase; and the windows above are
+  outbound actions in the database (`core_pending_action`) are redacted by erase; and the windows above are
   documented in ADR 0019's amendment. Disconnecting a connection deletes all of its facets and
   their storage (`IntegrationHost.disconnect`), which is the complete remedy an admin can apply
   today when an erasure request must reach these stores.
@@ -162,14 +163,26 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
   colour. `select.tsx` has two local changes (2026-11-30, ADR 0424 as amended): a `none` prop
   on `Select`, the words for no choice, listed first and giving `""` (Radix refuses an empty item
   value), and `max-sm:min-h-11 pointer-coarse:min-h-11` on the trigger and the items (44px targets
-  on a phone, U10). Keep both when the component is regenerated. `field`, `item`, `empty`, `toggle` and
+  on a phone, U10). A third (2026-12-11): `max-w-full` on the trigger and `min-w-0` on its value, so
+  a trigger stretched across a narrow box (the program builder's week select on a 320 px phone)
+  stays inside it and its value is cut short rather than running past the edge. Keep all three
+  when the component is regenerated. `field`, `item`, `empty`, `toggle` and
   `toggle-group` were added from the registry on 2026-11-30 (CLI 4.23.0, `shadcn view`): `field.tsx`
   compares with `===` and keys its error list by message (Biome), `toggle.tsx` has the same 44px
   classes as the select, and `useSemanticElements` is off for these files (`role="group"` on
   `Field`, `role="list"` on `ItemGroup`, as upstream). Local additions, 2026-11-30 (issue #577,
-  step 4): `button.tsx` has a `size="inline"` (a button that reads as words in a sentence) and
-  `item.tsx` an `ItemButton` (a whole row that is pressed, 44px on a phone), `table.tsx` a
+  step 4): `button.tsx` has a `size="inline"` (a button that reads as words in a sentence; stage 96
+  step 9: its corners are the brand's, `rounded-[var(--button-radius,var(--radius-md))]`, not
+  `rounded-md`) and
+  `item.tsx` an `ItemButton` (a whole row that is pressed, 44px on a phone), `sheet.tsx` a `size` on
+  `SheetContent` (`wide`, 480px at a desk; 2026-12-10, the design's Sheet size), `table.tsx` a
   `scroll={false}` (no scrolling container, for a table in a scroller of its own) and `alert.tsx` a
   `warning` variant; `picker.tsx`,
-  `empty-state.tsx` and `hooks/use-forget-on-leave.ts` are ours, not the registry's. Keep them when
-  the components are regenerated.
+  `empty-state.tsx` and `hooks/use-forget-on-leave.ts` are ours, not the registry's. Stage 95 step 8:
+  `field.tsx`'s `FieldContent` keeps the column's gap over a description that an error follows, and
+  `tabs.tsx`'s line trigger given `p-0` or `px-0` has no padding round its words. Stage 96 step 2:
+  `Field` gives its control an id (`useFieldId`), which its `FieldLabel` points at and an `Input`,
+  `Textarea` or `SelectTrigger` in it takes when given none; an `Input` or `Textarea` given a
+  `value` drops its `defaultValue` (a screen's sample under a controlled field); a `RadioGroup`
+  ends that naming for what it holds (`WithoutFieldId`), so a choice's `FieldLabel` labels the
+  item it wraps. Keep them when the components are regenerated.

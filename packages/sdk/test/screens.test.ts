@@ -147,6 +147,34 @@ describe("a pack's screens (ADR 0660)", () => {
     });
   });
 
+  // ADR 1260: a screen as the page of an object's records.
+  it("may be the page of an object it writes, one screen an object, never a record screen", () => {
+    const { opens: _opens, ...noTools } = ok;
+    const page = { object: "desk.visit" };
+    const front = { ...noTools, writes: ["desk.visit"], page };
+    expect(issues({ front })).toEqual([]);
+    expect(toManifest(pack({ front })).screens?.front?.page).toEqual(page);
+    expect(issues({ front: { ...ok, page } })).toEqual([
+      'screens.front.page.object: "desk.visit" must be one of the objects this screen writes: a record\'s page is where it is changed',
+    ]);
+    expect(issues({ front, back: { ...front, export: "Back" } })).toEqual([
+      'screens.back.page.object: "desk.visit" already has its page: screens.front',
+    ]);
+    expect(
+      issues({
+        front: { ...front, record: { object: "desk.visit", as: "visitId", tab: "visits" } },
+      }),
+    ).toEqual([
+      "screens.front.page: A record screen is a tab on a record's page, never the page itself",
+    ]);
+    // The gate fingerprint holds it only when it is set: a pack without one keeps its own.
+    const without = { ...noTools, writes: ["desk.visit"] };
+    expect(screenGateFingerprint(toManifest(pack({ front })))).not.toBe(
+      screenGateFingerprint(toManifest(pack({ front: without }))),
+    );
+    expect(screenGateFingerprint(toManifest(pack({ front: without })))).not.toContain("page");
+  });
+
   it("a record screen may be gated by tools staff share with customers (a staff record page)", () => {
     const record = { object: "desk.visit", as: "visitId", tab: "visits" };
     expect(issues({ front: { ...ok, opens: ["both"], record } })).toEqual([]);

@@ -1,15 +1,17 @@
 // Stage 22 step 6 (ADR 0414): a pack's tool called by a customer runs as that customer. Its
 // operation calls go through the pipeline's outside path with the same principal, so the tool
 // reaches only the caller's own records, and may set only the object's writable fields plus the
-// ones the tool itself lists. Real D1, the real workspace and the real sandbox.
-import { env } from "cloudflare:workers";
+// ones the tool itself lists. Real Postgres, the real workspace and the real sandbox.
+
 import {
   type ActingUser,
   type CustomerPrincipal,
   invokeByName,
   type OutsideInvocationContext,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host, install, source, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -33,10 +35,11 @@ const tool = (name: string, body: string) => `${name}: defineTool({
  * with these declarations would be: the stored manifest and object definition, edited in place.
  */
 async function ship(shipped: boolean): Promise<void> {
-  const row = await env.DB.prepare("SELECT manifest FROM core_extensions WHERE id = ?")
-    .bind(id)
-    .first<{ manifest: string }>();
-  const manifest = JSON.parse(row?.manifest ?? "{}");
+  const row = await rawSql.first<{ manifest: string }>(
+    "SELECT manifest FROM core_extensions WHERE id = ?",
+    id,
+  );
+  const manifest = jsonColumn(row?.manifest ?? "{}");
   const customer = { field: "buyer", read: ["title", "status", "note"], write: ["note"] };
   manifest.objects.order.customer = customer;
   for (const name of ["cancel", "setSecret", "peek", "mine", "steal"]) {
@@ -44,15 +47,23 @@ async function ship(shipped: boolean): Promise<void> {
   }
   manifest.tools.cancel.customerFields = { [ORDER]: ["status"] };
   const now = new Date().toISOString();
-  await env.DB.batch([
-    env.DB.prepare("UPDATE core_extensions SET source = ?, manifest = ? WHERE id = ?").bind(
+  const definition = await rawSql.first<{ definition: string }>(
+    "SELECT definition FROM core_extension_objects WHERE name = ?",
+    ORDER,
+  );
+  await rawSql.batch([
+    rawSql.statement(
+      "UPDATE core_extensions SET source = ?, manifest = ? WHERE id = ?",
       shipped ? "shipped" : "runtime",
       JSON.stringify(manifest),
       id,
     ),
-    env.DB.prepare(
-      "UPDATE core_extension_objects SET definition = json_set(definition, '$.customer', json(?)), updated_at = ? WHERE name = ?",
-    ).bind(JSON.stringify(customer), now, ORDER),
+    rawSql.statement(
+      "UPDATE core_extension_objects SET definition = ?, updated_at = ? WHERE name = ?",
+      JSON.stringify({ ...jsonColumn(definition?.definition ?? "{}"), customer }),
+      now,
+      ORDER,
+    ),
   ]);
 }
 
@@ -72,9 +83,10 @@ async function outcome(run: Promise<unknown>) {
 }
 
 const stored = (orderId: string) =>
-  env.DB.prepare(`SELECT status, note, secret, buyer FROM x_${id}_order WHERE id = ?`)
-    .bind(orderId)
-    .first<{ status: string; note: string | null; secret: string; buyer: string }>();
+  rawSql.first<{ status: string; note: string | null; secret: string; buyer: string }>(
+    `SELECT status, note, secret, buyer FROM x_${id}_order WHERE id = ?`,
+    orderId,
+  );
 
 beforeAll(async () => {
   admin = await createAdmin();
@@ -137,18 +149,22 @@ describe("a pack's tool called by a customer", () => {
       note: null,
     });
     expect(await stored(orderA)).toMatchObject({ status: "cancelled", secret: "secret-A" });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{
+      actor: string;
+      user_id: string;
+      operation: string;
+      diff: string;
+    }>(
       `SELECT a.actor, a.user_id, a.operation, c.diff FROM core_audit_changes c
        JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.actor = 'customer'`,
-    )
-      .bind(orderA)
-      .first<{ actor: string; user_id: string; operation: string; diff: string }>();
+      orderA,
+    );
     expect(audit).toMatchObject({
       actor: "customer",
       user_id: a.customerId,
       operation: "my.update",
     });
-    expect(Object.keys(JSON.parse(audit?.diff ?? "{}"))).toEqual(["status"]);
+    expect(Object.keys(jsonColumn(audit?.diff ?? "{}"))).toEqual(["status"]);
   });
 
   it("cannot touch another customer's record: to the tool it is not there", async () => {

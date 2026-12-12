@@ -1,6 +1,6 @@
-// What a path costs against D1's limit of 1,000 queries a Worker invocation (ADR 0841): every
+// What a path costs against the limit of 1,000 queries a Worker invocation (ADR 0841): every
 // statement executed on its own counts one, and a batch counts one however many statements it
-// holds (Cloudflare's D1 limits). The minute cron meters its timed moves with it, and tests
+// holds (Cloudflare's limits). The minute cron meters its timed moves with it, and tests
 // measure what a cascade's followers cost.
 import type { CrmDb } from "@composable-os/db";
 import type { KyselyPlugin } from "kysely";
@@ -10,7 +10,7 @@ export interface QueryMeter {
   readonly db: CrmDb;
   /** Queries since the meter was made or last reset. */
   readonly queries: number;
-  /** Statements sent in batches since then (not D1's count: for the batch's own size). */
+  /** Statements sent in batches since then (not the database's count: for the batch's own size). */
   readonly batchStatements: number;
   reset(): void;
 }

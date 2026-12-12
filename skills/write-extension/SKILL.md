@@ -60,7 +60,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    needs it: `cos ext check` and the install refuse both, naming the two packs.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
-   (`currency`, `date`, `user`, `select` with options), not `text` for everything. A `formula`
+   (`currency`, `date`, `user`, `select` with options), not `text` for everything. A value the
+   business names and reuses (where an item is, a lead's source) is a `select` with
+   `editableOptions: true`, a pick-or-add list, which may declare no options when they differ for
+   every business (Equipment: `objects.item.fields.location`). A `formula`
    reads only the same record's fields (and, on a `publishable` object, `publishedAt` and
    `publishedVersion`: a date from the last publish, ADR 0706). See Deals:
    `objects.deal.fields`, `weightedValue`.
@@ -186,12 +189,14 @@ Read these before writing. They are the source of truth; this skill only gives t
    variant's usual supplier); never on a relation that owns its records (a deal's participants).
    A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
-   `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
+   `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"` (so does a
+   text holding `HH:MM`, such as a recurring rule's `time`: picked as a time, checked by the host), a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
    `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
   plain text: a country is a `country` field, a state or postcode of it a text field with
-  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a name kept beside a user or
+  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a datetime of an object with two
+   or more `timezone` fields names its zone with `zoneField` (ADR 0460, note of 2026-12-08); a name kept beside a user or
    relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
@@ -875,6 +880,11 @@ packs/renewals/index.ts:18  objects.renewal.fields.total.expression
   `contract`, `formula` and `reconcile` (the schema change is refused, for example a lossy type
   change).
 - `fix:` appears when the check knows the fix. Most messages already say what to add or rename.
+- A field renamed keeps its values with `renamedFrom`. A free-text field that becomes a
+  pick-or-add list cannot change type in place: add the select (`editableOptions: true`), keep the
+  old field `internal` and `readOnly`, carry its values with `fieldOptions.carry` (an upgrade
+  entry of the product's setup runs it once per client), and remove the old field in a later
+  version. See Equipment's `location` (was `place`) and `products/gym/setup.ts`.
 
 Fix every issue and run it again until it prints `ok:`. `--json` gives the same issues as JSON.
 `test` runs the extension's Vitest tests and fails first if a tool or automation is named in no

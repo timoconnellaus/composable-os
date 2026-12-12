@@ -4,10 +4,10 @@
 // payment and the lines); the month's Sales and Tax then carry exactly those figures, each line's
 // share of the payment and of its tax. The hand-worked month is in
 // finance-day-summaries.test.ts.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { localMonthAt } from "../src/finance/day.ts";
 import { type ActingUser, memoryEventSink, type PaymentsEvent } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, run } from "./order-fixtures.ts";
@@ -36,11 +36,10 @@ let kit: string;
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE))
-    .run();
+    JSON.stringify(ZONE),
+  );
   const sellable = (code: string, category: { key: string; label: string }) => ({
     titleField: "name",
     fields: {

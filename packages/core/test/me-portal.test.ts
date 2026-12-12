@@ -7,11 +7,10 @@
 // is disabled, a runtime extension's declaration, and a section on objects nobody holds add
 // nothing; check and install refuse a runtime extension's `portal`.
 //
-// It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
+// It also counts what one call runs (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): two statements of its own beside the
 // pipeline's, the same after three more packs with sections are installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,6 +19,7 @@ import {
   checkManifest,
   type PortalSection,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -99,7 +99,7 @@ async function install(
   status = "active",
   source: "shipped" | "runtime" = "shipped",
 ) {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(m.id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", m.id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -120,7 +120,7 @@ const gym = gymPack(extId("prt"));
 const passes = passPack(extId("prp"));
 let admin: ActingUser;
 
-const portal = (buyer: Buyer, dbOverride?: ReturnType<typeof createCrmDb>) =>
+const portal = (buyer: Buyer, dbOverride?: CrmDb) =>
   run<{ sections: PortalSection[]; paysSubscription: boolean }>(
     "me.portal",
     {},
@@ -173,11 +173,10 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
     version: 0,
   };
   const names = Object.keys(columns);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_subscription (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
-  )
-    .bind(...Object.values(columns))
-    .run();
+    ...Object.values(columns),
+  );
   return id;
 }
 
@@ -269,11 +268,10 @@ describe("me.portal (stage 48, ADR 0710)", () => {
     const id = await subscription(buyer, "ended");
     expect((await portal(buyer)).paysSubscription).toBe(false);
     expect(await keys(buyer)).not.toContain("payment");
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription SET state = 'past_due', version = version + 1 WHERE id = ?",
-    )
-      .bind(id)
-      .run();
+      id,
+    );
     const out = await portal(buyer);
     expect(out.paysSubscription).toBe(true);
     expect(out.sections.map((s) => s.key)).toContain("payment");
@@ -288,7 +286,7 @@ describe("me.portal (stage 48, ADR 0710)", () => {
     // A runtime extension's `portal` is ignored at run time (check and install refuse it).
     await install(gym, "active", "runtime");
     expect(await packKeys(buyer)).toEqual([]);
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(gym.id).run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", gym.id);
     expect(await packKeys(buyer)).toEqual([]);
     await install(gym);
     expect(await packKeys(buyer)).toEqual([`${gym.id}.bookings`]);
@@ -313,43 +311,12 @@ describe("me.portal (stage 48, ADR 0710)", () => {
 });
 
 describe("me.portal is bounded (stage 48 criterion 4)", () => {
-  /** What one call ran on D1: each statement's bound variables. */
-  let ran: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  ran.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              if (typeof value === "function") {
-                if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                  ran.push(0);
-                }
-                return value.bind(inner);
-              }
-              return value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const countedDb = createCrmDb(counted);
-
+  /** Each statement one call ran, by its bound values: the same count on both databases. */
   async function measure(buyer: Buyer): Promise<number[]> {
-    ran = [];
-    await portal(buyer, countedDb);
-    return ran;
+    const meter = meterDatabase();
+    meter.reset();
+    await portal(buyer, meter.db);
+    return [...meter.bound];
   }
 
   it("reads two statements, each well under 100 bound variables, whatever the packs", async () => {

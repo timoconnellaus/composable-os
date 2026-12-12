@@ -120,6 +120,11 @@ export const SOLUTIONS: readonly Solution[] = [
           status: "built",
         },
         {
+          title: "Screens on your walls",
+          body: "The TVs on your gym's walls. Pair a TV once with the code it shows, then choose from the web or through the assistant what each one shows: today's classes with their coaches, a class's workout block by block, a timer for intervals, a countdown or a stopwatch, slides you write about what is on, a message, a clock. Coaches change it from the TV's remote too. Slides are checked when they are saved, and anything a screen never shows is refused with the reason. Not yet tried on a real TV or a live host.",
+          status: "built",
+        },
+        {
           title: "Events and camps",
           body: "Ticket types with their own places, paying in full or by deposit, tickets in your app, and scanning at the door.",
           status: "built",

@@ -1,13 +1,16 @@
 // The resources a deployment has, made to be what a release declares: one function for an install
 // (`installRelease`, `cos install`), an upgrade (`runUpdate`, the self-updater, `cos upgrade`) and
-// a fleet's upgrade (`cos fleet upgrade`), so a resource a later release adds (stage 87's
-// `DRAFT_DB`, which no install before it made) is created on a deployment that exists exactly as
+// a fleet's upgrade (`cos fleet upgrade`), so a resource a later release adds (a
+// resource no install before it made) is created on a deployment that exists exactly as
 // on a new one, and recorded in its state where an install records it.
 //
 // Every resource is found by its deployed name before anything is created, so a re-run after a
 // partial failure finds what the first run made. An upgrade asks only for what its state does not
 // record (`only: "missing"`): a resource that exists is never sent a hint, moved, made again or
 // deleted.
+//
+// A Workflow is made by the deploy (`putWorkflow`), not here, and named in its binding: what this
+// decides is its deployed name, recorded in `resourceNames` as a provisioned resource's is.
 import type { CloudflareClient } from "./cloudflare.ts";
 import {
   type DeploymentState,
@@ -22,8 +25,16 @@ import type { ReleaseManifest, ResourceEntry } from "./manifest.ts";
 /** What of a deployment's state its resources are provisioned from. */
 export type ProvisionState = Pick<
   DeploymentState,
-  "accountId" | "gatekeepers" | "ai" | "fleet" | "resources" | "resourceNames" | "locationHint"
->;
+  | "accountId"
+  | "gatekeepers"
+  | "ai"
+  | "fleet"
+  | "postgres"
+  | "resources"
+  | "resourceNames"
+  | "locationHint"
+> &
+  Partial<Pick<DeploymentState, "workerNames">>;
 
 export interface ProvisionedDeployment {
   /** The state's resources with every one provisioned now added (`D1_ID(demo)` → its id). */
@@ -60,6 +71,7 @@ export async function provisionDeployment(
     const deployed = newResourceName(manifest, state, r.name);
     if (deployed !== r.name) names[r.name] = deployed;
   }
+  await nameWorkflows(api, manifest, state, needed, names);
   const wanted =
     options.only === "missing" ? needed.filter((r) => isNewResource(r, state)) : needed;
   const provisionOptions: ProvisionOptions = {
@@ -78,6 +90,49 @@ export async function provisionDeployment(
     resources,
     ...(Object.keys(names).length || state.resourceNames ? { resourceNames: names } : {}),
   };
+}
+
+/**
+ * Names each Workflow `names` does not record yet (issue COS-30): one the deployment already runs
+ * under the release's name (its own Worker's, made by an upgrade before this) keeps it and is
+ * recorded; any other is new and named as the deployment's other resources (`-staging`, a client
+ * product's prefix). A Workflow of that name another Worker runs (live's, seen from staging) is
+ * not this deployment's. Only when the deployment's name differs from the release's is Cloudflare
+ * asked: otherwise both answers are the release's name and nothing is recorded.
+ */
+async function nameWorkflows(
+  api: CloudflareClient,
+  manifest: ReleaseManifest,
+  state: ProvisionState,
+  needed: ResourceEntry[],
+  names: Record<string, string>,
+): Promise<void> {
+  const unnamed = needed
+    .filter((r) => r.type === "workflow" && !(r.name in names))
+    .map((r) => ({ name: r.name, deployed: newResourceName(manifest, state, r.name) }))
+    .filter((w) => w.deployed !== w.name);
+  if (!unnamed.length) return;
+  const existing = await api.listWorkflows(state.accountId);
+  for (const w of unnamed) {
+    const owner = workflowOwner(manifest, w.name);
+    const own = owner ? (state.workerNames?.[owner] ?? owner) : undefined;
+    const running = existing.some((f) => f.name === w.name && own && f.script_name === own);
+    names[w.name] = running ? w.name : w.deployed;
+  }
+}
+
+/** The release's Worker that defines Workflow `name` with its own class (no other `script_name`). */
+function workflowOwner(manifest: ReleaseManifest, name: string): string | undefined {
+  return manifest.workers.find((worker) =>
+    worker.bindings.some((b) => {
+      const flow = b as { type: string; workflow_name?: unknown; script_name?: unknown };
+      return (
+        flow.type === "workflow" &&
+        flow.workflow_name === name &&
+        (flow.script_name === undefined || flow.script_name === worker.name)
+      );
+    }),
+  )?.name;
 }
 
 /**

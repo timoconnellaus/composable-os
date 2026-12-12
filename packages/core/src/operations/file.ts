@@ -19,7 +19,7 @@
 // stored in R2 after the file's row commits (a batch that fails stores nothing), so no object is
 // ever left that no row names; an upload never attached to its note is purged the next day.
 // The audit log holds a file's id, type and size, never its name or its bytes.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import {
   RECORD_FILE_MAX_BYTES,
   RECORD_FILE_TYPES,
@@ -63,7 +63,7 @@ export async function filesCapBytes(db: Kysely<CoreDatabase>): Promise<number> {
     .where("key", "=", FILES_SETTING)
     .executeTakeFirst();
   try {
-    const cap = row ? (JSON.parse(row.value) as { capBytes?: unknown }).capBytes : undefined;
+    const cap = row ? jsonColumnOf<{ capBytes?: unknown }>(db, row.value).capBytes : undefined;
     return typeof cap === "number" && Number.isInteger(cap) && cap > 0
       ? cap
       : DEFAULT_FILES_CAP_BYTES;

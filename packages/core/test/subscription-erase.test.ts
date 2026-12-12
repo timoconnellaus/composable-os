@@ -3,7 +3,7 @@
 // ends, nothing refunded, nothing more charged. Whoever started the erase, whichever of payer and
 // holder they are, and one resumed since. A checkout the provider confirms after the erase is
 // asked to end the same way. Against the payments gatekeeper's test double.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +12,7 @@ import {
   type PaymentsEvent,
   type ProviderSubscription,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, PUBLIC, run } from "./order-fixtures.ts";
@@ -79,18 +80,20 @@ function deliver(
   });
 }
 
-async function subscriptionRow(id: string) {
-  return env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+/** A subscription's row, its flag read as a boolean on either database. */
+async function subscriptionRow(id: string): Promise<Record<string, unknown> | null> {
+  const row = await rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_subscription WHERE id = ?",
+    id,
+  );
+  return row && { ...row, cancel_at_period_end: flag(row.cancel_at_period_end) };
 }
 
 async function notices(title: RegExp) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string; link: string | null }>(
     "SELECT title, body, link FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(admin.id)
-    .all<{ title: string; body: string; link: string | null }>();
+    admin.id,
+  );
   return results.filter((r) => title.test(r.title));
 }
 
@@ -173,11 +176,14 @@ describe("erase ends a running subscription at the end of the period paid for (#
     expect(await subscriptionRow(id)).toMatchObject({
       payer_person_id: null,
       holder_person_id: null,
-      cancel_at_period_end: 0,
+      cancel_at_period_end: false,
       state: "active",
     });
     await deliver("updated", read(id, { cancelAtPeriodEnd: true }));
-    expect(await subscriptionRow(id)).toMatchObject({ cancel_at_period_end: 1, state: "active" });
+    expect(await subscriptionRow(id)).toMatchObject({
+      cancel_at_period_end: true,
+      state: "active",
+    });
     await deliver("deleted", read(id, { status: "canceled", endReason: "cancellation_requested" }));
     expect((await subscriptionRow(id))?.state).toBe("ended");
   });
@@ -190,7 +196,7 @@ describe("erase ends a running subscription at the end of the period paid for (#
 
     const resumed = await member("resumed", { cancelAtPeriodEnd: true });
     await deliver("updated", read(resumed.id));
-    expect((await subscriptionRow(resumed.id))?.cancel_at_period_end).toBe(0);
+    expect((await subscriptionRow(resumed.id))?.cancel_at_period_end).toBe(false);
     out = await erase(resumed.buyer.principal.personId);
     expect(out.subscriptionsEnding.atPeriodEnd).toBe(1);
     expect(cancels(resumed.id)).toHaveLength(1);
@@ -227,9 +233,11 @@ describe("erase ends a running subscription at the end of the period paid for (#
     // The payer erased; the holder (a child) stays and keeps it until the period's end.
     const payerSide = await member("guardian");
     const child = await createBuyer(admin, "child");
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(child.principal.personId, payerSide.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      child.principal.personId,
+      payerSide.id,
+    );
     let out = await erase(payerSide.buyer.principal.personId);
     expect(out.subscriptionsEnding.atPeriodEnd).toBe(1);
     expect(cancels(payerSide.id).map((c) => c.request.when)).toEqual(["period_end"]);
@@ -241,9 +249,11 @@ describe("erase ends a running subscription at the end of the period paid for (#
     // The holder erased; the payer stays, and pays nothing more after the period's end.
     const holderSide = await member("payer");
     const held = await createBuyer(admin, "held");
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(held.principal.personId, holderSide.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      held.principal.personId,
+      holderSide.id,
+    );
     out = await erase(held.principal.personId);
     expect(out.subscriptionsEnding.atPeriodEnd).toBe(1);
     expect(cancels(holderSide.id)).toHaveLength(1);
@@ -274,9 +284,7 @@ describe("erase ends a running subscription at the end of the period paid for (#
     const out = await erase(buyer.principal.personId, failing);
     expect(out.subscriptionsEnding).toEqual({ atPeriodEnd: 0, now: 0, leftForStaff: 1 });
     expect(
-      await env.DB.prepare("SELECT id FROM core_person WHERE id = ?")
-        .bind(buyer.principal.personId)
-        .first(),
+      await rawSql.first("SELECT id FROM core_person WHERE id = ?", buyer.principal.personId),
     ).toBeNull();
     const told = await notices(/could not be ended/);
     expect(told.at(-1)?.body).toContain(id);
@@ -416,9 +424,11 @@ describe("the review of PR #354", () => {
     // A shared paused one ends at once: the shared notice does not say "at the period's end" only.
     const shared = await member("sharedpaused", { status: "paused" });
     const kid = await createBuyer(admin, "sharedkid");
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(kid.principal.personId, shared.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      kid.principal.personId,
+      shared.id,
+    );
     await erase(shared.buyer.principal.personId);
     const sharedNotice = (await notices(/someone else is on/)).find((n) =>
       n.body.includes(shared.id),
@@ -428,9 +438,11 @@ describe("the review of PR #354", () => {
     // A shared one that could not be asked is told only as left for staff.
     const unasked = await member("sharedunasked");
     const kid2 = await createBuyer(admin, "sharedkid2");
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(kid2.principal.personId, unasked.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      kid2.principal.personId,
+      unasked.id,
+    );
     const failing = withCancel(async () => {
       throw new Error("the gatekeeper did not answer");
     });

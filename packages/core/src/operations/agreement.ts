@@ -14,7 +14,7 @@
 // nothing of them is ever queued (decision 12: an AI drafts, never publishes). Every one of them,
 // and every version the cron makes current, bumps core_agreement_rev in its own batch. Staff
 // audience only: nothing here is open to customers or the public.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { AGREEMENT_PDF_MAX_PAGES, fitsSignedPdf } from "../agreements/copy.ts";
@@ -29,6 +29,7 @@ import {
   bodySchema,
   bumpRev,
   inEffect,
+  jsonText,
   type Question,
   questionsSchema,
   tickLabelSchema,
@@ -150,8 +151,7 @@ type VersionRow = {
   hash: string;
 };
 
-const parse = <T>(json: string | null): T | null =>
-  json === null ? null : (JSON.parse(json) as T);
+const parse = <T>(json: string | null): T | null => (json === null ? null : jsonColumn<T>(json));
 
 async function loadDocument(ctx: HandlerContext, id: string): Promise<DocumentRow> {
   const row = await ctx.db
@@ -273,7 +273,7 @@ function toVersion(v: VersionRow, isIntact: boolean): z.infer<typeof versionSche
     documentId: v.document_id,
     number: v.number,
     title: v.title,
-    body: JSON.parse(v.body),
+    body: jsonColumn(v.body),
     tickLabel: v.tick_label,
     questions: parse<Question[]>(v.questions),
     how: v.how,
@@ -355,13 +355,17 @@ export const agreementList = defineOperation({
   async handler(input, ctx) {
     let query = ctx.db.selectFrom("core_agreement_document").selectAll();
     if (!input.retired) query = query.where("state", "!=", "retired");
-    const docs = (await query.orderBy("created_at").limit(500).execute()) as DocumentRow[];
+    const docs = (await query
+      .orderBy("created_at")
+      .orderBy("id")
+      .limit(500)
+      .execute()) as DocumentRow[];
     const ids = docs.map((d) => d.id);
     const versions = ids.length
       ? ((await ctx.db
           .selectFrom("core_agreement_version")
           .selectAll()
-          // Up to 500 documents: one bound parameter, D1 binds at most 100 a statement.
+          // Up to 500 documents: one bound parameter, at most 100 bound a statement.
           .where("document_id", "in", jsonList(ids))
           .orderBy("number")
           .execute()) as VersionRow[])
@@ -559,6 +563,9 @@ export const agreementDraftSave = defineOperation({
     }
     const next: DocumentRow = {
       ...doc,
+      // As text, whichever database read it: a Postgres jsonb comes back parsed.
+      draft_body: jsonText(doc.draft_body),
+      draft_questions: jsonText(doc.draft_questions),
       ...(input.title !== undefined ? { draft_title: input.title } : {}),
       ...(input.body !== undefined ? { draft_body: JSON.stringify(input.body) } : {}),
       ...(input.tickLabel !== undefined ? { draft_tick_label: input.tickLabel } : {}),
@@ -745,9 +752,9 @@ export const agreementPublish = defineOperation({
       document_id: doc.id,
       number: (latest?.number ?? 0) + 1,
       title: doc.draft_title,
-      body: doc.draft_body ?? "null",
+      body: jsonText(doc.draft_body) ?? "null",
       tick_label: doc.draft_tick_label ?? "",
-      questions: doc.draft_questions,
+      questions: jsonText(doc.draft_questions),
       how: doc.draft_how,
       who: doc.draft_who,
       for_whom: doc.draft_for,

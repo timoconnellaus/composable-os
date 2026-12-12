@@ -1,18 +1,11 @@
-// Stage 39 step 2 (ADR 0751): times that follow. On a fixture of visits and crew places (a crew
-// member's place on a visit is a shift, `staffed.timesFrom: "visit"`) beside duties (shifts with
-// times of their own). A crew place takes its visit's start, end, zone and kind when made and when
-// pointed at another visit, and nobody writes them; a visit moved by record.update moves all its
-// crew places in the same batch, or, when any would put its person on two overlapping shifts, the
-// whole move is refused naming that person and nothing changes. The database copies the times for
-// every statement shape on either table, and refuses a clash a raw write makes. Two people putting
-// one person on two overlapping visits at once: exactly one succeeds.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, getObject, invoke, objectTableOf } from "../src/index.ts";
 import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const VISIT_STATES = [
   { value: "booked", label: "Booked" },
@@ -144,17 +137,19 @@ beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
   await reconcile(fixture(ext), NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 /** A member with a name, as a refusal names them. */
 async function named(name: string) {
   const user = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET name = ? WHERE id = ?").bind(name, user.id).run();
+  await rawSql.run("UPDATE core_user SET name = ? WHERE id = ?", name, user.id);
   return user;
 }
 
@@ -192,11 +187,15 @@ async function place(visitId: string, staff: string | null, user = admin) {
   return (await create(PLACE, { name: "Crew", visit: visitId, staff }, user)).id;
 }
 async function claims(account: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    object_type: string;
+    record_id: string;
+    starts: number;
+    ends: number;
+  }>(
     "SELECT object_type, record_id, starts, ends FROM core_staff_time WHERE account_id = ? ORDER BY starts",
-  )
-    .bind(account)
-    .all<{ object_type: string; record_id: string; starts: number; ends: number }>();
+    account,
+  );
   return results;
 }
 const column = (object: string, field: string) =>
@@ -245,11 +244,13 @@ describe("the declaration", () => {
   });
 
   it("builds the triggers on both tables and the crew places' index by visit", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE (type = 'trigger' AND tbl_name IN (?, ?)) OR (type = 'index' AND tbl_name = ?) ORDER BY name",
-    )
-      .bind(table(VISIT), table(PLACE), table(PLACE))
-      .all<{ name: string }>();
+    const results = await rawSql.all<{ name: string }>(
+      // The catalogue: SQLite's, or Postgres's triggers and indexes.
+      'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"',
+      table(VISIT),
+      table(PLACE),
+      table(PLACE),
+    );
     const names = results.map((r) => r.name);
     const pt = table(PLACE);
     expect(names).toEqual(
@@ -352,11 +353,10 @@ describe("a visit moved by record.update (criterion 2)", () => {
       expect(await claims(user.id)).toEqual([
         expect.objectContaining({ starts: s(at("05", "13:00")), ends: s(at("05", "16:00")) }),
       ]);
-      const note = await env.DB.prepare(
+      const note = await rawSql.first<{ title: string }>(
         "SELECT title FROM core_notifications WHERE user_id = ? AND title LIKE 'Your shift changed time%'",
-      )
-        .bind(user.id)
-        .first<{ title: string }>();
+        user.id,
+      );
       expect(note?.title).toBe("Your shift changed time: Crew");
     }
     // Its zone and its type follow too.
@@ -416,15 +416,21 @@ describe("a visit moved by record.update (criterion 2)", () => {
     const starts = column(VISIT, "startsAt");
     const ends = column(VISIT, "endsAt");
     await expect(
-      env.DB.prepare(`UPDATE ${table(VISIT)} SET ${starts} = ?, ${ends} = ? WHERE id = ?`)
-        .bind(at("07", "11:30"), at("07", "12:30"), v)
-        .run(),
+      rawSql.run(
+        `UPDATE ${table(VISIT)} SET ${starts} = ?, ${ends} = ? WHERE id = ?`,
+        at("07", "11:30"),
+        at("07", "12:30"),
+        v,
+      ),
     ).rejects.toThrow(/core_staff_double_booked/);
     expect(await get(PLACE, id)).toMatchObject({ startsAt: at("07", "09:00") });
     // A raw move that is free is copied in that statement, claims and all.
-    await env.DB.prepare(`UPDATE ${table(VISIT)} SET ${starts} = ?, ${ends} = ? WHERE id = ?`)
-      .bind(at("07", "14:00"), at("07", "15:00"), v)
-      .run();
+    await rawSql.run(
+      `UPDATE ${table(VISIT)} SET ${starts} = ?, ${ends} = ? WHERE id = ?`,
+      at("07", "14:00"),
+      at("07", "15:00"),
+      v,
+    );
     expect(await get(PLACE, id)).toMatchObject({
       startsAt: at("07", "14:00"),
       endsAt: at("07", "15:00"),
@@ -445,33 +451,34 @@ describe("every statement shape", () => {
     const pt = table(PLACE);
     const cols = ["startsAt", "endsAt"].map((f) => column(VISIT, f));
     // INSERT OR REPLACE of the visit's row with other times.
-    const row = await env.DB.prepare(`SELECT * FROM ${vt} WHERE id = ?`)
-      .bind(v)
-      .first<Record<string, unknown>>();
+    const row = await rawSql.first<Record<string, unknown>>(`SELECT * FROM ${vt} WHERE id = ?`, v);
     const names = Object.keys(row ?? {});
     const values = names.map((n) =>
       n === cols[0] ? at("08", "15:00") : n === cols[1] ? at("08", "16:00") : row?.[n],
     );
-    await env.DB.prepare(
-      `INSERT OR REPLACE INTO ${vt} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
-    )
-      .bind(...values)
-      .run();
+    await rawSql.run(
+      upsertSql(vt, names, ["id"], `VALUES (${names.map(() => "?").join(", ")})`),
+      ...values,
+    );
     expect(await get(PLACE, id)).toMatchObject({ startsAt: at("08", "15:00") });
     expect((await claims(user.id)).map((c) => c.starts)).toEqual([s(at("08", "15:00"))]);
     // A raw write of the crew place's own times is put back from its visit.
-    await env.DB.prepare(`UPDATE ${pt} SET ${column(PLACE, "startsAt")} = ? WHERE id = ?`)
-      .bind(at("08", "14:00"), id)
-      .run();
+    await rawSql.run(
+      `UPDATE ${pt} SET ${column(PLACE, "startsAt")} = ? WHERE id = ?`,
+      at("08", "14:00"),
+      id,
+    );
     expect(await get(PLACE, id)).toMatchObject({ startsAt: at("08", "15:00") });
     expect((await claims(user.id)).map((c) => c.starts)).toEqual([s(at("08", "15:00"))]);
     // A raw insert of a crew place with no times takes its visit's.
     const other = await createUser("member");
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO ${pt} (id, created_at, updated_at, ${column(PLACE, "visit")}, ${column(PLACE, "staff")}, ${column(PLACE, "state")}) VALUES ('raw-place', ?, ?, ?, ?, 'booked')`,
-    )
-      .bind(NOW, NOW, v, other.id)
-      .run();
+      NOW,
+      NOW,
+      v,
+      other.id,
+    );
     expect(await get(PLACE, "raw-place")).toMatchObject({
       startsAt: at("08", "15:00"),
       endsAt: at("08", "16:00"),
@@ -480,17 +487,19 @@ describe("every statement shape", () => {
     // One naming no record, or one that does not exist, has no times to take: refused.
     for (const link of [null, "no-such-visit"]) {
       await expect(
-        env.DB.prepare(
+        rawSql.run(
           `INSERT INTO ${pt} (id, created_at, updated_at, ${column(PLACE, "visit")}, ${column(PLACE, "staff")}, ${column(PLACE, "state")}, ${column(PLACE, "startsAt")}, ${column(PLACE, "endsAt")}) VALUES ('orphan', ?, ?, ?, ?, 'booked', ?, ?)`,
-        )
-          .bind(NOW, NOW, link, other.id, at("08", "18:00"), at("08", "19:00"))
-          .run(),
+          NOW,
+          NOW,
+          link,
+          other.id,
+          at("08", "18:00"),
+          at("08", "19:00"),
+        ),
       ).rejects.toThrow(/core_staff_times_no_record/);
     }
     await expect(
-      env.DB.prepare(`UPDATE ${pt} SET ${column(PLACE, "visit")} = 'no-such-visit' WHERE id = ?`)
-        .bind(id)
-        .run(),
+      rawSql.run(`UPDATE ${pt} SET ${column(PLACE, "visit")} = 'no-such-visit' WHERE id = ?`, id),
     ).rejects.toThrow(/core_staff_times_no_record/);
   });
 
@@ -565,11 +574,15 @@ describe("how many follow one visit", () => {
     const v = await visit(at("15", "09:00"), at("15", "10:00"));
     const pt = table(PLACE);
     const rows = Array.from({ length: TIMES_FOLLOWERS_MAX + 1 }, (_, i) =>
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO ${pt} (id, created_at, updated_at, ${column(PLACE, "visit")}, ${column(PLACE, "state")}) VALUES (?, ?, ?, ?, 'booked')`,
-      ).bind(`bulk-${i}`, NOW, NOW, v),
+        `bulk-${i}`,
+        NOW,
+        NOW,
+        v,
+      ),
     );
-    await env.DB.batch(rows);
+    await rawSql.batch(rows);
     await expect(update(VISIT, v, { startsAt: at("15", "08:00") })).rejects.toMatchObject({
       code: "conflict",
       details: { rule: "times_follow_too_many", object: PLACE },
@@ -583,11 +596,13 @@ describe("declared over crew places written before", () => {
   it("copies each visit's times onto its crew places at the reconcile", async () => {
     const id = extId("stfup");
     await reconcile(fixture(id, { follows: false }), NOW);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(id, admin.id, NOW, NOW)
-      .run();
+      id,
+      admin.id,
+      NOW,
+      NOW,
+    );
     const v = (
       await create(`${id}.visit`, {
         name: "Old",
@@ -616,11 +631,14 @@ describe("declared over crew places written before", () => {
 describe("where a pack declares who rosters", () => {
   it("a visit under way is moved only by a rosterer, and only a rosterer assigns crew", async () => {
     const roster = extId("stfroster");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-    )
-      .bind(roster, JSON.stringify({ staffing: { rosters: `${roster}:team` } }), admin.id, NOW, NOW)
-      .run();
+      roster,
+      JSON.stringify({ staffing: { rosters: `${roster}:team` } }),
+      admin.id,
+      NOW,
+      NOW,
+    );
     try {
       const v = await visit("2031-05-30T23:00:00.000Z", "2031-05-31T02:00:00.000Z");
       const user = await createUser("member");
@@ -642,11 +660,14 @@ describe("where a pack declares who rosters", () => {
       // Changing the type of a visit with crew changes which checklist they tick: a rosterer's,
       // as changing a shift's own kind is (ADR 0650, the review of PR #419).
       const checklist = "chk-safety";
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_checklist (id, name, created_by, created_at, updated_by, updated_at) VALUES (?, 'Safety check', ?, ?, ?, ?)",
-      )
-        .bind(checklist, admin.id, NOW, admin.id, NOW)
-        .run();
+        checklist,
+        admin.id,
+        NOW,
+        admin.id,
+        NOW,
+      );
       const withList = (await create(VISIT_TYPE, { name: "Gas", checklist })).id;
       const plain = (await kindsOnce()).plumbing;
       const duty = await create(DUTY, { name: "Control", kind: withList });
@@ -670,7 +691,7 @@ describe("where a pack declares who rosters", () => {
       await update(VISIT, gas, { visitType: plain }, admin);
       expect(await get(PLACE, crewPlace)).toMatchObject({ visitType: plain });
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(roster).run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", roster);
     }
   });
 });

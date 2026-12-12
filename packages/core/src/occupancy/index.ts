@@ -8,7 +8,7 @@
 // Read as the host, set-based: one read of the claims, then per occupying object one read of its
 // records (and one of its titles when they are another record's), and one of the things' names per
 // kind of thing. However many claims, the statements are bounded by the objects that declare
-// `occupies`, and every list of ids is bound as one JSON value (D1's 100 bound variables).
+// `occupies`, and every list of ids is bound as one JSON value (the 100 bound variables).
 import { sql } from "kysely";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";

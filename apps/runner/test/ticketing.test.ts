@@ -1,6 +1,6 @@
 // Stage 27, build steps 2 and 3: the Ticketing pack (packs/ticketing) in the real host. Its
 // source is installed the way a product that lists the pack installs it (a shipped extension,
-// committed to the workspace and run in the sandbox), with real D1, the real payments gatekeeper
+// committed to the workspace and run in the sandbox), with real Postgres, the real payments gatekeeper
 // and its fake provider, and the fake email provider's outbox.
 //
 // Acceptance criteria: 1 (a product without the pack has none of it; with it, its objects), 2
@@ -9,6 +9,7 @@
 // pool), 5 (abandoned), 6 (refund), 6a (deposit), 6b (the door role over the whole registry), 7
 // (check-in) and 8 (isolation). Criterion 9 (public reads) needs a host rule that does not exist
 // yet: see the stage's build notes.
+
 import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import {
@@ -28,6 +29,7 @@ import {
   recordsOnLocalDate,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { catalogue, flag, jsonColumn, tableColumns } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eventTimeText, ticketingAutomations } from "../../../packs/ticketing/automations.ts";
 import {
@@ -44,6 +46,7 @@ import { listedPacks } from "../src/extensions/shipped-list.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runWorkflows, setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
@@ -200,11 +203,11 @@ async function ticketsOf(orderId: string) {
 }
 
 async function counter(object: string, id: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ held: number; taken: number }>(
     "SELECT held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(object, id)
-    .first<{ held: number; taken: number }>();
+    object,
+    id,
+  );
 }
 
 const createCustomer = (label: string) =>
@@ -214,11 +217,15 @@ async function createStaff(role: "member" | "viewer", name: string): Promise<Act
   const id = `usr_${unique("staff")}`;
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 
@@ -279,11 +286,11 @@ beforeAll(async () => {
   await run("integration.setVendor", { vendor: "fake", enabled: true }, staff(admin));
   outbox = `${unique("box-office")}@example.com`;
   const mail = await connectFakeMail(outbox);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('notification_delivery', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify({ email: mail }), new Date().toISOString())
-    .run();
+    JSON.stringify({ email: mail }),
+    new Date().toISOString(),
+  );
 
   // A coach with the door role (6b): given by a human admin.
   door = await createStaff("member", "Coach Kim");
@@ -294,9 +301,10 @@ afterAll(() => setPreset("balanced"));
 
 describe("the pack in a product (criterion 1)", () => {
   it("is installed as shipped with its objects, tools and role", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("ticketing")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "ticketing",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
     const roles = await run<{ items: { name: string; permissions: string[]; read: string[] }[] }>(
       "user.packRoles",
@@ -350,17 +358,15 @@ describe("buying (criterion 2)", () => {
     expect(holders.size).toBe(1);
     // Granted in the batch that marked the order paid (ADR 0435): the grants and the move to
     // paid carry the one timestamp the batch was written with.
-    const paidAt = await env.DB.prepare(
+    const paidAt = await rawSql.first<{ entered_at: string }>(
       "SELECT entered_at FROM core_transition_history WHERE object_type = 'order' AND record_id = ? AND position_id = 'paid'",
-    )
-      .bind(order.id)
-      .first<{ entered_at: string }>();
-    const grants = await env.DB.prepare(
+      order.id,
+    );
+    const grants = await rawSql.all<{ created_at: string }>(
       "SELECT DISTINCT created_at FROM core_order_grant WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .all<{ created_at: string }>();
-    expect(grants.results).toEqual([{ created_at: paidAt?.entered_at }]);
+      order.id,
+    );
+    expect(grants).toEqual([{ created_at: paidAt?.entered_at }]);
     // The buyer got one email.
     await vi.waitFor(async () => expect(await emailsTo(email)).toHaveLength(1), {
       timeout: 15_000,
@@ -397,11 +403,13 @@ describe("a guest buyer signs in later (ADR 0458)", () => {
       // buyer's Person, as an invited customer's first sign-in does.
       const customerId = `cus_${unique("buyer").toLowerCase()}`;
       const now = new Date().toISOString();
-      await env.DB.prepare(
-        "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
-      )
-        .bind(customerId, email, now, now)
-        .run();
+      await rawSql.run(
+        "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, TRUE, ?, ?)",
+        customerId,
+        email,
+        now,
+        now,
+      );
       const linked = await linkCustomer(db, customerId);
       expect(linked.linkState).toBe("linked");
       const tickets = await ticketsOf(order.id);
@@ -643,10 +651,10 @@ describe("the staff side (step 4)", () => {
   });
 
   it("ships its views, the Person page's Tickets tab and the automations", async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ manifest: string }>(
       "SELECT manifest FROM core_extensions WHERE id = 'ticketing'",
-    ).first<{ manifest: string }>();
-    const manifest = JSON.parse(row?.manifest ?? "{}");
+    );
+    const manifest = jsonColumn(row?.manifest ?? "{}");
     expect(Object.values(manifest.views).map((v) => (v as { label: string }).label)).toEqual([
       "On sale",
       "This week's events",
@@ -800,9 +808,9 @@ describe("quarantine counts the pack's failures, not the caller's", () => {
       );
       expect(refused).toMatchObject({ code: "extension_error", inner: "not_found" });
     }
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT status, failure_count FROM core_extensions WHERE id = 'ticketing'",
-    ).first();
+    );
     expect(row).toEqual({ status: "active", failure_count: 0 });
   });
 });
@@ -811,9 +819,10 @@ describe("quarantine counts the pack's failures, not the caller's", () => {
 
 describe("the host's rules (criterion 3)", () => {
   async function noOrderFor(email: string) {
-    const row = await env.DB.prepare("SELECT count(*) AS n FROM core_order WHERE email = ?")
-      .bind(email)
-      .first<{ n: number }>();
+    const row = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_order WHERE email = ?",
+      email,
+    );
     expect(row?.n).toBe(0);
   }
 
@@ -878,24 +887,51 @@ describe("the host's rules (criterion 3)", () => {
 
 // --- Criterion 4: never oversold -----------------------------------------------------------------
 
+/**
+ * How many of the rush's guests are in flight at once. Each unit of
+ * work opens a session of its own (Hyperdrive's local connection, packages/db/testing/
+ * postgres-schema.ts), and the local server's sessions are shared and capped (max_connections 100):
+ * 500 at once is refused as "too many clients" before any place is asked for. A deployment's
+ * Hyperdrive pools its sessions the same way. 20 in flight still race for every place, the last
+ * ones included, and every guest after the 100th asks while others are asking: exactly 100 holds.
+ */
+const RUSH_AT_ONCE = 20;
+
+/** Runs `calls`, at most `limit` in flight at once, each starting as one ends; results in order. */
+async function atMostAtOnce<T>(limit: number, calls: (() => Promise<T>)[]): Promise<T[]> {
+  const results: T[] = new Array(calls.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < calls.length) {
+      const i = next++;
+      results[i] = await (calls[i] as () => Promise<T>)();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, calls.length) }, lane));
+  return results;
+}
+
 describe("never oversold (criterion 4)", () => {
   it("500 guests at once for 100 places in an event pool: exactly 100 orders", async () => {
     // The ticket type has more places than its event: the event's pool is what runs out.
     const { event, types } = await eventWith([{ places: 400 }], 100);
-    const outcomes = await Promise.all(
-      Array.from({ length: 500 }, (_, i) =>
-        run<Order>(
-          "x.ticketing.orderStart",
-          { lines: [{ ticketTypeId: types[0] }], email: `rush${i}.${unique("r")}@buyers.test` },
-          guest,
-        ).then(
-          (order) => ({ ok: true as const, order }),
-          (error: { details?: { code?: string; details?: { rule?: string } } }) => ({
-            ok: false as const,
-            code: error.details?.code,
-            rule: error.details?.details?.rule,
-          }),
-        ),
+    const outcomes = await atMostAtOnce(
+      RUSH_AT_ONCE,
+      Array.from(
+        { length: 500 },
+        (_, i) => () =>
+          run<Order>(
+            "x.ticketing.orderStart",
+            { lines: [{ ticketTypeId: types[0] }], email: `rush${i}.${unique("r")}@buyers.test` },
+            guest,
+          ).then(
+            (order) => ({ ok: true as const, order }),
+            (error: { details?: { code?: string; details?: { rule?: string } } }) => ({
+              ok: false as const,
+              code: error.details?.code,
+              rule: error.details?.details?.rule,
+            }),
+          ),
       ),
     );
     const won = outcomes.filter((o) => o.ok);
@@ -1002,11 +1038,10 @@ describe("paying by deposit (criterion 6a)", () => {
       dueAt: expect.stringContaining(NEXT_YEAR),
     });
     // The ticket granted and its check-in are the holder's journey signals (stage 53, ADR 0802).
-    const { results: signals } = await env.DB.prepare(
+    const signals = await rawSql.all(
       "SELECT signal, record_id FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-    )
-      .bind(buyer.principal.personId)
-      .all();
+      buyer.principal.personId,
+    );
     expect(signals).toEqual([
       { signal: "ticketing.checkedIn", record_id: ticket?.id },
       { signal: "ticketing.ticketBought", record_id: ticket?.id },
@@ -1117,11 +1152,11 @@ describe("check-in (criterion 7)", () => {
       expect(scan.ticket?.usedBy).toEqual(winner?.ticket?.usedBy);
     }
     // One move into `used` in the ticket's history.
-    const moves = await env.DB.prepare(
+    const moves = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_transition_history WHERE object_type = ? AND record_id = ? AND position_id = 'used'",
-    )
-      .bind(TICKET, tickets[0]?.id)
-      .first<{ n: number }>();
+      TICKET,
+      tickets[0]?.id,
+    );
     expect(moves?.n).toBe(1);
   }, 60_000);
 
@@ -1490,9 +1525,7 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
     // An adapter that builds the user from the row (MCP, the assistant, run-as) and never heard
     // of pack roles still gets a door-only account: its `role` is viewer, and the role is read
     // on every call.
-    const row = await env.DB.prepare("SELECT role, pack_role FROM core_user WHERE id = ?")
-      .bind(door.id)
-      .first();
+    const row = await rawSql.first("SELECT role, pack_role FROM core_user WHERE id = ?", door.id);
     expect(row).toEqual({ role: "viewer", pack_role: "ticketing.door" });
     const asMember = { ...door, role: "member" as const };
     expect(await refusal(run("person.list", {}, staff(asMember)))).toMatchObject({
@@ -1553,36 +1586,30 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
 
     await run("user.setPackRole", { id: coach.id, role: null }, staff(admin));
     await run("person.list", {}, staff(coach));
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ outcome: string; diff: string }>(
       "SELECT a.outcome, c.diff FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id WHERE a.operation = 'user.setPackRole' AND c.record_id = ? ORDER BY a.at, a.id",
-    )
-      .bind(coach.id)
-      .all<{ outcome: string; diff: string }>();
-    expect(audit.results.map((r) => [r.outcome, JSON.parse(r.diff).packRole])).toEqual([
+      coach.id,
+    );
+    expect(audit.map((r) => [r.outcome, jsonColumn(r.diff).packRole])).toEqual([
       ["ok", { before: null, after: "ticketing.door" }],
       ["ok", { before: "ticketing.door", after: null }],
     ]);
     // A refusal of the door account is audited too.
-    const refused = await env.DB.prepare(
+    const refused = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'person.list' AND user_id = ? AND outcome = 'forbidden'",
-    )
-      .bind(coach.id)
-      .first<{ n: number }>();
+      coach.id,
+    );
     expect(refused?.n).toBe(1);
   });
 
   it("holds nothing when its pack is not active", async () => {
-    await env.DB.prepare(
-      "UPDATE core_extensions SET status = 'disabled' WHERE id = 'ticketing'",
-    ).run();
+    await rawSql.run("UPDATE core_extensions SET status = 'disabled' WHERE id = 'ticketing'");
     try {
       expect(await refusal(run("record.list", { object: TICKET }, staff(door)))).toMatchObject({
         code: "forbidden",
       });
     } finally {
-      await env.DB.prepare(
-        "UPDATE core_extensions SET status = 'active' WHERE id = 'ticketing'",
-      ).run();
+      await rawSql.run("UPDATE core_extensions SET status = 'active' WHERE id = 'ticketing'");
     }
   });
 });
@@ -1629,11 +1656,10 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     payment_ref: string;
   };
   async function paymentsOf(orderId: string) {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<PaymentRow>(
       "SELECT amount, tax_amount, tax_country, payment_ref FROM core_order_payment WHERE order_id = ? AND outcome = 'applied' ORDER BY received_at, event_id",
-    )
-      .bind(orderId)
-      .all<PaymentRow>();
+      orderId,
+    );
     return results;
   }
 
@@ -1684,13 +1710,12 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     const checkout = await openCheckout(order, guest);
     // The amount asked is the price: tax is inside it.
     expect(checkout.amount).toBe(21000);
-    const sent = await env.DB.prepare(
+    const sent = await rawSql.first<{ tax_lines: string }>(
       "SELECT tax_lines FROM core_order_checkout WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first<{ tax_lines: string }>();
+      order.id,
+    );
     const place = { country: "NZ", region: "OTA", postcode: "9300" };
-    expect(JSON.parse(sent?.tax_lines ?? "null")).toEqual([
+    expect(jsonColumn(sent?.tax_lines ?? "null")).toEqual([
       expect.objectContaining({ amount: 9000, taxCode: ADMISSION, place }),
       expect.objectContaining({ amount: 12000, taxCode: ADMISSION, place }),
     ]);
@@ -1806,22 +1831,26 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     }
     await vi.waitFor(
       async () => {
-        const row = await env.DB.prepare("SELECT refunded FROM core_order WHERE id = ?")
-          .bind(order.id)
-          .first<{ refunded: number }>();
+        const row = await rawSql.first<{ refunded: number }>(
+          "SELECT refunded FROM core_order WHERE id = ?",
+          order.id,
+        );
         expect(row?.refunded).toBe(50000);
       },
       { timeout: 20_000 },
     );
-    const refunds = await env.DB.prepare(
+    const refunds = await rawSql.all<{
+      payment_ref: string;
+      amount: number;
+      tax_amount: number | null;
+    }>(
       "SELECT payment_ref, amount, tax_amount FROM core_order_refund WHERE order_id = ? AND status = 'confirmed'",
-    )
-      .bind(order.id)
-      .all<{ payment_ref: string; amount: number; tax_amount: number | null }>();
+      order.id,
+    );
     // Each payment's tax is known (the provider reported it). A refund's is recorded only when the
     // provider's refund event says it: Stripe's Refund carries no tax figure, and the fake provider
     // behaves the same, so none is recorded rather than one the host worked out (ADR 0479).
-    expect(refunds.results.map((r) => r.tax_amount)).toEqual([null, null]);
+    expect(refunds.map((r) => r.tax_amount)).toEqual([null, null]);
     expect(payments.map((p) => p.tax_amount)).toEqual([2609, 3913]);
     expect((await orderState(order.id)).state).toBe("cancelled");
   });
@@ -1879,12 +1908,13 @@ describe("the event reminder (issue #257)", () => {
     expect(to).toBeTruthy();
     await vi.waitFor(
       async () => {
-        const sent = await env.DB.prepare(
-          "SELECT status, routine, recipient_rule FROM core_routine_mail WHERE kind = 'ticketing.eventReminder' AND recipient = ?",
-        )
-          .bind(to.toLowerCase())
-          .all<{ status: string; routine: number; recipient_rule: string }>();
-        expect(sent.results).toEqual([{ status: "sent", routine: 1, recipient_rule: "person" }]);
+        const sent = (
+          await rawSql.all<{ status: string; routine: unknown; recipient_rule: string }>(
+            "SELECT status, routine, recipient_rule FROM core_routine_mail WHERE kind = 'ticketing.eventReminder' AND recipient = ?",
+            to.toLowerCase(),
+          )
+        ).map((r) => ({ ...r, routine: flag(r.routine) }));
+        expect(sent).toEqual([{ status: "sent", routine: true, recipient_rule: "person" }]);
       },
       { timeout: 30_000, interval: 250 },
     );
@@ -1968,46 +1998,46 @@ describe("a ticket re-pointed at another buyer's order (the fourth review, R4-T)
     ).rejects.toThrow(/order is set automatically/);
     // Were it re-pointed anyway (a write outside the field's rule, an AI's), the buyer's email
     // that lists the order's tickets holds: which tickets are the lines is shown too.
-    const table = (
-      await env.DB.prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'x_ticketing_ticket%'",
-      ).all<{ name: string }>()
-    ).results.map((r) => r.name);
+    const table = (await catalogue(db, ["table"]))
+      .map((r) => r.name)
+      .filter((name) => name.startsWith("x_ticketing_ticket"));
     let moved = false;
     for (const name of table) {
-      const cols = (await env.DB.prepare(`PRAGMA table_info("${name}")`).all<{ name: string }>())
-        .results;
+      const cols = await tableColumns(db, name);
       // A reserved word's column is `<word>_` (naming.ts).
-      const col = cols.find((c) => c.name === "order_")?.name;
+      const col = cols.find((c) => c === "order_");
       if (!col) continue;
-      await env.DB.prepare(`UPDATE "${name}" SET "${col}" = ? WHERE id = ?`)
-        .bind(aOrder.id, victimTicket?.id)
-        .run();
+      await rawSql.run(
+        `UPDATE "${name}" SET "${col}" = ? WHERE id = ?`,
+        aOrder.id,
+        victimTicket?.id,
+      );
       moved = true;
     }
     expect(moved).toBe(true);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, by_id, at) VALUES (?, ?, 'order', ?, 'ai', NULL, ?) ON CONFLICT (object_type, record_id, field) DO UPDATE SET value_hash = excluded.value_hash, standing = 'ai'",
-    )
-      .bind(TICKET, victimTicket?.id, await hash(aOrder.id), new Date().toISOString())
-      .run();
+      TICKET,
+      victimTicket?.id,
+      await hash(aOrder.id),
+      new Date().toISOString(),
+    );
     await checkoutAndPay(aOrder, guest);
     await waitForState(aOrder.id, "paid");
-    let rows: { status: string; routine: number; held_reason: string | null }[] = [];
+    let rows: { status: string; routine: boolean; held_reason: string | null }[] = [];
     await vi.waitFor(
       async () => {
         rows = (
-          await env.DB.prepare(
+          await rawSql.all<{ status: string; routine: unknown; held_reason: string | null }>(
             "SELECT status, routine, held_reason FROM core_routine_mail WHERE record_id = ?",
+            aOrder.id,
           )
-            .bind(aOrder.id)
-            .all<(typeof rows)[number]>()
-        ).results;
+        ).map((r) => ({ ...r, routine: flag(r.routine) }));
         expect(rows.filter((r) => r.status !== "ready" && r.status !== "sending").length).toBe(1);
       },
       { timeout: 30_000, interval: 200 },
     );
-    expect(rows[0]).toMatchObject({ status: "waiting", routine: 0 });
+    expect(rows[0]).toMatchObject({ status: "waiting", routine: false });
     expect(rows[0]?.held_reason).toContain(`${TICKET} ${victimTicket?.id}'s order (ai)`);
     const all = (await env.TEST_EMAIL_OUTBOX.list()) as { to: string[]; text?: string }[];
     expect(all.filter((m) => m.to.includes(attacker)).some((m) => m.text?.includes(code))).toBe(

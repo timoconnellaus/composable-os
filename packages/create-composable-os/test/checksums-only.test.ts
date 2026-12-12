@@ -65,7 +65,7 @@ describe("--checksums-only (a private repository's fleet release)", () => {
       const upgraded = await runIn(
         world,
         ...["fleet", "upgrade", "--env", "live", "--keys-file", keysPath, "--version", "1.1.0"],
-        ...["--yes", "--skip-staging", "--checksums-only"],
+        ...["--yes", "--backup-taken", "--skip-staging", "--checksums-only"],
       );
       expect(upgraded.code, upgraded.output).toBe(0);
       expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");

@@ -14,7 +14,7 @@
     "description": "A register of your equipment, with tags, suppliers, costs and warranties, faults reported from the floor, and machines taken out of service in one tap and put back by a manager."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsgo --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

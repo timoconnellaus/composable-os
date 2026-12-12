@@ -4,15 +4,14 @@
 // belong; an imported deployment's own secrets override derivation; a client's environment holds
 // its own secrets and addresses and nothing of another's or of the host's; and a known secret
 // value is found nowhere it must not be (criterion 10).
-import { env } from "cloudflare:workers";
+import { CompiledQuery } from "kysely";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { gatekeeperBaseUrl, isCallbackHostname, isCallbackRequest } from "../src/callbacks.ts";
-import type { ClientDb } from "../src/client-db.ts";
-import type { ClientDbQueryService } from "../src/client-db-service.ts";
 import { ENV_NAMES } from "../src/client-env-names.ts";
 import { ClientDirectory, envNameUse } from "../src/client-environment.ts";
-import { buildClientEnvironment } from "../src/client-environment-build.ts";
-import { type ClientId, type ClientRecord, readRegistry } from "../src/registry.ts";
+import { buildClientEnvironment, withLoopbackRedirects } from "../src/client-environment-build.ts";
+import type { CrmDb } from "../src/handle.ts";
+import type { ClientId, ClientRecord } from "../src/registry.ts";
 import { base64url, hex, SEALING_SUITE } from "../src/registry-hpke.ts";
 import * as sealingModule from "../src/registry-sealing.ts";
 import {
@@ -43,19 +42,18 @@ import {
 } from "../src/registry-secrets.ts";
 import vector from "./fixtures/hpke-x25519-sha256-aes256gcm.json";
 import {
+  directoryOptions,
   emptyRegistry,
+  fleetHost,
   insertClient,
   insertHostname,
   migrateRegistry,
+  readRegistry,
+  registry,
+  registryHandle,
 } from "./registry-fixtures.ts";
 
-const real = env as unknown as {
-  DB: D1Database;
-  REGISTRY: D1Database;
-  CLIENT_DB: DurableObjectNamespace<ClientDb>;
-  CLIENT_DB_QUERIES: ClientDbQueryService;
-  TEST_PROPS_KEY: string;
-};
+const real = { REGISTRY: registry };
 
 const A = "gym-a" as ClientId;
 const B = "gym-b" as ClientId;
@@ -75,13 +73,8 @@ const known = (label: string) => `s66e-known-${label}-${crypto.randomUUID()}`;
 
 function manyClientEnv(extra: Record<string, unknown> = {}) {
   return {
-    DB: real.DB,
-    REGISTRY: real.REGISTRY,
-    CLIENT_DB: real.CLIENT_DB,
-    // The query path a client's DB goes through (stage 66 step 2).
-    CLIENT_DB_QUERIES: real.CLIENT_DB_QUERIES,
-    // The host's props key: each call on a client's database carries its proof (#515, S1).
-    COS_PROPS_KEY: real.TEST_PROPS_KEY,
+    ...fleetHost,
+    COS_PROPS_KEY: "client-secrets-test-props-key-0123456789",
     COS_HOST_ENVIRONMENT: "live",
     COS_ROOT_KEY: ROOT,
     COS_SECRETS_PRIVATE_KEY: PRIVATE,
@@ -128,7 +121,7 @@ async function seedTwoClients() {
 
 /** A client's record as the registry holds it (its generation included). */
 async function recordOf(client: ClientId): Promise<ClientRecord> {
-  const record = (await readRegistry(real.REGISTRY)).clients.get(client);
+  const record = (await readRegistry()).clients.get(client);
   if (!record) throw new Error(`no ${client}`);
   return record;
 }
@@ -472,18 +465,18 @@ describe("given secrets, sealed to the host", () => {
   it("are replaced and removed by the operator's functions, moving the registry's stamp", async () => {
     await seedTwoClients();
     const keyring = await openingKeyring(PRIVATE);
-    const before = (await readRegistry(real.REGISTRY)).stamp;
+    const before = (await readRegistry()).stamp;
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TURNSTILE_SECRET_KEY"), known("first"));
     const second = known("second");
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TURNSTILE_SECRET_KEY"), second);
-    const afterWrite = (await readRegistry(real.REGISTRY)).stamp;
+    const afterWrite = (await readRegistry()).stamp;
     expect(afterWrite).not.toBe(before);
     expect((await readClientSecrets(real.REGISTRY, keyring, "live", A)).given).toEqual({
       TURNSTILE_SECRET_KEY: second,
     });
     await removeClientSecret(real.REGISTRY, A, "TURNSTILE_SECRET_KEY");
     expect((await readClientSecrets(real.REGISTRY, keyring, "live", A)).given).toEqual({});
-    expect((await readRegistry(real.REGISTRY)).stamp).not.toBe(afterWrite);
+    expect((await readRegistry()).stamp).not.toBe(afterWrite);
   });
 
   it("are left out, named, when the host has no private key or a row's name does not fit its kind", async () => {
@@ -495,9 +488,9 @@ describe("given secrets, sealed to the host", () => {
     expect(without.problems).toEqual([expect.stringMatching(/COS_SECRETS_PRIVATE_KEY is not set/)]);
     // A derived name stored as `given` by hand (not through the import path).
     await real.REGISTRY.prepare(
-      "INSERT INTO registry_secrets (client, name, kind, enc, ciphertext, key_id) VALUES (?, 'BETTER_AUTH_SECRET', 'given', zeroblob(32), zeroblob(32), ?)",
+      "INSERT INTO registry_secrets (client, name, kind, enc, ciphertext, key_id) VALUES (?, 'BETTER_AUTH_SECRET', 'given', ?, ?, ?)",
     )
-      .bind(A, PUBLIC.id)
+      .bind(A, new Uint8Array(32), new Uint8Array(32), PUBLIC.id)
       .run();
     const opened = await readClientSecrets(real.REGISTRY, keyring, "live", A);
     expect(Object.keys(opened.given)).toEqual(["CF_ACCESS_AUD"]);
@@ -523,7 +516,9 @@ describe("a deployment's own secrets, imported as a client's", () => {
     ).rejects.toThrow(/only for a client added as imported/);
     // Nor can a client become imported after it was added.
     await expect(
-      real.REGISTRY.prepare("UPDATE registry_clients SET imported = 1 WHERE id = ?").bind(B).run(),
+      real.REGISTRY.prepare("UPDATE registry_clients SET imported = TRUE WHERE id = ?")
+        .bind(B)
+        .run(),
     ).rejects.toThrow(/set when it is added/);
   });
 
@@ -559,7 +554,11 @@ describe("a deployment's own secrets, imported as a client's", () => {
     const imported = known("imported-to-drop");
     await writeImportedSecret(real.REGISTRY, PUBLIC, live(A, "BETTER_AUTH_SECRET"), imported);
     let now = 0;
-    const directory = new ClientDirectory(manyClientEnv(), { refreshMs: 1_000, now: () => now });
+    const directory = new ClientDirectory(manyClientEnv(), {
+      ...directoryOptions,
+      refreshMs: 1_000,
+      now: () => now,
+    });
     expect(fields(served(await directory.environmentFor(A))).BETTER_AUTH_SECRET).toBe(imported);
     expect(await dropImportedSecrets(real.REGISTRY, A)).toBe(1);
     now = 2_000;
@@ -579,7 +578,7 @@ describe("a deployment's own secrets, imported as a client's", () => {
     await expect(
       writeImportedSecret(real.REGISTRY, PUBLIC, live(A, "GOOGLE_CLIENT_SECRET"), "x"),
     ).rejects.toThrow(/not a derivable secret/);
-    const directory = new ClientDirectory(manyClientEnv());
+    const directory = new ClientDirectory(manyClientEnv(), directoryOptions);
     const a = fields(served(await directory.environmentFor(A)));
     const b = fields(served(await directory.environmentFor(B)));
     const recordA = await recordOf(A);
@@ -597,7 +596,7 @@ describe("a deployment's own secrets, imported as a client's", () => {
     await writeImportedSecret(real.REGISTRY, PUBLIC, live(A, "DESK_SECRET"), imported);
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "GOOGLE_CLIENT_SECRET"), google);
     const record = await recordOf(A);
-    const out = await exportClientSecrets(manyClientEnv(), record);
+    const out = await exportClientSecrets({ ...manyClientEnv(), REGISTRY: registry }, record);
     const derived = await deriveClientSecrets(ROOT, of(A, record.secretGeneration as string));
     expect(out.given).toEqual({ GOOGLE_CLIENT_SECRET: google });
     expect(out.derived).toEqual({ ...derived, DESK_SECRET: imported });
@@ -618,7 +617,7 @@ describe("addresses", () => {
       insertHostname(real.REGISTRY, "one.gym-b.com", B, "staff"),
       insertHostname(real.REGISTRY, "two.gym-b.com", B, "staff"),
     ]);
-    const snapshot = await readRegistry(real.REGISTRY);
+    const snapshot = await readRegistry();
     expect(snapshot.addresses.get(A)).toEqual({
       staff: "admin.gym-a.com",
       web: "gym-a.com",
@@ -639,15 +638,15 @@ describe("addresses", () => {
     ]);
     await expect(
       insertHostname(real.REGISTRY, "two.gym-a.com", A, "staff", true, true).run(),
-    ).rejects.toThrow(/UNIQUE/);
+    ).rejects.toThrow(/unique/i);
     await expect(
       insertHostname(real.REGISTRY, "desk.gym-a.com", A, "desk", false, true).run(),
-    ).rejects.toThrow(/CHECK/);
+    ).rejects.toThrow(/check/i);
   });
 
   it("fill every address name of a client's environment, and none from the host's own", async () => {
     await seedTwoClients();
-    const directory = new ClientDirectory(manyClientEnv());
+    const directory = new ClientDirectory(manyClientEnv(), directoryOptions);
     const a = fields(served(await directory.environmentFor(A)));
     expect(a.BETTER_AUTH_URL).toBe("https://gym-a-admin.fleet.example");
     expect(a.APP_ORIGIN).toBe("https://gym-a-admin.fleet.example");
@@ -662,7 +661,8 @@ describe("addresses", () => {
     expect(b.BETTER_AUTH_URL).toBe("https://gym-b-admin.fleet.example");
     expect(b.CUSTOMER_AUTH_URL).toBe("https://gym-b-admin.fleet.example");
     expect("DESK_HOSTNAME" in b).toBe(false);
-    expect("NATIVE_REDIRECT_URIS" in b).toBe(false);
+    // Never the host's own native redirects; only `cos … import`'s loopback ones (issue #879).
+    expect(b.NATIVE_REDIRECT_URIS).toBe("http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in");
     for (const value of Object.values(a)) {
       if (typeof value === "string") expect(value).not.toContain("the-host-wide");
     }
@@ -670,7 +670,7 @@ describe("addresses", () => {
 
   it("are never taken from the request: the hostname a client is reached on changes nothing", async () => {
     await seedTwoClients();
-    const directory = new ClientDirectory(manyClientEnv());
+    const directory = new ClientDirectory(manyClientEnv(), directoryOptions);
     const onWeb = await directory.clientForHostname("gym-a.com");
     const onStaff = await directory.clientForHostname("gym-a-admin.fleet.example");
     expect(onWeb.served && onStaff.served).toBe(true);
@@ -686,7 +686,7 @@ describe("the one callback address", () => {
       insertClient(real.REGISTRY, { id: A }),
       insertHostname(real.REGISTRY, "callbacks.fleet.example", A, "staff"),
     ]);
-    const directory = new ClientDirectory(manyClientEnv());
+    const directory = new ClientDirectory(manyClientEnv(), directoryOptions);
     expect(await directory.clientForHostname("callbacks.fleet.example")).toEqual({
       served: false,
       refused: "unknown",
@@ -755,7 +755,7 @@ describe("a client's environment (criterion 10)", () => {
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "GOOGLE_CLIENT_SECRET"), aGoogle);
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "AI_KEY_DEEPSEEK"), aAi);
     await writeClientSecret(real.REGISTRY, PUBLIC, live(B, "GOOGLE_CLIENT_SECRET"), bGoogle);
-    const directory = new ClientDirectory(manyClientEnv());
+    const directory = new ClientDirectory(manyClientEnv(), directoryOptions);
     const a = fields(served(await directory.environmentFor(A)));
     const b = fields(served(await directory.environmentFor(B)));
     const derivedA = await deriveClientSecrets(
@@ -781,7 +781,6 @@ describe("a client's environment (criterion 10)", () => {
       "COS_SECRETS_PRIVATE_KEY_PREVIOUS",
       "COS_CALLBACK_HOSTNAME",
       "REGISTRY",
-      "CLIENT_DB",
       "AI_KEY_OPENAI",
       "TURNSTILE_SECRET_KEY",
     ]) {
@@ -811,6 +810,7 @@ describe("a client's environment (criterion 10)", () => {
       .run();
     const directory = new ClientDirectory(
       manyClientEnv({ COS_SECRETS_PRIVATE_KEY_PREVIOUS: OLD_PRIVATE }),
+      directoryOptions,
     );
     const a = served(await directory.environmentFor(A));
     const b = served(await directory.environmentFor(B));
@@ -848,15 +848,22 @@ describe("a client's environment (criterion 10)", () => {
     await caught(
       Promise.resolve().then(() =>
         buildClientEnvironment(
-          { DB: real.DB },
-          { client: { id: A } as never, settings: {}, given: { TYPESAFE_API_KEY: secret } },
+          { DB: registryHandle },
+          {
+            client: { id: A } as never,
+            settings: {},
+            database: registryHandle,
+            given: { TYPESAFE_API_KEY: secret },
+          },
         ),
       ),
     );
     expect(errors.length).toBeGreaterThanOrEqual(7);
 
-    const registryText = await dumpDatabase(real.REGISTRY);
-    const clientText = (await dumpDatabase(a.DB)) + (await dumpDatabase(b.DB));
+    const registryText = await dumpDatabase(registryHandle);
+    const clientText =
+      (await dumpDatabase((a as unknown as { DB: CrmDb }).DB)) +
+      (await dumpDatabase((b as unknown as { DB: CrmDb }).DB));
     const snapshotText = deepText(await directory.snapshot());
     for (const needle of needles) {
       expect(registryText.includes(needle), "registry").toBe(false);
@@ -872,7 +879,11 @@ describe("a client's environment (criterion 10)", () => {
     await seedTwoClients();
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TURNSTILE_SITE_KEY"), known("site-1"));
     let now = 0;
-    const directory = new ClientDirectory(manyClientEnv(), { refreshMs: 1_000, now: () => now });
+    const directory = new ClientDirectory(manyClientEnv(), {
+      ...directoryOptions,
+      refreshMs: 1_000,
+      now: () => now,
+    });
     const first = served(await directory.environmentFor(A));
     const second = known("site-2");
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TURNSTILE_SITE_KEY"), second);
@@ -885,7 +896,10 @@ describe("a client's environment (criterion 10)", () => {
 
   it("has no derived secret when the host has no root key, and says so once", async () => {
     await seedTwoClients();
-    const directory = new ClientDirectory(manyClientEnv({ COS_ROOT_KEY: undefined }));
+    const directory = new ClientDirectory(
+      manyClientEnv({ COS_ROOT_KEY: undefined }),
+      directoryOptions,
+    );
     const a = fields(served(await directory.environmentFor(A)));
     const b = fields(served(await directory.environmentFor(B)));
     for (const name of Object.keys(DERIVED_SECRETS)) {
@@ -910,6 +924,7 @@ describe("a client's environment (criterion 10)", () => {
           imported: false,
         },
         settings: {},
+        database: registryHandle,
         given: { BETTER_AUTH_SECRET: "s66e-given-for-derived", COS_ROOT_KEY: "s66e-x" },
         derived: { GOOGLE_CLIENT_SECRET: "s66e-derived-for-given", APPROVAL_FLOOR: "none" },
         imported: { GOOGLE_CLIENT_SECRET: "s66e-imported-for-given" },
@@ -979,6 +994,7 @@ describe("a many-client host", () => {
             imported: false,
           },
           settings: {},
+          database: registryHandle,
         },
       ),
     );
@@ -988,15 +1004,17 @@ describe("a many-client host", () => {
   });
 });
 
-/** Every row of every table of a database, as text, BLOBs as hex and as Latin-1. */
-async function dumpDatabase(db: D1Database): Promise<string> {
-  const { results: tables } = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '_cf_%'")
-    .all<{ name: string }>();
+/** Every row of every table of a schema, as text, bytes as hex and as Latin-1. */
+async function dumpDatabase(db: CrmDb): Promise<string> {
+  const { rows: tables } = await db.query.executeQuery<{ name: string }>(
+    CompiledQuery.raw(
+      "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'",
+    ),
+  );
   let text = "";
   for (const { name } of tables) {
-    const { results } = await db.prepare(`SELECT * FROM "${name}"`).all();
-    for (const row of results) {
+    const { rows } = await db.query.executeQuery(CompiledQuery.raw(`SELECT * FROM "${name}"`));
+    for (const row of rows) {
       for (const value of Object.values(row as Record<string, unknown>))
         text += ` ${cellText(value)}`;
     }
@@ -1031,3 +1049,12 @@ function deepText(value: unknown, seen = new Set<unknown>()): string {
     .map(([k, v]) => ` ${k}${deepText(v, seen)}`)
     .join("");
 }
+
+describe("a client's native redirects (issue #879)", () => {
+  it("always allow cos … import's loopback sign-in, beside the client's own app's, once each", () => {
+    expect(withLoopbackRedirects("")).toBe("http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in");
+    expect(withLoopbackRedirects("gymapp://staff-sign-in, http://127.0.0.1/cos-sign-in")).toBe(
+      "gymapp://staff-sign-in,http://127.0.0.1/cos-sign-in,http://[::1]/cos-sign-in",
+    );
+  });
+});

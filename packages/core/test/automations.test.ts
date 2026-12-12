@@ -1,7 +1,6 @@
 // Automation engine pieces that need no runtime (ADR 0130): the cron matcher in a timezone,
 // trigger sources (record, fieldChanged incl. stage types, approvalDecided), event chunking, the
 // queue sink's batching, retention of automation runs, and automation operations' permissions.
-import { env } from "cloudflare:workers";
 import type { AutomationManifest } from "@composable-os/sdk";
 import { describe, expect, it } from "vitest";
 import {
@@ -29,6 +28,7 @@ import {
   valueMatches,
   zonedTime,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 describe("cron", () => {
@@ -304,38 +304,36 @@ describe("retention", () => {
       ["arn_RECENT", "completed", "2026-11-01T00:00:00.000Z"],
     ];
     for (const [id, status, at] of rows) {
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, status, started_at, updated_at) VALUES (?, 'r.x', 'r', '{}', ?, ?, ?)",
-      )
-        .bind(id, status, at, at)
-        .run();
-      await env.DB.prepare(
+        id,
+        status,
+        at,
+        at,
+      );
+      await rawSql.run(
         "INSERT INTO core_automation_run_records (object_type, record_id, run_id, role, at) VALUES ('person', 'per_1', ?, 'trigger', ?)",
-      )
-        .bind(id, at)
-        .run();
+        id,
+        at,
+      );
     }
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_automation_counters (automation_id, hour, runs, writes) VALUES ('r.x', '2026-10-01T10', 1, 1), ('r.x', '2026-11-04T23', 1, 1)",
-    ).run();
+    );
     const result = await purgeAutomationRuns(db.query, now);
     expect(result.deleted).toBe(1);
-    const left = await env.DB.prepare(
+    const left = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_automation_runs WHERE automation_id = 'r.x' ORDER BY id",
-    ).all<{ id: string }>();
-    expect(left.results.map((r) => r.id)).toEqual([
-      "arn_OLDFAILED",
-      "arn_OLDWAITING",
-      "arn_RECENT",
-    ]);
-    const records = await env.DB.prepare(
+    );
+    expect(left.map((r) => r.id)).toEqual(["arn_OLDFAILED", "arn_OLDWAITING", "arn_RECENT"]);
+    const records = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_automation_run_records WHERE run_id = 'arn_OLDCOMPLETED'",
-    ).first<{ n: number }>();
+    );
     expect(records?.n).toBe(0);
-    const counters = await env.DB.prepare(
+    const counters = await rawSql.all<{ hour: string }>(
       "SELECT hour FROM core_automation_counters WHERE automation_id = 'r.x'",
-    ).all<{ hour: string }>();
-    expect(counters.results.map((r) => r.hour)).toEqual(["2026-11-04T23"]);
+    );
+    expect(counters.map((r) => r.hour)).toEqual(["2026-11-04T23"]);
   });
 });
 
@@ -391,18 +389,19 @@ describe("automation.test on a proposal", () => {
       await setPreset("balanced");
     }
     expect(actionId).toMatch(/^pac_/);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_pending_action SET operation = 'extension.apply', risk = 'extension' WHERE id = ?",
-    )
-      .bind(actionId)
-      .run();
-    await env.DB.prepare(
+      actionId,
+    );
+    await rawSql.run(
       `INSERT INTO core_extension_proposals (action_id, extension_id, commit_oid, source, version,
          message, diff, impact, check_result, created_by, created_at)
        VALUES (?, 'draftx', ?, 'runtime', '1.0.0', 'm', '[]', '{}', '{"ok":true,"issues":[]}', ?, ?)`,
-    )
-      .bind(actionId, commit, user.id, new Date().toISOString())
-      .run();
+      actionId,
+      commit,
+      user.id,
+      new Date().toISOString(),
+    );
     return actionId;
   }
 
@@ -457,18 +456,15 @@ describe("automation.test on a proposal", () => {
   it("refuses a decided or expired proposal", async () => {
     const admin = await createUser("admin");
     const rejected = await proposal(admin);
-    await env.DB.prepare("UPDATE core_pending_action SET status = 'rejected' WHERE id = ?")
-      .bind(rejected)
-      .run();
+    await rawSql.run("UPDATE core_pending_action SET status = 'rejected' WHERE id = ?", rejected);
     await expect(
       invoke("automation.test", { proposal: { actionId: rejected, key: "a" } }, ctx(admin)),
     ).rejects.toMatchObject({ code: "invalid_input", details: { status: "rejected" } });
     const expired = await proposal(admin);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_pending_action SET expires_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(expired)
-      .run();
+      expired,
+    );
     await expect(
       invoke("automation.test", { proposal: { actionId: expired, key: "a" } }, ctx(admin)),
     ).rejects.toMatchObject({ code: "invalid_input", details: { status: "expired" } });

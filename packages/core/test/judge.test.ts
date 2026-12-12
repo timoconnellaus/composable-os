@@ -3,6 +3,7 @@
 // AI Gateway's custom provider or directly, keys never logged or returned, the off path making no
 // network call, per-placement switches read lazily, and judge.get / judge.update for human admins
 // only. Nothing here reaches the network.
+import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type ActingUser,
@@ -516,7 +517,7 @@ describe("judge.get and judge.update", () => {
       .select("value")
       .where("key", "=", JUDGE_SETTINGS)
       .executeTakeFirstOrThrow();
-    expect(JSON.parse(row.value)).toEqual({ placements: { "summary.statements": false } });
+    expect(jsonColumn(row.value)).toEqual({ placements: { "summary.statements": false } });
     const audit = await db.query
       .selectFrom("core_audit")
       .select("operation")

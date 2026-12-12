@@ -27,8 +27,17 @@
 // `--bundle-dir` or `--unverified`), and refuses anything that names the staging check's throwaway
 // prefix (`cosstg-`): the staging check and this never meet. Before anything, it refuses a run
 // whose FLEET_ENVIRONMENT secret does not name the fleet asked for: the secrets are not that
-// fleet's own environment's. FLEET_KEYS, SECRET_VALUE and the Stream token and signing key leave
-// process.env before any import that is not Node's own.
+// fleet's own environment's. FLEET_KEYS, SECRET_VALUE, the Stream token and signing key, and the
+// fleet's Postgres connection strings leave process.env before any import that is not Node's own.
+//
+// A fleet on Postgres (stage 67 step 13): the environment secret FLEET_DATABASE_URL (the fleet's
+// Neon database, its direct connection string) reaches cos only, as COS_FLEET_DATABASE_URL in its
+// own environment, for every command (cos reads it only for a fleet whose state is on Postgres, and
+// for an install where no fleet exists yet). A live upgrade also gets staging's,
+// FLEET_STAGING_DATABASE_URL, as COS_FLEET_STAGING_DATABASE_URL, to check staging runs the release.
+// Each is masked (whole, its password raw and decoded, its host) and cut out of everything written.
+// `backup_taken` (fleet-upgrade only) passes --backup-taken: the owner says a Neon branch or
+// snapshot of the database was taken first (an upgrade on Postgres refuses without it).
 //
 // A client's first day (docs/deploying.md, "A client's first day"): `client-add` with its packs,
 // label and first admin (the SHA-256 of a setup token the owner made on his own machine, an
@@ -121,10 +130,12 @@ export const COMMANDS = Object.freeze({
   // its name (`label`) and first admin are optional: a
   // token hash given names the first admin, whose address is CLIENT_<ID>_ADMIN_EMAIL. cos waits for its new staff hostname to answer (up
   // to 15 minutes): never --no-wait, so the run says whether the admin's link works yet.
+  // A staff hostname on the client's own domain (stage 67 step 13, `staffHostname`): added
+  // unverified, its DNS records printed; no first admin is named until hostname-verify passes.
   "client-add": {
     dry: "flag",
     fields: ["client"],
-    optional: ["tokenSha256", "label"],
+    optional: ["tokenSha256", "label", "staffHostname"],
   },
   // Names (or names again) who may make the client's first account: a new hash replaces the last.
   "client-first-admin": {
@@ -162,7 +173,13 @@ export const COMMANDS = Object.freeze({
   "sender-verify": { dry: "flag", fields: ["client", "senderDomain"], confirm: (i) => i.client },
   "sender-unverify": { dry: "flag", fields: ["client", "senderDomain"], confirm: (i) => i.client },
   "sender-remove": { dry: "flag", fields: ["client", "senderDomain"], confirm: (i) => i.client },
-  "hostname-add": { dry: "flag", fields: ["client", "hostname"], needs: "cos client hostname" },
+  // `surface` (hostname_surface): web, or staff or desk on the client's own domain (stage 67 step 13).
+  "hostname-add": {
+    dry: "flag",
+    fields: ["client", "hostname"],
+    optional: ["surface"],
+    needs: "cos client hostname",
+  },
   // Vouches for a hostname, as sender-verify does for a domain (review of #547, S3).
   "hostname-verify": {
     dry: "flag",
@@ -257,6 +274,9 @@ export function readInputs(
     modelRoles: words(env.OP_MODEL_ROLES) || "as-installed",
     settings: [],
     hostname: words(env.OP_HOSTNAME).toLowerCase(),
+    // The choice's default, web, is no flag: only staff or desk is passed (--surface).
+    surface: words(env.OP_HOSTNAME_SURFACE) === "web" ? "" : words(env.OP_HOSTNAME_SURFACE),
+    staffHostname: words(env.OP_STAFF_HOSTNAME).toLowerCase(),
     senderDomain: words(env.OP_SENDER_DOMAIN).toLowerCase(),
     secretName: words(env.OP_SECRET_NAME),
     settingName: words(env.OP_SETTING_NAME),
@@ -271,13 +291,18 @@ export function readInputs(
     confirm: words(env.OP_CONFIRM),
     dryRun: true,
     takeOver: false,
+    backupTaken: false,
     stream: null,
   };
   try {
     i.dryRun = bool(env.OP_DRY_RUN, true);
     i.takeOver = bool(env.OP_TAKE_OVER, false);
+    i.backupTaken = bool(env.OP_BACKUP_TAKEN, false);
   } catch (error) {
     fail(error.message);
+  }
+  if (i.backupTaken && i.command !== "fleet-upgrade") {
+    fail(`backup_taken is not taken by ${i.command} (fleet-upgrade only)`);
   }
   if (i.env !== "staging" && i.env !== "live") fail("env is staging or live");
   const command = COMMANDS[i.command];
@@ -303,6 +328,8 @@ export function readInputs(
   check("domain", (v) => HOSTNAME.test(v), "domain");
   check("callback", (v) => HOSTNAME.test(v), "callback_hostname");
   check("hostname", (v) => HOSTNAME.test(v), "hostname");
+  check("surface", (v) => v === "staff" || v === "desk", "hostname_surface (web, staff or desk)");
+  check("staffHostname", (v) => HOSTNAME.test(v), "staff_hostname");
   check("senderDomain", (v) => HOSTNAME.test(v), "sender_domain");
   check("secretName", (v) => isSecretName(v), "secret_name (a given secret's name)");
   check("settingName", (v) => knownSettings.includes(v), "setting_name (a client setting's name)");
@@ -481,6 +508,8 @@ export function plan(i) {
       "--version",
       i.version,
       ...(i.modelRoles === "as-installed" ? [] : ["--model-roles", i.modelRoles]),
+      // The provider's backup of the fleet's database was taken (cos refuses an upgrade without).
+      ...(i.backupTaken ? ["--backup-taken"] : []),
     ],
     "client-list": () => ["client", "list"],
     "client-add": () => [
@@ -488,6 +517,7 @@ export function plan(i) {
       "add",
       id,
       ...(i.location ? ["--location", i.location] : []),
+      ...(i.staffHostname ? ["--staff-hostname", i.staffHostname] : []),
       ...i.settings.flatMap((s) => ["--setting", s]),
       ...(i.label ? ["--name", i.label] : []),
       // The address is a placeholder until cos is run: never in the command line shown.
@@ -514,7 +544,14 @@ export function plan(i) {
     "sender-verify": () => ["client", "sender", "verify", id, i.senderDomain],
     "sender-unverify": () => ["client", "sender", "unverify", id, i.senderDomain],
     "sender-remove": () => ["client", "sender", "remove", id, i.senderDomain],
-    "hostname-add": () => ["client", "hostname", "add", id, i.hostname],
+    "hostname-add": () => [
+      "client",
+      "hostname",
+      "add",
+      id,
+      i.hostname,
+      ...(i.surface ? ["--surface", i.surface] : []),
+    ],
     "hostname-verify": () => ["client", "hostname", "verify", id, i.hostname],
     "hostname-remove": () => ["client", "hostname", "remove", id, i.hostname],
     "hostname-list": () => ["client", "hostname", "list", id],
@@ -740,6 +777,8 @@ export async function operate(env, deps) {
   if (streamToken) secrets.push(streamToken);
   if (streamJwk) secrets.push(...jwkSecrets(streamJwk));
   if (words(env.FLEET_STREAM_ACCOUNT_ID)) secrets.push(words(env.FLEET_STREAM_ACCOUNT_ID));
+  // The fleet's Postgres connection strings (staging's too, for a live upgrade).
+  for (const name of DATABASE_URLS) secrets.push(...databaseUrlSecrets(env[name]));
   for (const s of secrets) deps.mask(s);
   const lines = [];
   const say = (line) => {
@@ -924,7 +963,7 @@ export async function operate(env, deps) {
           ? argv.filter((a, n) => !(a === "--value-file" || argv[n - 1] === "--value-file"))
           : argv;
       say(`$ cos ${shown} (${p.why})`);
-      return deps.cos(real, childEnv(env));
+      return deps.cos(real, { ...childEnv(env), ...databaseEnv(env, i) });
     },
     deps.process,
   );
@@ -1060,7 +1099,52 @@ export const TAKEN = Object.freeze([
   "ADMIN_EMAIL",
   "FLEET_STREAM_API_TOKEN",
   "FLEET_STREAM_SIGNING_JWK",
+  "FLEET_DATABASE_URL",
+  "FLEET_STAGING_DATABASE_URL",
 ]);
+
+/** The environment secrets holding a fleet's Postgres connection string (stage 67 step 13). */
+export const DATABASE_URLS = Object.freeze(["FLEET_DATABASE_URL", "FLEET_STAGING_DATABASE_URL"]);
+
+/**
+ * A connection string's secrets, to mask and cut out: the whole string, its password (as written
+ * and decoded) and its host. Nothing for an empty value; the whole value for one that is not a URL.
+ */
+export function databaseUrlSecrets(value) {
+  const url = String(value ?? "").trim();
+  if (!url) return [];
+  const out = [url];
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) {
+      out.push(parsed.password);
+      try {
+        out.push(decodeURIComponent(parsed.password));
+      } catch {
+        // A password that is not valid percent-encoding is cut out as written.
+      }
+    }
+    if (parsed.hostname) out.push(parsed.hostname);
+  } catch {
+    // Not a URL: cos refuses it, naming no part of it; the whole value is still cut out.
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * cos's database variables for this run: the fleet's connection string for every command, and
+ * staging's for a live upgrade only. Never in the script's own environment (`takeSecrets`).
+ */
+export function databaseEnv(env, i) {
+  const out = {};
+  const fleet = String(env.FLEET_DATABASE_URL ?? "").trim();
+  if (fleet) out.COS_FLEET_DATABASE_URL = fleet;
+  const staging = String(env.FLEET_STAGING_DATABASE_URL ?? "").trim();
+  if (staging && i?.env === "live" && i?.command === "fleet-upgrade") {
+    out.COS_FLEET_STAGING_DATABASE_URL = staging;
+  }
+  return out;
+}
 
 // === THE PRODUCT IS CHOSEN HERE, and nowhere else ==============================================
 // Which host the real fleet is a release of (the host, stage 81: what was called its product):
@@ -1138,7 +1222,7 @@ async function main(argv) {
     return Object.fromEntries(Object.keys(ROLE_PRESETS).map((n) => [n, modelRolesVar(n)]));
   };
   const { CloudflareClient } = await import("../packages/release/src/cloudflare.ts");
-  const { locateDeployment } = await import("../packages/release/src/operator.ts");
+  const { openPostgresDeployment } = await import("../packages/release/src/postgres-database.ts");
   const cli = join(ROOT, "packages/create-composable-os/dist/cli.js");
   const runCos = (args, env) =>
     new Promise((done) => {
@@ -1178,17 +1262,30 @@ async function main(argv) {
       recorded: async (environment) => {
         const name =
           environment === "staging" ? `${product.names.database}-staging` : product.names.database;
-        const found = await locateDeployment(api(), ENV.CLOUDFLARE_ACCOUNT_ID, name);
-        if (!found?.state) return null;
-        const fleet = found.state.fleet;
+        // A fleet on Postgres (stage 67): found by its Hyperdrive configuration, named as its
+        // database; its state is in the fleet's own database (its deployment schema).
+        const configs = await api().listHyperdrive(ENV.CLOUDFLARE_ACCOUNT_ID);
+        if (!configs.some((c) => c.name === name)) return null;
+        const url = String(taken.FLEET_DATABASE_URL ?? "").trim();
+        if (!url)
+          throw new Error("FLEET_DATABASE_URL is not set: a fleet's state is in its database");
+        const database = openPostgresDeployment(url, { fleet: true });
+        let state;
+        try {
+          state = await database.readState();
+        } finally {
+          await database.close();
+        }
+        if (!state) return null;
+        const fleet = state.fleet;
         return fleet
           ? {
               fleet: true,
-              version: found.state.version,
+              version: state.version,
               domain: fleet.domain,
               callback: fleet.callbackHostname,
-              ai: found.state.ai !== false,
-              modelRoles: recordedModelRoles(found.state.vars, await presetValues()),
+              ai: state.ai !== false,
+              modelRoles: recordedModelRoles(state.vars, await presetValues()),
             }
           : { fleet: false };
       },

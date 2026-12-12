@@ -20,7 +20,7 @@
 // that is private (or gone) are never delivered externally or digested: synced email and meetings
 // marked private stay in the CRM (ADR 0052). The cursors and the digest day live in one settings
 // row, written at most once per tick and only when it changed.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import type { ModelRunner } from "../ai/client.ts";
 import { zonedTime } from "../automations/cron.ts";
@@ -114,7 +114,7 @@ interface NotificationRow {
   title: string;
   body: string | null;
   link: string | null;
-  source: string;
+  source: unknown;
   read_at: string | null;
   created_at: string;
 }
@@ -126,10 +126,11 @@ interface Recipient {
   role: "admin" | "member" | "viewer";
 }
 
-function parseJson(text: string | null): unknown {
+/** A JSON column (`link` is text holding JSON; `source` is `jsonb` on Postgres), or null. */
+function parseJson(text: unknown): unknown {
   if (text == null) return null;
   try {
-    return JSON.parse(text) as unknown;
+    return jsonColumn<unknown>(text);
   } catch {
     return null;
   }
@@ -454,7 +455,7 @@ async function escalate(
 async function pendingApprovalCount(db: Kysely<CoreDatabase>, now: string): Promise<number> {
   const result = await sql<{ n: number }>`SELECT count(*) AS n FROM (
       SELECT 1 FROM core_pending_action WHERE status = 'pending' AND expires_at > ${now}
-      LIMIT 1000)`.execute(db);
+      LIMIT 1000) AS waiting`.execute(db);
   return Number(result.rows[0]?.n ?? 0);
 }
 
@@ -547,7 +548,7 @@ async function digest(
         const message = digestMarkdown(input);
         await deps.db
           .insertInto("core_notifications")
-          .orIgnore()
+          .onConflict((oc) => oc.doNothing())
           .values({
             id: newId("notification"),
             user_id: userId,
@@ -599,15 +600,16 @@ async function unreadNotices(
     .where("type", "<>", "digest")
     // A notice for the person only (ADR 0643, 0706) is never in the digest: the digest is a
     // notification an AI acting for them may list, and its overview is written by a model.
-    .where("human_only", "=", 0)
+    .where(sql<boolean>`NOT human_only`)
     .orderBy("created_at", "desc")
+    .orderBy("id", "desc")
     .limit(DIGEST_ITEMS * 2)
     .execute();
   const unread = await sql<{ n: number }>`SELECT count(*) AS n FROM (
-      SELECT 1 FROM core_notifications INDEXED BY core_notifications_user_idx
+      SELECT 1 FROM core_notifications
       WHERE user_id = ${userId} AND created_at >= ${since} AND read_at IS NULL
-        AND type <> 'digest' AND human_only = 0
-      LIMIT 1000)`.execute(deps.db);
+        AND type <> 'digest' AND NOT human_only
+      LIMIT 1000) AS unread`.execute(deps.db);
   const items: DigestItem[] = [];
   let hidden = 0;
   for (const row of rows) {
@@ -657,7 +659,7 @@ export async function runNotificationDelivery(deps: DeliveryDeps): Promise<Deliv
     try {
       await pass();
     } catch (error) {
-      // One pass failing (a D1 hiccup) must not stop the others; its cursor stays where the
+      // One pass failing (a database hiccup) must not stop the others; its cursor stays where the
       // last fully handled row left it.
       console.error(`notification delivery: ${name} pass failed`, error);
       report.problems.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);

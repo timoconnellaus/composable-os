@@ -1,7 +1,6 @@
 // Stage 39 step 8 (ADR 0757): `billable` and invoicing a job's lines, in the real host with the
-// Jobs pack installed as shipped and stage 35's invoices, real D1. The examples the owner agreed
+// Jobs pack installed as shipped and stage 35's invoices, real Postgres. The examples the owner agreed
 // (docs/stages/39-jobs.md, "Step 8: `billable` and invoicing a job's lines", criteria 1 to 8).
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -10,6 +9,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -88,11 +88,14 @@ async function refusal(call: Promise<unknown>): Promise<string> {
 async function staffAccount(name: string, permissions: string[]) {
   const id = `usr_${unique("b")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("b")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("b")}@example.com`,
+    now,
+    now,
+  );
   const user = { id, email: "", name, role: "member" } as ActingUser;
   await run("user.setPermissions", { id, permissions }, staff(admin));
   return user;
@@ -173,7 +176,7 @@ const invoiceGet = (id: string) => run<Invoice>("invoice.get", { id }, staff(bil
 
 async function versionOf(table: "core_invoice" | "core_credit_note", id: string) {
   return (
-    (await env.DB.prepare(`SELECT version FROM ${table} WHERE id = ?`).bind(id).first()) as {
+    (await rawSql.first(`SELECT version FROM ${table} WHERE id = ?`, id)) as {
       version: number;
     }
   ).version;
@@ -263,15 +266,15 @@ beforeAll(async () => {
   organisation = (
     await run<{ id: string }>("organisation.create", { name: unique("Acme ") }, staff(admin))
   ).id;
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; name: string; pipeline: string }>(
     "SELECT s.id AS id, s.name AS name, p.name AS pipeline FROM rec_x_jobs_stage s JOIN rec_x_jobs_pipeline p ON p.id = s.pipeline",
-  ).all<{ id: string; name: string; pipeline: string }>();
+  );
   for (const r of results) stages[`${r.pipeline}:${r.name}`] = r.id;
   projects = String(
     (
-      await env.DB.prepare("SELECT id FROM rec_x_jobs_pipeline WHERE name = 'Projects'").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM rec_x_jobs_pipeline WHERE name = 'Projects'")
     )?.id,
   );
 }, 180_000);

@@ -3,7 +3,7 @@
 // calls: the model client reports every call's tokens (ModelRunnerOptions.recordUsage) and this
 // adds them up per day, role and provider. Settings → AI shows it; nothing here is billed. Only
 // counts are kept, never a prompt, a reply or a key.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { loadEntitlements } from "../entitlements.ts";
 import type { AiEnv, ModelRunnerOptions, ModelUsage } from "./client.ts";
@@ -174,7 +174,7 @@ export async function workspaceUsage(
     const p = providers.get(key) ?? {
       provider: row.provider,
       label,
-      billed: row.billed === 1,
+      billed: flag(row.billed),
       requests: 0,
       tokensIn: 0,
       tokensOut: 0,

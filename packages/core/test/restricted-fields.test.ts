@@ -4,7 +4,7 @@
 // customer writes it and reads their own; staff read it only through record.readRestricted, from
 // the pack's own humanOnly tool naming the permission, called by a person, every read audited.
 // Erasing or purging the author deletes it; dropping the field drops it.
-import { env } from "cloudflare:workers";
+import { catalogue } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { planDropHidden } from "../src/extensions/reconciler.ts";
@@ -17,6 +17,7 @@ import {
   runTrashPurge,
 } from "../src/index.ts";
 import { call, outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { columns, extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -105,11 +106,11 @@ const personTool = {
 
 const stored = async (record: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ value: string }>(
       "SELECT value FROM core_restricted_value WHERE object_type = ? AND record_id = ? AND field = 'feedback'",
+      REVIEW,
+      record,
     )
-      .bind(REVIEW, record)
-      .first<{ value: string }>()
   )?.value ?? null;
 
 async function review(personId: string, values: Record<string, unknown>): Promise<string> {
@@ -216,13 +217,9 @@ describe("the contract", () => {
   it("has no column, no view column and no registry field; its object names it apart", async () => {
     const table = `x_${id}_review`;
     expect(await columns(table)).not.toContain("feedback");
-    const view = await env.DB.prepare(
-      "SELECT sql FROM sqlite_master WHERE type = 'view' AND sql LIKE ?",
-    )
-      .bind(`%${table}%`)
-      .all<{ sql: string }>();
-    expect(view.results.length).toBeGreaterThan(0);
-    expect(JSON.stringify(view.results)).not.toMatch(/feedback/i);
+    const view = (await catalogue(db, ["view"])).filter((v) => v.sql?.includes(table));
+    expect(view.length).toBeGreaterThan(0);
+    expect(JSON.stringify(view)).not.toMatch(/feedback/i);
     const object = getObject(REVIEW);
     expect(object?.fields.map((f) => f.name)).not.toContain("feedback");
     expect(object?.restricted).toEqual([
@@ -307,30 +304,31 @@ describe("no staff path but the restricted read reaches it", () => {
     await expect(
       invoke("query.sql", { sql: "SELECT * FROM core_restricted_value" }, context(admin)),
     ).rejects.toMatchObject({ code: "invalid_input" });
-    const views = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_restricted_value%'",
-    ).all();
-    expect(views.results).toEqual([]);
+    const views = (await catalogue(db, ["view"])).filter((v) =>
+      v.sql?.includes("core_restricted_value"),
+    );
+    expect(views).toEqual([]);
     const found = await invoke("search.global", { query: SECRET }, context(admin));
     expect(JSON.stringify(found)).not.toContain(SECRET);
     const csv = await invoke("export.csv", { object: REVIEW }, context(admin));
     expect(csv.csv).not.toContain(SECRET);
-    const audit = await env.DB.prepare(
-      "SELECT operation FROM core_audit WHERE input LIKE ? OR result LIKE ? OR error LIKE ?",
-    )
-      .bind(`%${SECRET}%`, `%${SECRET}%`, `%${SECRET}%`)
-      .all();
-    expect(audit.results).toEqual([]);
-    const changes = await env.DB.prepare("SELECT 1 FROM core_audit_changes WHERE diff LIKE ?")
-      .bind(`%${SECRET}%`)
-      .all();
-    expect(changes.results).toEqual([]);
-    const timeline = await env.DB.prepare(
-      "SELECT 1 FROM core_activity WHERE coalesce(body, '') || payload LIKE ?",
-    )
-      .bind(`%${SECRET}%`)
-      .all();
-    expect(timeline.results).toEqual([]);
+    const audit = await rawSql.all(
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE ? OR CAST(result AS text) LIKE ? OR CAST(error AS text) LIKE ?",
+      `%${SECRET}%`,
+      `%${SECRET}%`,
+      `%${SECRET}%`,
+    );
+    expect(audit).toEqual([]);
+    const changes = await rawSql.all(
+      "SELECT 1 FROM core_audit_changes WHERE CAST(diff AS text) LIKE ?",
+      `%${SECRET}%`,
+    );
+    expect(changes).toEqual([]);
+    const timeline = await rawSql.all(
+      "SELECT 1 FROM core_activity WHERE coalesce(body, '') || CAST(payload AS text) LIKE ?",
+      `%${SECRET}%`,
+    );
+    expect(timeline).toEqual([]);
   });
 
   it("the pack's humanOnly tool naming the permission reads it, each read audited without values", async () => {
@@ -342,12 +340,12 @@ describe("no staff path but the restricted read reaches it", () => {
       { id: mine, value: SECRET },
       { id: empty, value: null },
     ]);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'record.readRestricted' AND outcome = 'ok'",
-    ).all<{ result: string }>();
-    expect(rows.results.length).toBeGreaterThan(0);
-    expect(JSON.stringify(rows.results)).toContain(mine);
-    expect(JSON.stringify(rows.results)).not.toContain(SECRET);
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).toContain(mine);
+    expect(JSON.stringify(rows)).not.toContain(SECRET);
   });
 
   it("refuses an AI, an approval, another pack, a tool not naming it, and any direct call", async () => {
@@ -379,12 +377,12 @@ describe("no staff path but the restricted read reaches it", () => {
       ).rejects.toMatchObject({ code: "forbidden" });
     }
     // The audit of the refusals holds no value either.
-    const audit = await env.DB.prepare(
-      "SELECT 1 FROM core_audit WHERE result LIKE ? OR error LIKE ?",
-    )
-      .bind(`%${SECRET}%`, `%${SECRET}%`)
-      .all();
-    expect(audit.results).toEqual([]);
+    const audit = await rawSql.all(
+      "SELECT 1 FROM core_audit WHERE CAST(result AS text) LIKE ? OR CAST(error AS text) LIKE ?",
+      `%${SECRET}%`,
+      `%${SECRET}%`,
+    );
+    expect(audit).toEqual([]);
   });
 
   it("reads at most 50 records, in one JSON parameter however many", async () => {
@@ -424,11 +422,10 @@ describe("erase, purge and drop", () => {
     const gone = (await invoke("person.create", { givenName: "Pat" }, context(admin))).id;
     const theirs = await review(gone, { feedback: SECRET });
     await invoke("person.delete", { id: gone }, context(admin));
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(gone)
-      .run();
+      gone,
+    );
     await runTrashPurge(db);
     expect(await stored(theirs)).toBeNull();
   });
@@ -477,11 +474,11 @@ describe("the review of PR #368", () => {
     });
   const value = async (object: string, record: string) =>
     (
-      await env.DB.prepare(
+      await rawSql.first<{ value: string }>(
         "SELECT value FROM core_restricted_value WHERE object_type = ? AND record_id = ?",
+        object,
+        record,
       )
-        .bind(object, record)
-        .first<{ value: string }>()
     )?.value ?? null;
   const written = async (object: string, personId: string, coach: string) => {
     const made = await invoke(
@@ -522,9 +519,10 @@ describe("the review of PR #368", () => {
     const coach = (await invoke("person.create", { givenName: "Cass" }, context(admin))).id;
     const record = await written(object, writer, coach);
     await invoke("person.erase", { id: coach }, context(admin));
-    const left = await env.DB.prepare(`SELECT count(*) AS n FROM x_${ext}_rating WHERE id = ?`)
-      .bind(record)
-      .first<{ n: number }>();
+    const left = await rawSql.first<{ n: number }>(
+      `SELECT count(*) AS n FROM x_${ext}_rating WHERE id = ?`,
+      record,
+    );
     expect(left?.n).toBe(0);
     expect(await value(object, record)).toBeNull();
   });

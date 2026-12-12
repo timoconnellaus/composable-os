@@ -1,6 +1,5 @@
 // person.merge and organisation.merge: everything moves to the survivor, and the merged-away
 // record sits in Trash with a pointer and can be restored.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -9,6 +8,7 @@ import {
   PendingApprovalError,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { insertActivity, insertTask } from "./fixtures.ts";
 import { auditChanges, context, createUser, setPreset, timeline, unique } from "./helpers.ts";
 
@@ -23,11 +23,11 @@ beforeAll(async () => {
 
 async function linkedTo(table: "activity" | "task", object: string, recordId: string) {
   const column = table === "activity" ? "activity_id" : "task_id";
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string }>(
     `SELECT ${column} AS id FROM core_${table}_links WHERE object_type = ? AND record_id = ? ORDER BY 1`,
-  )
-    .bind(object, recordId)
-    .all<{ id: string }>();
+    object,
+    recordId,
+  );
   return results.map((r) => r.id);
 }
 

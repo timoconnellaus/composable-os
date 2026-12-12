@@ -24,6 +24,8 @@
 // The job's own bookkeeping (which steps ran, what they made) is written as each step commits,
 // not with this operation's batch at its end: a step's records are committed by its own nested
 // call, and a job cut off mid-run must still know them.
+
+import { jsonColumn } from "@composable-os/db";
 import {
   DEMO_SEED,
   type DemoDataset,
@@ -222,7 +224,7 @@ async function setupRecord(
     .where("product", "=", (product as Product).id)
     .where("key", "=", key)
     .executeTakeFirst();
-  const ledgerId = (row?.made ? (JSON.parse(row.made) as { id?: unknown }) : null)?.id;
+  const ledgerId = (row?.made ? (jsonColumn(row.made) as { id?: unknown }) : null)?.id;
   if (typeof ledgerId === "string" && (await recordThere(ctx, record.object, ledgerId))) {
     await track(ctx, dataset, made, mark, "kept", ledgerId);
     return ledgerId;
