@@ -116,6 +116,7 @@
         "x.programs.progress",
         "x.programs.sessionComplete",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ]
     },

@@ -266,6 +266,46 @@ async function costOf(call: () => Promise<unknown>): Promise<{ queries: number; 
   return { queries: statements.length, bound };
 }
 
+describe("where a person stands on an exercise (the builder's column, `x.programs.standing`)", () => {
+  it("staff read it worked out from the person's sets; a member is refused it", async () => {
+    const out = await run<{
+      person: { id: string; name: string | null };
+      exercises: Record<string, unknown>[];
+    }>(
+      "x.programs.standing",
+      {
+        personId: ada.personId,
+        exercises: [{ exerciseId: bank.row, percents: [80] }, { exerciseId: bank.pike }],
+      },
+      staff(admin),
+    );
+    expect(out.person).toEqual({ id: ada.personId, name: "Ada" });
+    // Her best set of the 3rd is 8 reps at 22.5 kg (as corrected above): 28.5 kg for one rep, and
+    // 80% of that on a bar is 22.5 kg. One day only, so nothing has moved. Ben's set is not hers.
+    expect(out.exercises[0]).toMatchObject({
+      exerciseId: bank.row,
+      measure: "oneRepMax",
+      latest: { date: "2027-05-03", value: 28.5, reps: 8, load: 22.5, tested: false, best: true },
+      change: null,
+      trend: [28.5],
+      loads: [{ percent: 80, kg: 22.5 }],
+    });
+    // The pike press has no load: her most reps, on the two days she logged it.
+    expect(out.exercises[1]).toMatchObject({
+      exerciseId: bank.pike,
+      measure: "reps",
+      latest: { date: "2027-05-06", value: 5, best: false },
+      change: { by: 0, since: "2027-05-03" },
+      trend: [5, 5],
+    });
+    // It is staff's: a member cannot ask, even about themselves.
+    const refused = await refusal(
+      run("x.programs.standing", { personId: ada.personId, exercises: [] }, as(ada)),
+    );
+    expect(refused.code).toBeTruthy();
+  });
+});
+
 describe("what a page of history costs", () => {
   it("a full page of 20 sessions with many sets each stays well under the limits", async () => {
     // Six weeks of four sessions, each with 12 sets of one exercise: 24 sessions, all logged.

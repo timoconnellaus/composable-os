@@ -131186,6 +131186,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -131599,6 +131600,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -132080,6 +132082,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -132158,6 +132161,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -132366,6 +132370,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -132646,6 +132651,11 @@
                                   "minimum": 1,
                                   "maximum": 50,
                                   "description": "The number of rounds when the coach gives one number"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 60,
+                                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit"
                                 },
                                 "roundsText": {
                                   "type": "string",
@@ -133452,6 +133462,11 @@
                                   "maximum": 50,
                                   "description": "The number of rounds when the coach gives one number"
                                 },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 60,
+                                  "description": "What the block is, beside its letter: Strength, Skill, Core circuit"
+                                },
                                 "roundsText": {
                                   "type": "string",
                                   "minLength": 1,
@@ -134050,6 +134065,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -134371,6 +134387,7 @@
         "x.programs.programGet",
         "x.programs.progress",
         "x.programs.sessionGet",
+        "x.programs.standing",
         "x.programs.today"
       ],
       "pack": "programs"
@@ -134761,6 +134778,306 @@
           "session",
           "exercises",
           "logged"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "programs"
+    },
+    {
+      "name": "x.programs.standing",
+      "description": "Where one person stands on each exercise named, from the sets they logged in the last 90 days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked out from each set by Epley's formula and taken as lifted when the set was one rep; else the most reps in a set, or the longest hold or time in seconds), the latest day's figure with its date, how far it has moved since the first day of the window, the figures day by day for a trend, and the latest days as history with the best marked; and the person's name. Give percents for an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. An exercise with no sets in the window has no measure. What the program builder shows beside each exercise of one person's program. Read-only. Staff, and a coach for a client they look after; never a member. (Extension tool from Programs 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The person"
+          },
+          "exercises": {
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "percents": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 200
+                  },
+                  "description": "Percentages of the one-rep max to answer in kilograms"
+                }
+              },
+              "required": [
+                "exerciseId"
+              ],
+              "additionalProperties": {}
+            },
+            "description": "The exercises to answer; none answers the person's name alone"
+          }
+        },
+        "required": [
+          "personId",
+          "exercises"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "person": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "from": {
+            "type": "string",
+            "description": "The first day of the window"
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "exerciseId": {
+                  "type": "string"
+                },
+                "measure": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "oneRepMax",
+                        "reps",
+                        "seconds"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "What the figures are; null with no sets in the window"
+                },
+                "latest": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "description": "The day, YYYY-MM-DD"
+                        },
+                        "value": {
+                          "type": "number",
+                          "description": "The day's figure, in the measure's unit"
+                        },
+                        "reps": {
+                          "description": "The reps of the set the figure comes from",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "load": {
+                          "description": "Its load in kilograms",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "seconds": {
+                          "description": "Its time or hold in seconds",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "tested": {
+                          "type": "boolean",
+                          "description": "A one-rep max lifted for one rep, not estimated"
+                        },
+                        "best": {
+                          "type": "boolean",
+                          "description": "The best day of the window"
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "value",
+                        "reps",
+                        "load",
+                        "seconds",
+                        "tested",
+                        "best"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "change": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "by": {
+                          "type": "number",
+                          "description": "The latest figure less the first, in the measure's unit"
+                        },
+                        "since": {
+                          "type": "string",
+                          "description": "The first day of the window with a figure"
+                        }
+                      },
+                      "required": [
+                        "by",
+                        "since"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null with one day only"
+                },
+                "trend": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "The day's figures, oldest first, the latest last"
+                },
+                "history": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "description": "The day, YYYY-MM-DD"
+                      },
+                      "value": {
+                        "type": "number",
+                        "description": "The day's figure, in the measure's unit"
+                      },
+                      "reps": {
+                        "description": "The reps of the set the figure comes from",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "load": {
+                        "description": "Its load in kilograms",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "seconds": {
+                        "description": "Its time or hold in seconds",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "tested": {
+                        "type": "boolean",
+                        "description": "A one-rep max lifted for one rep, not estimated"
+                      },
+                      "best": {
+                        "type": "boolean",
+                        "description": "The best day of the window"
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "value",
+                      "reps",
+                      "load",
+                      "seconds",
+                      "tested",
+                      "best"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The latest days, newest first"
+                },
+                "loads": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "percent": {
+                        "type": "number"
+                      },
+                      "kg": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "percent",
+                      "kg"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Each percent asked for as kilograms; empty without a one-rep max"
+                }
+              },
+              "required": [
+                "exerciseId",
+                "measure",
+                "latest",
+                "change",
+                "trend",
+                "history",
+                "loads"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "capped": {
+            "type": "boolean",
+            "description": "More sets than were read: a figure may be out of date"
+          }
+        },
+        "required": [
+          "person",
+          "from",
+          "exercises",
+          "capped"
         ],
         "additionalProperties": false
       },

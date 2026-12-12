@@ -37,6 +37,7 @@ import {
   screenClass,
   sessionComplete,
   sessionGet,
+  standing,
   today,
 } from "./tools.ts";
 
@@ -190,6 +191,20 @@ export default defineExtension({
             { value: "course", label: "Course" },
           ],
         },
+        person: {
+          type: "relation",
+          label: "For",
+          to: "person",
+          description:
+            "Whose program it is, for a client program written for one person. Left empty, a " +
+            "client program is one to reuse: it can be given to several people unchanged.",
+        },
+        classType: {
+          type: "relation",
+          label: "Class",
+          to: "bookings.classtype",
+          description: "The class a class program is written for.",
+        },
         theme: { type: "text", label: "Theme" },
         guidance: {
           type: "longText",
@@ -227,7 +242,7 @@ export default defineExtension({
       publishable: { content: ["title", "kind", "theme", "guidance", "layout"] },
       // `x.programs.programSave` with a key: one live program per key, however many run at once.
       unique: [{ fields: ["importKey"] }],
-      indexes: [["kind"]],
+      indexes: [["kind"], ["person"], ["classType"]],
     },
     assignment: {
       label: "Assignment",
@@ -744,6 +759,7 @@ export default defineExtension({
     sessionComplete,
     history,
     progress,
+    standing,
     bankUsage,
     draft,
     programSave,

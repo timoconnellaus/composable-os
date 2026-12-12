@@ -2325,8 +2325,11 @@ function buildPart(ctx, n, el, parentLayout) {
       mapped === "true" || mapped === "false" || typeof mapped === "boolean"
         ? { bool: mapped === "true" || mapped === true }
         : typeof mapped === "number" ||
-            // A value the link maps to words (Display's size="64") stays words.
-            (/^-?\d+(\.\d+)?$/.test(String(mapped)) && link.values?.[axis]?.[value] === undefined)
+            // A value the link maps to words (Display's size="64") stays words, and so does one of
+            // a part this tool wrote, whose variant is typed by its values as written ("1" | "2").
+            (/^-?\d+(\.\d+)?$/.test(String(mapped)) &&
+              link.values?.[axis]?.[value] === undefined &&
+              !link.generated)
           ? { expr: String(mapped) }
           : { literal: String(mapped) };
   }

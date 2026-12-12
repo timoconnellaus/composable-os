@@ -1,9 +1,10 @@
-// The sample data of BuilderView's frames (design/apps/gym.figcraft#241905), written by design/tools/gen.mjs
+// The sample data of BuilderView's frames (design/apps/gym.figcraft#326609), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json). The
 // session is drawn by hand (builder-parts.tsx's ProgramDocument) from the sample program
 // (programs-sample.ts). The menus and copy panels the design draws open from the session's own
-// buttons, so their frames show the session closed (design/frames-checks.json says why).
+// buttons, so their frames show the session closed (design/frames-checks.json says why). The
+// design's planche progression with its class counts waits for stage 93: the sample has none.
 import type { Layout } from "@composable-os/pack-programs/client";
 import type { ReactNode } from "react";
 import { Select, SelectTrigger, SelectValue } from "../../../../blocks/ui-select/select.tsx";
@@ -25,6 +26,7 @@ function sessionOf(options: { layout?: Layout; notSaved?: boolean } = {}): React
       useBankSearch={searchSample}
       onAddToBank={async () => null}
       onShow={noop}
+      audience={{ kind: "class", name: "Bodyweight" }}
       notSaved={
         options.notSaved
           ? {
@@ -51,8 +53,9 @@ const classType = (
   />
 );
 
-/** Frame 241905: what every frame shares. */
+/** Frame 326609: what every frame shares. */
 const main = {
+  week2: "Week 1 · Base",
   summary: "Draft · saved 2:08 pm",
   weeks: "Weeks",
   week: "Week",
@@ -70,30 +73,6 @@ const main = {
           level: "top",
           state: "open",
           hasDetail: false,
-        },
-        {
-          id: "2",
-          detail: "Monday",
-          title: "Push and planche",
-          level: "inner",
-          state: "current",
-          hasDetail: true,
-        },
-        {
-          id: "3",
-          detail: "Wednesday",
-          title: "Pull and handstand",
-          level: "inner",
-          state: "rest",
-          hasDetail: true,
-        },
-        {
-          id: "4",
-          detail: "Friday",
-          title: "Legs and core",
-          level: "inner",
-          state: "rest",
-          hasDetail: true,
         },
         {
           id: "5",
@@ -213,13 +192,13 @@ const main = {
 } satisfies Partial<BuilderViewProps>;
 
 const samples = {
-  /** Frame 241905 (266176 at 1440, 268836 dark). */
+  /** Frame 326609 (342893 dark). */
   main,
-  /** Frame 242544 (268195 at 320, 270236 dark). */
+  /** Frame 335383 (344533 dark). */
   mainPhone: main,
-  /** Frame 243898: the exercise being added, from the block's Exercise. */
+  /** Frame 328355: the exercise being added, from the block's Exercise. */
   adding: main,
-  /** Frame 264461: the card's menu. */
+  /** Frame 264461: the row's menu. */
   rowMenu: main,
   /** Frame 257074: the session's menu. */
   sessionMenu: main,
@@ -229,8 +208,6 @@ const samples = {
   copySession: main,
   /** Frame 256192: copy a week. */
   copyWeek: main,
-  /** Frame 265355. */
-  longNames: main,
   /** Frame 259477. */
   toCheck: { ...main, toCheck: true },
   /** Frame 260353. */

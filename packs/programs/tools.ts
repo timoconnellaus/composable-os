@@ -1209,6 +1209,199 @@ export const progress = defineTool({
   },
 });
 
+// --- Where a person stands on an exercise (the builder's column beside each exercise) -------------
+
+/** The window a standing is worked out over: the last three months. */
+const STANDING_DAYS = 90;
+/** How many days of a standing's trend and history are answered. */
+const STANDING_TREND = 12;
+const STANDING_HISTORY = 8;
+
+/**
+ * An estimated one-rep max from a set of several reps (Epley: load × (1 + reps ÷ 30)); a single
+ * rep is the max itself. Past twelve reps the estimate is no guide, so those sets give none.
+ */
+export function oneRepMaxOf(load: number, reps: number): number | null {
+  if (!(load > 0) || !(reps >= 1) || reps > 12) return null;
+  return reps === 1 ? load : load * (1 + reps / 30);
+}
+
+/** A load a bar can be set to: the nearest 2.5 kg. */
+const toBarStep = (kg: number) => Math.round(kg / 2.5) * 2.5;
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+const standingDay = z.object({
+  date: z.string().describe("The day, YYYY-MM-DD"),
+  value: z.number().describe("The day's figure, in the measure's unit"),
+  reps: z.number().nullable().describe("The reps of the set the figure comes from"),
+  load: z.number().nullable().describe("Its load in kilograms"),
+  seconds: z.number().nullable().describe("Its time or hold in seconds"),
+  tested: z.boolean().describe("A one-rep max lifted for one rep, not estimated"),
+  best: z.boolean().describe("The best day of the window"),
+});
+
+export const standing = defineTool({
+  description:
+    "Where one person stands on each exercise named, from the sets they logged in the last 90 " +
+    "days: the measure (an estimated one-rep max in kilograms for a loaded exercise, worked " +
+    "out from each set by Epley's formula and taken as lifted when the set was one rep; else " +
+    "the most reps in a set, or the longest hold or time in seconds), the latest day's figure " +
+    "with its date, how far it has moved since the first day of the window, the figures day by " +
+    "day for a trend, and the latest days as history with the best marked; and the person's " +
+    "name. Give percents for " +
+    "an exercise to get each as kilograms of the person's one-rep max, to the nearest 2.5 kg. " +
+    "An exercise with no sets in the window has no measure. What the program builder shows " +
+    "beside each exercise of one person's program. Read-only. Staff, and a coach for a client " +
+    "they look after; never a member.",
+  input: z.object({
+    personId: id.describe("The person"),
+    exercises: z
+      .array(
+        z.object({
+          exerciseId: id,
+          percents: z
+            .array(z.number().min(1).max(200))
+            .max(20)
+            .optional()
+            .describe("Percentages of the one-rep max to answer in kilograms"),
+        }),
+      )
+      .max(60)
+      .describe("The exercises to answer; none answers the person's name alone"),
+  }),
+  output: z.object({
+    person: z.object({ id: z.string(), name: z.string().nullable() }),
+    from: z.string().describe("The first day of the window"),
+    exercises: z.array(
+      z.object({
+        exerciseId: z.string(),
+        measure: z
+          .enum(["oneRepMax", "reps", "seconds"])
+          .nullable()
+          .describe("What the figures are; null with no sets in the window"),
+        latest: standingDay.nullable(),
+        change: z
+          .object({
+            by: z.number().describe("The latest figure less the first, in the measure's unit"),
+            since: z.string().describe("The first day of the window with a figure"),
+          })
+          .nullable()
+          .describe("Null with one day only"),
+        trend: z.array(z.number()).describe("The day's figures, oldest first, the latest last"),
+        history: z.array(standingDay).describe("The latest days, newest first"),
+        loads: z
+          .array(z.object({ percent: z.number(), kg: z.number() }))
+          .describe("Each percent asked for as kilograms; empty without a one-rep max"),
+      }),
+    ),
+    capped: z.boolean().describe("More sets than were read: a figure may be out of date"),
+  }),
+  risk: "read",
+  audiences: ["staff"],
+  permission: COACH,
+  async handler(input, ctx) {
+    const from = addDays(todayUtc(), -STANDING_DAYS);
+    // A coach asking about someone they do not look after gets no name, as they get no sets.
+    const person = await ctx.ops
+      .call<{ displayName?: string | null }>("person.get", { id: input.personId })
+      .catch((error: unknown) => {
+        if (error instanceof OpsCallError) return null;
+        throw error;
+      });
+    const who = { id: input.personId, name: text(person?.displayName) };
+    const asked = [...new Set(input.exercises.map((e) => e.exerciseId))];
+    if (!asked.length) return { person: who, from, exercises: [], capped: false };
+    const sets = await all(
+      ctx,
+      LOG,
+      and(
+        { field: "person", op: "eq", value: input.personId },
+        { field: "exercise", op: "in", value: asked },
+        { field: "date", op: "gte", value: from },
+      ),
+      { field: "date", direction: "asc" },
+      SETS_READ_MAX,
+    );
+    const byExercise = new Map<string, RecordShape[]>();
+    for (const set of sets.items) {
+      const exercise = text(set.values.exercise);
+      if (exercise) byExercise.set(exercise, [...(byExercise.get(exercise) ?? []), set]);
+    }
+    return {
+      person: who,
+      from,
+      exercises: input.exercises.map((e) => ({
+        exerciseId: e.exerciseId,
+        ...standingOf(byExercise.get(e.exerciseId) ?? [], e.percents ?? []),
+      })),
+      capped: sets.capped,
+    };
+  },
+});
+
+type StandingDay = z.infer<typeof standingDay>;
+
+/** One exercise's standing from a person's sets of it, oldest first. */
+function standingOf(sets: RecordShape[], percents: readonly number[]) {
+  const loaded = sets.some(
+    (s) => (num(s.values.actualLoad) ?? 0) > 0 && (num(s.values.actualReps) ?? 0) > 0,
+  );
+  const counted = sets.some((s) => (num(s.values.actualReps) ?? 0) > 0);
+  const measure = loaded ? "oneRepMax" : counted ? "reps" : "seconds";
+  // The best set of each day, by the measure.
+  const days = new Map<string, StandingDay>();
+  for (const set of sets) {
+    const day = text(set.values.date);
+    if (!day) continue;
+    const reps = num(set.values.actualReps);
+    const load = num(set.values.actualLoad);
+    const seconds = num(set.values.actualSeconds);
+    const value =
+      measure === "oneRepMax"
+        ? oneRepMaxOf(load ?? 0, reps ?? 0)
+        : measure === "reps"
+          ? reps
+          : seconds;
+    if (value === null || !(value > 0)) continue;
+    const was = days.get(day);
+    if (was && was.value >= value) continue;
+    days.set(day, {
+      date: day,
+      value: measure === "oneRepMax" ? round1(value) : value,
+      reps,
+      load,
+      seconds,
+      tested: measure === "oneRepMax" && reps === 1,
+      best: false,
+    });
+  }
+  const byDay = [...days.values()];
+  const latest = byDay.at(-1) ?? null;
+  const first = byDay[0];
+  if (!latest || !first)
+    return { measure: null, latest: null, change: null, trend: [], history: [], loads: [] };
+  const top = Math.max(...byDay.map((d) => d.value));
+  const marked = byDay.map((d) => ({ ...d, best: d.value === top }));
+  // The first day at the top is the best: a later day that only equals it is not marked.
+  let seen = false;
+  for (const d of marked) {
+    if (d.best && seen) d.best = false;
+    if (d.best) seen = true;
+  }
+  const last = marked.at(-1) ?? latest;
+  return {
+    measure: measure as "oneRepMax" | "reps" | "seconds",
+    latest: last,
+    change: byDay.length > 1 ? { by: round1(latest.value - first.value), since: first.date } : null,
+    trend: marked.slice(-STANDING_TREND).map((d) => d.value),
+    history: marked.slice(-STANDING_HISTORY).reverse(),
+    loads:
+      measure === "oneRepMax"
+        ? percents.map((percent) => ({ percent, kg: toBarStep((latest.value * percent) / 100) }))
+        : [],
+  };
+}
+
 // --- Drafting, saving and reading a program ------------------------------------------------------------
 
 /** The bank, as a draft and a saved program find exercises in it. */

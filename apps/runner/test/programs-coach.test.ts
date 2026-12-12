@@ -321,6 +321,22 @@ describe("the coach role (ADR 0889)", () => {
         staff(kim),
       ),
     ).toMatchObject({ exercises: [], assignments: [] });
+    // Nor where Ben stands on an exercise: no figure of his is worked out for Kim.
+    expect(
+      await run<{ exercises: { latest: unknown; trend: number[] }[] }>(
+        "x.programs.standing",
+        { personId: ben.personId, exercises: [{ exerciseId: bank.row }] },
+        staff(kim),
+      ),
+    ).toMatchObject({ exercises: [{ exerciseId: bank.row, latest: null, trend: [] }] });
+    // Her own client's she reads.
+    expect(
+      await run<{ person: { id: string } }>(
+        "x.programs.standing",
+        { personId: ada.personId, exercises: [] },
+        staff(kim),
+      ),
+    ).toMatchObject({ person: { id: ada.personId }, exercises: [] });
     // Unchanged for anyone else.
     expect(
       (
@@ -384,6 +400,8 @@ describe("the coach role (ADR 0889)", () => {
         "x.programs.logUpdate",
         "x.programs.progress",
         "x.programs.sessionComplete",
+        // Where a client stands on an exercise, beside it in the builder (the sheet).
+        "x.programs.standing",
         "x.programs.sessionGet",
         "x.programs.today",
       ].sort(),

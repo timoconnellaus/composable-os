@@ -6,21 +6,17 @@ import { Avatar, AvatarFallback } from "../ui-avatar/avatar.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { InsertPoint } from "../ui-inline-edit/inline-edit.tsx";
 import { cn } from "../ui-utils/utils.ts";
-import { LevelBar } from "./level-bar.tsx";
-import { LevelCount } from "./level-count.tsx";
-import { ProgressCell } from "./progress-cell.tsx";
 
 export interface LevelRowProps extends Omit<ComponentProps<"div">, "children"> {
   mode?: "count" | "person";
   state?: "covered" | "uncovered" | "here";
+  mark?: ReactNode;
   level: string;
   name: string;
   sets?: ReactNode;
-  count?: number;
+  count?: ReactNode;
   moveOn?: string;
-  figure?: string;
-  tail?: string;
-  when?: string;
+  progress?: ReactNode;
   gymProgramsAddSetsPress?: Partial<ComponentProps<typeof Button>>;
   avatarChildren?: ReactNode;
   breakpoint?: "phone" | "desktop";
@@ -30,14 +26,13 @@ export interface LevelRowProps extends Omit<ComponentProps<"div">, "children"> {
 export function LevelRow({
   mode = "count",
   state = "covered",
+  mark,
   level,
   name,
   sets,
   count,
   moveOn,
-  figure,
-  tail,
-  when,
+  progress,
   gymProgramsAddSetsPress,
   avatarChildren,
   breakpoint,
@@ -63,20 +58,12 @@ export function LevelRow({
             mode === "person" && "desk:w-15",
           )}
         >
-          <>
-            {state !== "uncovered" && <LevelBar className="desk:hidden desk:hidden" step={1} on />}
-            {state === "uncovered" && (
-              <LevelBar className="desk:hidden desk:hidden" step={1} on={false} />
-            )}
-          </>
+          <div className="flex items-end shrink-0 desk:hidden">{mark}</div>
           <span className="shrink-0 text-[11px] leading-3.5 font-medium tabular-nums text-muted-foreground desk:hidden">
             {level}
           </span>
           <div className="flex gap-1.5 items-end shrink-0 h-4 phone:hidden">
-            <>
-              {state !== "uncovered" && <LevelBar className="phone:hidden" step={1} on />}
-              {state === "uncovered" && <LevelBar className="phone:hidden" step={1} on={false} />}
-            </>
+            <div className="flex items-end shrink-0">{mark}</div>
             <span className="shrink-0 text-[11px] leading-3.5 font-medium tabular-nums text-muted-foreground">
               {level}
             </span>
@@ -114,7 +101,7 @@ export function LevelRow({
           </Button>
         )}
         {mode === "count" && state === "covered" && (
-          <LevelCount className="desk:hidden" dots={6} count={count} />
+          <div className="flex flex-col items-start shrink-0 desk:hidden">{count}</div>
         )}
         {state === "uncovered" && (
           <div
@@ -133,21 +120,12 @@ export function LevelRow({
         {((mode === "person" && state === "covered") ||
           (mode === "person" && state === "here")) && (
           <div className="flex pr-1 justify-end items-center w-55.5 shrink-0 h-7.5 phone:hidden">
-            {state === "here" && (
-              <ProgressCell
-                className="w-52.5 shrink-0 phone:hidden"
-                figure={figure}
-                hasChange={false}
-                hasTail
-                tail={tail}
-                when={when}
-              />
-            )}
+            {progress}
           </div>
         )}
         {mode === "count" && state === "covered" && (
           <div className="flex pr-1 justify-end items-center w-32.5 shrink-0 h-7.5 phone:hidden">
-            <LevelCount dots={6} count={count} />
+            {count}
           </div>
         )}
       </div>
@@ -155,14 +133,7 @@ export function LevelRow({
         <div className="flex flex-col items-start self-stretch desk:hidden">{sets}</div>
       )}
       {state === "here" && (
-        <ProgressCell
-          className="self-stretch desk:hidden"
-          figure={figure}
-          hasChange={false}
-          hasTail
-          tail={tail}
-          when={when}
-        />
+        <div className="flex flex-col items-start self-stretch desk:hidden">{progress}</div>
       )}
       {state !== "uncovered" && (
         <span className="self-stretch text-xs text-muted-foreground desk:hidden">{moveOn}</span>

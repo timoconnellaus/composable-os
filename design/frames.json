@@ -1148,17 +1148,12 @@
       "state": "open"
     },
     {
-      "id": "241905",
+      "id": "326609",
       "screen": "programs-builder",
       "state": "main"
     },
     {
-      "id": "266176",
-      "screen": "programs-builder",
-      "state": "main"
-    },
-    {
-      "id": "243898",
+      "id": "328355",
       "screen": "programs-builder",
       "state": "adding"
     },
@@ -1203,11 +1198,6 @@
       "state": "notSaved"
     },
     {
-      "id": "265355",
-      "screen": "programs-builder",
-      "state": "longNames"
-    },
-    {
       "id": "261179",
       "screen": "programs-builder",
       "state": "publishCheck"
@@ -1223,23 +1213,18 @@
       "state": "assign"
     },
     {
-      "id": "268836",
+      "id": "342893",
       "screen": "programs-builder",
       "state": "main",
       "theme": "dark"
     },
     {
-      "id": "242544",
+      "id": "335383",
       "screen": "programs-builder",
       "state": "mainPhone"
     },
     {
-      "id": "268195",
-      "screen": "programs-builder",
-      "state": "mainPhone"
-    },
-    {
-      "id": "270236",
+      "id": "344533",
       "screen": "programs-builder",
       "state": "mainPhone",
       "theme": "dark"

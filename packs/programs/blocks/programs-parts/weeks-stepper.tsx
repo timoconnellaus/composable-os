@@ -50,7 +50,7 @@ export function WeeksStepper({
           +
         </Button>
       </>
-      <span className="shrink-0 text-sm text-foreground">{t("gym.programs.weeks")}</span>
+      <span className="shrink-0 text-sm text-foreground">{t("gym.programs.weeksUnit")}</span>
     </div>
   );
 }

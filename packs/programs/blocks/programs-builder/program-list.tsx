@@ -1,5 +1,5 @@
 // The Programs list (stage 96, ProgramsView, gym.figcraft#162329): drafts to finish and programs
-// running, a new one started untitled, and what the person may draft (not designed yet, under
+// running, a new one started on its own page, and what the person may draft (not designed yet, under
 // the view). Opening a program opens the builder on it (ProgramEditor).
 import {
   kindWords,
@@ -18,10 +18,7 @@ import {
 } from "./programs-view.tsx";
 
 /** The hooks the list calls. */
-export type ListHooks = Pick<
-  ProgramsHooks,
-  "useCreateProgram" | "useDraft" | "useProgramAccess" | "usePrograms"
->;
+export type ListHooks = Pick<ProgramsHooks, "useDraft" | "useProgramAccess" | "usePrograms">;
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
@@ -61,19 +58,21 @@ export function programsProps(
 }
 
 /**
- * The Programs page: drafts to finish and programs running, a new one started untitled. What the
+ * The Programs page: drafts to finish and programs running, a new one started on its page. What the
  * person may draft is below it, not designed yet; a drafted program is told in the
  * assistant panel with a way to open it.
  */
 export function ProgramList({
   programs,
   onOpen,
+  onNew,
 }: {
   programs: ListHooks;
   onOpen: (programId: string) => void;
+  /** Starts a new program: the new program page. */
+  onNew: () => void;
 }): ReactNode {
   const list = programs.usePrograms();
-  const create = programs.useCreateProgram();
   const draft = programs.useDraft();
   // What the host lets this person do (ADR 1001): a coach starts client programs and does
   // not draft; staff do both.
@@ -109,21 +108,7 @@ export function ProgramList({
         {...programsProps(list.data?.items ?? [], onOpen)}
         assistant={talk.length > 0}
         assistantMessages={talk}
-        newProgramPress={{
-          hidden: !may.create,
-          disabled: create.isPending,
-          onClick: async () => {
-            const out = await create.mutateAsync({
-              object: "programs.program",
-              values: {
-                title: t("gym.programs.untitledProgram"),
-                kind: "client",
-                layout: { weeks: [{ sessions: [] }] },
-              },
-            });
-            onOpen(out.id);
-          },
-        }}
+        newProgramPress={{ hidden: !may.create, onClick: onNew }}
         inputInput={{
           value: ask,
           disabled: draft.isPending,

@@ -49,7 +49,7 @@ export function PickerResult({
           {hasHint && <span className="self-stretch text-xs text-foreground">{hint}</span>}
         </span>
       )}
-      {kind === "progression" && <LevelMeter levels={5} />}
+      {kind === "progression" && <LevelMeter levels="5" />}
       {kind !== "exercise" && (
         <span
           className={cn(

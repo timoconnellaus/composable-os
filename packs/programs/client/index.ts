@@ -33,6 +33,7 @@ import type {
   progress,
   sessionComplete,
   sessionGet,
+  standing,
   today,
 } from "../tools.ts";
 import {
@@ -48,6 +49,7 @@ export { formatDay } from "@composable-os/client";
 export { EXERCISE_OPTIONS } from "../exercise-options.ts";
 export * from "./builder.ts";
 export * from "./logging.ts";
+export * from "./sheet.ts";
 export type { Block, Item, Layout, Level, Note, Prescription, Session, SetTarget };
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
@@ -94,6 +96,7 @@ export type ProgramsOperations = {
   "x.programs.sessionComplete": { kind: "mutation" } & Io<typeof sessionComplete>;
   "x.programs.history": { kind: "query" } & Io<typeof history>;
   "x.programs.progress": { kind: "query" } & Io<typeof progress>;
+  "x.programs.standing": { kind: "query" } & Io<typeof standing>;
   "x.programs.bankUsage": { kind: "query" } & Io<typeof bankUsage>;
   "x.programs.draft": { kind: "mutation" } & Io<typeof draft>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
@@ -864,11 +867,20 @@ export const layoutEdits = {
   setBlock: (
     layout: Layout,
     at: At,
-    values: { label?: string; rounds?: number | null; roundsText?: string | null },
+    values: {
+      label?: string;
+      name?: string | null;
+      rounds?: number | null;
+      roundsText?: string | null;
+    },
   ) =>
     edit(layout, (l) => {
       const b = blockAt(l, at);
       if (values.label !== undefined) b.label = values.label;
+      if (values.name !== undefined) {
+        if (values.name === null || values.name.trim() === "") delete b.name;
+        else b.name = values.name.trim();
+      }
       if (values.rounds !== undefined) {
         if (values.rounds === null) delete b.rounds;
         else b.rounds = values.rounds;
@@ -1299,6 +1311,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useUnsavedSets: [],
   useHistory: ["x.programs.history"],
   useProgress: ["x.programs.progress"],
+  useStanding: ["x.programs.standing"],
   useClientSessions: ["record.list"],
   usePastSessions: ["my.list"],
   useClientPastSessions: ["record.list"],
@@ -1311,6 +1324,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
   usePrograms: ["record.list"],
+  useClassProgram: ["record.list"],
   useCreateProgram: ["record.create"],
   useRemoveProgram: ["record.delete"],
   useDraft: ["x.programs.draft"],
@@ -1418,6 +1432,17 @@ function allProgramsHooks(
     },
     useProgress(input: In<"x.programs.progress"> = {}) {
       return useQuery(api.query("x.programs.progress", input));
+    },
+    /**
+     * Where one person stands on each exercise named (`x.programs.standing`): the builder's
+     * column beside each exercise of that person's program, and their name. Not asked until
+     * there is a person.
+     */
+    useStanding(input: In<"x.programs.standing">, enabled = true) {
+      return useQuery({
+        ...api.query("x.programs.standing", input),
+        enabled: enabled && Boolean(input.personId),
+      });
     },
     /** A client's sessions, newest first (staff): the coach's client view. */
     useClientSessions(personId: string) {
@@ -1538,6 +1563,28 @@ function allProgramsHooks(
           limit: 100,
         }),
       );
+    },
+    /**
+     * The program a class's classes run now: the one its latest assignment that is not ended
+     * follows. None for a class with no program assigned, and not asked without a class.
+     */
+    useClassProgram(classTypeId: string) {
+      const found = useQuery({
+        ...api.query("record.list", {
+          object: "programs.assignment",
+          filter: {
+            and: [
+              { field: "classType", op: "eq", value: classTypeId },
+              { field: "state", op: "in", value: ["generating", "active"] },
+            ],
+          },
+          sort: { field: "startDate", direction: "desc" },
+          limit: 1,
+        }),
+        enabled: Boolean(classTypeId),
+      });
+      const program = found.data?.items[0]?.values.program;
+      return { isPending: found.isPending, data: typeof program === "string" ? program : null };
     },
     useCreateProgram() {
       return useMutation(api.mutation("record.create"));

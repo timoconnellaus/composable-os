@@ -1,15 +1,22 @@
-// The builder's hand-drawn places (stage 96 step 11, redrawn 2026-12-12): one session of the open
-// week as a document edited where it stands. Every exercise is a card (ExerciseCard) holding one
-// set table (SetHead, SetRow and the library's SetLine and SetCell), its notes and its actions;
-// a block's exercises are added from the bank in place, moved by their grip, and copied to other
-// weeks from a panel under the card (CopyPanel). Drawn from the parts as the design lays them out
-// (design/apps/gym.figcraft, "Builder": the document and the phone's session are the view's
-// places, BuilderView). They hold no rules and no reads: what they show comes from the pack's
-// client (`setColumns`, `columnValue`, `copyRulesOf`…) and every change is one of `layoutEdits`,
-// handed to `change`, which saves the working copy through the host's `record.update`.
+// The builder's hand-drawn places (redrawn as the sheet, 2026-12-12): one session of the open
+// week as a document edited where it stands. A block is a letter in the margin with a line down it
+// (Block); an exercise is a flat row (ExerciseRow) whose sets are a grid of cells typed into
+// (SetGrid, SheetCell), its links shown when it is pointed at or holds the focus; levels typed by
+// the coach are a ladder of rows, each with its own sets (LevelLadder, LevelRow). An exercise is
+// added in place from the bank (AddingRow, PickerResult), moved by its grip, and copied to other
+// weeks from a panel under it (CopyPanel). In one person's program each exercise also shows where
+// that person stands on it, as the host worked it out (ProgressCell, ProgressHistory). Drawn from
+// the parts as the design lays them out (design/apps/gym.figcraft, "Session": the document and the
+// phone's session are the view's places, BuilderView). They hold no rules and no reads: what they
+// show comes from the pack's client (`setColumns`, `columnValue`, `copyRulesOf`, `standingWords`…)
+// and every change is one of `layoutEdits`, handed to `change`, which saves the working copy
+// through the host's `record.update`.
+
+import { plural } from "@composable-os/client";
 import {
   type At,
   type BankNames,
+  blockNote,
   type CheckData,
   type CopyRule,
   columnStart,
@@ -18,10 +25,13 @@ import {
   copyRulesOf,
   copyToWords,
   dayName,
+  daysLine,
   exerciseName,
   faultsUnder,
   type Item,
+  initialsOf,
   inRounds,
+  kgOfPercent,
   type Layout,
   layoutEdits,
   newSet,
@@ -35,34 +45,43 @@ import {
   readColumn,
   type SetColumn,
   type SetTarget,
+  type Standing,
   sameSets,
-  sessionChoice,
-  sessionWhen,
+  sessionTab,
   setColumns,
+  standingRows,
+  standingTitle,
+  standingWords,
   weeksByPhase,
 } from "@composable-os/pack-programs/client";
 import { t } from "@composable-os/pack-programs/messages";
-import { PlusIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { AddRow } from "../programs-parts/add-row.tsx";
+import { AddingRow } from "../programs-parts/adding-row.tsx";
+import { Block } from "../programs-parts/block.tsx";
 import { CopyPanel } from "../programs-parts/copy-panel.tsx";
 import { CopyPreviewLine } from "../programs-parts/copy-preview-line.tsx";
-import { ExerciseCard } from "../programs-parts/exercise-card.tsx";
-import { LevelSets } from "../programs-parts/level-sets.tsx";
+import { ExerciseRow } from "../programs-parts/exercise-row.tsx";
+import { HistoryRow } from "../programs-parts/history-row.tsx";
+import { LevelBar } from "../programs-parts/level-bar.tsx";
+import { LevelLadder } from "../programs-parts/level-ladder.tsx";
+import { LevelRow } from "../programs-parts/level-row.tsx";
 import { PhaseWeeks } from "../programs-parts/phase-weeks.tsx";
+import { PickerResult } from "../programs-parts/picker-result.tsx";
 import { ProgramSession } from "../programs-parts/program-session.tsx";
-import { SessionTitle } from "../programs-parts/session-title.tsx";
-import { SetHead } from "../programs-parts/set-head.tsx";
-import { SetHeadCell } from "../programs-parts/set-head-cell.tsx";
-import { SetRow } from "../programs-parts/set-row.tsx";
+import { ProgressCell } from "../programs-parts/progress-cell.tsx";
+import { ProgressHistory } from "../programs-parts/progress-history.tsx";
+import { RoundsMark } from "../programs-parts/rounds-mark.tsx";
+import { SessionHeader } from "../programs-parts/session-header.tsx";
+import { SessionTabs } from "../programs-parts/session-tabs.tsx";
+import { SetGrid } from "../programs-parts/set-grid.tsx";
+import { SetGridCell } from "../programs-parts/set-grid-cell.tsx";
+import { SetGridHead } from "../programs-parts/set-grid-head.tsx";
+import { SetGridRow } from "../programs-parts/set-grid-row.tsx";
+import { HistoryChart } from "../programs-parts/sparkline.tsx";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
-import {
-  Command,
-  CommandGroup,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "../ui-command/command.tsx";
+import { Command, CommandGroup, CommandItem, CommandList } from "../ui-command/command.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,7 +97,6 @@ import {
 import { FieldError } from "../ui-field/field.tsx";
 import { useIsMobile } from "../ui-hooks/use-mobile.ts";
 import { InlineEdit, InsertPoint } from "../ui-inline-edit/inline-edit.tsx";
-import { Input } from "../ui-input/input.tsx";
 import { OutlineBody, OutlineGroup } from "../ui-outline/outline.tsx";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui-popover/popover.tsx";
 import {
@@ -90,14 +108,19 @@ import {
 } from "../ui-select/select.tsx";
 import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 import { PanelNote, PanelStack } from "../ui-side-panel/side-panel.tsx";
+import { Tabs, TabsList, TabsTrigger } from "../ui-tabs/tabs.tsx";
 import { ToCheckItem } from "../ui-to-check/to-check.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { cn } from "../ui-utils/utils.ts";
+import { SheetCell } from "./sheet-cell.tsx";
 
 /** One exercise of the bank as a picker lists it. */
 export interface BankEntry {
   id: string;
   name: string;
   measure?: string | null;
+  /** The equipment it names, as a line: `Barbell`. */
+  equipment?: string;
 }
 
 /**
@@ -129,9 +152,9 @@ const MEASURE: Record<string, string> = {
 // --- Adding an exercise from the bank ---------------------------------------------------------------
 
 /**
- * The design's "Adding an exercise": the card being added, its name typed where the name will
- * stand, and the bank's matches under it, as wide as the field. Enter takes the first; what the
- * bank does not have is added to it from here by who may.
+ * The design's "Adding in place": the row being added, its name typed where the name will stand,
+ * and the bank's matches under it. Enter takes the first; what the bank does not have is added to
+ * it from here by who may. (Progressions are listed first once the bank holds them: stage 93.)
  */
 export function ExercisePicker({
   label,
@@ -174,63 +197,69 @@ export function ExercisePicker({
     >
       <Popover open>
         <PopoverAnchor asChild>
-          <div className="flex gap-2 pl-2 pr-3 py-3 items-center self-stretch bg-card border border-border rounded-lg">
-            <span className="w-4 shrink-0" />
-            <span className="shrink-0 text-[13px] leading-4.5 font-medium text-muted-foreground">
-              {label}
-            </span>
-            <Input
-              className="h-9 min-w-0 flex-1"
-              ref={(el) => el?.focus()}
-              aria-label={name}
-              placeholder={t("gym.programs.searchTheExerciseBank")}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
+          <AddingRow
+            className="self-stretch"
+            code={label}
+            query={query}
+            inputPress={{
+              ref: (el: HTMLInputElement | null) => el?.focus(),
+              "aria-label": name,
+              placeholder: t("gym.programs.searchTheExerciseBank"),
+              defaultValue: undefined,
+              value: query,
+              onChange: (event) => setQuery(event.target.value),
+              onKeyDown: (event) => {
                 if (event.key === "Escape") onClose();
-              }}
-            />
-          </div>
+              },
+            }}
+          />
         </PopoverAnchor>
         <PopoverContent
-          align="end"
-          className="w-(--radix-popover-trigger-width) max-w-[calc(100vw-2rem)] p-0"
+          align="start"
+          alignOffset={46}
+          className="w-135 max-w-[calc(100vw-2rem)] p-1"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onInteractOutside={onClose}
           onEscapeKeyDown={onClose}
         >
           <CommandList>
             {found.length ? (
-              <CommandGroup heading={t("gym.programs.exerciseBank")}>
+              <CommandGroup heading={t("gym.programs.exercises")}>
                 {found.map((entry) => (
                   <CommandItem
                     key={entry.id}
-                    className="self-stretch"
+                    className="self-stretch p-0"
                     value={entry.id}
                     onSelect={() => onPick(entry)}
                   >
-                    <span className="min-w-0 flex-1">{entry.name}</span>
-                    {entry.measure && MEASURE[entry.measure] ? (
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {t(MEASURE[entry.measure] ?? "")}
-                      </span>
-                    ) : null}
+                    <PickerResult
+                      className="min-w-0 flex-1"
+                      kind="exercise"
+                      name={entry.name}
+                      meta={
+                        entry.measure && MEASURE[entry.measure]
+                          ? t(MEASURE[entry.measure] ?? "")
+                          : ""
+                      }
+                      hasDetail={false}
+                    />
                   </CommandItem>
                 ))}
               </CommandGroup>
             ) : null}
-            {found.length && offerNew ? <CommandSeparator /> : null}
             {offerNew ? (
-              <CommandGroup heading={t("gym.programs.somethingElse")}>
-                <CommandItem
-                  className="self-stretch"
-                  value="add-to-the-bank"
-                  disabled={adding}
-                  onSelect={() => void add()}
-                >
-                  {t("gym.programs.addNameToTheExerciseBank", { name: typed })}
-                </CommandItem>
-              </CommandGroup>
+              <CommandItem
+                className={cn("self-stretch p-0", found.length && "mt-1 border-t border-border")}
+                value="add-to-the-bank"
+                disabled={adding}
+                onSelect={() => void add()}
+              >
+                <PickerResult
+                  className="min-w-0 flex-1"
+                  kind="add"
+                  name={t("gym.programs.addNameToTheLibrary", { name: typed })}
+                />
+              </CommandItem>
             ) : null}
             {!found.length && !offerNew ? (
               <p className="px-3 py-2 text-[13px] leading-4.5 text-muted-foreground">
@@ -374,7 +403,7 @@ export function CopyToWeeks({
   );
 }
 
-// --- An exercise's set table ------------------------------------------------------------------------
+// --- An exercise's sets -----------------------------------------------------------------------------
 
 /** A cell whose words could not be read: kept as typed and marked, with why. */
 interface Wrong {
@@ -384,12 +413,35 @@ interface Wrong {
   message: string;
 }
 
+/** A set without the values that were cleared. */
+function clean(set: Record<string, unknown>): SetTarget {
+  return Object.fromEntries(
+    Object.entries(set).filter(([, value]) => value !== undefined && value !== ""),
+  ) as unknown as SetTarget;
+}
+
+/** What a fault cell asks for when an exercise has no sets yet, by how it is measured. */
+const askFor = (measure: string | null | undefined) =>
+  t(
+    measure === "hold"
+      ? "gym.programs.addTheHold"
+      : measure === "time"
+        ? "gym.programs.addTheTime"
+        : "gym.programs.addTheReps",
+  );
+
+/** A grid column's width on a desk; on a phone the columns share the row. */
+const COLUMN = "desk:w-18 desk:shrink-0 phone:min-w-0 phone:flex-1";
+const LEAD = "desk:w-11 phone:w-9 shrink-0";
+
 /**
- * One exercise's sets as its table: the column names, then a row for all the sets when they are
- * the same (`3×`), or a numbered row each. In a block done in rounds a row has no count. Each cell
- * is typed where it stands; what cannot be read stays as typed, marked, and `onWrong` says why.
+ * One exercise's sets as the grid's rows: one row for all the sets when they are the same (`3×`),
+ * or a numbered row each, a value that repeats the set above drawn faint. In a block done in
+ * rounds a row has no count. Each cell is typed where it stands; what cannot be read stays as
+ * typed, marked, and `onWrong` says why. In one person's program a percentage of their one-rep max
+ * is followed by the kilograms it comes to, worked out by the host and only read.
  */
-function SetTable({
+function SetRows({
   layout,
   at,
   p,
@@ -397,9 +449,8 @@ function SetTable({
   change,
   rounds,
   each,
-  asked,
-  labelled = false,
-  countCell = false,
+  columns,
+  standing,
   onWrong,
 }: {
   layout: Layout;
@@ -411,15 +462,12 @@ function SetTable({
   rounds: boolean;
   /** Every set on its own row, though they are the same. */
   each: boolean;
-  /** Columns the coach added and has not filled in yet. */
-  asked: readonly SetColumn[];
-  /** Each cell names itself (a level's table, a cell of the weeks): no row of column names. */
-  labelled?: boolean;
-  /** The first cell is how many sets (a cell of the weeks). */
-  countCell?: boolean;
+  columns: readonly { key: SetColumn; label: string }[];
+  standing?: Standing | undefined;
   onWrong: (message: string | null) => void;
 }) {
   const phone = useIsMobile();
+  const size = phone ? "touch" : "default";
   const [wrong, setWrongCell] = useState<Wrong | null>(null);
   const setWrong = (next: Wrong | null) => {
     setWrongCell(next);
@@ -427,16 +475,9 @@ function SetTable({
   };
   // No sets yet (a draft the host found without them): one row to type the first into.
   const sets = p.sets.length ? p.sets : [newSet(measure)];
-  const columns = setColumns(sets, asked, phone);
   const collapsed = rounds || (sameSets(p.sets) && !each);
   const rows = collapsed
-    ? [
-        {
-          n: 0,
-          marker: rounds || countCell ? "" : `${p.sets.length || 1}×`,
-          set: sets[0] as SetTarget,
-        },
-      ]
+    ? [{ n: 0, marker: rounds ? "" : `${p.sets.length || 1}×`, set: sets[0] as SetTarget }]
     : sets.map((set, n) => ({ n, marker: String(n + 1), set }));
   const write = (n: number, values: Record<string, number | string | undefined>) => {
     if (!p.sets.length)
@@ -451,110 +492,100 @@ function SetTable({
       );
     return change(layoutEdits.setSet(layout, { ...at, set: n }, values as Partial<SetTarget>));
   };
+  const kilos = Boolean(standing?.loads.length) && columns.some((c) => c.key === "percent");
   return (
     <>
-      {labelled ? null : (
-        <SetHead
-          className="self-stretch"
-          hasSet={!rounds && !countCell}
-          columns={columns.map((column) => (
-            <SetHeadCell key={column.key} className="min-w-0 flex-1" label={column.label} />
-          ))}
-        />
-      )}
-      {rows.map((row) => (
-        <SetRow
-          key={row.n}
-          className="self-stretch"
-          data-testid="sets"
-          hasMarker={Boolean(row.marker)}
-          marker={row.marker}
-          line={
-            <SetLine
-              className="self-stretch"
-              cells={
-                <>
-                  {countCell && collapsed ? (
-                    <SetCell
-                      className="min-w-0 flex-1"
-                      label={t("gym.programs.sets")}
-                      value={String(p.sets.length || 1)}
-                      whole
-                      state={wrong?.column === "sets" ? "invalid" : "rest"}
+      {rows.map((row) => {
+        const above = collapsed ? undefined : sets[row.n - 1];
+        return (
+          <SetGridRow
+            key={row.n}
+            className="phone:self-stretch"
+            size={size}
+            data-testid="sets"
+            cells={
+              <>
+                {rounds ? (
+                  <SetGridHead className={LEAD} size={size} label="" />
+                ) : (
+                  <SetGridCell className={LEAD} kind="set" size={size} value={row.marker} />
+                )}
+                {columns.map((column, c) => {
+                  const bad =
+                    wrong && wrong.row === row.n && wrong.column === column.key ? wrong : null;
+                  const value = p.sets.length ? columnValue(row.set, column.key) : "";
+                  const missing = !p.sets.length && c === 0;
+                  const cell = (
+                    <SheetCell
+                      key={column.key}
+                      className={missing || bad ? "shrink-0" : COLUMN}
+                      size={size}
+                      value={bad ? bad.value : missing ? askFor(measure) : value}
+                      fault={Boolean(bad) || missing}
+                      faint={Boolean(above && value && columnValue(above, column.key) === value)}
+                      whole={column.key === "reps" || column.key === "holds"}
+                      name={
+                        collapsed
+                          ? column.label
+                          : t("gym.programs.cellOfSet", { cell: column.label, n: row.n + 1 })
+                      }
                       onValueChange={(text) => {
-                        const read = readCell("sets", text);
-                        if (!read.ok || read.count === undefined)
+                        const read = readColumn(column.key, text === "–" ? "" : text);
+                        if (!read.ok)
                           return setWrong({
-                            row: 0,
-                            column: "sets",
+                            row: row.n,
+                            column: column.key,
                             value: text,
-                            message: read.ok ? "" : read.message,
+                            message: read.message,
                           });
                         setWrong(null);
-                        change(
-                          layoutEdits.setSets(
-                            layout,
-                            at,
-                            Array.from({ length: read.count }, () => ({ ...row.set })),
-                          ),
-                        );
+                        write(row.n, read.values);
                       }}
                     />
-                  ) : null}
-                  {columns.map((column) => {
-                    const bad =
-                      wrong && wrong.row === row.n && wrong.column === column.key ? wrong : null;
-                    const value = p.sets.length ? columnValue(row.set, column.key) : "";
-                    return (
-                      <SetCell
-                        key={column.key}
-                        className="min-w-0 flex-1"
-                        hasLabel={labelled}
-                        label={column.label}
-                        value={bad ? bad.value : value || "–"}
-                        whole={column.key === "reps" || column.key === "holds"}
-                        state={
-                          bad || (!p.sets.length && column.key === columns[0]?.key)
-                            ? "invalid"
-                            : value
-                              ? "rest"
-                              : "none"
-                        }
-                        name={
-                          collapsed
-                            ? column.label
-                            : t("gym.programs.cellOfSet", { cell: column.label, n: row.n + 1 })
-                        }
-                        onValueChange={(text) => {
-                          const read = readColumn(column.key, text === "–" ? "" : text);
-                          if (!read.ok)
-                            return setWrong({
-                              row: row.n,
-                              column: column.key,
-                              value: text,
-                              message: read.message,
-                            });
-                          setWrong(null);
-                          write(row.n, read.values);
-                        }}
-                      />
-                    );
-                  })}
-                </>
-              }
-            />
-          }
-        />
-      ))}
+                  );
+                  if (column.key !== "percent" || !kilos) return cell;
+                  return [
+                    cell,
+                    <SheetCell
+                      key="kg"
+                      className={COLUMN}
+                      size={size}
+                      faint
+                      value={kgOfPercent(standing, row.set.percent)}
+                      name={t("gym.programs.kg")}
+                    />,
+                  ];
+                })}
+              </>
+            }
+          />
+        );
+      })}
     </>
   );
 }
 
-/** A set without the values that were cleared. */
-function clean(set: Record<string, unknown>): SetTarget {
-  return Object.fromEntries(
-    Object.entries(set).filter(([, value]) => value !== undefined && value !== ""),
-  ) as unknown as SetTarget;
+/** The grid's row of column names, over an exercise's sets or a ladder of levels. */
+function headCells(
+  columns: readonly { key: SetColumn; label: string }[],
+  options: { rounds: boolean; kilos: boolean; phone: boolean },
+) {
+  const size = options.phone ? "touch" : "default";
+  return (
+    <>
+      <SetGridHead
+        className={LEAD}
+        size={size}
+        label={options.rounds ? "" : t("gym.programs.set")}
+      />
+      {columns.flatMap((column) => [
+        <SetGridHead key={column.key} className={COLUMN} size={size} label={column.label} />,
+        ...(column.key === "percent" && options.kilos
+          ? [<SetGridHead key="kg" className={COLUMN} size={size} label={t("gym.programs.kg")} />]
+          : []),
+      ])}
+    </>
+  );
 }
 
 /** The sets of the prescription at `at`, as a cell of the weeks opens them: one line, named cells. */
@@ -567,7 +598,7 @@ export function PrescriptionSets({
   at: At;
   change: Change;
 }) {
-  const [wrong, setWrong] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<Wrong | null>(null);
   const block = layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1];
   const item = block?.items[at.item ?? -1];
   if (!block || !item) return null;
@@ -575,46 +606,162 @@ export function PrescriptionSets({
     prescriptionsOf(item).find((x) => (at.level === undefined ? true : x.at.level === at.level)) ??
     prescriptionsOf(item)[0];
   if (!found) return null;
+  const place = { ...at, ...found.at };
+  const p = found.p;
+  const rounds = inRounds(block);
+  const sets = p.sets.length ? p.sets : [newSet()];
+  const first = sets[0] as SetTarget;
+  const columns = setColumns(sets, []);
+  const bad = (column: string) => (wrong?.column === column ? wrong : null);
   return (
     <div className="flex flex-col gap-1 self-stretch">
-      <SetTable
-        layout={layout}
-        at={{ ...at, ...found.at }}
-        p={found.p}
-        change={change}
-        rounds={inRounds(block)}
-        each={false}
-        asked={[]}
-        labelled
-        countCell={!inRounds(block)}
-        onWrong={setWrong}
+      <SetLine
+        className="self-stretch"
+        data-testid="sets"
+        cells={
+          <>
+            {rounds ? null : (
+              <SetCell
+                className="min-w-0 flex-1"
+                label={t("gym.programs.sets")}
+                value={String(p.sets.length || 1)}
+                whole
+                state={bad("sets") ? "invalid" : "rest"}
+                onValueChange={(text) => {
+                  const read = readCell("sets", text);
+                  if (!read.ok || read.count === undefined)
+                    return setWrong({
+                      row: 0,
+                      column: "sets",
+                      value: text,
+                      message: read.ok ? "" : read.message,
+                    });
+                  setWrong(null);
+                  change(
+                    layoutEdits.setSets(
+                      layout,
+                      place,
+                      Array.from({ length: read.count }, () => ({ ...first })),
+                    ),
+                  );
+                }}
+              />
+            )}
+            {columns.map((column) => {
+              const value = p.sets.length ? columnValue(first, column.key) : "";
+              const typed = bad(column.key);
+              return (
+                <SetCell
+                  key={column.key}
+                  className="min-w-0 flex-1"
+                  label={column.label}
+                  value={typed ? typed.value : value || "–"}
+                  whole={column.key === "reps" || column.key === "holds"}
+                  state={typed ? "invalid" : value ? "rest" : "none"}
+                  onValueChange={(text) => {
+                    const read = readColumn(column.key, text === "–" ? "" : text);
+                    if (!read.ok)
+                      return setWrong({
+                        row: 0,
+                        column: column.key,
+                        value: text,
+                        message: read.message,
+                      });
+                    setWrong(null);
+                    change(
+                      layoutEdits.setSets(
+                        layout,
+                        place,
+                        sets.map((set) => clean({ ...set, ...read.values })),
+                      ),
+                    );
+                  }}
+                />
+              );
+            })}
+          </>
+        }
       />
-      {wrong ? <FieldError data-testid="fault">{wrong}</FieldError> : null}
+      {wrong?.message ? <FieldError data-testid="fault">{wrong.message}</FieldError> : null}
     </div>
   );
 }
 
-// --- An exercise's card -----------------------------------------------------------------------------
+// --- Where a person stands --------------------------------------------------------------------------
 
-/** A card's action as the design draws it: a quiet link under the name, a full press on a phone. */
-function CardAction({
-  label,
-  plus = false,
-  onPress,
-}: {
-  label: string;
-  plus?: boolean;
-  onPress: () => void;
-}) {
+/**
+ * The cell beside an exercise in one person's program: their trend, the latest figure with its
+ * day and how far it has moved, and their history under it when it is pointed at or pressed.
+ */
+function StandingCell({ name, standing }: { name: string; standing: Standing }) {
+  const [open, setOpen] = useState(false);
+  const words = standingWords(standing);
+  if (!words) return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the cell inside is the control; pointing at it shows the same history */}
+        <div
+          className="phone:self-stretch"
+          data-testid="standing"
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+        >
+          <ProgressCell
+            className="desk:w-52.5 desk:shrink-0 phone:self-stretch"
+            figure={words.figure}
+            when={words.when}
+            hasChange={Boolean(words.change)}
+            {...(words.change ? { change: words.change } : {})}
+            hasTail={Boolean(words.tail)}
+            {...(words.tail ? { tail: words.tail } : {})}
+            sparklinePoints={standing.trend}
+            rootPress={{
+              "aria-label": t("gym.programs.historyOf", { name }),
+              "aria-expanded": open,
+              onClick: () => setOpen(!open),
+            }}
+          />
+        </div>
+      </PopoverAnchor>
+      <PopoverContent
+        align="end"
+        className="w-75 p-0"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <ProgressHistory
+          data-testid="standing-history"
+          title={standingTitle(name, standing)}
+          period={t("gym.programs.last3Months")}
+          chart={<HistoryChart points={standing.trend} />}
+          rows={standingRows(standing).map((row) => (
+            <HistoryRow
+              key={row.id}
+              className="self-stretch"
+              date={row.date}
+              what={row.what}
+              value={row.value}
+              hasBest={row.best}
+            />
+          ))}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// --- An exercise's row ------------------------------------------------------------------------------
+
+/** A row's action as the design draws it: a quiet link under the name, a full press on a phone. */
+function RowLink({ label, onPress }: { label: string; onPress: () => void }) {
   const phone = useIsMobile();
   return phone ? (
-    <Button className="h-11" variant="ghost" size="touch" onClick={onPress}>
-      {plus ? <PlusIcon /> : null}
+    <Button className="h-11 text-muted-foreground" variant="link" size="touch" onClick={onPress}>
       {label}
     </Button>
   ) : (
     <Button
-      className="text-[13px] leading-4.5 font-normal text-muted-foreground"
+      className="text-xs font-normal text-muted-foreground"
       variant="link"
       size="inline"
       onClick={onPress}
@@ -624,36 +771,24 @@ function CardAction({
   );
 }
 
-/** What a card says when its exercise is not right yet, in words; nothing when it is. */
-function cardFault(
+/** What a row is marked for when its exercise is not right yet; nothing when it is. */
+function rowFault(
   item: Item,
   names: BankNames | null,
   hostFaults: readonly string[],
-  measureOf: (p: Prescription) => string | null | undefined,
 ): string | null {
   const all = prescriptionsOf(item).map((x) => x.p);
   if (all.some((p) => notInBank(p, names))) return t("gym.programs.notInTheExerciseBank");
-  const empty = all.find((p) => !p.sets.length);
-  if (empty) {
-    const measure = measureOf(empty);
-    return t(
-      measure === "hold"
-        ? "gym.programs.addTheHold"
-        : measure === "time"
-          ? "gym.programs.addTheTime"
-          : "gym.programs.addTheReps",
-    );
-  }
   return hostFaults[0] ?? null;
 }
 
 /**
- * One item of a block as its card: its label and name, its sets in one table (a level its own
- * rows), its note with who it is for, and its actions as links under the name; the rest under
- * its more button. Moved by its grip (dragged, or Alt and an arrow key), copied to later weeks from
- * the panel under it.
+ * One item of a block as its row: its label and name, its sets as a grid (levels a ladder, each
+ * with its own sets), its note with who it is for, and its links under the name when the row is
+ * pointed at or holds the focus; the rest under its more button. Moved by its grip (dragged, or
+ * Alt and an arrow key), copied to later weeks from the panel under it.
  */
-function ItemCard({
+function ItemRow({
   layout,
   at,
   item,
@@ -662,6 +797,7 @@ function ItemCard({
   change,
   useBankSearch,
   onAddToBank,
+  standing,
   dragging,
   onDrag,
 }: {
@@ -673,9 +809,11 @@ function ItemCard({
   change: Change;
   useBankSearch: UseBankSearch;
   onAddToBank?: AddToBank | undefined;
+  standing?: ReadonlyMap<string, Standing> | undefined;
   dragging: At | null;
   onDrag: (at: At | null) => void;
 }) {
+  const phone = useIsMobile();
   const [menu, setMenu] = useState(false);
   const [each, setEach] = useState(false);
   const [asked, setAsked] = useState<SetColumn[]>([]);
@@ -684,6 +822,7 @@ function ItemCard({
   const [noting, setNoting] = useState(false);
   const [picking, setPicking] = useState<"swap" | "level" | null>(null);
   const [copying, setCopying] = useState(false);
+  const [within, setWithin] = useState(false);
   const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
   const block = session?.blocks[at.block ?? -1];
   if (!session || !block) return null;
@@ -692,8 +831,12 @@ function ItemCard({
   const one = item.kind === "all" && all.length === 1 ? all[0] : undefined;
   const measureOf = (p: Prescription) => names?.get(p.exercise)?.measure;
   const title = item.name || (all[0] ? exerciseName(all[0].p, names) : "");
+  const detail = one ? (names?.get(one.p.exercise)?.equipment ?? "") : "";
   const note = item.notes?.[0];
-  const fault = wrong ?? cardFault(item, names, faultsUnder(faults, pathOf(at)), measureOf);
+  const hostFault = rowFault(item, names, faultsUnder(faults, pathOf(at)));
+  const fault = wrong ?? hostFault;
+  const empty = all.some((x) => !x.p.sets.length);
+  const stands = one ? standing?.get(one.p.exercise) : undefined;
   const later = layout.weeks
     .map((_, w) => w)
     .filter((w) => w > at.week && layout.weeks[w]?.sessions[at.session ?? -1]);
@@ -703,13 +846,19 @@ function ItemCard({
     event.preventDefault();
     move(event.key === "ArrowUp" ? -1 : 1);
   };
-  const shown = one ? setColumns(one.p.sets, asked).map((c) => c.key) : [];
-  const levelLabel = (place: (typeof all)[number]["at"]) =>
-    item.kind !== "levels"
-      ? ""
-      : place.everyone
-        ? t("gym.programs.all")
-        : `L${item.levels[place.level ?? 0]?.level ?? ""}`;
+  const columns = one ? setColumns(one.p.sets, asked, phone) : [];
+  const shown = columns.map((c) => c.key);
+  // A ladder's columns are those any of its levels uses.
+  const ladder = one
+    ? []
+    : setColumns(
+        all.flatMap((x) => x.p.sets),
+        [],
+        phone,
+      );
+  const levelNumber = (place: (typeof all)[number]["at"]) =>
+    item.kind !== "levels" || place.everyone ? 0 : (item.levels[place.level ?? 0]?.level ?? 0);
+  const active = within || menu || copying || noting;
 
   if (picking === "swap" && one)
     return (
@@ -729,13 +878,19 @@ function ItemCard({
   return (
     <Popover open={copying} onOpenChange={setCopying}>
       <PopoverAnchor asChild>
-        {/* The card is moved by dragging its grip onto another, or by Alt and an arrow key on it. */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: the grip inside is the control; this holds its drag and where it drops */}
+        {/* The row is moved by dragging its grip onto another, or by Alt and an arrow key on it. */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the grip inside is the control; this holds its drag, where it drops, and whether the row is pointed at */}
         <div
           className="relative self-stretch"
           data-testid="item"
           data-label={item.label}
           draggable={armed}
+          onMouseEnter={() => setWithin(true)}
+          onMouseLeave={() => setWithin(false)}
+          onFocus={() => setWithin(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setWithin(false);
+          }}
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = "move";
             onDrag(at);
@@ -759,65 +914,117 @@ function ItemCard({
             onDrag(null);
           }}
         >
-          <ExerciseCard
-            className="self-stretch focus-within:border-ring"
-            label={item.label}
+          <ExerciseRow
+            className="self-stretch"
+            state={active ? "focused" : fault || empty ? "fault" : "default"}
+            code={item.label}
             name={title}
-            hasFault={Boolean(fault)}
-            {...(fault ? { fault } : {})}
-            gripPress={{
-              role: "button",
-              tabIndex: 0,
+            hasDetail={Boolean(detail)}
+            {...(detail ? { detail } : {})}
+            gymProgramsMovePress={{
               "aria-label": t("gym.programs.moveName", { name: item.label }),
-              className: "size-4 shrink-0 text-muted-foreground cursor-grab touch-none",
+              className: "w-8 shrink-0 h-8 cursor-grab touch-none",
               onPointerDown: () => setArmed(true),
               onPointerUp: () => setArmed(false),
               onKeyDown: keys,
             }}
-            gymProgramsMorePress={{
+            gymProgramsRowMorePress={{
               "aria-label": t("gym.programs.moreFor", { name: item.label }),
+              ...(phone ? {} : { className: "w-8 shrink-0 h-8" }),
               onClick: () => setMenu(true),
             }}
             sets={
               <>
                 {one ? (
-                  <SetTable
-                    layout={layout}
-                    at={{ ...at, ...one.at }}
-                    p={one.p}
-                    measure={measureOf(one.p)}
-                    change={change}
-                    rounds={rounds}
-                    each={each}
-                    asked={asked}
-                    onWrong={setWrong}
-                  />
-                ) : (
-                  all.map((x, n) => (
-                    <LevelSets
-                      // biome-ignore lint/suspicious/noArrayIndexKey: an exercise is its place in the item
-                      key={n}
-                      className="self-stretch"
-                      data-testid="level"
-                      level={levelLabel(x.at)}
-                      name={exerciseName(x.p, names)}
-                      sets={
-                        <SetTable
+                  <SetGrid
+                    className="phone:self-stretch"
+                    size={phone ? "touch" : "default"}
+                    rows={
+                      <>
+                        <SetGridRow
+                          className="phone:self-stretch"
+                          size={phone ? "touch" : "default"}
+                          cells={headCells(columns, {
+                            rounds,
+                            kilos: Boolean(stands?.loads.length),
+                            phone,
+                          })}
+                        />
+                        <SetRows
                           layout={layout}
-                          at={{ ...at, ...x.at }}
-                          p={x.p}
-                          measure={measureOf(x.p)}
+                          at={{ ...at, ...one.at }}
+                          p={one.p}
+                          measure={measureOf(one.p)}
                           change={change}
                           rounds={rounds}
-                          each={false}
-                          asked={[]}
-                          labelled
+                          each={each}
+                          columns={columns}
+                          standing={stands}
                           onWrong={setWrong}
                         />
-                      }
-                    />
-                  ))
+                      </>
+                    }
+                  />
+                ) : (
+                  <LevelLadder
+                    className="self-stretch"
+                    countLabel=""
+                    columns={headCells(ladder, { rounds, kilos: false, phone: false })}
+                    levels={all.map((x, n) => (
+                      <LevelRow
+                        // biome-ignore lint/suspicious/noArrayIndexKey: an exercise is its place in the item
+                        key={n}
+                        className="self-stretch"
+                        data-testid="level"
+                        mode="count"
+                        state="covered"
+                        level={
+                          levelNumber(x.at) ? String(levelNumber(x.at)) : t("gym.programs.all")
+                        }
+                        name={exerciseName(x.p, names)}
+                        mark={
+                          <LevelBar
+                            step={String(Math.min(6, Math.max(1, levelNumber(x.at)))) as "1"}
+                            on
+                          />
+                        }
+                        sets={
+                          <SetGrid
+                            className="phone:self-stretch"
+                            size={phone ? "touch" : "default"}
+                            rows={
+                              <>
+                                {phone ? (
+                                  <SetGridRow
+                                    className="self-stretch"
+                                    size="touch"
+                                    cells={headCells(ladder, { rounds, kilos: false, phone })}
+                                  />
+                                ) : null}
+                                <SetRows
+                                  layout={layout}
+                                  at={{ ...at, ...x.at }}
+                                  p={x.p}
+                                  measure={measureOf(x.p)}
+                                  change={change}
+                                  rounds={rounds}
+                                  each={false}
+                                  columns={ladder}
+                                  onWrong={setWrong}
+                                />
+                              </>
+                            }
+                          />
+                        }
+                      />
+                    ))}
+                  />
                 )}
+                {wrong || hostFault ? (
+                  <FieldError className="px-2 pt-1" data-testid="fault">
+                    {wrong ?? hostFault}
+                  </FieldError>
+                ) : null}
                 {picking === "level" ? (
                   <ExercisePicker
                     label={t("gym.programs.level")}
@@ -833,21 +1040,22 @@ function ItemCard({
                 ) : null}
               </>
             }
-            actions={
+            hasProgress={Boolean(stands?.latest)}
+            progress={stands?.latest ? <StandingCell name={title} standing={stands} /> : null}
+            links={
               <>
                 {one && !rounds ? (
-                  <CardAction
+                  <RowLink
                     label={t("gym.programs.addSet")}
-                    plus
                     onPress={() => change(layoutEdits.addSet(layout, { ...at, ...one.at }))}
                   />
                 ) : null}
                 {one && !rounds && one.p.sets.length > 1 ? (
                   sameSets(one.p.sets) && !each ? (
-                    <CardAction label={t("gym.programs.eachSet")} onPress={() => setEach(true)} />
+                    <RowLink label={t("gym.programs.eachSet")} onPress={() => setEach(true)} />
                   ) : (
-                    <CardAction
-                      label={t("gym.programs.sameForAllSets")}
+                    <RowLink
+                      label={t("gym.programs.sameForAll")}
                       onPress={() => {
                         const first = one.p.sets[0];
                         if (first)
@@ -864,23 +1072,14 @@ function ItemCard({
                   )
                 ) : null}
                 {item.kind === "levels" && item.levels.length < 5 ? (
-                  <CardAction
-                    label={t("gym.programs.addLevel")}
-                    plus
-                    onPress={() => setPicking("level")}
-                  />
+                  <RowLink label={t("gym.programs.addLevel")} onPress={() => setPicking("level")} />
                 ) : null}
                 {!note && !noting ? (
-                  <CardAction
-                    label={t("gym.programs.addNote")}
-                    plus
-                    onPress={() => setNoting(true)}
-                  />
+                  <RowLink label={t("gym.programs.addNote")} onPress={() => setNoting(true)} />
                 ) : null}
                 {item.kind === "all" ? (
-                  <CardAction
+                  <RowLink
                     label={t("gym.programs.addLevels")}
-                    plus
                     onPress={() => change(layoutEdits.setItemKind(layout, at, "levels"))}
                   />
                 ) : null}
@@ -889,7 +1088,7 @@ function ItemCard({
             hasNote={Boolean(note) || noting}
             noteForEdit={
               <Button
-                className="text-[13px] leading-4.5 font-medium text-muted-foreground"
+                className="text-xs font-medium text-foreground"
                 variant="link"
                 size="inline"
                 aria-label={t("gym.programs.whoSeesTheNote")}
@@ -1060,10 +1259,13 @@ export function moveBy(layout: Layout, at: At, by: -1 | 1): Layout {
 
 // --- A session --------------------------------------------------------------------------------------
 
-/** The rounds a block may be done in, as its Select lists them. */
+/** The rounds a block may be done in, as its menu lists them. */
 const ROUNDS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-/** One block of a session: its rounds when it is done in rounds, its cards, and where a new one goes. */
+/**
+ * One block of a session: its letter in the margin with the line down it, its name and what it
+ * holds, its rows, and where a new one goes. Its rounds, and removing it, are under its more button.
+ */
 function BlockPart({
   layout,
   at,
@@ -1072,6 +1274,7 @@ function BlockPart({
   change,
   useBankSearch,
   onAddToBank,
+  standing,
   dragging,
   onDrag,
 }: {
@@ -1082,17 +1285,22 @@ function BlockPart({
   change: Change;
   useBankSearch: UseBankSearch;
   onAddToBank?: AddToBank | undefined;
+  standing?: ReadonlyMap<string, Standing> | undefined;
   dragging: At | null;
   onDrag: (at: At | null) => void;
 }) {
-  const phone = useIsMobile();
   const [adding, setAdding] = useState(false);
+  const [menu, setMenu] = useState(false);
   const block = layout.weeks[at.week]?.sessions[at.session ?? -1]?.blocks[at.block ?? -1];
   if (!block) return null;
   const rounds = inRounds(block);
   // An exercise of a block done in rounds has one target a round: its other sets go.
   const setRounds = (n: number | null) => {
-    let next = layoutEdits.setBlock(layout, at, { rounds: n });
+    let next = layoutEdits.setBlock(
+      layout,
+      at,
+      n ? { rounds: n } : { rounds: null, roundsText: null },
+    );
     if (n && !rounds)
       block.items.forEach((item, i) => {
         for (const x of prescriptionsOf(item)) {
@@ -1104,79 +1312,109 @@ function BlockPart({
     change(next);
   };
   return (
-    <OutlineGroup
-      className="self-stretch max-w-190"
-      data-testid="block"
-      data-label={block.label}
-      label={block.label}
-      hasNote={Boolean(block.roundsText)}
-      note={block.roundsText}
-      rows={
-        <div className="flex flex-col gap-2 pt-3 self-stretch">
-          {rounds && block.rounds ? (
-            <Select
-              value={String(block.rounds)}
+    <div className="relative self-stretch" data-testid="block" data-label={block.label}>
+      <Block
+        className="self-stretch"
+        kind={rounds && block.rounds ? "rounds" : "sets"}
+        letter={block.label}
+        marker={
+          <>
+            <RoundsMark className="phone:hidden" layout="row" rounds={String(block.rounds ?? "")} />
+            <RoundsMark
+              className="desk:hidden"
+              layout="stack"
+              rounds={String(block.rounds ?? "")}
+            />
+          </>
+        }
+        name={block.name ?? ""}
+        nameEdit={
+          <InlineEdit
+            className={cn("-ml-1.5", !block.name && "text-muted-foreground")}
+            size="text"
+            label={t("gym.programs.nameOfBlock", { block: block.label })}
+            value={block.name || t("gym.programs.nameThisBlock")}
+            onValueChange={(name) => change(layoutEdits.setBlock(layout, at, { name }))}
+          />
+        }
+        note={blockNote(block)}
+        gymProgramsBlockMorePress={{
+          "aria-label": t("gym.programs.moreForBlock", { block: block.label }),
+          onClick: () => setMenu(true),
+        }}
+        rows={
+          <>
+            {block.items.map((item, i) => (
+              <ItemRow
+                key={item.label}
+                layout={layout}
+                at={{ ...at, item: i }}
+                item={item}
+                names={names}
+                faults={faults}
+                change={change}
+                useBankSearch={useBankSearch}
+                onAddToBank={onAddToBank}
+                standing={standing}
+                dragging={dragging}
+                onDrag={onDrag}
+              />
+            ))}
+            {adding ? (
+              <ExercisePicker
+                label={`${block.label}${block.items.length + 1}`}
+                name={t("gym.programs.addAnItemToBlock", { block: block.label })}
+                useBankSearch={useBankSearch}
+                onAddToBank={onAddToBank}
+                onPick={(entry) => {
+                  change(
+                    rounds
+                      ? oneSetEach(layoutEdits.addItem(layout, at, entry.id, entry.measure), at)
+                      : layoutEdits.addItem(layout, at, entry.id, entry.measure),
+                  );
+                  setAdding(false);
+                }}
+                onClose={() => setAdding(false)}
+              />
+            ) : (
+              <AddRow
+                kind={rounds ? "rounds" : "sets"}
+                exercisePress={{ onPress: () => setAdding(true) }}
+                roundsPress={{ onPress: () => setRounds(3) }}
+              />
+            )}
+          </>
+        }
+      />
+      <AnchoredMenu open={menu} onOpenChange={setMenu}>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger>{t("gym.programs.rounds")}</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>
+            <DropdownMenuRadioGroup
+              aria-label={t("gym.programs.roundsOfBlock", { block: block.label })}
+              value={rounds && block.rounds ? String(block.rounds) : "none"}
               onValueChange={(value) => setRounds(value === "none" ? null : Number(value))}
             >
-              <SelectTrigger
-                className={phone ? "h-11 w-35" : "h-8 w-35"}
-                size={phone ? "touch" : "sm"}
-                aria-label={t("gym.programs.roundsOfBlock", { block: block.label })}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ROUNDS.map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    {t("gym.programs.nRounds", { n })}
-                  </SelectItem>
-                ))}
-                <SelectItem value="none">{t("gym.programs.noRounds")}</SelectItem>
-              </SelectContent>
-            </Select>
-          ) : null}
-          {block.items.map((item, i) => (
-            <ItemCard
-              key={item.label}
-              layout={layout}
-              at={{ ...at, item: i }}
-              item={item}
-              names={names}
-              faults={faults}
-              change={change}
-              useBankSearch={useBankSearch}
-              onAddToBank={onAddToBank}
-              dragging={dragging}
-              onDrag={onDrag}
-            />
-          ))}
-          {adding ? (
-            <ExercisePicker
-              label={`${block.label}${block.items.length + 1}`}
-              name={t("gym.programs.addAnItemToBlock", { block: block.label })}
-              useBankSearch={useBankSearch}
-              onAddToBank={onAddToBank}
-              onPick={(entry) => {
-                change(
-                  rounds
-                    ? oneSetEach(layoutEdits.addItem(layout, at, entry.id, entry.measure), at)
-                    : layoutEdits.addItem(layout, at, entry.id, entry.measure),
-                );
-                setAdding(false);
-              }}
-              onClose={() => setAdding(false)}
-            />
-          ) : (
-            <div className="flex gap-2 items-center self-stretch">
-              <InsertPoint label={t("gym.programs.exercise")} onPress={() => setAdding(true)} />
-              {rounds ? null : (
-                <InsertPoint label={t("gym.programs.rounds")} onPress={() => setRounds(3)} />
-              )}
-            </div>
-          )}
-        </div>
-      }
-    />
+              <DropdownMenuRadioItem value="none">
+                {t("gym.programs.noRounds")}
+              </DropdownMenuRadioItem>
+              {ROUNDS.map((n) => (
+                <DropdownMenuRadioItem key={n} value={String(n)}>
+                  {t("gym.programs.nRounds", { n })}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          onSelect={() => change(layoutEdits.removeBlock(layout, at))}
+        >
+          {t("gym.programs.removeThisBlock")}
+        </DropdownMenuItem>
+      </AnchoredMenu>
+    </div>
   );
 }
 
@@ -1277,15 +1515,27 @@ export interface ProgramDocumentProps {
   change: Change;
   useBankSearch: UseBankSearch;
   onAddToBank?: AddToBank | undefined;
-  /** Another session is chosen (the phone's list of sessions). */
+  /** Another session is chosen (its tab). */
   onShow: (at: At) => void;
   /** The last change could not be saved for a reason the host gave no place for (or none). */
   notSaved: { message: string; onRetry: () => void } | null;
+  /**
+   * Who the program is for: a class (its sessions are its days) or one person (its sessions are
+   * numbered, and each exercise shows where that person stands on it).
+   */
+  audience?:
+    | { kind: "class"; name?: string | undefined }
+    | {
+        kind: "person";
+        name?: string | undefined;
+        standing?: ReadonlyMap<string, Standing> | undefined;
+      }
+    | undefined;
 }
 
 /**
- * The open session, edited where it stands: its name and focus, its warm-up, each block's cards,
- * and where a new block goes. On a phone its title is the list of the program's sessions.
+ * The open session, edited where it stands: its name, who it is for, the week's sessions as tabs,
+ * its warm-up, each block's rows, and where a new block goes.
  */
 export function ProgramDocument({
   layout,
@@ -1297,6 +1547,7 @@ export function ProgramDocument({
   onAddToBank,
   onShow,
   notSaved,
+  audience,
 }: ProgramDocumentProps) {
   const phone = useIsMobile();
   const [dragging, setDragging] = useState<At | null>(null);
@@ -1304,7 +1555,11 @@ export function ProgramDocument({
   const [copying, setCopying] = useState<"session" | "week" | null>(null);
   const [newBlock, setNewBlock] = useState(false);
   const [warming, setWarming] = useState(false);
-  const session = layout.weeks[at.week]?.sessions[at.session ?? -1];
+  const [focusing, setFocusing] = useState(false);
+  const week = layout.weeks[at.week];
+  const session = week?.sessions[at.session ?? -1];
+  const forClass = audience?.kind !== "person";
+  const standing = audience?.kind === "person" ? audience.standing : undefined;
   const refused = notSaved ? (
     <Alert className="self-stretch max-w-190" variant="destructive" data-testid="save-refused">
       <AlertTitle>{t("gym.programs.yourLastChangeIsNotSaved")}</AlertTitle>
@@ -1316,45 +1571,26 @@ export function ProgramDocument({
       </AlertAction>
     </Alert>
   ) : null;
-  const all = layout.weeks.flatMap((w, wi) =>
-    w.sessions.map((_, si) => ({ week: wi, session: si })),
-  );
-  const chooser =
-    phone && all.length ? (
-      <Select
-        value={session ? `${at.week}:${at.session ?? 0}` : ""}
-        onValueChange={(value) => {
-          const [w, s] = value.split(":").map(Number);
-          onShow({ week: w ?? 0, session: s ?? 0 });
-        }}
-      >
-        <SelectTrigger
-          className="h-11 self-stretch"
-          size="touch"
-          aria-label={t("gym.programs.session")}
-        >
-          <SelectValue placeholder={t("gym.programs.chooseASession")} />
-        </SelectTrigger>
-        <SelectContent>
-          {all.map((x) => (
-            <SelectItem key={`${x.week}:${x.session}`} value={`${x.week}:${x.session}`}>
-              {sessionChoice(layout, x.week, x.session)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    ) : null;
-  if (!session)
+  if (!week || !session)
     return (
       <>
         {refused}
-        {chooser}
         <EmptyWeek layout={layout} week={at.week} change={change} />
       </>
     );
   const warmup = session.warmup?.text?.trim() ?? "";
+  const focus = session.focus?.trim() ?? "";
   const others = layout.weeks.map((_, w) => w).filter((w) => w !== at.week);
   const dayWords = dayName(session.day);
+  const perWeek = t("gym.programs.sessionsAWeek", {
+    sessions: plural(week.sessions.length, "session"),
+  });
+  const meta = forClass
+    ? [audience?.name, daysLine(week.sessions)].filter(Boolean).join(" · ")
+    : audience?.name
+      ? `${t("gym.programs.forName", { name: audience.name })} · ${perWeek}`
+      : perWeek;
+  const person = audience?.kind === "person" && audience.name ? audience.name : null;
   return (
     <>
       {refused}
@@ -1366,16 +1602,18 @@ export function ProgramDocument({
         <ProgramSession
           className="self-stretch overflow-visible"
           title={
-            <>
-              {chooser}
-              <Popover open={copying !== null} onOpenChange={(open) => !open && setCopying(null)}>
-                <PopoverAnchor asChild>
-                  <div className="relative self-stretch max-w-190">
-                    <SessionTitle
+            <Popover open={copying !== null} onOpenChange={(open) => !open && setCopying(null)}>
+              <PopoverAnchor asChild>
+                <div className="relative self-stretch">
+                  <Tabs
+                    value={String(at.session ?? 0)}
+                    onValueChange={(value) => onShow({ week: at.week, session: Number(value) })}
+                  >
+                    <SessionHeader
                       className="self-stretch"
-                      when={sessionWhen(layout, at.week, at.session ?? 0)}
+                      kind={person ? "person" : "class"}
                       title={session.name}
-                      sessionNameEdit={
+                      titleEdit={
                         <InlineEdit
                           className="-ml-1.5"
                           label={t("gym.programs.sessionName")}
@@ -1385,71 +1623,115 @@ export function ProgramDocument({
                           }
                         />
                       }
-                      hasFocus
-                      focus={session.focus}
-                      focusEdit={
-                        <InlineEdit
-                          className="-ml-1.5 text-muted-foreground"
-                          size="text"
-                          label={t("gym.programs.focus")}
-                          value={session.focus || t("gym.programs.addAFocus")}
-                          onValueChange={(focus) =>
-                            change(layoutEdits.setSession(layout, at, { focus }))
-                          }
-                        />
-                      }
-                      hasMore
-                      gymProgramsBookClassPress={{
+                      meta={meta}
+                      hasGoal={false}
+                      {...(person ? { avatarChildren: initialsOf(person) } : {})}
+                      gymProgramsSessionMorePress={{
                         "aria-label": t("gym.programs.moreFor", { name: session.name }),
                         onClick: () => setMenu(true),
                       }}
+                      tabs={
+                        <SessionTabs
+                          className="self-stretch"
+                          tabs={
+                            <TabsList
+                              variant="line"
+                              className="h-auto gap-4 p-0 phone:gap-1"
+                              aria-label={t("gym.programs.sessionsOfWeekN", { n: at.week + 1 })}
+                            >
+                              {week.sessions.map((s, n) => (
+                                <TabsTrigger
+                                  // biome-ignore lint/suspicious/noArrayIndexKey: a session is its place in the week
+                                  key={n}
+                                  value={String(n)}
+                                  size={phone ? "touch" : "default"}
+                                  data-testid="session-tab"
+                                >
+                                  {sessionTab(s, n, forClass)}
+                                </TabsTrigger>
+                              ))}
+                            </TabsList>
+                          }
+                          sessionPress={{
+                            onPress: () => {
+                              change(layoutEdits.addSession(layout, at.week));
+                              onShow({ week: at.week, session: week.sessions.length });
+                            },
+                          }}
+                          gymProgramsAddSessionPress={{
+                            onClick: () => {
+                              change(layoutEdits.addSession(layout, at.week));
+                              onShow({ week: at.week, session: week.sessions.length });
+                            },
+                          }}
+                        />
+                      }
                     />
-                    <AnchoredMenu open={menu} onOpenChange={setMenu}>
-                      <SessionMenu layout={layout} at={at} change={change} onCopy={setCopying} />
-                    </AnchoredMenu>
-                  </div>
-                </PopoverAnchor>
-                <PopoverContent
-                  align="end"
-                  className="w-auto p-0"
-                  // The menu it was opened from closes and hands the focus back: that is not leaving it.
-                  onFocusOutside={(event) => event.preventDefault()}
-                >
-                  {copying ? (
-                    <CopyToWeeks
-                      layout={layout}
-                      title={
-                        copying === "session"
-                          ? t("gym.programs.copyNameToOtherWeeks", {
-                              name: `${dayWords} · ${session.name}`,
-                            })
-                          : t("gym.programs.copyWeekToOtherWeeks", { n: at.week + 1 })
-                      }
-                      weeks={others}
-                      chosen={others.filter((w) => w === at.week + 1)}
-                      where={(weeks) =>
-                        copying === "week"
-                          ? t("gym.programs.takesThePlaceOfEverySession")
-                          : weeks.some((w) =>
-                                layout.weeks[w]?.sessions.some((s) => s.day === session.day),
-                              )
-                            ? t("gym.programs.goesOnDayInPlace", { day: dayWords })
-                            : t("gym.programs.goesOnDay", { day: dayWords })
-                      }
-                      onCopy={(weeks) => {
-                        change(
-                          copying === "session"
-                            ? layoutEdits.copySessionToWeeks(layout, at, weeks)
-                            : layoutEdits.copyWeekToWeeks(layout, at.week, weeks),
-                        );
-                        setCopying(null);
+                  </Tabs>
+                  {focus || focusing ? (
+                    <InlineEdit
+                      key={focus ? "focus" : "new"}
+                      className="-ml-1.5 mt-2 max-w-full text-muted-foreground"
+                      size="text"
+                      label={t("gym.programs.focus")}
+                      state={focus ? "rest" : "editing"}
+                      value={focus}
+                      onValueChange={(text) => {
+                        setFocusing(false);
+                        change(layoutEdits.setSession(layout, at, { focus: text }));
                       }}
-                      onCancel={() => setCopying(null)}
                     />
                   ) : null}
-                </PopoverContent>
-              </Popover>
-            </>
+                  <AnchoredMenu open={menu} onOpenChange={setMenu}>
+                    {focus ? null : (
+                      <DropdownMenuItem onSelect={() => setFocusing(true)}>
+                        {t("gym.programs.addAFocus")}
+                      </DropdownMenuItem>
+                    )}
+                    <SessionMenu layout={layout} at={at} change={change} onCopy={setCopying} />
+                  </AnchoredMenu>
+                </div>
+              </PopoverAnchor>
+              <PopoverContent
+                align="end"
+                className="w-auto p-0"
+                // The menu it was opened from closes and hands the focus back: that is not leaving it.
+                onFocusOutside={(event) => event.preventDefault()}
+              >
+                {copying ? (
+                  <CopyToWeeks
+                    layout={layout}
+                    title={
+                      copying === "session"
+                        ? t("gym.programs.copyNameToOtherWeeks", {
+                            name: `${dayWords} · ${session.name}`,
+                          })
+                        : t("gym.programs.copyWeekToOtherWeeks", { n: at.week + 1 })
+                    }
+                    weeks={others}
+                    chosen={others.filter((w) => w === at.week + 1)}
+                    where={(weeks) =>
+                      copying === "week"
+                        ? t("gym.programs.takesThePlaceOfEverySession")
+                        : weeks.some((w) =>
+                              layout.weeks[w]?.sessions.some((s) => s.day === session.day),
+                            )
+                          ? t("gym.programs.goesOnDayInPlace", { day: dayWords })
+                          : t("gym.programs.goesOnDay", { day: dayWords })
+                    }
+                    onCopy={(weeks) => {
+                      change(
+                        copying === "session"
+                          ? layoutEdits.copySessionToWeeks(layout, at, weeks)
+                          : layoutEdits.copyWeekToWeeks(layout, at.week, weeks),
+                      );
+                      setCopying(null);
+                    }}
+                    onCancel={() => setCopying(null)}
+                  />
+                ) : null}
+              </PopoverContent>
+            </Popover>
           }
           warmUp={
             warmup || warming ? (
@@ -1493,12 +1775,13 @@ export function ProgramDocument({
                   change={change}
                   useBankSearch={useBankSearch}
                   onAddToBank={onAddToBank}
+                  standing={standing}
                   dragging={dragging}
                   onDrag={setDragging}
                 />
               ))}
               {newBlock ? (
-                <div className="self-stretch max-w-190">
+                <div className="self-stretch desk:pl-14 phone:pl-8">
                   <ExercisePicker
                     label={nextBlockLabel(session.blocks.map((b) => b.label))}
                     name={t("gym.programs.theFirstExerciseOfANewBlock")}

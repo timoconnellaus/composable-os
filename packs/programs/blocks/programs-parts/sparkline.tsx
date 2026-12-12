@@ -22,11 +22,11 @@ const path = (at: readonly { x: number; y: number }[]) =>
 
 export interface SparklineProps extends Omit<ComponentProps<"svg">, "points"> {
   /** The figures, oldest first. */
-  points: readonly number[];
+  points?: readonly number[] | undefined;
 }
 
 /** A person's trend on one exercise: the line, and a dot on the latest figure. */
-export function Sparkline({ points, className, ...props }: SparklineProps) {
+export function Sparkline({ points = [], className, ...props }: SparklineProps) {
   const at = across(points, 72, 22, 3);
   const last = at.at(-1);
   return (
@@ -53,11 +53,11 @@ export function Sparkline({ points, className, ...props }: SparklineProps) {
 
 export interface HistoryChartProps extends Omit<ComponentProps<"svg">, "points"> {
   /** The figures, oldest first. */
-  points: readonly number[];
+  points?: readonly number[] | undefined;
 }
 
 /** The history's chart: the figures as a line over its area, on a base line. */
-export function HistoryChart({ points, className, ...props }: HistoryChartProps) {
+export function HistoryChart({ points = [], className, ...props }: HistoryChartProps) {
   const at = across(points, 270, 66, 6);
   const first = at[0];
   const last = at.at(-1);

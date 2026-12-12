@@ -179,6 +179,11 @@ const BLOCK = z.object({
     .max(50)
     .optional()
     .describe("The number of rounds when the coach gives one number"),
+  name: z
+    .string()
+    .max(60)
+    .optional()
+    .describe("What the block is, beside its letter: Strength, Skill, Core circuit"),
   roundsText: z
     .string()
     .trim()
@@ -348,6 +353,7 @@ export function layoutOf(
             const bat = `${at}.blocks.${b}`;
             return {
               label: block.label,
+              ...(block.name ? { name: block.name } : {}),
               ...(block.rounds ? { rounds: block.rounds } : {}),
               ...(block.roundsText ? { roundsText: block.roundsText } : {}),
               ...(block.loading ? { loading: block.loading } : {}),
@@ -447,6 +453,7 @@ export function dataOf(
         blocks: s.blocks.map((b) => ({
           label: b.label,
           ...(b.rounds ? { rounds: b.rounds } : {}),
+          ...(b.name ? { name: b.name } : {}),
           ...(b.roundsText ? { roundsText: b.roundsText } : {}),
           ...(b.loading ? { loading: b.loading } : {}),
           items: b.items.map((i) => ({

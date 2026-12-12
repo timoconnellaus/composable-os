@@ -64,6 +64,7 @@ function week(load: number, label: string): Layout["weeks"][number] {
         blocks: [
           {
             label: "A",
+            name: "Strength",
             items: [
               {
                 kind: "all",
@@ -75,6 +76,7 @@ function week(load: number, label: string): Layout["weeks"][number] {
           },
           {
             label: "B",
+            name: "Skill",
             items: [
               {
                 kind: "all",
@@ -104,6 +106,7 @@ function week(load: number, label: string): Layout["weeks"][number] {
           },
           {
             label: "C",
+            name: "Core circuit",
             rounds: 3,
             items: [
               { kind: "all", label: "C1", exercises: [p("hollow", [hold(30)])] },

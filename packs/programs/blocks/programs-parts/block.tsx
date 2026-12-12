@@ -15,7 +15,7 @@ export interface BlockProps extends Omit<ComponentProps<"div">, "children"> {
   noteEdit?: ReactNode;
   gymProgramsBlockMorePress?: Partial<ComponentProps<typeof Button>>;
   rows?: ReactNode;
-  rounds?: number;
+  marker?: ReactNode;
   breakpoint?: "phone" | "desktop";
   className?: string;
 }
@@ -29,7 +29,7 @@ export function Block({
   noteEdit,
   gymProgramsBlockMorePress,
   rows,
-  rounds,
+  marker,
   breakpoint,
   className,
   ...props
@@ -40,12 +40,18 @@ export function Block({
       className={cn("flex pt-5 items-start min-h-26", className)}
       {...props}
     >
-      <div className="flex flex-col pb-1.5 items-center desk:w-14 shrink-0 self-stretch phone:w-8">
+      <div
+        className={cn(
+          "flex flex-col pb-1.5 items-center desk:w-14 shrink-0 self-stretch phone:w-8",
+          kind === "rounds" && "gap-2",
+        )}
+      >
         {kind === "sets" ? (
           <BlockGutter className="self-stretch" kind="sets" letter={letter} />
         ) : (
-          <BlockGutter className="self-stretch" kind="rounds" letter={letter} rounds={rounds} />
+          <BlockGutter className="self-stretch" kind="rounds" letter={letter} />
         )}
+        {kind === "rounds" && <div className="flex flex-col items-center">{marker}</div>}
         <div className="flex flex-col items-start min-h-0 flex-1 w-px bg-border" />
       </div>
       <div className="flex flex-col items-start min-w-0 flex-1">
