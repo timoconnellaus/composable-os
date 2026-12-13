@@ -9,6 +9,7 @@ import {
   blockFacts,
   cardSummary,
   fillDown,
+  lastUsedSets,
   makeWeekDifferent,
   moveBlock,
   moveCard,
@@ -269,5 +270,39 @@ describe("undo and Publish's list", () => {
       ["Week 2 · Session 1 · B1", "Hollow hold 8 → 10"],
     ]);
     expect(publishChanges(published, published, (id) => id)).toEqual([]);
+  });
+});
+
+describe("a new card's sets (decision 54)", () => {
+  it("takes the sets the exercise was last given, from the last written week back", () => {
+    const layout: Layout = {
+      weeks: [
+        { sessions: [{ blocks: [{ label: "A", items: [card("A1", "ex_a")] }] }] },
+        {
+          sessions: [
+            {
+              blocks: [
+                {
+                  label: "A",
+                  items: [
+                    card("A1", "ex_a", [
+                      { kind: "reps", reps: 5 },
+                      { kind: "reps", reps: 3 },
+                    ]),
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        { repeat: true, sessions: [] },
+      ],
+      phases: [{ phase: "base", from: 2, to: 3 }],
+    };
+    expect(lastUsedSets(layout, "ex_a")).toEqual([
+      { kind: "reps", reps: 5 },
+      { kind: "reps", reps: 3 },
+    ]);
+    expect(lastUsedSets(layout, "ex_b")).toBeNull();
   });
 });

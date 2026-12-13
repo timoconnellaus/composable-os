@@ -1164,3 +1164,33 @@ export function sessionAcrossWeeks(
       };
     });
 }
+
+// --- A new card's sets (decision 54) ------------------------------------------------------------------
+
+/**
+ * The sets an exercise was last given in this program, for a new card of it (decision 54): the
+ * last card naming it, reading the written weeks from the last back and each session's cards from
+ * the end. Null when the program does not use it yet.
+ */
+export function lastUsedSets(layout: Layout, exercise: string): SetTarget[] | null {
+  for (let w = layout.weeks.length - 1; w >= 0; w -= 1) {
+    const week = layout.weeks[w] as Week;
+    if (week.repeat) continue;
+    for (let s = week.sessions.length - 1; s >= 0; s -= 1) {
+      const blocks = (week.sessions[s] as Session).blocks;
+      for (let b = blocks.length - 1; b >= 0; b -= 1) {
+        const items = (blocks[b] as Block).items;
+        for (let i = items.length - 1; i >= 0; i -= 1) {
+          const item = items[i] as Item;
+          if (item.kind === "progression") continue;
+          const found = [
+            ...(item.exercises ?? []),
+            ...(item.kind === "levels" ? item.levels.flatMap(levelExercises) : []),
+          ].findLast((p) => p.exercise === exercise);
+          if (found?.sets.length) return clone(found.sets);
+        }
+      }
+    }
+  }
+  return null;
+}
