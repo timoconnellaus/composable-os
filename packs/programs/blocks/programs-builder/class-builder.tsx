@@ -114,7 +114,7 @@ import {
   type SavedWarmup,
   SessionBody,
 } from "./class-session.tsx";
-import { PhaseMenu, PhasePicker } from "./phase-labels.tsx";
+import { PhaseMenu, PhasePicker, phaseStripes, phaseTint, usePhaseList } from "./phase-labels.tsx";
 import { WholeProgram } from "./whole-program.tsx";
 
 /** The hooks the class builder calls (its working copy is the editor's, handed in). */
@@ -123,12 +123,14 @@ export type ClassBuilderHooks = Pick<
   | "useAddToBank"
   | "useBank"
   | "useExercises"
+  | "useDeletePhase"
   | "usePhases"
   | "usePrograms"
   | "usePublish"
   | "usePublishOffered"
   | "usePublishedVersion"
   | "useRestoreVersion"
+  | "useSavePhase"
   | "useVersions"
   | "useWarmups"
 > &
@@ -144,61 +146,6 @@ interface Doc {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-
-/** A phase's tile colours by the phase's colour (the Gym theme's kind roles). */
-const TILES: Record<string, { solid: string; stripe: string }> = {
-  sky: {
-    solid: "bg-kind-sky/30",
-    stripe:
-      "bg-kind-sky/15 [background-image:repeating-linear-gradient(135deg,var(--kind-sky)_0_3px,transparent_3px_12px)]",
-  },
-  emerald: {
-    solid: "bg-kind-emerald/30",
-    stripe:
-      "bg-kind-emerald/15 [background-image:repeating-linear-gradient(135deg,var(--kind-emerald)_0_3px,transparent_3px_12px)]",
-  },
-  violet: {
-    solid: "bg-kind-violet/25",
-    stripe:
-      "bg-kind-violet/10 [background-image:repeating-linear-gradient(135deg,var(--kind-violet)_0_3px,transparent_3px_12px)]",
-  },
-  amber: {
-    solid: "bg-kind-amber/30",
-    stripe:
-      "bg-kind-amber/15 [background-image:repeating-linear-gradient(135deg,var(--kind-amber)_0_3px,transparent_3px_12px)]",
-  },
-  rose: {
-    solid: "bg-kind-rose/25",
-    stripe:
-      "bg-kind-rose/10 [background-image:repeating-linear-gradient(135deg,var(--kind-rose)_0_3px,transparent_3px_12px)]",
-  },
-  teal: {
-    solid: "bg-kind-teal/30",
-    stripe:
-      "bg-kind-teal/15 [background-image:repeating-linear-gradient(135deg,var(--kind-teal)_0_3px,transparent_3px_12px)]",
-  },
-  orange: {
-    solid: "bg-kind-orange/30",
-    stripe:
-      "bg-kind-orange/15 [background-image:repeating-linear-gradient(135deg,var(--kind-orange)_0_3px,transparent_3px_12px)]",
-  },
-  indigo: {
-    solid: "bg-kind-indigo/25",
-    stripe:
-      "bg-kind-indigo/10 [background-image:repeating-linear-gradient(135deg,var(--kind-indigo)_0_3px,transparent_3px_12px)]",
-  },
-  grey: {
-    solid: "bg-muted",
-    stripe:
-      "bg-muted [background-image:repeating-linear-gradient(135deg,var(--border)_0_3px,transparent_3px_12px)]",
-  },
-};
-const GREY_TILE = {
-  solid: "bg-muted",
-  stripe:
-    "bg-muted [background-image:repeating-linear-gradient(135deg,var(--border)_0_3px,transparent_3px_12px)]",
-};
-const tileOf = (colour: string | null | undefined) => TILES[colour ?? "grey"] ?? GREY_TILE;
 
 type Mode = "session" | "reorder" | "whole";
 
@@ -231,7 +178,7 @@ export function ClassBuilder({
     ...exercisesIn(layout),
     ...progressions.flatMap((p) => p.levels),
   ]);
-  const phases = programs.usePhases().data?.phases ?? [];
+  const phases = usePhaseList(programs);
   const warmupPage = programs.useWarmups();
   const warmups: SavedWarmup[] = (warmupPage.data?.items ?? []).map((r) => ({
     id: r.id,
@@ -706,6 +653,36 @@ export function ClassBuilder({
               ? setPhaseMenu(tile.run)
               : setPicking({ from: tile.week, to: tile.week })
           }
+          popover={
+            phaseMenu !== null &&
+            phaseMenu === tile.run &&
+            tile.week + 1 === runsOf[tile.run]?.from ? (
+              <PhaseMenu
+                programs={programs}
+                phases={phases}
+                layout={layout}
+                runIndex={phaseMenu}
+                onChange={edit}
+                onClose={() => setPhaseMenu(null)}
+              />
+            ) : picking && picking.from === tile.week ? (
+              <PhasePicker
+                programs={programs}
+                {...(picking.phase ? { value: picking.phase } : {})}
+                onPick={(phaseId) => {
+                  edit(
+                    putInPhase(layout, picking.from, picking.to, phaseId),
+                    t("gym.programs.builder.phaseChosen", {
+                      n: picking.from + 1,
+                      phase: phaseOf(phaseId)?.name ?? "",
+                    }),
+                  );
+                  setPicking(null);
+                }}
+                onClose={() => setPicking(null)}
+              />
+            ) : null
+          }
           menuOpen={weekMenu === tile.week}
           onMenu={(open) => setWeekMenu(open ? tile.week : null)}
           menu={
@@ -1026,6 +1003,8 @@ export function ClassBuilder({
                 setMode("session");
               }}
               onChange={edit}
+              programs={programs}
+              exerciseName={lookup.name}
             />
           ) : !session ? null : mode === "reorder" ? (
             <ReorderView
@@ -1088,30 +1067,6 @@ export function ClassBuilder({
         <span className="sr-only" aria-live="polite" data-testid="builder-said">
           {said ?? ""}
         </span>
-        {phaseMenu !== null ? (
-          <PhaseMenu
-            layout={layout}
-            runIndex={phaseMenu}
-            onChange={edit}
-            onClose={() => setPhaseMenu(null)}
-          />
-        ) : null}
-        {picking ? (
-          <PhasePicker
-            {...(picking.phase ? { value: picking.phase } : {})}
-            onPick={(phaseId) => {
-              edit(
-                putInPhase(layout, picking.from, picking.to, phaseId),
-                t("gym.programs.builder.phaseChosen", {
-                  n: picking.from + 1,
-                  phase: phaseOf(phaseId)?.name ?? "",
-                }),
-              );
-              setPicking(null);
-            }}
-            onClose={() => setPicking(null)}
-          />
-        ) : null}
         <ProgramNameDialog
           open={programName}
           onOpenChange={setProgramName}
@@ -1137,6 +1092,7 @@ function WeekTileView({
   springing,
   onSelect,
   onName,
+  popover,
   menuOpen,
   onMenu,
   menu,
@@ -1150,11 +1106,12 @@ function WeekTileView({
   springing: boolean;
   onSelect: () => void;
   onName: () => void;
+  /** The phase picker or the phase menu, opened under the tile. */
+  popover: ReactNode;
   menuOpen: boolean;
   onMenu: (open: boolean) => void;
   menu: ReactNode;
 }) {
-  const look = tileOf(colour);
   const n = tile.week + 1;
   const press = useLongPressMenu(() => onMenu(true));
   return (
@@ -1174,9 +1131,12 @@ function WeekTileView({
         className={cn(
           "relative flex flex-col justify-between overflow-hidden rounded-md p-3 text-foreground",
           phone ? "h-14 p-2" : "h-16",
-          tile.repeat ? look.stripe : look.solid,
+          !colour && "bg-muted",
           selected && "ring-2 ring-foreground ring-inset",
         )}
+        style={
+          colour ? (tile.repeat ? phaseStripes(colour, 18, 40) : phaseTint(colour, 32)) : undefined
+        }
         data-drop="week"
         data-week={tile.week}
         data-testid="week-tile"
@@ -1224,6 +1184,7 @@ function WeekTileView({
           <DropdownMenuContent align="start">{menu}</DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {popover}
     </li>
   );
 }

@@ -804,6 +804,53 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.whatIsCounted": "What is counted",
   "gym.programs.builder.wholeProgram": "The whole program",
   "gym.programs.builder.workingCopy": "Working copy",
+  // The class builder's whole program, one session across the weeks, and the gym's phases (stage
+  // 93 step 21; gym.figcraft, Programs, "Class builder": "The whole program", "One session across
+  // the weeks", "Phases, the picker", "Phases, the editor", "The phase menu").
+  // A cell of the whole program, read by a screen reader: the session it opens.
+  "gym.classBuilder.openWeekSession": "Week {week}, session {n}",
+  // An empty cell of the whole program: its session has nothing in it yet.
+  "gym.classBuilder.addToWeekSession": "Add to week {week}, session {n}",
+  // A striped week, read by a screen reader: it runs its phase's first week.
+  "gym.classBuilder.weekRepeats": "Week {week} repeats week {from}",
+  // A week, in one session across the weeks, that does not have that exercise.
+  "gym.classBuilder.notInWeek": "Not in week {week}",
+  // The phase picker on a phase tile: its heading, its search, a phase's edit button and a new one.
+  "gym.classBuilder.phaseSearch": "Search phases",
+  "gym.classBuilder.editPhase": "Change {name}",
+  "gym.classBuilder.createPhase": "Create a phase",
+  // How many programs use a phase, beside its name.
+  "gym.classBuilder.oneProgram": "{n} program",
+  "gym.classBuilder.manyPrograms": "{n} programs",
+  // The phase editor: its title, for a phase and for a new one, and its fields.
+  "gym.classBuilder.changePhase": "Change phase",
+  "gym.classBuilder.newPhase": "New phase",
+  "gym.classBuilder.phasePurpose": "What it's for",
+  "gym.classBuilder.colour": "Colour",
+  "gym.classBuilder.usedIn": "Used in {programs}.",
+  "gym.classBuilder.back": "Back",
+  "gym.classBuilder.delete": "Delete",
+  // Deleting a phase programs use: the phase that takes its place in each of them.
+  "gym.classBuilder.replaceWith": "Replace it with",
+  // A phase's colours, as the editor's swatches and the phase menu name them.
+  "gym.classBuilder.colour.sky": "Sky",
+  "gym.classBuilder.colour.emerald": "Emerald",
+  "gym.classBuilder.colour.violet": "Violet",
+  "gym.classBuilder.colour.amber": "Amber",
+  "gym.classBuilder.colour.rose": "Rose",
+  "gym.classBuilder.colour.teal": "Teal",
+  "gym.classBuilder.colour.orange": "Orange",
+  "gym.classBuilder.colour.indigo": "Indigo",
+  "gym.classBuilder.colour.grey": "Grey",
+  // The phase menu on a phase tile, and what each change is called in undo and Publish's list.
+  "gym.classBuilder.renamePhase": "Rename phase",
+  "gym.classBuilder.makeWeekDifferent": "Make week {n} different",
+  "gym.classBuilder.duplicateAfter": "Duplicate after",
+  "gym.classBuilder.beforePhase": "Before {name}",
+  "gym.classBuilder.afterPhase": "After {name}",
+  "gym.classBuilder.deletePhase": "Delete phase",
+  "gym.classBuilder.phaseWeeks": "{name} made {n} weeks long",
+  "gym.classBuilder.phaseDuplicated": "{name} duplicated",
 };
 
 /** The words for a key, with each {name} filled from the values given (nothing for a value not given). */

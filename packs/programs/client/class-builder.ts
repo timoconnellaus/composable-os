@@ -24,6 +24,9 @@ import {
 import { t } from "../messages/en.ts";
 import { restText } from "./builder.ts";
 
+/** The most weeks a program holds (the schema's), for a screen that adds them. */
+export { MAX_WEEKS } from "../layout.ts";
+
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -1097,6 +1100,8 @@ export function sessionPills(
 /**
  * The whole program as a grid (decision 57): a row per session number, a column per week, each
  * cell its blocks and their cards by name; a repeating week's cell is its phase's first week's.
+ * A cell also says whether its session has a warm-up and whether its week was made different, and
+ * each block gives its name and its exercises' names alone, as the grid's cell lists them.
  */
 export function programGrid(
   layout: Layout,
@@ -1109,8 +1114,10 @@ export function programGrid(
     cells: {
       week: number;
       repeat: boolean;
+      different: boolean;
       empty: boolean;
-      blocks: { label: string; cards: string[] }[];
+      warmup: boolean;
+      blocks: { label: string; name: string | null; cards: string[]; exercises: string[] }[];
     }[];
   }[];
 } {
@@ -1123,9 +1130,18 @@ export function programGrid(
       const session = layout.weeks[tile.source]?.sessions[s];
       const blocks = (session?.blocks ?? []).map((b) => ({
         label: b.label,
+        name: b.name ?? null,
         cards: b.items.map((i) => `${i.label} ${cardName(i, name)}`),
+        exercises: b.items.map((i) => cardName(i, name)),
       }));
-      return { week: tile.week, repeat: tile.repeat, empty: !blocks.length, blocks };
+      return {
+        week: tile.week,
+        repeat: tile.repeat,
+        different: tile.different,
+        empty: !blocks.length,
+        warmup: Boolean(session?.warmup),
+        blocks,
+      };
     }),
   }));
   return { weeks: tiles, rows };
@@ -1193,4 +1209,114 @@ export function lastUsedSets(layout: Layout, exercise: string): SetTarget[] | nu
     }
   }
   return null;
+}
+
+// --- One session across the weeks -----------------------------------------------------------------
+
+/** One week's cell of a card's row across the weeks: its amount, a repeat of its phase, or none. */
+export type AcrossCell =
+  | {
+      kind: "value";
+      amount: string;
+      /** Its level bars: how many levels, solid for a library progression, outlined for its own. */
+      levels: { count: number; library: boolean } | null;
+    }
+  | { kind: "repeat" }
+  | { kind: "none" };
+
+/**
+ * One session across the weeks as its grid draws it (decision 57): its blocks down, each with its
+ * letter, name and settings (or the one week it is in), each card a row with a cell for every
+ * week: the card's amount in a written week, a repeat in a week that repeats a week holding it,
+ * and none where the week does not hold it. A card is the same row in every week when its block
+ * has the same letter and name and it names the same exercises.
+ */
+export function acrossTheWeeks(
+  layout: Layout,
+  index: number,
+  name: (id: string) => string,
+): {
+  weeks: WeekTile[];
+  blocks: {
+    key: string;
+    letter: string;
+    name: string | null;
+    facts: string;
+    rows: { key: string; label: string; name: string; cells: AcrossCell[] }[];
+  }[];
+} {
+  const tiles = weekTiles(layout);
+  type Row = { key: string; label: string; name: string; found: Map<number, AcrossCell> };
+  type Group = {
+    key: string;
+    letter: string;
+    name: string | null;
+    facts: string;
+    weeks: Set<number>;
+    rows: Row[];
+  };
+  const groups: Group[] = [];
+  for (const tile of tiles) {
+    if (tile.repeat) continue;
+    for (const block of layout.weeks[tile.week]?.sessions[index]?.blocks ?? []) {
+      const key = `${block.label}|${block.name ?? ""}`;
+      let group = groups.find((g) => g.key === key);
+      if (!group) {
+        group = {
+          key,
+          letter: block.label,
+          name: block.name ?? null,
+          facts: blockFacts(block),
+          weeks: new Set(),
+          rows: [],
+        };
+        groups.push(group);
+      }
+      group.weeks.add(tile.week);
+      const inRounds = roundsOf(block) !== null;
+      for (const item of block.items) {
+        const rowKey = itemExercises(item).join("+") || item.label;
+        let row = group.rows.find((r) => r.key === rowKey);
+        if (!row) {
+          row = { key: rowKey, label: item.label, name: cardName(item, name), found: new Map() };
+          group.rows.push(row);
+        }
+        const p = firstPrescription(item);
+        row.found.set(tile.week, {
+          kind: "value",
+          amount: p ? cardSummary(p, inRounds).text : "",
+          levels:
+            item.kind === "progression"
+              ? { count: item.levels.length, library: true }
+              : item.kind === "levels"
+                ? { count: item.levels.length, library: false }
+                : null,
+        });
+      }
+    }
+  }
+  return {
+    weeks: tiles,
+    blocks: groups.map((g) => {
+      // The weeks it runs in: those that hold it and those that repeat one that does.
+      const runs = tiles.filter((x) => g.weeks.has(x.repeat ? x.source : x.week));
+      const only = runs.length === 1 ? runs[0]?.week : undefined;
+      return {
+        key: g.key,
+        letter: g.letter,
+        name: g.name,
+        facts: only !== undefined ? t("gym.programs.weekN", { n: only + 1 }) : g.facts,
+        rows: g.rows.map((r) => ({
+          key: r.key,
+          label: r.label,
+          name: r.name,
+          cells: tiles.map((tile): AcrossCell => {
+            if (tile.repeat)
+              return r.found.has(tile.source) ? { kind: "repeat" } : { kind: "none" };
+            return r.found.get(tile.week) ?? { kind: "none" };
+          }),
+        })),
+      };
+    }),
+  };
 }
