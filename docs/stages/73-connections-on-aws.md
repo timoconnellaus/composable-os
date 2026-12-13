@@ -20,8 +20,8 @@ code: `apps/runner/src/integrations/` (`host.ts`, `queue.ts`, `sync.ts`, `sender
 `packages/gatekeeper-kit/src/`, `packages/gatekeeper-payments/src/` (`stripe.ts`, `events.ts`),
 `packages/gatekeeper-text/src/events.ts`, `packages/gatekeeper-email-send/src/worker.ts`.
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40). The owner's answers: Telnyx for text messages,
+Google calendar before Microsoft (decision 36).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)): AWS is the only target, and the
 > owner chose the shape: gatekeepers become modules in a separate connections process on the box,
@@ -173,7 +173,7 @@ do.
 | --- | --- | --- |
 | Inbound webhooks | The verify-and-store path above | ADR 0113 |
 | Payments | The provider code of `gatekeeper-payments` | ADR 0429's verified events and refunds through approval hold |
-| Text messages | `TextProvider` and the stop and help rules | A real provider (question 1) |
+| Text messages | `TextProvider` and the stop and help rules | Telnyx (decision 36) |
 | Outbound mail | `email-send` on stage 71's SES transport | The host's sign-in mail included |
 | Inbound mail | SES receiving into the fleet's bucket in Sydney, then the host's existing ingest | Step 1 checks SES receives mail in Sydney |
 | Calendar | New, small Google and Microsoft calendar gatekeepers for our interface, reusing the vendored API clients where they do not depend on the kit | The vendored gatekeepers are not ported |
@@ -249,14 +249,15 @@ migrations in [`docs/parallel-work.md`](../parallel-work.md).
 
 1. **Audit and spike.** Read every gatekeeper's storage and record it; draft our interface; run
    payments' provider code on Node against the fake provider; check SES receiving in Sydney and
-   two-way texts on an Australian number for question 1's candidates.
+   two-way texts on an Australian number with Telnyx, and what its Australian numbers need
+   (the business's identity check, which takes days, so it starts early).
 2. **The connections process:** our interface, its tables, encrypted credentials, the lock per
    connection, wake-ups, the local call, `IntegrationRuntime` over it, the fake provider. Criteria
    2, 7, 9.
 3. **Inbound webhooks:** the pass-through, verify, store and deliver; the `webhook` Worker
    deleted.
 4. **Payments;** its Worker deleted. Criterion 3.
-5. **Text messages;** its Worker deleted. Criterion 4.
+5. **Text messages** through Telnyx; its Worker deleted. Criterion 4.
 6. **Outbound mail, then inbound mail;** the `email-send` and `email` Workers deleted. Criterion 5.
 7. **Host modules from the sandbox,** and the catalogue of what is offered. Criterion 8.
 8. **Calendar:** Google, then Microsoft. Criterion 6.
@@ -281,18 +282,15 @@ Steps 4, 5 and 6 can run side by side after step 3.
 - **A lock per connection** stands in for an object per connection.
 - **Calendar gets new small gatekeepers** in place of ports of the vendored ones.
 - **The same public paths** for provider callbacks.
-
-## Questions for the owner
-
-1. **Which text provider, and which calendar first?** No real text provider is built yet.
-   Recommended: AWS End User Messaging SMS in Sydney, if step 1 confirms two-way messages on an
-   Australian number (a "stop" reply needs them); it holds messages in AWS and needs no outside
-   key. Otherwise Twilio. Google calendar before Microsoft, unless the first trades client uses
-   Microsoft 365.
+- **Telnyx for text messages** (ADR 1310 decision 36, the owner, 2026-12-14): calls come later, and
+  Telnyx does texts and calls under one account, so the text gatekeeper can grow to calls. AWS's
+  own SMS service has no real calls (that is Amazon Connect). Telnyx stores what passes through
+  it where it chooses, as any outside provider does.
+- **Google calendar first, then Microsoft** (decision 36).
 
 ## Status
 
-Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
+Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: stage 68 step 7 — Audit and spike: what each gatekeeper stores, our interface drafted, payments' provider code on Node, SES receiving
@@ -303,7 +301,7 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 4** — not built — needs: step 3 — Payments
 
-- **Step 5** — not built — needs: step 3, the owner's choice of text provider — Text messages
+- **Step 5** — not built — needs: step 3 — Text messages through Telnyx
 
 - **Step 6** — not built — needs: step 3, stage 71 — Outbound mail, then inbound mail
 

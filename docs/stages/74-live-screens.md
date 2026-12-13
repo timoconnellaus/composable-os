@@ -13,14 +13,15 @@ and [0660](../adr/0660-pack-screens-in-the-admin.md); stages [47](47-pack-screen
 `packages/client/src/live.ts`, `apps/app/src/lib/query.ts`, `apps/app/src/routes/screen.tsx`,
 `packs/bookings/index.ts` (`screens`).
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview, with two
+changes: a notice carries its topic (decision 6) and four staff screens follow Front desk and
+Class list (decision 7).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)): AWS is the only target. Since
 > this spec was first written, stage 83 step 1 built live updates on Cloudflare (ADR 1031): topics
 > declared on objects, tickets from reads, a `LiveRoom` Durable Object per client, the client hub.
 > This stage now moves that onto Postgres as decision 16 says: a `NOTIFY` in the write's own
-> transaction naming only the kind of record, one `LISTEN` connection per process, sockets in the
+> transaction naming the topic that changed (an id, never content; ADR 1310 decision 37), one `LISTEN` connection per process, sockets in the
 > web process. `LiveRoom` and the queue path from the runner are deleted, with no Cloudflare path
 > kept. It then makes the staff's Front desk and Class list live through the reads stage 83 built,
 > in place of the `ScreenSpec.live` this spec first proposed. The owner then put this stage
@@ -75,27 +76,33 @@ alone, adds no sync product, and carries no record data on the live channel.
 2. **One target** (ADR 1310 decisions 1, 2): `LiveRoom` is replaced and deleted; no Cloudflare
    path is kept.
 3. **Live screens on Postgres** (ADR 1310 decision 16): a write sends a Postgres `NOTIFY` in its
-   own transaction; the notice names only the kind of record that changed (`bookings.booking`);
-   each screen showing that kind reads again through the ordinary operations. Each process holds
-   one `LISTEN` connection.
+   own transaction; each screen whose topic changed reads again through the ordinary operations.
+   Each process holds one `LISTEN` connection. (The notice's content is decision 6.)
 4. **The box** (ADR 1310 decision 11): each fleet has a web, a worker and a connections process
    on one box, Postgres on it.
 5. **This stage is built straight after stage 68** (ADR 1310 decision 27, 2026-12-14), before the
    sandbox (69) and the deploy (70). The gap from the switch to Node until stages 72 and 73 land
    (no assistant, builder chat or connections on Node) is accepted; live screens are not part of
    it, because the gym's TV and the coach's live session use them.
+6. **A notice carries its topic** (ADR 1310 decision 37, 2026-12-14): the client and the topic
+   that changed, as stage 83 declares it (`bookings.booking.occurrence=<id>`): an id, never a
+   field's content. A phone watching its own session hears only about that session, not every
+   session's change. The first proposal sent only the kind; the owner chose the topic.
+7. **The staff screens that go live** (ADR 1310 decision 38, 2026-12-14): Front desk and Class
+   list, then the appointments day view and the roster, in this stage; the till and the door's
+   check-in list when their stages are built, each in its own stage.
 
 ## The design in one page
 
 ```
  someone books ─► an operation (web or worker) ─► in its transaction:
-                                                  NOTIFY cos_live, '<client> bookings.booking'
+                                                  NOTIFY cos_live, '<client> bookings.booking.occurrence=<id>'
                                                   COMMIT  (Postgres delivers only now)
                                                         │
              each web process: its one LISTEN connection (stage 68's notices)
                                                         │
  front desk, TV, phone ◄── "changed" (topic numbers) ───┘   to sockets of that client holding
-      └─► reads again through the ordinary operations         a topic of that kind
+      └─► reads again through the ordinary operations         that topic
 ```
 
 ## The model
@@ -103,12 +110,14 @@ alone, adds no sync product, and carries no record data on the live channel.
 ### Announcing
 
 - **In the transaction.** When a write's record changes are known and before it commits, the
-  pipeline issues one `NOTIFY` per distinct kind among its topics, on one channel per fleet
-  database, with the client and the kind as its payload. Postgres sends it only if the transaction
+  pipeline issues one `NOTIFY` per distinct topic among its changes, on one channel per fleet
+  database, with the client and the topic as its payload. Postgres sends it only if the transaction
   commits, and drops a repeat of the same payload in one transaction. A refused write, a read, a
   simulation and test mode send nothing.
-- **The kind** is a topic's object: `bookings.booking` for `bookings.booking.occurrence=…`,
-  `screen` for a screen's showing. No id and no value goes into the notice.
+- **The topic** is stage 83's: a record kind's declared live field and its value
+  (`bookings.booking.occurrence=<id>`), or `screen=<id>` for a screen's showing. A live field's
+  value is an id, never free text, so no field content goes into the notice. A write that touches
+  many records sends one notice per distinct topic; Postgres drops repeats within a transaction.
 - **Wherever the write runs.** Web, worker and the host side of a sandboxed tool's calls all commit
   through the pipeline, so each sends its own notice. The tool run's topic relay and the
   `live` message on the routine queue are deleted (ADR 1031 decision 1 is superseded).
@@ -125,8 +134,8 @@ alone, adds no sync product, and carries no record data on the live channel.
   `/live`, with the same frames, so the hub, the TV page and the phone apps do not change. A
   socket's tickets and topics are kept in the process's memory, numbered per socket as the room
   numbers them.
-- **On a notice** for a client and a kind, the process sends "changed" to each socket of that
-  client holding a topic of that kind, naming those topic numbers, after reading the caller's
+- **On a notice** for a client and a topic, the process sends "changed" to each socket of that
+  client holding that topic, naming its topic number, after reading the caller's
   standing as the room does (once per caller per notice).
 - **A web process restart** (a deploy) closes every socket; the hub reconnects and reads again, as
   it does after a release of `LiveRoom` today.
@@ -135,9 +144,11 @@ alone, adds no sync product, and carries no record data on the live channel.
 
 ### Staff screens
 
-- **Front desk and Class list become live** through stage 83's reads: Bookings declares a live
+- **Front desk and Class list become live,** then the **appointments day view** (Bookings) and the
+  **roster** (Rostering), through stage 83's reads: Bookings declares a live
   field on its booking (the class occurrence it is for), and the reads behind the two screens
-  declare `live: true` and watch the occurrences they show; the staff app's query layer uses the hub
+  declare `live: true` and watch the occurrences they show; the appointments day view watches its
+  day's appointments and the roster its week's shifts, through live fields their packs declare; the staff app's query layer uses the hub
   (`createUseLiveQuery`) for a read that answers with a ticket. No `ScreenSpec.live` field and no
   change to the blocks.
 - **In the browser,** the hub's rules hold, plus: at most one refetch a second per query, with a
@@ -146,15 +157,16 @@ alone, adds no sync product, and carries no record data on the live channel.
 
 ## Out of scope
 
-- Topics carrying a record's id or value in the notice (question 1).
+- The till and the door's check-in list: each goes live in its own stage (decision 7).
 - Live updates for the public (a timetable's spots left).
 - Replacing the assistant's socket or the polls listed above.
 - Offline use on a phone (ADR 1310, set aside).
 
 ## Acceptance criteria
 
-1. A notice carries only the client and the kind: a test reads every notice and every socket frame
-   sent during a write and finds no id or field value.
+1. A notice carries only the client and a topic whose value is an id: a test reads every notice and
+   every socket frame sent during a write and finds no field content. A change to one member's
+   session reaches only sockets holding that session's topic.
 2. A refused write, a read, a simulated call and a test-mode call send nothing; a rolled-back
    transaction sends nothing.
 3. A write in the worker (an automation step) and one made by a sandboxed tool reach a socket in
@@ -165,7 +177,8 @@ alone, adds no sync product, and carries no record data on the live channel.
 6. The TV's page follows a change to what it shows as it does on Cloudflare, with no change to
    its code.
 7. With two staff browsers on Front desk, a booking made in one, or by a member on their phone,
-   appears in the other within 2 seconds, with no reload.
+   appears in the other within 2 seconds, with no reload. The appointments day view and the
+   roster do the same for an appointment and a shift.
 8. With the socket blocked, Front desk still loads and refreshes by polling; after a dropped
    connection it reconnects and reads once.
 9. Fifty notices in a second cause at most one refetch per query in that second.
@@ -189,11 +202,12 @@ No database migration. The first build step claims an ADR number in
 
 ## Suggested build order
 
-1. **Announcing in the transaction:** the pipeline's `NOTIFY`, the kind, the relay as a `NOTIFY`;
+1. **Announcing in the transaction:** the pipeline's `NOTIFY`, the topic, the relay as a `NOTIFY`;
    the runner's queue path and the tool run's relay deleted; the cost measured. Criteria 1, 2, 10.
 2. **The sockets in the web process:** `/api/v1/live` and `/live`, tickets, standing, delivery
    from the `LISTEN` connection; `LiveRoom` deleted. Criteria 3 to 6, 11.
-3. **Staff screens:** Front desk and Class list live through `live: true` reads, the staff app's
+3. **Staff screens:** Front desk, Class list, the appointments day view and the roster live
+   through `live: true` reads, the staff app's
    query layer on the hub, one e2e test with two browsers. Criteria 7 to 9.
 4. **Docs, the skill and the ADR.** Criterion 12.
 
@@ -201,36 +215,20 @@ No database migration. The first build step claims an ADR number in
 
 - **The browser contract does not change:** tickets, topic numbers and the two socket paths are
   stage 83's, so no app changes.
-- **A notice goes to every socket holding a topic of its kind,** since it names no value.
-- **Topics in tickets keep their field and value,** so a narrower notice later is a server change
-  only.
+- **A notice goes only to sockets holding its topic.**
 - **Staff screens use stage 83's reads,** not a field on `ScreenSpec`.
 - **WebSockets, one per tab,** as the hub has them.
 - **The numbers:** one refetch a second per query, 30-second polling when disconnected.
 
-## Questions for the owner
-
-1. **The kind alone makes notices coarser than what stage 83 built.** Its topics carry a value, so
-   a member's phone would hear only about its own session (`programs.session.person=<id>`, stage
-   83's next steps); with the kind alone, every open phone watching a session reads again when any
-   session changes. Recommended: build it as
-   decided; a gym's open phones and screens are few, and hidden tabs and closed apps do not read.
-   If the box's load shows it, the notice can carry the topic (an id, never content) as a server
-   change, since tickets still name it.
-2. **Which staff screens after Front desk and Class list?** Recommended: the appointments day view
-   and the roster next, and the till and the door's check-in list when their stages are built.
-   Every live screen costs reads on every desk that has it open, so the list should stay short
-   and be the owner's.
-
 ## Status
 
-Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
+Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68 step 5, stage 68 step 8 — Announcing in the transaction: the `NOTIFY`, the kind; the runner's queue path deleted
+- **Step 1** — not built — needs: stage 68 step 5, stage 68 step 8 — Announcing in the transaction: the `NOTIFY`, the topic; the runner's queue path deleted
 
 - **Step 2** — not built — needs: step 1, stage 68 step 10 — The sockets in the web process; `LiveRoom` deleted
 
-- **Step 3** — not built — needs: step 2 — Staff screens: Front desk and Class list live
+- **Step 3** — not built — needs: step 2 — Staff screens: Front desk, Class list, the appointments day view and the roster live
 
 - **Step 4** — not built — needs: step 3 — Docs, the skill and the ADR

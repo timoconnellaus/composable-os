@@ -16,8 +16,7 @@ leases) and [70](70-deploy-to-aws.md) (the box); `apps/runner/src/executor/execu
 `apps/runner/src/checker/entry.ts`, `packages/core/src/operations/code.ts`, `apps/checks/src/` and
 `packages/sdk/src/testing.ts`.
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)). AWS is the only target. The
 > proposal of 2026-11-26 kept Worker Loader as the sandbox on Cloudflare and made the Lambda
@@ -517,7 +516,7 @@ above.
 
 ## Status
 
-Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
+Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start

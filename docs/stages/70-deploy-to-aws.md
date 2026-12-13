@@ -18,8 +18,8 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 `fleet/`, `apps/operator`, `apps/front`, `apps/checks`, `.github/workflows/release.yml`,
 `install-test.yml` and `fleet-operate.yml`.
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40). The owner's answers: plain Docker driven by SSM
+(decision 34) and CloudFront tenants for client domains (decision 35).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)). AWS is the only target. The
 > proposal of 2026-11-26 put a second release beside the Workers one, an OpenTofu module in
@@ -220,7 +220,8 @@ every 45 minutes and writes the credentials to `/srv/cos/<name>/aws/credentials.
 `cos` mounts that file read-only into the fleet's containers and points the SDK at it through
 `credential_process`. So staging's processes hold staging's role and nothing of live's. Root on the
 box holds both: the box is one trust domain, and that is part of decision 12's accepted risk. ECS
-on the same box would give each process its own role without this unit; it is question 1.
+on the same box would give each process its own role without this unit; the owner kept plain
+Docker (decision 34).
 
 ### The deploy
 
@@ -492,6 +493,10 @@ Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
   Postgres, the backup units and the credentials unit, and nothing of the host. The release decides
   what processes it runs.
 - **The sandbox is called by version number, not through an alias,** so a rollback is one restart.
+- **Plain Docker on the box, driven by SSM Run Command,** not ECS (ADR 1310 decision 34,
+  the owner, 2026-12-14): fewer moving parts on one box; the credentials unit stays.
+- **Client domains are tenants** on the fleet's multi-tenant distribution (ADR 1310 decision 35,
+  the owner, 2026-12-14); a distribution per domain only if step 1 finds tenants unfit.
 - **`cos` creates a client domain's CloudFront tenant,** as it creates the Cloudflare for SaaS
   hostname today; a client's domain is client data, not infrastructure in the module.
 - **SSM SecureString for secrets, with AWS's own key;** no Secrets Manager or customer KMS key by
@@ -499,26 +504,12 @@ Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
 - **The restore drill is a runbook, not a command.** `cos fleet status` shows the last backup times.
 - **Base backups and WAL kept 14 days,** dumps 30 days.
 
-## Questions for the owner
-
-1. **The containers on the box: plain Docker driven by SSM, or ECS on the box?** Decision 24 chose
-   SSM Run Command. With plain Docker, each fleet's AWS role reaches its processes through a small
-   unit of our own (above). ECS with the box as its only instance costs nothing more, gives each
-   process its own role, injects secrets at start and runs the operator container as a task; the
-   deploy would then call ECS's API instead of sending shell commands, still with no SSH and no open
-   port. **Recommended: keep SSM and plain Docker** as decided: fewer moving parts on one box, and
-   the credentials unit is small. Say if ECS is preferred.
-2. **Which certificate shape for client domains?** CloudFront's multi-tenant distributions (a
-   tenant and a managed certificate per domain) are the fit; a distribution per domain is the
-   fallback. **Recommended: tenants,** if step 1 confirms them.
-
 ## Status
 
-Spec proposed (revised 2026-12-14; first proposed 2026-11-26). Not agreed: no step is buildable
-until the owner answers the questions above and agrees the spec. Each build step changes its own
+Spec agreed (2026-12-14). Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68, the owner's AWS account, the owner's agreement on the spec — Spike in the owner's account (private)
+- **Step 1** — not built — needs: stage 68, the owner's AWS account — Spike in the owner's account (private)
 
 - **Step 2** — not built — needs: stage 68, stage 69 — The image and the sandbox package in the release
 
