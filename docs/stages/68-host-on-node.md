@@ -22,8 +22,7 @@ files, `apps/runner/src/index.ts`, `runner.ts`, `rpc.ts`, `deployment-env.ts`,
 `packages/core/src/rate-limit.ts`, `packages/db/src/client-entries.ts`, `client-parking.ts`,
 `client-bindings.ts`, `client-draft.ts`, `packages/config/vitest.ts` and `scripts/postgres.mjs`.
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not agreed: it is built only after the owner agrees the spec.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)). The 2026-12-08 revision kept two
 > targets: every part had a Cloudflare implementation and a Node one behind a seam, Cloudflare kept
@@ -685,11 +684,9 @@ above.
 
 ## Status
 
-Spec proposed (revised 2026-12-14 for one target; first proposed 2026-11-26). Not agreed: no step
-is buildable until the owner agrees the spec. No build step is built
-yet. Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the owner's agreement on the spec — Prove the app on Node
+- **Step 1** — not built — Prove the app on Node
 
 - **Step 2** — not built — needs: step 1 — Tests on Node: the Node test setup and helper; `packages/core` and `packages/db` off the Workers pool
 

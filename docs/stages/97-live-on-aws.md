@@ -10,8 +10,8 @@ domains), and [92](92-products-in-their-own-repositories.md) (the private reposi
 `product-gym` skill; `docs/deploying.md` (Operating a host of many clients from GitHub);
 `.github/workflows/fleet-operate.yml`; every `wrangler.jsonc`.
 
-Status: **spec proposed (2026-12-14; the owner's answers of the same day applied, ADR 1310
-decisions 27 to 33)**. Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40). The cut-over runs as soon as
+its needs are built; there is no window, since no one uses the live fleet (decision 39).
 
 ## Goal
 
@@ -131,7 +131,8 @@ Once AWS staging has run a release cleanly (stage 70), with the owner's approval
 
 ### The cut-over
 
-In the window the owner picks (question 1), in this order:
+As soon as steps 1 and 2 are done, with the owner's approval of each live step (no window: no one
+uses the live fleet, decision 39), in this order:
 
 1. **The gym added** (live): `cos client add --product gym` with the owner's setup token for the
    first admin; its sender, `ghetto.composableos.dev`, until it adds DKIM records for its own
@@ -234,7 +235,7 @@ operator's Worker), 0619 (cos-front and Cloudflare for SaaS), 1003 (DeepSeek on 
 - **For removing the code:** stages 72, 73 and 74 as well, since their Cloudflare halves are the
   last Workers code.
 - Stage 92 step 5 (the private repository holds the fleet).
-- The owner: the window, each live step's approval, the gym's DNS changes, telling the staff.
+- The owner: each live step's approval, the gym's DNS changes, telling the staff.
 
 ## Migrations and numbers
 
@@ -268,22 +269,16 @@ waits for stages 72 and 73.
 - **The live fleet keeps `composableos.app`** and the gym keeps its staff domain, so no address
   anyone has saved changes.
 
-## Questions for the owner
-
-1. **When is the window?** The steps take under an hour; the staff are invited and the TV paired
-   during it. **Recommended: a weekday morning before the gym opens, with you there,** and the
-   staff told the day before that invitations are coming.
-
 ## Status
 
-Spec proposed (2026-12-14). Not agreed: no step is buildable until the owner agrees the spec. Each
+Spec agreed (2026-12-14). Each
 build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: stage 70 step 6, the owner's approval — The Cloudflare fleets shut down, with their Neon projects deleted and no copy
 
 - **Step 2** — not built — needs: step 1, stage 70, stage 71, stage 74, the owner's approval — The live fleet up on AWS
 
-- **Step 3** — not built — needs: step 2, the owner's window and approval — The cut-over: the gym installed again, its staff domain, staff, the TV, the week's watch
+- **Step 3** — not built — needs: step 2, the owner's approval — The cut-over: the gym installed again, its staff domain, staff, the TV, the week's watch
 
 - **Step 4** — not built — needs: step 1, stage 72, stage 73, stage 74 — Cloudflare code removed from this repository, with the guard, the single-client install and the Cloudflare `cos deploy`
 

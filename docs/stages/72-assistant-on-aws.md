@@ -15,8 +15,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 `apps/app/src/server/mcp/handler.ts`, `apps/app/src/components/assistant/thread-provider.tsx`,
 `packages/agent-core/src/store.ts`, `packages/agent-voice/src/mixin.ts`.
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)): AWS is the only target. The
 > thread host seam is gone: the Durable Objects `AssistantAgent` and `AgentJob` are replaced and
@@ -260,7 +259,7 @@ Steps 4 and 5 can run beside step 3 once step 2 is in.
 
 ## Status
 
-Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
+Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: stage 68 step 5, stage 68 step 7 — Spike: one thread on Node with two web processes, timed

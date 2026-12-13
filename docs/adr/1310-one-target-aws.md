@@ -100,7 +100,8 @@ The owner's, in the interview of 2026-12-14. The numbers in brackets are the pla
     the kind of record that changed (`bookings.booking`); each screen showing that kind reads again
     through the ordinary operations. Each process holds one LISTEN connection. The topics a screen
     subscribes to keep the shape ADR 1030 built (a kind, optionally narrowed by a field); only the
-    Postgres notice is coarse, so narrowing it later changes the server alone. [18]
+    Postgres notice is coarse, so narrowing it later changes the server alone. [18] *Amended by decision 37:
+    the notice carries the topic, not only the kind.*
 17. **Connections run in a separate small process,** the only one that decrypts and holds
     provider credentials. Gatekeepers become modules in it, not Workers. Web and worker reach it
     with a local call. The key that decrypts credentials is given to the connections process
@@ -161,12 +162,35 @@ The same day, after stages 68 to 74 and 97 were written, the owner answered what
 33. **The live fleet is left down.** It stopped on 2026-12-13 when Neon's free allowance ran out,
     and no one is using it. Neon is not upgraded; the gym is set up again on the AWS fleet.
 
+## Amended 2026-12-14: the open questions of the specs
+
+The owner answered the questions left in stages 70, 73, 74 and 97 in a second interview the same
+day.
+
+34. **The containers on the box are plain Docker, driven by SSM Run Command,** not ECS on the box:
+    fewer moving parts on one box (stage 70).
+35. **A client's own domain is a tenant** on the fleet's multi-tenant CloudFront distribution,
+    with a CloudFront-managed certificate; a distribution per domain only if stage 70's spike
+    finds tenants unfit.
+36. **Text messages go through Telnyx;** Google calendar comes before Microsoft (stage 73). Calls
+    come later, and Telnyx does texts and calls under one account, where AWS's own SMS service
+    has no real calls. Telnyx stores what passes through it where it chooses, as any outside
+    provider does; decision 21 still holds for what we store.
+37. **A live notice carries its topic,** the client and the topic that changed
+    (`bookings.booking.occurrence=<id>`): an id, never a field's content. This amends decision 16,
+    which named only the kind. A phone watching its own session hears only about that session.
+38. **The staff screens that go live** are Front desk, Class list, the appointments day view and
+    the roster in stage 74; the till and the door's check-in list in their own stages.
+39. **The cut-over has no window.** No one uses the live fleet, so stage 97 runs as soon as its
+    needs are built, with the owner's approval of each live step.
+40. **Stages 68 to 74 and 97 are agreed** for building.
+
 ## Consequences
 
 - **Stages 68 to 74 are revised as one move,** and stage 97 added for the cut-over. Their
   Cloudflare halves (the queue on a Worker woken by a message, the Durable Object thread host,
-  `LiveTopics`, gatekeepers left on Cloudflare) are removed from the specs. Each still needs the
-  owner's agreement before it is built.
+  `LiveTopics`, gatekeepers left on Cloudflare) are removed from the specs. The owner agreed them
+  on 2026-12-14 (decision 40).
 - **Every ADR that names a Cloudflare part as the host's runtime becomes history** as its stage
   lands. `docs/architecture.md` describes Cloudflare as built until then, with a note pointing
   here.

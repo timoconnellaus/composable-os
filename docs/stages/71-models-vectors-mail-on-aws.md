@@ -14,8 +14,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), ADRs
 `sender.ts` and `worker.ts`, `packages/db/src/registry-senders.ts`,
 `packages/core/src/customers/sign-in-mail.ts`, `packages/core/src/intake/runtime.ts`.
 
-Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not built until the owner agrees it.
+Status: **spec agreed (2026-12-14)**. The owner agreed it in that day's interview (ADR 1310 decision 40).
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)): AWS is the only target. Each step
 > replaces the Cloudflare piece (Workers AI, AI Gateway, Vectorize, the Email Service binding) and
@@ -298,7 +297,7 @@ gets the best model available.
 
 ## Status
 
-Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
+Spec agreed (2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: the owner's AWS account with model access — Spike: what Bedrock and SES offer, the embed model, pgvector on the box
