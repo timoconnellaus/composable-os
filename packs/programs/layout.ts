@@ -669,7 +669,7 @@ export const SESSION_PLAN_SCHEMA: DocumentSchema = { defs: DEFS, root: SESSION }
 // --- The layout's shape, for the pack's tools -------------------------------------------------
 
 /** What a set adds beside its count: load, % of best, RPE and rest (each optional). */
-interface SetExtras {
+export interface SetExtras {
   load?: number;
   /** The load as a percentage of the person's one-rep max ("% of best"). */
   percent?: number;

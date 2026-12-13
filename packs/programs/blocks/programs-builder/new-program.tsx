@@ -127,7 +127,8 @@ export function NewProgram({
   const [chosenFor, setFor] = useState<"class" | "person" | null>(null);
   // Staff choose who a program is for first; a class program opens straight in the builder.
   const choosing = staff && chosenFor !== "person";
-  const phaseList = programs.usePhases();
+  // Phases are a class program's, which only staff write.
+  const phaseList = programs.usePhases(staff);
   const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
   const [search, setSearch] = useState("");
   const people = programs.usePeople(search);
