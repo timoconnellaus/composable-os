@@ -26,5 +26,11 @@ Clients: sees the clients they coach (an active program naming them their coach)
 |  |  |
 | --- | --- |
 | Permissions | `programs:coach`, `programs:assign`, `programs:bank` |
-| Reads | `programs.assignment`, `programs.session`, `programs.exercise`, `programs.progression` |
+| Reads | `programs.assignment`, `programs.session`, `programs.exercise`, `programs.progression`, `programs.phase`, `programs.warmup` |
 | Only the People its holder looks after | `programs.assignment`, `programs.session`, `programs.log`, `programs.position`, `programs.move` |
+
+## Who may call, beyond permissions
+
+| Tool | A person only | A person approves | Every staff account | Core permission |
+| --- | --- | --- | --- | --- |
+| [classMove](/packs/programs/tools/#classmove) | yes |   |   |   |
