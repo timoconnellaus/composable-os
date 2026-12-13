@@ -11,7 +11,7 @@
 // field, so the pack decides where the numbers come from (a class type's override over the
 // organisation's default, copied by the host onto the class).
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
 import type {
@@ -116,14 +116,18 @@ export async function extensionSettingValues(
       .select("value")
       .where("extension_id", "=", ext)
       .executeTakeFirst(),
-    db.selectFrom("core_extensions").select("manifest").where("id", "=", ext).executeTakeFirst(),
+    // Only the declared settings, not the whole manifest: the minute cron reads this.
+    db
+      .selectFrom("core_extensions")
+      .select(sql<unknown>`manifest -> 'settings'`.as("settings"))
+      .where("id", "=", ext)
+      .executeTakeFirst(),
   ]);
   const defaults = Object.fromEntries(
     Object.entries(
-      (declared
-        ? (jsonColumn(declared.manifest) as { settings?: Record<string, { default?: unknown }> })
-        : {}
-      ).settings ?? {},
+      declared?.settings == null
+        ? {}
+        : jsonColumn<Record<string, { default?: unknown }>>(declared.settings),
     ).map(([name, s]) => [name, s.default ?? null]),
   );
   return { ...defaults, ...(stored ? jsonColumn<Record<string, unknown>>(stored.value) : {}) };
