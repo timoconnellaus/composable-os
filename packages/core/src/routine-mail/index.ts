@@ -358,9 +358,15 @@ function channelSwitches(
 /** Every kind a shipped, active extension declares, and the host's own, with whether it is on now. */
 export async function routineKinds(db: Db): Promise<RoutineKind[]> {
   const [rows, settings] = await Promise.all([
+    // Only the label and the routine-mail kinds, not the whole manifest: this runs every minute
+    // (the notifications step), and the packs' manifests are hundreds of kilobytes together.
     db
       .selectFrom("core_extensions")
-      .select(["id", "manifest", "source", "status"])
+      .select([
+        "id",
+        sql<string | null>`manifest ->> 'label'`.as("label"),
+        sql<unknown>`manifest -> 'routineMail'`.as("routineMail"),
+      ])
       .where("source", "=", "shipped")
       .where("status", "=", "active")
       .orderBy("id")
@@ -371,7 +377,13 @@ export async function routineKinds(db: Db): Promise<RoutineKind[]> {
   for (const row of rows) {
     let manifest: { label?: string; routineMail?: Record<string, RoutineMailKindManifest> };
     try {
-      manifest = jsonColumn(row.manifest);
+      manifest = {
+        label: row.label ?? undefined,
+        routineMail:
+          row.routineMail == null
+            ? undefined
+            : jsonColumn<Record<string, RoutineMailKindManifest>>(row.routineMail),
+      };
     } catch {
       continue;
     }
