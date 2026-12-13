@@ -17,7 +17,9 @@
     "x.programs.assign",
     "x.programs.draft",
     "x.programs.standing",
-    "x.programs.levelCounts"
+    "x.programs.levelCounts",
+    "x.programs.phaseList",
+    "x.programs.phaseDelete"
   ],
   "files": [
     "program-editor.tsx",
@@ -29,6 +31,8 @@
     "weeks-view.tsx",
     "history-view.tsx",
     "programs-view.tsx",
+    "whole-program.tsx",
+    "phase-labels.tsx",
     "LICENSE"
   ],
   "dependsOn": [
