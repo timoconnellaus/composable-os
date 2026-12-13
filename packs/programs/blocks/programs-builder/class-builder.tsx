@@ -10,7 +10,7 @@
 // functions over the layout, the host's schema says what a layout may hold, and who may publish is
 // the host's (offered from `access.mine`).
 
-import { formatDay } from "@composable-os/client";
+import { formatDay, monthName } from "@composable-os/client";
 import {
   addSession,
   addWeek,
@@ -50,6 +50,7 @@ import { t } from "@composable-os/pack-programs/messages";
 import {
   ArrowUpDownIcon,
   CheckIcon,
+  CloudOffIcon,
   CopyIcon,
   EllipsisIcon,
   LayoutGridIcon,
@@ -109,6 +110,7 @@ import {
 import {
   type ExerciseInfo,
   exerciseInfo,
+  type LibraryActions,
   type Lookup,
   type ProgressionInfo,
   type SavedWarmup,
@@ -126,15 +128,18 @@ export type ClassBuilderHooks = Pick<
   | "useDeletePhase"
   | "usePhases"
   | "usePrograms"
+  | "useProgramAssignments"
+  | "useProgressionPage"
   | "usePublish"
   | "usePublishOffered"
   | "usePublishedVersion"
   | "useRestoreVersion"
   | "useSavePhase"
+  | "useSaveWarmup"
   | "useVersions"
   | "useWarmups"
-> &
-  Partial<Pick<ProgramsHooks, "useProgressions">>;
+  | "useWriteProgression"
+>;
 
 type WorkingCopy = ReturnType<ProgramsHooks["useWorkingCopy"]>;
 
@@ -148,6 +153,18 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 type Mode = "session" | "reorder" | "whole";
+
+/** The months an assignment runs, as the title's line says them: `Nov–Dec`, `Nov`. */
+function monthsOf(values: Record<string, unknown>): string | null {
+  const month = (date: unknown) =>
+    typeof date === "string" && /^\d{4}-\d{2}/.test(date)
+      ? monthName(Number(date.slice(5, 7)), { short: true })
+      : null;
+  const from = month(values.startDate);
+  const to = month(values.endDate);
+  if (!from) return null;
+  return to && to !== from ? `${from}–${to}` : from;
+}
 
 export function ClassBuilder({
   programs,
@@ -168,12 +185,23 @@ export function ClassBuilder({
 
   // --- What it reads ---
   const bankPage = programs.useBank();
-  const progressionRecords = programs.useProgressions?.() ?? [];
-  const progressions: ProgressionInfo[] = progressionRecords.map((p) => ({
-    id: p.id,
-    name: p.name,
-    levels: p.levels,
-  }));
+  const progressionPage = programs.useProgressionPage();
+  const progressions: ProgressionInfo[] = (progressionPage.data?.items ?? []).map((r) => {
+    const ladder = (r.values.ladder as {
+      levels?: { exercise: string; label?: string; moveOn?: string }[];
+    } | null) ?? { levels: [] };
+    const levels = ladder.levels ?? [];
+    return {
+      id: r.id,
+      name: String(r.values.name ?? ""),
+      levels: levels.map((l) => l.exercise),
+      labels: levels.map((l) => l.label ?? ""),
+      moveOn: levels.map((l) => l.moveOn ?? ""),
+    };
+  });
+  const writeProgression = programs.useWriteProgression();
+  const saveWarmup = programs.useSaveWarmup();
+  const assignments = programs.useProgramAssignments(programId);
   const own = programs.useExercises([
     ...exercisesIn(layout),
     ...progressions.flatMap((p) => p.levels),
@@ -192,6 +220,27 @@ export function ClassBuilder({
   const current = (versions.data?.items ?? []).find((v) => v.current) ?? null;
   const published = programs.usePublishedVersion(programId, Boolean(current));
   const programList = programs.usePrograms();
+  // The gym's other programs, the most recently changed first: where a new card's sets come
+  // from when this program has not used the exercise yet (decision 54).
+  const others = (programList.data?.items ?? [])
+    .filter((r) => r.id !== programId)
+    .map((r) => r.values.layout as Layout | null)
+    .filter((l): l is Layout => Boolean(l?.weeks));
+  const library: LibraryActions = {
+    writeProgression: async (input) => {
+      const out = await writeProgression.mutateAsync(input);
+      await progressionPage.refetch?.();
+      return out.progressionId;
+    },
+    saveWarmup: async (name, content) => {
+      const made = await saveWarmup.mutateAsync({ name, content });
+      await warmupPage.refetch?.();
+      return made.id;
+    },
+  };
+  // Under the title, the class it runs for and when (its latest assignment): Handstands · Nov–Dec.
+  const runs = (assignments.data?.items ?? [])[0];
+  const subtitle = runs ? monthsOf(runs.values) : null;
 
   const exercises = new Map<string, ExerciseInfo>();
   for (const r of [...(bankPage.data?.items ?? []), ...(own.data?.items ?? [])])
@@ -419,11 +468,17 @@ export function ClassBuilder({
   const state = copy.state;
   const status =
     state === "refused" ? (
-      <span className="flex items-center gap-1" data-testid="save-state">
-        <FieldError className="text-sm">{t("gym.programs.builder.notSaved")}</FieldError>
-        <Button variant="link" size="inline" onClick={() => void copy.saveNow()}>
-          {t("gym.programs.builder.retry")}
-        </Button>
+      <span className="flex items-center gap-1.5" data-testid="save-state">
+        <CloudOffIcon className="size-4 text-muted-foreground" aria-hidden />
+        <FieldError className="flex items-center gap-1 text-sm">
+          {t("gym.programs.builder.notSaved")} ·
+          <Pressable
+            className="underline-offset-2 hover:underline"
+            press={{ onClick: () => void copy.saveNow() }}
+          >
+            {t("gym.programs.builder.retry")}
+          </Pressable>
+        </FieldError>
       </span>
     ) : (
       <span
@@ -534,10 +589,16 @@ export function ClassBuilder({
         </DropdownMenuItem>
         {session ? (
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={!warmups.length && !session.warmup}>
-              {t("gym.programs.builder.warmup")}
-            </DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>{t("gym.programs.builder.warmup")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
+              <DropdownMenuItem
+                onSelect={() =>
+                  editSession({ ...session, warmup: {} }, t("gym.programs.warmupChanged"))
+                }
+              >
+                {t("gym.programs.builder.newWarmup")}
+              </DropdownMenuItem>
+              {warmups.length ? <DropdownMenuSeparator /> : null}
               {warmups.map((w) => (
                 <DropdownMenuItem
                   key={w.id}
@@ -955,7 +1016,8 @@ export function ClassBuilder({
         data-mode={mode}
       >
         <PageHeader
-          title={heading}
+          // A phone keeps the title on one line (The session, phone): cut short at its end.
+          title={phone ? <span className="block truncate">{heading}</span> : heading}
           titleAddon={isNew ? null : status}
           back={
             <PageBack
@@ -972,7 +1034,9 @@ export function ClassBuilder({
             </PageBack>
           }
           actions={actions}
-          description={isNew || mode === "whole" ? null : title}
+          description={
+            isNew || mode === "whole" ? null : subtitle ? `${title} · ${subtitle}` : title
+          }
           tabs={
             mode === "whole" ? null : (
               <div className="flex min-w-0 flex-col gap-3 pt-2">
@@ -1024,6 +1088,8 @@ export function ClassBuilder({
               programs={programs}
               progressions={progressions}
               warmups={warmups}
+              others={others}
+              library={library}
               onSession={editSession}
               onLongPress={() => setMode("reorder")}
               empty={empty}
@@ -1059,9 +1125,12 @@ export function ClassBuilder({
             data-testid="toast"
           >
             <span className="text-sm font-medium text-foreground">{toast}</span>
-            <Button variant="link" size="inline" onClick={doUndo}>
+            <Pressable
+              className="text-sm font-medium text-foreground underline underline-offset-2"
+              press={{ onClick: doUndo }}
+            >
               {t("gym.programs.builder.undo")}
-            </Button>
+            </Pressable>
           </div>
         ) : null}
         <span className="sr-only" aria-live="polite" data-testid="builder-said">

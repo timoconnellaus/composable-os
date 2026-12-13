@@ -331,7 +331,26 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   // The card opens on its sets.
   await card.getByRole("button", { name: `A1 ${rowName}` }).click();
   await expect(card.getByTestId("set-table")).toBeVisible();
-  await card.getByRole("button", { name: "More rest" }).click();
+  // Its rest is the clock under its name: tapped, a stepper.
+  await card.getByTestId("rest-clock").click();
+  await page.getByRole("button", { name: "More rest" }).click();
+  await expect(page.getByTestId("rest")).not.toHaveText("0:00");
+  await page.keyboard.press("Escape");
+  await saved(builder);
+  // A warm-up written in the session, then saved to reuse.
+  await builder.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Warm-up" }).click();
+  await page.getByRole("menuitem", { name: "New warm-up" }).click();
+  const warmup = builder.getByTestId("warmup");
+  await warmup.getByRole("button", { name: "Add exercise" }).click();
+  await warmup.getByLabel("Search exercises").fill(rowName);
+  await warmup.getByRole("option", { name: rowName }).click();
+  await expect(warmup).toContainText(rowName);
+  await warmup.getByRole("button", { name: "Save as a warm-up" }).click();
+  const warmupName = unique("Shoulders ");
+  await page.getByTestId("name-dialog").getByLabel("Name").fill(warmupName);
+  await page.getByTestId("name-dialog").getByRole("button", { name: "Save" }).click();
+  await expect(warmup).toContainText(warmupName);
   await saved(builder);
   // A second session, then a second week; undo takes the week back.
   await builder.getByRole("button", { name: "Add a session" }).click();
@@ -355,7 +374,7 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
     "record.list",
     { object: "programs.program", filter: { field: "title", op: "eq", value: title } },
   );
-  type Held = { blocks: { items: unknown[] }[] };
+  type Held = { blocks: { items: unknown[] }[]; warmup?: { saved?: string } };
   const program = made.items[0] as {
     values: { kind: string; layout: { weeks: { sessions: Held[] }[] } };
   };
@@ -364,6 +383,8 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   const [first, second] = program.values.layout.weeks[0]?.sessions ?? [];
   expect(second?.blocks).toEqual([]);
   expect(first?.blocks[0]?.items[0]).toMatchObject({ exercises: [{ exercise: bank.row }] });
+  // The warm-up is the saved one, by reference.
+  expect(first?.warmup?.saved).toEqual(expect.any(String));
 });
 
 // On a phone the session is read down the page: a long warm-up wraps inside the screen and is

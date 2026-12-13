@@ -6,7 +6,7 @@ editUrl: false
 
 The program builder (stage 96 step 11, redrawn as the sheet 2026-12-12; a class program's is the class builder, class-builder.tsx, stage 93 step 21): the designed screens over one program's working copy. BuilderView (gym.figcraft, "Session") is the open program, its session drawn by hand in its place and edited where it stands (builder-parts.tsx), for a class or for one person (where that person stands on each exercise is the host's `x.programs.standing`); NewProgram ("New program") starts one; WeeksView ("Weeks") the weeks side by side, a row filled across them; HistoryView (#163233) its versions and the changes not yet published. It holds no rules: what a layout may hold is the host's schema (a refused save comes back as faults, shown on the card they are on and under "to check"), who may publish is the host's (offered from `access.mine`), and assigning makes its dates in the host. Every value comes through the pack's client.
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="995" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="1019" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -41,5 +41,6 @@ Through its hooks; the host decides what each caller may do.
 - [`x.programs.phaseList`](/packs/programs/tools/#phaselist)
 - [`x.programs.exercisesUpsert`](/packs/programs/tools/#exercisesupsert)
 - [`x.programs.phaseDelete`](/packs/programs/tools/#phasedelete)
+- [`x.programs.progressionWrite`](/packs/programs/tools/#progressionwrite)
 
 Source: [packs/programs/blocks/programs-builder](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-builder).

@@ -22,6 +22,7 @@ import type {
   ProgressionLevel,
   Session,
   SetTarget,
+  WarmupContent,
 } from "../layout.ts";
 
 export type {
@@ -70,6 +71,7 @@ import type {
   phaseDelete,
   phaseList,
   progress,
+  progressionWrite,
   sessionComplete,
   sessionGet,
   standing,
@@ -157,6 +159,7 @@ export type ProgramsOperations = {
   "x.programs.phaseList": { kind: "query" } & Io<typeof phaseList>;
   "x.programs.phaseDelete": { kind: "mutation" } & Io<typeof phaseDelete>;
   "x.programs.exercisesUpsert": { kind: "mutation" } & Io<typeof exercisesUpsert>;
+  "x.programs.progressionWrite": { kind: "mutation" } & Io<typeof progressionWrite>;
   "record.get": { kind: "query"; input: { object: string; id: string }; output: RecordOut };
   "record.list": { kind: "query"; input: ListInput; output: Page };
   /** A customer's read of what they may see (the class types, ADR 0447). */
@@ -248,6 +251,13 @@ export const SESSION = "programs.session";
 export const LOG = "programs.log";
 export const PHASE = "programs.phase";
 export const WARMUP = "programs.warmup";
+
+/** The library's progressions, as the builder reads them (one read, shared by its hooks). */
+const PROGRESSION_LIST = {
+  object: "programs.progression",
+  sort: { field: "name", direction: "asc" as const },
+  limit: 200,
+};
 
 // --- Reading a session ---------------------------------------------------------------------------
 
@@ -1483,6 +1493,10 @@ export const PROGRAMS_HOOKS_CALL = {
   useBank: ["record.list"],
   useBankUsage: ["x.programs.bankUsage"],
   useProgressions: ["record.list"],
+  useProgressionPage: ["record.list"],
+  useWriteProgression: ["x.programs.progressionWrite"],
+  useSaveWarmup: ["record.create"],
+  useProgramAssignments: ["record.list"],
   useExercises: ["record.list"],
   useCreateExercise: ["record.create"],
   useUpdateExercise: ["record.update"],
@@ -1713,13 +1727,7 @@ function allProgramsHooks(
     },
     /** The progressions, by name, each with how many levels it has: what a program item names. */
     useProgressions() {
-      const page = useQuery(
-        api.query("record.list", {
-          object: "programs.progression",
-          sort: { field: "name", direction: "asc" },
-          limit: 200,
-        }),
-      );
+      const page = useQuery(api.query("record.list", PROGRESSION_LIST));
       return (page.data?.items ?? []).map((r) => {
         const ladder = r.values.ladder as
           | { levels?: { exercise: string; label?: string; moveOn?: string }[] }
@@ -1735,6 +1743,43 @@ function allProgramsHooks(
           moveOn: (ladder?.levels ?? []).map((x) => x.moveOn ?? ""),
         };
       });
+    },
+    /**
+     * The library's progressions as read (the same read as useProgressions, so its refetch
+     * brings both up to date after a progression is written).
+     */
+    useProgressionPage() {
+      return useQuery(api.query("record.list", PROGRESSION_LIST));
+    },
+    /**
+     * A progression made or changed in the library (`x.programs.progressionWrite`, decision 51):
+     * "Change it in the library" with its id, "Save to library" without.
+     */
+    useWriteProgression() {
+      return useMutation(api.mutation("x.programs.progressionWrite"));
+    },
+    /** A warm-up written in a session, saved to reuse ("Save as a warm-up"). */
+    useSaveWarmup() {
+      const create = useMutation(api.mutation("record.create"));
+      return {
+        mutateAsync: async (input: { name: string; content: WarmupContent }) =>
+          (await create.mutateAsync({
+            object: WARMUP,
+            values: { name: input.name.trim(), content: input.content },
+          })) as { id: string },
+        isPending: create.isPending,
+      };
+    },
+    /** A program's assignments, the latest first: what it runs for and when. */
+    useProgramAssignments(programId: string) {
+      return useQuery(
+        api.query("record.list", {
+          object: "programs.assignment",
+          filter: { field: "program", op: "eq", value: programId },
+          sort: { field: "startDate", direction: "desc" },
+          limit: 5,
+        }),
+      );
     },
     /** How many programs use each of these exercises (`x.programs.bankUsage`), by id. */
     useBankUsage(ids: readonly string[]) {

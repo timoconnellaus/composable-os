@@ -12,9 +12,11 @@ import {
   type BlockKind,
   type Item,
   type Layout,
+  type Level,
   levelExercises,
   type PhaseRun,
   type Prescription,
+  type ProgressionItem,
   phaseRunOf,
   type Session,
   type SetTarget,
@@ -1186,18 +1188,31 @@ export function sessionAcrossWeeks(
 // --- A new card's sets (decision 54) ------------------------------------------------------------------
 
 /**
- * The sets an exercise was last given in this program, for a new card of it (decision 54): the
- * last card naming it, reading the written weeks from the last back and each session's cards from
- * the end. Null when the program does not use it yet.
+ * The sets an exercise was last given, for a new card of it (decision 54): in this program first,
+ * then in the gym's other programs in the order given (the most recently changed first). In each,
+ * the last card naming it, reading the written weeks from the last back and each session's cards
+ * from the end. Null when no program uses it yet.
  */
-export function lastUsedSets(layout: Layout, exercise: string): SetTarget[] | null {
-  for (let w = layout.weeks.length - 1; w >= 0; w -= 1) {
+export function lastUsedSets(
+  layout: Layout,
+  exercise: string,
+  others: readonly Layout[] = [],
+): SetTarget[] | null {
+  for (const program of [layout, ...others]) {
+    const found = lastIn(program, exercise);
+    if (found) return found;
+  }
+  return null;
+}
+
+function lastIn(layout: Layout, exercise: string): SetTarget[] | null {
+  for (let w = (layout.weeks ?? []).length - 1; w >= 0; w -= 1) {
     const week = layout.weeks[w] as Week;
     if (week.repeat) continue;
-    for (let s = week.sessions.length - 1; s >= 0; s -= 1) {
-      const blocks = (week.sessions[s] as Session).blocks;
+    for (let s = (week.sessions ?? []).length - 1; s >= 0; s -= 1) {
+      const blocks = (week.sessions[s] as Session).blocks ?? [];
       for (let b = blocks.length - 1; b >= 0; b -= 1) {
-        const items = (blocks[b] as Block).items;
+        const items = (blocks[b] as Block).items ?? [];
         for (let i = items.length - 1; i >= 0; i -= 1) {
           const item = items[i] as Item;
           if (item.kind === "progression") continue;
@@ -1211,6 +1226,124 @@ export function lastUsedSets(layout: Layout, exercise: string): SetTarget[] | nu
     }
   }
   return null;
+}
+
+// --- A progression's levels (decision 51) -------------------------------------------------------------
+
+/** The sets a level of a progression card asks for: the library's own, or the level's first exercise's. */
+export function levelSets(item: Item, level: number): SetTarget[] {
+  if (item.kind === "progression") return item.levels.find((l) => l.level === level)?.sets ?? [];
+  if (item.kind === "levels") {
+    const found = item.levels.find((l) => l.level === level);
+    return found ? (levelExercises(found)[0]?.sets ?? []) : [];
+  }
+  return [];
+}
+
+/** A progression card with one level's sets changed (the program sets each level's sets). */
+export function withLevelSets(item: Item, level: number, sets: SetTarget[]): Item {
+  if (item.kind === "progression")
+    return {
+      ...item,
+      levels: item.levels.map((l) => (l.level === level ? { ...l, sets: clone(sets) } : l)),
+    };
+  if (item.kind === "levels")
+    return {
+      ...item,
+      levels: item.levels.map((l) => (l.level === level ? levelWith(l, { sets }) : l)),
+    };
+  return item;
+}
+
+/** A program's own progression with one level's exercise changed, its sets kept. */
+export function withLevelExercise(item: Item, level: number, exercise: string): Item {
+  if (item.kind !== "levels") return item;
+  return {
+    ...item,
+    levels: item.levels.map((l) => (l.level === level ? levelWith(l, { exercise }) : l)),
+  };
+}
+
+/** A level's first exercise changed (its sets or which exercise it is). */
+function levelWith(level: Level, change: Partial<Pick<Prescription, "exercise" | "sets">>): Level {
+  if (level.mode === "one") return { ...level, exercise: { ...level.exercise, ...clone(change) } };
+  const [first, ...rest] = level.exercises;
+  return first ? { ...level, exercises: [{ ...first, ...clone(change) }, ...rest] } : level;
+}
+
+/**
+ * "Make a copy for this program" (decision 51): a library progression's card as the program's own
+ * progression, each level its library exercise (`ladder`, level 1 first) with the sets the program
+ * gave it. Changing it changes only this program.
+ */
+export function copyOfProgression(item: ProgressionItem, ladder: readonly string[]): Item {
+  return {
+    kind: "levels",
+    label: item.label,
+    ...(item.name ? { name: item.name } : {}),
+    levels: item.levels.map((l) => ({
+      mode: "one" as const,
+      level: l.level,
+      exercise: {
+        exercise: ladder[l.level - 1] ?? "",
+        sets: clone(l.sets),
+        ...(l.note ? { note: l.note } : {}),
+      },
+    })),
+    ...(item.notes ? { notes: clone(item.notes) } : {}),
+  };
+}
+
+/** The exercises of a program's own progression, level 1 first, as the library is given them. */
+export function ladderOf(item: Item): string[] {
+  if (item.kind !== "levels") return [];
+  return [...item.levels]
+    .sort((a, b) => a.level - b.level)
+    .map((l) => levelExercises(l)[0]?.exercise ?? "");
+}
+
+/**
+ * "Save to library" (decision 51): a program's own progression, once the library holds it as
+ * `progression`, as a card naming it, each level keeping the sets the program gave it.
+ */
+export function savedToLibrary(item: Item, progression: string): Item {
+  if (item.kind !== "levels") return item;
+  const levels = [...item.levels].sort((a, b) => a.level - b.level);
+  return {
+    kind: "progression",
+    label: item.label,
+    ...(item.name ? { name: item.name } : {}),
+    progression,
+    from: levels[0]?.level ?? 1,
+    to: levels.at(-1)?.level ?? 1,
+    levels: levels.map((l) => {
+      const first = levelExercises(l)[0];
+      return {
+        level: l.level,
+        sets: clone(first?.sets ?? []),
+        ...(first?.note ? { note: first.note } : {}),
+      };
+    }),
+    ...(item.notes ? { notes: clone(item.notes) } : {}),
+  };
+}
+
+/** Every set of a card at one rest (the clock under its name), each level's too. */
+export function withItemRest(item: Item, seconds: number | null): Item {
+  const rest = (p: Prescription) => ({ ...p, sets: setRest(p.sets, seconds) });
+  if (item.kind === "progression")
+    return { ...item, levels: item.levels.map((l) => ({ ...l, sets: setRest(l.sets, seconds) })) };
+  if (item.kind === "levels")
+    return {
+      ...item,
+      ...(item.exercises ? { exercises: item.exercises.map(rest) } : {}),
+      levels: item.levels.map((l) =>
+        l.mode === "one"
+          ? { ...l, exercise: rest(l.exercise) }
+          : { ...l, exercises: l.exercises.map(rest) },
+      ),
+    };
+  return { ...item, exercises: item.exercises.map(rest) };
 }
 
 // --- One session across the weeks -----------------------------------------------------------------

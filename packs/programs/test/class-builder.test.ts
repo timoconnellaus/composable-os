@@ -8,8 +8,11 @@ import {
   addWeek,
   blockFacts,
   cardSummary,
+  copyOfProgression,
   fillDown,
+  ladderOf,
   lastUsedSets,
+  levelSets,
   makeWeekDifferent,
   moveBlock,
   moveCard,
@@ -23,13 +26,24 @@ import {
   removeWeek,
   reorderInPhase,
   repeatWeekAgain,
+  savedToLibrary,
   setPhaseLength,
   undo,
   undoLabel,
   undoStack,
   weekTiles,
+  withItemRest,
+  withLevelExercise,
+  withLevelSets,
 } from "../client/class-builder.ts";
-import { LAYOUT_SCHEMA, type Layout, type Session, type SetTarget } from "../layout.ts";
+import {
+  type Item,
+  LAYOUT_SCHEMA,
+  type Layout,
+  type ProgressionItem,
+  type Session,
+  type SetTarget,
+} from "../layout.ts";
 
 const card = (
   label: string,
@@ -304,5 +318,86 @@ describe("a new card's sets (decision 54)", () => {
       { kind: "reps", reps: 3 },
     ]);
     expect(lastUsedSets(layout, "ex_b")).toBeNull();
+  });
+
+  it("looks in the gym's other programs when this one does not use it, the first given first", () => {
+    const one = (sets: SetTarget[]): Layout => ({
+      weeks: [{ sessions: [{ blocks: [{ label: "A", items: [card("A1", "ex_b", sets)] }] }] }],
+    });
+    const here: Layout = { weeks: [{ sessions: [{ blocks: [] }] }] };
+    const recent = one([{ kind: "time", seconds: 30 }]);
+    const older = one([{ kind: "reps", reps: 12 }]);
+    expect(lastUsedSets(here, "ex_b", [recent, older])).toEqual([{ kind: "time", seconds: 30 }]);
+    expect(lastUsedSets(here, "ex_c", [recent, older])).toBeNull();
+  });
+});
+
+describe("a progression's levels (decision 51)", () => {
+  const library: ProgressionItem = {
+    kind: "progression",
+    label: "B1",
+    progression: "prg_lsit",
+    from: 1,
+    to: 2,
+    levels: [
+      { level: 1, sets: [{ kind: "time", seconds: 20 }] },
+      { level: 2, sets: [{ kind: "time", seconds: 15 }] },
+    ],
+  };
+  const inSession = (item: Item): Layout => ({
+    weeks: [{ sessions: [{ blocks: [{ label: "B", items: [item] }] }] }],
+  });
+
+  it("the program sets each level's sets, on a library card and on its own", () => {
+    const changed = withLevelSets(library, 2, [{ kind: "time", seconds: 25 }]);
+    expect(levelSets(changed, 2)).toEqual([{ kind: "time", seconds: 25 }]);
+    expect(levelSets(changed, 1)).toEqual([{ kind: "time", seconds: 20 }]);
+    expect(levelSets(library, 2)).toEqual([{ kind: "time", seconds: 15 }]);
+    const own = copyOfProgression(library, ["ex_tuck", "ex_lsit"]);
+    expect(levelSets(withLevelSets(own, 1, [{ kind: "reps", reps: 5 }]), 1)).toEqual([
+      { kind: "reps", reps: 5 },
+    ]);
+    expect(validateDocument(LAYOUT_SCHEMA, inSession(changed))).toMatchObject({ ok: true });
+  });
+
+  it("a copy for this program is its own progression of the library's exercises, sets kept", () => {
+    const own = copyOfProgression(library, ["ex_tuck", "ex_lsit"]);
+    expect(own).toEqual({
+      kind: "levels",
+      label: "B1",
+      levels: [
+        {
+          mode: "one",
+          level: 1,
+          exercise: { exercise: "ex_tuck", sets: [{ kind: "time", seconds: 20 }] },
+        },
+        {
+          mode: "one",
+          level: 2,
+          exercise: { exercise: "ex_lsit", sets: [{ kind: "time", seconds: 15 }] },
+        },
+      ],
+    });
+    // A level's exercise changed in the copy keeps its sets.
+    const swapped = withLevelExercise(own, 2, "ex_straddle");
+    expect(ladderOf(swapped)).toEqual(["ex_tuck", "ex_straddle"]);
+    expect(levelSets(swapped, 2)).toEqual([{ kind: "time", seconds: 15 }]);
+    expect(validateDocument(LAYOUT_SCHEMA, inSession(swapped))).toMatchObject({ ok: true });
+  });
+
+  it("saved to the library, its own progression becomes a card naming it, each level's sets kept", () => {
+    const own = copyOfProgression(library, ["ex_tuck", "ex_lsit"]);
+    expect(savedToLibrary(own, "prg_new")).toEqual({ ...library, progression: "prg_new" });
+    expect(savedToLibrary(card("A1", "ex_a"), "prg_new")).toEqual(card("A1", "ex_a"));
+  });
+
+  it("the clock under a card's name sets every set's rest, each level's too", () => {
+    const rested = withItemRest(library, 60);
+    expect(levelSets(rested, 1)).toEqual([{ kind: "time", seconds: 20, rest: 60 }]);
+    expect(levelSets(withItemRest(rested, 0), 2)).toEqual([{ kind: "time", seconds: 15 }]);
+    const plain = withItemRest(card("A1", "ex_a"), 90);
+    expect(plain.kind === "all" && plain.exercises[0]?.sets).toEqual([
+      { kind: "reps", reps: 8, rest: 90 },
+    ]);
   });
 });

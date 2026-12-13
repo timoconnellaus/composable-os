@@ -20,7 +20,8 @@
     "x.programs.levelCounts",
     "x.programs.phaseList",
     "x.programs.exercisesUpsert",
-    "x.programs.phaseDelete"
+    "x.programs.phaseDelete",
+    "x.programs.progressionWrite"
   ],
   "files": [
     "program-editor.tsx",
