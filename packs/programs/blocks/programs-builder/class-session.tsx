@@ -1107,7 +1107,6 @@ function CardView({
           name={name}
           rounds={rounds}
           coachNote={coachNote}
-          weighted={lookup.exercise(p.exercise)?.measure === "weight_reps"}
           onChange={(next, label) =>
             onChange({ ...item, exercises: [next, ...item.exercises.slice(1)] }, label)
           }
@@ -1118,7 +1117,7 @@ function CardView({
         </span>
       ) : null}
       {(library || own) && shown ? (
-        <LevelTable item={item} name={name} onChange={onChange} />
+        <LevelTable item={item} name={name} inRounds={rounds !== null} onChange={onChange} />
       ) : null}
       {own && shown ? (
         addingLevel ? (
@@ -1257,10 +1256,13 @@ function NameDialog({
 function LevelTable({
   item,
   name,
+  inRounds,
   onChange,
 }: {
   item: Item;
   name: string;
+  /** In a rounds block: a level's sets read as the one amount a round. */
+  inRounds: boolean;
   onChange: (next: Item, label: string) => void;
 }) {
   const { lookup, library, programs, progressions } = useServices();
@@ -1373,7 +1375,7 @@ function LevelTable({
                     "aria-label": t("gym.programs.builder.levelSets", { n: r.level }),
                   }}
                 >
-                  {cardSummary({ exercise: "", sets: r.sets }).text}
+                  {cardSummary({ exercise: "", sets: r.sets }, inRounds).text}
                 </Pressable>
               </TableCell>
             </TableRow>
@@ -1416,7 +1418,6 @@ function LevelTable({
                   <SetTable
                     sets={r.sets}
                     byRound={false}
-                    weighted={lookup.exercise(r.exercise)?.measure === "weight_reps"}
                     onSets={(next) =>
                       onChange(
                         withLevelSets(item, r.level, next),
@@ -1437,25 +1438,22 @@ function LevelTable({
 // --- An open card ----------------------------------------------------------------------------------
 
 /** A column's name in the set table: Load, % of best, RPE, Tempo. */
-const columnWord = (k: "load" | "percent" | "rpe" | "tempo") =>
-  k === "load" ? t("gym.programs.load") : t(`gym.programs.column.${k}`);
+const columnWord = (k: Extra) => t(`gym.programs.column.${k}`);
 
-type Extra = "load" | "percent" | "rpe" | "tempo";
+/** A set's columns beside what is counted: a class program carries no load (ADR 1300). */
+type Extra = "percent" | "rpe" | "tempo";
 
 function OpenCard({
   p,
   name,
   rounds,
   coachNote,
-  weighted,
   onChange,
 }: {
   p: Prescription;
   name: string;
   rounds: number | null;
   coachNote: boolean;
-  /** Its exercise is lifted with a load: the load column is always there. */
-  weighted: boolean;
   onChange: (next: Prescription, label: string) => void;
 }) {
   const setNote = (key: "note" | "coachNote", text: string) => {
@@ -1488,7 +1486,6 @@ function OpenCard({
       <SetTable
         sets={p.sets}
         byRound={Boolean(p.byRound)}
-        weighted={weighted}
         onSets={(next) =>
           onChange(
             { ...p, sets: next },
@@ -1502,31 +1499,24 @@ function OpenCard({
 
 /**
  * A set table (a card's, a level's): the counted column picked by its name (reps, time or
- * distance), the load for a lifted exercise, "+" for % of best, RPE or tempo, each typed value
- * filled down, and "+ Set".
+ * distance), "+" for % of best, RPE or tempo, each typed value filled down, and "+ Set". A class
+ * program carries no load (ADR 1300), so there is no load column.
  */
 function SetTable({
   sets: list,
   byRound,
-  weighted,
   onSets,
 }: {
   sets: SetTarget[];
   byRound: boolean;
-  weighted: boolean;
   onSets: (next: SetTarget[]) => void;
 }) {
   const [added, setAdded] = useState<Extra[]>([]);
   const counted = countedOf(list[0]);
   const has = (k: Extra) =>
     list.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
-  const extras = (["load", "percent", "rpe", "tempo"] as const).filter(
-    (k) => has(k) || added.includes(k) || (k === "load" && weighted),
-  );
-  const offer = columnsToOffer(
-    list,
-    extras.filter((k) => k !== "load"),
-  );
+  const extras = (["percent", "rpe", "tempo"] as const).filter((k) => has(k) || added.includes(k));
+  const offer = columnsToOffer(list, extras);
   return (
     <div className="flex flex-col gap-1 self-stretch">
       <Table data-testid="set-table">
@@ -1852,7 +1842,6 @@ function WarmupCard({
                   <SetTable
                     sets={x.sets}
                     byRound={false}
-                    weighted={lookup.exercise(x.exercise)?.measure === "weight_reps"}
                     onSets={(sets) =>
                       withExercises(exercises.map((y, j) => (j === i ? { ...y, sets } : y)))
                     }
@@ -1942,6 +1931,16 @@ function ExerciseSearch({
   const add = programs.useAddToBank();
   const q = query.trim().toLowerCase();
   const exercises = useFound(programs, query).slice(0, 8);
+  // Nothing matches: the closest by a word of what was typed ("Ring muscle-up" finds Ring dip).
+  const words = q.split(/\s+/).filter((w) => w.length >= 3);
+  const none = Boolean(q) && exercises.length === 0 && words.length > 1;
+  const byFirst = useFound(programs, none ? (words[0] ?? query) : query);
+  const byLast = useFound(programs, none ? (words[words.length - 1] ?? query) : query);
+  const near = none
+    ? [...byFirst, ...byLast]
+        .filter((e, i, all) => all.findIndex((x) => x.id === e.id) === i)
+        .slice(0, 3)
+    : [];
   const ladders =
     onPickProgression && q
       ? progressions.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 4)
@@ -2006,6 +2005,14 @@ function ExerciseSearch({
               </span>
             </Pressable>
           ) : null}
+          {near.map((e, i) => (
+            <ResultRow
+              key={e.id}
+              name={e.name}
+              facts={i === 0 ? t("gym.programs.builder.closestMatch") : e.facts}
+              onPick={() => onPick(e)}
+            />
+          ))}
           {onPicker ? (
             <Pressable
               className="self-start px-2 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:underline"
@@ -2143,6 +2150,7 @@ function ExercisePicker({
         <ToggleGroup
           type="single"
           variant="outline"
+          spacing={1}
           className="flex-wrap"
           value={filter}
           onValueChange={(v) => v && setFilter(v)}

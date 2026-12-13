@@ -776,8 +776,8 @@ export interface CardSummary {
  * that change as their amounts in a row, `5 · 4 · 3 · 2`, each with its % of best when that
  * changes too (`5 @ 70% · 3 @ 78%`); then what is the same for every set: `each side`, its % of
  * best, `RPE 8` and its tempo. In a rounds block a card not changed by round is its one amount
- * (done every round), and one changed by round its amounts in order. A class program carries no
- * load; a client program's shows as `@ 20 kg`.
+ * (done every round), and sets that differ their amounts in order, round by round. It is a class
+ * program's (ADR 1300), which carries no weights: a load, never saved by the builder, is not shown.
  */
 export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   const sets = p.sets;
@@ -786,27 +786,19 @@ export function cardSummary(p: Prescription, inRounds = false): CardSummary {
   const allSame = <T>(f: (s: SetTarget) => T) => sets.every((s) => same(f(s), f(first)));
   const sameAmount = allSame(amountOf);
   const samePercent = allSame((s) => s.percent ?? null);
-  const sameLoad = allSame((s) => s.load ?? null);
   const each = (s: SetTarget) => {
-    let a = amountOf(s);
-    if (!samePercent && s.percent !== undefined) a = `${a} @ ${s.percent}%`;
-    if (!sameLoad && s.load !== undefined)
-      a = `${a} @ ${t("gym.programs.loadKg", { load: s.load })}`;
-    return a;
+    const a = amountOf(s);
+    return !samePercent && s.percent !== undefined ? `${a} @ ${s.percent}%` : a;
   };
   const head =
-    sameAmount && samePercent && sameLoad
-      ? inRounds && !p.byRound
+    sameAmount && samePercent
+      ? inRounds || sets.length === 1
         ? amountOf(first)
-        : sets.length === 1
-          ? amountOf(first)
-          : `${sets.length} × ${amountOf(first)}`
+        : `${sets.length} × ${amountOf(first)}`
       : sets.map(each).join(" · ");
   const tail: string[] = [];
   if (p.eachSide) tail.push(t("gym.programs.eachSide"));
   if (samePercent && first.percent !== undefined) tail.push(`${first.percent}%`);
-  if (sameLoad && first.load !== undefined)
-    tail.push(`@ ${t("gym.programs.loadKg", { load: first.load })}`);
   const rpes = sets.map((s) => s.rpe);
   if (rpes.some((r) => r !== undefined))
     tail.push(

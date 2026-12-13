@@ -249,6 +249,24 @@ describe("blocks and cards", () => {
     // In a rounds block, the one amount done every round.
     expect(cardSummary({ exercise: "e", sets: [reps(10)] }, true).text).toBe("10");
   });
+
+  it("shows a card in a rounds block as one amount a round, or its rounds' when they differ", () => {
+    const reps = (reps: number) => ({ kind: "reps", reps }) as SetTarget;
+    // A set a round, the same every round: the one amount.
+    expect(cardSummary({ exercise: "e", sets: [reps(8), reps(8), reps(8)] }, true).text).toBe("8");
+    expect(cardSummary({ exercise: "e", sets: [reps(8), reps(8), reps(8)] }).text).toBe("3 × 8");
+    expect(
+      cardSummary({ exercise: "e", byRound: true, sets: [reps(5), reps(4), reps(3)] }, true).text,
+    ).toBe("5 · 4 · 3");
+  });
+
+  it("never shows a load: a class program carries no weights (ADR 1300)", () => {
+    const set = (load: number) => ({ kind: "reps", reps: 5, load }) as SetTarget;
+    const loaded = { exercise: "e", sets: [set(40), set(42.5), set(45)] };
+    expect(cardSummary(loaded).text).toBe("3 × 5");
+    expect(cardSummary(loaded, true).text).toBe("5");
+    expect(cardSummary(loaded).text).not.toMatch(/kg/);
+  });
 });
 
 describe("undo and Publish's list", () => {

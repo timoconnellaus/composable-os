@@ -331,6 +331,8 @@ test("a coach builds a class program and publishes it", async ({ page }) => {
   // The card opens on its sets.
   await card.getByRole("button", { name: `A1 ${rowName}` }).click();
   await expect(card.getByTestId("set-table")).toBeVisible();
+  // A class program carries no load (ADR 1300), not even for a lifted exercise.
+  await expect(card.getByRole("columnheader", { name: "Load" })).toHaveCount(0);
   // Its rest is the clock under its name: tapped, a stepper.
   await card.getByTestId("rest-clock").click();
   await page.getByRole("button", { name: "More rest" }).click();

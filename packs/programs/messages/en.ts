@@ -715,6 +715,7 @@ export const WORDS: Record<string, string> = {
   "gym.programs.builder.changedByRound": "{name} by round",
   "gym.programs.builder.changesDiscarded": "Changes discarded",
   "gym.programs.builder.choosePhase": "Phase",
+  "gym.programs.builder.closestMatch": "Closest match",
   "gym.programs.builder.coachNote": "Coach note",
   "gym.programs.builder.coachNoteChanged": "{name} coach note",
   "gym.programs.builder.copiedFrom": "Copied from {name}",
