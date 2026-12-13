@@ -59,12 +59,14 @@ test("the program builder fits a phone, its set table too", { tag: "@phone" }, a
     values: { name: unique("Overhead press "), measure: "weight_reps" },
   });
   const set = { kind: "reps", reps: 5, load: 40, tempo: "31X1", rest: 180 };
-  const program = unique("Bodyweight, term ");
+  // One person's program: a class program opens in the class builder (ADR 1300), which carries no
+  // load and has its own journey (programs.spec.ts).
+  const program = unique("Strength, term ");
   const created = await op<{ id: string }>(page, "record.create", {
     object: "programs.program",
     values: {
       title: program,
-      kind: "class",
+      kind: "client",
       layout: {
         weeks: [1, 2].map(() => ({
           sessions: [

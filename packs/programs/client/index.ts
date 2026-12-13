@@ -1858,8 +1858,9 @@ function allProgramsHooks(
       });
     },
     /** The gym's phases, with how many programs use each. */
-    usePhases() {
-      return useQuery(api.query("x.programs.phaseList", {}));
+    usePhases(enabled = true) {
+      // Asked only where phases are used: a coach, who writes one person's programs, reads none.
+      return useQuery({ ...api.query("x.programs.phaseList", {}), enabled });
     },
     /**
      * A phase made (no id) or changed (its name, colour or what it is for): a change shows in
