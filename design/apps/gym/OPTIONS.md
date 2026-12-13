@@ -364,6 +364,41 @@ The member's class session lists the same blocks and items, with one item open a
 member's own step and offers the next one. An assessment is logged like a set, with last time's
 result beside it (`an-assessment-in-class.png`).
 
+### The class builder (stage 93 step 21)
+
+The class program builder (ADR 1300; stage 93, decisions 46 to 58) is drawn from the agreed
+mockups (`.kim/mockups/class-builder-*.html`) in its own section, Class builder, on the Programs
+page. Its pictures are `programs/class-builder-*.png`. Its parts are the Programs pack's own, in
+the Components page's section Class builder parts, as the sheet's parts are (decision 29).
+
+Frames, in rows: the session (desktop, phone, and both dark); reordering, with an exercise dragged
+over a session; a card open with its column menu (and dark), the card's ⋯ menu, and a card open on
+a phone; + Block with its kinds and the Intervals tooltip, and on a phone as a sheet; adding in
+place, nothing matching with Create, and the picker; the phase menu, the phase picker and the
+phase editor; adding a session, a session's menu, and a deleted session with undo; the warm-up
+folded and open; an empty session and a new program; the whole program (desktop, phone, and both
+dark) and one session across the weeks; saved with undo hovered, not saved, Publish with its list
+of changes, and the versions.
+
+Where the frames differ from the mockups, and why:
+
+- **The gym's theme, not the mockups' blue.** The one accent is the theme's primary, lime. A card
+  is `muted`; a library progression's card is `accent`. Phase colours are the `kind-*` roles.
+- **The staff shell.** Each screen sits in the Gym shell with `PageHeader`: back to Programs, the
+  week and session as the title, the program under it, the strip and the sessions in its toolbar.
+  Content runs the width of the page, not the mockups' 868 wide column.
+- **Header actions.** Undo, redo, reorder, the whole program and ⋯ sit in the header on every
+  session screen, as the saving mockup draws them. On a phone: undo, the whole program and ⋯.
+- **Class programs show no weights.** The column menu offers Reps, Time and Distance; % of best,
+  RPE and tempo are not drawn here. A2 Compression lift is 4 × 8.
+- **The story's numbers.** Phase counts match the story's six programs. The versions name Kai
+  Mercer and Tess Walker.
+- **A new program** is titled "New program", with the name as the first field, because
+  `PageHeader` has no field in its title.
+- **No explaining line.** The mockups' line under a rounds block ("Straight from one to the
+  next…") is left out.
+- **The phone sheet** for + Block takes the screen's height, since each kind keeps its line.
+
 ### States drawn
 
 No programs (`programs-none-yet.png`), a long program name (`programs-a-long-name.png`), a
