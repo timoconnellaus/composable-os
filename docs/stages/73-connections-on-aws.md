@@ -4,7 +4,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 (Integrations), [`CONTEXT.md`](../../CONTEXT.md) (Gatekeeper, Connection, Integration host,
 Outbound action, Connection binding), [`UPSTREAMS.md`](../../UPSTREAMS.md) (Vendored from
 cloudflare-os; Our own gatekeepers), ADRs
-[1100](../adr/1100-two-targets-cloudflare-and-aws.md),
+[1310](../adr/1310-one-target-aws.md),
 [0007](../adr/0007-integrations-are-gatekeepers.md),
 [0050](../adr/0050-integration-host-and-connections.md),
 [0110](../adr/0110-integration-host-per-connection.md),
@@ -14,28 +14,29 @@ cloudflare-os; Our own gatekeepers), ADRs
 [0114](../adr/0114-own-gatekeepers-pickers-and-host-modules.md),
 [0429](../adr/0429-payments-gatekeeper-verified-events-and-refunds.md) and
 [0456](../adr/0456-the-hosts-sign-in-mail.md); stages [68](68-host-on-node.md),
-[69](69-lambda-sandbox.md) and [71](71-models-vectors-mail-on-aws.md); code:
-`apps/runner/src/integrations/` (`host.ts`, `queue.ts`, `sync.ts`),
+[69](69-lambda-sandbox.md), [70](70-deploy-to-aws.md) and [71](71-models-vectors-mail-on-aws.md);
+code: `apps/runner/src/integrations/` (`host.ts`, `queue.ts`, `sync.ts`, `senders.ts`),
 `packages/core/src/integrations/runtime.ts`, `packages/gatekeeper-interface/src/gatekeeper.ts`,
 `packages/gatekeeper-kit/src/`, `packages/gatekeeper-payments/src/` (`stripe.ts`, `events.ts`),
 `packages/gatekeeper-text/src/events.ts`, `packages/gatekeeper-email-send/src/worker.ts`.
 
-Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its
-end.
+Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
+Not built until the owner agrees it.
 
-> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
-> database, so where this spec says Postgres for AWS read both targets, and decision 3's queues and
-> schedules in Postgres are stage 68's, on both. On Cloudflare the integration host and the
-> gatekeepers' objects stay Durable Objects "until stages 72 and 73 say otherwise": whether the Node
-> connection host also serves Cloudflare is this stage's interview to ask. The spec still needs its
-> interview.
+> Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)): AWS is the only target, and the
+> owner chose the shape: gatekeepers become modules in a separate connections process on the box,
+> the only process that decrypts and holds provider credentials (decision 17). The old options (a)
+> and (b) and the question between them are gone. Each step moves a gatekeeper and deletes its
+> Worker; the last deletes the integration host's Durable Object. Residency (decision 10) answers
+> the old question 2: providers hold what they hold, and each is named to the client.
 
 ## Goal
 
-A host on AWS can take payments, send text messages, send and receive mail and read a calendar,
-with everything a connection stores kept in the deployment's region. The rule that external
-access goes only through gatekeepers holds on both targets. Which gatekeepers move, and how, is
-the choice this spec puts to the owner.
+The Node host can take payments, send text messages, send and receive mail, receive webhooks and
+read a calendar, through a connections process that alone holds provider credentials, with
+everything a connection stores kept in the client's schema in Sydney. The rule that external
+access goes only through gatekeepers holds. The gatekeeper Workers and the integration host's
+Durable Object are deleted.
 
 ## What exists today (from the code)
 
@@ -45,28 +46,27 @@ the choice this spec puts to the owner.
   Cloudflare. The database holds a mirror for the UI only (`core_integration_connection`, ADR
   0110).
 - **The port's only implementation is a Durable Object.** `IntegrationHost`
-  (`apps/runner/src/integrations/host.ts`, 1,532 lines), one object per connection. In its own
-  storage it keeps the connected account, a staged account during a connect, one gatekeeper
+  (`apps/runner/src/integrations/host.ts`, about 1,700 lines), one object per connection. In its
+  own storage it keeps the connected account, a staged account during a connect, one gatekeeper
   facet per bound resource (`ctx.facets.get`), hook controllers, and sync state driven by its
   alarm.
 - **What it stores are RPC stubs.** The account is a `Fetcher<GatekeeperUser>`; a facet is made
   from a stored Durable Object class stub; a hook controller is a stored stub. The runner sets
-  the compatibility flag `allow_irrevocable_stub_storage` for this. ADR 0110 says why: only
-  Durable Object storage can hold them.
+  the compatibility flag `allow_irrevocable_stub_storage` for this (ADR 0110).
 - **The interface is vendored.** `packages/gatekeeper-interface/src/gatekeeper.ts` (2,033 lines,
   unchanged from upstream) types everything as `WorkerEntrypoint`, `DurableObject`, `RpcTarget`
   and `RpcStub` from `cloudflare:workers`. Methods return `DurableObjectClass` values
   (`getGatekeeperClassFor`), take stubs (`startSession(approvalQueue: RpcStub<ApprovalQueue>)`,
-  `bindHook`), and pass `ReadableStream`s (`GitCache`).
+  `bindHook`), and pass `ReadableStream`s.
 - **`packages/gatekeeper-kit`** (vendored) is written over Durable Object key-value storage:
   the action journal, the hook delivery queue, credentials, cursors, observers.
 - **The gatekeepers.** Twelve packages have a Worker configuration: `email`, `email-send`,
   `google`, `mcp`, `microsoft`, `payments`, `slack`, `slack-post`, `text`, `webhook`,
   `websearch`, `zoominfo`. Two more (`accounting`, `booking-system`) have only a fake provider's
-  configuration. A search for `extends DurableObject` finds 26 classes in them (fakes included),
-  and 45 `WorkerEntrypoint` classes. Seven are vendored (UPSTREAMS.md); `email-send`, `slack-post`,
-  `webhook`, `payments`, `text`, `accounting` and `booking-system` are ours.
-- **What a gatekeeper keeps at rest,** as far as this survey read:
+  configuration. A search for `extends DurableObject` in their sources finds 46 lines and for
+  `extends WorkerEntrypoint` 59 (fakes included). Seven are vendored (UPSTREAMS.md: `email`,
+  `google`, `mcp`, `microsoft`, `slack`, `websearch`, `zoominfo`); the rest are ours.
+- **What a gatekeeper keeps at rest,** as far as the first survey read:
 
   | Gatekeeper | Kept in its Durable Objects |
   | --- | --- |
@@ -75,169 +75,159 @@ the choice this spec puts to the owner.
   | `webhook` | `WebhookEndpoint`: each received event with its payload until delivered |
   | `email-send` | A send history (recipients and subject, later scrubbed) and the journal of messages waiting for approval |
   | `email` | The owner, the hook and a nonce. It parses each message and hands it on; the host keeps bodies in its own bucket (`email-bodies/`, `packages/core/src/sync/ingest.ts`) |
-  | `google`, `microsoft`, `slack` | OAuth tokens, watch and cursor state, and per-resource state. Not read in full for this spec |
+  | `google`, `microsoft`, `slack` | OAuth tokens, watch and cursor state, and per-resource state. Not read in full |
 
+- **Sender domains per client** are passed by the host to `email-send` (`senders.ts`, the
+  registry's sender domains; stage 71 moves their check to SES).
 - **Extension code reaches a gatekeeper** only through a `codemode:<gatekeeper>` host module,
   which calls the integration host as the caller (ADR 0114).
-- **Mail on Cloudflare** is sent through the `send_email` binding and received by the `email()`
-  handler of `packages/gatekeeper-email`.
+- **Mail in** is the `email()` handler of `packages/gatekeeper-email`.
 - **The text gatekeeper** ships with a fake provider only; a real provider is one more
   implementation of `TextProvider`.
 
-## Decided by the owner (2026-11-26)
+## Decided by the owner
 
-1. Two targets. AWS is Node 22 in containers. Not workerd on AWS, and not a third-party
-   Workers-compatible runtime.
-2. The reason for AWS is a health product that must keep its data at rest in Australia.
-3. Queues and schedules on AWS are stored in Postgres behind the platform's own interfaces.
-4. Mail on AWS is SES. Files are S3.
-5. Pack and extension code on AWS runs in a Lambda function with no network access.
-6. The whole host is wanted on AWS, in stages: email and calendar connections, payments and
-   text messages among them.
+From [ADR 1310](../adr/1310-one-target-aws.md) (2026-12-14), the numbers being its decisions:
 
-## Why this is the hardest part to move
+1. **One target** (1, 2): each pull request swaps a Cloudflare piece for its Node one and deletes
+   the old.
+2. **Connections run in a separate small process** (17), the only one that decrypts and holds
+   provider credentials. Gatekeepers become modules in it, not Workers. Web and worker reach it
+   with a local call.
+3. **The box** (11): each fleet's web, worker and connections processes on one EC2 box, Postgres
+   on it, a schema per client.
+4. **Residency** (10): what we store stays in Sydney; outside providers may be elsewhere.
+5. **Mail is SES in Sydney** (22, stage 71). Sending from a person's own Gmail or Microsoft 365
+   mailbox is connection work after this stage.
+6. **Pack and extension code run in the Lambda sandbox** (18), whose one path back is to the host
+   process that invoked it.
 
-Everything else in the host has a seam with plain data on both sides. This one does not. The
-gatekeeper interface is an object-capability protocol: a gatekeeper hands the host live objects
-(an account, a class to instantiate, a controller), the host stores those objects and hands
-its own back (an approval queue, a hook callback). Node has no stored stubs, no facets and no
-Durable Object classes to pass. A gatekeeper cannot be moved by swapping a binding; its shape
-has to change.
-
-## The options
-
-**(a) Everything on Node.** Write our own gatekeeper interface in plain async TypeScript, a Node
-connection host behind `IntegrationRuntime`, and port every gatekeeper to it.
-
-- For: one way of working on AWS; all data in the region.
-- Against: the seven vendored gatekeepers are large and built on the kit's Durable Object
-  storage and on RPC decorators. Porting them is a rewrite of code we do not own, and it ends
-  our ability to pull upstream changes for the Node copies. Most of them (Slack, ZoomInfo,
-  SharePoint, the MCP gatekeeper) are not needed by the product AWS is for.
-
-**(b) Gatekeepers stay on Cloudflare.** The AWS host calls the existing Workers over HTTPS.
-
-- For: least code. Nothing is rewritten.
-- Against: it does not meet the reason for the target. Credentials, payment events, events
-  naming members' phone numbers, webhook payloads and mail waiting for approval would be at
-  rest in Cloudflare Durable Objects (the table above). Durable Objects cannot be pinned to
-  Australia, as far as we know (to be confirmed in step 1). The stub protocol also does not
-  cross plain HTTPS, so `IntegrationHost` would have to stay on Cloudflare too, with a new
-  HTTP front. That is a second deployment to run for every AWS client.
-
-**(c) The Node connection host, and only the gatekeepers a health product needs.** Build the
-host half of (a). Port payments, text messages, outbound mail, inbound mail and inbound
-webhooks first, then calendar. Every other gatekeeper is Cloudflare-only for now, and the
-catalogue on AWS does not list it.
-
-- For: the first five are our own code or small. Their provider logic is already separate
-  from the Worker shell in places (`stripe.ts` takes its store as an option; `TextProvider` is
-  an interface). All of it stays in the region.
-- Against: two implementations of each ported gatekeeper to keep in step. Calendar is the
-  costly one, because Google and Microsoft are vendored (see The model).
-
-**Recommended: (c).** It is the only option that meets the region rule without rewriting code
-nobody on AWS will use.
-
-## The design in one page (for option c)
+## The design in one page
 
 ```
- operation ─► IntegrationRuntime (core's port, unchanged)
-                 ├─ Cloudflare: IntegrationHost, a Durable Object per connection (as today)
-                 └─ AWS: the Node connection host
-                        │ one lock per connection
-                        ├─ connection, resources, credentials (encrypted), journal, events:
-                        │  tables in the client's schema
-                        ├─ gatekeepers: modules behind our own interface (payments, text, …)
-                        ├─ wake-ups: stage 68's schedules      inbound: POST /gatekeeper/*
-                        └─ the only code with outbound network access
- extension code (Lambda, no network) ─► codemode:<gatekeeper> ─► the host, as the caller
+ web / worker ── operation ─► IntegrationRuntime (core's port, unchanged)
+                                  │ a local call (a Unix socket on the fleet's shared volume)
+                                  ▼
+                        the connections process
+                          │ one lock per connection
+                          ├─ connection, resources, credentials (encrypted), journal, events:
+                          │  tables in the client's schema
+                          ├─ gatekeepers: modules behind our own interface (payments, text, …)
+                          ├─ wake-ups: stage 68's schedules
+                          └─ the only process that holds provider credentials
+ provider ── POST /gatekeeper/* ─► CloudFront ─► web (passes the request through unchanged) ─┘
+ extension code (Lambda, no network) ─► the host process ─► codemode:<gatekeeper> ─► as above
 ```
 
 ## The model
 
 ### Our own gatekeeper interface
 
-A small TypeScript interface for Node, written by us, covering what core's port needs and no
-more: describe the vendor, connect or provision an account, list and bind resources, start a
-session and call a method, submit, simulate, apply and reject an outbound action, receive an
-inbound request, run a sync step. Arguments and results are plain data. Where the vendored
-interface passes a stub, ours passes an id the host looks up. The vendored interface and kit
-are not edited and stay the Cloudflare target's.
+A small TypeScript interface, written by us, covering what core's port needs and no more:
+describe the vendor, connect or provision an account, list and bind resources, start a session and
+call a method, submit, simulate, apply and reject an outbound action, receive an inbound request,
+run a sync step. Arguments and results are plain data. Where the vendored interface passes a stub,
+ours passes an id the process looks up.
 
-### The Node connection host
+### The connections process
 
+- **One per fleet,** a container on the box beside web and worker, started from the same host
+  image with its own entry. It listens on a Unix socket in a volume shared only by the fleet's
+  three containers; it opens no network port.
+- **The call** from web and worker is plain JSON over HTTP on that socket, carrying the client,
+  the caller and the request. `IntegrationRuntime`'s implementation in web and worker is this
+  client; core's port does not change.
 - **State** is rows in the client's schema: the connection, its bound resources, the action
   journal, inbound events and sync cursors. The existing mirror table stays what the UI reads.
-- **Credentials** (OAuth tokens, a client's provider keys) are encrypted with a key from AWS
-  KMS before they are stored, and decrypted only inside the connection host. No operation,
-  extension or assistant tool can read them.
+- **Credentials** (OAuth tokens, a client's provider keys, webhook signing secrets) are encrypted
+  before they are stored and decrypted only in this process. The key is a fleet secret (an SSM
+  SecureString under `/<name>/secret/`, stage 70) that `cos` hands to the connections container
+  alone when it writes the processes' units; web and worker never receive it. No operation,
+  extension or assistant tool can read a credential.
 - **One connection at a time:** a Postgres advisory lock per connection, taken for each call,
   gives what one Durable Object per connection gives today.
 - **Alarms** (staged-connect expiry, sync passes, catch-up) are one-off wake-ups in stage 68's
-  schedules.
-- **Inbound** provider calls arrive at the Node server on the same `/gatekeeper/*` paths. The
-  handler verifies the signature, stores the event and its id in one transaction, and a queue
-  consumer delivers it to the operation that applies it. Delivery is at least once and the
-  seen-id table makes it apply once, as `PaymentsEvents` and `TextEvents` do.
+  schedules, delivered to this process.
 - **Outbound actions** go through core's `submitOutbound` and the approval queue exactly as
   ADR 0111 says. The journal is a table.
-- **Gatekeepers run in the runner's Node process,** not as services of their own. Host code is
-  trusted; the rule protects against extension code, which is in the sandbox.
+- **Calls out to providers** leave from the box's own address, as every call out does.
 
-### The first gatekeepers
+### Inbound
 
-| Gatekeeper | On AWS | Note |
+Provider calls arrive at CloudFront on the same `/gatekeeper/*` paths. The web process passes each
+one to the connections process unchanged (body bytes and headers), so the signature is checked
+where the secret is. The connections process verifies it, stores the event and its id in one
+transaction, and a job on stage 68's queue delivers it to the operation that applies it. Delivery
+is at least once and the seen-id table makes it apply once, as `PaymentsEvents` and `TextEvents`
+do.
+
+### The gatekeepers that move
+
+| Gatekeeper | In the connections process | Note |
 | --- | --- | --- |
-| Payments | The provider code of `gatekeeper-payments`, shared | ADR 0429's verified events and refunds through approval hold |
-| Text messages | `TextProvider` and the stop and help rules, shared | Needs a real provider chosen (question 3) |
-| Outbound mail | SES through stage 71's transport | The host's sign-in mail included |
 | Inbound webhooks | The verify-and-store path above | ADR 0113 |
-| Inbound mail | SES receiving into S3, then the host's existing ingest | Whether SES receives mail in the chosen region is to be checked in step 1 |
-| Calendar | New, small Google and Microsoft calendar gatekeepers written for our interface, reusing the vendored API clients where they do not depend on the kit | The vendored gatekeepers are not ported |
+| Payments | The provider code of `gatekeeper-payments` | ADR 0429's verified events and refunds through approval hold |
+| Text messages | `TextProvider` and the stop and help rules | A real provider (question 1) |
+| Outbound mail | `email-send` on stage 71's SES transport | The host's sign-in mail included |
+| Inbound mail | SES receiving into the fleet's bucket in Sydney, then the host's existing ingest | Step 1 checks SES receives mail in Sydney |
+| Calendar | New, small Google and Microsoft calendar gatekeepers for our interface, reusing the vendored API clients where they do not depend on the kit | The vendored gatekeepers are not ported |
 
-Shared provider code moves into files with no Worker imports, used by both targets' shells.
+Provider code moves into files with no Worker imports. Each move deletes the gatekeeper's Worker
+shell and configuration.
+
+### The gatekeepers that do not move
+
+`slack`, `slack-post`, `zoominfo`, `websearch`, `mcp`, `accounting`, `booking-system`, and the
+vendored `google` and `microsoft` gatekeepers past their calendars (Gmail, Drive, Docs, Chat and
+BigQuery; Outlook mail, OneDrive and SharePoint) have no product on the fleet that uses them. They are deleted in the last step, with the vendored interface and kit and their
+UPSTREAMS.md entries (question 2). A later product that needs one ports it onto our interface from
+git history.
 
 ### What extension code sees
 
-Nothing changes in the contract. `codemode:<gatekeeper>` and `ctx.gatekeeper("<name>")` reach
-the connection host through the sandbox's host proxy (stage 69). A gatekeeper that is not on
-this target is not offered: `availableVendors` leaves it out, and an extension that declares
-its module fails install with a clear message.
+Nothing changes in the contract. `codemode:<gatekeeper>` and `ctx.gatekeeper("<name>")` reach the
+host process through the sandbox's one path back (stage 69), and the host process calls the
+connections process as the caller. A gatekeeper that is not offered is left out by
+`availableVendors`, and an extension that declares its module fails install with a clear message.
+
+### What providers hold
+
+A payments, text, mail or calendar provider stores what passes through it, where it chooses. The
+host names each provider a client has connected in the residency statement (stage 70) and on
+Settings, Connections, and prefers a provider's Australian region where it has one.
 
 ## Out of scope
 
-- Porting Slack, Slack posting, ZoomInfo, web search, the MCP gatekeeper, SharePoint, Gmail and
-  Outlook mail sync, accounting and the booking-system connection. Each is a later step when a
-  product on AWS needs it.
-- Any change to connections on Cloudflare.
+- Sending from a person's own Gmail or Microsoft 365 mailbox, and Gmail or Outlook mail sync:
+  connection work after this stage.
+- Porting any gatekeeper listed as not moving.
 - Video (Stream), which is not a gatekeeper.
-- A client's own gatekeeper (stage 66 leaves room for it on Cloudflare).
+- A client's own gatekeeper.
 
 ## Acceptance criteria
 
-1. The audit of step 1 is recorded: per gatekeeper, what it stores and where each target keeps
-   it.
-2. Core's integration tests pass against the Node connection host with the fake provider.
-3. On AWS a test payment is taken, the provider's webhook is verified and applied once when
-   delivered twice, and a refund goes through approval.
-4. A text message is sent through approval rules as on Cloudflare; a "stop" reply stops further
-   texts to that number.
+1. The audit of step 1 is recorded: per gatekeeper, what it stores and where.
+2. Core's integration tests pass against the connections process with the fake provider.
+3. A test payment is taken, the provider's webhook is verified and applied once when delivered
+   twice, and a refund goes through approval.
+4. A text message is sent through the approval rules; a "stop" reply stops further texts to that
+   number.
 5. Mail is sent through SES, including sign-in mail; a received message reaches the host's
-   ingest with its body in the client's part of S3.
+   ingest with its body in the client's part of the bucket.
 6. A staff calendar is connected by OAuth and its events sync; a reconnect after expiry works.
-7. Stored credentials are unreadable without the KMS key, and no operation returns them.
-8. An extension tool in the sandbox calls a ported gatekeeper through its host module and is
-   refused one that is not on the target.
-9. Two calls on one connection never interleave, with two Node tasks running.
-10. Nothing a ported gatekeeper stores leaves the deployment's region: checked by listing every
-    store it writes.
-11. The Cloudflare gatekeepers' suites pass unchanged.
+7. Stored credentials are unreadable without the connections process's key; the web and worker
+   containers cannot read that key; no operation returns a credential.
+8. An extension tool in the sandbox calls a moved gatekeeper through its host module and is
+   refused one that is not offered.
+9. Two calls on one connection never interleave, with web and worker calling at once.
+10. Nothing a moved gatekeeper stores leaves Sydney: checked by listing every store it writes.
+11. No gatekeeper has a Worker configuration, `IntegrationHost` and the vendored interface and kit
+    are gone, and no source file outside tests imports `cloudflare:workers` for a connection.
 
 ## Dependencies
 
-Stage 68 (Node server, queue, schedules), stage 69 (the sandbox's host proxy), stage 71 (SES).
-Stage 70 for the KMS key and the public route in the OpenTofu module.
+Stage 68 (the Node host, the queue, schedules), stage 69 (the sandbox's path back), stage 70 (the
+box, the connections container and its key, the bucket), stage 71 (SES).
 
 ## Migrations and numbers
 
@@ -246,64 +236,72 @@ migrations in [`docs/parallel-work.md`](../parallel-work.md).
 
 ## Suggested build order
 
-1. **Audit and spike.** Read every gatekeeper's storage and record it; confirm what Cloudflare
-   can pin to a region; draft our interface; run payments' provider code on Node against the
-   fake provider; check SES receiving in the region.
-2. **Our interface and the Node connection host** with the fake provider. Criteria 2, 7, 9.
-3. **Inbound webhooks.** The verify, store and deliver path.
-4. **Payments.** Criterion 3.
-5. **Text messages.** Criterion 4.
-6. **Outbound mail, then inbound mail.** Criterion 5.
-7. **Host modules from the sandbox,** and the catalogue per target. Criterion 8.
+1. **Audit and spike.** Read every gatekeeper's storage and record it; draft our interface; run
+   payments' provider code on Node against the fake provider; check SES receiving in Sydney and
+   two-way texts on an Australian number for question 1's candidates.
+2. **The connections process:** our interface, its tables, encrypted credentials, the lock per
+   connection, wake-ups, the local call, `IntegrationRuntime` over it, the fake provider. Criteria
+   2, 7, 9.
+3. **Inbound webhooks:** the pass-through, verify, store and deliver; the `webhook` Worker
+   deleted.
+4. **Payments;** its Worker deleted. Criterion 3.
+5. **Text messages;** its Worker deleted. Criterion 4.
+6. **Outbound mail, then inbound mail;** the `email-send` and `email` Workers deleted. Criterion 5.
+7. **Host modules from the sandbox,** and the catalogue of what is offered. Criterion 8.
 8. **Calendar:** Google, then Microsoft. Criterion 6.
-9. **The region check, docs and the ADR.** Criteria 1, 10, 11.
+9. **The rest deleted:** `IntegrationHost`, the gatekeepers that do not move, the vendored
+   interface and kit, `allow_irrevocable_stub_storage`; the region check, docs and the ADR.
+   Criteria 1, 10, 11.
 
 Steps 4, 5 and 6 can run side by side after step 3.
 
 ## Decided by this spec, open to override
 
-- **Core's port does not change.** The work is a second implementation of `IntegrationRuntime`.
-- **Our own interface for Node, plain data only.** The vendored interface stays as it is.
-- **Gatekeepers run inside the runner's process on AWS.**
-- **Credentials are encrypted with KMS and stored in the client's schema.**
+- **Core's port does not change.** Web and worker get a client of the connections process.
+- **Our own interface, plain data only.**
+- **A Unix socket on a shared volume** for the local call; the connections process opens no
+  network port.
+- **Inbound requests pass through the web process unchanged,** so CloudFront has one origin on the
+  box.
+- **Credentials are encrypted and stored in the client's schema,** with a key only the connections
+  container reads.
 - **A lock per connection** stands in for an object per connection.
-- **A gatekeeper not ported is not offered on AWS,** and says so at install.
 - **Calendar gets new small gatekeepers** in place of ports of the vendored ones.
-- **The same public paths** for provider callbacks on both targets.
+- **The same public paths** for provider callbacks.
 
 ## Questions for the owner
 
-1. **Which option: (a), (b) or (c)?** This is the main question. Recommended: (c). Option (b)
-   leaves payment events, members' numbers and credentials at rest outside Australia, and
-   option (a) rewrites vendored gatekeepers no AWS product has asked for.
-2. **Does the rule about data in Australia cover what the providers themselves hold?** A
-   payments provider, a text provider and a calendar provider each store what passes through
-   them, where they choose. Recommended: the rule covers what our host stores; each provider is
-   named to the client, and a provider with an Australian region is preferred where one exists.
-   Only the owner knows what the health product has promised.
-3. **Which text provider, and which calendars first?** No real text provider is built yet.
-   Recommended: decide the text provider with the health product in mind before step 5, and
-   build Google calendar before Microsoft unless that product uses Microsoft.
+1. **Which text provider, and which calendar first?** No real text provider is built yet.
+   Recommended: AWS End User Messaging SMS in Sydney, if step 1 confirms two-way messages on an
+   Australian number (a "stop" reply needs them); it holds messages in AWS and needs no outside
+   key. Otherwise Twilio. Google calendar before Microsoft, unless the first trades client uses
+   Microsoft 365.
+2. **Delete the gatekeepers no product uses** (Slack, Slack posting, ZoomInfo, web search, the MCP
+   gatekeeper, accounting, the booking system, and Google's and Microsoft's services other than
+   calendar)? Recommended:
+   yes, in step 9. They cannot run without Cloudflare, no client has them, and git keeps them for
+   the day a product needs one. Keeping them means keeping the vendored interface and kit, built
+   on Durable Objects, with nothing to run them.
 
 ## Status
 
-Spec proposed (2026-11-26). No build step is built yet. Each build step changes its own line
-here (CONTRIBUTING.md, Working in parallel).
+Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
+line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 68 — Audit and spike: what each gatekeeper stores, our interface drafted, payments' provider code on Node
+- **Step 1** — not built — needs: stage 68 step 7 — Audit and spike: what each gatekeeper stores, our interface drafted, payments' provider code on Node, SES receiving
 
-- **Step 2** — not built — needs: step 1 — Our interface and the Node connection host, with the fake provider
+- **Step 2** — not built — needs: step 1, stage 68 step 5, stage 70 step 5 — The connections process, with the fake provider
 
-- **Step 3** — not built — needs: step 2 — Inbound webhooks: verify, store, deliver
+- **Step 3** — not built — needs: step 2 — Inbound webhooks: pass through, verify, store, deliver
 
 - **Step 4** — not built — needs: step 3 — Payments
 
-- **Step 5** — not built — needs: step 3 — Text messages
+- **Step 5** — not built — needs: step 3, the owner's choice of text provider — Text messages
 
 - **Step 6** — not built — needs: step 3, stage 71 — Outbound mail, then inbound mail
 
-- **Step 7** — not built — needs: step 2, stage 69 — Host modules from the sandbox, and the catalogue per target
+- **Step 7** — not built — needs: step 2, stage 69 — Host modules from the sandbox, and the catalogue
 
 - **Step 8** — not built — needs: step 2 — Calendar: Google, then Microsoft
 
-- **Step 9** — not built — needs: step 4, step 5, step 6, step 7, step 8 — The region check, docs and the ADR
+- **Step 9** — not built — needs: step 4, step 5, step 6, step 7, step 8 — The rest deleted; the region check, docs and the ADR

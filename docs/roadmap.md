@@ -226,36 +226,37 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 | --- | --- | --- | --- |
 | 78 | General packs | The tiers and the dependency rule; the class type moved into Bookings so Bookings and Memberships install without Programs; later: identifiers, the tier checked, optional parts beyond automations, Courses without Programs, Offers' covered objects, per-client wording and neutral strings ([spec](stages/78-general-packs.md)) | steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 12 proposed |
 
-## Stages 67 to 74: a second target, AWS
+## Stages 67 to 74 and 97: the host moves to AWS
 
-The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
-be put on Cloudflare: the first is a health product that must keep its data in Australia
-([ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
-built only after its own interview. The build starts after stage 66 lands.
+The host moves entirely from Cloudflare and Neon to AWS: a Node host on one EC2 box with Postgres
+beside it, S3 for files and a Lambda function as the sandbox
+([ADR 1310](adr/1310-one-target-aws.md), 2026-12-14, reversing [ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)'s
+two targets). The Cloudflare fleet is frozen at its release; each stage replaces a Workers part and
+deletes it. Stages 68 to 74 were revised as one move on 2026-12-14, and stage 97 does the cut-over.
+Each spec still needs the owner's agreement before it is built.
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 67 | Postgres, the only database | Postgres replaces D1 on every target, through Hyperdrive: one handle, one baseline and its migrations, the trigger rules ported with their codes, query SQL on a read-only role, search, a schema per client and the registry in one fleet database ([ADR 1101](adr/1101-postgres-the-only-database.md), [spec](stages/67-postgres.md)) | spec agreed (owner, 2026-12-08); the switch merged (PR #858), D1 deleted |
-| 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows of the platform's own in Postgres, on both targets (ADR 1101); files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (revised 2026-12-08) |
-| 69 | The Lambda sandbox | Pack and extension code in a Lambda function with no network, one call per run, reaching the host only through host modules; a spike on its latency first ([spec](stages/69-lambda-sandbox.md)) | spec proposed (2026-11-26) |
-| 70 | Deploying to AWS | The release as a container image; an OpenTofu module anyone can use; `cos deploy` to AWS; the registry of clients on Postgres ([spec](stages/70-deploy-to-aws.md)) | spec proposed (2026-11-26) |
-| 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES; the options for video ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec proposed (2026-11-26) |
-| 72 | The assistant on AWS | A thread's state in Postgres, live connections from the Node server, scheduled wake-ups, long jobs ([spec](stages/72-assistant-on-aws.md)) | spec proposed (2026-11-26) |
-| 73 | Connections on AWS | Gatekeepers off Durable Objects: mail, calendar, payments, text messages ([spec](stages/73-connections-on-aws.md)) | spec proposed (2026-11-26) |
-| 74 | Live screens | Screens several people watch at once update without a refresh, on both targets ([spec](stages/74-live-screens.md)) | spec proposed (2026-11-26) |
+| 68 | The host on Node | The app and the runner as Node processes (`web`, `worker`); our own queue, schedules and workflows in each client's schema; extension source, the Code Mode lease and the MCP OAuth store as rows; files on S3; rate limits in the process; tests on Node; the Workers parts deleted ([spec](stages/68-host-on-node.md)) | spec proposed (revised 2026-12-14) |
+| 69 | The Lambda sandbox | Pack code, extension code and Code Mode scripts in a Lambda function with no network but one path back to the host, a warm copy per client; a spike on its latency first; the builder's checks off Cloudflare Containers; Worker Loader deleted ([spec](stages/69-lambda-sandbox.md)) | spec proposed (revised 2026-12-14) |
+| 70 | Deploying to AWS | The release, the image and the deployment contract; `cos deploy` over SSM to one EC2 box; the OpenTofu module in the private repository; Postgres on the box with wal-g backups and a restore drill; client domains on CloudFront ([spec](stages/70-deploy-to-aws.md)) | spec proposed (revised 2026-12-14) |
+| 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES, with a client's own sending domain ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec proposed (revised 2026-12-14) |
+| 72 | The assistant on AWS | A thread as rows with a lock, sockets from the web process, agents as job slices, `/mcp` on the MCP SDK, voice through our own relay ([spec](stages/72-assistant-on-aws.md)) | spec proposed (revised 2026-12-14) |
+| 73 | Connections on AWS | A connections process, the only one holding provider credentials; gatekeepers as modules: payments, text messages, mail, calendar ([spec](stages/73-connections-on-aws.md)) | spec proposed (revised 2026-12-14) |
+| 74 | Live screens | `LiveRoom` moved onto Postgres NOTIFY and sockets in the web process; more staff screens made live ([spec](stages/74-live-screens.md)) | spec proposed (revised 2026-12-14) |
+| 97 | Live on AWS, and Cloudflare removed | The live fleet up on AWS, the gym installed again, its domain moved, the Cloudflare fleets and Neon shut down after the owner confirms, the Cloudflare code deleted ([spec](stages/97-live-on-aws.md)) | spec proposed (2026-12-14) |
 
 ### Dependencies
 
-- 67 needs stage 66. 68 needs 67. 69 needs 68. 70 needs 68 and 69.
-- 71 needs 68. 72 needs 68 and 71. 73 needs 68 and 69.
-- 74's Cloudflare half needs nothing here; its AWS half needs 68.
+- 68 needs 67. 69 needs 68. 70 needs 68 and 69. 71 needs 68 and 70.
+- 72, 73 and 74 need 68; 73 also needs 69. 97 needs 70 and 71; which of 72 to 74 it waits for is
+  an owner question in its spec.
 
 ## Later, for the platform
 
 Named so they are not forgotten, not staged:
 
-- **A client's own web app on AWS:** today it reaches the host through a Cloudflare binding; no
-  stage gives it an AWS home (stage 70's question 3).
 - **Realtime:** live records shared between people. Stage 74 gives named screens live updates;
   editing one record together is still not staged.
 - **Ghetto's existing app data** (programmes, workouts, chat) onto the platform.
