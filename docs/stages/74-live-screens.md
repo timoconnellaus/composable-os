@@ -23,7 +23,9 @@ Not built until the owner agrees it.
 > transaction naming only the kind of record, one `LISTEN` connection per process, sockets in the
 > web process. `LiveRoom` and the queue path from the runner are deleted, with no Cloudflare path
 > kept. It then makes the staff's Front desk and Class list live through the reads stage 83 built,
-> in place of the `ScreenSpec.live` this spec first proposed.
+> in place of the `ScreenSpec.live` this spec first proposed. The owner then put this stage
+> straight after stage 68, before stage 69 (ADR 1310 decision 27), so live screens are the first
+> part to come back after the switch to Node.
 
 ## Goal
 
@@ -78,6 +80,10 @@ alone, adds no sync product, and carries no record data on the live channel.
    one `LISTEN` connection.
 4. **The box** (ADR 1310 decision 11): each fleet has a web, a worker and a connections process
    on one box, Postgres on it.
+5. **This stage is built straight after stage 68** (ADR 1310 decision 27, 2026-12-14), before the
+   sandbox (69) and the deploy (70). The gap from the switch to Node until stages 72 and 73 land
+   (no assistant, builder chat or connections on Node) is accepted; live screens are not part of
+   it, because the gym's TV and the coach's live session use them.
 
 ## The design in one page
 
@@ -171,7 +177,10 @@ alone, adds no sync product, and carries no record data on the live channel.
 ## Dependencies
 
 Stage 83 step 1 (built). Stage 68 (the Node host, its pipeline on Postgres, the notices
-connection). Stage 69 for a sandboxed tool's writes (criterion 3).
+connection), and this stage is the next one built after it (decision 5). Not stage 69: a
+sandboxed tool's writes (criterion 3) are tested on stage 68's local sandbox (its step 10), since
+the host side of a tool's calls commits through the same pipeline whichever sandbox runs the code.
+Stage 70 puts this stage's web process on the box with the rest.
 
 ## Migrations and numbers
 
@@ -220,7 +229,7 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: stage 68 step 5, stage 68 step 8 — Announcing in the transaction: the `NOTIFY`, the kind; the runner's queue path deleted
 
-- **Step 2** — not built — needs: step 1 — The sockets in the web process; `LiveRoom` deleted
+- **Step 2** — not built — needs: step 1, stage 68 step 10 — The sockets in the web process; `LiveRoom` deleted
 
 - **Step 3** — not built — needs: step 2 — Staff screens: Front desk and Class list live
 

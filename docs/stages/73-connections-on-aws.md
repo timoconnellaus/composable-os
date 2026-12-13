@@ -28,7 +28,9 @@ Not built until the owner agrees it.
 > the only process that decrypts and holds provider credentials (decision 17). The old options (a)
 > and (b) and the question between them are gone. Each step moves a gatekeeper and deletes its
 > Worker; the last deletes the integration host's Durable Object. Residency (decision 10) answers
-> the old question 2: providers hold what they hold, and each is named to the client.
+> the old question 2: providers hold what they hold, and each is named to the client. The
+> owner's answer later the same day settles this revision's question on the gatekeepers no product
+> uses: they are deleted in this stage, not ported (decision 29).
 
 ## Goal
 
@@ -101,6 +103,10 @@ From [ADR 1310](../adr/1310-one-target-aws.md) (2026-12-14), the numbers being i
    mailbox is connection work after this stage.
 6. **Pack and extension code run in the Lambda sandbox** (18), whose one path back is to the host
    process that invoked it.
+7. **The gatekeepers no product uses are deleted in this stage, not ported** (29): Slack, Slack
+   posting, ZoomInfo, web search, the MCP gatekeeper, accounting, the booking system, and
+   Google's and Microsoft's services other than calendar. One comes back when a product needs it.
+   This was question 2 of this spec.
 
 ## The design in one page
 
@@ -175,13 +181,16 @@ do.
 Provider code moves into files with no Worker imports. Each move deletes the gatekeeper's Worker
 shell and configuration.
 
-### The gatekeepers that do not move
+### The gatekeepers that are deleted
 
 `slack`, `slack-post`, `zoominfo`, `websearch`, `mcp`, `accounting`, `booking-system`, and the
 vendored `google` and `microsoft` gatekeepers past their calendars (Gmail, Drive, Docs, Chat and
-BigQuery; Outlook mail, OneDrive and SharePoint) have no product on the fleet that uses them. They are deleted in the last step, with the vendored interface and kit and their
-UPSTREAMS.md entries (question 2). A later product that needs one ports it onto our interface from
-git history.
+BigQuery; Outlook mail, OneDrive and SharePoint) have no product on the fleet that uses them. The
+owner decided they are deleted in this stage, not ported (decision 29). They go in step 9, with
+their packages, their Worker configurations, the vendored interface and kit, and their
+UPSTREAMS.md entries. A later product that needs one ports it onto our interface from git history.
+Any pack, block, operation or doc page that names one of them is changed in the same step so
+nothing points at a deleted gatekeeper.
 
 ### What extension code sees
 
@@ -200,7 +209,7 @@ Settings, Connections, and prefers a provider's Australian region where it has o
 
 - Sending from a person's own Gmail or Microsoft 365 mailbox, and Gmail or Outlook mail sync:
   connection work after this stage.
-- Porting any gatekeeper listed as not moving.
+- Porting any gatekeeper listed as deleted.
 - Video (Stream), which is not a gatekeeper.
 - A client's own gatekeeper.
 
@@ -223,6 +232,8 @@ Settings, Connections, and prefers a provider's Australian region where it has o
 10. Nothing a moved gatekeeper stores leaves Sydney: checked by listing every store it writes.
 11. No gatekeeper has a Worker configuration, `IntegrationHost` and the vendored interface and kit
     are gone, and no source file outside tests imports `cloudflare:workers` for a connection.
+12. The packages of the gatekeepers no product uses are gone, UPSTREAMS.md no longer lists them,
+    and nothing in the repository names one as available.
 
 ## Dependencies
 
@@ -249,9 +260,11 @@ migrations in [`docs/parallel-work.md`](../parallel-work.md).
 6. **Outbound mail, then inbound mail;** the `email-send` and `email` Workers deleted. Criterion 5.
 7. **Host modules from the sandbox,** and the catalogue of what is offered. Criterion 8.
 8. **Calendar:** Google, then Microsoft. Criterion 6.
-9. **The rest deleted:** `IntegrationHost`, the gatekeepers that do not move, the vendored
-   interface and kit, `allow_irrevocable_stub_storage`; the region check, docs and the ADR.
-   Criteria 1, 10, 11.
+9. **The rest deleted:** `IntegrationHost`; the gatekeepers no product uses (decision 29: Slack,
+   Slack posting, ZoomInfo, web search, MCP, accounting, the booking system, and Google's and
+   Microsoft's services other than calendar), with their packages and UPSTREAMS.md entries; the
+   vendored interface and kit; `allow_irrevocable_stub_storage`; the region check, docs and the
+   ADR. Criteria 1, 10, 11, 12.
 
 Steps 4, 5 and 6 can run side by side after step 3.
 
@@ -276,12 +289,6 @@ Steps 4, 5 and 6 can run side by side after step 3.
    Australian number (a "stop" reply needs them); it holds messages in AWS and needs no outside
    key. Otherwise Twilio. Google calendar before Microsoft, unless the first trades client uses
    Microsoft 365.
-2. **Delete the gatekeepers no product uses** (Slack, Slack posting, ZoomInfo, web search, the MCP
-   gatekeeper, accounting, the booking system, and Google's and Microsoft's services other than
-   calendar)? Recommended:
-   yes, in step 9. They cannot run without Cloudflare, no client has them, and git keeps them for
-   the day a product needs one. Keeping them means keeping the vendored interface and kit, built
-   on Durable Objects, with nothing to run them.
 
 ## Status
 
@@ -304,4 +311,4 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 8** — not built — needs: step 2 — Calendar: Google, then Microsoft
 
-- **Step 9** — not built — needs: step 4, step 5, step 6, step 7, step 8 — The rest deleted; the region check, docs and the ADR
+- **Step 9** — not built — needs: step 4, step 5, step 6, step 7, step 8 — The rest deleted, the unused gatekeepers with it; the region check, docs and the ADR

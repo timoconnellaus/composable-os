@@ -249,9 +249,10 @@ Each spec still needs the owner's agreement before it is built.
 
 ### Dependencies
 
-- 68 needs 67. 69 needs 68. 70 needs 68 and 69. 71 needs 68 and 70.
-- 72, 73 and 74 need 68; 73 also needs 69. 97 needs 70 and 71; which of 72 to 74 it waits for is
-  an owner question in its spec.
+- 68 needs 67. 74 is built straight after 68. 69 needs 68. 70 needs 68 and 69. 71 needs 68 and 70.
+- 72 and 73 need 68; 73 also needs 69. 97 (the gym moves) needs 70, 71 and 74; 72 and 73 follow on
+  AWS, and stage 97's removal of the last Cloudflare code waits for them (ADR 1310 decisions 27
+  and 28).
 
 ## Later, for the platform
 

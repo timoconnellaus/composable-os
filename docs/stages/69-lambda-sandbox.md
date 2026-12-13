@@ -1,8 +1,8 @@
 # Stage 69: Pack and extension code in a Lambda sandbox
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md),
-[`CONTEXT.md`](../../CONTEXT.md), ADRs [1310](../adr/1310-one-target-aws.md) (decisions 18 to 21
-and 25), [1100](../adr/1100-two-targets-cloudflare-and-aws.md),
+[`CONTEXT.md`](../../CONTEXT.md), ADRs [1310](../adr/1310-one-target-aws.md) (decisions 18 to 21,
+25 and 26), [1100](../adr/1100-two-targets-cloudflare-and-aws.md),
 [0006](../adr/0006-dynamic-runtime-cloudflare-computer.md),
 [0025](../adr/0025-extension-authority-and-runtime.md),
 [0040](../adr/0040-extension-runtime-build.md), [0042](../adr/0042-code-mode.md),
@@ -26,7 +26,8 @@ Not built until the owner agrees it.
 > 11), not ECS tasks, so the function's one path back is to a host process on that box. The
 > owner's answers to the three questions of 2026-11-26 are decisions 6 to 8 below. Code Mode is
 > kept and runs in the same function (decision 20), and the builder's checks move from
-> Cloudflare Containers to a Fargate task per run (decision 21), which this stage builds as its
+> Cloudflare Containers to a second Lambda function built from the checks image, one invocation
+> per run (decision 26, which replaces decision 21's Fargate task), which this stage builds as its
 > last step.
 
 ## Goal
@@ -34,8 +35,8 @@ Not built until the owner agrees it.
 Pack code, extension code and Code Mode scripts run in a Lambda function that has no network but
 a door back to the host process that invoked it, one invocation per run, under today's contract:
 the same built modules, the same host modules, the same limits, the same run history and
-quarantine. The builder's checks, which run an extension's tests, run in a Fargate task per run
-with no route out. Worker Loader, the checker's Workers entry and the `cos-checks` Worker and its
+quarantine. The builder's checks, which run an extension's tests, run in a second Lambda function
+built from the checks image, one invocation per run, in the same subnets with no route out. Worker Loader, the checker's Workers entry and the `cos-checks` Worker and its
 container are deleted. The stage starts with a spike that measures whether Lambda is fast enough;
 nothing else is built on the function until it passes.
 
@@ -114,10 +115,16 @@ On 2026-12-14 (ADR 1310):
    question 3: option A below is accepted.
 9. **Code Mode is kept** (decision 20) and runs in the same function with the script as data. Its
    per-user lock is a Postgres lease; its limits are unchanged.
-10. **The builder's checks run as a Fargate task per run** in a subnet with no route out, torn
-    down after (decision 21). A container on the box was refused: it would share a kernel with
-    every client's database.
+10. **The builder's checks run in a microVM per run with no route out** (decision 21). A container
+    on the box was refused: it would share a kernel with every client's database.
 11. **Local development and tests run the sandbox in a child process** (decision 25).
+
+On 2026-12-14, answering this spec's question:
+
+12. **The checks run as a Lambda function built from the checks image,** in the sandbox subnets
+    with no route out, not as a Fargate task (decision 26, replacing decision 21's Fargate). A
+    task with no route out needed private ECR endpoints, about US$20 to 30 a month whether or not
+    a check ran; Lambda pulls its image outside the network, so the sandbox VPC has no endpoint.
 
 ## The design in one page
 
@@ -132,9 +139,10 @@ On 2026-12-14 (ADR 1310):
         the only reachable port     with the run's token    sandbox subnets, no route out
                      ▲
                      │ files in, answer out, with the run's token
-          ┌──────────┴───────────┐
-          │ checks task (Fargate)│  one per check run, torn down after
-          └──────────────────────┘
+          ┌──────────┴────────────┐
+          │ checks function       │  checks image, one invocation per check run,
+          │ (Lambda)              │  never reused for another run
+          └───────────────────────┘
 ```
 
 - **One function per fleet.** Its package is our entry and the SDK. Extension code is never
@@ -178,7 +186,7 @@ subnets with no route out. The question was how host calls cross.
     internet gateway, no NAT, no VPC endpoint.
   - Its security group allows egress only to the box's security group on that fleet's door
     ports. The box's security group allows those ports only from the fleet's sandbox security
-    group (the function and the checks task). Postgres, the CloudFront listener and the other
+    group (the sandbox function and the checks function). Postgres, the CloudFront listener and the other
     fleet's doors are closed to it.
   - The box keeps its public address for its own calls out (decision 11); the sandbox subnets
     never route through it.
@@ -186,8 +194,8 @@ subnets with no route out. The question was how host calls cross.
   a function with no route could still leak data through DNS lookups. Route 53 Resolver DNS
   Firewall is attached to a whole VPC, not to subnets, and the box needs names for its own calls
   out. So the sandbox subnets are in a VPC of their own, peered with the box's, and that VPC
-  blocks every name except the few the checks task needs to pull its image (below). The door is
-  reached by address. To be confirmed in the spike, from inside the function.
+  blocks every name. Both functions' images are pulled by Lambda outside the VPC, so nothing in
+  it needs a name. The door is reached by address. To be confirmed in the spike, from inside the function.
 - **The function's role** can write its logs and nothing else. Its credentials are visible to
   the code and reach no AWS endpoint, since none is routed.
 - **Plain HTTP** on this hop, inside the VPCs, with a token that dies with the run.
@@ -299,12 +307,14 @@ not change with the move:
   limit, and step 4 records which and why.
 - **Builds** (sucrase and the import rules) run in the host, as now.
 
-### The builder's checks in a Fargate task
+### The builder's checks in a Lambda function
 
 The checks run an extension's tests, which is running code we did not write, so they belong to
-this stage. They are its last step, because they reuse the door and the network rules.
+this stage. They are its last step, because they reuse the door and the network rules. They run
+in a second function per fleet, "the checks function", built from the checks image (decision
+26).
 
-- **Tests run in Node vitest inside the task,** with the SDK's host modules faked in memory
+- **Tests run in Node vitest inside the function,** with the SDK's host modules faked in memory
   (`createTestHost` in `@composable-os/sdk/testing`, which already fakes `ops`, automations and
   gatekeepers). workerd and the Workers vitest pool are removed (decision 25), so the extension
   test config every pack uses (`defineWorkersTestConfig` in `@composable-os/config/vitest`)
@@ -313,40 +323,43 @@ this stage. They are its last step, because they reuse the door and the network 
 - **ADR 1092's rule is restated, not dropped.** It said an extension's code never runs in Node,
   because the container's Node held the checks server. Now: an extension's code never runs in a
   host process, or in any process that holds a credential, a client's data or the host's
-  network. In the task it runs in Node inside a microVM of its own, with nothing to reach but
-  its own run's door.
-- **One task per run,** never shared between runs or clients. ADR 1092's job process, process
-  group, five-minute deadline, file rules (no dot-files, configs, `package.json` or `tsconfig`
-  from the extension) and read-only toolchain carry over into the task unchanged.
-- **Files in, answer out, through the door.** A task's start parameters are too small for an
-  extension's files, so the host starts the task (ECS `RunTask`) with the run's token and its door
-  address; the task fetches the files and the `declares` from the door and posts its answer
-  there. `declares` come from manifest evaluation in the function.
-- **The deadline.** The host stops the task (`StopTask`) at the run's deadline or when the
-  builder's turn ends, and the run answers as ADR 1092 says ("The checks took longer than 300 s
-  and were stopped"). The task is torn down either way.
-- **Its network** is the sandbox VPC's: no route out, security group egress only to the fleet's
-  doors. A Fargate task pulls its image over its own network interface, so the sandbox VPC needs
-  ECR interface endpoints (`ecr.api`, `ecr.dkr`) and an S3 gateway endpoint, and DNS Firewall
-  allows those names only. This is the one exception to "no endpoint" above. The task's security
-  group reaches the doors and those endpoints; the image is pulled with the execution role, which
-  the task's code never sees, and the task's own role has no permissions, so the code can reach an
-  endpoint but do nothing there. The function's security group still reaches only the doors.
+  network. In the checks function it runs in Node inside a microVM of its own, with nothing to
+  reach but its own run's door.
+- **One invocation per run, never reused for another.** The function is in tenant isolation mode
+  like the sandbox function, and the tenant id is the check run's id, so no execution environment
+  serves two runs or two clients. ADR 1092's job process, process group, five-minute deadline,
+  file rules (no dot-files, configs, `package.json` or `tsconfig` from the extension) and
+  read-only toolchain carry over into the function unchanged.
+- **Files in, answer out, through the door.** The host invokes the function with the run's token
+  and its door address; the function fetches the files and the `declares` from the door and posts
+  its answer there, as the sandbox function fetches modules. `declares` come from manifest
+  evaluation in the sandbox function.
+- **The deadline.** The job inside is killed at five minutes, as now. The function's own timeout
+  is that deadline plus a margin, the hard stop, since an invocation cannot be stopped from
+  outside. At the run's deadline, or when the builder's turn ends, the host stops waiting and
+  ends the token, so the run can post nothing more, and the run answers as ADR 1092 says ("The
+  checks took longer than 300 s and were stopped").
+- **Its network** is the sandbox VPC's, the same as the sandbox function's: no route out, no VPC
+  endpoint, no name resolution, security group egress only to the fleet's doors. Lambda pulls the
+  image outside the VPC. The function's role can write its logs and nothing else.
+- **Its limits** (15 minutes, up to 10 GB of memory and of `/tmp`) are above the checks' five
+  minutes. Its memory is chosen in the spike.
 - **The image** is built by the release from the tracked files, as ADR 1092 says, published to
-  GHCR (decision 24) and pulled into the account's ECR (stage 70's concern). The release's image
-  test keeps its checks: no internet, a read-only toolchain, a tested extension passes, a tool no
-  test names is refused, a test that fetches fails.
+  GHCR (decision 24) and copied into the account's ECR, where Lambda takes its images from
+  (stage 70's concern). The release's image test keeps its checks: no internet, a read-only
+  toolchain, a tested extension passes, a tool no test names is refused, a test that fetches
+  fails. The image gains the Lambda runtime interface client, so it runs as a function.
 - **What is deleted:** `cos-checks` (`apps/checks/src/worker.ts`, its `wrangler.jsonc`), the
   push to Cloudflare's registry (`checks-image-push`, `push-checks-image.ts`),
   `ensureContainers` and `containersUnavailable` in the deploy engine, the runner's
   `CHECKS_SANDBOX` binding and `keepChecksApart`. `COS_CHECKS_URL` stays for development.
-- **Without the task** (a deployment that does not declare one, or development without the local
-  server), the checks answer `not_run` and the dialog says so, as now.
+- **Without the checks function** (a deployment that does not declare one, or development
+  without the local server), the checks answer `not_run` and the dialog says so, as now.
 
 ### Local development and tests
 
 The same entry runs in stage 68's local sandbox: a child process per key, speaking the same
-invocation and door. The checks run as a child process too (the job the task runs), as
+invocation and door. The checks run as a child process too (the job the checks function runs), as
 `COS_CHECKS_URL` does today. Neither has network rules, and the Node entry refuses to start with
 them outside development and tests. The network boundary can only be proved deployed, so
 criterion 3 runs in an AWS account.
@@ -359,8 +372,8 @@ criterion 3 runs in an AWS account.
   nowhere else, and a door answers only the token of a run in progress in that process. What the
   run may do there is decided in the host, by `RunHost`. The boundary is the microVM and those
   network rules.
-- **An extension's tests** run in a Fargate task, a microVM of its own per run, in the same
-  network, torn down after.
+- **An extension's tests** run in the checks function, a microVM of its own per run, in the same
+  network, never reused for another run.
 - **Part of the boundary is configuration** in the private repository's OpenTofu module, and a
   wrong rule weakens it. A check run from inside the function on every deploy is how a
   deployment proves it.
@@ -370,9 +383,8 @@ criterion 3 runs in an AWS account.
 
 ## Out of scope
 
-- The function, the sandbox VPC, the peering, DNS Firewall, the endpoints, the ECS cluster and
-  task definition as shipped, the account's ECR copy of the checks image, and running the
-  boundary check on every deploy: stage [70](70-deploy-to-aws.md), in the private repository.
+- The two functions, the sandbox VPC, the peering, DNS Firewall, the account's ECR copy of the
+  checks image, and running the boundary check on every deploy: stage [70](70-deploy-to-aws.md), in the private repository.
   This stage writes the check and a throwaway configuration for the spike.
 - What `codemode:ai` and `codemode:<gatekeeper>` reach: stages
   [71](71-models-vectors-mail-on-aws.md) and [73](73-connections-on-aws.md). Until then they
@@ -386,7 +398,8 @@ criterion 3 runs in an AWS account.
 1. The spike's numbers and its verdict against decision 7's figures are recorded in this spec.
 2. The conformance suite's results, recorded on Worker Loader before it was deleted, are the same
    on the local sandbox and the deployed function.
-3. From inside the deployed function and from inside a checks task, each of these fails: a
+3. From inside the deployed sandbox function and from inside the checks function, each of these
+   fails: a
    connection to a public address, a lookup of a public name, a call to an AWS endpoint with the
    role's credentials, a connection to the box's public listener, to Postgres and to the other
    fleet's door, and a call to the door with no token, an ended run's token and another run's
@@ -403,14 +416,16 @@ criterion 3 runs in an AWS account.
    `concurrency_limit` (the Postgres lease), and the 101st host call, a result over 256 KB, a
    script past 30 seconds and a user over the rate limit are each refused as today.
 8. The type checker gives the issues recorded on Worker Loader for the SDK's test extensions.
-9. The builder's checks run in a Fargate task: a tested extension passes, a tool no test names is
-   refused, a test that fetches fails, a test that never ends is stopped at the deadline with its
-   issue, and the task is gone afterwards.
-10. Each fleet's host can invoke its own function and run its own checks task, and cannot invoke
-    the other fleet's, or create or change any function or task definition.
-11. Nothing of Worker Loader, the checker's Workers entry, `CodeModeGate`, `cos-checks` or its
+9. The builder's checks run in the checks function: a tested extension passes, a tool no test
+   names is refused, a test that fetches fails, a test that never ends is stopped at the deadline
+   with its issue, and a second check run, of the same client or another, never lands in the
+   first run's environment (a marker in `/tmp`).
+10. Each fleet's host can invoke its own two functions, and cannot invoke the other fleet's, or
+    create or change any function.
+11. The sandbox VPC has no VPC endpoint and no route out; both functions start without one.
+12. Nothing of Worker Loader, the checker's Workers entry, `CodeModeGate`, `cos-checks` or its
     container remains in the repository, and workerd runs no extension test.
-12. `docs/architecture.md`, `CONTEXT.md` and a new ADR carry the security statement, and ADRs
+13. `docs/architecture.md`, `CONTEXT.md` and a new ADR carry the security statement, and ADRs
     0006, 0025, 0042, 0043 and 1092 are amended with a dated note.
 
 ## Dependencies
@@ -421,7 +436,7 @@ criterion 3 runs in an AWS account.
 - The AWS account (ADR 1310 decision 9), in ap-southeast-2, for the spike. Its Lambda concurrent
   executions quota must be raised from a new account's default before reserved concurrency can
   be set.
-- The AWS SDK's Lambda and ECS clients.
+- The AWS SDK's Lambda client.
 
 ## Migrations and numbers
 
@@ -441,7 +456,8 @@ time and peak memory.
    - a manifest evaluation of new source, the type checker cold, and all 18 packs installed on a
      fresh client;
    - 20 tool calls at once;
-   - a Fargate task from `RunTask` to its first request at the door, with the checks image;
+   - the checks function, cold, from the invocation to its first request at the door, and a
+     whole check run of a pack's tests;
    - and it answers each "not verified" above and runs criterion 3's checks by hand.
 
    **Pass mark** (decision 7): the sandbox adds at most 100 ms to a warm tool call and 1.5
@@ -463,14 +479,14 @@ time and peak memory.
 5. **Limits and failure:** timeouts, throttling, memory, quarantine parity. Criteria 5 and 6.
 6. **Worker Loader deleted:** the Worker Loader implementation of the Sandbox port, the `LOADER`
    binding, `worker-code.ts`'s loader parts, the checker's Workers entry and whatever of
-   `CodeModeGate` stage 68 left. Criterion 11 for these.
+   `CodeModeGate` stage 68 left. Criterion 12 for these.
 7. **The boundary check** as a script a deployment can run from inside the function, and the
    conformance suite against the deployed function. Criteria 2, 3 and 10 for the function.
-8. **The checks in a Fargate task:** the Node test config for extensions, the job in the task,
-   files and answers through the door, `RunTask` and `StopTask` from the host; `cos-checks`, its
-   container and the deploy engine's Containers code deleted. Criteria 9, 3 and 10 for the task,
-   and 11.
-9. **Docs, the ADR and the amendments.** Criterion 12.
+8. **The checks in a Lambda function:** the Node test config for extensions, the checks image
+   as a function, the job in it, files and answers through the door, the invocation and the
+   deadline from the host; `cos-checks`, its container and the deploy engine's Containers code
+   deleted. Criteria 9, 3, 10 and 11 for the checks function, and 12.
+9. **Docs, the ADR and the amendments.** Criterion 13.
 
 ## Decided by this spec, open to override
 
@@ -484,9 +500,11 @@ time and peak memory.
   user's script shares their environment.
 - **The type checker runs in the function,** unless the spike shows its cold start above 3
   seconds; then in a worker thread of the host's worker process.
-- **An extension's tests run in Node in the checks task,** with the SDK's fake host modules; ADR
+- **An extension's tests run in Node in the checks function,** with the SDK's fake host modules; ADR
   1092's rule becomes "never in a host process".
-- **The checks task gets its files and posts its answer through the door,** not through S3.
+- **The checks function gets its files and posts its answer through the door,** not through S3
+  or the invocation's payload.
+- **A check run's tenant id is its run id,** so the checks function never reuses an environment.
 - **Plain HTTP on the door.** TLS there is a setting to add if a reviewer asks for it.
 - **`fetch` throws at once inside the function.**
 - **Only numbers are kept from a run's tail.**
@@ -494,26 +512,15 @@ time and peak memory.
 
 ## Questions for the owner
 
-1. **The checks task's network costs about US$20 a month per sandbox VPC. Is a Lambda function
-   from a container image acceptable in its place?** A Fargate task pulls its image through its
-   own network, so a task with no route out needs two ECR interface endpoints, about US$0.013 an
-   hour each in Sydney, whether or not a check runs. That is about two thirds of decision 11's
-   US$30, and twice that if staging and live each have their own sandbox VPC. A Lambda function
-   built from the same checks image (a second function, "the checks function") is pulled by
-   Lambda itself, outside the VPC, so it needs no endpoint and no name resolution, costs nothing
-   while idle, and starts in seconds where Fargate takes about 30. Its boundary is the same kind
-   of microVM, one invocation per run, in the same subnets with the same door. Its limits (15
-   minutes, 10 GB of memory and of `/tmp`) are above the checks' five-minute deadline. **Recommended:
-   the checks function on Lambda,** keeping everything else in decision 21 (one run per microVM,
-   no route out, nothing kept after). If you keep Fargate, the endpoints are a line in stage 70's
-   module and the spike measures the task's start.
+None open. The question of 2026-12-14 (the checks on Lambda or Fargate) is answered: decision 12
+above.
 
 ## Status
 
 Spec proposed (revised 2026-12-14). No build step is built yet. Each build step changes its own
 line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks task's start
+- **Step 1** — not built — needs: the AWS account — The spike: cold and warm latency, tenant isolation, the network checks, the checks function's start
 
 - **Step 2** — not built — needs: step 1, stage 68 step 10 — The entry for Node and the conformance suite, recorded on Worker Loader
 
@@ -527,6 +534,6 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 7** — not built — needs: step 4, step 5 — The boundary check and the suite against the deployed function
 
-- **Step 8** — not built — needs: step 3, stage 68 step 11 — The checks in a Fargate task; cos-checks and its container deleted
+- **Step 8** — not built — needs: step 3, stage 68 step 11 — The checks in a Lambda function; cos-checks and its container deleted
 
 - **Step 9** — not built — needs: step 6, step 7, step 8 — Docs, the ADR and the amendments

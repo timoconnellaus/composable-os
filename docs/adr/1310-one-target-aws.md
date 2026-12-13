@@ -141,6 +141,26 @@ The owner's, in the interview of 2026-12-14. The numbers in brackets are the pla
 25. **Tests run in Node against a real Postgres.** workerd and the Workers test pool are removed.
     Local development is Node and Postgres in Docker, with the sandbox run in a child process. [21]
 
+## Amended 2026-12-14: the owner's answers to the revised specs
+
+The same day, after stages 68 to 74 and 97 were written, the owner answered what they raised:
+
+26. **The builder's checks run as a Lambda function built from the checks image,** in subnets with
+    no route out, not as a Fargate task. Fargate would need private ECR endpoints (about US$20 to
+    30 a month); Lambda pulls its image outside the network. This replaces decision 21's Fargate.
+27. **Stage 74 (live screens) is built straight after stage 68.** The gap from the switch to Node
+    until stages 72 and 73 land (no assistant, builder chat or connections on Node) is accepted.
+28. **The gym moves to AWS after stage 71** (mail and models), before stages 72 and 73.
+29. **The gatekeepers no product uses** (Slack, ZoomInfo, web search, MCP, accounting, booking
+    system, and the Google and Microsoft services other than calendar) are deleted in stage 73,
+    not ported. One comes back when a product needs it.
+30. **A client repository's `cos deploy` to Cloudflare and the single-client install** are
+    deleted in stage 97. The AWS deploy is the only one.
+31. **The box starts as a t4g.small.** Stage 70's spike measures its memory; it moves up if needed.
+32. **The Cloudflare fleets' Neon projects are deleted with no copy** when they are shut down.
+33. **The live fleet is left down.** It stopped on 2026-12-13 when Neon's free allowance ran out,
+    and no one is using it. Neon is not upgraded; the gym is set up again on the AWS fleet.
+
 ## Consequences
 
 - **Stages 68 to 74 are revised as one move,** and stage 97 added for the cut-over. Their
@@ -153,9 +173,8 @@ The owner's, in the interview of 2026-12-14. The numbers in brackets are the pla
 - **The platform stops being a "Deploy to Cloudflare" product.** A person hosting it themselves
   needs a box with Postgres and an AWS account for the sandbox. What the site says changes when
   something is built (`apps/marketing/SITE.md`), not before.
-- **There is no fleet in between.** From the freeze until stage 97, the gym runs on the frozen
-  Cloudflare release and Neon. The Neon quota of 2026-12-13 can happen again in that time; the
-  remedy is the fix of #915 and, if needed, a paid Neon month, not a release.
+- **There is no fleet in between.** The live fleet is down from 2026-12-13 until stage 97
+  (decision 33). The gym runs on its current system until then.
 - **One box is a single point of failure.** It is chosen for cost while there is one client.
   The way out is in the module (Fargate tasks, RDS, a load balancer) and needs no code change.
 - **The sandbox stays a network call.** Every pack tool pays the wait in decision 19, which is the

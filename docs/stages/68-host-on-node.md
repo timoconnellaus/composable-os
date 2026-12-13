@@ -23,7 +23,7 @@ files, `apps/runner/src/index.ts`, `runner.ts`, `rpc.ts`, `deployment-env.ts`,
 `client-bindings.ts`, `client-draft.ts`, `packages/config/vitest.ts` and `scripts/postgres.mjs`.
 
 Status: **spec proposed (revised 2026-12-14 for one target, ADR 1310; first proposed 2026-11-26)**.
-Not agreed: it is built only after the owner answers the questions at its end and agrees the spec.
+Not agreed: it is built only after the owner agrees the spec.
 
 > Revised 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md)). The 2026-12-08 revision kept two
 > targets: every part had a Cloudflare implementation and a Node one behind a seam, Cloudflare kept
@@ -37,7 +37,9 @@ Not agreed: it is built only after the owner answers the questions at its end an
 > own queue, extension source as rows, and the Code Mode lock and the MCP OAuth store on Postgres.
 > The old questions on what wakes work on Cloudflare and on building beside or after are gone with
 > the second target. Kept from 2026-12-08: the jobs, the schedule list, the workflow engine,
-> extension source as rows and the local sandbox.
+> extension source as rows and the local sandbox. Later the same day the owner answered this
+> revision's one question: the gap after the switch is accepted, and stage 74 (live screens) is
+> built straight after this stage (ADR 1310 decision 27; decision 12 below).
 
 ## Goal
 
@@ -155,8 +157,9 @@ On 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md); the numbers are the AD
 2. **The Cloudflare fleet is frozen** (2). Each pull request swaps a Workers piece for its Node
    version and deletes the old one. No seam keeps two implementations; no Cloudflare half is built.
    Nothing is deployed to the Cloudflare fleet from `main` again.
-3. **This stage comes first** (4): then the sandbox (69), the box and the deploy (70), mail and
-   models (71), the assistant, connections and live screens (72 to 74), and the cut-over (97).
+3. **This stage comes first** (4): then live screens (74, decision 27), the sandbox (69), the box
+   and the deploy (70), mail and models (71), the assistant and connections (72 and 73), and the
+   cut-over (97).
 4. **One box per account, each fleet its own prefix,** with its own database and bucket (9, 11).
    Each fleet runs a `web` process, a `worker` process and a `connections` process (11, 17).
 5. **Queued work, schedules and workflow runs live in the client's own schema, on a queue of our
@@ -173,6 +176,11 @@ On 2026-12-14 ([ADR 1310](../adr/1310-one-target-aws.md); the numbers are the AD
     Local development is Node and Postgres in Docker, with the sandbox in a child process (25).
 11. **The gym is installed again on AWS,** not copied (8). Nothing is carried from the Workers'
     Durable Objects, queues or Workflows.
+12. **The gap after the switch is accepted, and stage 74 is built straight after this stage**
+    (27). From the switch until stages 71 to 73 land, `pnpm dev` has no models or mail, no
+    assistant or builder chat and no connections: the Node host answers "not configured" for them
+    and their end-to-end specs are skipped. Live screens come back first, with stage 74, because
+    the gym's TV and the coach's live session use them. This was this spec's question 1 (option b).
 
 Standing from earlier decisions: a schema per client in one database, and no table gains a client
 column (ADR 1101 decision 2); a unit of work is one transaction holding its client's lock (ADR
@@ -207,7 +215,7 @@ column (ADR 1101 decision 2); a unit of work is one transaction holding its clie
   minute tick catches anything a notice missed.
 - **What runs in the Workers runtime after this stage** is only what stages 72 to 74 replace (the
   assistant, the builder chat, connections and the gatekeepers, the live room), kept in the tree
-  and not run by the Node host (question 1).
+  and not run by the Node host (decision 12 above; the live room goes first, in stage 74).
 
 ## The model
 
@@ -596,7 +604,7 @@ Stage [67](67-postgres.md), built: Postgres, the client's schema, the unit of wo
 error mapper, the local Postgres. Stage [66](66-one-host-many-clients.md) as built, for the
 client's environment and its entries. The owner's agreement on this spec. New packages: the AWS
 SDK's S3 client, and a Node adapter for TanStack Start if step 1 needs one. Stages 69 to 74 need
-this stage.
+this stage; stage 74 is the next one built (decision 12).
 
 ## Migrations and numbers
 
@@ -672,24 +680,13 @@ after step 7 on the switch branch.
 
 ## Questions for the owner
 
-1. **From the switch until stages 71 to 74, `pnpm dev` has no models or mail, no assistant or
-   builder chat, no connections and no live screens.** Before the switch they run locally on
-   Workers; after it the Node host answers "not configured" for them and their end-to-end specs
-   are skipped. The gym's TV and the coach's live session use live screens (stage 83).
-   - (a) Accept the gap, with stages 69 to 74 in ADR 1310's order. Screen work on those parts waits
-     for their stage.
-   - (b) Accept it, and build stage 74 (live screens) straight after this stage, before 69. It needs
-     only the notices helper built here, and it brings back the gym's TV first.
-   - (c) Hold the switch on its branch until stages 72 to 74 are ready on it too. No gap, but one
-     branch carries four stages and drifts from `main` for weeks.
-   **Recommended: (b).** The fleet is frozen, so the gap touches local work only, and live screens
-   are what the gym's screens lean on most. Stage 74 is small once NOTIFY is in place. Models and
-   mail (71) and the assistant (72) can follow in ADR 1310's order.
+None open. The question of 2026-12-14 (the gap after the switch) is answered: decision 12
+above.
 
 ## Status
 
 Spec proposed (revised 2026-12-14 for one target; first proposed 2026-11-26). Not agreed: no step
-is buildable until the owner answers the question above and agrees the spec. No build step is built
+is buildable until the owner agrees the spec. No build step is built
 yet. Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — needs: the owner's agreement on the spec — Prove the app on Node

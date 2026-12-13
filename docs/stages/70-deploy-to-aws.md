@@ -28,6 +28,9 @@ Not built until the owner agrees it.
 > EC2 box for staging and live with Postgres on it, CloudFront in front, about US$30 a month for
 > both, and the OpenTofu kept only in the private product repository. The four questions of the
 > first proposal are answered by ADR 1310 and removed (see "Questions answered by ADR 1310").
+> The owner's answers later the same day (ADR 1310 decisions 26 to 33) settle two questions of
+> this revision: the builder's checks run as a Lambda function, built in stage 69 (decision 26),
+> and the box starts as a t4g.small (decision 31).
 
 ## Goal
 
@@ -95,9 +98,10 @@ From ADR 1310 (2026-12-14), which replaces the table of 2026-11-26. The numbers 
 | 12 | Accepted: a deploy restarts a container (a few seconds); if the box dies the fleets are down for minutes while a new one starts and restores; staging shares the box's CPU with live; losing the Sydney region is not covered |
 | 13 | Postgres's write-ahead log archived to S3 continuously (wal-g), a base backup nightly, a plain `pg_dump` nightly kept 30 days; the bucket versioned and in Sydney only; a restore onto a fresh box is part of this stage's acceptance |
 | 18 | Pack code, extension code and Code Mode scripts run in a Lambda function with no network, one call per run (stage 69) |
-| 21 | The builder's checks run as a Fargate task per run, in a subnet with no route out |
+| 26 | The builder's checks run as a Lambda function built from the checks image, in subnets with no route out, not as a Fargate task (replacing decision 21's Fargate). Stage 69 builds it; this stage's module and deploy put it in the account |
 | 24 | The host image is built by the release and published to GHCR; the box pulls it. `cos deploy` reaches the box through SSM Run Command: no SSH and no open port |
 | 25 | Tests run in Node against a real Postgres; local development is Node and Postgres in Docker |
+| 31 | The box starts as a t4g.small. Step 1 measures its memory; it moves up if needed |
 
 ## The design in one page
 
@@ -111,7 +115,8 @@ From ADR 1310 (2026-12-14), which replaces the table of 2026-11-26. The numbers 
    2 preflight                                            ▼
    3 SSM: pull the image by digest      ┌──────── ap-southeast-2, one account ────────────┐
    4 SSM: operator container: migrate   │ CloudFront (one per fleet, VPC origin)           │
-   5 Lambda: publish the sandbox         │   │ fleet's port only                            │
+   5 Lambda: publish the sandbox and     │   │ fleet's port only                            │
+     the checks function                 │   │                                              │
    6 SSM: write the fleet's units,       │   ▼                                              │
         restart web, worker, connections │ the box (t4g.small, public address for calls out)│
    7 smoke check through CloudFront;     │  staging: web · worker · connections · Postgres  │
@@ -137,11 +142,14 @@ From ADR 1310 (2026-12-14), which replaces the table of 2026-11-26. The numbers 
   commit as the rest of the release, with a pinned base image. It is pushed to GHCR and named in
   the manifest by digest; `cos` deploys only the digest a verified manifest names.
 - **The sandbox function's package** (stage 69): a zip, named in the manifest by its SHA-256.
+- **The checks image** (stage 69, ADR 1092), pushed to GHCR and named in the manifest by digest,
+  `linux/arm64` only. Lambda takes images only from ECR in its own account, so the deploy copies
+  it there (below).
 - **`cos`** with the AWS engine (below), published to npm as today.
 - **The manifest** gains `image` (registry, repository and digest for each architecture),
-  `sandbox` (file and hash), and `contract`, the lowest deployment contract number the release runs
-  on. `SHA256SUMS` covers the manifest and the zip; the image is covered by its digest in the
-  manifest. A public release keeps its provenance attestation; a private repository's release is
+  `sandbox` (file and hash), `checks` (the checks image's digest), and `contract`, the lowest
+  deployment contract number the release runs on. `SHA256SUMS` covers the manifest and the zip;
+  the images are covered by their digests in the manifest. A public release keeps its provenance attestation; a private repository's release is
   checked by checksums only (ADR 1180 decision 10). No new trust path.
 - **The contract** (below), as a document and a JSON Schema.
 
@@ -168,7 +176,7 @@ output against it.
   files bucket and backup bucket; the sandbox function's name and the security group its runs use;
   the CloudFront distribution and its domain; the parameter path under which the fleet's secrets
   live (`/<name>/secret/…`); the GHCR repository and the parameter holding its read token; the log
-  group; and the checks' task definition, cluster and subnet (step 8).
+  group; and the checks function's name and its ECR repository.
 - **What the box must provide:** Docker; the SSM agent, with the box registered as a managed
   instance; a Postgres server for each fleet reachable from that fleet's containers on the port the
   parameter names, with an administrative role whose password is in `/<name>/secret/postgres`;
@@ -178,11 +186,12 @@ output against it.
 - **What the deployer role must be allowed:** `ssm:SendCommand` on the box with the AWS-RunShellScript
   document, and reading the command's output; reading and writing `/<name>/*` parameters; Lambda
   `UpdateFunctionCode` and `PublishVersion` on the fleet's sandbox function; CloudFront distribution
-  tenants (or distributions, step 1) under the fleet's prefix; `ecs:RunTask` on the checks' task
-  definition. Nothing else.
+  tenants (or distributions, step 1) under the fleet's prefix; pushing to the fleet's checks ECR
+  repository, and `UpdateFunctionCode` and `PublishVersion` on the fleet's checks function.
+  Nothing else.
 - **What the host's processes are allowed,** through the fleet's role: the fleet's files bucket,
-  invoking the fleet's sandbox function, the fleet's log group, and what stage 71 adds (SES,
-  Bedrock). Never Secrets Manager, SSM or another fleet's anything.
+  invoking the fleet's sandbox function and checks function, the fleet's log group, and what
+  stage 71 adds (SES, Bedrock). Never Secrets Manager, SSM or another fleet's anything.
 
 ### The shape the module builds (for the private repository)
 
@@ -191,14 +200,14 @@ listed here so the two stay one design.
 
 | Part | What |
 | --- | --- |
-| Network | One VPC for the box, one zone. A public subnet for the box (its own address carries calls out: GHCR, SSM, AWS APIs, providers). A subnet with no route out for the sandbox function and one for the checks. An S3 gateway endpoint (free) |
+| Network | One VPC for the box, one zone. A public subnet for the box (its own address carries calls out: GHCR, SSM, AWS APIs, providers). An S3 gateway endpoint (free). Peered with it, stage 69's sandbox VPC: subnets with no route out and no VPC endpoint, for the sandbox function and the checks function, with DNS Firewall blocking every name |
 | The box | One t4g.small, Amazon Linux 2023, gp3 root volume and a separate gp3 data volume for Postgres. Security group: inbound only from CloudFront's VPC origin, only on the fleets' web ports. Instance metadata v2 with a hop limit of 1, so a container cannot read the box's own credentials. EC2 auto recovery on |
 | Postgres | A Postgres 17 server per fleet, as a container on the box, its data on the data volume, listening only on the fleet's container network. One database per fleet, a schema per client (ADR 1101 decision 2) |
 | Backups | wal-g pushes each fleet's WAL to that fleet's backup bucket continuously and a base backup nightly; a nightly `pg_dump` of each fleet's database goes to the same bucket. Buckets versioned, encrypted, Sydney only; dumps expire after 30 days, base backups and WAL after 14 |
 | Entry | A CloudFront distribution per fleet with a VPC origin to the box on that fleet's web port, HTTPS only, caching off for everything but the hashed static assets, a certificate for `*.<fleet domain>` and the apex. Client domains as below |
 | Files | A bucket per fleet: no public access, encrypted, versioned, old versions removed after 30 days |
 | Sandbox | Stage 69's function per fleet, in the subnet with no route out, with a security group whose one rule reaches the box's sandbox door, and a role that can only write its log |
-| Checks | Decision 21 (step 8, and question 1) |
+| Checks | Stage 69's checks function per fleet (decision 26): built from the checks image in a private ECR repository per fleet, in the sandbox subnets with the sandbox's security group, its timeout the checks' five minutes plus a margin, a role that can only write its log. No VPC endpoint: Lambda pulls the image outside the network |
 | Secrets | SSM SecureString parameters under `/<name>/secret/`, with AWS's own key. No customer-managed KMS key by default (US$1 a month each). The fleet's keys file (`cos fleet keys`) is one of them |
 | Watching | A log group per fleet, kept 30 days. Alarms to one SNS topic by email: the box's status check, the data volume over 80 %, CloudFront 5xx rate, a base backup or a dump older than 26 hours |
 | Access | Per fleet: a deployer role (the contract's list, usable by the private repository's workflows through GitHub's OIDC) and a host role. The box's own role: SSM, pulling the token parameter, assuming each fleet's host role. Nothing else |
@@ -211,7 +220,7 @@ every 45 minutes and writes the credentials to `/srv/cos/<name>/aws/credentials.
 `cos` mounts that file read-only into the fleet's containers and points the SDK at it through
 `credential_process`. So staging's processes hold staging's role and nothing of live's. Root on the
 box holds both: the box is one trust domain, and that is part of decision 12's accepted risk. ECS
-on the same box would give each process its own role without this unit; it is question 2.
+on the same box would give each process its own role without this unit; it is question 1.
 
 ### The deploy
 
@@ -232,9 +241,10 @@ when it lands (decision 2): the frozen Cloudflare fleet keeps the CLI of its own
      first, then each client's schema, each client's set in one transaction under that client's
      lock (stage 67). A failure rolls that client back, stops the deploy, and leaves the running
      processes as they were.
-  5. Lambda: upload the sandbox zip and publish a version. The host is started with that version
-     number in its settings, so old and new host code each call the sandbox they were built with;
-     no alias is moved.
+  5. Lambda: upload the sandbox zip and publish a version. Copy the checks image by digest from
+     GHCR into the fleet's ECR repository, point the checks function at it and publish a version.
+     The host is started with both version numbers in its settings, so old and new host code each
+     call the functions they were built with; no alias is moved.
   6. SSM: write the fleet's unit files and environment file (0600) under `/srv/cos/<name>/`, from
      the release's process list and the secrets under `/<name>/secret/`, then restart `web`,
      `worker` and `connections`. The few seconds this takes is decision 12's accepted blip; the
@@ -335,11 +345,13 @@ the first month's bill.
 | The box's public IPv4 address | 3.65 |
 | S3: files, backups, dumps, state | about 1 to 2 |
 | CloudWatch Logs and alarms | about 2 to 3 |
+| ECR: the checks image, a few versions kept | under 0.50 |
 | CloudFront, Lambda, SSM | within their free allowances at today's use |
 | **Total** | **about 27 to 29** |
 
-Memory is the tight part: 2 GB for six Node processes and two Postgres servers. Step 1 measures it;
-if it does not fit, the next size (t4g.medium, 4 GB) adds about US$15.
+Memory is the tight part: 2 GB for six Node processes and two Postgres servers. The box starts as a
+t4g.small (decision 31). Step 1 measures its memory; if it does not fit, the next size
+(t4g.medium, 4 GB) adds about US$15, and step 1 records the move.
 
 ### CI
 
@@ -362,11 +374,20 @@ The first proposal's four questions, and where each is settled:
    own domain through CloudFront ("The client's web app on AWS" above).
 4. **The cost floor:** about US$30 a month for both fleets (decision 11; "Cost" above).
 
+Two questions of this revision, answered on 2026-12-14:
+
+5. **The builder's checks, Fargate or Lambda:** a Lambda function built from the checks image,
+   with no route out (decision 26). Stage 69 step 8 builds it; this stage puts it in the module
+   and the deploy. No ECR VPC endpoints are needed.
+6. **The box's size:** a t4g.small to start; step 1 measures its memory and it moves up if needed
+   (decision 31).
+
 ## Out of scope
 
 - A single-client install (`cos install`, `npm create composable-os`) and a client repository's
-  `cos deploy` to an account of its own: with one target, both go with the Cloudflare engine. What a
-  client repository's deploy does against a fleet is stage 97's to settle.
+  `cos deploy` to an account of its own: with one target, both go with the Cloudflare engine, and
+  stage 97 deletes them (decision 30). What a client repository's deploy does against a fleet is a
+  later stage.
 - The in-app self-updater. Settings shows the version; upgrades are `cos`.
 - Mail, models and search by meaning (stage 71). Until it lands, staging sends no mail: staff sign
   in with a password or the first-admin token.
@@ -447,13 +468,14 @@ here.
    the credentials unit, the backup units, alarms. Staging goes up: acceptance 3, 4, 5, 9, 10.
 7. **Client domains:** the tenant per domain, `cos client hostname add`, the front rules in the web
    process, `apps/front` deleted.
-8. **The builder's checks** as question 1 settles, with `apps/checks` and `push-checks-image.ts`
-   deleted.
+8. **Moved to stage 69 step 8.** The builder's checks are built there as a Lambda function
+   (decision 26), with `cos-checks` and its container deleted. This stage keeps only the checks
+   function in the module (step 6) and in the deploy (step 4).
 9. **Backups and the restore drill** (private): the runbook, the drill on staging, its time
    recorded.
 10. **Docs, the skill and the site.**
 
-Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 and 8 after 4.
+Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 after 4.
 
 ## Decided by this spec, open to override
 
@@ -479,22 +501,14 @@ Steps 2 and 3 can run side by side; 6 after 1 and 3; 7 and 8 after 4.
 
 ## Questions for the owner
 
-1. **The builder's checks: Fargate or a Lambda function?** Decision 21 chose a Fargate task in a
-   subnet with no route out. A task with no route out can pull its image only through ECR's VPC
-   endpoints (the ECR API, the registry and logs: about US$9 a month each in Sydney, so US$20 to
-   US$30), close to the whole budget again. The same image
-   run as a Lambda function from an image (up to 15 minutes, 10 GB of memory), with no network like
-   the sandbox, needs no endpoint and costs cents a run; its boundary is the same microVM as the
-   sandbox's. **Recommended: a Lambda function.** If a business's checks need more than 15 minutes,
-   Fargate with the endpoints stays the way out.
-2. **The containers on the box: plain Docker driven by SSM, or ECS on the box?** Decision 24 chose
+1. **The containers on the box: plain Docker driven by SSM, or ECS on the box?** Decision 24 chose
    SSM Run Command. With plain Docker, each fleet's AWS role reaches its processes through a small
    unit of our own (above). ECS with the box as its only instance costs nothing more, gives each
    process its own role, injects secrets at start and runs the operator container as a task; the
    deploy would then call ECS's API instead of sending shell commands, still with no SSH and no open
    port. **Recommended: keep SSM and plain Docker** as decided: fewer moving parts on one box, and
    the credentials unit is small. Say if ECS is preferred.
-3. **Which certificate shape for client domains?** CloudFront's multi-tenant distributions (a
+2. **Which certificate shape for client domains?** CloudFront's multi-tenant distributions (a
    tenant and a managed certificate per domain) are the fit; a distribution per domain is the
    fallback. **Recommended: tenants,** if step 1 confirms them.
 
@@ -518,7 +532,7 @@ line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 7** — not built — needs: step 4, step 6 — Client domains: tenants, `cos client hostname add`, the front rules in the web process
 
-- **Step 8** — not built — needs: step 4, the owner's answer to question 1 — The builder's checks off Cloudflare Containers
+- **Step 8** — superseded — by stage 69 step 8 (ADR 1310 decision 26) — The builder's checks off Cloudflare Containers
 
 - **Step 9** — not built — needs: step 6 — Backups and the restore drill (private)
 
