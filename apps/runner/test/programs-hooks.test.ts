@@ -240,6 +240,12 @@ describe("the hooks against the host", () => {
     // the builder's and the bank's: a coach builds client programs and adds to the bank.
     expect(Object.keys(hooks.hooks).sort()).toEqual(
       [
+        // The class program builder's (stage 93 step 21): "Create" adds to the bank, saved
+        // warm-ups, a phase renamed, and a series' session number (each still the host's to refuse).
+        "useAddToBank",
+        "useSavePhase",
+        "useSetSeriesSession",
+        "useWarmups",
         "useAssign",
         "useBank",
         "useBankAccess",

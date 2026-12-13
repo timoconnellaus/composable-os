@@ -42,6 +42,8 @@ export function setsLine(sets: readonly SetTarget[]): string {
     if (set.kind === "reps")
       parts.push(set.repsMax ? `${set.reps}–${set.repsMax} reps` : `${set.reps} reps`);
     else if (set.kind === "time") parts.push(`${set.seconds} sec`);
+    else if (set.kind === "distance") parts.push(`${set.metres} m`);
+    else if (set.kind === "max") parts.push(set.of === "time" ? "max time" : "max reps");
     else
       parts.push(set.holds ? `${set.holds} × ${set.seconds} sec hold` : `${set.seconds} sec hold`);
     if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;

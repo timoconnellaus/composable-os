@@ -17,12 +17,16 @@ export function blockNote(block: Block): string {
 
 /** A session's tab: a class's is its day, one person's is its number in the week. */
 export function sessionTab(session: Session, index: number, forClass: boolean): string {
-  return forClass ? dayName(session.day) : t("gym.programs.sessionN", { n: index + 1 });
+  return forClass && session.day
+    ? dayName(session.day)
+    : t("gym.programs.sessionN", { n: index + 1 });
 }
 
 /** The days a week's sessions fall on, as a line: `Mon, Wed and Fri`. */
 export function daysLine(sessions: readonly Session[]): string {
-  const days = [...new Set(sessions.map((s) => s.day))].sort((a, b) => a - b);
+  const days = [
+    ...new Set(sessions.map((s) => s.day).filter((d): d is number => d !== undefined)),
+  ].sort((a, b) => a - b);
   const names = days.map((day) => dayName(day, true));
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;

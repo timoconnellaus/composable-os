@@ -21,10 +21,18 @@
 import { defineExtension } from "@composable-os/sdk";
 import { programsDashboards } from "./dashboards.ts";
 import { EXERCISE_OPTIONS } from "./exercise-options.ts";
-import { LAYOUT_SCHEMA, PROGRESSION_LEVELS_SCHEMA, SESSION_PLAN_SCHEMA } from "./layout.ts";
+import {
+  LAYOUT_SCHEMA,
+  PROGRESSION_LEVELS_SCHEMA,
+  SESSION_PLAN_SCHEMA,
+  WARMUP_SCHEMA,
+} from "./layout.ts";
+import { PHASE_COLOUR_OPTIONS, PHASE_SEEDS } from "./timetable.ts";
 import {
   assign,
   bankUsage,
+  classMove,
+  classQueue,
   classToday,
   draft,
   exercisesUpsert,
@@ -37,6 +45,8 @@ import {
   logAdd,
   logRemove,
   logUpdate,
+  phaseDelete,
+  phaseList,
   programCopy,
   programGet,
   programSave,
@@ -96,9 +106,29 @@ export default defineExtension({
   requires: ["bookings"],
   permissions: {
     // person.get: the name an assignment is titled with. bookings.classtype: the class type a
-    // class program is assigned to, its name on the assignment.
-    read: ["person", "bookings.classtype"],
+    // class program is assigned to, its name on the assignment. bookings.series: the weekly
+    // classes of a class type and the session number each runs (Programs' own field on it, stage
+    // 93 step 20); written only by the one-off move (`classMove`), which sets that number.
+    read: ["person", "bookings.classtype", "bookings.series"],
+    write: ["bookings.series"],
     modules: ["ops", "ai"],
+  },
+  // The session number each weekly class runs of its class type's current program (stage 93 step
+  // 20, ADR 1290). Programs' own field on Bookings' series: absent where Programs is not
+  // installed, and Bookings never reads it.
+  fields: {
+    "bookings.series": {
+      sessionNumber: {
+        type: "number",
+        label: "Program session",
+        min: 1,
+        max: 14,
+        step: 1,
+        description:
+          "The session of its class type's program this class runs each week: 1, 2, 3. Empty " +
+          "runs session 1. A number the week does not have runs no session.",
+      },
+    },
   },
   objects: {
     exercise: {
@@ -357,6 +387,16 @@ export default defineExtension({
         startDate: { type: "date", label: "Starts", required: true },
         endDate: { type: "date", label: "Ends" },
         sessionCount: { type: "number", label: "Sessions", readOnly: true, min: 0, step: 1 },
+        // A class program from a start week (stage 93 step 20, ADR 1290): one of its class type's
+        // queue, each class running the session its series names; not dated by weekday.
+        weekly: {
+          type: "boolean",
+          label: "Runs by session number",
+          readOnly: true,
+          description:
+            "A class program in its class type's queue: each weekly class runs the session its " +
+            "timetable line names, from the start week until the next program starts.",
+        },
         // An online program's (stage 93 step 19): its sessions are done in order on any day, and
         // how a person's starting level is set, as the assigned version had it.
         numbered: { type: "boolean", label: "Done in order", readOnly: true },
@@ -419,11 +459,21 @@ export default defineExtension({
           "state",
           "numbered",
           "startLevel",
+          "weekly",
         ],
         write: [],
       },
       signedIn: {
-        read: ["title", "programVersion", "kind", "classType", "startDate", "endDate", "state"],
+        read: [
+          "title",
+          "programVersion",
+          "kind",
+          "classType",
+          "startDate",
+          "endDate",
+          "state",
+          "weekly",
+        ],
         when: { field: "kind", in: ["class"] },
       },
       timelineLinks: ["person"],
@@ -477,8 +527,17 @@ export default defineExtension({
         },
         date: { type: "date", label: "Date", required: true },
         week: { type: "number", label: "Week", readOnly: true, min: 1, max: 52, step: 1 },
-        // Session 1, 2, 3 of the assignment, in order (decisions 33 and 38).
+        // Session 1, 2, 3 of the assignment, in order (decisions 33 and 38); of its week, for a
+        // class program in the queue (`weekly`, stage 93 step 20).
         number: { type: "number", label: "Session", readOnly: true, min: 1, step: 1 },
+        weekly: {
+          type: "boolean",
+          label: "Run at every class of its week",
+          readOnly: true,
+          description:
+            "A queued class program's session: dated by its week's first day, run on any day of " +
+            "that week by the classes whose series names its number.",
+        },
         day: {
           type: "number",
           label: "Day of the week",
@@ -562,6 +621,7 @@ export default defineExtension({
           "date",
           "week",
           "number",
+          "weekly",
           "day",
           "position",
           "focus",
@@ -585,6 +645,7 @@ export default defineExtension({
           "date",
           "week",
           "number",
+          "weekly",
           "day",
           "position",
           "focus",
@@ -709,6 +770,59 @@ export default defineExtension({
       },
       timelineLinks: ["person"],
       indexes: [["person", "progression", "at"]],
+    },
+    // The gym's phases (stage 93 step 21, ADR 1300): one list, like labels, each a name, a colour
+    // and what it is for. A program's phases name them, so a change here shows in every program.
+    // Deleting one a program uses goes through `phaseDelete`, which names its replacement.
+    phase: {
+      label: "Phase",
+      plural: "Phases",
+      icon: "tag",
+      titleField: "name",
+      byHand: { label: "New phase", fields: ["name", "colour", "purpose"] },
+      description:
+        "One of the gym's phases (Base, Build, Peak): a name, a colour and what it is for. A " +
+        "program's weeks are put in them, and they look the same in every program.",
+      place: { key: "programs", order: 27 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        colour: {
+          type: "select",
+          label: "Colour",
+          required: true,
+          default: "sky",
+          options: PHASE_COLOUR_OPTIONS,
+        },
+        purpose: { type: "text", label: "What it is for" },
+        order: { type: "number", label: "Order", min: 0, step: 1, internal: true },
+      },
+      // A member reads a program's phases by name, as the bank (ADR 0447).
+      signedIn: { read: ["name", "colour", "purpose"] },
+      unique: [{ fields: ["name"] }],
+      seed: PHASE_SEEDS,
+    },
+    // Saved warm-ups (stage 93 step 21, ADR 1300): one written once and reused by reference from
+    // any session; assigning a program copies its words into each session made.
+    warmup: {
+      label: "Warm-up",
+      plural: "Warm-ups",
+      icon: "flame",
+      titleField: "name",
+      byHand: { label: "New warm-up", fields: ["name", "content"] },
+      description: "A warm-up written once and reused by sessions of any program.",
+      place: { key: "programs", order: 28 },
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        content: {
+          type: "document",
+          label: "Warm-up",
+          required: true,
+          description: "Its words and its exercises with their sets.",
+          schema: WARMUP_SCHEMA,
+          maxBytes: 65_536,
+        },
+      },
+      signedIn: { read: ["name", "content"] },
     },
     log: {
       label: "Logged set",
@@ -979,6 +1093,8 @@ export default defineExtension({
         "programs.session",
         "programs.exercise",
         "programs.progression",
+        "programs.phase",
+        "programs.warmup",
       ],
       looksAfter: {
         "programs.assignment": "person",
@@ -1025,6 +1141,10 @@ export default defineExtension({
     levelCounts,
     levelPick,
     programCopy,
+    classQueue,
+    classMove,
+    phaseList,
+    phaseDelete,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,

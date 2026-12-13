@@ -2,8 +2,18 @@
 // against this schema on every write by every actor (ADR 0445). The same schema serves a class
 // program with levels and a client program with typed sets: there is one layout.
 //
-//   program → weeks → sessions (a name, a focus, a day of its week, a warm-up)
-//           → blocks (a label, rounds and the rounds as written, notes) → items (a label such as A1)
+//   program → weeks → sessions (numbered by their place in the week, an optional name, a focus,
+//             a warm-up) → blocks (a letter, a kind with its settings, rounds as written, notes)
+//           → items (a label such as A1)
+//
+// Stage 93 steps 20 and 21 (ADRs 1290 and 1300): a session is numbered 1, 2, 3 by its place in its
+// week and has no weekday; `day` is kept only so versions from before read, and a class program
+// saved now carries none (`classProblems`). The program's phases are the gym's (`programs.phase`),
+// each over a run of weeks; a week after a phase's first may repeat it (`repeat`), carrying no
+// sessions of its own. A block may have a kind with its settings (`format`). A card may count reps,
+// time, a hold, a distance or as many as a person can (`max`), with % of best, RPE and tempo per
+// set, each side, one amount a round in a rounds block, a note members see and a coach's note no
+// member or screen reads (`coachNote`, private: the host strips it at the visibility seam).
 //
 // An item is for everyone (`kind: "all"`: one or more bank exercises done together) or has
 // levels (`kind: "levels"`: up to five, possibly sparse, each one exercise, several done
@@ -58,6 +68,14 @@ const TEMPO = {
   optional: true,
   description: "Four characters, down-pause-up-pause: 32X1",
 } as const;
+const RPE = {
+  type: "number",
+  min: 1,
+  max: 10,
+  step: 0.5,
+  optional: true,
+  description: "How hard the set should feel, 1 to 10 in halves (RPE)",
+} as const;
 const REST = {
   type: "number",
   min: 0,
@@ -87,6 +105,7 @@ const SET: DocumentUnionNode = {
         },
         load: LOAD,
         percent: PERCENT,
+        rpe: RPE,
         tempo: TEMPO,
         rest: REST,
       },
@@ -97,6 +116,7 @@ const SET: DocumentUnionNode = {
         seconds: { type: "number", min: 1, max: 7200, integer: true },
         load: LOAD,
         percent: PERCENT,
+        rpe: RPE,
         rest: REST,
       },
     },
@@ -114,6 +134,28 @@ const SET: DocumentUnionNode = {
         },
         load: LOAD,
         percent: PERCENT,
+        rpe: RPE,
+        rest: REST,
+      },
+    },
+    // Stage 93 step 21 (ADR 1300): a distance (a carry, a run), and as many as a person can.
+    distance: {
+      type: "object",
+      fields: {
+        metres: { type: "number", min: 1, max: 100_000, integer: true },
+        load: LOAD,
+        rpe: RPE,
+        rest: REST,
+      },
+    },
+    max: {
+      type: "object",
+      description: "As many as the person can: reps, or as long as they can",
+      fields: {
+        of: { type: "choice", options: ["reps", "time"] },
+        load: LOAD,
+        percent: PERCENT,
+        rpe: RPE,
         rest: REST,
       },
     },
@@ -130,7 +172,22 @@ const PRESCRIPTION: DocumentObjectNode = {
       type: "text",
       max: 300,
       optional: true,
-      description: "The coach's wording beside the numbers: legs as straight as possible",
+      description:
+        "The coach's wording beside the numbers, which members see: legs as straight as possible",
+    },
+    eachSide: { type: "boolean", optional: true, description: "Done on each side: 8 each side" },
+    byRound: {
+      type: "boolean",
+      optional: true,
+      description:
+        "In a rounds block, changed by round: one set a round (R1, R2, R3). Left out, its one set is done every round",
+    },
+    coachNote: {
+      type: "object",
+      optional: true,
+      private: true,
+      description: "For coaches only: never read by a member or shown on a screen",
+      fields: { text: { type: "text", min: 1, max: 600, multiline: true } },
     },
     rx: {
       type: "text",
@@ -311,10 +368,100 @@ const ITEM: DocumentUnionNode = {
   },
 };
 
+const MINUTES = (description: string) =>
+  ({ type: "number", min: 1, max: 180, integer: true, description }) as const;
+const SECONDS = (description: string, min = 1) =>
+  ({ type: "number", min, max: 1800, integer: true, description }) as const;
+
+/** The kinds of block (stage 93 step 21, ADR 1300), each with its settings. */
+export const BLOCK_KINDS = [
+  "rounds",
+  "everyMinute",
+  "amrap",
+  "intervals",
+  "forTime",
+  "practice",
+  "ladder",
+  "deathBy",
+] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+
+const FORMAT: DocumentUnionNode = {
+  type: "union",
+  tag: "kind",
+  optional: true,
+  description: "The kind of block and its settings",
+  variants: {
+    rounds: {
+      type: "object",
+      fields: {
+        rounds: { type: "number", min: 1, max: 50, integer: true },
+        rest: { ...SECONDS("Seconds of rest after each round", 0), optional: true },
+      },
+    },
+    everyMinute: {
+      type: "object",
+      description: "Every N minutes on the minute (EMOM, or every 2 or 3 minutes)",
+      fields: {
+        every: { type: "number", min: 1, max: 10, integer: true, description: "Minutes" },
+        minutes: MINUTES("Minutes in all"),
+      },
+    },
+    amrap: {
+      type: "object",
+      description: "As many rounds as possible in the time",
+      fields: { minutes: MINUTES("Minutes") },
+    },
+    intervals: {
+      type: "object",
+      description: "Work and rest, round after round (Tabata: 8 of 20 s on and 10 s off)",
+      fields: {
+        rounds: { type: "number", min: 1, max: 100, integer: true },
+        work: SECONDS("Seconds of work"),
+        rest: SECONDS("Seconds of rest", 0),
+      },
+    },
+    forTime: {
+      type: "object",
+      description: "Done as fast as possible, with an optional cap",
+      fields: { cap: { ...MINUTES("The cap in minutes"), optional: true } },
+    },
+    practice: {
+      type: "object",
+      description: "Time to practise a skill",
+      fields: { minutes: MINUTES("Minutes") },
+    },
+    ladder: {
+      type: "object",
+      description: "Reps that climb (or fall) by a step each round: 1 to 10",
+      fields: {
+        from: { type: "number", min: 1, max: 100, integer: true },
+        to: { type: "number", min: 1, max: 100, integer: true },
+        step: { type: "number", min: 1, max: 50, integer: true },
+      },
+    },
+    deathBy: {
+      type: "object",
+      description: "One more rep each minute until the person cannot finish the minute's reps",
+      fields: {
+        from: {
+          type: "number",
+          min: 1,
+          max: 50,
+          integer: true,
+          optional: true,
+          description: "Reps in the first minute (one when left out)",
+        },
+      },
+    },
+  },
+};
+
 const BLOCK: DocumentObjectNode = {
   type: "object",
   fields: {
     label: { type: "text", min: 1, max: 4, description: "A, B, …" },
+    format: FORMAT,
     name: {
       type: "text",
       max: 60,
@@ -347,20 +494,39 @@ const BLOCK: DocumentObjectNode = {
 /** A session of a week: what a generated session carries as its plan. */
 const SESSION: DocumentObjectNode = {
   type: "object",
+  description: "Session 1, 2, 3 of its week, by its place in the week",
   fields: {
-    name: { type: "text", min: 1, max: 60 },
+    name: {
+      type: "text",
+      min: 1,
+      max: 60,
+      optional: true,
+      description: "Its name, shown after its number: Press day",
+    },
     focus: { type: "text", max: 200, optional: true, description: "What the session is about" },
     day: {
       type: "number",
       min: 1,
       max: 7,
       integer: true,
-      description: "Day of its week, 1 to 7: a session is dated from the start date with it",
+      optional: true,
+      description:
+        "Day of its week, 1 to 7, in versions from before sessions were numbered (ADR 1290): " +
+        "such a version's sessions are dated from the start date with it. A class program saved " +
+        "now has none; a client program may still date its sessions with it",
     },
     warmup: {
       type: "object",
       optional: true,
+      description: "Done before block A, with no letter: written here, or a saved warm-up",
       fields: {
+        saved: {
+          type: "ref",
+          to: "programs.warmup",
+          optional: true,
+          description:
+            "A saved warm-up, reused by reference: its words and exercises are read from it",
+        },
         text: { type: "text", max: 1200, multiline: true, optional: true },
         exercises: {
           type: "array",
@@ -403,6 +569,13 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
           type: "object",
           fields: {
             label: { type: "text", max: 60, optional: true },
+            repeat: {
+              type: "boolean",
+              optional: true,
+              description:
+                "Repeats the first week of its phase, carrying no sessions of its own. Made " +
+                "different, it is a copy of that week",
+            },
             sessions: {
               type: "array",
               max: MAX_SESSIONS_PER_WEEK,
@@ -411,7 +584,40 @@ export const LAYOUT_SCHEMA: DocumentSchema = {
           },
         },
       },
+      phases: {
+        type: "array",
+        max: MAX_WEEKS,
+        optional: true,
+        description:
+          "The program's phases in order, each one of the gym's phases over a run of weeks " +
+          "(1 is the first week), never overlapping",
+        of: {
+          type: "object",
+          fields: {
+            phase: { type: "ref", to: "programs.phase" },
+            from: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
+            to: { type: "number", min: 1, max: MAX_WEEKS, integer: true },
+          },
+        },
+      },
       notes: NOTES,
+    },
+  },
+};
+
+/** A saved warm-up's content (`programs.warmup.content`): its words and exercises. */
+export const WARMUP_SCHEMA: DocumentSchema = {
+  defs: { set: SET, prescription: PRESCRIPTION },
+  root: {
+    type: "object",
+    fields: {
+      text: { type: "text", max: 1200, multiline: true, optional: true },
+      exercises: {
+        type: "array",
+        max: 15,
+        optional: true,
+        of: { type: "use", def: "prescription" },
+      },
     },
   },
 };
@@ -462,32 +668,44 @@ export const SESSION_PLAN_SCHEMA: DocumentSchema = { defs: DEFS, root: SESSION }
 
 // --- The layout's shape, for the pack's tools -------------------------------------------------
 
+/** What a set adds beside its count: load, % of best, RPE and rest (each optional). */
+interface SetExtras {
+  load?: number;
+  /** The load as a percentage of the person's one-rep max ("% of best"). */
+  percent?: number;
+  /** How hard it should feel, 1 to 10 in halves. */
+  rpe?: number;
+  rest?: number;
+}
 export type SetTarget =
-  | {
-      kind: "reps";
-      reps: number;
-      repsMax?: number;
-      load?: number;
-      /** The load as a percentage of the person's one-rep max. */
-      percent?: number;
-      tempo?: string;
-      rest?: number;
-    }
-  | { kind: "time"; seconds: number; load?: number; percent?: number; rest?: number }
-  | {
-      kind: "hold";
-      seconds: number;
-      holds?: number;
-      load?: number;
-      percent?: number;
-      rest?: number;
-    };
+  | ({ kind: "reps"; reps: number; repsMax?: number; tempo?: string } & SetExtras)
+  | ({ kind: "time"; seconds: number } & SetExtras)
+  | ({ kind: "hold"; seconds: number; holds?: number } & SetExtras)
+  | ({ kind: "distance"; metres: number } & SetExtras)
+  | ({ kind: "max"; of: "reps" | "time" } & SetExtras);
+
+/** The reps a set asks for, when it counts reps (a range's bottom); null for anything else. */
+export function setReps(set: SetTarget): number | null {
+  return set.kind === "reps" ? set.reps : null;
+}
+/** The seconds a set asks for, when it is timed or a hold; null for anything else. */
+export function setSeconds(set: SetTarget): number | null {
+  return set.kind === "time" || set.kind === "hold" ? set.seconds : null;
+}
+
 export interface Prescription {
   exercise: string;
   sets: SetTarget[];
+  /** The coach's words beside the numbers, which members see. */
   note?: string;
   /** The prescription as written, shown as written. */
   rx?: string;
+  /** Done on each side. */
+  eachSide?: boolean;
+  /** In a rounds block: one set a round (R1, R2, R3). */
+  byRound?: boolean;
+  /** For coaches only; the host strips it from what a member reads. */
+  coachNote?: { text: string };
 }
 export interface Note {
   text: string;
@@ -531,8 +749,20 @@ export type Item =
       levels: Level[];
       notes?: Note[];
     };
+/** A block's kind and its settings (stage 93 step 21). */
+export type BlockFormat =
+  | { kind: "rounds"; rounds: number; rest?: number }
+  | { kind: "everyMinute"; every: number; minutes: number }
+  | { kind: "amrap"; minutes: number }
+  | { kind: "intervals"; rounds: number; work: number; rest: number }
+  | { kind: "forTime"; cap?: number }
+  | { kind: "practice"; minutes: number }
+  | { kind: "ladder"; from: number; to: number; step: number }
+  | { kind: "deathBy"; from?: number };
 export interface Block {
   label: string;
+  /** Its kind and settings; left out, a plain block (or one written with `rounds`). */
+  format?: BlockFormat;
   /** What the block is, beside its letter: Strength. */
   name?: string;
   rounds?: number;
@@ -541,17 +771,169 @@ export interface Block {
   items: Item[];
   notes?: Note[];
 }
+export interface Warmup {
+  /** A saved warm-up (`programs.warmup`), reused by reference. */
+  saved?: string;
+  text?: string;
+  exercises?: Prescription[];
+}
 export interface Session {
-  name: string;
+  /** Its name, after its number: Press day. */
+  name?: string;
   focus?: string;
-  day: number;
-  warmup?: { text?: string; exercises?: Prescription[] };
+  /** A weekday, in versions from before sessions were numbered (ADR 1290). */
+  day?: number;
+  warmup?: Warmup;
   blocks: Block[];
   notes?: Note[];
 }
+export interface Week {
+  label?: string;
+  /** Repeats the first week of its phase; carries no sessions of its own. */
+  repeat?: boolean;
+  sessions: Session[];
+}
+/** A run of weeks in one of the gym's phases: weeks `from`..`to`, 1 the first. */
+export interface PhaseRun {
+  phase: string;
+  from: number;
+  to: number;
+}
 export interface Layout {
-  weeks: { label?: string; sessions: Session[] }[];
+  weeks: Week[];
+  phases?: PhaseRun[];
   notes?: Note[];
+}
+
+/** A saved warm-up's content. */
+export interface WarmupContent {
+  text?: string;
+  exercises?: Prescription[];
+}
+
+// --- Weeks, phases and numbered sessions (stage 93 steps 20 and 21, ADRs 1290 and 1300) ----------
+
+/** Something a layout holds that its kind of program may not, where it is and why. */
+export interface LayoutProblem {
+  path: string;
+  message: string;
+}
+
+/** Whether a layout still dates its sessions by weekday: a version from before ADR 1290. */
+export function datedByDay(layout: Layout): boolean {
+  return layout.weeks.some((w) => w.sessions.some((s) => typeof s.day === "number"));
+}
+
+/** The phase run a week (1 the first) is in, or undefined. */
+export function phaseRunOf(layout: Layout, week: number): PhaseRun | undefined {
+  return (layout.phases ?? []).find((p) => p.from <= week && week <= p.to);
+}
+
+/**
+ * The index of the written week a week runs (both from 0): its own, or for a week that repeats,
+ * the first week of its phase.
+ */
+export function sourceWeek(layout: Layout, week: number): number {
+  const w = layout.weeks[week];
+  if (!w?.repeat) return week;
+  const run = phaseRunOf(layout, week + 1);
+  return run ? run.from - 1 : week;
+}
+
+/** Every week as it runs: a repeating week with its phase's first week's sessions. */
+export function weeksAsRun(layout: Layout): Week[] {
+  return layout.weeks.map((w, i) => {
+    if (!w.repeat) return w;
+    const from = layout.weeks[sourceWeek(layout, i)];
+    return { ...(w.label ? { label: w.label } : {}), sessions: from?.sessions ?? [] };
+  });
+}
+
+/**
+ * What the weeks and phases hold that no program may: phases that overlap, run backwards or past
+ * the last week, and a repeating week outside a phase, first in its phase, or with sessions.
+ */
+export function weekProblems(layout: Layout): LayoutProblem[] {
+  const problems: LayoutProblem[] = [];
+  const weeks = layout.weeks.length;
+  const phases = [...(layout.phases ?? [])];
+  phases.forEach((p, i) => {
+    const at = `phases.${i}`;
+    if (p.from > p.to) problems.push({ path: at, message: "A phase ends before it starts" });
+    if (p.to > weeks)
+      problems.push({ path: at, message: `A phase runs past the last week (week ${weeks})` });
+    const before = phases[i - 1];
+    if (before && p.from <= before.to)
+      problems.push({ path: at, message: "Two phases cannot share a week" });
+  });
+  layout.weeks.forEach((w, i) => {
+    if (!w.repeat) return;
+    const run = phaseRunOf(layout, i + 1);
+    const at = `weeks.${i}`;
+    if (!run) problems.push({ path: at, message: "A repeating week is in a phase" });
+    else if (run.from === i + 1)
+      problems.push({ path: at, message: "A phase's first week is written, not repeated" });
+    if (w.sessions.length)
+      problems.push({
+        path: `${at}.sessions`,
+        message: "A repeating week has no sessions of its own",
+      });
+  });
+  return problems;
+}
+
+/**
+ * What a class program may not hold (ADRs 1290 and 1300): a session with a weekday (its classes
+ * run sessions by number) and a set with a load in kilograms (what a person lifts is set when they
+ * do the session; % of best and RPE stay).
+ */
+export function classProblems(layout: Layout): LayoutProblem[] {
+  const problems: LayoutProblem[] = [];
+  const sets = (list: readonly SetTarget[] | undefined, at: string) => {
+    (list ?? []).forEach((set, i) => {
+      if (set.load !== undefined)
+        problems.push({
+          path: `${at}.sets.${i}.load`,
+          message: "A class program carries no weights: use % of best or RPE",
+        });
+    });
+  };
+  layout.weeks.forEach((week, w) => {
+    week.sessions.forEach((session, s) => {
+      const at = `weeks.${w}.sessions.${s}`;
+      if (session.day !== undefined)
+        problems.push({
+          path: `${at}.day`,
+          message: "A class program's sessions are numbered 1, 2, 3, with no weekday",
+        });
+      (session.warmup?.exercises ?? []).forEach((p, i) => {
+        sets(p.sets, `${at}.warmup.exercises.${i}`);
+      });
+      session.blocks.forEach((block, b) => {
+        block.items.forEach((item, i) => {
+          const iat = `${at}.blocks.${b}.items.${i}`;
+          if (item.kind === "progression") {
+            item.levels.forEach((l, k) => {
+              sets(l.sets, `${iat}.levels.${k}`);
+            });
+            return;
+          }
+          (item.exercises ?? []).forEach((p, k) => {
+            sets(p.sets, `${iat}.exercises.${k}`);
+          });
+          if (item.kind === "levels")
+            item.levels.forEach((l, k) => {
+              if (l.mode === "one") sets(l.exercise.sets, `${iat}.levels.${k}.exercise`);
+              else
+                l.exercises.forEach((p, j) => {
+                  sets(p.sets, `${iat}.levels.${k}.exercises.${j}`);
+                });
+            });
+        });
+      });
+    });
+  });
+  return problems;
 }
 
 /** The exercises of a level, whatever its mode. */

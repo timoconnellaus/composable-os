@@ -300,6 +300,9 @@ export const gym = defineProduct({
       // Each person's levels and their changes are read from the person and the level operations.
       "programs.position",
       "programs.move",
+      // Phases and saved warm-ups are kept in the class program builder (ADR 1300).
+      "programs.phase",
+      "programs.warmup",
       "rostering.shift",
       "rostering.dutyseries",
       "bookings.class",

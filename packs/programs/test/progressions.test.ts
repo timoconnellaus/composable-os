@@ -65,7 +65,6 @@ const data = (progression: Record<string, unknown>): ProgramData =>
         sessions: [
           {
             name: "Levers",
-            day: 1,
             blocks: [{ label: "A", items: [{ label: "A1", progression }] }],
           },
         ],

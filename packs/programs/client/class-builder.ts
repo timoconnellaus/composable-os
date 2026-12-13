@@ -1,0 +1,1166 @@
+// The class program builder's logic (stage 93 steps 20 and 21, ADRs 1290 and 1300), as pure
+// functions over a layout the screens call: the phase strip and its weeks, sessions numbered 1, 2, 3
+// in every week, reordering blocks and cards (letters renumber, a new block below every block, an
+// empty block removed) and applying it to every week of a repeating phase, filling a set's change
+// down, the undo stack over the working copy with a label for each change, a card's summary and the
+// list of changes Publish shows. Each returns new values and leaves those given unchanged. None
+// holds a rule the host holds: what a layout may hold is the schema's, and a class program's
+// refusals (a weekday, a load) are `classProblems`, which `programSave` applies.
+import {
+  type Block,
+  type BlockFormat,
+  type BlockKind,
+  type Item,
+  type Layout,
+  levelExercises,
+  type PhaseRun,
+  type Prescription,
+  phaseRunOf,
+  type Session,
+  type SetTarget,
+  sourceWeek,
+  type Week,
+} from "../layout.ts";
+import { t } from "../messages/en.ts";
+import { restText } from "./builder.ts";
+
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+// --- Letters and numbers ---------------------------------------------------------------------------
+
+/** The letter of the block at an index: A, B, … Z, then AA. */
+export function blockLetter(index: number): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  return index < 26
+    ? (letters[index] as string)
+    : `${letters[Math.floor(index / 26) - 1]}${letters[index % 26]}`;
+}
+
+/** A session with its blocks lettered A, B, C in order and their cards A1, A2, B1. */
+export function relettered(session: Session): Session {
+  return {
+    ...session,
+    blocks: session.blocks.map((block, b) => {
+      const letter = blockLetter(b);
+      return {
+        ...block,
+        label: letter,
+        items: block.items.map((item, i) => ({ ...item, label: `${letter}${i + 1}` })),
+      };
+    }),
+  };
+}
+
+/** A session's number in its week: its place, from 1. */
+export const sessionNumber = (index: number) => index + 1;
+
+// --- Weeks and phases (decisions 46 to 49) ------------------------------------------------------------
+
+/** One tile of the phase strip: a week, the phase it is in, and whether it repeats. */
+export interface WeekTile {
+  /** The week's index, from 0. */
+  week: number;
+  /** The phase run it is in (an index of `layout.phases`), or null. */
+  run: number | null;
+  phase: string | null;
+  /** The first week of its phase run: written, drawn solid. */
+  first: boolean;
+  /** Repeats its phase's first week: drawn striped with ↻. */
+  repeat: boolean;
+  /** Its own copy of the phase's first week, made different. */
+  different: boolean;
+  /** The written week it runs (itself, or its phase's first). */
+  source: number;
+}
+
+/** The phase strip: one tile a week, in order. */
+export function weekTiles(layout: Layout): WeekTile[] {
+  const runs = layout.phases ?? [];
+  return layout.weeks.map((w, i) => {
+    const run = runs.findIndex((r) => r.from <= i + 1 && i + 1 <= r.to);
+    const r = runs[run];
+    const first = r ? r.from === i + 1 : true;
+    return {
+      week: i,
+      run: run >= 0 ? run : null,
+      phase: r?.phase ?? null,
+      first,
+      repeat: Boolean(w.repeat),
+      different: Boolean(r && !first && !w.repeat),
+      source: sourceWeek(layout, i),
+    };
+  });
+}
+
+/** The weeks of a phase run, by index from 0. */
+function runWeeks(run: PhaseRun): number[] {
+  return Array.from({ length: run.to - run.from + 1 }, (_, i) => run.from - 1 + i);
+}
+
+/** The phases shifted for a week put in (`by` 1) or taken out (`by` -1) at index `at`. */
+function shiftRuns(runs: readonly PhaseRun[], at: number, by: 1 | -1): PhaseRun[] {
+  const week = at + 1;
+  return runs
+    .map((r) => {
+      if (by === 1) {
+        if (r.from >= week) return { ...r, from: r.from + 1, to: r.to + 1 };
+        if (r.to >= week) return { ...r, to: r.to + 1 };
+        return r;
+      }
+      if (r.from > week) return { ...r, from: r.from - 1, to: r.to - 1 };
+      if (r.to >= week) return { ...r, to: r.to - 1 };
+      return r;
+    })
+    .filter((r) => r.to >= r.from);
+}
+
+/** An empty week with the program's sessions: as many as week 1 has, each with no blocks. */
+function blankWeek(layout: Layout): Week {
+  const sessions = layout.weeks[sourceWeek(layout, 0)]?.sessions ?? [];
+  return {
+    sessions: sessions.map((s) => ({ ...(s.name ? { name: s.name } : {}), blocks: [] })),
+  };
+}
+
+/**
+ * A new program as the builder opens it (decision 58): one week in the gym's first phase
+ * (`phase`, Base), with session 1 and nothing in it.
+ */
+export function newClassLayout(phase?: string): Layout {
+  return {
+    weeks: [{ sessions: [{ blocks: [] }] }],
+    ...(phase ? { phases: [{ phase, from: 1, to: 1 }] } : {}),
+  };
+}
+
+/**
+ * A week added at the end ("+" after the strip): in the last phase, repeating its first week; or,
+ * with `phase`, a new phase run of one written week.
+ */
+export function addWeek(layout: Layout, phase?: string): Layout {
+  const copy = clone(layout);
+  const runs = copy.phases ?? [];
+  const last = runs.at(-1);
+  const n = copy.weeks.length;
+  if (!phase && last && last.to === n) {
+    last.to = n + 1;
+    copy.weeks.push({ repeat: true, sessions: [] });
+  } else {
+    copy.weeks.push(blankWeek(copy));
+    if (phase) copy.phases = [...runs, { phase, from: n + 1, to: n + 1 }];
+  }
+  return copy;
+}
+
+/**
+ * A week put in before week `at` (from 0; "+" between two phases): a written week, in `phase` as a
+ * run of its own when given, else in no phase.
+ */
+export function insertWeek(layout: Layout, at: number, phase?: string): Layout {
+  const copy = clone(layout);
+  const runs = shiftRuns(copy.phases ?? [], at, 1);
+  // Put in inside a run, the run is split around it.
+  const inside = runs.findIndex((r) => r.from < at + 1 && at + 1 <= r.to);
+  if (inside >= 0) {
+    const r = runs[inside] as PhaseRun;
+    runs.splice(inside, 1, { ...r, to: at }, { ...r, from: at + 2 });
+  }
+  copy.weeks.splice(at, 0, blankWeek(copy));
+  if (phase) runs.push({ phase, from: at + 1, to: at + 1 });
+  runs.sort((a, b) => a.from - b.from);
+  copy.phases = runs;
+  // A week left repeating at the start of a run now written as its copy.
+  return writtenFirsts(copy);
+}
+
+/** Every phase run's first week written: a week that repeats there takes the sessions it ran. */
+function writtenFirsts(layout: Layout): Layout {
+  for (const r of layout.phases ?? []) {
+    const w = layout.weeks[r.from - 1];
+    if (w?.repeat) {
+      const before = layout.weeks.slice(0, r.from - 1).findLast((x) => !x.repeat);
+      w.sessions = clone(before?.sessions ?? []);
+      delete w.repeat;
+    }
+  }
+  return layout;
+}
+
+/** A week taken out; at least one week stays. */
+export function removeWeek(layout: Layout, at: number): Layout {
+  if (layout.weeks.length <= 1) return clone(layout);
+  const copy = clone(layout);
+  const run = phaseRunOf(copy, at + 1);
+  // The first week of a phase going: the next week of the phase takes its sessions.
+  if (run && run.from === at + 1 && run.to > run.from) {
+    const next = copy.weeks[at + 1];
+    if (next?.repeat) {
+      next.sessions = clone(copy.weeks[at]?.sessions ?? []);
+      delete next.repeat;
+    }
+  }
+  copy.weeks.splice(at, 1);
+  copy.phases = shiftRuns(copy.phases ?? [], at, -1);
+  return copy;
+}
+
+/**
+ * A phase run made `weeks` long (the phase menu's number of weeks): weeks added repeat its first,
+ * and weeks taken off go from its end.
+ */
+export function setPhaseLength(layout: Layout, run: number, weeks: number): Layout {
+  let copy = clone(layout);
+  const runAt = (l: Layout) => l.phases?.[run];
+  const r = runAt(copy);
+  if (!r || weeks < 1) return copy;
+  const now = r.to - r.from + 1;
+  for (let i = now; i < weeks; i += 1) {
+    const at = runAt(copy)?.to ?? copy.weeks.length;
+    copy = insertWeek(copy, at);
+    // The week put in just after the run joins it, as a repeat.
+    copy.phases = (copy.phases ?? []).map((x, k) => (k === run ? { ...x, to: x.to + 1 } : x));
+    copy.weeks[at] = { repeat: true, sessions: [] };
+  }
+  for (let i = now; i > weeks; i -= 1) {
+    const end = runAt(copy)?.to;
+    if (end === undefined) break;
+    copy = removeWeek(copy, end - 1);
+  }
+  return copy;
+}
+
+/** A phase run given another of the gym's phases (picked on the strip). */
+export function setRunPhase(layout: Layout, run: number, phase: string): Layout {
+  const copy = clone(layout);
+  const r = copy.phases?.[run];
+  if (r) r.phase = phase;
+  return copy;
+}
+
+/** Weeks put in a phase as a run of their own (`from`..`to`, from 0), taken out of any other. */
+export function putInPhase(layout: Layout, from: number, to: number, phase: string): Layout {
+  const copy = clone(layout);
+  const a = from + 1;
+  const b = to + 1;
+  const runs: PhaseRun[] = [];
+  for (const r of copy.phases ?? []) {
+    if (r.to < a || r.from > b) runs.push(r);
+    else {
+      if (r.from < a) runs.push({ ...r, to: a - 1 });
+      if (r.to > b) runs.push({ ...r, from: b + 1 });
+    }
+  }
+  runs.push({ phase, from: a, to: b });
+  runs.sort((x, y) => x.from - y.from);
+  copy.phases = runs;
+  return writtenFirsts(copy);
+}
+
+/** A phase run taken off the strip with its weeks (the phase menu's delete). */
+export function removePhaseRun(layout: Layout, run: number): Layout {
+  const r = layout.phases?.[run];
+  if (!r) return clone(layout);
+  let copy = clone(layout);
+  for (let w = r.to - 1; w >= r.from - 1 && copy.weeks.length > 1; w -= 1)
+    copy = removeWeek(copy, w);
+  return copy;
+}
+
+/** A copy of a phase run, its weeks and all, right after it (the phase menu's duplicate after). */
+export function duplicatePhaseAfter(layout: Layout, run: number): Layout {
+  const r = layout.phases?.[run];
+  if (!r) return clone(layout);
+  const copy = clone(layout);
+  const weeks = runWeeks(r).map((w) => clone(copy.weeks[w] as Week));
+  const len = weeks.length;
+  copy.weeks.splice(r.to, 0, ...weeks);
+  copy.phases = (copy.phases ?? []).flatMap((x, k) =>
+    k === run
+      ? [x, { phase: x.phase, from: x.to + 1, to: x.to + len }]
+      : x.from > r.to
+        ? [{ ...x, from: x.from + len, to: x.to + len }]
+        : [x],
+  );
+  return copy;
+}
+
+/**
+ * A phase run moved, its weeks with it, to sit before run `to` (or last when `to` is past the end):
+ * dragging a phase by its name.
+ */
+export function movePhaseRun(layout: Layout, run: number, to: number): Layout {
+  const runs = layout.phases ?? [];
+  const r = runs[run];
+  if (!r || run === to) return clone(layout);
+  // The program as blocks of weeks: each run, and each stretch of weeks in no phase.
+  type Piece = { phase: string | null; weeks: Week[] };
+  const pieces: Piece[] = [];
+  let w = 0;
+  const sorted = [...runs].sort((a, b) => a.from - b.from);
+  const order: number[] = [];
+  for (const x of sorted) {
+    if (w < x.from - 1) pieces.push({ phase: null, weeks: layout.weeks.slice(w, x.from - 1) });
+    order.push(pieces.length);
+    pieces.push({ phase: x.phase, weeks: layout.weeks.slice(x.from - 1, x.to) });
+    w = x.to;
+  }
+  if (w < layout.weeks.length) pieces.push({ phase: null, weeks: layout.weeks.slice(w) });
+  const from = order[run] as number;
+  const [moving] = pieces.splice(from, 1);
+  const target = to >= runs.length ? pieces.length : (order[to] as number) - (to > run ? 1 : 0);
+  pieces.splice(Math.max(0, target), 0, moving as Piece);
+  const weeks: Week[] = [];
+  const phases: PhaseRun[] = [];
+  for (const p of pieces) {
+    if (p.phase)
+      phases.push({ phase: p.phase, from: weeks.length + 1, to: weeks.length + p.weeks.length });
+    weeks.push(...clone(p.weeks));
+  }
+  return writtenFirsts({ ...clone(layout), weeks, phases });
+}
+
+/**
+ * A repeating week made different (decision 48): it becomes a copy of its phase's first week, to
+ * be changed on its own.
+ */
+export function makeWeekDifferent(layout: Layout, week: number): Layout {
+  const copy = clone(layout);
+  const w = copy.weeks[week];
+  if (!w?.repeat) return copy;
+  w.sessions = clone(copy.weeks[sourceWeek(copy, week)]?.sessions ?? []);
+  delete w.repeat;
+  return copy;
+}
+
+/** A week made different made to repeat its phase's first week again (its own changes dropped). */
+export function repeatWeekAgain(layout: Layout, week: number): Layout {
+  const copy = clone(layout);
+  const run = phaseRunOf(copy, week + 1);
+  const w = copy.weeks[week];
+  if (!w || !run || run.from === week + 1) return copy;
+  copy.weeks[week] = { ...(w.label ? { label: w.label } : {}), repeat: true, sessions: [] };
+  return copy;
+}
+
+// --- Sessions: in every week (decision 56) ---------------------------------------------------------
+
+/** Each written week's sessions changed the same way; a repeating week has none of its own. */
+function everyWeek(layout: Layout, change: (sessions: Session[]) => Session[]): Layout {
+  const copy = clone(layout);
+  for (const w of copy.weeks) if (!w.repeat) w.sessions = change(w.sessions);
+  return copy;
+}
+
+/** A session added to every week, numbered after the others, with its name when given. */
+export function addSession(layout: Layout, name?: string): Layout {
+  return everyWeek(layout, (s) => [
+    ...s,
+    { ...(name?.trim() ? { name: name.trim() } : {}), blocks: [] },
+  ]);
+}
+
+/** A session taken out of every week; those after it are numbered one less. */
+export function removeSession(layout: Layout, index: number): Layout {
+  return everyWeek(layout, (s) => s.filter((_, i) => i !== index));
+}
+
+/** A session dragged to another place in every week, so session 2 is always the second pill. */
+export function moveSession(layout: Layout, from: number, to: number): Layout {
+  return everyWeek(layout, (s) => moveIn(s, from, to));
+}
+
+/** A copy of a session, after the last, in every week (the pill's duplicate). */
+export function duplicateSession(layout: Layout, index: number): Layout {
+  return everyWeek(layout, (s) => (s[index] ? [...s, clone(s[index] as Session)] : s));
+}
+
+/** A session's name, the same in every week; empty takes it off. */
+export function renameSession(layout: Layout, index: number, name: string): Layout {
+  return everyWeek(layout, (s) =>
+    s.map((x, i) => {
+      if (i !== index) return x;
+      const { name: _old, ...rest } = x;
+      return name.trim() ? { ...rest, name: name.trim() } : rest;
+    }),
+  );
+}
+
+/** A session's blocks and warm-up copied over another's in one week ("Copy a session"). */
+export function copySessionInto(
+  layout: Layout,
+  from: { week: number; session: number },
+  to: { week: number; session: number },
+): Layout {
+  const copy = clone(layout);
+  const source = copy.weeks[sourceWeek(copy, from.week)]?.sessions[from.session];
+  const target = copy.weeks[sourceWeek(copy, to.week)]?.sessions[to.session];
+  if (!source || !target) return copy;
+  target.blocks = clone(source.blocks);
+  if (source.warmup) target.warmup = clone(source.warmup);
+  else delete target.warmup;
+  return copy;
+}
+
+function moveIn<T>(list: readonly T[], from: number, to: number): T[] {
+  const out = [...list];
+  if (from < 0 || from >= out.length) return out;
+  const [entry] = out.splice(from, 1);
+  out.splice(Math.max(0, Math.min(to, out.length)), 0, entry as T);
+  return out;
+}
+
+// --- Reordering (decision 50) ------------------------------------------------------------------------
+
+/** Where a card is in a session: its block and its place in it, from 0. */
+export interface CardAt {
+  block: number;
+  item: number;
+}
+
+/** A block dragged by its letter to another place; the letters renumber. */
+export function moveBlock(session: Session, from: number, to: number): Session {
+  return relettered({ ...session, blocks: moveIn(session.blocks, from, to) });
+}
+
+/**
+ * A card dragged to another place: within its block, into another block (`to.item` its place
+ * there), or below every block (`to: "new"`), which makes it a block of its own. A block it leaves
+ * empty is removed, and the letters renumber.
+ */
+export function moveCard(session: Session, from: CardAt, to: CardAt | "new"): Session {
+  const blocks = clone(session.blocks);
+  const source = blocks[from.block];
+  const card = source?.items[from.item];
+  if (!source || !card) return clone(session);
+  source.items.splice(from.item, 1);
+  if (to === "new") blocks.push({ label: "", items: [card] });
+  else {
+    const target = blocks[to.block];
+    if (!target) return clone(session);
+    target.items.splice(Math.max(0, Math.min(to.item, target.items.length)), 0, card);
+  }
+  return relettered({ ...session, blocks: blocks.filter((b) => b.items.length > 0) });
+}
+
+/** What a session's cards are, in order, so two weeks' sessions can be told to be the same shape. */
+function shapeOf(session: Session | undefined): string {
+  return JSON.stringify(
+    (session?.blocks ?? []).map((b) => b.items.map((i) => itemExercises(i).join("+"))),
+  );
+}
+
+/**
+ * A reorder made in one week's session, applied to every week of its phase (decision 50): the
+ * phase's first week (which its repeats run) and each week made different whose session had the
+ * same cards in the same order before it. Outside a phase, only that week.
+ */
+export function reorderInPhase(
+  layout: Layout,
+  at: { week: number; session: number },
+  reorder: (session: Session) => Session,
+): Layout {
+  const copy = clone(layout);
+  const run = phaseRunOf(copy, at.week + 1);
+  const own = sourceWeek(copy, at.week);
+  const before = shapeOf(copy.weeks[own]?.sessions[at.session]);
+  const weeks = run ? runWeeks(run).map((w) => sourceWeek(copy, w)) : [own];
+  for (const w of new Set(weeks)) {
+    const sessions = copy.weeks[w]?.sessions;
+    const session = sessions?.[at.session];
+    if (!sessions || !session) continue;
+    if (w !== own && shapeOf(session) !== before) continue;
+    sessions[at.session] = reorder(session);
+  }
+  return copy;
+}
+
+/** A card moved to a session of another week or another session (a spring-loaded drop). */
+export function moveCardTo(
+  layout: Layout,
+  from: { week: number; session: number } & CardAt,
+  to: { week: number; session: number; block: number | "new" },
+): Layout {
+  const copy = clone(layout);
+  const a = copy.weeks[sourceWeek(copy, from.week)]?.sessions[from.session];
+  const b = copy.weeks[sourceWeek(copy, to.week)]?.sessions[to.session];
+  const card = a?.blocks[from.block]?.items[from.item];
+  if (!a || !b || !card) return copy;
+  if (a === b) return copy;
+  a.blocks[from.block]?.items.splice(from.item, 1);
+  a.blocks = a.blocks.filter((x) => x.items.length > 0);
+  const target = to.block === "new" ? undefined : b.blocks[to.block];
+  if (target) target.items.push(card);
+  else b.blocks.push({ label: "", items: [card] });
+  Object.assign(a, relettered(a));
+  Object.assign(b, relettered(b));
+  return copy;
+}
+
+// --- Blocks (decision 55) -------------------------------------------------------------------------
+
+/** Each kind of block with its first settings, in the order "+ Block" lists them. */
+export const BLOCK_STARTS: Record<BlockKind, BlockFormat> = {
+  rounds: { kind: "rounds", rounds: 3, rest: 90 },
+  everyMinute: { kind: "everyMinute", every: 1, minutes: 10 },
+  amrap: { kind: "amrap", minutes: 8 },
+  intervals: { kind: "intervals", rounds: 8, work: 20, rest: 10 },
+  forTime: { kind: "forTime" },
+  practice: { kind: "practice", minutes: 15 },
+  ladder: { kind: "ladder", from: 1, to: 10, step: 1 },
+  deathBy: { kind: "deathBy" },
+};
+
+/** The kinds "+ Block" offers, each with its name and what it is (its tooltip, or under it on a phone). */
+export function blockKinds(): { kind: BlockKind; name: string; about: string }[] {
+  return (Object.keys(BLOCK_STARTS) as BlockKind[]).map((kind) => ({
+    kind,
+    name: t(`gym.programs.block.${kind}`),
+    about: t(`gym.programs.block.${kind}.about`),
+  }));
+}
+
+/** A block of a kind added at the end of a session, lettered after the others. */
+export function addBlock(session: Session, kind?: BlockKind): Session {
+  return relettered({
+    ...session,
+    blocks: [
+      ...session.blocks,
+      { label: "", ...(kind ? { format: clone(BLOCK_STARTS[kind]) } : {}), items: [] },
+    ],
+  });
+}
+
+/** A block's settings as its header reads them: `3 rounds · 1:30 rest`, `EMOM 10`, `Ladder 1 → 10`. */
+export function blockFacts(block: Pick<Block, "format" | "rounds" | "roundsText">): string {
+  const f = block.format;
+  if (!f)
+    return (
+      block.roundsText ??
+      (block.rounds && block.rounds > 1 ? t("gym.programs.nRounds", { n: block.rounds }) : "")
+    );
+  switch (f.kind) {
+    case "rounds":
+      return f.rest
+        ? t("gym.programs.block.roundsRest", { n: f.rounds, rest: restText(f.rest) })
+        : t("gym.programs.nRounds", { n: f.rounds });
+    case "everyMinute":
+      return f.every === 1
+        ? t("gym.programs.block.emom", { minutes: f.minutes })
+        : t("gym.programs.block.everyN", { every: f.every, minutes: f.minutes });
+    case "amrap":
+      return t("gym.programs.block.amrapN", { minutes: f.minutes });
+    case "intervals":
+      return t("gym.programs.block.intervalsN", {
+        rounds: f.rounds,
+        work: restText(f.work),
+        rest: restText(f.rest),
+      });
+    case "forTime":
+      return f.cap
+        ? t("gym.programs.block.forTimeCap", { cap: restText(f.cap * 60) })
+        : t("gym.programs.block.forTime");
+    case "practice":
+      return t("gym.programs.block.practiceN", { minutes: f.minutes });
+    case "ladder":
+      return t("gym.programs.block.ladderN", { from: f.from, to: f.to });
+    case "deathBy":
+      return t("gym.programs.block.deathBy");
+  }
+}
+
+/** Whether a block is done in rounds: its cards then show one amount a round. */
+export function roundsOf(block: Pick<Block, "format" | "rounds">): number | null {
+  const f = block.format;
+  if (f?.kind === "rounds" || f?.kind === "intervals") return f.rounds;
+  if (!f && block.rounds && block.rounds > 1) return block.rounds;
+  return null;
+}
+
+/**
+ * A card in a rounds block changed by round ("Change by round"): one set a round, each starting
+ * as its one set; or back to one set done every round (the first round's).
+ */
+export function changeByRound(p: Prescription, rounds: number, on: boolean): Prescription {
+  const copy = clone(p);
+  if (on) {
+    const first = copy.sets[0];
+    if (!first) return copy;
+    copy.sets = Array.from({ length: rounds }, (_, i) => clone(copy.sets[i] ?? first));
+    copy.byRound = true;
+  } else {
+    copy.sets = copy.sets.slice(0, 1);
+    delete copy.byRound;
+  }
+  return copy;
+}
+
+// --- Cards: the set table (decisions 52 and 53) ---------------------------------------------------
+
+/** What a card's sets count, as the column's name picks it. */
+export type Counted = "reps" | "time" | "distance";
+
+/** A set turned to count something else: reps, time or distance, keeping its % of best, RPE and rest. */
+export function countAs(set: SetTarget, counted: Counted): SetTarget {
+  const { percent, rpe, rest, load } = set;
+  const extras = {
+    ...(percent !== undefined && counted !== "distance" ? { percent } : {}),
+    ...(rpe !== undefined ? { rpe } : {}),
+    ...(rest !== undefined ? { rest } : {}),
+    ...(load !== undefined ? { load } : {}),
+  };
+  if (counted === "reps") {
+    if (set.kind === "reps") return clone(set);
+    if (set.kind === "max") return { ...extras, kind: "max", of: "reps" };
+    return { ...extras, kind: "reps", reps: 8 };
+  }
+  if (counted === "time") {
+    if (set.kind === "time" || set.kind === "hold") return clone(set);
+    if (set.kind === "max") return { ...extras, kind: "max", of: "time" };
+    return { ...extras, kind: "time", seconds: 30 };
+  }
+  if (set.kind === "distance") return clone(set);
+  const { percent: _p, ...noPercent } = extras as { percent?: number };
+  return { ...noPercent, kind: "distance", metres: 100 };
+}
+
+/**
+ * What was typed in a card's counted column, read: `8`, `8–12` or `8-12`, `max` for reps; `20`,
+ * `0:20` or `max` for time; `30` metres (or `30 m`) for distance. Null when it cannot be read.
+ */
+export function readAmount(counted: Counted, text: string): Partial<SetTarget> | null {
+  const said = text.trim().toLowerCase().replace(/\s+/g, "");
+  if (said === "max") return counted === "distance" ? null : { kind: "max", of: counted };
+  if (counted === "reps") {
+    const range = /^(\d+)[–-](\d+)$/.exec(said);
+    if (range) {
+      const a = Number(range[1]);
+      const b = Number(range[2]);
+      return a >= 1 && b > a ? { kind: "reps", reps: a, repsMax: b } : null;
+    }
+    return /^\d+$/.test(said) && Number(said) >= 1 ? { kind: "reps", reps: Number(said) } : null;
+  }
+  if (counted === "time") {
+    const clock = /^(\d+):(\d{2})$/.exec(said);
+    const s = clock
+      ? Number(clock[1]) * 60 + Number(clock[2])
+      : /^\d+$/.test(said)
+        ? Number(said)
+        : NaN;
+    return s >= 1 && s <= 7200 ? { kind: "time", seconds: s } : null;
+  }
+  const m = /^(\d+)m?$/.exec(said);
+  return m && Number(m[1]) >= 1 ? { kind: "distance", metres: Number(m[1]) } : null;
+}
+
+/** A set with a change applied, dropping what its new kind cannot hold. */
+function applied(set: SetTarget, change: Partial<SetTarget>): SetTarget {
+  const merged = { ...set, ...change } as Record<string, unknown>;
+  const kind = merged.kind as SetTarget["kind"];
+  const keep: Record<SetTarget["kind"], string[]> = {
+    reps: ["reps", "repsMax", "tempo"],
+    time: ["seconds"],
+    hold: ["seconds", "holds"],
+    distance: ["metres"],
+    max: ["of"],
+  };
+  const shared = ["load", "rpe", "rest", ...(kind === "distance" ? [] : ["percent"])];
+  const out: Record<string, unknown> = { kind };
+  for (const key of [...keep[kind], ...shared]) {
+    const v = merged[key];
+    if (v !== undefined && v !== null && v !== "") out[key] = v;
+  }
+  // A range's top or a hold count left from before that the change took away.
+  if ("reps" in change && !("repsMax" in change)) delete out.repsMax;
+  return out as unknown as SetTarget;
+}
+
+/**
+ * A change to one set of a card, filled down (decision 53): changing set 1 changes each set below
+ * it that still matched it; a set already made different keeps its value. Changing any other set
+ * changes it alone. Values set to undefined are taken off (a column cleared).
+ */
+export function fillDown(
+  sets: readonly SetTarget[],
+  index: number,
+  change: Partial<SetTarget>,
+): SetTarget[] {
+  const before = sets[index];
+  if (!before) return sets.map(clone);
+  const after = applied(before, change);
+  return sets.map((set, i) => {
+    if (i === index) return after;
+    if (index === 0 && i > 0 && same(set, before)) return clone(after);
+    return clone(set);
+  });
+}
+
+/** A set added under the last, the same as it. */
+export function addSet(sets: readonly SetTarget[]): SetTarget[] {
+  const last = sets.at(-1);
+  return last ? [...sets.map(clone), clone(last)] : [{ kind: "reps", reps: 8 }];
+}
+
+/** The columns a card may add with "+" in its header: % of best, RPE and tempo it does not show. */
+export function columnsToOffer(
+  sets: readonly SetTarget[],
+  shown: readonly ("percent" | "rpe" | "tempo")[],
+): { key: "percent" | "rpe" | "tempo"; label: string }[] {
+  const reps = sets.some((s) => s.kind === "reps");
+  const has = (k: "percent" | "rpe" | "tempo") =>
+    shown.includes(k) ||
+    sets.some((s) => (s as unknown as Record<string, unknown>)[k] !== undefined);
+  return (["percent", "rpe", "tempo"] as const)
+    .filter(
+      (k) =>
+        !has(k) &&
+        (k !== "tempo" || reps) &&
+        (k !== "percent" || !sets.every((s) => s.kind === "distance")),
+    )
+    .map((key) => ({ key, label: t(`gym.programs.column.${key}`) }));
+}
+
+/** Every set's rest set from the clock under the card's name (− and + step by 15 seconds). */
+export function setRest(sets: readonly SetTarget[], seconds: number | null): SetTarget[] {
+  return sets.map((s) => {
+    const copy = clone(s);
+    if (seconds === null || seconds <= 0) delete copy.rest;
+    else copy.rest = Math.min(1800, Math.round(seconds));
+    return copy;
+  });
+}
+
+// --- A card's summary (decision 52) -----------------------------------------------------------------
+
+/** A tempo as a card reads it: `3 s down` when only the lowering is slow, else as written. */
+export function tempoWords(tempo: string): string {
+  const [down, ...rest] = tempo.split("");
+  return down && down !== "0" && rest.every((c) => c === "0")
+    ? t("gym.programs.tempoDown", { seconds: down })
+    : tempo;
+}
+
+/** What one set counts, as a card reads it: `8`, `8–12`, `0:20`, `30 m`, `max`. */
+export function amountOf(set: SetTarget): string {
+  switch (set.kind) {
+    case "reps":
+      return set.repsMax ? `${set.reps}–${set.repsMax}` : String(set.reps);
+    case "time":
+      return restText(set.seconds);
+    case "hold":
+      return set.holds && set.holds > 1
+        ? `${set.holds} × ${restText(set.seconds)}`
+        : restText(set.seconds);
+    case "distance":
+      return t("gym.programs.metres", { metres: set.metres });
+    case "max":
+      return t("gym.programs.max");
+  }
+}
+
+/** A card's summary: the line under its name, and its rest by the name. */
+export interface CardSummary {
+  /** `4 × 8`, `5 · 4 · 3 · 2`, `3 × 8–12 each side`, `5 @ 70% · 3 @ 78%`, `3 × 5 75%`. */
+  text: string;
+  /** The rest between sets, `2:00`, when every set has the same; else null. */
+  rest: string | null;
+}
+
+/**
+ * A card's summary as the mockups draw it (decision 52): the same set every time as `4 × 8`; sets
+ * that change as their amounts in a row, `5 · 4 · 3 · 2`, each with its % of best when that
+ * changes too (`5 @ 70% · 3 @ 78%`); then what is the same for every set: `each side`, its % of
+ * best, `RPE 8` and its tempo. In a rounds block a card not changed by round is its one amount
+ * (done every round), and one changed by round its amounts in order. A class program carries no
+ * load; a client program's shows as `@ 20 kg`.
+ */
+export function cardSummary(p: Prescription, inRounds = false): CardSummary {
+  const sets = p.sets;
+  const first = sets[0];
+  if (!first) return { text: t("gym.programs.noSets"), rest: null };
+  const allSame = <T>(f: (s: SetTarget) => T) => sets.every((s) => same(f(s), f(first)));
+  const sameAmount = allSame(amountOf);
+  const samePercent = allSame((s) => s.percent ?? null);
+  const sameLoad = allSame((s) => s.load ?? null);
+  const each = (s: SetTarget) => {
+    let a = amountOf(s);
+    if (!samePercent && s.percent !== undefined) a = `${a} @ ${s.percent}%`;
+    if (!sameLoad && s.load !== undefined)
+      a = `${a} @ ${t("gym.programs.loadKg", { load: s.load })}`;
+    return a;
+  };
+  const head =
+    sameAmount && samePercent && sameLoad
+      ? inRounds && !p.byRound
+        ? amountOf(first)
+        : sets.length === 1
+          ? amountOf(first)
+          : `${sets.length} × ${amountOf(first)}`
+      : sets.map(each).join(" · ");
+  const tail: string[] = [];
+  if (p.eachSide) tail.push(t("gym.programs.eachSide"));
+  if (samePercent && first.percent !== undefined) tail.push(`${first.percent}%`);
+  if (sameLoad && first.load !== undefined)
+    tail.push(`@ ${t("gym.programs.loadKg", { load: first.load })}`);
+  const rpes = sets.map((s) => s.rpe);
+  if (rpes.some((r) => r !== undefined))
+    tail.push(
+      allSame((s) => s.rpe ?? null)
+        ? t("gym.programs.rpeN", { rpe: first.rpe ?? "" })
+        : t("gym.programs.rpeN", { rpe: rpes.map((r) => r ?? "–").join(" · ") }),
+    );
+  const tempo = first.kind === "reps" ? first.tempo : undefined;
+  if (tempo && allSame((s) => (s.kind === "reps" ? (s.tempo ?? null) : null)))
+    tail.push(tempoWords(tempo));
+  const rest = allSame((s) => s.rest ?? null) && first.rest ? restText(first.rest) : null;
+  return { text: [head, ...tail].join(" "), rest };
+}
+
+// --- Undo (decision 58) -----------------------------------------------------------------------------
+
+/** One change of the working copy: what it was before, and the words that name it. */
+interface Done<T> {
+  before: T;
+  after: T;
+  label: string;
+}
+
+/** One undo for the whole page: the working copy, and the changes either side of it. */
+export interface UndoStack<T> {
+  present: T;
+  past: Done<T>[];
+  future: Done<T>[];
+}
+
+/** The most changes kept to undo. */
+export const UNDO_LIMIT = 100;
+
+export function undoStack<T>(present: T): UndoStack<T> {
+  return { present, past: [], future: [] };
+}
+
+/** A change made: the working copy becomes `next`, named by `label`; what was redone is gone. */
+export function pushEdit<T>(stack: UndoStack<T>, next: T, label: string): UndoStack<T> {
+  if (same(next, stack.present)) return stack;
+  return {
+    present: next,
+    past: [...stack.past, { before: stack.present, after: next, label }].slice(-UNDO_LIMIT),
+    future: [],
+  };
+}
+
+export function undo<T>(stack: UndoStack<T>): UndoStack<T> {
+  const last = stack.past.at(-1);
+  if (!last) return stack;
+  return { present: last.before, past: stack.past.slice(0, -1), future: [last, ...stack.future] };
+}
+
+export function redo<T>(stack: UndoStack<T>): UndoStack<T> {
+  const next = stack.future[0];
+  if (!next) return stack;
+  return { present: next.after, past: [...stack.past, next], future: stack.future.slice(1) };
+}
+
+/** The undo button's tooltip: `Undo Compression lift 8 → 10`; null with nothing to undo. */
+export function undoLabel<T>(stack: UndoStack<T>): string | null {
+  const last = stack.past.at(-1);
+  return last ? t("gym.programs.undoChange", { change: last.label }) : null;
+}
+
+/** The redo button's tooltip, or null. */
+export function redoLabel<T>(stack: UndoStack<T>): string | null {
+  const next = stack.future[0];
+  return next ? t("gym.programs.redoChange", { change: next.label }) : null;
+}
+
+/** The words a change is named by in undo's tooltip and in Publish's list. */
+export const changeWords = {
+  /** `Compression lift 8 → 10`. */
+  value: (what: string, from: string, to: string) => `${what} ${from} → ${to}`,
+  added: (name: string) => t("gym.programs.nameAdded", { name }),
+  removed: (name: string) => t("gym.programs.nameRemoved", { name }),
+  moved: (name: string) => t("gym.programs.nameMoved", { name }),
+  renamed: (from: string, to: string) => t("gym.programs.renamedTo", { from, to }),
+  madeDifferent: (week: number) => t("gym.programs.weekMadeDifferent", { n: week + 1 }),
+  weekAdded: () => t("gym.programs.aWeekAdded"),
+  weekRemoved: (week: number) => t("gym.programs.weekNRemoved", { n: week + 1 }),
+  sessionAdded: (n: number) => t("gym.programs.sessionNAdded", { n }),
+  sessionRemoved: (n: number) => t("gym.programs.sessionNRemoved", { n }),
+  /** A card's summary changed: `Compression lift 3 × 8 → 3 × 10`. */
+  card: (name: string, before: Prescription, after: Prescription, inRounds = false) =>
+    changeWords.value(name, cardSummary(before, inRounds).text, cardSummary(after, inRounds).text),
+};
+
+// --- What Publish lists (decision 58) ------------------------------------------------------------------
+
+/** Every exercise a card names, whatever its kind (a progression's is the progression). */
+function itemExercises(item: Item): string[] {
+  if (item.kind === "progression") return [`progression:${item.progression}`];
+  const out = (item.exercises ?? []).map((p) => p.exercise);
+  if (item.kind === "levels")
+    for (const l of item.levels) out.push(...levelExercises(l).map((p) => p.exercise));
+  return out;
+}
+
+/** A card as Publish names it: its exercise's name, or the progression's. */
+function cardName(item: Item, name: (id: string) => string): string {
+  if (item.name) return item.name;
+  const [first] = itemExercises(item);
+  return first ? name(first) : item.label;
+}
+
+/** One line of Publish's list: where, and what changed. */
+export interface PublishChange {
+  id: string;
+  where: string;
+  what: string;
+}
+
+/**
+ * What changed between the published version and the working copy, for Publish's list (decision
+ * 58): weeks and phases, sessions added or taken out (once, as they are in every week), and in
+ * each week's sessions the cards added, taken out, moved or changed, a changed card with its
+ * summary before and after. Repeating weeks are compared as they run. `name` gives an exercise's
+ * (or a progression's, `progression:<id>`) name and `phase` a phase's.
+ */
+export function publishChanges(
+  published: Layout | null,
+  working: Layout,
+  name: (id: string) => string,
+  phase: (id: string) => string = (id) => id,
+): PublishChange[] {
+  const out: PublishChange[] = [];
+  const before = published ?? { weeks: [] };
+  const week = (n: number) => t("gym.programs.weekN", { n: n + 1 });
+  // Phases.
+  const runsA = (before.phases ?? []).map((r) => `${phase(r.phase)} ${r.from}–${r.to}`);
+  const runsB = (working.phases ?? []).map((r) => `${phase(r.phase)} ${r.from}–${r.to}`);
+  if (!same(runsA, runsB))
+    out.push({
+      id: "phases",
+      where: t("gym.programs.phases"),
+      what: runsB.join(" · ") || t("gym.programs.noPhases"),
+    });
+  // Weeks added or taken out.
+  if (working.weeks.length !== before.weeks.length)
+    out.push({
+      id: "weeks",
+      where: t("gym.programs.weeks"),
+      what: t("gym.programs.weeksFromTo", { from: before.weeks.length, to: working.weeks.length }),
+    });
+  // Sessions, as numbered in every week.
+  const count = (l: Layout) =>
+    Math.max(0, ...l.weeks.filter((w) => !w.repeat).map((w) => w.sessions.length));
+  const sa = count(before);
+  const sb = count(working);
+  for (let n = sb; n < sa; n += 1)
+    out.push({
+      id: `session-${n}`,
+      where: t("gym.programs.sessionN", { n: n + 1 }),
+      what: t("gym.programs.removed"),
+    });
+  for (let n = sa; n < sb; n += 1)
+    out.push({
+      id: `session-${n}`,
+      where: t("gym.programs.sessionN", { n: n + 1 }),
+      what: t("gym.programs.added"),
+    });
+  // Each week's sessions, as they run.
+  const weeks = Math.min(before.weeks.length, working.weeks.length);
+  for (let w = 0; w < weeks; w += 1) {
+    const wa = before.weeks[w] as Week;
+    const wb = working.weeks[w] as Week;
+    if (Boolean(wa.repeat) !== Boolean(wb.repeat))
+      out.push({
+        id: `w${w}-repeat`,
+        where: week(w),
+        what: wb.repeat ? t("gym.programs.repeatsItsPhase") : t("gym.programs.madeDifferent"),
+      });
+    // A week that repeats in both is its phase's first week's: said there.
+    if (wa.repeat && wb.repeat) continue;
+    const runA = before.weeks[sourceWeek(before, w)]?.sessions ?? [];
+    const runB = working.weeks[sourceWeek(working, w)]?.sessions ?? [];
+    for (let s = 0; s < Math.min(runA.length, runB.length); s += 1) {
+      const a = runA[s] as Session;
+      const b = runB[s] as Session;
+      const where = `${week(w)} · ${t("gym.programs.sessionN", { n: s + 1 })}`;
+      if ((a.name ?? "") !== (b.name ?? ""))
+        out.push({
+          id: `w${w}s${s}-name`,
+          where,
+          what: b.name
+            ? t("gym.programs.nowCalled", { name: b.name })
+            : t("gym.programs.nameTakenOff"),
+        });
+      if (!same(a.warmup ?? null, b.warmup ?? null))
+        out.push({ id: `w${w}s${s}-warmup`, where, what: t("gym.programs.warmupChanged") });
+      cardChanges(a, b, `w${w}s${s}`, where, name, out);
+    }
+  }
+  return out;
+}
+
+/** The cards of two versions of a session compared: by exercise, then by place. */
+function cardChanges(
+  a: Session,
+  b: Session,
+  id: string,
+  where: string,
+  name: (id: string) => string,
+  out: PublishChange[],
+): void {
+  type Card = { item: Item; block: Block; key: string; at: string };
+  const cards = (s: Session): Card[] =>
+    s.blocks.flatMap((block) =>
+      block.items.map((item) => ({
+        item,
+        block,
+        key: itemExercises(item).join("+"),
+        at: item.label,
+      })),
+    );
+  const ca = cards(a);
+  const cb = cards(b);
+  const used = new Set<number>();
+  for (const card of cb) {
+    const i = ca.findIndex((x, k) => !used.has(k) && x.key === card.key);
+    const title = cardName(card.item, name);
+    if (i < 0) {
+      out.push({
+        id: `${id}-${card.at}-added`,
+        where: `${where} · ${card.at}`,
+        what: t("gym.programs.nameAdded", { name: title }),
+      });
+      continue;
+    }
+    used.add(i);
+    const was = ca[i] as Card;
+    if (was.at !== card.at)
+      out.push({
+        id: `${id}-${card.at}-moved`,
+        where: `${where} · ${card.at}`,
+        what: t("gym.programs.nameMovedFrom", { name: title, from: was.at }),
+      });
+    if (!same(was.item, { ...card.item, label: was.item.label })) {
+      const pa = firstPrescription(was.item);
+      const pb = firstPrescription(card.item);
+      const rounds = roundsOf(card.block) !== null;
+      out.push({
+        id: `${id}-${card.at}-changed`,
+        where: `${where} · ${card.at}`,
+        what:
+          pa && pb && !same(pa.sets, pb.sets)
+            ? changeWords.card(title, pa, pb, rounds)
+            : t("gym.programs.nameChanged", { name: title }),
+      });
+    }
+  }
+  ca.forEach((card, k) => {
+    if (!used.has(k))
+      out.push({
+        id: `${id}-${card.at}-removed`,
+        where: `${where} · ${card.at}`,
+        what: t("gym.programs.nameRemoved", { name: cardName(card.item, name) }),
+      });
+  });
+  if (
+    !same(
+      a.blocks.map((x) => x.format ?? null),
+      b.blocks.map((x) => x.format ?? null),
+    )
+  )
+    out.push({ id: `${id}-blocks`, where, what: t("gym.programs.blocksChanged") });
+}
+
+/** A card's first prescription, for its summary. */
+function firstPrescription(item: Item): Prescription | null {
+  if (item.kind === "all") return item.exercises[0] ?? null;
+  if (item.kind === "levels") {
+    const l = item.levels[0];
+    return item.exercises?.[0] ?? (l ? (levelExercises(l)[0] ?? null) : null);
+  }
+  const l = item.levels[0];
+  return l ? { exercise: "", sets: l.sets } : null;
+}
+
+// --- A class program's sessions, as the timetable reads them (ADR 1290) ------------------------------
+
+/** A week's session pills: number and name, for the strip under the phases. */
+export function sessionPills(
+  layout: Layout,
+  week: number,
+): { number: number; name: string | null }[] {
+  const sessions = layout.weeks[sourceWeek(layout, week)]?.sessions ?? [];
+  return sessions.map((s, i) => ({ number: i + 1, name: s.name ?? null }));
+}
+
+/**
+ * The whole program as a grid (decision 57): a row per session number, a column per week, each
+ * cell its blocks and their cards by name; a repeating week's cell is its phase's first week's.
+ */
+export function programGrid(
+  layout: Layout,
+  name: (id: string) => string,
+): {
+  weeks: WeekTile[];
+  rows: {
+    number: number;
+    name: string | null;
+    cells: {
+      week: number;
+      repeat: boolean;
+      empty: boolean;
+      blocks: { label: string; cards: string[] }[];
+    }[];
+  }[];
+} {
+  const tiles = weekTiles(layout);
+  const rowsCount = Math.max(0, ...layout.weeks.map((w) => w.sessions.length));
+  const rows = Array.from({ length: rowsCount }, (_, s) => ({
+    number: s + 1,
+    name: layout.weeks.map((w) => w.sessions[s]?.name).find(Boolean) ?? null,
+    cells: tiles.map((tile) => {
+      const session = layout.weeks[tile.source]?.sessions[s];
+      const blocks = (session?.blocks ?? []).map((b) => ({
+        label: b.label,
+        cards: b.items.map((i) => `${i.label} ${cardName(i, name)}`),
+      }));
+      return { week: tile.week, repeat: tile.repeat, empty: !blocks.length, blocks };
+    }),
+  }));
+  return { weeks: tiles, rows };
+}
+
+/**
+ * One session across the weeks (tapping its pill on the whole program): for each written week,
+ * each card's summary, so a coach sees it build through the phases.
+ */
+export function sessionAcrossWeeks(
+  layout: Layout,
+  index: number,
+  name: (id: string) => string,
+): {
+  week: number;
+  phase: string | null;
+  cards: { label: string; name: string; summary: string }[];
+}[] {
+  return weekTiles(layout)
+    .filter((tile) => !tile.repeat)
+    .map((tile) => {
+      const session = layout.weeks[tile.week]?.sessions[index];
+      return {
+        week: tile.week,
+        phase: tile.phase,
+        cards: (session?.blocks ?? []).flatMap((b) =>
+          b.items.map((i) => {
+            const p = firstPrescription(i);
+            return {
+              label: i.label,
+              name: cardName(i, name),
+              summary: p ? cardSummary(p, roundsOf(b) !== null).text : "",
+            };
+          }),
+        ),
+      };
+    });
+}
