@@ -942,8 +942,8 @@ Step 21 builds them.
 
 ### What step 21 builds
 
-- Built from the mockups, which the owner agreed screen by screen and said to build from
-  (2026-12-13); the FigCraft Programs page is redrawn to match after the build.
+- First, the frames: each screen drawn in FigCraft from the library's components, from the
+  mockups, and agreed by the owner before it is built (`design/README.md`).
 - The gym's phase list (a Programs object with name, colour and purpose, five seeded), a program's
   phases by reference to it, and "made different" on a repeated week.
 - A block's kind and settings, a card's two notes, the measured column (reps, time, distance) and
@@ -1067,7 +1067,7 @@ of where one person stands on an exercise (`x.programs.standing`) were built bes
 
 - **Step 20** — not built — needs: step 19 — Class programs follow the timetable: numbered sessions, each weekly class runs one, a class type's queue of programs, the move of live programs (added 2026-12-13, decisions 40 to 45, ADR 1290)
 
-- **Step 21** — not built — needs: step 20 — The class program builder: phases as the gym's labels, looped repeats, the reorder view, cards that open, block kinds, sessions and warm-ups, the whole program, saving with Publish, undo, the phone (added 2026-12-13, decisions 46 to 58, ADR 1300)
+- **Step 21** — not built — needs: step 20, the frames agreed — The class program builder: phases as the gym's labels, looped repeats, the reorder view, cards that open, block kinds, sessions and warm-ups, the whole program, saving with Publish, undo, the phone (added 2026-12-13, decisions 46 to 58, ADR 1300)
 
 ## Questions for the owner
 

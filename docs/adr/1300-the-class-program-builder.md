@@ -106,10 +106,10 @@ Publishing, assigning, the exercise bank and a person's history live elsewhere.
   Decision 30 still stands: one editor serves a class, one person and online. Their differences
   (the header, the "where they are" column, kilograms from a one-rep max for one person) are
   redrawn on this design before those screens change.
-- **The mockups are the agreed frames.** The owner agreed each screen in the interview, step by
-  step, and on 2026-12-13 said to build it from them. They stand in for FigCraft frames for this
-  builder (`design/README.md`); the FigCraft Programs page is redrawn to match after the build. The
-  pictures of the sheet's frames stay as a record.
+- **The frames come first.** The kim mockups are the agreed design. Before a screen is built it
+  is drawn in FigCraft from the library's components, and the owner agrees the frame
+  (`design/README.md`; the owner, 2026-12-13: "FigCraft must be done"). The pictures of the
+  sheet's frames stay as a record.
 - **New data:**
   - the gym's phase list (name, colour and purpose, used by reference from a program's phases);
   - a block's kind and its settings (rounds, rest, minutes, cap, ladder range);
