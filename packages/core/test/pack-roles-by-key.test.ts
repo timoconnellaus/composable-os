@@ -140,6 +140,9 @@ describe("one role per key", () => {
       "programs.exercise",
       // Progressions, read whole as the bank is (stage 93 step 2, ADR 1270).
       "programs.progression",
+      // Phases and warm-ups, read whole by the class builder (stage 93 step 21, ADR 1300).
+      "programs.phase",
+      "programs.warmup",
     ]);
     expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.

@@ -246,6 +246,12 @@ describe("the hooks against the host", () => {
         "useSavePhase",
         "useSetSeriesSession",
         "useWarmups",
+        // The class builder's library progressions (choices and Save to library), a written
+        // warm-up, and the program's assignments.
+        "useProgressionPage",
+        "useWriteProgression",
+        "useSaveWarmup",
+        "useProgramAssignments",
         "useAssign",
         "useBank",
         "useBankAccess",
