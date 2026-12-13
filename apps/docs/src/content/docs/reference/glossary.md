@@ -141,9 +141,10 @@ _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream
 
 ### Target
 
-Where a deployment runs: **Cloudflare**, as built, or **AWS** (Node, Postgres, S3 and a Lambda
-sandbox; ADR 1100, stages 67 to 74, specced and not built). A product's definition names its target
-once. Operations, packs and extensions are the same code on both and never ask which they are on.
+Where a deployment runs. There is one: **AWS** (ADR 1310, 2026-12-14): a Node host on an EC2 box
+with Postgres beside it, S3 for files and a Lambda function as the sandbox. Until stage 97 is
+built, the fleet still runs on Cloudflare as built (Workers, Neon), frozen at its release. ADR 1100's
+second target is reversed. Operations, packs and extensions never ask where they run.
 _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
 payment's)
 
