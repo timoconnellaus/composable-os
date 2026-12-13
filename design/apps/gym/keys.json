@@ -1472,6 +1472,12 @@
     "Components / Block": {
       "@Button: gym.programs.blockMore": "gym.programs.blockMore"
     },
+    "Components / BlockGroup": {
+      "@Button: Book class": "gym.classBuilder.more"
+    },
+    "Components / ChangesBar": {
+      "3 changes": "gym.classBuilder.changes: {count} changes"
+    },
     "Components / Check-in code": {
       "482 915": "{code}",
       "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
@@ -1541,6 +1547,9 @@
       "Not covered": "{status}",
       "Today, Tue 8 Dec": "{day}",
       "Tomorrow, Wed 9 Dec": "{day}"
+    },
+    "Components / ExerciseCard": {
+      "@Button: Book class": "gym.classBuilder.more"
     },
     "Components / ExerciseRow": {
       "@Button: gym.programs.move": "gym.programs.move",
@@ -1620,6 +1629,11 @@
     "Components / Kiosk": {
       "Ghetto Movement": "{gymName}"
     },
+    "Components / LevelHead": {
+      "Exercise": "gym.classBuilder.exercise",
+      "Lvl": "gym.classBuilder.level",
+      "Sets": "gym.classBuilder.sets"
+    },
     "Components / LevelLadder": {
       "Level": "gym.programs.level"
     },
@@ -1648,6 +1662,9 @@
       "Goal": "gym.programs.summary.goal",
       "Last program": "gym.programs.summary.last",
       "Levels now": "gym.programs.summary.levels"
+    },
+    "Components / PhaseOption": {
+      "@Button: Book class": "gym.classBuilder.editPhase"
     },
     "Components / ProgramPickRow": {
       "@Badge: Library": "gym.programs.library",
@@ -1713,6 +1730,13 @@
       "@Button: gym.programs.rowMore": "gym.programs.rowMore",
       "Levels": "gym.programs.levels"
     },
+    "Components / RestStepper": {
+      "@Button: +": "gym.classBuilder.moreRest",
+      "@Button: −": "gym.classBuilder.lessRest"
+    },
+    "Components / SaveState": {
+      "Retry": "gym.classBuilder.retry"
+    },
     "Components / SessionHeader": {
       "@Button: gym.programs.addSession": "gym.programs.addSession",
       "@Button: gym.programs.sessionMore": "gym.programs.sessionMore",
@@ -1723,6 +1747,9 @@
     "Components / SessionTabs": {
       "@Button: gym.programs.addSession": "gym.programs.addSession",
       "Session": "gym.programs.session"
+    },
+    "Components / SetHead": {
+      "@Button: Book class": "gym.classBuilder.addColumn"
     },
     "Components / StartFromPreview": {
       "+2.5% of 1RM, +5 s on holds": "{rule}",
@@ -2821,6 +2848,29 @@
       "Then every Monday": "gym.memberships.thenEvery: Then every {weekday}",
       "Waiting to join": "gym.memberships.group.waitingToJoin"
     },
+    "Programs / A card open · phone": {
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / A card open, its column menu": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / A card open, its column menu · dark": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / A card's menu": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
     "Programs / A class session · 320 by 568": {
       "2 of 12 sets done": "{line}",
       "3 × 30 s": "{facts}",
@@ -2984,6 +3034,7 @@
       "Copy another program": "gym.programs.copyAnotherProgram",
       "Draft · no weeks yet": "gym.programs.draftNoWeeksYet",
       "History": "gym.programs.history",
+      "New program": "{programName}",
       "No weeks yet": "gym.programs.noWeeksYet",
       "Picture": "gym.programs.picture",
       "Programs": "gym.programs.programs",
@@ -3321,6 +3372,18 @@
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}"
     },
+    "Programs / A session deleted, with undo": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / A session's menu": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Balance day": "{programName}"
+    },
     "Programs / A session’s menu": {
       "@Button: More": "gym.programs.more",
       "@Button: gym.programs.blockMore": "gym.programs.blockMore",
@@ -3441,6 +3504,12 @@
       "Something else": "gym.programs.somethingElse",
       "What it is measured by": "gym.programs.whatItIsMeasuredBy"
     },
+    "Programs / Adding a session": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Session 4": "{programName}"
+    },
     "Programs / Adding in place": {
       "1 to check": "gym.programs.countToCheck: {count} to check",
       "@Button: More": "gym.programs.more",
@@ -3456,6 +3525,7 @@
       "Classes": "gym.programs.classes",
       "Draft · saved 2:08 pm": "{summary}",
       "Ease off": "{label}",
+      "Handstands · Nov–Dec": "{summary}",
       "History": "gym.programs.history",
       "Peak": "{label}",
       "Picture": "gym.programs.picture",
@@ -3466,13 +3536,13 @@
       "Warm-up": "gym.programs.warmUp",
       "Week": "{week}",
       "Week 1": "{title}",
+      "Week 1 · Press day": "{programName}",
       "Week 2": "{title}",
       "Week 3": "{title}",
       "Week 4": "{title}",
       "Week 5": "{title}",
       "Week 6": "{title}",
       "Week 7": "{title}",
-      "Week 8": "{title}",
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}"
     },
@@ -3610,6 +3680,12 @@
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}",
       "“Ring support turn out”": "{name}",
       "“Ring support turn out” is not in the exercise bank": "{problem}"
+    },
+    "Programs / An empty session": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Session 3": "{programName}"
     },
     "Programs / An exercise open": {
       "1 program": "{state}",
@@ -3846,6 +3922,18 @@
       "With a coach who coaches you. You can stop at any time.": "gym.photos.shareWithCoach",
       "You share one photo at a time": "gym.photos.youShareOnePhotoAtATime",
       "Your photos": "gym.photos.yourPhotos"
+    },
+    "Programs / Block · phone": {
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / Block, its kinds": {
+      "@Tooltip: Work and rest on a timer, such as Tabata.": "gym.classBuilder.kindTip",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
     },
     "Programs / Coach, a photo item in a class": {
       "Bodyweight · Mon 6:00 am · C4": "{summary}",
@@ -4751,7 +4839,6 @@
       "@Button: gym.programs.move": "gym.programs.move",
       "@Button: gym.programs.rowMore": "gym.programs.rowMore",
       "@Button: gym.programs.sessionMore": "gym.programs.sessionMore",
-      "B": "{letter}",
       "Base": "{label}",
       "Bodyweight, term 1": "{programName}",
       "Build": "{label}",
@@ -4759,6 +4846,7 @@
       "Class program · Bodyweight classes · Tess Walker": "{summary}",
       "Classes": "gym.programs.classes",
       "Ease off": "{label}",
+      "Handstands · Nov–Dec": "{summary}",
       "History": "gym.programs.history",
       "Not saved · last saved 2:08 pm": "{summary}",
       "Peak": "{label}",
@@ -4772,16 +4860,22 @@
       "Warm-up": "gym.programs.warmUp",
       "Week": "{week}",
       "Week 1": "{title}",
+      "Week 1 · Press day": "{programName}",
       "Week 2": "{title}",
       "Week 3": "{title}",
       "Week 4": "{title}",
       "Week 5": "{title}",
       "Week 6": "{title}",
       "Week 7": "{title}",
-      "Week 8": "{title}",
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}",
       "Your last change is not saved": "gym.programs.yourLastChangeIsNotSaved"
+    },
+    "Programs / Nothing matches, Create": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
     },
     "Programs / Nothing to check": {
       "@Button: More": "gym.programs.more",
@@ -4817,6 +4911,12 @@
       "Week 8": "{title}",
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}"
+    },
+    "Programs / One session across the weeks": {
+      "8 weeks · 3 sessions": "{summary}",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{programName}",
+      "Programs": "gym.programs.programs"
     },
     "Programs / Option A, week strip · 1280": {
       "2": "{week}",
@@ -5271,6 +5371,19 @@
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}",
       "“Ring support turn out”": "{name}",
       "“Ring support turn out” is not in the exercise bank": "{problem}"
+    },
+    "Programs / Phases, the editor": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 6 · Press day": "{programName}"
+    },
+    "Programs / Phases, the picker": {
+      "@Button: Create a phase": "gym.classBuilder.createPhase",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 6 · Press day": "{programName}"
     },
     "Programs / Photo not sent": {
       "@Native / Tab: Account": "gym.app.tab.account",
@@ -5740,6 +5853,12 @@
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}"
     },
+    "Programs / Publish, its changes": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 6 · Press day": "{programName}"
+    },
     "Programs / Published": {
       "@Button: More": "gym.programs.more",
       "@Button: gym.programs.blockMore": "gym.programs.blockMore",
@@ -5774,6 +5893,28 @@
       "Week 8": "{title}",
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}"
+    },
+    "Programs / Reorder · phone": {
+      "@Button: Book class": "gym.classBuilder.addSession",
+      "@Button: Done": "gym.classBuilder.done",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / Reorder, a drag over a session": {
+      "@Button: Book class": "gym.classBuilder.addSession",
+      "@Button: Done": "gym.classBuilder.done",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / Saved, undo hovered": {
+      "@Tooltip: Undo: Compression lift 8 → 10": "gym.classBuilder.undoTip",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
     },
     "Programs / Session": {
       "1 to check": "gym.programs.countToCheck: {count} to check",
@@ -6074,6 +6215,78 @@
       "Over your photo of Mon 2 Nov": "gym.photos.overPhotoOf: Over your photo of {day}",
       "Take your photo": "gym.photos.takeYourPhoto"
     },
+    "Programs / The phase menu": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 6 · Press day": "{programName}"
+    },
+    "Programs / The picker": {
+      "@Button: Add 2": "gym.classBuilder.addPicked",
+      "@Button: New exercise": "gym.classBuilder.newExercise",
+      "@DropdownMenuLabel: All": "gym.classBuilder.all",
+      "@DropdownMenuLabel: Recent": "gym.classBuilder.recent",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The session": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The session · dark": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The session · phone": {
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The session · phone · dark": {
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The warm-up, folded": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The warm-up, open": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
+    },
+    "Programs / The whole program": {
+      "8 weeks · 3 sessions": "{summary}",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{programName}",
+      "Programs": "gym.programs.programs"
+    },
+    "Programs / The whole program · dark": {
+      "8 weeks · 3 sessions": "{summary}",
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{programName}",
+      "Programs": "gym.programs.programs"
+    },
+    "Programs / The whole program · phone": {
+      "8 weeks · 3 sessions": "{summary}",
+      "Handstands · Nov–Dec": "{programName}",
+      "Programs": "gym.programs.programs"
+    },
+    "Programs / The whole program · phone · dark": {
+      "8 weeks · 3 sessions": "{summary}",
+      "Handstands · Nov–Dec": "{programName}",
+      "Programs": "gym.programs.programs"
+    },
     "Programs / To check": {
       "2 to check": "gym.programs.countToCheck: {count} to check",
       "@Button: More": "gym.programs.more",
@@ -6109,6 +6322,12 @@
       "Week 8": "{title}",
       "Weeks": "{weeks}",
       "Wrist prep, 2 × 10 scapula push-ups, 2 × 10 band dislocates": "{note}"
+    },
+    "Programs / Versions": {
+      "Classes": "gym.programs.classes",
+      "Handstands · Nov–Dec": "{summary}",
+      "Programs": "gym.programs.programs",
+      "Week 1 · Press day": "{programName}"
     },
     "Programs / Weeks": {
       "0:20": "{value}",
@@ -7318,6 +7537,11 @@
     "Bookings / Training · Harbour Strength": {
       " / Training · Harbour Strength / Gym member app / screen / Screen / titleWrap\nTraining": "gym.app.titleTraining"
     },
+    "Components / ExercisePick": {
+      " / ExercisePick / pick=none\n@Button: Book class": "gym.classBuilder.watch",
+      " / ExercisePick / pick=off\n@Button: Book class": "gym.classBuilder.watch",
+      " / ExercisePick / pick=on\n@Button: Book class": "gym.classBuilder.watch"
+    },
     "Components / SessionHeader": {
       " / SessionHeader / kind=online, breakpoint=desktop / tabs / SessionTabs / tabs / TabsTrigger / trigger\nSession 1": "{label}",
       " / SessionHeader / kind=online, breakpoint=phone / tabs / SessionTabs / tabs / TabsTrigger / trigger\nSession 1": "{label}",
@@ -7354,8 +7578,32 @@
       " / Sign someone up / Sheet / content / RadioGroup / items / OptionCard / words\nThe Master": "{title}",
       " / Sign someone up / Sheet / content / RadioGroup / items / OptionCard / words\nThe Mover": "{title}"
     },
+    "Programs / A card open · phone": {
+      " / A card open · phone / Gym shell / Shell / page / Body phone gap 16 / content / BlockGroup / cards / ExerciseCard / body / SetHead\n@Button: Book class": "gym.classBuilder.addColumn",
+      " / A card open · phone / Gym shell / Shell / page / Body phone gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / A card open · phone / Gym shell / Shell / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / A card open, its column menu": {
+      " / A card open, its column menu / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / body / SetHead\n@Button: Book class": "gym.classBuilder.addColumn",
+      " / A card open, its column menu / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / A card open, its column menu / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / A card open, its column menu · dark": {
+      " / A card open, its column menu · dark / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / body / SetHead\n@Button: Book class": "gym.classBuilder.addColumn",
+      " / A card open, its column menu · dark / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / A card open, its column menu · dark / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / A card's menu": {
+      " / A card's menu / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / body / SetHead\n@Button: Book class": "gym.classBuilder.addColumn",
+      " / A card's menu / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / A card's menu / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
     "Programs / A member’s training profile": {
       " / A member’s training profile / Gym shell / Shell / under / SidebarInset / page / PageHeader / back\nMember profiles": "gym.programs.memberProfiles"
+    },
+    "Programs / A new program": {
+      " / A new program / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions\n@Button: Book class": "gym.classBuilder.more",
+      " / A new program / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
     },
     "Programs / A photo item": {
       " / A photo item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nPull and handstand": "{title}",
@@ -7375,8 +7623,21 @@
       " / A progression item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / ProgramSession / title / SessionTitle / words\nPush and planche": "{sessionName}",
       " / A progression item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / panel / SidePanel / content / PanelGroup\nProgression": "gym.programs.progression"
     },
+    "Programs / A session deleted, with undo": {
+      " / A session deleted, with undo / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / A session deleted, with undo / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / A session's menu": {
+      " / A session's menu / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / A session's menu / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
     "Programs / Add a goal": {
       " / Add a goal / Gym shell / Shell / under / SidebarInset / page / PageHeader / back\nMember profiles": "gym.programs.memberProfiles"
+    },
+    "Programs / Adding in place": {
+      " / Adding in place / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Adding in place / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession",
+      " / Adding in place / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nWeek 8": "{title}"
     },
     "Programs / An assessment item": {
       " / An assessment item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nPull and handstand": "{title}",
@@ -7385,6 +7646,9 @@
       " / An assessment item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / ProgramSession / title / SessionTitle / words\nPull and handstand": "{sessionName}",
       " / An assessment item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / ProgramSession / title / SessionTitle / words\nPush and planche": "{sessionName}",
       " / An assessment item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / panel / SidePanel / content / PanelGroup\nAssessment": "gym.programs.assessment"
+    },
+    "Programs / An empty session": {
+      " / An empty session / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
     },
     "Programs / An exercise open": {
       " / An exercise open / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / OutlineGroup / rows / ProgramLine\nWall": "{summary}",
@@ -7396,6 +7660,14 @@
       " / An exercise open / Sheet / content / PanelGroup / content / StepTrack / steps / Step\nFreestanding kick-up": "{name}",
       " / An exercise open / Sheet / content / PanelGroup / content / StepTrack / steps / Step\nWall plank": "{name}",
       " / An exercise open / Sheet / header\nChest-to-wall handstand": "{exerciseName}"
+    },
+    "Programs / Block · phone": {
+      " / Block · phone / Gym shell / Shell / page / Body phone gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Block · phone / Gym shell / Shell / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / Block, its kinds": {
+      " / Block, its kinds / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Block, its kinds / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
     },
     "Programs / Compare": {
       " / Compare / Gym member app / screen / Native / Screen / body / Native / PickRow / row / words\nMon 2 Nov": "{value}",
@@ -7474,6 +7746,16 @@
     "Programs / New program, online · phone": {
       " / New program, online · phone / Gym shell / Shell / SliceLinks / links / Programs\nPrograms": "gym.programs.programs"
     },
+    "Programs / Not saved": {
+      " / Not saved / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Not saved / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession",
+      " / Not saved / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nWeek 8": "{title}",
+      " / Not saved / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / ProgramSession / blocks / Block / rail / BlockGutter\nB": "{letter}"
+    },
+    "Programs / Nothing matches, Create": {
+      " / Nothing matches, Create / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Nothing matches, Create / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
     "Programs / Option A, week strip · 1280": {
       " / Option A, week strip · 1280 / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nPush and planche": "{title}",
       " / Option A, week strip · 1280 / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / SessionTitle / words\nPush and planche": "{sessionName}"
@@ -7494,9 +7776,64 @@
       " / Option B, one document · 1440 / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / SessionTitle / words\nPull and handstand": "{sessionName}",
       " / Option B, one document · 1440 / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / SessionTitle / words\nPush and planche": "{sessionName}"
     },
+    "Programs / Phases, the editor": {
+      " / Phases, the editor / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Phases, the editor / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / Phases, the picker": {
+      " / Phases, the picker / * / items / PhaseOption\n@Button: Book class": "gym.classBuilder.editPhase",
+      " / Phases, the picker / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Phases, the picker / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
     "Programs / Publish changes": {
       " / Publish changes / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / TimelineEntry / words\n2 changes not published": "{what}",
       " / Publish changes / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / StatusText\n2 changes not published": "{text}"
+    },
+    "Programs / Publish, its changes": {
+      " / Publish, its changes / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Publish, its changes / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions\n@Button: Publish": "gym.classBuilder.publish",
+      " / Publish, its changes / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / Saved, undo hovered": {
+      " / Saved, undo hovered / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Saved, undo hovered / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The phase menu": {
+      " / The phase menu / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The phase menu / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The picker": {
+      " / The picker / Dialog / content / ExercisePick\n@Button: Book class": "gym.classBuilder.watch",
+      " / The picker / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The picker / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The session": {
+      " / The session / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The session / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The session · dark": {
+      " / The session · dark / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The session · dark / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The session · phone": {
+      " / The session · phone / Gym shell / Shell / page / Body phone gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The session · phone / Gym shell / Shell / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The session · phone · dark": {
+      " / The session · phone · dark / Gym shell / Shell / page / Body phone gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The session · phone · dark / Gym shell / Shell / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The warm-up, folded": {
+      " / The warm-up, folded / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The warm-up, folded / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / The warm-up, open": {
+      " / The warm-up, open / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / The warm-up, open / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
+    },
+    "Programs / Versions": {
+      " / Versions / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / BlockGroup / cards / ExerciseCard / header\n@Button: Book class": "gym.classBuilder.more",
+      " / Versions / Gym shell / Shell / under / SidebarInset / page / PageHeader / toolbar / WeekNav / sessions\n@Button: Book class": "gym.classBuilder.addSession"
     },
     "Programs / What an assessment records": {
       " / What an assessment records / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nPull and handstand": "{title}",
@@ -7798,7 +8135,145 @@
     "113896": "{status}",
     "114004": "{status}",
     "115701": "{status}",
-    "241860": "{fact2}"
+    "241860": "{fact2}",
+    "411698": "gym.classBuilder.undo",
+    "411705": "gym.classBuilder.redo",
+    "411712": "gym.classBuilder.reorder",
+    "411719": "gym.classBuilder.wholeProgram",
+    "411726": "gym.classBuilder.more",
+    "412812": "gym.classBuilder.undo",
+    "412819": "gym.classBuilder.wholeProgram",
+    "412826": "gym.classBuilder.more",
+    "416096": "gym.classBuilder.undo",
+    "416103": "gym.classBuilder.redo",
+    "416110": "gym.classBuilder.reorder",
+    "416117": "gym.classBuilder.wholeProgram",
+    "416124": "gym.classBuilder.more",
+    "417456": "gym.classBuilder.undo",
+    "417463": "gym.classBuilder.redo",
+    "417470": "gym.classBuilder.reorder",
+    "417477": "gym.classBuilder.wholeProgram",
+    "417484": "gym.classBuilder.more",
+    "418689": "gym.classBuilder.undo",
+    "418696": "gym.classBuilder.wholeProgram",
+    "418703": "gym.classBuilder.more",
+    "419914": "gym.classBuilder.undo",
+    "419921": "gym.classBuilder.redo",
+    "419928": "gym.classBuilder.reorder",
+    "419935": "gym.classBuilder.wholeProgram",
+    "419942": "gym.classBuilder.more",
+    "421072": "gym.classBuilder.undo",
+    "421079": "gym.classBuilder.wholeProgram",
+    "421086": "gym.classBuilder.more",
+    "422377": "gym.classBuilder.undo",
+    "422384": "gym.classBuilder.redo",
+    "422391": "gym.classBuilder.reorder",
+    "422398": "gym.classBuilder.wholeProgram",
+    "422405": "gym.classBuilder.more",
+    "422657": "gym.classBuilder.watch",
+    "422671": "gym.classBuilder.watch",
+    "422686": "gym.classBuilder.watch",
+    "422700": "gym.classBuilder.watch",
+    "423684": "gym.classBuilder.undo",
+    "423691": "gym.classBuilder.redo",
+    "423698": "gym.classBuilder.reorder",
+    "423705": "gym.classBuilder.wholeProgram",
+    "423712": "gym.classBuilder.more",
+    "423981": "gym.classBuilder.watch",
+    "423995": "gym.classBuilder.watch",
+    "424962": "gym.classBuilder.undo",
+    "424969": "gym.classBuilder.redo",
+    "424976": "gym.classBuilder.reorder",
+    "424983": "gym.classBuilder.wholeProgram",
+    "424990": "gym.classBuilder.more",
+    "426313": "gym.classBuilder.undo",
+    "426320": "gym.classBuilder.redo",
+    "426327": "gym.classBuilder.reorder",
+    "426334": "gym.classBuilder.wholeProgram",
+    "426341": "gym.classBuilder.more",
+    "430451": "gym.classBuilder.undo",
+    "430458": "gym.classBuilder.redo",
+    "430465": "gym.classBuilder.reorder",
+    "430472": "gym.classBuilder.wholeProgram",
+    "430479": "gym.classBuilder.more",
+    "431563": "gym.classBuilder.undo",
+    "431570": "gym.classBuilder.redo",
+    "431577": "gym.classBuilder.reorder",
+    "431584": "gym.classBuilder.wholeProgram",
+    "431591": "gym.classBuilder.more",
+    "432873": "gym.classBuilder.undo",
+    "432880": "gym.classBuilder.redo",
+    "432887": "gym.classBuilder.reorder",
+    "432894": "gym.classBuilder.wholeProgram",
+    "432901": "gym.classBuilder.more",
+    "434147": "gym.classBuilder.undo",
+    "434154": "gym.classBuilder.redo",
+    "434161": "gym.classBuilder.reorder",
+    "434168": "gym.classBuilder.wholeProgram",
+    "434175": "gym.classBuilder.more",
+    "435430": "gym.classBuilder.undo",
+    "435437": "gym.classBuilder.redo",
+    "435444": "gym.classBuilder.reorder",
+    "435451": "gym.classBuilder.wholeProgram",
+    "435458": "gym.classBuilder.more",
+    "436732": "gym.classBuilder.wholeProgram",
+    "436739": "gym.classBuilder.more",
+    "437862": "gym.classBuilder.wholeProgram",
+    "437869": "gym.classBuilder.more",
+    "438914": "gym.classBuilder.wholeProgram",
+    "438921": "gym.classBuilder.more",
+    "441252": "gym.classBuilder.undo",
+    "441259": "gym.classBuilder.redo",
+    "441266": "gym.classBuilder.reorder",
+    "441273": "gym.classBuilder.wholeProgram",
+    "441280": "gym.classBuilder.more",
+    "442367": "gym.classBuilder.undo",
+    "442374": "gym.classBuilder.redo",
+    "442381": "gym.classBuilder.reorder",
+    "442388": "gym.classBuilder.wholeProgram",
+    "442395": "gym.classBuilder.more",
+    "443645": "gym.classBuilder.undo",
+    "443652": "gym.classBuilder.redo",
+    "443659": "gym.classBuilder.reorder",
+    "443666": "gym.classBuilder.wholeProgram",
+    "443673": "gym.classBuilder.more",
+    "444919": "gym.classBuilder.undo",
+    "444926": "gym.classBuilder.redo",
+    "444933": "gym.classBuilder.reorder",
+    "444947": "gym.classBuilder.wholeProgram",
+    "444954": "gym.classBuilder.more",
+    "446275": "gym.classBuilder.undo",
+    "446282": "gym.classBuilder.redo",
+    "446289": "gym.classBuilder.reorder",
+    "446296": "gym.classBuilder.wholeProgram",
+    "446303": "gym.classBuilder.more",
+    "446877": "gym.classBuilder.undo",
+    "446880": "gym.classBuilder.redo",
+    "446883": "gym.classBuilder.reorder",
+    "446886": "gym.classBuilder.wholeProgram",
+    "446889": "gym.classBuilder.more",
+    "447207": "gym.classBuilder.undo",
+    "447210": "gym.classBuilder.wholeProgram",
+    "447213": "gym.classBuilder.more",
+    "447633": "gym.classBuilder.wholeProgram",
+    "447636": "gym.classBuilder.more",
+    "448006": "gym.classBuilder.wholeProgram",
+    "448009": "gym.classBuilder.more",
+    "448313": "gym.classBuilder.undo",
+    "448316": "gym.classBuilder.redo",
+    "448319": "gym.classBuilder.reorder",
+    "448322": "gym.classBuilder.wholeProgram",
+    "448325": "gym.classBuilder.more",
+    "450967": "gym.classBuilder.undo",
+    "450974": "gym.classBuilder.redo",
+    "450981": "gym.classBuilder.reorder",
+    "450988": "gym.classBuilder.wholeProgram",
+    "450995": "gym.classBuilder.more",
+    "452363": "gym.classBuilder.undo",
+    "452370": "gym.classBuilder.redo",
+    "452377": "gym.classBuilder.reorder",
+    "452384": "gym.classBuilder.wholeProgram",
+    "452391": "gym.classBuilder.more"
   },
   "fills": {
     "Programs / Coach, delete a photo": {
